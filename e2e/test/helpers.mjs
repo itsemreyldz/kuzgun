@@ -1,0 +1,86 @@
+import { execFileSync } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = dirname(fileURLToPath(import.meta.url));
+export const ROOT = join(here, '..');
+export const SHOTS = join(ROOT, 'shots');
+mkdirSync(SHOTS, { recursive: true });
+
+/** The WebdriverIO browser of the running session (set by hooks.mjs). */
+export const session = { browser: null, pid: 0 };
+const b = () => session.browser;
+
+export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** Poll until `fn` returns a truthy value; returns it. Throws a readable error on timeout. */
+export async function until(what, fn, { timeout = 20000, interval = 150 } = {}) {
+  const end = Date.now() + timeout;
+  let last;
+  while (Date.now() < end) {
+    try {
+      last = await fn();
+      if (last) return last;
+    } catch (e) {
+      last = e;
+    }
+    await sleep(interval);
+  }
+  throw new Error(`timed out after ${timeout} ms waiting for: ${what}${last instanceof Error ? ` (${last.message})` : ''}`);
+}
+
+/** Real state of every native webview (WebView2's own IsVisible / Bounds / Source / DocumentTitle). */
+export async function views() {
+  const r = await b().executeAsync((done) => {
+    window.__TAURI_INTERNALS__.invoke('e2e_views').then(done, (e) => done({ error: String(e?.message ?? JSON.stringify(e)) }));
+  });
+  if (r && r.error) throw new Error(`e2e_views: ${r.error}`);
+  return r;
+}
+
+export const panes = async () => (await views()).filter((v) => v.label.startsWith('pane-'));
+export const visiblePanes = async () => (await panes()).filter((v) => v.visible);
+
+export async function evalInPane(label, script) {
+  const id = label.replace(/^pane-/, '');
+  const r = await b().executeAsync(
+    (id, script, done) => {
+      window.__TAURI_INTERNALS__.invoke('e2e_pane_eval', { id, script }).then(() => done(null), (e) => done(String(e?.message ?? JSON.stringify(e))));
+    },
+    id,
+    script,
+  );
+  if (r) throw new Error(`e2e_pane_eval: ${r}`);
+}
+
+export const dpr = () => b().execute(() => window.devicePixelRatio);
+
+/** Screenshot of the whole window, native page webviews included. */
+export async function shot(name) {
+  const out = join(SHOTS, `${name}.png`);
+  execFileSync(
+    'powershell',
+    ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(ROOT, 'scripts', 'shot.ps1'), '-ProcessId', String(session.pid), '-Out', out],
+    { stdio: 'pipe' },
+  );
+  return out;
+}
+
+export async function typeAddress(url) {
+  const input = await b().$('#address-bar');
+  await input.click();
+  await input.setValue(url);
+  await b().keys('Enter');
+}
+
+/** The placeholder box of a pane as the page sees it, converted to physical pixels. */
+export async function placeholderRects() {
+  return b().execute(() =>
+    [...document.querySelectorAll('[data-testid="native-pane"]')].map((el) => {
+      const r = el.getBoundingClientRect();
+      const k = window.devicePixelRatio;
+      return { id: el.getAttribute('data-pane-id'), x: r.left * k, y: r.top * k, w: r.width * k, h: r.height * k };
+    }),
+  );
+}

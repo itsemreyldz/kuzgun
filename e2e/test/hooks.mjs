@@ -1,0 +1,96 @@
+// Root hooks: start tauri-driver (which starts msedgedriver), open a WebdriverIO session on a fresh
+// portable copy of the app, and tear everything down afterwards.
+import { execFileSync, spawn } from 'node:child_process';
+import { copyFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
+import net from 'node:net';
+import { join } from 'node:path';
+import { remote } from 'webdriverio';
+import { ROOT, session, shot, sleep, until, views } from './helpers.mjs';
+
+const APP_SRC = join(ROOT, '..', 'target', 'debug', 'kuzgun-desktop.exe');
+const RUN_DIR = join(ROOT, 'run');
+const APP = join(RUN_DIR, 'kuzgun-desktop.exe');
+const EDGE_DRIVER = join(ROOT, 'drivers', 'msedgedriver.exe');
+const PORT = 4444;
+
+let driver = null;
+
+function killStragglers() {
+  for (const name of ['kuzgun-desktop.exe', 'msedgedriver.exe', 'tauri-driver.exe']) {
+    try {
+      execFileSync('taskkill', ['/F', '/IM', name, '/T'], { stdio: 'ignore' });
+    } catch {
+      /* none running */
+    }
+  }
+}
+
+const portOpen = () =>
+  new Promise((res) => {
+    const s = net.connect(PORT, '127.0.0.1');
+    s.once('connect', () => (s.destroy(), res(true)));
+    s.once('error', () => res(false));
+  });
+
+export const mochaHooks = {
+  async beforeAll() {
+    if (!existsSync(APP_SRC)) throw new Error(`build the app first: npm run build:app  (missing ${APP_SRC})`);
+    if (!existsSync(EDGE_DRIVER)) throw new Error('missing msedgedriver: npm run drivers');
+    killStragglers();
+    await sleep(500);
+    rmSync(RUN_DIR, { recursive: true, force: true }); // a brand-new, empty vault every run
+    mkdirSync(RUN_DIR, { recursive: true });
+    copyFileSync(APP_SRC, APP);
+
+    // KUZGUN_PORTABLE keeps vault + WebView2 profile next to the copied exe (run/KuzgunData).
+    driver = spawn('tauri-driver', ['--native-driver', EDGE_DRIVER], {
+      stdio: ['ignore', 'inherit', 'inherit'],
+      env: { ...process.env, KUZGUN_PORTABLE: '1' },
+      shell: false,
+    });
+    driver.on('error', (e) => console.error('tauri-driver:', e.message));
+    await until('tauri-driver listening', portOpen, { timeout: 30000, interval: 250 });
+
+    session.browser = await remote({
+      hostname: '127.0.0.1',
+      port: PORT,
+      logLevel: 'warn',
+      connectionRetryCount: 1,
+      capabilities: { 'tauri:options': { application: APP }, 'wdio:enforceWebDriverClassic': true },
+    });
+    // No setWindowSize: msedgedriver emulates the viewport instead of resizing the window, which would
+    // desynchronise CSS pixels from the native webview bounds this suite compares them with.
+
+    const out = execFileSync('powershell', ['-NoProfile', '-Command', "(Get-Process kuzgun-desktop | Select -First 1).Id"], { encoding: 'utf8' });
+    session.pid = Number(out.trim());
+    if (!session.pid) throw new Error('app process not found');
+  },
+
+  /** On a failure leave evidence: a screenshot and the real native state. */
+  async afterEach() {
+    if (this.currentTest?.state !== 'failed') return;
+    const name = 'FAIL-' + this.currentTest.title.replace(/[^a-z0-9]+/gi, '-').slice(0, 50);
+    try {
+      await shot(name);
+      console.log('  native views at failure:', JSON.stringify(await views()));
+      const dom = await session.browser.execute(() => ({
+        tabs: [...document.querySelectorAll('[role=tab]')].map((t) => t.textContent),
+        placeholders: document.querySelectorAll('[data-testid=native-pane]').length,
+        toast: document.querySelector('[role=status]')?.textContent ?? null,
+      }));
+      console.log('  dom:', JSON.stringify(dom));
+    } catch (e) {
+      console.log('  (no evidence: ' + e.message + ')');
+    }
+  },
+
+  async afterAll() {
+    try {
+      await session.browser?.deleteSession();
+    } catch {
+      /* already gone */
+    }
+    driver?.kill();
+    killStragglers();
+  },
+};

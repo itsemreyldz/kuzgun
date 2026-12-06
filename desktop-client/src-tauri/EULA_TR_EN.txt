@@ -1,0 +1,101 @@
+﻿KUZGUN — SON KULLANICI LİSANS SÖZLEŞMESİ / END USER LICENSE AGREEMENT
+Sürüm / Version 1.0
+
+=====================================================================
+TÜRKÇE
+=====================================================================
+
+Bu yazılımı kurarak veya kullanarak aşağıdaki şartları kabul etmiş olursunuz.
+Kabul etmiyorsanız kurulumu durdurun.
+
+1. LİSANS
+   KUZGUN ("Yazılım"), kişisel ve ticari amaçlarla kullanılmak üzere size
+   münhasır olmayan, devredilemez, ücretsiz bir kullanım hakkı verir. Yazılımın
+   kaynak kodu ile ilgili haklar, ilgili açık kaynak lisansı kapsamında
+   ayrıca düzenlenir.
+
+2. GİZLİLİK — SIFIR İZ İLKESİ
+   Yazılım yerel-öncelikli çalışır. Parolalarınız, kasanız (yer imleri,
+   ayarlar) ve gezinti verileriniz yalnızca cihazınızda, Argon2id ve
+   XChaCha20-Poly1305 ile şifrelenmiş olarak saklanır. Geliştiriciler dahil
+   hiç kimse bu verilere erişemez; unutulan ana parola kurtarılamaz.
+   Yazılım telemetri toplamaz ve verilerinizi bir sunucuya göndermez.
+
+3. GÜNCELLEMELER
+   Güncelleme denetimleri varsayılan olarak açıktır ve yalnızca dijital olarak
+   imzalanmış (Ed25519) statik bildirimleri kullanır. İmzası doğrulanamayan bir
+   güncelleme asla uygulanmaz. Ayarlardan otomatik güncellemeyi kapatabilirsiniz.
+
+4. İZLEYİCİ VE REKLAM ENGELLEME
+   Engelleme listeleri üçüncü taraf kaynaklara dayanır. Bazı web sitelerinin
+   engelleme nedeniyle hatalı çalışabileceğini kabul edersiniz.
+
+5. YASAL KULLANIM
+   Yazılımı yürürlükteki yasalara aykırı amaçlarla kullanmayacağınızı kabul
+   edersiniz. Yazılımı tersine mühendislikle kötüye kullanamaz, imza
+   doğrulamalarını devre dışı bırakacak biçimde değiştirip dağıtamazsınız.
+
+6. GARANTİ REDDİ
+   Yazılım "OLDUĞU GİBİ" sunulur. Yasaların izin verdiği azami ölçüde, açık
+   veya zımni hiçbir garanti (ticarete elverişlilik, belirli bir amaca
+   uygunluk, kesintisiz veya hatasız çalışma dahil) verilmez.
+
+7. SORUMLULUĞUN SINIRLANDIRILMASI
+   Yasaların izin verdiği azami ölçüde, geliştiriciler Yazılımın kullanımından
+   veya kullanılamamasından doğan dolaylı, arızi veya sonuç olarak ortaya
+   çıkan zararlardan (veri kaybı dahil) sorumlu tutulamaz. Kasa yedeklerinizi
+   almak sizin sorumluluğunuzdadır.
+
+8. UYGULANACAK HUKUK
+   Bu sözleşmeye Türkiye Cumhuriyeti hukuku uygulanır; zorunlu tüketici
+   hükümleri saklıdır.
+
+=====================================================================
+ENGLISH
+=====================================================================
+
+By installing or using this software you accept the terms below. If you do
+not accept them, stop the installation.
+
+1. LICENSE
+   KUZGUN (the "Software") grants you a non-exclusive, non-transferable,
+   royalty-free right to use the Software for personal and commercial
+   purposes. Rights to the source code are governed separately by the
+   applicable open-source license.
+
+2. PRIVACY — ZERO TRACE
+   The Software is local-first. Your passwords, your vault (bookmarks,
+   settings) and your browsing data are stored only on your device, encrypted
+   with Argon2id and XChaCha20-Poly1305. Nobody, including the developers, can
+   access this data; a forgotten master password cannot be recovered.
+   The Software collects no telemetry and sends your data to no server.
+
+3. UPDATES
+   Update checks are enabled by default and rely solely on digitally signed
+   (Ed25519) static manifests. An update whose signature cannot be verified is
+   never applied. You may disable automatic updates in the settings.
+
+4. TRACKER AND AD BLOCKING
+   Blocking lists rely on third-party sources. You accept that some websites
+   may malfunction because of blocking.
+
+5. LAWFUL USE
+   You agree not to use the Software for unlawful purposes. You may not
+   modify and redistribute the Software in a way that disables its signature
+   verification.
+
+6. DISCLAIMER OF WARRANTY
+   The Software is provided "AS IS". To the maximum extent permitted by law,
+   no warranty of any kind, express or implied, is given, including
+   merchantability, fitness for a particular purpose, or uninterrupted or
+   error-free operation.
+
+7. LIMITATION OF LIABILITY
+   To the maximum extent permitted by law, the developers shall not be liable
+   for any indirect, incidental or consequential damages (including data
+   loss) arising from the use of or inability to use the Software. Backing up
+   your vault is your responsibility.
+
+8. GOVERNING LAW
+   This agreement is governed by the laws of the Republic of Türkiye, subject
+   to mandatory consumer-protection provisions.

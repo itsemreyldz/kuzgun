@@ -1,0 +1,51 @@
+[package]
+name = "core-vault"
+description = "KUZGUN shared Rust core: secure memory, crypto, A/B vault storage, shield, updater, migrator"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[lib]
+name = "core_vault"
+crate-type = ["rlib", "cdylib", "staticlib"]
+
+
+[dependencies]
+argon2 = "0.6.0"
+base64 = "0.23.1"
+blake3 = "1.8.9"
+chacha20poly1305 = "0.11.0"
+ed25519-dalek = "3.0.0"
+getrandom = "0.4.3"
+parking_lot = "0.13.0"
+semver = "1.0.28"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.156"
+uniffi = { version = "0.33.0", optional = true }
+url = "2.5.9"
+ureq = { version = "3.6.0", optional = true }
+zeroize = { version = "1.9.2", features = ["zeroize_derive"] }
+
+[features]
+default = ["http"]
+http = ["dep:ureq"]
+# Kotlin / Swift bindings (see android-client and ios-client).
+uniffi = ["dep:uniffi", "http"]
+# Adds the `uniffi-bindgen` binary used to generate the bindings.
+bindgen = ["uniffi", "uniffi/cli"]
+
+[dev-dependencies]
+tempfile = "3.27.0"
+
+[target."cfg(unix)".dependencies]
+libc = "0.2.191"
+
+[target."cfg(windows)".dependencies]
+windows-sys = { version = "0.101.0", features = ["Win32_System_Memory", "Win32_Foundation"] }
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+required-features = ["bindgen"]

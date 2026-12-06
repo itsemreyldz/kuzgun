@@ -1,0 +1,155 @@
+@import 'tailwindcss';
+
+/* ── Liquid Obsidian tokens ─────────────────────────────────────────────
+   The three --kz-* variables are rewritten at runtime by Theme Studio. */
+:root {
+  --kz-accent: #00ffb4; /* Quantum Mint   */
+  --kz-ghost: #ff2a5f; /* Laser Crimson  */
+  --kz-glass-a: 0.72;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-obsidian: #000000;
+  --color-accent: var(--kz-accent);
+  --color-ghost: var(--kz-ghost);
+  --color-ink: #f4f4f6;
+  --color-ink-dim: #a1a1ad; /* 7.9:1 on #000 — passes AA for body text */
+  --color-line: rgba(255, 255, 255, 0.08);
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+  --font-mono: ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas, monospace;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: #000;
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+
+/* Glass surface: rgba(18,18,22,.72) + blur-2xl + 1px hairline */
+.glass {
+  background: rgba(18, 18, 22, var(--kz-glass-a));
+  -webkit-backdrop-filter: blur(40px);
+  backdrop-filter: blur(40px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.telemetry {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* Visible keyboard focus everywhere (never remove outlines without a replacement) */
+:where(button, a, input, select, textarea, [role='menuitem'], [role='separator'], [tabindex]):focus-visible {
+  outline: 2px solid var(--kz-accent);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+.ghost-mode :where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline-color: #6b7280;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--kz-accent) 35%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Scrollbars that match the obsidian theme */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+}
+
+/* ── Cockpit FX (see components/fx.tsx) ──────────────────────────────── */
+
+/* Magic UI shimmer: a spark slides across and spins behind the button face */
+.kz-shimmer-box {
+  container-type: size;
+}
+.kz-shimmer-slide {
+  animation: kz-shimmer-slide var(--speed, 3s) ease-in-out infinite alternate;
+}
+.kz-shimmer-spin {
+  translate: 0 0;
+  background: conic-gradient(
+    from calc(270deg - (var(--spread, 90deg) * 0.5)),
+    transparent 0,
+    var(--shimmer-color, #fff) var(--spread, 90deg),
+    transparent var(--spread, 90deg)
+  );
+  animation: kz-spin-around calc(var(--speed, 3s) * 2) infinite linear;
+}
+@keyframes kz-shimmer-slide {
+  to {
+    transform: translate(calc(100cqw - 100%), 0);
+  }
+}
+@keyframes kz-spin-around {
+  0% {
+    transform: translateZ(0) rotate(0);
+  }
+  15%,
+  35% {
+    transform: translateZ(0) rotate(90deg);
+  }
+  65%,
+  85% {
+    transform: translateZ(0) rotate(270deg);
+  }
+  100% {
+    transform: translateZ(0) rotate(360deg);
+  }
+}
+
+/* HUD ring: slow dashed orbit behind the radial command ring */
+@keyframes kz-orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.kz-orbit {
+  animation: kz-orbit 40s linear infinite;
+}
+
+/* Drag handle of the frameless window: never let text selection or image drags start there */
+[data-tauri-drag-region] {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Primary-button sheen: one soft sweep every few seconds */
+@keyframes kz-sheen {
+  0%,
+  62% {
+    transform: translateX(0) skewX(-12deg);
+  }
+  100% {
+    transform: translateX(520%) skewX(-12deg);
+  }
+}
+.kz-sheen {
+  animation: kz-sheen 3.8s ease-in-out infinite;
+}

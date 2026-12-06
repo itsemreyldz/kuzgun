@@ -1,0 +1,10 @@
+/target
+node_modules/
+dist/
+*.log
+# local secrets / keys
+*.key
+.env
+
+# Reference source of the UI libraries used for the cockpit FX (large, not shipped)
+design-arsenal/

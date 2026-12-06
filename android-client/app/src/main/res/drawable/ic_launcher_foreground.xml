@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Raven wing from assets/kuzgun-icon.svg, scaled into the adaptive-icon safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <group
+        android:pivotX="256"
+        android:pivotY="256"
+        android:scaleX="0.78"
+        android:scaleY="0.78">
+        <path
+            android:fillColor="#1E2229"
+            android:strokeColor="#33FFFFFF"
+            android:strokeWidth="2"
+            android:pathData="M148,340 L232,144 L276,204 L224,368 Z" />
+        <path
+            android:fillColor="#111318"
+            android:strokeColor="#00FFB4"
+            android:strokeWidth="4"
+            android:pathData="M232,144 L378,196 L292,232 L346,356 L224,368 L276,204 Z" />
+        <path
+            android:fillColor="#00FFB4"
+            android:pathData="M232,144 L378,196 L298,214 Z" />
+        <path
+            android:fillColor="#000000"
+            android:pathData="M274,177 a7,7 0 1,0 0.1,0 Z" />
+        <path
+            android:fillColor="#00FFB4"
+            android:pathData="M274,180.5 a3.5,3.5 0 1,0 0.1,0 Z" />
+    </group>
+</vector>

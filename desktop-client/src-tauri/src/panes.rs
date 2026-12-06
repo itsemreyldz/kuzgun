@@ -1,0 +1,855 @@
+//! Native page panes: every tab's website lives in its own Tauri child
+//! webview inside the main window, positioned over the UI's content area.
+//!
+//! Why not an `<iframe>`: sites such as YouTube or Google send
+//! `X-Frame-Options` / `frame-ancestors` and refuse to be framed. A child
+//! webview is a top-level browsing context, so nothing is refused.
+//!
+//! The UI describes the *desired* state (which tabs exist, their URLs and
+//! where the visible ones go) and calls [`sync`]; [`plan`] diffs that against
+//! what exists. The diffing is pure and unit-tested; only [`execute`] touches
+//! Tauri.
+//!
+//! Security model
+//! * Page webviews carry no capability, and Tauri denies IPC from non-local
+//!   origins, so a site cannot reach vault commands.
+//! * [`decide_navigation`] additionally refuses every navigation to the app's
+//!   own origin (`tauri.localhost`, the dev server, …) so a page can never
+//!   turn itself into a "local" origin, and applies the shield to documents.
+//! * Pages talk to the shell through a per-pane secret navigation to a
+//!   private scheme (`kuzgun-cmd://<token>/…`) that is intercepted and
+//!   cancelled; no IPC is exposed to them.
+
+use crate::{AppState, CmdError, CmdResult};
+use core_vault::{
+    shield::{Request, ResourceType},
+    Shield,
+};
+use parking_lot::Mutex;
+use serde::{Deserialize, Serialize};
+use std::{collections::HashMap, sync::Arc};
+use tauri::{
+    webview::WebviewBuilder, AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Url, WebviewUrl,
+};
+
+/// Event the UI listens to (sent to the main webview only).
+pub const EVT_PANE: &str = "kuzgun://pane";
+/// Private scheme pages use to message the shell (always cancelled).
+pub const CMD_SCHEME: &str = "kuzgun-cmd";
+
+const MAIN_LABEL: &str = "main";
+const MAX_PANES: usize = 32;
+const MAX_URL_LEN: usize = 2048;
+const MAX_TITLE_CHARS: usize = 200;
+const MAX_FP_BATCH: usize = 50;
+const MAX_FP_QUERY: usize = 64 * 1024;
+const DEV_PORT: u16 = 5173;
+const APP_HOSTS: [&str; 3] = ["tauri.localhost", "ipc.localhost", "asset.localhost"];
+const FALLBACK: PaneRect = PaneRect { x: 0.0, y: 0.0, w: 800.0, h: 600.0 };
+
+// ───────────────────────────── wire types ─────────────────────────────
+
+/// Content-area box in logical (CSS) pixels, relative to the window's client area.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+pub struct PaneRect {
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+}
+
+impl PaneRect {
+    fn is_sane(&self) -> bool {
+        [self.x, self.y, self.w, self.h].iter().all(|v| v.is_finite() && v.abs() < 100_000.0)
+            && self.w >= 1.0
+            && self.h >= 1.0
+    }
+}
+
+/// One tab as the UI wants it. `rect: None` means "keep it, but hidden".
+/// An empty `url` means the tab shows the start page (no webview).
+#[derive(Debug, Clone, Deserialize)]
+pub struct PaneSpec {
+    pub id: String,
+    pub url: String,
+    pub private: bool,
+    pub rect: Option<PaneRect>,
+}
+
+/// Messages from panes to the UI.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum PaneEvent {
+    Location { id: String, url: String },
+    Title { id: String, title: String },
+    /// A navigation the shield refused. `current` is the URL the pane still shows ("" if none).
+    Blocked { id: String, url: String, current: String },
+    /// Right-button hold inside a page (coordinates relative to the pane).
+    Ring { id: String, x: f64, y: f64 },
+    Ghost,
+}
+
+// ───────────────────────────── validation ─────────────────────────────
+
+fn valid_id(id: &str) -> bool {
+    !id.is_empty() && id.len() <= 64 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+
+/// True for URLs that would be served by (or be mistaken for) the app itself.
+fn is_app_origin(url: &Url, dev: bool) -> bool {
+    let host = url.host_str().unwrap_or_default().to_ascii_lowercase();
+    if APP_HOSTS.contains(&host.as_str()) {
+        return true;
+    }
+    dev && url.port_or_known_default() == Some(DEV_PORT) && matches!(host.as_str(), "localhost" | "127.0.0.1" | "[::1]")
+}
+
+/// Check what the UI sent and normalise the URLs (so later comparisons are exact).
+pub fn validate(specs: Vec<PaneSpec>, dev: bool) -> Result<Vec<PaneSpec>, String> {
+    if specs.len() > MAX_PANES {
+        return Err(format!("too many panes (max {MAX_PANES})"));
+    }
+    let mut seen = std::collections::HashSet::new();
+    let mut out = Vec::with_capacity(specs.len());
+    for mut s in specs {
+        if !valid_id(&s.id) || !seen.insert(s.id.clone()) {
+            return Err("invalid or duplicate pane id".into());
+        }
+        if let Some(r) = s.rect {
+            if !r.is_sane() {
+                return Err("invalid pane rectangle".into());
+            }
+        }
+        if !s.url.is_empty() {
+            if s.url.len() > MAX_URL_LEN {
+                return Err("url too long".into());
+            }
+            let u = Url::parse(&s.url).map_err(|_| "invalid url".to_string())?;
+            if !matches!(u.scheme(), "http" | "https") || u.host_str().is_none() || is_app_origin(&u, dev) {
+                return Err("url not allowed in a page pane".into());
+            }
+            s.url = u.to_string();
+        }
+        out.push(s);
+    }
+    Ok(out)
+}
+
+// ───────────────────────────── navigation gate ─────────────────────────────
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum PaneCommand {
+    Ring { x: f64, y: f64 },
+    Ghost,
+    /// `(api, page url)` pairs reported by the fingerprint guard.
+    Fingerprint(Vec<(String, String)>),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum NavDecision {
+    Allow,
+    Block,
+    /// A message from the page: handle it and cancel the navigation.
+    Command(PaneCommand),
+}
+
+fn clip(s: &str, max_chars: usize) -> String {
+    s.chars().take(max_chars).collect()
+}
+
+fn parse_command(url: &Url, token: &str) -> Option<PaneCommand> {
+    // kuzgun-cmd://<token>/<name>?…  — the token is a per-pane secret.
+    if url.host_str() != Some(token) {
+        return None;
+    }
+    let q: HashMap<String, String> = url.query_pairs().map(|(k, v)| (k.into_owned(), v.into_owned())).collect();
+    match url.path() {
+        "/ring" => {
+            let c = |k: &str| q.get(k).and_then(|v| v.parse::<f64>().ok()).filter(|v| v.is_finite() && v.abs() < 100_000.0);
+            Some(PaneCommand::Ring { x: c("x")?, y: c("y")? })
+        }
+        "/ghost" => Some(PaneCommand::Ghost),
+        "/fp" => {
+            let d = q.get("d")?;
+            if d.len() > MAX_FP_QUERY {
+                return None;
+            }
+            let list: Vec<(String, String)> = serde_json::from_str(d).ok()?;
+            Some(PaneCommand::Fingerprint(
+                list.into_iter().take(MAX_FP_BATCH).map(|(api, href)| (clip(&api, 64), clip(&href, 512))).collect(),
+            ))
+        }
+        _ => None,
+    }
+}
+
+/// Gate for every top-level navigation inside a page pane.
+pub fn decide_navigation(url: &Url, token: &str, dev: bool, shield: &Shield) -> NavDecision {
+    match url.scheme() {
+        "about" => {
+            if url.as_str() == "about:blank" {
+                NavDecision::Allow
+            } else {
+                NavDecision::Block
+            }
+        }
+        "blob" => NavDecision::Allow,
+        CMD_SCHEME => parse_command(url, token).map_or(NavDecision::Block, NavDecision::Command),
+        "http" | "https" => {
+            if is_app_origin(url, dev) {
+                return NavDecision::Block;
+            }
+            let req = Request { url: url.as_str(), source_url: None, resource_type: ResourceType::Document };
+            if shield.check(&req).is_blocked() {
+                NavDecision::Block
+            } else {
+                NavDecision::Allow
+            }
+        }
+        _ => NavDecision::Block, // file:, tauri:, data:, javascript:, intent-style schemes …
+    }
+}
+
+// ───────────────────────────── planning ─────────────────────────────
+
+/// What the shell knows about one live pane.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PaneEntry {
+    /// The URL the pane is (or is about to be) showing.
+    pub url: String,
+    /// Last URL the gate allowed; what the UI is told to fall back to.
+    pub committed: String,
+    /// A URL the gate refused; the UI echoing it back must not retry it.
+    pub blocked: Option<String>,
+    pub private: bool,
+    pub shown: bool,
+    pub rect: Option<PaneRect>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Op {
+    Create { id: String, url: String, private: bool, rect: PaneRect, show: bool },
+    Navigate { id: String, url: String },
+    Place { id: String, rect: PaneRect },
+    Show { id: String },
+    Hide { id: String },
+    Close { id: String },
+}
+
+/// Diff the desired state against the live panes. Closes come first.
+pub fn plan(existing: &HashMap<String, PaneEntry>, specs: &[PaneSpec], fallback: PaneRect) -> Vec<Op> {
+    let mut closes = Vec::new();
+    let mut ops = Vec::new();
+
+    for id in existing.keys() {
+        let wanted = specs.iter().any(|s| &s.id == id && !s.url.is_empty());
+        if !wanted {
+            closes.push(Op::Close { id: id.clone() });
+        }
+    }
+    closes.sort_by(|a, b| format!("{a:?}").cmp(&format!("{b:?}"))); // deterministic
+
+    for s in specs.iter().filter(|s| !s.url.is_empty()) {
+        let create = |ops: &mut Vec<Op>| {
+            ops.push(Op::Create {
+                id: s.id.clone(),
+                url: s.url.clone(),
+                private: s.private,
+                rect: s.rect.unwrap_or(fallback),
+                show: s.rect.is_some(),
+            })
+        };
+        match existing.get(&s.id) {
+            None => create(&mut ops),
+            Some(e) if e.private != s.private => {
+                closes.push(Op::Close { id: s.id.clone() });
+                create(&mut ops);
+            }
+            Some(e) => {
+                if s.url != e.url && e.blocked.as_deref() != Some(s.url.as_str()) {
+                    ops.push(Op::Navigate { id: s.id.clone(), url: s.url.clone() });
+                }
+                match s.rect {
+                    Some(r) => {
+                        if e.rect != Some(r) {
+                            ops.push(Op::Place { id: s.id.clone(), rect: r });
+                        }
+                        if !e.shown {
+                            ops.push(Op::Show { id: s.id.clone() });
+                        }
+                    }
+                    None => {
+                        if e.shown {
+                            ops.push(Op::Hide { id: s.id.clone() });
+                        }
+                    }
+                }
+            }
+        }
+    }
+    closes.extend(ops);
+    closes
+}
+
+/// Record an operation in the registry (done *before* it is executed so that
+/// navigation callbacks fired during execution find the entry).
+pub fn commit(entries: &mut HashMap<String, PaneEntry>, op: &Op) {
+    match op {
+        Op::Create { id, url, private, rect, show } => {
+            entries.insert(
+                id.clone(),
+                PaneEntry {
+                    url: url.clone(),
+                    committed: String::new(),
+                    blocked: None,
+                    private: *private,
+                    shown: *show,
+                    rect: Some(*rect),
+                },
+            );
+        }
+        Op::Navigate { id, url } => {
+            if let Some(e) = entries.get_mut(id) {
+                e.url = url.clone();
+                e.blocked = None;
+            }
+        }
+        Op::Place { id, rect } => {
+            if let Some(e) = entries.get_mut(id) {
+                e.rect = Some(*rect);
+            }
+        }
+        Op::Show { id } => {
+            if let Some(e) = entries.get_mut(id) {
+                e.shown = true;
+            }
+        }
+        Op::Hide { id } => {
+            if let Some(e) = entries.get_mut(id) {
+                e.shown = false;
+            }
+        }
+        Op::Close { id } => {
+            entries.remove(id);
+        }
+    }
+}
+
+// ───────────────────────────── page script ─────────────────────────────
+
+const PANE_SCRIPT: &str = r#"
+(() => {
+  if (window.__kuzgunPane) return;
+  try { Object.defineProperty(window, '__kuzgunPane', { value: true }); } catch (_) { return; }
+  const TOKEN = '__TOKEN__';
+  // Capture what we need now so later page scripts cannot observe or tamper with it.
+  const createEl = Document.prototype.createElement, setAttr = Element.prototype.setAttribute, click = HTMLElement.prototype.click;
+  const send = (name, query) => {
+    try {
+      const a = createEl.call(document, 'a');
+      setAttr.call(a, 'href', 'kuzgun-cmd://' + TOKEN + '/' + name + (query ? '?' + query : ''));
+      click.call(a);
+    } catch (_) { /* best effort */ }
+  };
+
+  // Right-button hold → radial command ring.
+  let timer = null, sx = 0, sy = 0, swallow = false;
+  const cancel = () => { if (timer !== null) { clearTimeout(timer); timer = null; } };
+  addEventListener('mousedown', (e) => {
+    if (e.button !== 2) return;
+    sx = e.clientX; sy = e.clientY; cancel();
+    timer = setTimeout(() => { timer = null; swallow = true; send('ring', 'x=' + sx + '&y=' + sy); }, 350);
+  }, true);
+  addEventListener('mousemove', (e) => { if (timer !== null && Math.hypot(e.clientX - sx, e.clientY - sy) > 10) cancel(); }, true);
+  addEventListener('mouseup', (e) => { if (e.button === 2) cancel(); }, true);
+  addEventListener('contextmenu', (e) => { if (swallow) { swallow = false; e.preventDefault(); e.stopPropagation(); } else { cancel(); } }, true);
+
+  // Ctrl+Shift+X → Ghost Mode, even while a page has the keyboard focus.
+  addEventListener('keydown', (e) => {
+    if (e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey && (e.key === 'X' || e.key === 'x')) { e.preventDefault(); send('ghost'); }
+  }, true);
+
+  // Fingerprint probes reported by the guard script → X-Ray (batched).
+  const queue = []; let flushTimer = null;
+  const flush = () => { flushTimer = null; if (queue.length) send('fp', 'd=' + encodeURIComponent(JSON.stringify(queue.splice(0, 50)))); };
+  try {
+    Object.defineProperty(window, '__KUZGUN_FP__', {
+      value: (api, href) => {
+        if (queue.length < 200) queue.push([String(api).slice(0, 64), String(href).slice(0, 512)]);
+        if (flushTimer === null) flushTimer = setTimeout(flush, 300);
+      },
+    });
+  } catch (_) { /* already defined */ }
+})();
+"#;
+
+fn pane_script(token: &str) -> String {
+    PANE_SCRIPT.replace("__TOKEN__", token)
+}
+
+fn new_token() -> Result<String, String> {
+    let mut b = [0u8; 16];
+    getrandom::fill(&mut b).map_err(|e| format!("no randomness: {e}"))?;
+    Ok(b.iter().map(|x| format!("{x:02x}")).collect())
+}
+
+// ───────────────────────────── runtime ─────────────────────────────
+
+/// Live panes plus the gate that serialises [`sync`] calls. The registry lock
+/// is only ever held for short, Tauri-free critical sections (navigation
+/// callbacks run on the main thread, which `sync` waits for).
+#[derive(Default)]
+pub struct Panes {
+    entries: Arc<Mutex<HashMap<String, PaneEntry>>>,
+    gate: Mutex<()>,
+    last_rect: Mutex<Option<PaneRect>>,
+}
+
+fn label(id: &str) -> String {
+    format!("pane-{id}")
+}
+
+fn emit(app: &AppHandle, ev: &PaneEvent) {
+    let _ = app.emit_to(MAIN_LABEL, EVT_PANE, ev);
+}
+
+fn is_page_url(u: &str) -> bool {
+    u.starts_with("http://") || u.starts_with("https://")
+}
+
+fn handle_navigation(
+    app: &AppHandle,
+    entries: &Mutex<HashMap<String, PaneEntry>>,
+    id: &str,
+    token: &str,
+    shield: &Shield,
+    url: &Url,
+) -> bool {
+    match decide_navigation(url, token, cfg!(debug_assertions), shield) {
+        NavDecision::Allow => {
+            if is_page_url(url.as_str()) {
+                if let Some(e) = entries.lock().get_mut(id) {
+                    e.committed = url.to_string();
+                    e.url = e.committed.clone();
+                    e.blocked = None;
+                }
+                emit(app, &PaneEvent::Location { id: id.to_string(), url: url.to_string() });
+            }
+            true
+        }
+        NavDecision::Block => {
+            let current = {
+                let mut m = entries.lock();
+                match m.get_mut(id) {
+                    Some(e) => {
+                        e.blocked = Some(url.to_string());
+                        e.url = e.committed.clone();
+                        e.committed.clone()
+                    }
+                    None => String::new(),
+                }
+            };
+            emit(app, &PaneEvent::Blocked { id: id.to_string(), url: url.to_string(), current });
+            false
+        }
+        NavDecision::Command(cmd) => {
+            match cmd {
+                PaneCommand::Ring { x, y } => emit(app, &PaneEvent::Ring { id: id.to_string(), x, y }),
+                PaneCommand::Ghost => emit(app, &PaneEvent::Ghost),
+                PaneCommand::Fingerprint(list) => {
+                    for (api, href) in list {
+                        shield.report_fingerprint(&href, &api);
+                    }
+                }
+            }
+            false // never actually navigate to the private scheme
+        }
+    }
+}
+
+fn create_pane(
+    app: &AppHandle,
+    state: &AppState,
+    id: &str,
+    url: &str,
+    private: bool,
+    rect: PaneRect,
+    show: bool,
+) -> Result<(), String> {
+    let window = app.get_window(MAIN_LABEL).ok_or("main window missing")?;
+    let parsed = Url::parse(url).map_err(|e| e.to_string())?;
+    let token = new_token()?;
+    let guard_on = state.vault.lock().as_ref().is_none_or(|v| v.data().settings.fingerprint_guard);
+
+    let nav_app = app.clone();
+    let nav_entries = state.panes.entries.clone();
+    let nav_id = id.to_string();
+    let nav_token = token.clone();
+    let nav_shield = state.shield.clone();
+
+    let title_app = app.clone();
+    let title_entries = state.panes.entries.clone();
+    let title_id = id.to_string();
+
+    let mut builder = WebviewBuilder::new(label(id), WebviewUrl::External(parsed))
+        .incognito(private)
+        .disable_drag_drop_handler() // let sites use normal HTML5 drag & drop / file drops
+        .initialization_script(pane_script(&token))
+        .on_navigation(move |u| handle_navigation(&nav_app, &nav_entries, &nav_id, &nav_token, &nav_shield, u))
+        .on_document_title_changed(move |wv, title| {
+            // Single-page apps (YouTube, …) change the URL without a navigation event; the title change catches them.
+            if let Ok(u) = wv.url() {
+                if is_page_url(u.as_str()) {
+                    let changed = match title_entries.lock().get_mut(&title_id) {
+                        // A navigation requested by the UI is still pending (url != committed): the old page's
+                        // title change must not drag the address bar back.
+                        Some(e) if e.url != u.as_str() && (e.committed.is_empty() || e.url == e.committed) => {
+                            e.url = u.to_string();
+                            e.committed = e.url.clone();
+                            true
+                        }
+                        _ => false,
+                    };
+                    if changed {
+                        emit(&title_app, &PaneEvent::Location { id: title_id.clone(), url: u.to_string() });
+                    }
+                }
+            }
+            emit(&title_app, &PaneEvent::Title { id: title_id.clone(), title: clip(&title, MAX_TITLE_CHARS) });
+        });
+    if guard_on {
+        builder = builder.initialization_script_for_all_frames(state.shield.fingerprint_guard_script());
+    }
+    #[cfg(feature = "e2e")]
+    if let Some(args) = crate::e2e_browser_args() {
+        builder = builder.additional_browser_args(&args);
+    }
+    if state.portable {
+        // Every webview of the app must share one data directory (WebView2 requirement).
+        builder = builder.data_directory(state.data_dir.join("webview"));
+    }
+
+    let wv = window
+        .add_child(builder, LogicalPosition::new(rect.x, rect.y), LogicalSize::new(rect.w, rect.h))
+        .map_err(|e| e.to_string())?;
+    if !show {
+        wv.hide().map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+fn execute(app: &AppHandle, state: &AppState, op: &Op) -> Result<(), String> {
+    let webview = |id: &str| app.get_webview(&label(id)).ok_or_else(|| format!("pane {id} missing"));
+    match op {
+        Op::Create { id, url, private, rect, show } => create_pane(app, state, id, url, *private, *rect, *show),
+        Op::Navigate { id, url } => {
+            let u = Url::parse(url).map_err(|e| e.to_string())?;
+            webview(id)?.navigate(u).map_err(|e| e.to_string())
+        }
+        Op::Place { id, rect } => {
+            let wv = webview(id)?;
+            wv.set_position(LogicalPosition::new(rect.x, rect.y)).map_err(|e| e.to_string())?;
+            wv.set_size(LogicalSize::new(rect.w, rect.h)).map_err(|e| e.to_string())
+        }
+        Op::Show { id } => webview(id)?.show().map_err(|e| e.to_string()),
+        Op::Hide { id } => webview(id)?.hide().map_err(|e| e.to_string()),
+        Op::Close { id } => match app.get_webview(&label(id)) {
+            Some(wv) => wv.close().map_err(|e| e.to_string()),
+            None => Ok(()),
+        },
+    }
+}
+
+/// Bring the live panes in line with `specs`. Idempotent; the UI may call it freely.
+pub fn sync(app: &AppHandle, state: &AppState, specs: Vec<PaneSpec>) -> CmdResult<()> {
+    let specs = validate(specs, cfg!(debug_assertions)).map_err(|m| CmdError::new("invalid_input", m))?;
+    let panes = &state.panes;
+    let _serial = panes.gate.lock();
+
+    let fallback = {
+        let mut last = panes.last_rect.lock();
+        if let Some(r) = specs.iter().find_map(|s| s.rect) {
+            *last = Some(r);
+        }
+        last.unwrap_or(FALLBACK)
+    };
+    let snapshot = panes.entries.lock().clone();
+
+    let mut first_error: Option<String> = None;
+    for op in plan(&snapshot, &specs, fallback) {
+        commit(&mut panes.entries.lock(), &op);
+        if let Err(e) = execute(app, state, &op) {
+            if let Op::Create { id, .. } = &op {
+                panes.entries.lock().remove(id); // creation failed: forget it so the next sync retries
+            }
+            first_error.get_or_insert(e);
+        }
+    }
+    match first_error {
+        None => Ok(()),
+        Some(e) => Err(CmdError::internal(e)),
+    }
+}
+
+/// The fixed script behind each history action. Nothing from the UI is ever spliced into it.
+fn history_script(action: &str) -> Option<&'static str> {
+    match action {
+        "back" => Some("history.back()"),
+        "forward" => Some("history.forward()"),
+        "reload" => Some("location.reload()"),
+        _ => None,
+    }
+}
+
+/// Back / forward / reload for one page webview (the cockpit's navigation buttons).
+pub fn history(app: &AppHandle, id: &str, action: &str) -> CmdResult<()> {
+    if !valid_id(id) {
+        return Err(CmdError::new("invalid_input", "invalid pane id"));
+    }
+    let script = history_script(action).ok_or_else(|| CmdError::new("invalid_input", "unknown history action"))?;
+    let wv = app
+        .get_webview(&label(id))
+        .ok_or_else(|| CmdError::new("not_found", format!("pane {id} is not open")))?;
+    wv.eval(script).map_err(|e| CmdError::internal(e.to_string()))
+}
+
+/// Wipe cookies, caches and storage of every webview ("RAM burn").
+pub fn clear_all_data(app: &AppHandle) {
+    for (_, wv) in app.webviews() {
+        let _ = wv.clear_all_browsing_data();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const TOKEN: &str = "0123456789abcdef0123456789abcdef";
+
+    fn url(s: &str) -> Url {
+        Url::parse(s).unwrap()
+    }
+
+    fn rect(x: f64) -> PaneRect {
+        PaneRect { x, y: 100.0, w: 600.0, h: 400.0 }
+    }
+
+    fn spec(id: &str, u: &str, r: Option<PaneRect>) -> PaneSpec {
+        PaneSpec { id: id.into(), url: u.into(), private: false, rect: r }
+    }
+
+    fn entry(u: &str, shown: bool, r: Option<PaneRect>) -> PaneEntry {
+        PaneEntry { url: u.into(), committed: u.into(), blocked: None, private: false, shown, rect: r }
+    }
+
+    // ── validation ──
+
+    #[test]
+    fn validate_normalises_and_rejects() {
+        let ok = validate(vec![spec("t1", "https://example.com", Some(rect(0.0))), spec("t2", "", None)], false).unwrap();
+        assert_eq!(ok[0].url, "https://example.com/");
+        assert_eq!(ok[1].url, "");
+
+        for bad in ["javascript:alert(1)", "file:///C:/x", "tauri://localhost/", "data:text/html,x", "https://tauri.localhost/", "http://ipc.localhost/"] {
+            assert!(validate(vec![spec("t", bad, None)], false).is_err(), "{bad}");
+        }
+        assert!(validate(vec![spec("a b", "https://x.com", None)], false).is_err());
+        assert!(validate(vec![spec("a", "https://x.com", None), spec("a", "", None)], false).is_err());
+        assert!(validate(vec![spec("a", "https://x.com", Some(PaneRect { x: 0.0, y: 0.0, w: f64::NAN, h: 5.0 }))], false).is_err());
+        assert!(validate(vec![spec("a", "https://x.com", Some(PaneRect { x: 0.0, y: 0.0, w: 0.0, h: 5.0 }))], false).is_err());
+        let many: Vec<_> = (0..40).map(|i| spec(&format!("t{i}"), "", None)).collect();
+        assert!(validate(many, false).is_err());
+    }
+
+    #[test]
+    fn dev_server_is_app_origin_only_in_debug() {
+        assert!(validate(vec![spec("a", "http://localhost:5173/", None)], true).is_err());
+        assert!(validate(vec![spec("a", "http://localhost:5173/", None)], false).is_ok());
+        // other local dev servers are ordinary websites
+        assert!(validate(vec![spec("a", "http://localhost:3000/", None)], true).is_ok());
+    }
+
+    // ── navigation gate ──
+
+    #[test]
+    fn gate_allows_sites_and_blocks_everything_else() {
+        let shield = Shield::new_empty();
+        shield.hot_reload("||bad.example^$document").unwrap();
+        let d = |s: &str, dev| decide_navigation(&url(s), TOKEN, dev, &shield);
+        assert_eq!(d("https://www.youtube.com/watch?v=x", false), NavDecision::Allow);
+        assert_eq!(d("about:blank", false), NavDecision::Allow);
+        assert_eq!(d("about:config", false), NavDecision::Block);
+        assert_eq!(d("https://bad.example/x", false), NavDecision::Block);
+        assert_eq!(d("https://tauri.localhost/index.html", false), NavDecision::Block);
+        assert_eq!(d("http://localhost:5173/", true), NavDecision::Block);
+        assert_eq!(d("file:///C:/Windows/win.ini", false), NavDecision::Block);
+        assert_eq!(d("tauri://localhost/", false), NavDecision::Block);
+        assert_eq!(d("data:text/html,<script>1</script>", false), NavDecision::Block);
+        assert_eq!(d("javascript:alert(1)", false), NavDecision::Block);
+        assert_eq!(d("ms-settings:", false), NavDecision::Block);
+    }
+
+    #[test]
+    fn page_commands_need_the_secret_token() {
+        let shield = Shield::new_empty();
+        let d = |s: &str| decide_navigation(&url(s), TOKEN, false, &shield);
+        assert_eq!(d(&format!("kuzgun-cmd://{TOKEN}/ghost")), NavDecision::Command(PaneCommand::Ghost));
+        assert_eq!(
+            d(&format!("kuzgun-cmd://{TOKEN}/ring?x=12.5&y=40")),
+            NavDecision::Command(PaneCommand::Ring { x: 12.5, y: 40.0 })
+        );
+        // wrong token, missing token, unknown command, malformed numbers: all refused (and never navigated)
+        assert_eq!(d("kuzgun-cmd://deadbeef/ghost"), NavDecision::Block);
+        assert_eq!(d("kuzgun-cmd:///ghost"), NavDecision::Block);
+        assert_eq!(d(&format!("kuzgun-cmd://{TOKEN}/format-disk")), NavDecision::Block);
+        assert_eq!(d(&format!("kuzgun-cmd://{TOKEN}/ring?x=NaN&y=1")), NavDecision::Block);
+        assert_eq!(d(&format!("kuzgun-cmd://{TOKEN}/ring?x=1")), NavDecision::Block);
+    }
+
+    #[test]
+    fn fingerprint_batches_are_bounded() {
+        let shield = Shield::new_empty();
+        let many: Vec<(String, String)> = (0..80).map(|i| (format!("api{i}{}", "x".repeat(200)), "h".repeat(400))).collect();
+        let json = serde_json::to_string(&many).unwrap();
+        let mut u = url(&format!("kuzgun-cmd://{TOKEN}/fp"));
+        u.query_pairs_mut().append_pair("d", &json);
+        match decide_navigation(&u, TOKEN, false, &shield) {
+            NavDecision::Command(PaneCommand::Fingerprint(list)) => {
+                assert_eq!(list.len(), MAX_FP_BATCH);
+                assert!(list.iter().all(|(a, h)| a.chars().count() <= 64 && h.chars().count() <= 512));
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+        let junk = url(&format!("kuzgun-cmd://{TOKEN}/fp?d=not-json"));
+        assert_eq!(decide_navigation(&junk, TOKEN, false, &shield), NavDecision::Block);
+    }
+
+    // ── planning ──
+
+    #[test]
+    fn first_sync_creates_visible_and_hidden_panes() {
+        let specs = [spec("a", "https://a.example/", Some(rect(0.0))), spec("b", "https://b.example/", None), spec("c", "", None)];
+        let ops = plan(&HashMap::new(), &specs, rect(7.0));
+        assert_eq!(
+            ops,
+            vec![
+                Op::Create { id: "a".into(), url: "https://a.example/".into(), private: false, rect: rect(0.0), show: true },
+                // hidden tabs are created at the last known content rect, then hidden
+                Op::Create { id: "b".into(), url: "https://b.example/".into(), private: false, rect: rect(7.0), show: false },
+            ]
+        );
+    }
+
+    #[test]
+    fn tab_switch_hides_one_and_shows_the_other() {
+        let mut live = HashMap::new();
+        live.insert("a".to_string(), entry("https://a.example/", true, Some(rect(0.0))));
+        live.insert("b".to_string(), entry("https://b.example/", false, Some(rect(0.0))));
+        let specs = [spec("a", "https://a.example/", None), spec("b", "https://b.example/", Some(rect(0.0)))];
+        assert_eq!(plan(&live, &specs, FALLBACK), vec![Op::Hide { id: "a".into() }, Op::Show { id: "b".into() }]);
+    }
+
+    #[test]
+    fn overlay_open_hides_everything_and_closing_it_restores() {
+        let mut live = HashMap::new();
+        live.insert("a".to_string(), entry("https://a.example/", true, Some(rect(0.0))));
+        let hidden = [spec("a", "https://a.example/", None)];
+        assert_eq!(plan(&live, &hidden, FALLBACK), vec![Op::Hide { id: "a".into() }]);
+        commit(&mut live, &Op::Hide { id: "a".into() });
+        assert!(plan(&live, &hidden, FALLBACK).is_empty(), "idempotent");
+        let back = [spec("a", "https://a.example/", Some(rect(0.0)))];
+        assert_eq!(plan(&live, &back, FALLBACK), vec![Op::Show { id: "a".into() }]);
+    }
+
+    #[test]
+    fn resize_moves_the_pane_without_reloading() {
+        let mut live = HashMap::new();
+        live.insert("a".to_string(), entry("https://a.example/", true, Some(rect(0.0))));
+        let specs = [spec("a", "https://a.example/", Some(rect(300.0)))];
+        assert_eq!(plan(&live, &specs, FALLBACK), vec![Op::Place { id: "a".into(), rect: rect(300.0) }]);
+    }
+
+    #[test]
+    fn address_bar_navigation_navigates_but_in_page_links_do_not_echo() {
+        let mut live = HashMap::new();
+        live.insert("a".to_string(), entry("https://a.example/", true, Some(rect(0.0))));
+        let go = [spec("a", "https://other.example/", Some(rect(0.0)))];
+        assert_eq!(plan(&live, &go, FALLBACK), vec![Op::Navigate { id: "a".into(), url: "https://other.example/".into() }]);
+
+        // the page followed a link; the UI echoes the new location back: nothing to do
+        live.get_mut("a").unwrap().url = "https://a.example/next".into();
+        let echo = [spec("a", "https://a.example/next", Some(rect(0.0)))];
+        assert!(plan(&live, &echo, FALLBACK).is_empty());
+    }
+
+    #[test]
+    fn a_blocked_url_is_not_retried_until_the_user_asks_for_something_else() {
+        let mut live = HashMap::new();
+        let mut e = entry("https://a.example/", true, Some(rect(0.0)));
+        e.blocked = Some("https://bad.example/".into());
+        live.insert("a".to_string(), e);
+        let stale = [spec("a", "https://bad.example/", Some(rect(0.0)))];
+        assert!(plan(&live, &stale, FALLBACK).is_empty());
+        let other = [spec("a", "https://good.example/", Some(rect(0.0)))];
+        assert_eq!(plan(&live, &other, FALLBACK).len(), 1);
+    }
+
+    #[test]
+    fn closed_tabs_and_start_pages_close_their_webview_first() {
+        let mut live = HashMap::new();
+        live.insert("gone".to_string(), entry("https://g.example/", true, Some(rect(0.0))));
+        live.insert("home".to_string(), entry("https://h.example/", true, Some(rect(0.0))));
+        let specs = [spec("home", "", Some(rect(0.0))), spec("new", "https://n.example/", Some(rect(0.0)))];
+        let ops = plan(&live, &specs, FALLBACK);
+        assert!(matches!(ops[0], Op::Close { .. }) && matches!(ops[1], Op::Close { .. }));
+        assert!(matches!(ops[2], Op::Create { .. }));
+        assert_eq!(ops.len(), 3);
+    }
+
+    #[test]
+    fn switching_a_tab_between_private_and_normal_recreates_it() {
+        let mut live = HashMap::new();
+        live.insert("a".to_string(), entry("https://a.example/", true, Some(rect(0.0))));
+        let mut s = spec("a", "https://a.example/", Some(rect(0.0)));
+        s.private = true;
+        let ops = plan(&live, &[s], FALLBACK);
+        assert!(matches!(ops[0], Op::Close { .. }));
+        assert!(matches!(&ops[1], Op::Create { private: true, .. }));
+    }
+
+    #[test]
+    fn history_actions_map_to_fixed_scripts() {
+        assert_eq!(history_script("back"), Some("history.back()"));
+        assert_eq!(history_script("forward"), Some("history.forward()"));
+        assert_eq!(history_script("reload"), Some("location.reload()"));
+        assert_eq!(history_script("alert(1)"), None);
+        assert_eq!(history_script(""), None);
+    }
+
+    #[test]
+    fn commit_tracks_state() {
+        let mut m = HashMap::new();
+        let create = Op::Create { id: "a".into(), url: "https://a.example/".into(), private: true, rect: rect(0.0), show: false };
+        commit(&mut m, &create);
+        assert!(m["a"].private && !m["a"].shown && m["a"].committed.is_empty());
+        commit(&mut m, &Op::Show { id: "a".into() });
+        commit(&mut m, &Op::Place { id: "a".into(), rect: rect(5.0) });
+        assert!(m["a"].shown && m["a"].rect == Some(rect(5.0)));
+        commit(&mut m, &Op::Close { id: "a".into() });
+        assert!(m.is_empty());
+    }
+
+    #[test]
+    fn pane_script_embeds_the_token_and_guards_against_page_tampering() {
+        let s = pane_script(TOKEN);
+        assert!(s.contains(TOKEN) && !s.contains("__TOKEN__"));
+        assert!(s.contains("Document.prototype.createElement") && s.contains("__KUZGUN_FP__"));
+    }
+
+    #[test]
+    fn events_serialise_with_a_kind_tag() {
+        let j = serde_json::to_string(&PaneEvent::Blocked { id: "a".into(), url: "u".into(), current: "c".into() }).unwrap();
+        assert_eq!(j, r#"{"kind":"blocked","id":"a","url":"u","current":"c"}"#);
+        assert_eq!(serde_json::to_string(&PaneEvent::Ghost).unwrap(), r#"{"kind":"ghost"}"#);
+    }
+}

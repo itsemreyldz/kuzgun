@@ -1,0 +1,364 @@
+{
+  "master": {
+    "tasks": [
+      {
+        "id": "1",
+        "title": "Step 1: Workspace + core-vault Rust çekirdeği",
+        "description": "Cargo workspace ve core-vault tüm modülleri, birim testleriyle.",
+        "details": "docs/superpowers/plans/2026-12-07-kuzgun-os.md Task 1",
+        "testStrategy": "cargo test -p core-vault yeşil; cargo clippy temiz",
+        "priority": "high",
+        "dependencies": [],
+        "status": "done",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Workspace Cargo.toml + core-vault crate iskeleti",
+            "description": "Kök workspace, core-vault/Cargo.toml bağımlılıkları",
+            "dependencies": [],
+            "details": "Kök workspace, core-vault/Cargo.toml bağımlılıkları",
+            "status": "done",
+            "testStrategy": "",
+            "parentId": "undefined",
+            "updatedAt": "2026-12-06T21:37:04.285Z"
+          },
+          {
+            "id": 2,
+            "title": "memory.rs SecureKey",
+            "description": "zeroize + mlock/VirtualLock",
+            "dependencies": [
+              1
+            ],
+            "details": "zeroize + mlock/VirtualLock",
+            "status": "done",
+            "testStrategy": "drop sonrası sıfırlama, kilit durumu",
+            "parentId": "undefined",
+            "updatedAt": "2026-12-06T21:37:04.287Z"
+          },
+          {
+            "id": 3,
+            "title": "crypto.rs",
+            "description": "Argon2id 64MB/3/4, XChaCha20-Poly1305, BLAKE3",
+            "dependencies": [
+              2
+            ],
+            "details": "Argon2id 64MB/3/4, XChaCha20-Poly1305, BLAKE3",
+            "status": "done",
+            "testStrategy": "roundtrip, yanlış parola, bit-flip",
+            "parentId": "undefined",
+            "updatedAt": "2026-12-06T21:37:04.288Z"
+          },
+          {
+            "id": 4,
+            "title": "storage.rs A/B kasa",
+            "description": "tmp+fsync+atomik rename, en yeni sağlam slot",
+            "dependencies": [
+              3
+            ],
+            "details": "tmp+fsync+atomik rename, en yeni sağlam slot",
+            "status": "done",
+            "testStrategy": "bozuk slot kurtarma",
+            "parentId": "undefined",
+            "updatedAt": "2026-12-06T21:37:04.289Z"
+          },
+          {
+            "id": 5,
+            "title": "shield.rs",
+            "description": "filtre ayrıştırıcı, hot-reload, X-Ray olayları, parmak izi betiği",
+            "dependencies": [
+              4
+            ],
+            "details": "filtre ayrıştırıcı, hot-reload, X-Ray olayları, parmak izi betiği",
+            "status": "done",
+            "testStrategy": "istisna > engel",
+            "parentId": "undefined",
+            "updatedAt": "2026-12-06T21:37:04.291Z"
+          },
+          {
+            "id": 6,
+            "title": "updater.rs",
+            "description": "Ed25519 manifest, semver, artifact doğrulama",
+            "dependencies": [
+              5
+            ],
+            "details": "Ed25519 manifest, semver, artifact doğrulama",
+            "status": "done",
+            "testStrategy": "kötü imza, eski sürüm",
+            "parentId": "undefined",
+            "updatedAt": "2026-12-06T21:37:04.292Z"
+          },
+          {
+            "id": 7,
+            "title": "migrator.rs + lib.rs Vault cephesi",
+            "description": "şema göçleri ve create/unlock/save",
+            "dependencies": [
+              6
+            ],
+            "details": "şema göçleri ve create/unlock/save",
+            "status": "done",
+            "testStrategy": "v1->v2",
+            "parentId": "undefined",
+            "updatedAt": "2026-12-06T21:37:04.293Z"
+          },
+          {
+            "id": 8,
+            "title": "cargo test + clippy doğrulaması",
+            "description": "Tüm testlerin çalıştırılması",
+            "dependencies": [
+              7
+            ],
+            "details": "Tüm testlerin çalıştırılması",
+            "status": "done",
+            "testStrategy": "",
+            "parentId": "undefined",
+            "updatedAt": "2026-12-06T21:37:04.294Z"
+          }
+        ],
+        "updatedAt": "2026-12-06T21:37:04.294Z"
+      },
+      {
+        "id": "2",
+        "title": "Step 2: Tauri v2 masaüstü arka ucu",
+        "description": "desktop-client/src-tauri: Cargo.toml, tauri.conf.json, EULA_TR_EN.txt, main.rs, komutlar.",
+        "details": "core-vault fonksiyonlarını #[tauri::command] olarak bağla; NSIS EULA, Portable, updater (Ed25519)",
+        "testStrategy": "cargo check -p kuzgun-desktop",
+        "priority": "high",
+        "dependencies": [
+          "1"
+        ],
+        "status": "done",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Tauri crate + build.rs + capabilities",
+            "description": "Tauri v2 proje yapısı",
+            "dependencies": [],
+            "details": "Tauri v2 proje yapısı",
+            "status": "done",
+            "testStrategy": "",
+            "parentId": "undefined",
+            "updatedAt": "2026-12-06T21:43:49.776Z"
+          },
+          {
+            "id": 2,
+            "title": "tauri.conf.json (NSIS, updater, CSP)",
+            "description": "Updater pubkey, endpoint latest.json, NSIS EULA",
+            "dependencies": [
+              1
+            ],
+            "details": "Updater pubkey, endpoint latest.json, NSIS EULA",
+            "status": "done",
+            "testStrategy": "",
+            "parentId": "undefined",
+            "updatedAt": "2026-12-06T21:43:49.778Z"
+          },
+          {
+            "id": 3,
+            "title": "EULA_TR_EN.txt",
+            "description": "İki dilli EULA",
+            "dependencies": [
+              2
+            ],
+            "details": "İki dilli EULA",
+            "status": "done",
+            "testStrategy": "",
+            "parentId": "undefined",
+            "updatedAt": "2026-12-06T21:43:49.779Z"
+          },
+          {
+            "id": 4,
+            "title": "main.rs komutları",
+            "description": "vault_*, shield_*, updater_*, ghost_mode, portable mod",
+            "dependencies": [
+              3
+            ],
+            "details": "vault_*, shield_*, updater_*, ghost_mode, portable mod",
+            "status": "done",
+            "testStrategy": "",
+            "parentId": "undefined",
+            "updatedAt": "2026-12-06T21:43:49.780Z"
+          },
+          {
+            "id": 5,
+            "title": "cargo check doğrulaması",
+            "description": "Derleme",
+            "dependencies": [
+              4
+            ],
+            "details": "Derleme",
+            "status": "done",
+            "testStrategy": "",
+            "parentId": "undefined",
+            "updatedAt": "2026-12-06T21:43:49.782Z"
+          }
+        ],
+        "updatedAt": "2026-12-06T21:43:49.782Z"
+      },
+      {
+        "id": "3",
+        "title": "Step 3: shared-ui React arayüzü",
+        "description": "Liquid Obsidian UI bileşenleri.",
+        "details": "React 19 + TS + Tailwind + Framer Motion; bileşenler tam etkileşimli",
+        "testStrategy": "tsc --noEmit, vitest run, vite build",
+        "priority": "high",
+        "dependencies": [
+          "2"
+        ],
+        "status": "done",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Vite/Tailwind/TS iskeleti + tasarım token'ları",
+            "description": "Renkler, cam yüzey, monospace telemetri",
+            "dependencies": [],
+            "details": "Renkler, cam yüzey, monospace telemetri",
+            "status": "done",
+            "testStrategy": "",
+            "parentId": "undefined",
+            "updatedAt": "2026-12-06T21:55:05.801Z"
+          },
+          {
+            "id": 2,
+            "title": "bridge.ts (Tauri invoke) + store",
+            "description": "Komut köprüsü",
+            "dependencies": [
+              1
+            ],
+            "details": "Komut köprüsü",
+            "status": "done",
+            "testStrategy": "",
+            "parentId": "undefined",
+            "updatedAt": "2026-12-06T21:55:05.802Z"
+          },
+          {
+            "id": 3,
+            "title": "OnboardingWizard",
+            "description": "Kasa oluşturma akışı",
+            "dependencies": [
+              2
+            ],
+            "details": "Kasa oluşturma akışı",
+            "status": "done",
+            "testStrategy": "",
+            "parentId": "undefined",
+            "updatedAt": "2026-12-06T21:55:05.804Z"
+          },
+          {
+            "id": 4,
+            "title": "CockpitDashboard + SplitViewManager",
+            "description": "Panel ve bölünmüş görünüm",
+            "dependencies": [
+              3
+            ],
+            "details": "Panel ve bölünmüş görünüm",
+            "status": "done",
+            "testStrategy": "",
+            "parentId": "undefined",
+            "updatedAt": "2026-12-06T21:55:05.805Z"
+          },
+          {
+            "id": 5,
+            "title": "RadialCommandRing + XRayOverlay",
+            "description": "Sağ-tık-basılı halka, canlı X-Ray",
+            "dependencies": [
+              4
+            ],
+            "details": "Sağ-tık-basılı halka, canlı X-Ray",
+            "status": "done",
+            "testStrategy": "",
+            "parentId": "undefined",
+            "updatedAt": "2026-12-06T21:55:05.806Z"
+          },
+          {
+            "id": 6,
+            "title": "GhostModeSwitch + ThemeStudioModal",
+            "description": "Ctrl+Shift+X, 0.2s dönüşüm, tema stüdyosu",
+            "dependencies": [
+              5
+            ],
+            "details": "Ctrl+Shift+X, 0.2s dönüşüm, tema stüdyosu",
+            "status": "done",
+            "testStrategy": "",
+            "parentId": "undefined",
+            "updatedAt": "2026-12-06T21:55:05.807Z"
+          },
+          {
+            "id": 7,
+            "title": "Testler ve build",
+            "description": "vitest + vite build",
+            "dependencies": [
+              6
+            ],
+            "details": "vitest + vite build",
+            "status": "done",
+            "testStrategy": "",
+            "parentId": "undefined",
+            "updatedAt": "2026-12-06T21:55:05.808Z"
+          }
+        ],
+        "updatedAt": "2026-12-06T21:55:05.808Z"
+      },
+      {
+        "id": "4",
+        "title": "Step 4: Android ve iOS iskeletleri",
+        "description": "UniFFI ile core-vault bağlama.",
+        "details": "Kotlin+Compose+GeckoView; Swift+SwiftUI+WKWebView",
+        "testStrategy": "cargo check -p core-vault --features uniffi",
+        "priority": "medium",
+        "dependencies": [
+          "1"
+        ],
+        "status": "done",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "core-vault uniffi özelliği",
+            "description": "Proc-macro dışa aktarım",
+            "dependencies": [],
+            "details": "Proc-macro dışa aktarım",
+            "status": "done",
+            "testStrategy": "",
+            "parentId": "undefined",
+            "updatedAt": "2026-12-06T22:18:34.867Z"
+          },
+          {
+            "id": 2,
+            "title": "android-client",
+            "description": "Gradle, Compose, GeckoView, uniffi bağlama",
+            "dependencies": [
+              1
+            ],
+            "details": "Gradle, Compose, GeckoView, uniffi bağlama",
+            "status": "done",
+            "testStrategy": "",
+            "parentId": "undefined",
+            "updatedAt": "2026-12-06T22:18:34.869Z"
+          },
+          {
+            "id": 3,
+            "title": "ios-client",
+            "description": "Package.swift, SwiftUI, WKWebView, uniffi bağlama",
+            "dependencies": [
+              2
+            ],
+            "details": "Package.swift, SwiftUI, WKWebView, uniffi bağlama",
+            "status": "done",
+            "testStrategy": "",
+            "parentId": "undefined",
+            "updatedAt": "2026-12-06T22:18:34.870Z"
+          }
+        ],
+        "updatedAt": "2026-12-06T22:18:34.870Z"
+      }
+    ],
+    "metadata": {
+      "version": "1.0.0",
+      "lastModified": "2026-12-06T22:18:34.870Z",
+      "taskCount": 4,
+      "completedCount": 4,
+      "tags": [
+        "master"
+      ]
+    }
+  }
+}

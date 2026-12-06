@@ -1,0 +1,50 @@
+// Turkish UI copy (the product's primary language), kept in one place.
+
+import type { Category, DecoyKind } from './lib/types';
+
+export const TAGLINE = 'İz Bırakma. Görünmez Kal.';
+export const TAGLINE_EN = 'Zero Trace. Pure Speed.';
+
+export const ERRORS: Record<string, string> = {
+  wrong_password: 'Parola yanlış veya kasa değiştirilmiş.',
+  empty_password: 'Parola boş olamaz.',
+  no_vault: 'Bu konumda kasa bulunamadı.',
+  already_exists: 'Bu konumda zaten bir kasa var.',
+  corrupted: 'Kasa dosyaları bozulmuş ve kurtarılamadı.',
+  unsupported_version: 'Kasa daha yeni bir KUZGUN sürümüyle oluşturulmuş. Lütfen uygulamayı güncelleyin.',
+  io: 'Disk hatası. Depolama alanını ve izinleri kontrol edin.',
+  network: 'Ağ hatası. Bağlantınızı kontrol edin.',
+  signature: 'Güncelleme imzası doğrulanamadı; güvenliğiniz için reddedildi.',
+  invalid_input: 'Girilen değer geçersiz.',
+  locked: 'Kasa kilitli.',
+  blocked: 'Bu adres Kalkan tarafından engellendi.',
+};
+
+export function errorText(code: string, fallback: string): string {
+  return ERRORS[code] ?? fallback;
+}
+
+export const CATEGORY_LABEL: Record<Category, string> = {
+  ad: 'REKLAM',
+  tracker: 'İZLEYİCİ',
+  fingerprint: 'PARMAK İZİ',
+  cookie: 'ÇEREZ',
+  malware: 'ZARARLI',
+};
+
+export const DECOY_TITLES: Record<DecoyKind, string> = {
+  news: 'Günün Haberleri',
+  weather: 'Hava Durumu',
+};
+
+export const STRENGTH_LABEL = ['Çok zayıf', 'Zayıf', 'Orta', 'İyi', 'Mükemmel'] as const;
+
+export const STRENGTH_HINT: Record<string, string> = {
+  too_short: 'En az 10 karakter kullanın.',
+  repetitive: 'Tekrarlayan karakterler kolay tahmin edilir.',
+  common: 'Çok yaygın bir parola veya kelime içeriyor.',
+  weak: 'Daha uzun veya daha çeşitli bir parola seçin.',
+  fair: 'Kabul edilebilir; uzun bir cümle daha güvenlidir.',
+  good: 'İyi bir parola.',
+  excellent: 'Mükemmel.',
+};

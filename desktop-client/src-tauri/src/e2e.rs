@@ -1,0 +1,114 @@
+//! Test-only introspection, compiled in only with `--features e2e`.
+//!
+//! WebDriver can drive just the main webview, so the end-to-end suite asks the
+//! shell what the *native* page webviews really look like: WebView2's own
+//! `IsVisible`, `Bounds`, `Source` and `DocumentTitle`, not what we asked for.
+//! Release builds do not contain any of this.
+
+use crate::{CmdError, CmdResult};
+use serde::Serialize;
+use std::{sync::mpsc, time::Duration};
+use tauri::{AppHandle, Manager};
+use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2;
+
+// A page pane lives in its own container window inside the main window; WebView2's controller
+// bounds are relative to that container (always 0,0), so position and visibility come from the
+// container's real window state.
+#[repr(C)]
+struct Rect {
+    left: i32,
+    top: i32,
+    right: i32,
+    bottom: i32,
+}
+#[repr(C)]
+struct Point {
+    x: i32,
+    y: i32,
+}
+#[link(name = "user32")]
+extern "system" {
+    fn GetWindowRect(hwnd: isize, rect: *mut Rect) -> i32;
+    fn IsWindowVisible(hwnd: isize) -> i32;
+    fn GetParent(hwnd: isize) -> isize;
+    fn ScreenToClient(hwnd: isize, point: *mut Point) -> i32;
+}
+
+#[derive(Debug, Serialize)]
+pub struct NativeView {
+    pub label: String,
+    pub visible: bool,
+    pub x: i32,
+    pub y: i32,
+    pub w: i32,
+    pub h: i32,
+    pub url: String,
+    pub title: String,
+}
+
+fn read_view(label: &str, wv: &tauri::Webview) -> Result<NativeView, String> {
+    let (tx, rx) = mpsc::channel();
+    let label_owned = label.to_string();
+    wv.with_webview(move |platform| {
+        let result = (|| -> Result<NativeView, String> {
+            let controller = platform.controller();
+            let mut controller_visible = Default::default();
+            let mut container = Default::default();
+            let core: ICoreWebView2 = unsafe {
+                controller.IsVisible(&mut controller_visible).map_err(|e| e.to_string())?;
+                controller.ParentWindow(&mut container).map_err(|e| e.to_string())?;
+                controller.CoreWebView2().map_err(|e| e.to_string())?
+            };
+            let hwnd = container.0 as isize;
+            let mut rect = Rect { left: 0, top: 0, right: 0, bottom: 0 };
+            let (origin, window_visible) = unsafe {
+                if GetWindowRect(hwnd, &mut rect) == 0 {
+                    return Err("GetWindowRect failed".into());
+                }
+                let mut origin = Point { x: rect.left, y: rect.top };
+                ScreenToClient(GetParent(hwnd), &mut origin);
+                (origin, IsWindowVisible(hwnd) != 0)
+            };
+            let mut src = Default::default();
+            let mut title = Default::default();
+            unsafe {
+                core.Source(&mut src).map_err(|e| e.to_string())?;
+                core.DocumentTitle(&mut title).map_err(|e| e.to_string())?;
+            }
+            Ok(NativeView {
+                label: label_owned,
+                // Visible only if both the container window and the WebView2 controller are shown.
+                visible: window_visible && controller_visible.as_bool(),
+                x: origin.x,
+                y: origin.y,
+                w: rect.right - rect.left,
+                h: rect.bottom - rect.top,
+                url: webview2_com::take_pwstr(src),
+                title: webview2_com::take_pwstr(title),
+            })
+        })();
+        let _ = tx.send(result);
+    })
+    .map_err(|e| e.to_string())?;
+    rx.recv_timeout(Duration::from_secs(5)).map_err(|_| "webview did not answer".to_string())?
+}
+
+/// Every native webview (the shell UI as `main`, pages as `pane-<tab id>`), sorted by label.
+#[tauri::command]
+pub async fn e2e_views(app: AppHandle) -> CmdResult<Vec<NativeView>> {
+    let mut labels: Vec<_> = app.webviews().into_iter().collect();
+    labels.sort_by(|a, b| a.0.cmp(&b.0));
+    labels
+        .iter()
+        .map(|(label, wv)| read_view(label, wv).map_err(|e| CmdError::internal(format!("{label}: {e}"))))
+        .collect()
+}
+
+/// Run a script inside a page pane (to drive the same in-page code paths a real user triggers).
+#[tauri::command]
+pub async fn e2e_pane_eval(app: AppHandle, id: String, script: String) -> CmdResult<()> {
+    let wv = app
+        .get_webview(&format!("pane-{id}"))
+        .ok_or_else(|| CmdError::internal(format!("no pane {id}")))?;
+    wv.eval(script).map_err(|e| CmdError::internal(e.to_string()))
+}

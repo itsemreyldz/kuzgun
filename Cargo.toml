@@ -1,0 +1,27 @@
+[workspace]
+resolver = "2"
+members = ["core-vault", "desktop-client/src-tauri"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+authors = ["KUZGUN"]
+repository = "https://github.com/kuzgun-os/kuzgun"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+# Argon2id is deliberately slow; keep tests fast but realistic in dev builds.
+[profile.dev.package.argon2]
+opt-level = 3
+[profile.dev.package.blake2]
+opt-level = 3
+[profile.test.package.argon2]
+opt-level = 3
+[profile.test.package.blake2]
+opt-level = 3

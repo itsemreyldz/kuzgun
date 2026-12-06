@@ -1,0 +1,245 @@
+import { useMemo, useState, type FormEvent } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { useUI } from '../store';
+import { passwordStrength } from '../lib/password';
+import { errorText, STRENGTH_HINT, STRENGTH_LABEL, TAGLINE, TAGLINE_EN } from '../i18n';
+import type { DecoyKind, Settings } from '../lib/types';
+import { Button, Field, GlassPanel, Switch } from './ui';
+import { EyeIcon, GhostIcon, LockIcon, ShieldIcon } from './icons';
+
+const DEFAULTS: Settings = {
+  auto_update: true,
+  shield_enabled: true,
+  block_third_party_cookies: true,
+  fingerprint_guard: true,
+  ghost_decoy: 'news',
+};
+
+const STEPS = ['Hoş geldiniz', 'Gizlilik', 'Ana parola'] as const;
+
+export function OnboardingWizard() {
+  const createVault = useUI((s) => s.createVault);
+  const busy = useUI((s) => s.busy);
+  const error = useUI((s) => s.error);
+
+  const [step, setStep] = useState(0);
+  const [settings, setSettings] = useState<Settings>(DEFAULTS);
+  const [pw, setPw] = useState('');
+  const [pw2, setPw2] = useState('');
+  const [show, setShow] = useState(false);
+  const [ack, setAck] = useState(false);
+
+  const strength = useMemo(() => passwordStrength(pw), [pw]);
+  const mismatch = pw2.length > 0 && pw !== pw2;
+  const canCreate = strength.ok && pw === pw2 && ack && !busy;
+
+  const patch = (p: Partial<Settings>) => setSettings((s) => ({ ...s, ...p }));
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!canCreate) return;
+    const ok = await createVault(pw, settings);
+    if (!ok) setPw2('');
+  }
+
+  return (
+    <main className="flex h-full items-center justify-center overflow-y-auto p-4">
+      <GlassPanel className="w-full max-w-xl p-6 sm:p-8">
+        <header className="mb-6">
+          <p className="telemetry text-accent">KUZGUN OS • KURULUM</p>
+          <ol className="mt-3 flex gap-2" aria-label="Kurulum adımları">
+            {STEPS.map((name, i) => (
+              <li
+                key={name}
+                aria-current={i === step ? 'step' : undefined}
+                className={`h-1.5 flex-1 rounded-full ${i <= step ? 'bg-accent' : 'bg-white/10'}`}
+                title={name}
+              />
+            ))}
+          </ol>
+          <p className="mt-2 text-xs text-ink-dim">
+            Adım {step + 1}/{STEPS.length} — {STEPS[step]}
+          </p>
+        </header>
+
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={step}
+            initial={{ opacity: 0, x: 16 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -16 }}
+            transition={{ duration: 0.18, ease: 'easeOut' }}
+          >
+            {step === 0 && (
+              <section aria-labelledby="ob-h0">
+                <img src="/kuzgun-icon.svg" alt="" width={72} height={72} className="mb-4" />
+                <h1 id="ob-h0" className="text-3xl font-semibold tracking-tight">
+                  {TAGLINE}
+                </h1>
+                <p className="telemetry mt-1 text-ink-dim">{TAGLINE_EN}</p>
+                <ul className="mt-6 space-y-4 text-sm text-ink-dim">
+                  <li className="flex gap-3">
+                    <LockIcon className="mt-0.5 shrink-0 text-accent" />
+                    <span>
+                      <strong className="text-ink">Her şey cihazınızda.</strong> Kasanız Argon2id ve
+                      XChaCha20-Poly1305 ile şifrelenir; sunucu, hesap veya telemetri yoktur.
+                    </span>
+                  </li>
+                  <li className="flex gap-3">
+                    <ShieldIcon className="mt-0.5 shrink-0 text-accent" />
+                    <span>
+                      <strong className="text-ink">Kalkan varsayılan açık.</strong> İzleyiciler, reklamlar, üçüncü
+                      taraf çerezler ve parmak izi denemeleri engellenir.
+                    </span>
+                  </li>
+                  <li className="flex gap-3">
+                    <GhostIcon className="mt-0.5 shrink-0 text-ghost" />
+                    <span>
+                      <strong className="text-ink">Hayalet Mod.</strong>{' '}
+                      <kbd className="rounded bg-white/10 px-1.5 font-mono text-xs">Ctrl+Shift+X</kbd> ile RAM’i
+                      yakın, arayüz saniyenin beşte birinde sıradan bir haber tarayıcısına dönüşsün.
+                    </span>
+                  </li>
+                </ul>
+              </section>
+            )}
+
+            {step === 1 && (
+              <section aria-labelledby="ob-h1">
+                <h2 id="ob-h1" className="mb-2 text-xl font-semibold">
+                  Gizlilik varsayılanları
+                </h2>
+                <p className="mb-3 text-sm text-ink-dim">Dilediğiniz zaman Kokpit’ten değiştirebilirsiniz.</p>
+                <div className="divide-y divide-line">
+                  <Switch
+                    label="Kalkan"
+                    description="Reklam ve izleyici engelleme"
+                    checked={settings.shield_enabled}
+                    onChange={(v) => patch({ shield_enabled: v })}
+                  />
+                  <Switch
+                    label="Üçüncü taraf çerezleri engelle"
+                    checked={settings.block_third_party_cookies}
+                    onChange={(v) => patch({ block_third_party_cookies: v })}
+                  />
+                  <Switch
+                    label="Parmak izi koruması"
+                    description="Canvas, WebGL ve ses okumalarına gürültü ekler"
+                    checked={settings.fingerprint_guard}
+                    onChange={(v) => patch({ fingerprint_guard: v })}
+                  />
+                  <Switch
+                    label="Otomatik güncelleme"
+                    description="Ed25519 imzalı güncellemeler ve filtre listesi (önerilir)"
+                    checked={settings.auto_update}
+                    onChange={(v) => patch({ auto_update: v })}
+                  />
+                </div>
+                <fieldset className="mt-4">
+                  <legend className="mb-2 flex items-center gap-2 text-sm font-medium">
+                    <EyeIcon className="text-ghost" /> Hayalet Mod kılığı
+                  </legend>
+                  <div className="grid grid-cols-2 gap-2">
+                    {(['news', 'weather'] as DecoyKind[]).map((k) => (
+                      <label
+                        key={k}
+                        className={`flex min-h-11 cursor-pointer items-center justify-center rounded-xl border px-3 text-sm ${
+                          settings.ghost_decoy === k ? 'border-accent bg-accent/10' : 'border-line hover:bg-white/5'
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="decoy"
+                          className="sr-only"
+                          checked={settings.ghost_decoy === k}
+                          onChange={() => patch({ ghost_decoy: k })}
+                        />
+                        {k === 'news' ? 'Haber tarayıcısı' : 'Hava durumu'}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              </section>
+            )}
+
+            {step === 2 && (
+              <form onSubmit={submit} aria-labelledby="ob-h2" noValidate>
+                <h2 id="ob-h2" className="mb-1 text-xl font-semibold">
+                  Ana parolanızı belirleyin
+                </h2>
+                <p className="mb-4 text-sm text-ink-dim">
+                  Parola yalnızca bu cihazda kullanılır. <strong className="text-ghost">Kurtarma yolu yoktur</strong> —
+                  kaybederseniz kasa açılamaz.
+                </p>
+                <div className="flex flex-col gap-4">
+                  <Field
+                    label="Ana parola"
+                    type={show ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    autoFocus
+                    value={pw}
+                    onChange={(e) => setPw(e.target.value)}
+                    hint="En az 10 karakter. Uzun bir cümle en iyisidir."
+                  />
+                  <div aria-live="polite">
+                    <div className="flex gap-1" aria-hidden="true">
+                      {[1, 2, 3, 4].map((n) => (
+                        <span
+                          key={n}
+                          className={`h-1.5 flex-1 rounded-full ${
+                            pw && strength.score >= n ? (strength.ok ? 'bg-accent' : 'bg-ghost') : 'bg-white/10'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    {pw && (
+                      <p className="mt-1 text-xs text-ink-dim">
+                        <span className="font-medium text-ink">{STRENGTH_LABEL[strength.score]}</span> —{' '}
+                        {STRENGTH_HINT[strength.hint]}
+                      </p>
+                    )}
+                  </div>
+                  <Field
+                    label="Parolayı doğrulayın"
+                    type={show ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    value={pw2}
+                    onChange={(e) => setPw2(e.target.value)}
+                    error={mismatch ? 'Parolalar eşleşmiyor.' : null}
+                  />
+                  <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
+                    <input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} className="h-4 w-4 accent-[var(--kz-accent)]" />
+                    Parolayı göster
+                  </label>
+                  <label className="flex cursor-pointer items-start gap-2 text-sm">
+                    <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} className="mt-1 h-4 w-4 accent-[var(--kz-accent)]" />
+                    Parolamı kaybedersem verilerimin kurtarılamayacağını anlıyorum.
+                  </label>
+                </div>
+                {error && (
+                  <p role="alert" className="mt-4 text-sm text-ghost">
+                    {errorText(error.code, error.message)}
+                  </p>
+                )}
+                <Button type="submit" variant="primary" className="mt-6 w-full" disabled={!canCreate}>
+                  {busy ? 'Kasa oluşturuluyor… (Argon2id · 64 MB)' : 'Kasayı oluştur'}
+                </Button>
+              </form>
+            )}
+          </motion.div>
+        </AnimatePresence>
+
+        <footer className="mt-6 flex justify-between gap-3">
+          <Button variant="quiet" onClick={() => setStep((s) => Math.max(0, s - 1))} disabled={step === 0 || busy}>
+            Geri
+          </Button>
+          {step < STEPS.length - 1 && (
+            <Button variant="primary" onClick={() => setStep((s) => s + 1)}>
+              {step === 0 ? 'Başla' : 'Devam'}
+            </Button>
+          )}
+        </footer>
+      </GlassPanel>
+    </main>
+  );
+}

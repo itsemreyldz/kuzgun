@@ -1,0 +1,15 @@
+{
+  "name": "kuzgun-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "KUZGUN desktop shell (Tauri v2)",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "portable": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/make-portable.ps1"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.0"
+  }
+}

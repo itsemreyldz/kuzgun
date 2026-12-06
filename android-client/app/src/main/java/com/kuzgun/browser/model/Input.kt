@@ -1,0 +1,68 @@
+package com.kuzgun.browser.model
+
+import java.net.URI
+import java.net.URLEncoder
+
+/** Address-bar rules, identical to shared-ui/src/lib/url.ts. */
+object Input {
+    const val SEARCH_URL = "https://duckduckgo.com/?q="
+    const val MIN_PASSWORD_LENGTH = 10
+
+    private val domain = Regex(
+        "^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,}(?::\\d{1,5})?(?:[/?#].*)?$",
+        RegexOption.IGNORE_CASE,
+    )
+    private val local = Regex(
+        "^(?:localhost|\\d{1,3}(?:\\.\\d{1,3}){3})(?::\\d{1,5})?(?:[/?#].*)?$",
+        RegexOption.IGNORE_CASE,
+    )
+    private val anyScheme = Regex("^[a-z][a-z0-9+.-]*:", RegexOption.IGNORE_CASE)
+    private val hostPort = Regex("^[^/\\s]+:\\d{1,5}(?:[/?#]|$)")
+    private val httpScheme = Regex("^https?://", RegexOption.IGNORE_CASE)
+
+    /**
+     * Typed text → an http(s) URL or a search query. `javascript:`, `file:`
+     * and every other scheme are treated as search text, never navigated.
+     */
+    fun normalize(raw: String): String? {
+        val text = raw.trim()
+        if (text.isEmpty()) return null
+        if (httpScheme.containsMatchIn(text)) return parseHttp(text)
+        if (anyScheme.containsMatchIn(text) && !hostPort.containsMatchIn(text)) return search(text)
+        if (local.matches(text)) return parseHttp("http://$text")
+        if (!text.any(Char::isWhitespace) && domain.matches(text)) return parseHttp("https://$text")
+        return search(text)
+    }
+
+    private fun search(text: String) = SEARCH_URL + URLEncoder.encode(text, "UTF-8").replace("+", "%20")
+
+    private fun parseHttp(candidate: String): String? = try {
+        val u = URI(candidate)
+        if ((u.scheme == "http" || u.scheme == "https") && !u.host.isNullOrEmpty()) u.toString() else null
+    } catch (_: Exception) {
+        null
+    }
+
+    fun host(url: String): String = try {
+        URI(url).host.orEmpty()
+    } catch (_: Exception) {
+        ""
+    }
+
+    fun titleFor(url: String): String = host(url).removePrefix("www.").ifEmpty { url }
+
+    private val common = listOf(
+        "password", "parola", "sifre", "şifre", "123456", "qwerty", "letmein", "admin", "kuzgun",
+        "iloveyou", "welcome", "istanbul", "ankara",
+    )
+
+    /** `null` when the master password is acceptable, otherwise a Turkish reason. */
+    fun passwordProblem(pw: String): String? {
+        val chars = pw.codePointCount(0, pw.length)
+        if (chars < MIN_PASSWORD_LENGTH) return "En az $MIN_PASSWORD_LENGTH karakter olmalı."
+        val lower = pw.lowercase()
+        if (common.any { lower.contains(it) } && chars < 16) return "Çok tahmin edilebilir; daha uzun, kişisel bir cümle seçin."
+        if (pw.toSet().size <= 3) return "Çok tekrarlı; farklı karakterler kullanın."
+        return null
+    }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "kuzgun-e2e",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "End-to-end suite: the real KUZGUN desktop app driven through tauri-driver + msedgedriver + WebdriverIO.",
+  "scripts": {
+    "drivers": "node scripts/install-drivers.mjs",
+    "build:app": "cargo build --manifest-path ../desktop-client/src-tauri/Cargo.toml --features custom-protocol,e2e",
+    "test": "mocha",
+    "all": "npm run build:app && npm run test"
+  },
+  "devDependencies": {
+    "mocha": "^11.0.0",
+    "webdriverio": "^9.0.0"
+  }
+}

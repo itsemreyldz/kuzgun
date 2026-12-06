@@ -1,0 +1,24 @@
+# KUZGUN OS — PRD (kaynak: CLAUDE.md)
+
+KUZGUN: yerel-öncelikli, uçtan uca şifreli, sıfır sunucu maliyetli tarayıcı işletim sistemi. Slogan: "İz Bırakma. Görünmez Kal."
+Kısıtlar: harici backend yok; placeholder/TODO/stub yok; otomatik güncelleme (Tauri v2 updater Ed25519 + filtre listesi hot-reload) varsayılan açık.
+
+## Adım 1 — core-vault (Rust çekirdek)
+- Workspace Cargo.toml.
+- memory.rs: SecureKey, Drop'ta zeroize, Unix mlock / Windows VirtualLock.
+- crypto.rs: Argon2id (64MB, 3 iter, 4 lane), XChaCha20-Poly1305 (24B nonce), BLAKE3 bütünlük.
+- storage.rs: .tmp + fsync + atomik rename -> vault_slot_a.bin, vault_slot_b.bin; açılışta en yeni sağlam slot.
+- shield.rs: reklam/izleyici engelleme, filtre listesi ayrıştırma, hot-reload, X-Ray olay günlüğü, parmak izi koruma betiği.
+- updater.rs: Ed25519 imzalı latest.json manifest doğrulama, semver karşılaştırma, artifact BLAKE3 doğrulama, filtre listesi güncelleme.
+- migrator.rs: kasa şema sürümü göçleri.
+- lib.rs: Vault cephesi (create/unlock/save) ve hata türleri.
+- Tüm modüller birim testli; cargo test geçmeli.
+
+## Adım 2 — desktop-client/src-tauri (Tauri v2)
+- Cargo.toml, tauri.conf.json, EULA_TR_EN.txt, main.rs; core-vault fonksiyonları #[tauri::command]; NSIS EULA, Portable mod, updater.
+
+## Adım 3 — shared-ui (React 19 + TS + Tailwind + Framer Motion)
+- OnboardingWizard, CockpitDashboard, RadialCommandRing, XRayOverlay, GhostModeSwitch (Ctrl+Shift+X, 0.2s), SplitViewManager, ThemeStudioModal. Liquid Obsidian tasarım: #000000, cam yüzey, #00FFB4, #FF2A5F, monospace telemetri.
+
+## Adım 4 — android-client ve ios-client
+- Kotlin+Compose+GeckoView+UniFFI iskeleti; Swift+SwiftUI+WKWebView+UniFFI iskeleti.

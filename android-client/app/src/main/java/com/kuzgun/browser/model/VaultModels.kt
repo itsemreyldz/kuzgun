@@ -1,0 +1,64 @@
+package com.kuzgun.browser.model
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+/** JSON mirror of core-vault's `VaultData` (see core-vault/src/migrator.rs). */
+@Serializable
+data class VaultData(
+    @SerialName("schema_version") val schemaVersion: Int = 2,
+    val settings: Settings = Settings(),
+    val theme: Theme = Theme(),
+    val bookmarks: List<Bookmark> = emptyList(),
+    @SerialName("filter_serial") val filterSerial: Long = 0,
+)
+
+@Serializable
+data class Settings(
+    @SerialName("auto_update") val autoUpdate: Boolean = true,
+    @SerialName("shield_enabled") val shieldEnabled: Boolean = true,
+    @SerialName("block_third_party_cookies") val blockThirdPartyCookies: Boolean = true,
+    @SerialName("fingerprint_guard") val fingerprintGuard: Boolean = true,
+    @SerialName("ghost_decoy") val ghostDecoy: DecoyKind = DecoyKind.News,
+)
+
+@Serializable
+enum class DecoyKind {
+    @SerialName("news") News,
+    @SerialName("weather") Weather,
+}
+
+@Serializable
+data class Theme(
+    val accent: String = "#00FFB4",
+    @SerialName("ghost_accent") val ghostAccent: String = "#FF2A5F",
+    @SerialName("glass_opacity") val glassOpacity: Float = 0.72f,
+)
+
+@Serializable
+data class Bookmark(
+    val id: String,
+    val title: String,
+    val url: String,
+    @SerialName("created_ms") val createdMs: Long = 0,
+)
+
+object VaultJson {
+    /** Forward compatible: newer cores may add fields. */
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+
+    fun parse(text: String): VaultData = json.decodeFromString(VaultData.serializer(), text)
+    fun encode(settings: Settings): String = json.encodeToString(Settings.serializer(), settings)
+    fun encode(theme: Theme): String = json.encodeToString(Theme.serializer(), theme)
+}
+
+/** One browser tab. Private tabs live in a Gecko private-mode session. */
+data class Tab(
+    val id: String,
+    val url: String = "",
+    val title: String = "Yeni Sekme",
+    val isPrivate: Boolean = false,
+    val canGoBack: Boolean = false,
+    val loading: Boolean = false,
+)
