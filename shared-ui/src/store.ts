@@ -29,7 +29,26 @@ import type {
 
 export type Phase = 'booting' | 'native_required' | 'onboarding' | 'locked' | 'unlocked';
 export type SplitOrientation = 'row' | 'col';
-export type Panel = 'bookmarks' | 'history' | 'downloads' | 'settings' | 'passwords' | 'records' | 'sync' | 'extensions';
+export type Panel = 'bookmarks' | 'history' | 'downloads' | 'settings' | 'passwords' | 'records' | 'sync' | 'extensions' | 'page';
+
+/** Reading aids that are on inside a tab's page; gone when the page changes. */
+export type PageMode = 'ruler' | 'cinema' | 'contents' | 'radar';
+export type PageModes = Partial<Record<PageMode, boolean>>;
+const MODE_TOOL: Record<PageMode, string> = { ruler: 'ruler', cinema: 'cinema', contents: 'toc', radar: 'radar' };
+const MODE_MISSING: Record<PageMode, string> = {
+  ruler: 'Okuma perdesi bu sayfada açılamadı.',
+  cinema: 'Bu sayfada görünen bir video yok.',
+  contents: 'Bu sayfada başlık bulunamadı.',
+  radar: 'Bu sayfada işaretlenecek başlık veya eşleşme yok.',
+};
+const MAX_CLOSED_TABS = 25;
+
+interface ClosedTab {
+  url: string;
+  tag: string | null;
+  /** Id of the tab it sat after. */
+  after: string | undefined;
+}
 
 /** Share of its chosen volume a playing tab keeps while a newer one plays. */
 export const DUCK_FACTOR = 0.2;
@@ -125,6 +144,12 @@ export interface UIState {
 
   newTab: (opts?: { isPrivate?: boolean; url?: string; after?: string; tag?: string | null }) => string;
   closeTab: (id: string) => void;
+  /** Bring back the most recently closed tab (never a private one). */
+  reopenTab: () => void;
+  pageModes: Record<string, PageModes>;
+  setPageMode: (mode: PageMode, on: boolean, term?: string) => Promise<void>;
+  /** Keep the right-clicked element of a page hidden. */
+  hideElement: (id: string) => Promise<void>;
   closeOtherTabs: (id: string) => void;
   selectTab: (id: string) => void;
   cycleTab: (step: 1 | -1) => void;
@@ -252,6 +277,7 @@ const initial = {
   downloads: [] as DownloadItem[],
   restore: null,
   pulse: idlePulse,
+  pageModes: {} as Record<string, PageModes>,
 };
 
 // ───────────────────────────── selectors ─────────────────────────────
@@ -412,6 +438,29 @@ export const useUI = create<UIState>((set, get) => {
     }
   };
 
+  /** Closed tabs of this session, newest last; memory only. */
+  let closed: ClosedTab[] = [];
+  /** A tab starts in the dark when every page does. */
+  const withDefaults = (t: Tab): Tab => (get().vault?.data.settings.auto_dark ? { ...t, dark: true } : t);
+  const forgetModes = (id: string) => {
+    if (get().pageModes[id]) set((s) => ({ pageModes: Object.fromEntries(Object.entries(s.pageModes).filter(([k]) => k !== id)) }));
+  };
+  /** What a freshly loaded page gets back: half-written text and new-paragraph marks. */
+  const settle = (id: string) => {
+    const tab = get().tabs.find((t) => t.id === id);
+    const settings = get().vault?.data.settings;
+    if (!tab?.url || tab.isPrivate || !settings) return;
+    if (settings.form_recovery) {
+      void bridge.paneFormRestore(id, tab.url).then((n) => n > 0 && set({ toast: 'Yarım kalan yazınız geri getirildi.' }), () => {});
+    }
+    if (settings.change_highlight && settings.save_history) {
+      void bridge.pageChanges(id, tab.url).then(
+        (n) => n > 0 && set({ toast: `Son ziyaretinizden beri eklenen ${n} bölüm işaretlendi.` }),
+        () => {},
+      );
+    }
+  };
+
   /** Fresh browser after unlocking: pinned tabs come back, the rest is offered. */
   const enterBrowser = (vault: VaultView) => {
     applyTheme(vault.data.theme);
@@ -419,7 +468,7 @@ export const useUI = create<UIState>((set, get) => {
     savedSession = JSON.stringify(session);
     const pinned = session.filter((t) => t.pinned).map((t) => makeTab({ ...t, id: newId(), asleep: true }));
     const offered = session.filter((t) => !t.pinned);
-    set({ vault, phase: 'unlocked', busy: false, restore: offered.length ? offered : null, tabs: pinned, activeTabId: null });
+    set({ vault, phase: 'unlocked', busy: false, restore: offered.length ? offered : null, tabs: pinned.map(withDefaults), activeTabId: null });
     get().newTab();
     void bridge.gameStatus().then((s) => get().applyPulse(s), () => {});
   };
@@ -492,6 +541,7 @@ export const useUI = create<UIState>((set, get) => {
       await saveSessionNow();
       cancelTimers();
       await bridge.vaultLock();
+      closed = [];
       set({
         ...closedOverlays,
         vault: null,
@@ -503,12 +553,13 @@ export const useUI = create<UIState>((set, get) => {
         lastSeq: 0,
         summary: emptySummary,
         restore: null,
+        pageModes: {},
       });
     },
 
     newTab(opts = {}) {
       const id = newId();
-      const tab = makeTab({ id, url: opts.url ?? '', isPrivate: !!opts.isPrivate, tag: opts.tag ?? null });
+      const tab = withDefaults(makeTab({ id, url: opts.url ?? '', isPrivate: !!opts.isPrivate, tag: opts.tag ?? null }));
       set((s) => {
         const tabs = [...s.tabs];
         const after = opts.after ? tabs.findIndex((t) => t.id === opts.after) : -1;
@@ -528,6 +579,11 @@ export const useUI = create<UIState>((set, get) => {
       const before = get();
       const index = before.tabs.findIndex((t) => t.id === id);
       if (index < 0) return;
+      const gone = before.tabs[index]!;
+      if (gone.url && !gone.isPrivate) {
+        closed = [...closed, { url: gone.url, tag: gone.tag, after: before.tabs[index - 1]?.id }].slice(-MAX_CLOSED_TABS);
+      }
+      forgetModes(id);
       const tabs = before.tabs.filter((t) => t.id !== id);
       const inSplit = before.split.enabled && (before.split.left === id || before.split.right === id);
       const partner = before.split.left === id ? before.split.right : before.split.left;
@@ -538,6 +594,49 @@ export const useUI = create<UIState>((set, get) => {
         if (next) get().selectTab(next.id);
       }
       if (get().tabs.length === 0) get().newTab();
+    },
+
+    reopenTab() {
+      const last = closed.pop();
+      if (!last) {
+        set({ toast: 'Geri açılacak bir sekme yok.' });
+        return;
+      }
+      get().newTab({ url: last.url, tag: last.tag, after: last.after });
+    },
+
+    async setPageMode(mode, on, term) {
+      const tab = activeTab(get());
+      if (!tab?.url || tab.error) return;
+      try {
+        const found = await bridge.paneTool<boolean | number>(tab.id, MODE_TOOL[mode], mode === 'radar' ? [on, term ?? ''] : [on]);
+        if (on && !found) set({ toast: MODE_MISSING[mode] });
+        set((s) => ({ pageModes: { ...s.pageModes, [tab.id]: { ...s.pageModes[tab.id], [mode]: on && !!found } } }));
+      } catch (e) {
+        fail(e);
+      }
+    },
+
+    async hideElement(id) {
+      const tab = get().tabs.find((t) => t.id === id);
+      if (!tab?.url) return;
+      try {
+        const selector = await bridge.paneTool<string>(id, 'hideLast');
+        if (!selector) {
+          set({ toast: 'Bu öğe gizlenemiyor.' });
+          return;
+        }
+        // A private tab leaves no trace in the vault.
+        if (tab.isPrivate) {
+          set({ toast: 'Öğe gizlendi. Gizli sekmede kalıcı olarak kaydedilmez.' });
+          return;
+        }
+        const prefs = await bridge.sitePrefs(tab.url);
+        const vault = await bridge.sitePrefsSet(tab.url, { ...prefs, hidden: [...prefs.hidden, selector] });
+        set({ vault, toast: 'Öğe bu sitede artık görünmeyecek. Sayfa araçlarından geri getirebilirsiniz.' });
+      } catch (e) {
+        fail(e);
+      }
     },
 
     closeOtherTabs(id) {
@@ -660,7 +759,7 @@ export const useUI = create<UIState>((set, get) => {
         const { tabs, view } = await bridge.snoozeWakeDue();
         set({ vault: view });
         for (const t of tabs) {
-          const woken = makeTab({ id: newId(), url: t.url, title: t.title || titleFor(t.url), asleep: true });
+          const woken = withDefaults(makeTab({ id: newId(), url: t.url, title: t.title || titleFor(t.url), asleep: true }));
           set((s) => ({ tabs: pinnedFirst([...s.tabs, woken]) }));
         }
         if (tabs.length) set({ toast: tabs.length === 1 ? `Ertelenen sekme geri geldi: ${tabs[0]!.title}` : `${tabs.length} ertelenen sekme geri geldi.` });
@@ -786,6 +885,7 @@ export const useUI = create<UIState>((set, get) => {
         case 'location':
           // The page moved on its own (link, redirect, script): follow it without re-navigating.
           patchTab(ev.id, (t) => (t.url === ev.url ? t : { ...t, url: ev.url, title: titleFor(ev.url), error: null }));
+          forgetModes(ev.id);
           scheduleVisit(ev.id);
           break;
         case 'title': {
@@ -828,6 +928,22 @@ export const useUI = create<UIState>((set, get) => {
         }
         case 'loaded':
           patchTab(ev.id, (t) => (t.error ? { ...t, error: null } : t));
+          forgetModes(ev.id);
+          settle(ev.id);
+          break;
+        case 'gesture':
+          if (ev.gesture === 'close') get().closeTab(ev.id);
+          else void bridge.paneHistory(ev.id, ev.gesture).catch(fail);
+          break;
+        case 'peek':
+          // Many links have nothing to preview; that is not worth a message.
+          void bridge.linkPreview(ev.id, ev.url, ev.x, ev.y).catch(() => {});
+          break;
+        case 'swapped':
+          set({ toast: 'Bir program kopyaladığınız ödeme adresini değiştirmeye çalıştı. Doğru adres panoya geri kondu; bilgisayarınızı taratın.' });
+          break;
+        case 'menu':
+          void get().hideElement(ev.id);
           break;
         case 'load_error':
           patchTab(ev.id, (t) => ({ ...t, error: { code: ev.code, url: ev.url } }));
@@ -901,6 +1017,10 @@ export const useUI = create<UIState>((set, get) => {
         case 'qr_code':
           void s.showQr();
           break;
+        case 'reopen_tab':
+          set(closedOverlays);
+          s.reopenTab();
+          break;
       }
     },
 
@@ -911,7 +1031,10 @@ export const useUI = create<UIState>((set, get) => {
 
     async setGhost(on) {
       if (get().ghost === on) return;
-      if (on) cancelTimers();
+      if (on) {
+        cancelTimers();
+        closed = [];
+      }
       // Flip the UI first so the morph starts within the same frame…
       set({ ghost: on });
       if (on) {
@@ -976,8 +1099,15 @@ export const useUI = create<UIState>((set, get) => {
     },
 
     async saveSettings(settings) {
+      const warmth = get().vault?.data.settings.warm_filter;
       const ok = await vaultOp(() => bridge.updateSettings(settings));
       if (ok) void get().pollShield();
+      if (ok && settings.warm_filter !== warmth) {
+        // The light changes at once, also on pages that are already open.
+        for (const t of get().tabs) {
+          if (t.url && !t.asleep && !t.error) void bridge.paneTool(t.id, 'warm', [settings.warm_filter]).catch(() => {});
+        }
+      }
       return ok;
     },
 
@@ -1131,7 +1261,7 @@ export const useUI = create<UIState>((set, get) => {
       const offered = get().restore;
       if (!offered) return;
       const blank = get().tabs.filter((t) => !t.url && !t.pinned && !t.isPrivate).map((t) => t.id);
-      const restored = offered.map((t) => makeTab({ ...t, id: newId(), asleep: true }));
+      const restored = offered.map((t) => withDefaults(makeTab({ ...t, id: newId(), asleep: true })));
       set((s) => ({ restore: null, tabs: pinnedFirst([...s.tabs.filter((t) => !blank.includes(t.id)), ...restored]) }));
       if (restored[0]) get().selectTab(restored[0].id);
     },

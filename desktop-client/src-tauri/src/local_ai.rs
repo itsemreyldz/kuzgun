@@ -1,0 +1,185 @@
+//! Talking to the model and speech servers the user runs. Only addresses on this
+//! computer or the local network are contacted, and redirects are not followed,
+//! so page text cannot be bounced to the internet.
+
+use crate::{AppState, CmdError, CmdResult, VaultView};
+use base64::Engine as _;
+use core_vault::{
+    ai::{self, Message},
+    migrator::LocalConfig,
+};
+use std::time::Duration;
+use tauri::State;
+
+const MODEL_TIMEOUT: Duration = Duration::from_secs(180);
+const LIST_TIMEOUT: Duration = Duration::from_secs(5);
+const MAX_REPLY_BYTES: u64 = 4 * 1024 * 1024;
+
+fn agent(timeout: Duration) -> ureq::Agent {
+    let config = ureq::Agent::config_builder().timeout_global(Some(timeout)).max_redirects(0).proxy(None).build();
+    ureq::Agent::new_with_config(config)
+}
+
+fn offline(e: impl ToString) -> CmdError {
+    CmdError::new("ai_offline", e.to_string())
+}
+
+fn read(mut response: ureq::http::Response<ureq::Body>) -> CmdResult<String> {
+    if !response.status().is_success() {
+        return Err(offline(format!("the server answered {}", response.status())));
+    }
+    response.body_mut().with_config().limit(MAX_REPLY_BYTES).read_to_string().map_err(offline)
+}
+
+fn models(endpoint: &str) -> CmdResult<Vec<String>> {
+    let url = ai::api_url(endpoint, "models")?;
+    Ok(ai::parse_models(&read(agent(LIST_TIMEOUT).get(&url).call().map_err(offline)?)?)?)
+}
+
+fn chat(config: &LocalConfig, messages: &[Message]) -> CmdResult<String> {
+    // With no model chosen, use the first one the server offers.
+    let model = if config.ai_model.is_empty() {
+        models(&config.ai_endpoint)?.into_iter().next().ok_or_else(|| CmdError::new("ai_no_model", "no model is installed"))?
+    } else {
+        config.ai_model.clone()
+    };
+    let url = ai::api_url(&config.ai_endpoint, "chat/completions")?;
+    let body = ai::chat_body(&model, messages)?.to_string();
+    let response = agent(MODEL_TIMEOUT).post(&url).header("content-type", "application/json").send(body).map_err(offline)?;
+    Ok(ai::parse_chat(&read(response)?)?)
+}
+
+fn transcribe(config: &LocalConfig, audio: &[u8], file_name: &str, mime: &str, format: &str) -> CmdResult<String> {
+    if config.speech_endpoint.is_empty() {
+        return Err(CmdError::new("speech_unset", "no speech server is set up"));
+    }
+    if audio.is_empty() || audio.len() > ai::MAX_AUDIO_BYTES {
+        return Err(CmdError::new("invalid_input", "the recording is empty or too large"));
+    }
+    let url = ai::api_url(&config.speech_endpoint, "audio/transcriptions")?;
+    let mut random = [0u8; 12];
+    getrandom::fill(&mut random).map_err(CmdError::internal)?;
+    let boundary: String = random.iter().map(|b| format!("{b:02x}")).collect();
+    let body = ai::multipart(
+        &boundary,
+        &[("model", &config.speech_model), ("response_format", format)],
+        file_name,
+        mime,
+        audio,
+    );
+    let response = agent(MODEL_TIMEOUT)
+        .post(&url)
+        .header("content-type", &format!("multipart/form-data; boundary={boundary}"))
+        .send(&body[..])
+        .map_err(offline)?;
+    Ok(ai::parse_transcript(format, &read(response)?)?)
+}
+
+fn config(state: &AppState) -> CmdResult<LocalConfig> {
+    state.with_vault(|v| Ok(v.data().local.clone()))
+}
+
+async fn blocking<T: Send + 'static>(f: impl FnOnce() -> CmdResult<T> + Send + 'static) -> CmdResult<T> {
+    tauri::async_runtime::spawn_blocking(f).await.map_err(CmdError::internal)?
+}
+
+#[tauri::command]
+pub async fn local_config_set(state: State<'_, AppState>, config: LocalConfig) -> CmdResult<VaultView> {
+    let config = config.validated()?;
+    Ok(state
+        .edit(|d| {
+            d.local = config;
+            Ok(())
+        })?
+        .1)
+}
+
+/// The models the configured server offers; an error means it is not reachable.
+#[tauri::command]
+pub async fn ai_models(state: State<'_, AppState>) -> CmdResult<Vec<String>> {
+    let config = config(&state)?;
+    blocking(move || models(&config.ai_endpoint)).await
+}
+
+#[tauri::command]
+pub async fn ai_chat(state: State<'_, AppState>, messages: Vec<Message>) -> CmdResult<String> {
+    let config = config(&state)?;
+    blocking(move || chat(&config, &messages)).await
+}
+
+/// `format`: `json` for plain text, `srt` for timed subtitles.
+#[tauri::command]
+pub async fn ai_transcribe(state: State<'_, AppState>, audio: String, file_name: String, mime: String, format: String) -> CmdResult<String> {
+    let config = config(&state)?;
+    if !matches!(format.as_str(), "json" | "srt") {
+        return Err(CmdError::new("invalid_input", "unknown format"));
+    }
+    if audio.len() > ai::MAX_AUDIO_BYTES / 3 * 4 + 4 {
+        return Err(CmdError::new("invalid_input", "the recording is too large"));
+    }
+    let audio = base64::engine::general_purpose::STANDARD.decode(audio).map_err(|_| CmdError::new("invalid_input", "not a recording"))?;
+    blocking(move || transcribe(&config, &audio, &file_name, &mime, &format)).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::{Read, Write};
+
+    /// A one-request HTTP server that records what it was sent.
+    fn fake(status: &'static str, reply: &'static str) -> (String, std::thread::JoinHandle<String>) {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = format!("http://{}", listener.local_addr().unwrap());
+        let handle = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut seen = Vec::new();
+            let mut chunk = [0u8; 4096];
+            loop {
+                let n = stream.read(&mut chunk).unwrap();
+                seen.extend_from_slice(&chunk[..n]);
+                let text = String::from_utf8_lossy(&seen).into_owned();
+                if let Some(end) = text.find("\r\n\r\n") {
+                    let length = text
+                        .lines()
+                        .find_map(|l| l.to_ascii_lowercase().strip_prefix("content-length:").map(|v| v.trim().parse::<usize>().unwrap()))
+                        .unwrap_or(0);
+                    if seen.len() >= end + 4 + length {
+                        break;
+                    }
+                }
+                if n == 0 {
+                    break;
+                }
+            }
+            write!(stream, "HTTP/1.1 {status}\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{reply}", reply.len()).unwrap();
+            String::from_utf8_lossy(&seen).into_owned()
+        });
+        (address, handle)
+    }
+
+    fn config(endpoint: &str) -> LocalConfig {
+        LocalConfig { ai_endpoint: endpoint.into(), ai_model: "m1".into(), speech_endpoint: endpoint.into(), ..Default::default() }
+    }
+
+    #[test]
+    fn a_question_goes_to_the_local_server_and_the_answer_comes_back() {
+        let (address, seen) = fake("200 OK", r#"{"choices":[{"message":{"content":"Merhaba"}}]}"#);
+        let ask = [Message { role: "user".into(), content: "selam".into() }];
+        assert_eq!(chat(&config(&address), &ask).unwrap(), "Merhaba");
+        let request = seen.join().unwrap();
+        assert!(request.starts_with("POST /v1/chat/completions"), "{request}");
+        assert!(request.contains("\"model\":\"m1\"") && request.contains("selam"));
+    }
+
+    #[test]
+    fn recordings_are_uploaded_and_redirects_are_not_followed() {
+        let (address, seen) = fake("200 OK", r#"{"text":"yeni sekme"}"#);
+        assert_eq!(transcribe(&config(&address), b"OggS", "a.webm", "audio/webm", "json").unwrap(), "yeni sekme");
+        assert!(seen.join().unwrap().contains("name=\"response_format\"\r\n\r\njson"));
+
+        let (address, seen) = fake("302 Found\r\nlocation: https://example.com/", "");
+        assert_eq!(models(&address).unwrap_err().code, "ai_offline");
+        seen.join().unwrap();
+        assert_eq!(transcribe(&LocalConfig::default(), b"x", "a", "b", "json").unwrap_err().code, "speech_unset");
+    }
+}

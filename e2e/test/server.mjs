@@ -153,6 +153,40 @@ export async function startSite() {
          <form><input id="holder" autocomplete="cc-name"><input id="number" autocomplete="cc-number">
          <input id="exp" autocomplete="cc-exp"><input id="cvv" autocomplete="cc-csc"></form>`,
       );
+    } else if (url.pathname === '/makale') {
+      send(
+        'text/html; charset=utf-8',
+        `<!doctype html><meta charset="utf-8"><title>Uzun Makale</title>
+         <body style="margin:0;padding:0 280px;font:16px sans-serif">
+         <nav>menü</nav>
+         <article>
+           <h1>Kuzgunlar</h1>
+           <p>Kuzgunlar zeki kuşlardır ve alet kullanabilirler. <a id="hedef" href="/hedef">Daha fazlası</a></p>
+           <h2>Beslenme</h2>
+           <p style="height:1400px">Her şeyi yerler.</p>
+           <h2>Ömür</h2>
+           <p>Onlarca yıl yaşayabilirler.</p>
+         </article>
+         <input id="ad" name="ad" style="position:fixed;left:10px;bottom:10px">
+         <input id="gizli" type="password" style="position:fixed;left:10px;bottom:40px">
+         <input id="cuzdan" value="0x52908400098527886E0F7030069857D2E4169EE7" style="position:fixed;left:10px;bottom:70px">
+         <div id="duvar" style="position:fixed;right:20px;top:20px;width:200px;height:120px;background:#fca">Abone olun!</div>
+         <video style="position:fixed;right:20px;bottom:20px;width:200px;height:112px;background:#000"></video>
+         <script>
+           // This page keeps the clipboard of the machine running the tests untouched.
+           addEventListener('copy', (e) => e.preventDefault());
+         </script>`,
+      );
+    } else if (url.pathname === '/hedef') {
+      send(
+        'text/html; charset=utf-8',
+        '<!doctype html><meta charset="utf-8"><title>Hedef Yazısı</title><article><p>Kuzgunlar yüz yüze tanıdıkları insanları yıllarca hatırlar ve bunu birbirlerine aktarır.</p></article>',
+      );
+    } else if (url.pathname === '/haber') {
+      // Each visit has one more news item than the one before.
+      const visit = hits.filter((h) => h.path === '/haber').length;
+      const items = Array.from({ length: 3 + visit }, (_, i) => `<p>Haber maddesi numara ${i + 1}: gelişmeler sürüyor.</p>`);
+      send('text/html; charset=utf-8', `<!doctype html><meta charset="utf-8"><title>Haberler</title><article>${items.reverse().join('')}</article>`);
     } else if (url.pathname === '/big') {
       // 24 MB sent at about 8 MB/s: a few seconds at full speed, about twelve when throttled.
       const chunk = Buffer.alloc(64 * 1024, 0x6b);

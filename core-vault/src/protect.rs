@@ -160,6 +160,48 @@ pub fn deceptive_file_name(name: &str) -> bool {
     RUNS.contains(&last.trim()) && LOOKS_HARMLESS.contains(&before.trim())
 }
 
+/// IBAN check digits (ISO 7064, mod 97).
+fn iban_ok(s: &str) -> bool {
+    let b = s.as_bytes();
+    if !(15..=34).contains(&b.len()) || !b[..2].iter().all(u8::is_ascii_uppercase) || !b[2..4].iter().all(u8::is_ascii_digit) {
+        return false;
+    }
+    let mut rest = 0u32;
+    for c in b[4..].iter().chain(&b[..4]) {
+        rest = match c {
+            b'0'..=b'9' => (rest * 10 + u32::from(c - b'0')) % 97,
+            b'A'..=b'Z' => (rest * 100 + u32::from(c - b'A' + 10)) % 97,
+            _ => return false,
+        };
+    }
+    rest == 1
+}
+
+/// What kind of payment destination a copied text is, if it is one: the things
+/// clipboard-swapping malware replaces.
+pub fn payment_address(text: &str) -> Option<&'static str> {
+    let t = text.trim();
+    if t.len() > 100 {
+        return None;
+    }
+    let base58 = |s: &str| s.bytes().all(|c| c.is_ascii_alphanumeric() && !matches!(c, b'0' | b'O' | b'I' | b'l'));
+    if let Some(rest) = t.strip_prefix("0x") {
+        return (rest.len() == 40 && rest.bytes().all(|c| c.is_ascii_hexdigit())).then_some("ethereum");
+    }
+    if let Some(rest) = t.strip_prefix("bc1") {
+        return ((25..=62).contains(&rest.len()) && rest.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit()))
+            .then_some("bitcoin");
+    }
+    if (26..=35).contains(&t.len()) && t.starts_with(['1', '3']) && base58(t) {
+        return Some("bitcoin");
+    }
+    if t.len() == 34 && t.starts_with('T') && base58(t) {
+        return Some("tron");
+    }
+    let compact: String = t.chars().filter(|c| *c != ' ').collect();
+    iban_ok(&compact).then_some("iban")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -234,6 +276,23 @@ mod tests {
         }
         for ok in ["setup.exe", "kuzgun-1.0.0.msi", "photo.jpg", "archive.tar.gz", "notes.v2.txt", "app.min.js", ""] {
             assert!(!deceptive_file_name(ok), "{ok:?}");
+        }
+    }
+
+    #[test]
+    fn payment_destinations_are_recognised_by_kind() {
+        for (text, kind) in [
+            ("1BoatSLRHtKNngkdXEeobR76b53LETtpyT", "bitcoin"),
+            ("bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq", "bitcoin"),
+            ("0x52908400098527886E0F7030069857D2E4169EE7", "ethereum"),
+            ("TJRabPrwbZy45sbavfcjinPJC18kjpRTv8", "tron"),
+            (" TR33 0006 1005 1978 6457 8413 26 ", "iban"),
+            ("DE89370400440532013000", "iban"),
+        ] {
+            assert_eq!(payment_address(text), Some(kind), "{text}");
+        }
+        for text in ["TR330006100519786457841327", "merhaba", "0x1234", "1234567890123456789012345678", "https://a.example/0x52908400098527886E0F7030069857D2E4169EE7"] {
+            assert_eq!(payment_address(text), None, "{text}");
         }
     }
 }

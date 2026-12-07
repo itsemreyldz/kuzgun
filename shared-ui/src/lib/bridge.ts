@@ -48,6 +48,7 @@ import type {
   NoteMeta,
   Rates,
   SnoozedTab,
+  SitePrefs,
 } from './types';
 
 /** True when running inside the KUZGUN desktop shell. */
@@ -212,6 +213,16 @@ export const bridge = {
   snoozeTab: (url: string, title: string, wakeMs: number) => call<VaultView>('snooze_tab', { url, title, wakeMs }),
   snoozeWakeDue: () => call<{ tabs: SnoozedTab[]; view: VaultView }>('snooze_wake_due'),
   snoozeRemove: (id: string) => call<VaultView>('snooze_remove', { id }),
+
+  /** Run one of the in-page tools (see `pagetools.rs` for the list). */
+  paneTool: <T = unknown>(id: string, name: string, args: unknown[] = []) => call<T>('pane_tool', { id, name, args }),
+  paneFormRestore: (id: string, url: string) => call<number>('pane_form_restore', { id, url }),
+  /** Answers the file written, or null if the user closed the window. */
+  paneSavePdf: (id: string, name: string) => call<string | null>('pane_save_pdf', { id, name }),
+  pageChanges: (id: string, url: string) => call<number>('page_changes', { id, url }),
+  linkPreview: (id: string, url: string, x: number, y: number) => call<void>('link_preview', { id, url, x, y }),
+  sitePrefs: (url: string) => call<SitePrefs>('site_prefs', { url }),
+  sitePrefsSet: (url: string, prefs: SitePrefs) => call<VaultView>('site_prefs_set', { url, prefs }),
 
   refreshFilters: () => call<FilterRefresh | null>('updater_refresh_filters'),
   appUpdateCheck: () => call<AppUpdate | null>('app_update_check'),

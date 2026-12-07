@@ -29,6 +29,7 @@ const PasswordsDrawer = lazy(() => import('./components/PasswordsDrawer'));
 const RecordsDrawer = lazy(() => import('./components/RecordsDrawer'));
 const SyncDrawer = lazy(() => import('./components/SyncDrawer'));
 const ExtensionsDrawer = lazy(() => import('./components/ExtensionsDrawer'));
+const PageToolsDrawer = lazy(() => import('./components/PageToolsDrawer'));
 
 function NativeRequired() {
   return (
@@ -188,6 +189,7 @@ function Overlays() {
         {panel === 'records' && <RecordsDrawer />}
         {panel === 'sync' && <SyncDrawer />}
         {panel === 'extensions' && <ExtensionsDrawer />}
+        {panel === 'page' && <PageToolsDrawer />}
       </Suspense>
       {palette && <CommandPalette />}
       {clear && <ClearSessionDialog />}

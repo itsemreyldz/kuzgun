@@ -24,12 +24,14 @@
 
 use crate::{
     guards::{Guards, Verdict},
+    pagetools::{self, FormText},
     shortcuts::Shortcut,
     AppState, CmdError, CmdResult,
 };
 use core_vault::{
     identity::HardwareProfile,
-    page_scripts::{self, PageScriptConfig},
+    page_scripts::{self, PageScriptConfig, ToolsConfig},
+    protect,
     shield::{Request, ResourceType},
     Shield,
 };
@@ -117,6 +119,16 @@ pub enum PaneEvent {
     Audio { id: String, playing: bool, muted: bool },
     /// A download whose name hides what it runs was refused.
     Refused { id: String, file_name: String },
+    /// A mouse gesture: `back`, `forward` or `close`.
+    Gesture { id: String, gesture: String },
+    /// The user wants to know where a link leads (coordinates inside the pane).
+    Peek { id: String, url: String, x: f64, y: f64 },
+    /// A double-clicked word and the sentence around it.
+    Word { id: String, word: String, context: String, x: f64, y: f64 },
+    /// A copied payment address was replaced by something else and has been put back.
+    Swapped { id: String, address: String },
+    /// A KUZGUN entry picked in the page's right-click menu.
+    Menu { id: String, action: String },
 }
 
 // ───────────────────────────── validation ─────────────────────────────
@@ -173,6 +185,12 @@ pub enum PaneCommand {
     Key(Shortcut),
     /// `(api, page url)` pairs reported by the fingerprint guard.
     Fingerprint(Vec<(String, String)>),
+    Gesture(String),
+    Peek { url: String, x: f64, y: f64 },
+    Word { word: String, context: String, x: f64, y: f64 },
+    Form(FormText),
+    VideoSpeed(u16),
+    Copied(String),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -192,12 +210,25 @@ fn parse_command(url: &Url, token: &str) -> Option<PaneCommand> {
     if url.host_str() != Some(token) {
         return None;
     }
+    // The page encodes spaces as %20, never as "+", so a plain decode is exact.
     let q: HashMap<String, String> = url.query_pairs().map(|(k, v)| (k.into_owned(), v.into_owned())).collect();
+    let c = |k: &str| q.get(k).and_then(|v| v.parse::<f64>().ok()).filter(|v| v.is_finite() && v.abs() < 100_000.0);
     match url.path() {
-        "/ring" => {
-            let c = |k: &str| q.get(k).and_then(|v| v.parse::<f64>().ok()).filter(|v| v.is_finite() && v.abs() < 100_000.0);
-            Some(PaneCommand::Ring { x: c("x")?, y: c("y")? })
+        "/ring" => Some(PaneCommand::Ring { x: c("x")?, y: c("y")? }),
+        "/gesture" => q.get("g").filter(|g| matches!(g.as_str(), "back" | "forward" | "close")).cloned().map(PaneCommand::Gesture),
+        "/peek" => {
+            let target = q.get("u").filter(|u| u.len() <= MAX_URL_LEN && is_page_url(u))?;
+            Some(PaneCommand::Peek { url: target.clone(), x: c("x")?, y: c("y")? })
         }
+        "/word" => {
+            let word = clip(q.get("w")?.trim(), 60);
+            let context = clip(q.get("c").map(String::as_str).unwrap_or_default(), 200);
+            (!word.is_empty()).then_some(())?;
+            Some(PaneCommand::Word { word, context, x: c("x")?, y: c("y")? })
+        }
+        "/form" => q.get("d").filter(|d| d.len() <= MAX_FP_QUERY).and_then(|d| serde_json::from_str(d).ok()).map(PaneCommand::Form),
+        "/video" => q.get("s").and_then(|s| s.parse().ok()).filter(|s| (25..=400).contains(s)).map(PaneCommand::VideoSpeed),
+        "/copied" => q.get("v").filter(|v| protect::payment_address(v).is_some()).cloned().map(PaneCommand::Copied),
         "/key" => q.get("k").and_then(|k| Shortcut::parse(k)).map(PaneCommand::Key),
         "/fp" => {
             let d = q.get("d")?;
@@ -437,7 +468,7 @@ const PANE_SCRIPT: &str = r#"
   // Browser shortcuts while a page has the keyboard. WebView2 handles these natively
   // before they reach the page; this is the path for the other engines.
   const KEYS = { t: 'new_tab', w: 'close_tab', l: 'focus_address', r: 'reload', d: 'bookmark', b: 'bookmarks', h: 'history', j: 'downloads', k: 'palette' };
-  const SHIFT_KEYS = { n: 'new_private_tab', r: 'reload', x: 'ghost' };
+  const SHIFT_KEYS = { n: 'new_private_tab', r: 'reload', t: 'reopen_tab', x: 'ghost' };
   const ALT_KEYS = { d: 'force_dark', s: 'read_area', q: 'qr_code' };
   addEventListener('keydown', (e) => {
     if (!e.isTrusted) return;
@@ -466,11 +497,14 @@ const PANE_SCRIPT: &str = r#"
       },
     });
   } catch (_) { /* already defined */ }
+
+  __TOOLS__
 })();
 "#;
 
-fn pane_script(token: &str) -> String {
-    PANE_SCRIPT.replace("__TOKEN__", token)
+fn pane_script(token: &str, tools: &ToolsConfig) -> String {
+    // The token goes in first: text the user chose (site selectors) must never be rewritten.
+    PANE_SCRIPT.replace("__TOKEN__", token).replace("__TOOLS__", &page_scripts::tools_install(tools))
 }
 
 fn new_token() -> Result<String, String> {
@@ -491,6 +525,8 @@ pub struct Panes {
     last_rect: Mutex<Option<PaneRect>>,
     /// Tabs with forced dark mode; kept while a tab sleeps.
     dark: Mutex<HashSet<String>>,
+    /// Tabs the user switched back to light while every page opens dark.
+    light: Mutex<HashSet<String>>,
     /// Muted state and loudness (percent) per tab; kept while a tab sleeps.
     audio: Arc<Mutex<HashMap<String, AudioLevel>>>,
     pub guards: Arc<Guards>,
@@ -528,15 +564,23 @@ impl Panes {
         Ok(())
     }
 
+    /// `(tab id, address)` of every live page.
+    pub fn pages(&self) -> Vec<(String, String)> {
+        self.entries.lock().iter().map(|(id, e)| (id.clone(), e.committed.clone())).collect()
+    }
+
     pub fn set_dark(&self, id: &str, on: bool) -> CmdResult<()> {
         if !valid_id(id) {
             return Err(CmdError::new("invalid_input", "invalid pane id"));
         }
         let mut dark = self.dark.lock();
+        let mut light = self.light.lock();
         if on {
             dark.insert(id.to_string());
+            light.remove(id);
         } else {
             dark.remove(id);
+            light.insert(id.to_string());
         }
         Ok(())
     }
@@ -548,7 +592,8 @@ pub fn set_audio(app: &AppHandle, state: &AppState, id: &str, muted: bool, volum
     if let Some(wv) = webview(app, id) {
         #[cfg(windows)]
         wv.with_webview(move |platform| crate::webview2::set_muted(&platform, muted)).map_err(CmdError::internal)?;
-        wv.eval(volume_script(volume)).map_err(CmdError::internal)?;
+        // Ducking happens on its own: it must not count as the user touching the page.
+        crate::tools::run_quietly(&wv, volume_script(volume));
     }
     Ok(())
 }
@@ -606,9 +651,10 @@ struct PageSetup {
     identity: Option<HardwareProfile>,
     guard_on: bool,
     scripts: String,
+    tools: ToolsConfig,
 }
 
-fn page_setup(state: &AppState) -> PageSetup {
+fn page_setup(state: &AppState, private: bool) -> PageSetup {
     let vault = state.vault.lock();
     let Some(data) = vault.as_ref().map(|v| v.data()) else {
         return PageSetup { guard_on: true, ..Default::default() };
@@ -633,6 +679,7 @@ fn page_setup(state: &AppState) -> PageSetup {
         identity: (s.fingerprint_guard && data.hardware_seed != 0).then(|| HardwareProfile::from_seed(data.hardware_seed)),
         guard_on: s.fingerprint_guard,
         scripts: page_scripts::bundle(&config),
+        tools: pagetools::config(data, private),
     }
 }
 
@@ -655,6 +702,15 @@ pub fn reset(app: &AppHandle, state: &AppState, ids: Option<Vec<String>>) -> Cmd
 
 fn label(id: &str) -> String {
     format!("pane-{id}")
+}
+
+#[cfg(feature = "e2e")]
+pub fn announce_menu(app: &AppHandle, id: &str, action: &str) {
+    emit(app, &PaneEvent::Menu { id: id.to_string(), action: action.to_string() });
+}
+
+pub fn announce_swap(app: &AppHandle, id: &str, address: &str) {
+    emit(app, &PaneEvent::Swapped { id: id.to_string(), address: address.to_string() });
 }
 
 fn emit(app: &AppHandle, ev: &PaneEvent) {
@@ -719,6 +775,24 @@ fn handle_navigation(
                     }
                     crate::shield_changed(app);
                 }
+                PaneCommand::Gesture(gesture) => emit(app, &PaneEvent::Gesture { id: id.to_string(), gesture }),
+                PaneCommand::Peek { url, x, y } => emit(app, &PaneEvent::Peek { id: id.to_string(), url, x, y }),
+                PaneCommand::Word { word, context, x, y } => {
+                    emit(app, &PaneEvent::Word { id: id.to_string(), word, context, x, y })
+                }
+                PaneCommand::Form(form) => app.state::<AppState>().forms.keep(form),
+                PaneCommand::VideoSpeed(speed) => {
+                    let page = entries.lock().get(id).filter(|e| !e.private).map(|e| e.committed.clone());
+                    if let Some(page) = page {
+                        // Saving the vault must not happen inside the engine callback.
+                        let app = app.clone();
+                        std::thread::spawn(move || pagetools::remember_speed(&app.state::<AppState>(), &page, speed));
+                    }
+                }
+                PaneCommand::Copied(address) => {
+                    let (app, id) = (app.clone(), id.to_string());
+                    pagetools::guard_copy(address, move |restored| announce_swap(&app, &id, &restored));
+                }
             }
             false // never actually navigate to the private scheme
         }
@@ -775,7 +849,7 @@ fn create_pane(
     let window = app.get_window(MAIN_LABEL).ok_or("main window missing")?;
     let parsed = Url::parse(url).map_err(|e| e.to_string())?;
     let token = new_token()?;
-    let setup = page_setup(state);
+    let setup = page_setup(state, private);
 
     let nav_app = app.clone();
     let nav_entries = state.panes.entries.clone();
@@ -794,7 +868,7 @@ fn create_pane(
     let mut builder = page_profile(WebviewBuilder::new(label(id), WebviewUrl::External(initial)), state)
         .incognito(private)
         .disable_drag_drop_handler() // let sites use normal HTML5 drag & drop / file drops
-        .initialization_script(pane_script(&token))
+        .initialization_script(pane_script(&token, &setup.tools))
         .on_navigation(move |u| handle_navigation(&nav_app, &nav_entries, &nav_id, &nav_token, &nav_shield, &nav_guards, u))
         .initialization_script_for_all_frames(format!("{}();", page_scripts::VOLUME_JS.trim_end()))
         .on_document_title_changed(move |wv, title| {
@@ -869,13 +943,16 @@ fn install_hooks(
     let shield_app = app.clone();
     let download_app = app.clone();
     let kept_entries = state.panes.entries.clone();
+    let loaded_entries = state.panes.entries.clone();
     let kept_id = id.to_string();
     let hooks = crate::webview2::Hooks {
         id: id.to_string(),
         shield: state.shield.clone(),
         downloads: state.downloads.clone(),
         identity,
-        force_dark: state.panes.dark.lock().contains(id),
+        force_dark: state.panes.dark.lock().contains(id)
+            || (state.with_vault(|v| Ok(v.data().settings.auto_dark)).unwrap_or(false)
+                && !state.panes.light.lock().contains(id)),
         muted: state.panes.audio.lock().get(id).is_some_and(|a| a.muted),
         pulse: state.pulse.clone(),
         resume_later: Box::new(move |download, wait| {
@@ -889,9 +966,13 @@ fn install_hooks(
         emit: Box::new(move |event| {
             // A reloaded page starts at full volume again.
             if let PaneEvent::Loaded { id } = &event {
+                let url = loaded_entries.lock().get(id).map(|e| e.committed.clone());
+                if let (Some(url), Some(wv)) = (url, webview(&event_app, id)) {
+                    pagetools::refresh(&event_app.state::<AppState>(), &wv, &url);
+                }
                 let volume = levels.lock().get(id).map(|a| a.volume);
                 if let (Some(volume), Some(wv)) = (volume.filter(|v| *v < 100), webview(&event_app, id)) {
-                    let _ = wv.eval(volume_script(volume));
+                    crate::tools::run_quietly(&wv, volume_script(volume));
                 }
             }
             emit(&event_app, &event)
@@ -1157,7 +1238,7 @@ mod tests {
 
     #[test]
     fn page_script_names_every_shortcut_the_shell_accepts() {
-        let script = pane_script(TOKEN);
+        let script = pane_script(TOKEN, &ToolsConfig::default());
         for name in ["new_tab", "new_private_tab", "close_tab", "next_tab", "prev_tab", "focus_address", "reload", "bookmark", "bookmarks", "history", "downloads", "palette", "ghost", "force_dark", "read_area", "qr_code"] {
             assert!(Shortcut::parse(name).is_some() && script.contains(&format!("'{name}'")), "{name}");
         }
@@ -1309,7 +1390,7 @@ mod tests {
 
     #[test]
     fn pane_script_embeds_the_token_and_guards_against_page_tampering() {
-        let s = pane_script(TOKEN);
+        let s = pane_script(TOKEN, &ToolsConfig::default());
         assert!(s.contains(TOKEN) && !s.contains("__TOKEN__"));
         assert!(s.contains("Document.prototype.createElement") && s.contains("__KUZGUN_FP__"));
     }

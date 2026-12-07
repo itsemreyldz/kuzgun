@@ -33,6 +33,7 @@ use webview2_com::{
     take_pwstr, AcceleratorKeyPressedEventHandler, AddScriptToExecuteOnDocumentCreatedCompletedHandler,
     BrowserExtensionEnableCompletedHandler, BrowserExtensionRemoveCompletedHandler, BytesReceivedChangedEventHandler,
     CallDevToolsProtocolMethodCompletedHandler, CapturePreviewCompletedHandler, ClearBrowsingDataCompletedHandler,
+    ContextMenuRequestedEventHandler, CustomItemSelectedEventHandler, PrintToPdfCompletedHandler,
     ProfileAddBrowserExtensionCompletedHandler, ProfileGetBrowserExtensionsCompletedHandler,
     DownloadStartingEventHandler, ExecuteScriptCompletedHandler, FocusChangedEventHandler,
     IsDocumentPlayingAudioChangedEventHandler, IsMutedChangedEventHandler,
@@ -174,6 +175,7 @@ pub fn attach_and_load(
         downloads(&core, &hooks)?;
         load_state(&core, &hooks)?;
         sound(&core, &hooks)?;
+        page_menu(&core, &environment_version, &hooks)?;
         if let Some(profile) = &hooks.identity {
             let version = wide_string(|p| environment_version.BrowserVersionString(p))?;
             if let Some(params) = profile.user_agent_override(&version) {
@@ -579,6 +581,66 @@ unsafe fn sound(core: &ICoreWebView2, hooks: &Shared) -> windows_core::Result<()
     core8.add_IsMutedChanged(&IsMutedChangedEventHandler::create(Box::new(move |_, _| report())), &mut token)
 }
 
+/// KUZGUN's own entries in a page's right-click menu: `(label, action)`.
+const PAGE_MENU: [(&str, &str); 1] = [("Bu öğeyi kalıcı gizle", "hide")];
+
+unsafe fn page_menu(core: &ICoreWebView2, environment: &ICoreWebView2Environment, hooks: &Shared) -> windows_core::Result<()> {
+    let core11: ICoreWebView2_11 = core.cast()?;
+    let environment: ICoreWebView2Environment9 = environment.cast()?;
+    let hooks = hooks.clone();
+    let mut token = 0i64;
+    core11.add_ContextMenuRequested(
+        &ContextMenuRequestedEventHandler::create(Box::new(move |_, args| {
+            let Some(args) = args else { return Ok(()) };
+            let items = args.MenuItems()?;
+            let mut count = 0u32;
+            items.Count(&mut count)?;
+            for (label, action) in PAGE_MENU {
+                let item = environment.CreateContextMenuItem(&HSTRING::from(label), None, COREWEBVIEW2_CONTEXT_MENU_ITEM_KIND_COMMAND)?;
+                let hooks = hooks.clone();
+                let mut token = 0i64;
+                item.add_CustomItemSelected(
+                    &CustomItemSelectedEventHandler::create(Box::new(move |_, _| {
+                        (hooks.emit)(PaneEvent::Menu { id: hooks.id.clone(), action: action.to_string() });
+                        Ok(())
+                    })),
+                    &mut token,
+                )?;
+                items.InsertValueAtIndex(count, &item)?;
+                count += 1;
+            }
+            // A native menu cannot be driven by a test: record it and keep it closed.
+            #[cfg(feature = "e2e")]
+            {
+                *crate::e2e::MENU.lock() = PAGE_MENU.iter().map(|(label, _)| label.to_string()).collect();
+                args.SetHandled(true)?;
+            }
+            Ok(())
+        })),
+        &mut token,
+    )
+}
+
+/// Write the page as it would print into `path`; `reply` says whether it worked.
+pub fn print_pdf(platform: &PlatformWebview, path: &str, reply: Sender<bool>) {
+    let done_reply = reply.clone();
+    let done = PrintToPdfCompletedHandler::create(Box::new(move |result, ok| {
+        let _ = done_reply.send(result.is_ok() && ok);
+        Ok(())
+    }));
+    // SAFETY: called by `with_webview` on the owning thread.
+    let started = unsafe {
+        platform
+            .controller()
+            .CoreWebView2()
+            .and_then(|core| core.cast::<ICoreWebView2_7>())
+            .and_then(|core| core.PrintToPdf(&HSTRING::from(path), None, &done))
+    };
+    if started.is_err() {
+        let _ = reply.send(false);
+    }
+}
+
 /// Silence one tab (the others keep playing).
 pub fn set_muted(platform: &PlatformWebview, muted: bool) {
     // SAFETY: called by `with_webview` on the owning thread.
@@ -632,6 +694,28 @@ pub fn evaluate(platform: &PlatformWebview, script: &str, reply: Sender<String>)
     let _ = unsafe {
         platform.controller().CoreWebView2().and_then(|core| core.ExecuteScript(&HSTRING::from(script), &done))
     };
+}
+
+/// A DevTools protocol call whose JSON answer (or error) goes to `reply`.
+pub fn devtools(platform: &PlatformWebview, method: &str, params: &str, reply: Sender<Result<String, String>>) {
+    let done_reply = reply.clone();
+    let done = CallDevToolsProtocolMethodCompletedHandler::create(Box::new(move |result, json| {
+        let _ = done_reply.send(match result {
+            Ok(()) => Ok(json),
+            Err(e) => Err(e.to_string()),
+        });
+        Ok(())
+    }));
+    // SAFETY: called by `with_webview` on the owning thread.
+    let started = unsafe {
+        platform
+            .controller()
+            .CoreWebView2()
+            .and_then(|core| core.CallDevToolsProtocolMethod(&HSTRING::from(method), &HSTRING::from(params), &done))
+    };
+    if let Err(e) = started {
+        let _ = reply.send(Err(e.to_string()));
+    }
 }
 
 /// The engine's auto dark mode: it recolours the page but not its pictures and video.

@@ -27,6 +27,40 @@ export interface Settings {
   vertical_tabs: boolean;
   group_tabs: boolean;
   auto_duck: boolean;
+  link_hints: boolean;
+  mouse_gestures: boolean;
+  link_preview: boolean;
+  link_preview_hover: boolean;
+  form_recovery: boolean;
+  video_memory: boolean;
+  clipboard_guard: boolean;
+  dictionary: boolean;
+  /** Warm light over pages, in percent (0 = off). */
+  warm_filter: number;
+  webrtc_guard: boolean;
+  auto_dark: boolean;
+  change_highlight: boolean;
+}
+
+/** What the user chose for one site. */
+export interface SitePrefs {
+  host: string;
+  /** CSS selectors kept hidden. */
+  hidden: string[];
+  /** Percent; 0 leaves the page alone. */
+  font_scale: number;
+  font: '' | 'serif' | 'sans' | 'mono';
+  /** Percent; 0 leaves the player alone. */
+  video_speed: number;
+  video_quality: string;
+}
+
+/** Settings that belong to this computer and are never synced. */
+export interface LocalConfig {
+  ai_endpoint: string;
+  ai_model: string;
+  speech_endpoint: string;
+  speech_model: string;
 }
 
 export type ThemePreset = 'onyx' | 'frost' | 'emerald' | 'oled';
@@ -73,6 +107,8 @@ export interface VaultData {
   filter_serial: number;
   hardware_seed: number;
   snoozed: SnoozedTab[];
+  sites: SitePrefs[];
+  local: LocalConfig;
 }
 
 export interface SnoozedTab {
@@ -444,7 +480,8 @@ export type ShortcutAction =
   | 'ghost'
   | 'force_dark'
   | 'read_area'
-  | 'qr_code';
+  | 'qr_code'
+  | 'reopen_tab';
 
 /** Messages from native page webviews (`kuzgun://pane`). */
 export type PaneEvent =
@@ -462,4 +499,11 @@ export type PaneEvent =
   | { kind: 'load_error'; id: string; url: string; code: TabError['code'] }
   | { kind: 'lookalike'; id: string; url: string; shown: string; imitates: string | null }
   | { kind: 'audio'; id: string; playing: boolean; muted: boolean }
-  | { kind: 'refused'; id: string; file_name: string };
+  | { kind: 'refused'; id: string; file_name: string }
+  | { kind: 'gesture'; id: string; gesture: 'back' | 'forward' | 'close' }
+  /** The user wants to know where a link leads; x/y are relative to the pane. */
+  | { kind: 'peek'; id: string; url: string; x: number; y: number }
+  | { kind: 'word'; id: string; word: string; context: string; x: number; y: number }
+  /** A copied payment address was swapped by other software and has been put back. */
+  | { kind: 'swapped'; id: string; address: string }
+  | { kind: 'menu'; id: string; action: 'hide' };

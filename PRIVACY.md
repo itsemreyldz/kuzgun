@@ -19,6 +19,7 @@ yönlendirdiği** bağlantıların tamamı yazılıdır.
 | Kaydettiğiniz parolalar, kullanıcı adları, doğrulama anahtarları, şifreli notlar ve ödeme kartları (güvenlik kodu saklanmaz) | Kasa dosyası | Aynı şifreleme. Kasa kilitliyken okunamaz. |
 | Kurarsanız ikinci (yanıltma) parolanın kasası | Ayrı bir kasa klasörü | Aynı şifreleme. Diski inceleyen biri ikinci bir kasa olduğunu görebilir. |
 | Dışa aktardığınız `.kuzgun-sync` dosyası | Seçtiğiniz yer | Tek seferlik kodla XChaCha20-Poly1305. Dosyayı KUZGUN silmez. |
+| Site tercihleriniz (gizlediğiniz öğeler, yazı boyutu, video hızı) ve son baktığınız en çok 60 sayfanın paragraf parmak izleri | Kasa dosyası | Aynı şifreleme. Parmak izleri metnin kendisi değildir; geçmişi silince onlar da silinir. |
 | Yüklediğiniz eklentiler ve onların depoladıkları | Uygulama veri klasörü ve WebView2 profili | Windows kullanıcı hesabınız. Kasa ile **şifrelenmez**. |
 | Çerezler, site verileri, önbellek | WebView2 profil klasörü | Windows kullanıcı hesabınız. Kasa ile **şifrelenmez**. "Oturumu Temizle" siler. |
 | Kaydetmediğiniz indirmeler | Oturum önbelleği | Oturum temizlenince silinir. |
@@ -33,6 +34,7 @@ yönlendirdiği** bağlantıların tamamı yazılıdır.
 | Adres çubuğundan arama yaptığınızda | Google (KUZGUN Arama açıkken) veya DuckDuckGo (kapalıyken) | Arama sorgunuz ve IP adresiniz | Ayarlar → KUZGUN Arama |
 | Adres yazarken (gizli sekmede asla) | DNS çözücünüz | Yazdığınız alan adı | Ayarlar → Hızlı ön-bağlantı |
 | Adres çubuğuna döviz sorusu yazdığınızda (örn. "450 USD kaç TL") | T.C. Merkez Bankası (`tcmb.gov.tr`, herkese açık günlük kur dosyası) | IP adresiniz ve istek bilgisi; yazdığınız tutar gönderilmez | Döviz sorusu yazmayın |
+| Bir bağlantının ön izlemesini istediğinizde (Alt ile; "Beklerken de ön izle" açıksa imleci tutunca) | Bağlantının gittiği site (yalnız güvenli bağlantılar veya bulunduğunuz site) | IP adresiniz ve istenen sayfa; çerez gönderilmez | Ayarlar → Bağlantı ön izlemesi |
 | "Sayfayı Özetle" dediğinizde | Açık sayfanın sitesi | Sayfa yeniden istenir; özet cihazda çıkarılır | Kullanmayın |
 | Açılıştan kısa süre sonra ve 6 saatte bir | GitHub (sürüm ve filtre listesi) | IP adresiniz ve istek bilgisi | Ayarlar → Otomatik güncelleme |
 | Ağ optimizasyonunu açtığınızda | Cloudflare (1.1.1.1), yanıt vermezse Google (8.8.8.8) | Gezdiğiniz alan adları (şifreli DNS sorgusu) | Varsayılan olarak kapalıdır |
@@ -52,12 +54,17 @@ Bağlantılardaki takip ekleri sayfa istenmeden önce cihazda silinir. Taklit ad
 adı denetimi hiçbir yere sorulmadan, cihazdaki kurallarla yapılır. "Hassas bilgileri gizle" aracı
 panoyu yalnız siz "Panodan al" dediğinizde okur.
 
+"Yarım yazıları koru" açıkken (gizli sekmede asla) yazdığınız düz metin alanları **yalnız bellekte**
+tutulur; parola, kart, kod ve IBAN alanları alınmaz, KUZGUN kapanınca veya kasa kilitlenince silinir.
+"Ödeme adresi koruması" açıkken bir sayfadan IBAN veya cüzdan adresi kopyaladığınızda pano birkaç
+saniye izlenir. "Temiz PDF kaydet" dosyayı yalnız seçtiğiniz yere yazar.
+
 ## Parola yöneticisi, pano ve eşitleme
 
 "Doldur" dediğinizde parola yalnız kayıtlı olduğu adresteki sayfaya yazılır. Ödeme kartı yalnız siz
 istediğinizde ve yalnız güvenli sayfalara doldurulur. "Bu sayfadaki girişi
-kaydet" dediğinizde sayfadaki giriş formu bir kez okunur; siz onaylamadan kaydedilmez. KUZGUN
-formları arka planda okumaz. Kopyaladığınız kullanıcı adı, parola ve kodlar Windows pano geçmişine
+kaydet" dediğinizde sayfadaki giriş formu bir kez okunur; siz onaylamadan kaydedilmez. Parola
+yöneticisi formları arka planda okumaz. Kopyaladığınız kullanıcı adı, parola ve kodlar Windows pano geçmişine
 ve bulut panosuna alınmaz ve 30 saniye sonra silinir; bu süre içinde bilgisayarınızdaki başka
 uygulamalar panoyu okuyabilir.
 

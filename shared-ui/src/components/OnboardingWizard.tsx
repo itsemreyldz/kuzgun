@@ -29,6 +29,18 @@ const DEFAULTS: Settings = {
   vertical_tabs: false,
   group_tabs: false,
   auto_duck: true,
+  link_hints: true,
+  mouse_gestures: true,
+  link_preview: true,
+  link_preview_hover: false,
+  form_recovery: true,
+  video_memory: true,
+  clipboard_guard: true,
+  dictionary: false,
+  warm_filter: 0,
+  webrtc_guard: true,
+  auto_dark: false,
+  change_highlight: true,
 };
 
 const STEPS = ['Hoş geldiniz', 'Gizlilik', 'Ana parola'] as const;

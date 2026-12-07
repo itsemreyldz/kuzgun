@@ -34,7 +34,9 @@ mod downloads;
 mod extensions;
 mod gamer;
 mod guards;
+mod local_ai;
 mod ocr;
+mod pagetools;
 mod pairing;
 mod panes;
 mod passwords;
@@ -128,6 +130,8 @@ struct AppState {
     extensions: extensions::Store,
     /// This run loads extensions (and keeps the UI in its own engine profile).
     extensions_on: bool,
+    /// Half-written form text, in memory only.
+    forms: pagetools::Forms,
 }
 
 impl AppState {
@@ -158,6 +162,7 @@ impl AppState {
         set_marker(&self.data_dir.join("cookies.allow"), !s.block_third_party_cookies);
         set_marker(&self.data_dir.join("dpi.on"), s.dpi_optimize);
         set_marker(&self.data_dir.join("extensions.on"), s.extensions_enabled);
+        set_marker(&self.data_dir.join("webrtc.open"), !s.webrtc_guard);
     }
 
     /// Change the vault and persist it; returns what the change produced.
@@ -190,6 +195,10 @@ fn browser_args(data_dir: &Path, dpi_port: Option<u16>) -> String {
     if !data_dir.join("cookies.allow").exists() {
         args.push(' ');
         args.push_str(BLOCK_3P_COOKIES_ARG);
+    }
+    if !data_dir.join("webrtc.open").exists() {
+        // Video calls keep working, but never learn the addresses of the local network.
+        args.push_str(" --force-webrtc-ip-handling-policy=default_public_interface_only");
     }
     // WebView2 ignores WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS once the app sets its own switches,
     // so test builds hand msedgedriver's `--remote-debugging-port` over explicitly.
@@ -390,6 +399,7 @@ fn vault_lock(app: AppHandle, state: State<'_, AppState>) {
     state.shield.set_exceptions(Vec::new());
     state.decoy_session.store(false, Ordering::SeqCst);
     state.panes.guards.forget();
+    state.forms.clear();
     state.panes.guards.set(true, true);
 }
 
@@ -531,6 +541,7 @@ async fn history_clear(state: State<'_, AppState>) -> CmdResult<VaultView> {
     Ok(state
         .edit(|d| {
             d.history.clear();
+            d.seen.clear();
             Ok(())
         })?
         .1)
@@ -725,6 +736,7 @@ async fn page_summary(state: State<'_, AppState>, url: String) -> CmdResult<Page
 fn burn_traces(app: &AppHandle, state: &AppState) {
     state.shield.burn();
     state.panes.guards.forget();
+    state.forms.clear();
     state.copied.wipe();
     extensions::close_popup(app);
     panes::clear_all_data(app);
@@ -762,6 +774,7 @@ async fn session_clear(app: AppHandle, state: State<'_, AppState>, clear_history
             d.session.clear();
             if clear_history {
                 d.history.clear();
+                d.seen.clear();
             }
             Ok(())
         })?
@@ -1089,6 +1102,17 @@ macro_rules! app_handlers {
             vault_records::snooze_tab,
             vault_records::snooze_wake_due,
             vault_records::snooze_remove,
+            local_ai::local_config_set,
+            local_ai::ai_models,
+            local_ai::ai_chat,
+            local_ai::ai_transcribe,
+            pagetools::pane_tool,
+            pagetools::pane_form_restore,
+            pagetools::site_prefs,
+            pagetools::site_prefs_set,
+            pagetools::link_preview,
+            pagetools::page_changes,
+            pagetools::pane_save_pdf,
             $($extra)*
         ]
     };
@@ -1101,7 +1125,7 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
 
 #[cfg(feature = "e2e")]
 fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
-    app_handlers!(e2e::e2e_views, e2e::e2e_pane_eval, e2e::e2e_pane_key, e2e::e2e_pane_read, e2e::e2e_clipboard, e2e::e2e_capture_affinity, e2e::e2e_pane_muted,)
+    app_handlers!(e2e::e2e_views, e2e::e2e_pane_eval, e2e::e2e_pane_key, e2e::e2e_pane_read, e2e::e2e_clipboard, e2e::e2e_capture_affinity, e2e::e2e_pane_muted, e2e::e2e_set_clipboard, e2e::e2e_pane_cdp, e2e::e2e_menu, e2e::e2e_menu_pick,)
 }
 
 /// Commands are for the shell UI. Page and extension webviews already have no
@@ -1153,6 +1177,7 @@ fn main() {
                 sync_host: Mutex::new(None),
                 extensions: extensions::Store::new(&data_dir),
                 extensions_on: cfg!(windows) && data_dir.join("extensions.on").exists(),
+                forms: Default::default(),
                 downloads: Arc::new(Downloads::new(data_dir.join("downloads-cache"))),
                 browser_args: browser_args(&data_dir, dpi_port),
                 pulse: Arc::default(),

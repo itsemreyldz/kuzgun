@@ -4,7 +4,7 @@
 //! Everything operates on [`VaultData`]; persisting (and thereby encrypting)
 //! is the caller's job through [`crate::Vault::save`].
 
-use crate::migrator::{Bookmark, HistoryEntry, MarkKind, SessionTab, Settings, SyncMark, Theme, VaultData};
+use crate::migrator::{Bookmark, HistoryEntry, MarkKind, SeenPage, SessionTab, Settings, SyncMark, Theme, VaultData};
 use crate::shield::registrable_domain;
 use crate::{Error, Result};
 
@@ -238,7 +238,31 @@ pub fn record_visit(data: &mut VaultData, url: &str, title: &str, now_ms: u64) -
     Some(entry)
 }
 
+/// Pages whose content is remembered to mark what is new.
+const MAX_SEEN_PAGES: usize = 60;
+const MAX_SEEN_MARKS: usize = 300;
+
+/// Remember the paragraphs `url` shows now. Answers the ones shown last time when
+/// marking the difference makes sense: the page was seen before, something was
+/// added, and most of it is still the same page.
+pub fn remember_page(data: &mut VaultData, url: &str, mut marks: Vec<u32>) -> Option<Vec<u32>> {
+    marks.truncate(MAX_SEEN_MARKS);
+    if marks.is_empty() || !is_web_url(url) {
+        return None;
+    }
+    let old = data.seen.iter().position(|p| p.url == url).map(|i| data.seen.remove(i).marks);
+    let answer = old.filter(|old| {
+        let known: std::collections::HashSet<u32> = old.iter().copied().collect();
+        let added = marks.iter().filter(|m| !known.contains(m)).count();
+        added > 0 && added * 2 <= marks.len()
+    });
+    data.seen.insert(0, SeenPage { url: url.to_string(), marks });
+    data.seen.truncate(MAX_SEEN_PAGES);
+    answer
+}
+
 pub fn remove_history(data: &mut VaultData, url: &str) {
+    data.seen.retain(|p| p.url != url);
     data.history.retain(|h| h.url != url);
 }
 
@@ -442,5 +466,23 @@ mod tests {
         set_site_shield(&mut d, "https://shop.com.tr/", true, 3).unwrap();
         assert!(d.shield_exceptions.is_empty());
         assert!(set_site_shield(&mut d, "about:blank", false, 4).is_err());
+    }
+
+    #[test]
+    fn only_what_was_added_to_a_known_page_is_worth_marking() {
+        let mut d = VaultData::default();
+        let url = "https://a.example/news";
+        assert_eq!(remember_page(&mut d, url, vec![1, 2, 3]), None, "first visit");
+        assert_eq!(remember_page(&mut d, url, vec![1, 2, 3]), None, "nothing new");
+        assert_eq!(remember_page(&mut d, url, vec![4, 1, 2, 3]), Some(vec![1, 2, 3]));
+        assert_eq!(remember_page(&mut d, url, vec![7, 8, 9]), None, "a different page altogether");
+        for i in 0..MAX_SEEN_PAGES + 3 {
+            remember_page(&mut d, &format!("https://{i}.example/"), vec![1]);
+        }
+        assert_eq!(d.seen.len(), MAX_SEEN_PAGES);
+        let newest = d.seen[0].url.clone();
+        remove_history(&mut d, &newest);
+        assert!(d.seen.iter().all(|p| p.url != newest));
+        assert!(d.public_view().seen.is_empty());
     }
 }

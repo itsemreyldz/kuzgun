@@ -6,7 +6,9 @@
 //! suite can load and run it directly. A script that does not apply to the
 //! current page returns immediately.
 
+use crate::sites::SitePrefs;
 use serde::Serialize;
+use std::collections::BTreeMap;
 
 pub const COOKIE_CLEANER_JS: &str = include_str!("page_scripts/cookie_cleaner.js");
 pub const YOUTUBE_CLEANER_JS: &str = include_str!("page_scripts/youtube_cleaner.js");
@@ -15,12 +17,37 @@ pub const FORCE_DARK_JS: &str = include_str!("page_scripts/force_dark.js");
 pub const LOGIN_FILL_JS: &str = include_str!("page_scripts/login_fill.js");
 /// Per-tab loudness; installed in every frame, does nothing until asked.
 pub const VOLUME_JS: &str = include_str!("page_scripts/volume.js");
+const TOOLS_JS: &str = include_str!("page_scripts/tools.js");
 const CARD_FILL_JS: &str = include_str!("page_scripts/card_fill.js");
 pub const LOGIN_CAPTURE_JS: &str = include_str!("page_scripts/login_capture.js");
 
 /// The file's function expression without its trailing semicolon, ready to call.
 fn expression(source: &str) -> &str {
     source.trim().trim_end_matches(';')
+}
+
+/// What the in-page tools of one page are switched on to do.
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct ToolsConfig {
+    /// Per-site preferences, keyed by host.
+    pub sites: BTreeMap<String, SitePrefs>,
+    pub accent: String,
+    pub hints: bool,
+    pub gestures: bool,
+    /// Link preview: "", "alt" (while Alt is held) or "hover".
+    pub preview: &'static str,
+    pub forms: bool,
+    pub video: bool,
+    pub clipboard: bool,
+    pub dictionary: bool,
+    /// Warm light strength in percent.
+    pub warm: u8,
+}
+
+/// A call that installs the tools; `send` must be in scope where it is placed.
+pub fn tools_install(config: &ToolsConfig) -> String {
+    let Ok(json) = serde_json::to_string(config) else { return String::new() };
+    format!("try {{ ({})(send, {json}); }} catch (_) {{}}", expression(TOOLS_JS))
 }
 
 /// Fill the payment form of the page. Evaluates to `"ok"`, `"no_form"` or `"insecure"`.

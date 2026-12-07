@@ -62,6 +62,14 @@ export function paletteItems(): PaletteItem[] {
     cmd('Ana sayfaya dön', () => s.goHome(tab.id));
     cmd(tab.muted ? 'Sekmenin sesini aç' : 'Sekmeyi sessize al', () => s.toggleMute(tab.id));
   }
+  cmd('Sayfa araçları (okuma, yazı, video, gizlenen öğeler)', () => s.setPanel('page'));
+  cmd('Kapatılan sekmeyi geri aç', () => s.reopenTab(), 'Ctrl ⇧ T');
+  if (tab?.url) {
+    const modes = s.pageModes[tab.id] ?? {};
+    cmd(modes.contents ? 'İçindekiler menüsünü kapat' : 'İçindekiler menüsünü aç', () => void s.setPageMode('contents', !modes.contents));
+    cmd(modes.ruler ? 'Okuma perdesini kapat' : 'Okuma perdesini aç', () => void s.setPageMode('ruler', !modes.ruler));
+    cmd(modes.cinema ? 'Sinema perdesini kapat' : 'Sinema perdesini aç', () => void s.setPageMode('cinema', !modes.cinema));
+  }
   cmd('Cihaz Eşitleme', () => s.setPanel('sync'));
   cmd('Eklentiler', () => s.setPanel('extensions'));
   cmd('Ayarlar', () => s.setPanel('settings'));

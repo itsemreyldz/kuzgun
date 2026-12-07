@@ -1,0 +1,406 @@
+//! The shell side of the in-page tools (`core-vault/src/page_scripts/tools.js`):
+//! what a new page is configured with, calling a tool, the half-written form
+//! text kept in memory, per-site preferences and the copied-address guard.
+
+use crate::{panes, tools, AppState, CmdError, CmdResult, VaultView};
+use core_vault::{
+    ai, library,
+    migrator::VaultData,
+    page_scripts::ToolsConfig,
+    protect,
+    shield::{Request, ResourceType, Shield},
+    sites::{self, SitePrefs},
+    summarize::{summarize_html, PageSummary},
+};
+use parking_lot::Mutex;
+use serde::Deserialize;
+use serde_json::Value;
+use std::{
+    sync::atomic::{AtomicU64, Ordering},
+    time::Duration,
+};
+use tauri::{AppHandle, State, Url};
+
+/// Functions of `window.__kz` the UI may call.
+const TOOLS: [&str; 24] = [
+    "applyPrefs", "hideLast", "reader", "paragraphs", "insertTranslations", "clearTranslations", "fingerprints",
+    "highlightNew", "toc", "radar", "markSelection", "ruler", "cinema", "warm", "bubble",
+    "closeBubble", "fillIdentity", "media", "control", "captions", "takeAudio", "caption", "facts", "selection",
+];
+const MAX_ARG_BYTES: usize = 512 * 1024;
+const MAX_FORMS: usize = 50;
+const MAX_FORM_FIELDS: usize = 40;
+
+/// What the vault says the tools of a new page should do.
+pub fn config(data: &VaultData, private: bool) -> ToolsConfig {
+    let s = &data.settings;
+    ToolsConfig {
+        sites: data.sites.iter().map(|p| (p.host.clone(), p.clone())).collect(),
+        accent: data.theme.accent.clone(),
+        hints: s.link_hints,
+        gestures: s.mouse_gestures,
+        preview: match (s.link_preview, s.link_preview_hover) {
+            (false, _) => "",
+            (true, false) => "alt",
+            (true, true) => "hover",
+        },
+        forms: s.form_recovery && !private,
+        video: s.video_memory && !private,
+        clipboard: s.clipboard_guard,
+        dictionary: s.dictionary,
+        warm: s.warm_filter,
+    }
+}
+
+// ───────────────────────────── calling a tool ─────────────────────────────
+
+/// The script that runs one tool; arguments travel as JSON.
+fn call_script(name: &str, args: &[Value]) -> CmdResult<String> {
+    if !TOOLS.contains(&name) {
+        return Err(CmdError::new("invalid_input", "unknown page tool"));
+    }
+    let args = serde_json::to_string(args).map_err(CmdError::internal)?;
+    if args.len() > MAX_ARG_BYTES {
+        return Err(CmdError::new("invalid_input", "too much data for a page tool"));
+    }
+    Ok(format!("(window.__kz ? window.__kz.{name}(...{args}) : null) ?? null"))
+}
+
+pub fn call(wv: &tauri::Webview, name: &str, args: &[Value]) -> CmdResult<Value> {
+    // Picture-in-picture is only granted to something the user did, which this is.
+    let gesture = name == "control" && args.get(1).and_then(Value::as_str) == Some("pip");
+    tools::evaluate_quietly(wv, &call_script(name, args)?, gesture)
+}
+
+fn page(app: &AppHandle, id: &str) -> CmdResult<tauri::Webview> {
+    panes::webview(app, id).ok_or_else(|| CmdError::new("not_found", "the page is not open"))
+}
+
+#[tauri::command]
+pub async fn pane_tool(app: AppHandle, state: State<'_, AppState>, id: String, name: String, args: Vec<Value>) -> CmdResult<Value> {
+    state.with_vault(|_| Ok(()))?;
+    call(&page(&app, &id)?, &name, &args)
+}
+
+/// Save a book-like PDF of the page: menus, floating bars and adverts left out.
+/// Answers the file written, or nothing if the user closed the window.
+#[tauri::command]
+pub async fn pane_save_pdf(app: AppHandle, state: State<'_, AppState>, id: String, name: String) -> CmdResult<Option<String>> {
+    state.with_vault(|_| Ok(()))?;
+    let wv = page(&app, &id)?;
+    let name: String = name.chars().filter(|c| c.is_alphanumeric() || matches!(c, ' ' | '-' | '_')).take(80).collect();
+    let name = format!("{}.pdf", if name.trim().is_empty() { "sayfa" } else { name.trim() });
+    let Some(path) = tools::pick_save(&app, &name, "PDF", "pdf").await else { return Ok(None) };
+    tools::evaluate_quietly(&wv, "window.__kz && window.__kz.cleanPrint(true)", false)?;
+    let written = tools::print_pdf(&wv, &path);
+    let _ = tools::evaluate_quietly(&wv, "window.__kz && window.__kz.cleanPrint(false)", false);
+    written?;
+    Ok(Some(path.display().to_string()))
+}
+
+/// A new document starts from the preferences the pane was created with: bring
+/// it up to date.
+pub fn refresh(state: &AppState, wv: &tauri::Webview, url: &str) {
+    let Some(host) = sites::host_key(url) else { return };
+    let Ok((prefs, warm)) = state.with_vault(|v| Ok((sites::prefs(v.data(), &host), v.data().settings.warm_filter))) else {
+        return;
+    };
+    for (name, arg) in [("applyPrefs", serde_json::to_value(prefs)), ("warm", Ok(Value::from(warm)))] {
+        if let Some(script) = arg.ok().and_then(|arg| call_script(name, &[arg]).ok()) {
+            tools::run_quietly(wv, script);
+        }
+    }
+}
+
+/// Mark what was added to the page since it was last seen; returns how much.
+#[tauri::command]
+pub async fn page_changes(app: AppHandle, state: State<'_, AppState>, id: String, url: String) -> CmdResult<u64> {
+    let wanted = state.with_vault(|v| Ok(v.data().settings.change_highlight && v.data().settings.save_history))?;
+    if !wanted {
+        return Ok(0);
+    }
+    let wv = page(&app, &id)?;
+    let marks = fingerprint_list(&call(&wv, "fingerprints", &[])?);
+    let (old, _) = state.edit(|d| Ok(library::remember_page(d, &url, marks)))?;
+    let Some(old) = old else { return Ok(0) };
+    Ok(call(&wv, "highlightNew", &[Value::from(old)])?.as_f64().unwrap_or(0.0) as u64)
+}
+
+/// The engine writes large numbers as decimals (`2776571420.0`).
+fn fingerprint_list(value: &Value) -> Vec<u32> {
+    value.as_array().map(|list| list.iter().filter_map(Value::as_f64).map(|n| n as u32).collect()).unwrap_or_default()
+}
+
+// ───────────────────────────── link preview ─────────────────────────────
+
+const PREVIEW_BYTES: u64 = 1024 * 1024;
+const PREVIEW_TIMEOUT: Duration = Duration::from_secs(6);
+const PREVIEW_HOPS: usize = 3;
+
+/// A preview may be fetched from the site the user is already on, or over HTTPS
+/// from a public one — a page must not make KUZGUN probe the local network.
+fn previewable(target: &Url, page: &Url) -> bool {
+    target.origin() == page.origin() || (target.scheme() == "https" && !ai::is_local(target))
+}
+
+fn fetch_preview(shield: &Shield, target: &str, page: &str) -> CmdResult<(Url, PageSummary)> {
+    let refused = || CmdError::new("blocked", "this link has no preview");
+    let offline = |e: ureq::Error| CmdError::new("network", e.to_string());
+    let page = Url::parse(page).map_err(|_| refused())?;
+    let mut target = Url::parse(target).map_err(|_| refused())?;
+    let config = ureq::Agent::config_builder().timeout_global(Some(PREVIEW_TIMEOUT)).max_redirects(0).build();
+    let agent = ureq::Agent::new_with_config(config);
+    // Redirects are followed here so that every hop is held to the same rules.
+    for _ in 0..PREVIEW_HOPS {
+        let request = Request { url: target.as_str(), source_url: None, resource_type: ResourceType::Document };
+        if !previewable(&target, &page) || shield.check(&request).is_blocked() {
+            return Err(refused());
+        }
+        let mut response = agent
+            .get(target.as_str())
+            .header("user-agent", "Mozilla/5.0 (compatible; KUZGUN)")
+            .call()
+            .map_err(offline)?;
+        let header = |name: &str| response.headers().get(name).and_then(|v| v.to_str().ok()).map(str::to_string);
+        if response.status().is_redirection() {
+            target = header("location").and_then(|to| target.join(&to).ok()).ok_or_else(refused)?;
+            continue;
+        }
+        if !header("content-type").is_some_and(|t| t.starts_with("text/html")) {
+            return Err(refused());
+        }
+        let mut bytes = Vec::new();
+        std::io::Read::read_to_end(
+            &mut std::io::Read::take(response.body_mut().as_reader(), PREVIEW_BYTES),
+            &mut bytes,
+        )
+        .map_err(|e| CmdError::new("network", e.to_string()))?;
+        let summary = summarize_html(&String::from_utf8_lossy(&bytes), 2);
+        return Ok((target, summary));
+    }
+    Err(refused())
+}
+
+/// Show where a link leads in a bubble inside the page.
+#[tauri::command]
+pub async fn link_preview(app: AppHandle, state: State<'_, AppState>, id: String, url: String, x: f64, y: f64) -> CmdResult<()> {
+    let from = state
+        .panes
+        .pages()
+        .into_iter()
+        .find(|(pane, _)| *pane == id)
+        .map(|(_, url)| url)
+        .ok_or_else(|| CmdError::new("not_found", "the page is not open"))?;
+    state.with_vault(|v| {
+        if v.data().settings.link_preview {
+            Ok(())
+        } else {
+            Err(CmdError::new("invalid_input", "link preview is off"))
+        }
+    })?;
+    let shield = state.shield.clone();
+    let fetched = tauri::async_runtime::spawn_blocking(move || fetch_preview(&shield, &url, &from))
+        .await
+        .map_err(CmdError::internal)?;
+    let (target, summary) = fetched?;
+    let host = target.host_str().unwrap_or_default().to_string();
+    let title = summary.title.unwrap_or_else(|| host.clone());
+    let mut lines = vec![host];
+    lines.extend(summary.sentences);
+    call(&page(&app, &id)?, "bubble", &[x.into(), y.into(), title.into(), lines.into()])?;
+    Ok(())
+}
+
+// ───────────────────────────── half-written forms ─────────────────────────────
+
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct FormText {
+    /// Page address.
+    pub u: String,
+    /// `(field selector, text)`.
+    pub f: Vec<(String, String)>,
+}
+
+/// Newest last; in memory only, gone when KUZGUN closes or the vault locks.
+#[derive(Default)]
+pub struct Forms(Mutex<Vec<FormText>>);
+
+impl Forms {
+    /// Remember what the page reported; an empty report forgets the page.
+    pub fn keep(&self, mut form: FormText) {
+        form.f.truncate(MAX_FORM_FIELDS);
+        let mut forms = self.0.lock();
+        forms.retain(|f| f.u != form.u);
+        if !form.f.is_empty() {
+            forms.push(form);
+            if forms.len() > MAX_FORMS {
+                forms.remove(0);
+            }
+        }
+    }
+
+    pub fn get(&self, url: &str) -> Option<FormText> {
+        self.0.lock().iter().find(|f| f.u == url).cloned()
+    }
+
+    pub fn clear(&self) {
+        self.0.lock().clear();
+    }
+}
+
+/// Put the kept text back into the page's empty fields; returns how many.
+#[tauri::command]
+pub async fn pane_form_restore(app: AppHandle, state: State<'_, AppState>, id: String, url: String) -> CmdResult<u64> {
+    state.with_vault(|_| Ok(()))?;
+    let Some(form) = state.forms.get(&url) else { return Ok(0) };
+    let wv = page(&app, &id)?;
+    let args = serde_json::to_string(&form.f).map_err(CmdError::internal)?;
+    let url = serde_json::to_string(&url).map_err(CmdError::internal)?;
+    let script = format!("(window.__kz && location.href === {url} ? window.__kz.restoreForm({args}) : 0)");
+    Ok(tools::evaluate_quietly(&wv, &script, false)?.as_f64().unwrap_or(0.0) as u64)
+}
+
+// ───────────────────────────── per-site preferences ─────────────────────────────
+
+#[tauri::command]
+pub async fn site_prefs(state: State<'_, AppState>, url: String) -> CmdResult<SitePrefs> {
+    let host = sites::host_key(&url).ok_or_else(|| CmdError::new("invalid_input", "not a web page"))?;
+    state.with_vault(|v| Ok(sites::prefs(v.data(), &host)))
+}
+
+/// Store a site's preferences and apply them to its open pages.
+#[tauri::command]
+pub async fn site_prefs_set(app: AppHandle, state: State<'_, AppState>, url: String, prefs: SitePrefs) -> CmdResult<VaultView> {
+    let (saved, view) = state.edit(|d| sites::update(d, &url, |p| *p = prefs))?;
+    let args = [serde_json::to_value(&saved).map_err(CmdError::internal)?];
+    for (id, page_url) in state.panes.pages() {
+        if sites::host_key(&page_url).as_deref() == Some(saved.host.as_str()) {
+            if let Some(wv) = panes::webview(&app, &id) {
+                call(&wv, "applyPrefs", &args)?;
+            }
+        }
+    }
+    Ok(view)
+}
+
+/// The speed the user picked on a video becomes the site's preference.
+pub fn remember_speed(state: &AppState, url: &str, speed: u16) {
+    let _ = state.edit(|d| sites::update(d, url, |p| p.video_speed = if speed == 100 { 0 } else { speed }));
+}
+
+// ───────────────────────────── copied addresses ─────────────────────────────
+
+const LAND: Duration = Duration::from_millis(100);
+const LAND_TRIES: u32 = 10;
+const WATCH_TRIES: u32 = 30;
+/// Only the latest copy is guarded: copying something else on purpose ends the watch.
+static LATEST_COPY: AtomicU64 = AtomicU64::new(0);
+
+/// Whether the clipboard now holds a *different* address of the same kind.
+fn swapped(expected: &str, now: &str) -> bool {
+    let now = now.trim();
+    let compact = |s: &str| s.replace(' ', "");
+    compact(now) != compact(expected)
+        && protect::payment_address(now).is_some_and(|kind| protect::payment_address(expected) == Some(kind))
+}
+
+/// Watch the clipboard for a few seconds after a payment address was copied;
+/// software that replaces it is undone. Calls `restored` if that happened.
+pub fn guard_copy(address: String, restored: impl FnOnce(String) + Send + 'static) {
+    let turn = LATEST_COPY.fetch_add(1, Ordering::SeqCst) + 1;
+    std::thread::spawn(move || {
+        let current = || LATEST_COPY.load(Ordering::SeqCst) == turn;
+        let holds = |a: &str| tools::clipboard_text().is_some_and(|t| t.trim() == a);
+        // The copy event arrives before the clipboard changes.
+        for _ in 0..LAND_TRIES {
+            if holds(&address) {
+                break;
+            }
+            std::thread::sleep(LAND);
+        }
+        for _ in 0..WATCH_TRIES {
+            if !current() {
+                return;
+            }
+            if tools::clipboard_text().is_some_and(|now| swapped(&address, &now)) {
+                if tools::clipboard_set(&address).is_ok() {
+                    restored(address);
+                }
+                return;
+            }
+            std::thread::sleep(LAND);
+        }
+    });
+}
+
+/// A copy the user makes inside KUZGUN ends any older watch, and is watched
+/// itself when it is a payment address.
+pub fn own_copy(app: &AppHandle, text: &str) {
+    if protect::payment_address(text).is_some() {
+        let app = app.clone();
+        guard_copy(text.trim().to_string(), move |restored| panes::announce_swap(&app, "", &restored));
+    } else {
+        LATEST_COPY.fetch_add(1, Ordering::SeqCst);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_listed_tools_run_and_arguments_stay_data() {
+        assert!(call_script("eval", &[]).is_err());
+        assert!(call_script("reader(); alert", &[]).is_err());
+        let script = call_script("bubble", &[Value::from("x\"); alert(1); (\"")]).unwrap();
+        assert!(script.contains(r#"["x\"); alert(1); (\""]"#), "{script}");
+        assert!(call_script("paragraphs", &[Value::from("a".repeat(MAX_ARG_BYTES))]).is_err());
+    }
+
+    #[test]
+    fn form_text_is_kept_per_page_and_forgotten_after_sending() {
+        let forms = Forms::default();
+        let form = |u: &str, text: &str| FormText { u: u.into(), f: vec![("#a".into(), text.into())] };
+        forms.keep(form("https://a.example/", "bir"));
+        forms.keep(form("https://a.example/", "iki"));
+        assert_eq!(forms.get("https://a.example/").unwrap().f[0].1, "iki");
+        forms.keep(FormText { u: "https://a.example/".into(), f: vec![] });
+        assert!(forms.get("https://a.example/").is_none());
+        for i in 0..MAX_FORMS + 5 {
+            forms.keep(form(&format!("https://{i}.example/"), "x"));
+        }
+        assert!(forms.get("https://0.example/").is_none() && forms.get("https://10.example/").is_some());
+    }
+
+    #[test]
+    fn page_fingerprints_survive_the_engine_number_format() {
+        let reply: Value = serde_json::from_str("[2776571420.0, 7]").unwrap();
+        assert_eq!(fingerprint_list(&reply), [2776571420, 7]);
+        assert!(fingerprint_list(&Value::Null).is_empty());
+    }
+
+    #[test]
+    fn previews_stay_on_the_current_site_or_the_public_web() {
+        let url = |s: &str| Url::parse(s).unwrap();
+        let page = url("https://news.example/a");
+        assert!(previewable(&url("https://other.example/b"), &page));
+        assert!(previewable(&url("https://news.example/b"), &page));
+        for no in ["http://other.example/", "http://192.168.1.1/", "https://127.0.0.1/", "https://router.local/", "file:///c:/x"] {
+            assert!(!previewable(&url(no), &page), "{no}");
+        }
+        let local = url("http://127.0.0.1:5000/");
+        assert!(previewable(&url("http://127.0.0.1:5000/b"), &local));
+        assert!(!previewable(&url("http://127.0.0.1:6000/b"), &local));
+    }
+
+    #[test]
+    fn only_a_different_address_of_the_same_kind_counts_as_a_swap() {
+        let eth = "0x52908400098527886E0F7030069857D2E4169EE7";
+        let other = "0x8617E340B3D01FA5F11F306F4090FD50E238070D";
+        assert!(swapped(eth, other));
+        assert!(!swapped(eth, eth));
+        assert!(!swapped(eth, "bir alışveriş listesi"));
+        assert!(!swapped(eth, "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq"), "another kind is a normal copy");
+        assert!(!swapped("TR33 0006 1005 1978 6457 8413 26", "TR330006100519786457841326"));
+    }
+}

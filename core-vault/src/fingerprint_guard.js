@@ -135,6 +135,30 @@
     for (let i = 0; i < arr.length; i += 7) arr[i] += (noise(i) - 0.5) * 1e-4;
   });
 
+  // ---- fonts: probing by canvas text width ----
+  // A hair of noise per font family, so "is this font installed" gives no stable answer.
+  patch(ctx2d, 'measureText', (orig) => function measureText(text) {
+    const metrics = orig.call(this, text);
+    report('font.measureText');
+    let h = 0;
+    for (const c of String(this.font)) h = (h * 31 + c.charCodeAt(0)) | 0;
+    try {
+      Object.defineProperty(metrics, 'width', { value: metrics.width + (noise(h) - 0.5) * 0.02 });
+    } catch (_) { /* keep the real width */ }
+    return metrics;
+  });
+
+  // ---- typing rhythm: key events carry only a coarse time ----
+  const stamp = window.Event && Object.getOwnPropertyDescriptor(Event.prototype, 'timeStamp');
+  if (stamp && stamp.get && window.KeyboardEvent) {
+    const getter = function () {
+      const value = stamp.get.call(this);
+      return this instanceof KeyboardEvent ? Math.floor(value / 100) * 100 : value;
+    };
+    nativeSrc.set(getter, origToString.call(stamp.get));
+    Object.defineProperty(Event.prototype, 'timeStamp', { ...stamp, get: getter });
+  }
+
   // ---- navigator hardware hints ----
   const navProto = window.Navigator && Navigator.prototype;
   const spoof = (name, value) => {

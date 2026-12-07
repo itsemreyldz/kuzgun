@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 #[serde(rename_all = "snake_case")]
 pub enum Shortcut {
     NewTab,
+    ReopenTab,
     NewPrivateTab,
     CloseTab,
     NextTab,
@@ -57,6 +58,7 @@ pub fn from_key(vk: u32, ctrl: bool, shift: bool, alt: bool) -> Option<Shortcut>
     let key = u8::try_from(vk).ok()?;
     match (key, shift) {
         (b'T', false) => Some(NewTab),
+        (b'T', true) => Some(ReopenTab),
         (b'N', true) => Some(NewPrivateTab),
         (b'W', false) => Some(CloseTab),
         (b'L', false) => Some(FocusAddress),

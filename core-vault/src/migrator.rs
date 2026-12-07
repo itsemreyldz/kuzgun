@@ -15,11 +15,13 @@
 //! * v5 – password manager, sync bookkeeping (change times and deletion
 //!   marks), extension switch.
 //! * v6 – theme presets, shell layout and protection switches, snoozed tabs,
-//!   secure notes and payment cards.
+//!   secure notes and payment cards, site preferences, remembered page content
+//!   and the settings that belong to this computer only.
 
 use crate::crypto::blake3_hex;
 use crate::passwords::Credential;
 use crate::records::{Card, SecureNote};
+use crate::sites::SitePrefs;
 use crate::{Error, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
@@ -80,6 +82,30 @@ pub struct Settings {
     pub group_tabs: bool,
     /// Turn other tabs down while a new one starts playing.
     pub auto_duck: bool,
+    /// Press "f" to follow links with the keyboard.
+    pub link_hints: bool,
+    /// Drag with the right button for back, forward and close.
+    pub mouse_gestures: bool,
+    /// Show what a link leads to while Alt is held over it.
+    pub link_preview: bool,
+    /// …and also after resting on it, without Alt.
+    pub link_preview_hover: bool,
+    /// Keep half-written form text in memory so it can be put back.
+    pub form_recovery: bool,
+    /// Remember the playback speed chosen on a site.
+    pub video_memory: bool,
+    /// Undo software that swaps a copied payment address.
+    pub clipboard_guard: bool,
+    /// Explain a double-clicked word with the local model.
+    pub dictionary: bool,
+    /// Warm light over pages, in percent (0 = off).
+    pub warm_filter: u8,
+    /// Do not let video calls reveal the addresses of the local network.
+    pub webrtc_guard: bool,
+    /// Open every page in the engine's dark mode.
+    pub auto_dark: bool,
+    /// Mark what was added to a page since the last visit.
+    pub change_highlight: bool,
 }
 
 impl Default for Settings {
@@ -107,6 +133,18 @@ impl Default for Settings {
             vertical_tabs: false,
             group_tabs: false,
             auto_duck: true,
+            link_hints: true,
+            mouse_gestures: true,
+            link_preview: true,
+            link_preview_hover: false,
+            form_recovery: true,
+            video_memory: true,
+            clipboard_guard: true,
+            dictionary: false,
+            warm_filter: 0,
+            webrtc_guard: true,
+            auto_dark: false,
+            change_highlight: true,
         }
     }
 }
@@ -183,6 +221,45 @@ pub struct SessionTab {
     pub pinned: bool,
     #[serde(default)]
     pub tag: Option<String>,
+}
+
+/// Choices that make sense on this computer only; never synced.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct LocalConfig {
+    /// OpenAI-compatible model server run by the user.
+    pub ai_endpoint: String,
+    pub ai_model: String,
+    /// OpenAI-compatible speech-to-text server run by the user.
+    pub speech_endpoint: String,
+    pub speech_model: String,
+}
+
+impl Default for LocalConfig {
+    fn default() -> Self {
+        Self {
+            ai_endpoint: crate::ai::DEFAULT_ENDPOINT.into(),
+            ai_model: String::new(),
+            speech_endpoint: String::new(),
+            speech_model: "whisper-1".into(),
+        }
+    }
+}
+
+impl LocalConfig {
+    /// Check what the user typed before it is stored.
+    pub fn validated(mut self) -> Result<LocalConfig> {
+        for endpoint in [&mut self.ai_endpoint, &mut self.speech_endpoint] {
+            *endpoint = endpoint.trim().to_string();
+            if !endpoint.is_empty() {
+                crate::ai::check_endpoint(endpoint)?;
+            }
+        }
+        for name in [&mut self.ai_model, &mut self.speech_model] {
+            *name = name.trim().chars().filter(|c| !c.is_control()).take(200).collect();
+        }
+        Ok(self)
+    }
 }
 
 /// A tab put away until a chosen time.
@@ -264,6 +341,21 @@ pub struct VaultData {
     /// Payment cards. Never part of [`VaultData::public_view`].
     #[serde(default)]
     pub cards: Vec<Card>,
+    /// Per-site choices (hidden elements, reading comfort, video).
+    #[serde(default)]
+    pub sites: Vec<SitePrefs>,
+    #[serde(default)]
+    pub local: LocalConfig,
+    /// What often visited pages showed last time. Never part of [`VaultData::public_view`].
+    #[serde(default)]
+    pub seen: Vec<SeenPage>,
+}
+
+/// Fingerprints of a page's paragraphs, to mark what was added since.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SeenPage {
+    pub url: String,
+    pub marks: Vec<u32>,
 }
 
 impl Default for VaultData {
@@ -287,6 +379,9 @@ impl Default for VaultData {
             snoozed: Vec::new(),
             notes: Vec::new(),
             cards: Vec::new(),
+            sites: Vec::new(),
+            local: LocalConfig::default(),
+            seen: Vec::new(),
         }
     }
 }
@@ -357,6 +452,9 @@ impl VaultData {
             snoozed: self.snoozed.clone(),
             notes: Vec::new(),
             cards: Vec::new(),
+            sites: self.sites.clone(),
+            local: self.local.clone(),
+            seen: Vec::new(),
         }
     }
 }

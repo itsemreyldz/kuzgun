@@ -202,3 +202,37 @@ pub async fn e2e_pane_key(
     })
     .map_err(|e| CmdError::internal(e.to_string()))
 }
+
+/// What other software would do: replace the clipboard behind KUZGUN's back.
+#[tauri::command]
+pub fn e2e_set_clipboard(text: String) {
+    *crate::tools::TEST_CLIPBOARD.lock() = text;
+}
+
+/// A DevTools protocol call on one page: real mouse, keyboard and user gestures.
+#[tauri::command]
+pub async fn e2e_pane_cdp(app: AppHandle, id: String, method: String, params: serde_json::Value) -> CmdResult<serde_json::Value> {
+    let wv = crate::panes::webview(&app, &id).ok_or_else(|| CmdError::new("not_found", "no such pane"))?;
+    let (tx, rx) = mpsc::channel();
+    let params = params.to_string();
+    wv.with_webview(move |platform| crate::webview2::devtools(&platform, &method, &params, tx))
+        .map_err(|e| CmdError::internal(e.to_string()))?;
+    let reply = rx
+        .recv_timeout(Duration::from_secs(10))
+        .map_err(|_| CmdError::new("engine", "the page did not answer"))?
+        .map_err(|e| CmdError::new("engine", e))?;
+    Ok(serde_json::from_str(&reply).unwrap_or_default())
+}
+
+/// Entries KUZGUN added to the last right-click menu (the menu itself is not shown).
+pub static MENU: parking_lot::Mutex<Vec<String>> = parking_lot::Mutex::new(Vec::new());
+
+#[tauri::command]
+pub fn e2e_menu() -> Vec<String> {
+    MENU.lock().clone()
+}
+
+#[tauri::command]
+pub fn e2e_menu_pick(app: AppHandle, id: String, action: String) {
+    crate::panes::announce_menu(&app, &id, &action);
+}

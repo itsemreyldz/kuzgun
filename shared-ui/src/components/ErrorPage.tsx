@@ -12,7 +12,7 @@ export const ERROR_COPY: Record<TabError['code'], { title: string; body: string 
   offline: { title: 'İnternet bağlantısı yok', body: 'Ağ bağlantınızı kontrol edip yeniden deneyin.' },
   certificate: {
     title: 'Güvenli bağlantı kurulamadı',
-    body: 'Sitenin sertifikası doğrulanamadı. Verilerinizi korumak için sayfa açılmadı.',
+    body: 'Sitenin kimliği doğrulanamadı. Bağlantınıza biri araya girmiş olabilir; sayfa açılmadı ve hiçbir şey gönderilmedi.',
   },
   engine: { title: 'Sayfa motoru başlatılamadı', body: 'Kalkan bu sayfaya bağlanamadığı için sayfa yüklenmedi.' },
   blocked: { title: 'Kalkan bu adresi engelledi', body: 'Adres bir izleyici, reklam veya zararlı içerik listesinde.' },
@@ -60,10 +60,37 @@ function LookalikeWarning({ tab }: { tab: Tab }) {
   );
 }
 
+/** The red full warning for a site that cannot prove who it is. There is no way past it. */
+function CertificateWarning({ tab }: { tab: Tab }) {
+  const safe = 'min-h-9 cursor-pointer rounded-md bg-white px-3.5 text-[13px] font-semibold text-black hover:bg-white/90';
+  return (
+    <div className="flex h-full items-center justify-center overflow-y-auto bg-ghost p-6 text-white" data-testid="error-page">
+      <div className="max-w-md" role="alert">
+        <AlertIcon width={36} height={36} />
+        <h1 className="mt-3 text-xl font-semibold">{ERROR_COPY.certificate.title}</h1>
+        <p className="mt-1 text-[13px]">{ERROR_COPY.certificate.body}</p>
+        <p className="mt-2 text-[13px]">
+          Halka açık bir Wi-Fi ağındaysanız ağdan çıkın veya mobil bağlantıya geçin. Bilgisayarınızın tarihi yanlışsa da bu uyarı görünür.
+        </p>
+        <p className="mt-3 break-all rounded-md bg-black/30 px-3 py-2 font-mono text-sm">{shortUrl(tab.error!.url, 160)}</p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button type="button" className={safe} onClick={() => useUI.getState().goHome(tab.id)}>
+            Güvenli sayfaya dön
+          </button>
+          <Button variant="quiet" className="!text-white underline" onClick={() => void useUI.getState().pageAction('reload')}>
+            Yeniden dene
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /** Shown instead of the native page (which is hidden while this is on screen). */
 export function ErrorPage({ tab }: { tab: Tab }) {
   const error = tab.error!;
   if (error.code === 'lookalike') return <LookalikeWarning tab={tab} />;
+  if (error.code === 'certificate') return <CertificateWarning tab={tab} />;
   const copy = ERROR_COPY[error.code];
   const blocked = error.code === 'blocked';
 

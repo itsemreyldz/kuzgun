@@ -158,7 +158,7 @@ fn mirror_test_clipboard(text: &str) {
     }
 }
 
-fn to_clipboard(text: &str) -> CmdResult<()> {
+pub fn clipboard_set(text: &str) -> CmdResult<()> {
     #[cfg(feature = "e2e")]
     {
         *TEST_CLIPBOARD.lock() = text.to_string();
@@ -184,7 +184,7 @@ pub fn clipboard_secret(text: &str) -> CmdResult<()> {
     }
     #[cfg(not(all(windows, not(feature = "e2e"))))]
     {
-        to_clipboard(text)
+        clipboard_set(text)
     }
 }
 
@@ -212,11 +212,13 @@ pub fn clipboard_clear() {
 }
 
 #[tauri::command]
-pub async fn clipboard_write(text: String) -> CmdResult<()> {
+pub async fn clipboard_write(app: AppHandle, text: String) -> CmdResult<()> {
     if text.chars().count() > MAX_CLIPBOARD_CHARS {
         return Err(CmdError::new("invalid_input", "text too long"));
     }
-    to_clipboard(&text)
+    clipboard_set(&text)?;
+    crate::pagetools::own_copy(&app, &text);
+    Ok(())
 }
 
 // ───────────────────────────── page helpers ─────────────────────────────
@@ -250,6 +252,76 @@ pub fn evaluate(wv: &tauri::Webview, script: String) -> CmdResult<String> {
     #[cfg(not(windows))]
     {
         let _ = (wv, script);
+        windows_only()
+    }
+}
+
+/// One DevTools protocol call on a page; the JSON reply.
+pub fn devtools(wv: &tauri::Webview, method: &'static str, params: String) -> CmdResult<String> {
+    #[cfg(windows)]
+    {
+        ask_engine(wv, move |platform, tx| crate::webview2::devtools(&platform, method, &params, tx))?
+            .map_err(|e| CmdError::new("engine", e))
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (wv, method, params);
+        windows_only()
+    }
+}
+
+// `ExecuteScript` counts as the user touching the page, which would let it open
+// windows on its own. Anything KUZGUN runs by itself goes through the DevTools
+// protocol instead, which grants nothing unless asked to.
+
+fn runtime_params(script: &str, gesture: bool) -> String {
+    serde_json::json!({ "expression": script, "returnByValue": true, "userGesture": gesture }).to_string()
+}
+
+/// The value of a script in a page's top document. `gesture` only for things the
+/// user just asked for that the engine otherwise refuses.
+pub fn evaluate_quietly(wv: &tauri::Webview, script: &str, gesture: bool) -> CmdResult<serde_json::Value> {
+    let reply = devtools(wv, "Runtime.evaluate", runtime_params(script, gesture))?;
+    let reply: serde_json::Value = serde_json::from_str(&reply).map_err(CmdError::internal)?;
+    if !reply["exceptionDetails"].is_null() {
+        return Err(CmdError::new("engine", "the page tool failed"));
+    }
+    Ok(reply["result"]["value"].clone())
+}
+
+/// Run a script without waiting; safe to call from an engine callback.
+pub fn run_quietly(wv: &tauri::Webview, script: String) {
+    #[cfg(windows)]
+    {
+        let params = runtime_params(&script, false);
+        let _ = wv.with_webview(move |platform| {
+            // Nobody waits for the answer.
+            let (tx, _) = std::sync::mpsc::channel();
+            crate::webview2::devtools(&platform, "Runtime.evaluate", &params, tx);
+        });
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = wv.eval(script);
+    }
+}
+
+/// Save the page as a PDF at `path`.
+pub fn print_pdf(wv: &tauri::Webview, path: &std::path::Path) -> CmdResult<()> {
+    #[cfg(windows)]
+    {
+        let path = path.to_string_lossy().into_owned();
+        let (tx, rx) = std::sync::mpsc::channel();
+        wv.with_webview(move |platform| crate::webview2::print_pdf(&platform, &path, tx)).map_err(CmdError::internal)?;
+        // A long article takes a while to lay out.
+        match rx.recv_timeout(std::time::Duration::from_secs(60)) {
+            Ok(true) => Ok(()),
+            _ => Err(CmdError::new("engine", "the PDF could not be written")),
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (wv, path);
         windows_only()
     }
 }
@@ -326,7 +398,7 @@ pub async fn ocr_read(state: State<'_, AppState>, region: ocr::Region) -> CmdRes
             _ => CmdError::new("ocr", e),
         })?;
     if !text.trim().is_empty() {
-        to_clipboard(&text)?;
+        clipboard_set(&text)?;
     }
     Ok(text)
 }

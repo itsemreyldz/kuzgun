@@ -16,7 +16,7 @@ const PLAIN: Record<string, ShortcutAction> = {
   j: 'downloads',
   k: 'palette',
 };
-const SHIFTED: Record<string, ShortcutAction> = { n: 'new_private_tab', r: 'reload', x: 'ghost' };
+const SHIFTED: Record<string, ShortcutAction> = { n: 'new_private_tab', r: 'reload', t: 'reopen_tab', x: 'ghost' };
 
 /** Page tools sit on Alt alone. */
 const ALTERNATE: Record<string, ShortcutAction> = { d: 'force_dark', s: 'read_area', q: 'qr_code' };

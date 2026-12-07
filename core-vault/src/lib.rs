@@ -21,6 +21,7 @@
 //! * [`protect`]  – tracking identifiers, imitation addresses, deceptive files
 //! * `ffi` (feature `uniffi`) – Kotlin / Swift bindings
 
+pub mod ai;
 pub mod crypto;
 pub mod filter_cache;
 pub mod identity;
@@ -35,6 +36,7 @@ pub mod protect;
 pub mod rates;
 pub mod records;
 pub mod shield;
+pub mod sites;
 pub mod storage;
 pub mod summarize;
 pub mod sync;

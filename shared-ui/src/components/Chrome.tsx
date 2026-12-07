@@ -140,6 +140,7 @@ function MoreButton() {
       { label: 'Yer imleri', icon: <StarIcon width={14} height={14} />, hint: 'Ctrl+B', run: () => s.setPanel('bookmarks') },
       { label: 'Geçmiş', icon: <ClockIcon width={14} height={14} />, hint: 'Ctrl+H', run: () => s.setPanel('history') },
       { label: 'X-Ray aç/kapat', icon: <EyeIcon width={14} height={14} />, checked: xray, separated: true, run: () => s.toggleXray() },
+      { label: 'Sayfa araçları', icon: <ScanIcon width={14} height={14} />, run: () => s.setPanel('page') },
       { label: 'Sayfayı özetle', icon: <SparkIcon width={14} height={14} />, run: () => void s.summarize() },
       { label: 'Komut halkası', icon: <RingIcon width={14} height={14} />, run: () => openRing() },
       { label: 'Gece modu (bu sekme)', icon: <MoonIcon width={14} height={14} />, hint: 'Alt+D', checked: dark, separated: true, run: () => void s.toggleForceDark() },
