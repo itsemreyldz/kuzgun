@@ -387,7 +387,7 @@ mod tests {
 
     #[test]
     fn qr_matrix_is_square_with_finder_patterns() {
-        let qr = qr_matrix("https://kuzgun.app/").unwrap();
+        let qr = qr_matrix("https://kuzgun.invalid/").unwrap();
         assert_eq!(qr.rows.len(), qr.size);
         assert!(qr.rows.iter().all(|r| r.len() == qr.size));
         // The three finder squares start with seven dark modules.

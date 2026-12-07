@@ -89,7 +89,7 @@ export function ShieldPopover() {
           </dl>
           <div className="flex flex-col gap-1.5 py-2">
             <Button onClick={() => useUI.getState().openTool({ kind: 'rotate' })}>Yeni Donanım Profili Üret</Button>
-            <Button onClick={() => useUI.getState().openTool({ kind: 'email' })}>@mail.kuzgun.app Geçici E-Posta Üret</Button>
+            <Button onClick={() => useUI.getState().openTool({ kind: 'email' })}>@kuzgun.invalid Geçici E-Posta Üret</Button>
           </div>
         </div>
 

@@ -257,7 +257,7 @@ function EmailDialog() {
         parola sıfırlama veya hesap kurtarma isteyen yerlerde kullanmayın.
       </p>
       <p className="mt-2 text-xs text-ink-dim">
-        {ALIAS_DOMAIN} için posta kaydı yoksa iletiler teslim edilmez; varsa alan adının sahibine gider.
+        {ALIAS_DOMAIN} hiçbir alan adı sahibine verilmeyen ayrılmış bir uzantıdır: gönderilen iletiler hiç kimseye teslim edilmez.
       </p>
       <div className="mt-5 flex justify-end gap-2">
         <Button variant="quiet" onClick={() => setAddress(randomAlias())}>

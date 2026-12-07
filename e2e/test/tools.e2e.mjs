@@ -268,7 +268,7 @@ describe('KUZGUN desktop — power tools', function () {
     await palette('Geçici E-Posta');
     await $(`${DIALOG} output`).waitForDisplayed({ timeout: 5000 });
     const address = await text(`${DIALOG} output`);
-    assert.match(address, /^kz-[a-z2-9]{10}@mail\.kuzgun\.app$/);
+    assert.match(address, /^kz-[a-z2-9]{10}@kuzgun.invalid$/);
     assert.match(await text(DIALOG), /gelen kutusu yoktur/);
     await $('button=Panoya kopyala').click();
     await until('copied', async () => (await invoke('e2e_clipboard')) === address);

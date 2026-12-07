@@ -63,7 +63,7 @@ export function paletteItems(): PaletteItem[] {
     cmd('QR kod ile aktar', () => void s.showQr(), 'Alt Q');
   }
   cmd('Yeni Donanım Profili Üret', () => s.openTool({ kind: 'rotate' }));
-  cmd('@mail.kuzgun.app Geçici E-Posta Üret', () => s.openTool({ kind: 'email' }));
+  cmd('@kuzgun.invalid Geçici E-Posta Üret', () => s.openTool({ kind: 'email' }));
   cmd('Yer imlerini içe aktar (Chrome, Edge, Brave)', () => s.openTool({ kind: 'import' }));
   cmd(s.pulse.manual ? 'Oyun Modunu kapat' : 'Oyun Modunu aç', () => void s.toggleGameMode());
   cmd('Sayfayı özetle', () => void s.summarize());

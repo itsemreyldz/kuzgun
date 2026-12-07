@@ -190,12 +190,14 @@ describe('reading text from the page', () => {
 
 describe('identity tools', () => {
   it('generates addresses that are clearly marked as unreadable', async () => {
-    expect(randomAlias()).toMatch(/^kz-[a-km-np-z2-9]{10}@mail\.kuzgun\.app$/);
+    expect(randomAlias()).toMatch(/^kz-[a-km-np-z2-9]{10}@kuzgun.invalid$/);
     expect(randomAlias()).not.toBe(randomAlias());
     unlocked([tab('a')]);
     render(<Tools />);
     s().openTool({ kind: 'email' });
     expect(await screen.findByRole('note')).toHaveTextContent('gelen kutusu yoktur');
+    // The domain is reserved (RFC 2606), so the dialog must not suggest anyone could receive the mail.
+    expect(screen.getByRole('dialog')).toHaveTextContent('hiç kimseye teslim edilmez');
     const user = userEvent.setup();
     const shown = () => screen.getByRole('status').textContent!;
     const first = shown();
@@ -223,13 +225,13 @@ describe('identity tools', () => {
     render(<ShieldPopover />);
     expect(await screen.findByText('AB12CD34')).toBeInTheDocument();
     const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: '@mail.kuzgun.app Geçici E-Posta Üret' }));
+    await user.click(screen.getByRole('button', { name: '@kuzgun.invalid Geçici E-Posta Üret' }));
     expect(s().tool).toEqual({ kind: 'email' });
     await user.click(screen.getByRole('button', { name: 'Yeni Donanım Profili Üret' }));
     expect(s().tool).toEqual({ kind: 'rotate' });
 
     const titles = paletteItems().map((i) => i.title);
-    for (const title of ['Yeni Donanım Profili Üret', '@mail.kuzgun.app Geçici E-Posta Üret', 'Gece modunu aç', 'Alandan metin oku (OCR)', 'QR kod ile aktar', 'Oyun Modunu aç']) {
+    for (const title of ['Yeni Donanım Profili Üret', '@kuzgun.invalid Geçici E-Posta Üret', 'Gece modunu aç', 'Alandan metin oku (OCR)', 'QR kod ile aktar', 'Oyun Modunu aç']) {
       expect(titles).toContain(title);
     }
   });

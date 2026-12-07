@@ -35,7 +35,7 @@ hizmetlerin kullanım şartlarına uygun biçimde kullanmak sizin sorumluluğunu
 
 * **Donanım profili sıfırlama ve parmak izi koruması:** Dolandırıcılık, yasak veya engel aşma,
   sahte hesap açma gibi amaçlarla kullanılamaz.
-* **@mail.kuzgun.app adres üretici:** Üretilen adresin **gelen kutusu yoktur**; gönderilen
+* **@kuzgun.invalid adres üretici:** Üretilen adresin **gelen kutusu yoktur**; gönderilen
   iletiler size ulaşmaz. Doğrulama, parola sıfırlama veya hesap kurtarma gerektiren yerlerde
   kullanmayın.
 
