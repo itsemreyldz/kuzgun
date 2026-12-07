@@ -23,13 +23,20 @@ Slogan: *"İz Bırakma. Görünmez Kal."* / *"Zero Trace. Pure Speed."*
 | `desktop-client/src-tauri/` | Tauri v2 kabuğu: komutlar, native sayfa webview'ları, WebView2 kancaları |
 | `shared-ui/` | React 19 + TypeScript + Tailwind 4 + zustand arayüzü |
 | `e2e/` | Gerçek WebView2 penceresini süren WebdriverIO testleri |
+| `website/` | Bağımsız statik tanıtım sitesi (derleme yok, uzaktan kaynak yok) |
+| `.github/workflows/release.yml` | `v*` etiketiyle derle, imzala, GitHub Releases'a yükle |
 | `android-client/`, `ios-client/` | UniFFI iskeletleri (bu makinede derlenemez) |
 
 ### core-vault
 `memory` (zeroize + VirtualLock/mlock), `crypto` (Argon2id 64 MB/3/4, XChaCha20-Poly1305, BLAKE3),
 `storage` (atomik A/B kasa), `migrator` (şema sürümleme: her alan eklemede sürüm artar),
 `library` (yer imi, geçmiş, oturum, site istisnaları), `shield` (filtre motoru, sıfır kopyaya yakın),
-`updater` (Ed25519 imzalı `latest.json`), `summarize`, `filter_cache`, `ffi`.
+`updater` (Ed25519 imzalı `latest.json`), `summarize`, `filter_cache`, `ffi`,
+`import` (Chrome/Edge/Brave yer imleri), `identity` (donanım profili tohumu), `netguard` (TLS
+parçalama ve DoH iletileri), `page_scripts` (sayfalara enjekte edilen betikler: arama kokpiti, çerez
+kutusu, YouTube, gece modu).
+
+Kasa şeması değişince Android ve iOS modelleri de güncellenir; yoksa mobilde kaydetmek yeni ayarları siler.
 
 ### Masaüstü kabuğu
 * Her sekmenin sitesi **native child webview**'dır (`panes.rs`); HTML'in **üstüne** çizilir. İçerik
@@ -39,6 +46,19 @@ Slogan: *"İz Bırakma. Görünmez Kal."* / *"Zero Trace. Pure Speed."*
 * Tüm webview'lar **aynı tarayıcı argümanlarını** kullanmalıdır (WebView2 şartı); argüman değiştiren
   ayarlar kasa dışındaki işaret dosyalarına yansıtılır ve yeniden başlatınca geçerli olur.
 * Pencere çerçevesizdir: **her ekranda** sürükleme alanı ve `— □ ×` bulunmalıdır.
+* `gamer.rs` (olay tabanlı tam ekran algılama, indirme kısma), `proxy.rs` (yerel DoH + TLS parçalama
+  vekili, yalnız ayar açıkken), `ocr.rs` (Windows.Media.Ocr), `tools.rs` (güç aracı komutları).
+* Sayfa betikleri webview oluşturulurken sabitlenir: ayar değişikliği yeni açılan sayfalarda geçerlidir.
+
+### Bozulmaması gerekenler (her biri gerçek bir hatadan)
+
+* Tauri'nin `freezePrototype` ayarı **açılmaz**: tüm web sitelerini de dondurur (Google araması 404
+  verir). Dondurma yalnız ana pencerenin başlangıç betiğindedir.
+* Gece modu CSS `filter` ile renk çevirmez; motorun otomatik koyu kipini kullanır.
+* Ön plan olayı, pencere yerleşmeden gelebilir; oyun algılama kısa süre sonra bir kez daha bakar.
+* Google, WebDriver altında bot denetimini bitirmez; gerçek sonuç sayfası `e2e/test/standalone.mjs`
+  ile denetlenir. Bir E2E testi beklenmeyen durumda **atlanmaz, başarısız olur**.
+* Taşınabilir sürüm güncelleme paketini indirmez ve kurmaz; yalnız yeni sürümü bildirir.
 
 ## 3. Tasarım sistemi — "Executive Dark Pro"
 
@@ -61,7 +81,13 @@ cargo test --workspace                     # Rust birim testleri
 cargo clippy --workspace --all-targets
 cd shared-ui && npm run typecheck && npm test
 cd e2e && npm run all                      # gerçek WebView2 penceresi (bazı testler internet ister)
+node --test "website/test/*.test.mjs"
 ```
 
 Yayın paketi: `desktop-client` içinde `npm run build` (NSIS + MSI), ardından `npm run portable`.
+Yayımlama: sürümü `tauri.conf.json` ve `Cargo.toml`'da artır, main'e `v<sürüm>` etiketi at
+(gerekli GitHub gizli değişkenleri iş akışının başında yazılıdır).
 İmza anahtarları depoya asla girmez ve çıktıya yazdırılmaz.
+
+`PRIVACY.md` / `TERMS.md` değişince `node website/tools/build-legal.mjs` çalıştır. Yeni bir ağ
+bağlantısı eklenirse `PRIVACY.md`'deki tabloya yazılır.

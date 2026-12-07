@@ -1,25 +1,26 @@
-﻿KUZGUN — SON KULLANICI LİSANS SÖZLEŞMESİ / END USER LICENSE AGREEMENT
-Sürüm / Version 1.0
+﻿KUZGUN — LİSANS VE KULLANIM BİLDİRİMİ / LICENCE AND TERMS NOTICE
+Sürüm / Version 2.0
 
 =====================================================================
 TÜRKÇE
 =====================================================================
 
-Bu yazılımı kurarak veya kullanarak aşağıdaki şartları kabul etmiş olursunuz.
-Kabul etmiyorsanız kurulumu durdurun.
+KUZGUN özgür yazılımdır. Aşağıdakiler lisansın özetidir ve yazılımı kullanırken
+size düşen sorumlulukları hatırlatır.
 
 1. LİSANS
-   KUZGUN ("Yazılım"), kişisel ve ticari amaçlarla kullanılmak üzere size
-   münhasır olmayan, devredilemez, ücretsiz bir kullanım hakkı verir. Yazılımın
-   kaynak kodu ile ilgili haklar, ilgili açık kaynak lisansı kapsamında
-   ayrıca düzenlenir.
+   KUZGUN ("Yazılım"), GNU Affero Genel Kamu Lisansı sürüm 3 (AGPL-3.0-only)
+   ile dağıtılır. Kullanma, inceleme, değiştirme ve dağıtma haklarınız o
+   lisansta tanımlıdır; bu bildirim lisansa ek kısıtlama getirmez.
+   Lisans metni ve kaynak kodu: https://github.com/itsemreyldz/kuzgun
 
 2. GİZLİLİK — SIFIR İZ İLKESİ
-   Yazılım yerel-öncelikli çalışır. Parolalarınız, kasanız (yer imleri,
-   ayarlar) ve gezinti verileriniz yalnızca cihazınızda, Argon2id ve
-   XChaCha20-Poly1305 ile şifrelenmiş olarak saklanır. Geliştiriciler dahil
-   hiç kimse bu verilere erişemez; unutulan ana parola kurtarılamaz.
-   Yazılım telemetri toplamaz ve verilerinizi bir sunucuya göndermez.
+   Yazılım yerel-öncelikli çalışır. Kasanız (yer imleri, geçmiş, oturum,
+   ayarlar) yalnızca cihazınızda, Argon2id ve XChaCha20-Poly1305 ile
+   şifrelenmiş olarak saklanır; unutulan ana parola kurtarılamaz. Site
+   çerezleri ve önbelleği tarayıcı profilinde tutulur, kasayla şifrelenmez. Yazılım telemetri toplamaz ve geliştiricilere veri göndermez.
+   Gezdiğiniz siteler, arama motoru, güncelleme denetimi ve açtığınız ağ
+   özellikleri ağ bağlantısı kurar. Ayrıntılar: PRIVACY.md.
 
 3. GÜNCELLEMELER
    Güncelleme denetimleri varsayılan olarak açıktır ve yalnızca dijital olarak
@@ -31,9 +32,9 @@ Kabul etmiyorsanız kurulumu durdurun.
    engelleme nedeniyle hatalı çalışabileceğini kabul edersiniz.
 
 5. YASAL KULLANIM
-   Yazılımı yürürlükteki yasalara aykırı amaçlarla kullanmayacağınızı kabul
-   edersiniz. Yazılımı tersine mühendislikle kötüye kullanamaz, imza
-   doğrulamalarını devre dışı bırakacak biçimde değiştirip dağıtamazsınız.
+   Medya, ağ ve kimlik araçlarını yürürlükteki yasalara ve eriştiğiniz
+   hizmetlerin şartlarına uygun kullanmak sizin sorumluluğunuzdadır.
+   Ayrıntılar: TERMS.md.
 
 6. GARANTİ REDDİ
    Yazılım "OLDUĞU GİBİ" sunulur. Yasaların izin verdiği azami ölçüde, açık
@@ -54,21 +55,22 @@ Kabul etmiyorsanız kurulumu durdurun.
 ENGLISH
 =====================================================================
 
-By installing or using this software you accept the terms below. If you do
-not accept them, stop the installation.
+KUZGUN is free software. What follows summarises its licence and the
+responsibilities that come with using it.
 
 1. LICENSE
-   KUZGUN (the "Software") grants you a non-exclusive, non-transferable,
-   royalty-free right to use the Software for personal and commercial
-   purposes. Rights to the source code are governed separately by the
-   applicable open-source license.
+   KUZGUN (the "Software") is distributed under the GNU Affero General Public
+   License version 3 (AGPL-3.0-only). Your rights to use, study, modify and
+   redistribute it are set out there; this notice adds no restriction to it.
+   Licence text and source code: https://github.com/itsemreyldz/kuzgun
 
 2. PRIVACY — ZERO TRACE
-   The Software is local-first. Your passwords, your vault (bookmarks,
-   settings) and your browsing data are stored only on your device, encrypted
-   with Argon2id and XChaCha20-Poly1305. Nobody, including the developers, can
-   access this data; a forgotten master password cannot be recovered.
-   The Software collects no telemetry and sends your data to no server.
+   The Software is local-first. Your vault (bookmarks, history, session,
+   settings) is stored only on your device, encrypted with Argon2id and
+   XChaCha20-Poly1305; a forgotten master password cannot be recovered. Site
+   cookies and caches stay in the browser profile and are not vault-encrypted. The Software collects no telemetry and sends no data to its
+   developers. Sites you visit, the search engine, update checks and network
+   features you switch on do connect to the network. See PRIVACY.md.
 
 3. UPDATES
    Update checks are enabled by default and rely solely on digitally signed
@@ -80,9 +82,8 @@ not accept them, stop the installation.
    may malfunction because of blocking.
 
 5. LAWFUL USE
-   You agree not to use the Software for unlawful purposes. You may not
-   modify and redistribute the Software in a way that disables its signature
-   verification.
+   Using the media, network and identity tools within the law and the terms of
+   the services you access is your responsibility. See TERMS.md.
 
 6. DISCLAIMER OF WARRANTY
    The Software is provided "AS IS". To the maximum extent permitted by law,
