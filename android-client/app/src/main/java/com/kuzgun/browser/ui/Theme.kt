@@ -10,8 +10,8 @@ import com.kuzgun.browser.model.Theme
 
 /** Liquid Obsidian palette. Accent / ghost / glass opacity come from the vault's Theme Studio settings. */
 data class KzColors(
-    val accent: Color = Color(0xFF00FFB4), // Quantum Mint
-    val ghost: Color = Color(0xFFFF2A5F), // Laser Crimson
+    val accent: Color = Color(0xFF10B981), // cold emerald
+    val ghost: Color = Color(0xFFE11D48), // matte red
     val glassAlpha: Float = 0.72f,
 ) {
     val glass: Color get() = Color(18, 18, 22).copy(alpha = glassAlpha)

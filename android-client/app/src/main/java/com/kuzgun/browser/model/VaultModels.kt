@@ -7,7 +7,7 @@ import kotlinx.serialization.json.Json
 /** JSON mirror of core-vault's `VaultData` (see core-vault/src/migrator.rs). */
 @Serializable
 data class VaultData(
-    @SerialName("schema_version") val schemaVersion: Int = 2,
+    @SerialName("schema_version") val schemaVersion: Int = 3,
     val settings: Settings = Settings(),
     val theme: Theme = Theme(),
     val bookmarks: List<Bookmark> = emptyList(),
@@ -21,6 +21,10 @@ data class Settings(
     @SerialName("block_third_party_cookies") val blockThirdPartyCookies: Boolean = true,
     @SerialName("fingerprint_guard") val fingerprintGuard: Boolean = true,
     @SerialName("ghost_decoy") val ghostDecoy: DecoyKind = DecoyKind.News,
+    @SerialName("save_history") val saveHistory: Boolean = true,
+    @SerialName("memory_saver") val memorySaver: Boolean = true,
+    @SerialName("sleep_after_minutes") val sleepAfterMinutes: Int = 15,
+    val preconnect: Boolean = true,
 )
 
 @Serializable
@@ -31,9 +35,9 @@ enum class DecoyKind {
 
 @Serializable
 data class Theme(
-    val accent: String = "#00FFB4",
-    @SerialName("ghost_accent") val ghostAccent: String = "#FF2A5F",
-    @SerialName("glass_opacity") val glassOpacity: Float = 0.72f,
+    val accent: String = "#10B981",
+    @SerialName("ghost_accent") val ghostAccent: String = "#E11D48",
+    @SerialName("glass_opacity") val glassOpacity: Float = 0.92f,
 )
 
 @Serializable
@@ -42,6 +46,7 @@ data class Bookmark(
     val title: String,
     val url: String,
     @SerialName("created_ms") val createdMs: Long = 0,
+    val folder: String = "",
 )
 
 object VaultJson {

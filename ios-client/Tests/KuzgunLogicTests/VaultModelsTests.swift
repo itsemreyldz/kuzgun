@@ -31,7 +31,7 @@ final class VaultModelsTests: XCTestCase {
         let v = try VaultJSON.parse(#"{"schema_version":2}"#)
         XCTAssertTrue(v.settings.autoUpdate)      // auto-update is on by default
         XCTAssertTrue(v.settings.shieldEnabled)
-        XCTAssertEqual(v.theme.accent, "#00FFB4")
+        XCTAssertEqual(v.theme.accent, "#10B981")
         XCTAssertTrue(v.bookmarks.isEmpty)
     }
 
@@ -40,7 +40,7 @@ final class VaultModelsTests: XCTestCase {
         XCTAssertTrue(s.contains("\"auto_update\":false"), s)
         XCTAssertTrue(s.contains("\"ghost_decoy\":\"weather\""), s)
         let t = try VaultJSON.encode(Theme(glassOpacity: 0.5))
-        XCTAssertTrue(t.contains("\"ghost_accent\":\"#FF2A5F\""), t)
+        XCTAssertTrue(t.contains("\"ghost_accent\":\"#E11D48\""), t)
         XCTAssertTrue(t.contains("\"glass_opacity\":0.5"), t)
     }
 

@@ -187,10 +187,10 @@ struct SummaryCard: View {
 
 private struct Preset: Identifiable { let name: String; let accent: String; let ghost: String; var id: String { name } }
 private let presets = [
-    Preset(name: "Quantum Mint", accent: "#00FFB4", ghost: "#FF2A5F"),
-    Preset(name: "Ion Blue", accent: "#4CC9FF", ghost: "#FF2A5F"),
-    Preset(name: "Solar Amber", accent: "#FFC53D", ghost: "#FF4D4D"),
-    Preset(name: "Violet Pulse", accent: "#B794FF", ghost: "#FF5C8A"),
+    Preset(name: "Soğuk Zümrüt", accent: "#10B981", ghost: "#E11D48"),
+    Preset(name: "Çelik Mavisi", accent: "#38BDF8", ghost: "#E11D48"),
+    Preset(name: "Kehribar", accent: "#F59E0B", ghost: "#E11D48"),
+    Preset(name: "Grafit Mor", accent: "#A78BFA", ghost: "#E11D48"),
 ]
 
 struct ThemeStudio: View {

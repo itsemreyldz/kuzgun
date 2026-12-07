@@ -210,10 +210,10 @@ fun SummaryCard(summary: SummaryState, url: String, onClose: () -> Unit, modifie
 private data class Preset(val name: String, val accent: String, val ghost: String)
 
 private val PRESETS = listOf(
-    Preset("Quantum Mint", "#00FFB4", "#FF2A5F"),
-    Preset("Ion Blue", "#4CC9FF", "#FF2A5F"),
-    Preset("Solar Amber", "#FFC53D", "#FF4D4D"),
-    Preset("Violet Pulse", "#B794FF", "#FF5C8A"),
+    Preset("Soğuk Zümrüt", "#10B981", "#E11D48"),
+    Preset("Çelik Mavisi", "#38BDF8", "#E11D48"),
+    Preset("Kehribar", "#F59E0B", "#E11D48"),
+    Preset("Grafit Mor", "#A78BFA", "#E11D48"),
 )
 
 @Composable

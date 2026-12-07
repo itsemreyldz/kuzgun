@@ -35,7 +35,7 @@ class VaultJsonTest {
         val v = VaultJson.parse("""{"schema_version":2}""")
         assertTrue(v.settings.autoUpdate)           // auto-update is on by default
         assertTrue(v.settings.shieldEnabled)
-        assertEquals("#00FFB4", v.theme.accent)
+        assertEquals("#10B981", v.theme.accent)
         assertTrue(v.bookmarks.isEmpty())
     }
 
@@ -44,7 +44,7 @@ class VaultJsonTest {
         assertTrue(s, s.contains("\"auto_update\":false"))
         assertTrue(s, s.contains("\"ghost_decoy\":\"weather\""))
         val t = VaultJson.encode(Theme(glassOpacity = 0.5f))
-        assertTrue(t, t.contains("\"ghost_accent\":\"#FF2A5F\""))
+        assertTrue(t, t.contains("\"ghost_accent\":\"#E11D48\""))
         assertTrue(t, t.contains("\"glass_opacity\":0.5"))
     }
 

@@ -3,8 +3,8 @@ import KuzgunLogic
 
 /// Liquid Obsidian palette. Accent / ghost / glass opacity come from the vault's Theme Studio settings.
 struct KzColors: Equatable {
-    var accent = Color(hex: "#00FFB4", fallback: .green)      // Quantum Mint
-    var ghost = Color(hex: "#FF2A5F", fallback: .red)         // Laser Crimson
+    var accent = Color(hex: "#10B981", fallback: .green)      // cold emerald
+    var ghost = Color(hex: "#E11D48", fallback: .red)         // matte red
     var glassOpacity = 0.72
 
     init() {}
