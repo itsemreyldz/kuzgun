@@ -35,13 +35,15 @@ Slogan: *"İz Bırakma. Görünmez Kal."* / *"Zero Trace. Pure Speed."*
 `import` (Chrome/Edge/Brave yer imleri), `identity` (donanım profili tohumu), `netguard` (TLS
 parçalama ve DoH iletileri), `page_scripts` (sayfalara enjekte edilen betikler: arama kokpiti, çerez
 kutusu, YouTube, gece modu, giriş formu doldurma/okuma), `passwords` (kayıtlar, üretici, TOTP),
-`sync` (birleştirme, şifreli paket, yerel ağ protokolü).
+`sync` (birleştirme, şifreli paket, yerel ağ protokolü), `protect` (takip eki temizleme, taklit adres,
+aldatıcı dosya adı), `records` (şifreli notlar, kartlar, ertelenen sekmeler), `rates` (TCMB kur dosyası).
 
 Kasa şeması değişince Android ve iOS modelleri de güncellenir; yoksa mobilde kaydetmek yeni ayarları siler.
 
 ### Masaüstü kabuğu
 * Her sekmenin sitesi **native child webview**'dır (`panes.rs`); HTML'in **üstüne** çizilir. İçerik
-  alanını kaplayan her arayüz parçası `usePaneSuspend` ile sayfaları gizlemek zorundadır.
+  alanını kaplayan her arayüz parçası `usePaneSuspend` ile sayfaları gizlemek zorundadır (`Modal` bunu
+  kendisi yapar). Yan panel (`Drawer`) istisnadır: sayfayı gizlemez, sayfa alanı daralır.
 * Sayfalara IPC verilmez. Sayfa → kabuk mesajı yalnızca pane'e özel gizli `kuzgun-cmd://` gezinmesidir.
 * `webview2.rs` (yalnız Windows): istek engelleme, kısayollar, açılır pencereler, indirmeler, hata durumu.
 * Tüm webview'lar **aynı tarayıcı argümanlarını** kullanmalıdır (WebView2 şartı); argüman değiştiren
@@ -50,7 +52,9 @@ Kasa şeması değişince Android ve iOS modelleri de güncellenir; yoksa mobild
 * `gamer.rs` (olay tabanlı tam ekran algılama, indirme kısma), `proxy.rs` (yerel DoH + TLS parçalama
   vekili, yalnız ayar açıkken), `ocr.rs` (Windows.Media.Ocr), `tools.rs` (güç aracı komutları),
   `passwords.rs` (parola komutları, pano temizleme), `pairing.rs` (eşitleme; kapı yalnız panel açıkken),
-  `extensions.rs` (MV3 eklenti deposu ve açılır penceresi).
+  `extensions.rs` (MV3 eklenti deposu ve açılır penceresi), `guards.rs` (gezinme öncesi adres
+  korumaları), `daily.rs` (sekme sesi, ekran görüntüsü koruması, kur, yanıltma kasası),
+  `vault_records.rs` (not, kart, erteleme komutları).
 * Sayfa betikleri webview oluşturulurken sabitlenir: ayar değişikliği yeni açılan sayfalarda geçerlidir.
 
 ### Bozulmaması gerekenler (her biri gerçek bir hatadan)
@@ -66,6 +70,11 @@ Kasa şeması değişince Android ve iOS modelleri de güncellenir; yoksa mobild
   edilir. Parola için sayfa → kabuk mesajı eklenmez: doldurma ve okuma kullanıcının isteğiyle yapılır.
 * Eklentiler açıkken arayüz **ayrı bir profil klasöründe** çalışır. msedgedriver tüm webview'ları tek
   klasöre zorladığı için eklenti testleri WebDriver'sız kopyada (`e2e/test/standalone.mjs`) koşar.
+* Yanıltma kasası kendini ele vermez: içindeyken `decoy_*` komutları ikinci parolası olmayan bir kasa
+  gibi davranır ve asıl kasaya dokunmaz.
+* Ana pencerede `dragDropEnabled: false` kalır; açılırsa Windows'ta sekme sürükleme çalışmaz.
+* Webview'lara kendi tarayıcı argümanlarımız verildiği için ses kendiliğinden başlamaz; ses testleri
+  sayfaya gerçek bir tuş vuruşu göndermelidir.
 * Yeniden başlatma `request_restart` ile yapılır: ana iş parçacığında `restart` çıkış olayını atlar ve
   kopyalanan parola panoda kalır.
 

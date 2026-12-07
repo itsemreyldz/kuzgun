@@ -125,13 +125,26 @@ export async function tool(name) {
   await item.click();
 }
 
-/** Pick an entry of a tab's context menu (index in strip order). */
-export async function tabMenu(index, name) {
+/** Pick an entry of a tab's context menu (index in strip order); more names walk into submenus. */
+export async function tabMenu(index, ...names) {
   const tabs = await b().$$('[role="tab"]');
   await tabs[index].click({ button: 'right' });
-  const item = await b().$(`//div[@role="menu"]//button[.//span[normalize-space()="${name}"]]`);
-  await item.waitForClickable({ timeout: 5000 });
-  await item.click();
+  for (const name of names) {
+    const item = await b().$(`//div[@role="menu"]//button[.//span[normalize-space()="${name}"]]`);
+    await item.waitForClickable({ timeout: 5000 });
+    await item.click();
+  }
+}
+
+/** A side panel is open and the visible pages end where it starts. */
+export async function besidePanel() {
+  const edge = await b().execute(() => {
+    const panel = document.querySelector('aside[role="dialog"]');
+    // Layout position: the slide-in transform must not move the measurement.
+    return panel ? (window.innerWidth - panel.offsetWidth) * window.devicePixelRatio : null;
+  });
+  const shown = await visiblePanes();
+  return edge !== null && shown.length > 0 && shown.every((v) => v.x + v.w <= edge + 3);
 }
 
 export const tabNames = () => b().execute(() => [...document.querySelectorAll('[role="tab"]')].map((t) => t.getAttribute('aria-label')));

@@ -177,6 +177,10 @@ export default function ExtensionsDrawer() {
   return (
     <Drawer title="Eklentiler" onClose={() => useUI.getState().setPanel(null)}>
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
+        <section className="rounded-lg border border-dashed border-line-strong p-3" aria-label="Eklenti mağazası">
+          <p className="text-[13px] font-semibold">Eklenti Mağazası Geliştiriliyor (Yakında)</p>
+          <p className="mt-1 text-xs text-ink-dim">Şimdilik bir eklentiyi aşağıdan, bilgisayarınızdaki klasör veya arşivden yükleyebilirsiniz.</p>
+        </section>
         <Switch
           label="Eklenti desteği"
           description="Manifest V3 eklentileri, yalnız sizin yükledikleriniz"

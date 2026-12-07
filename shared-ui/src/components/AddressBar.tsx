@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { activeTab, useUI } from '../store';
+import { localAnswer, moneyAnswer, moneyQuery, type Answer } from '../lib/answers';
 import { bridge } from '../lib/bridge';
+import type { Rates } from '../lib/types';
 import { usePaneSuspend } from '../lib/panes';
 import { siteOf } from '../lib/site';
 import { suggest, type Suggestion } from '../lib/suggest';
@@ -21,6 +23,43 @@ export function prefetchTarget(typed: string, best: Suggestion | undefined): str
   }
   const url = normalizeInput(typed);
   return url && !isSearchUrl(url) ? url : null;
+}
+
+/** The day's rates, asked for at most once every six hours. */
+let rateCache: { at: number; rates: Promise<Rates> } | null = null;
+function dailyRates(): Promise<Rates> {
+  if (!rateCache || Date.now() - rateCache.at > 6 * 3_600_000) {
+    const rates = bridge.exchangeRates();
+    rateCache = { at: Date.now(), rates };
+    rates.catch(() => (rateCache = null));
+  }
+  return rateCache.rates;
+}
+
+/** What the typed text works out to, if it is a question KUZGUN can answer itself. */
+function useAnswer(typed: string): Answer | null {
+  const local = useMemo(() => localAnswer(typed), [typed]);
+  const money = useMemo(() => moneyQuery(typed), [typed]);
+  const [rated, setRated] = useState<{ typed: string; answer: Answer } | null>(null);
+  useEffect(() => {
+    if (!money) return;
+    let current = true;
+    // A short pause so half-typed currency names do not start a download.
+    const id = window.setTimeout(() => {
+      void dailyRates().then(
+        (rates) => {
+          const answer = moneyAnswer(money, rates);
+          if (current && answer) setRated({ typed, answer });
+        },
+        () => current && setRated({ typed, answer: { text: 'Kur alınamadı', copy: '', note: 'İnternet bağlantınızı kontrol edin' } }),
+      );
+    }, 250);
+    return () => {
+      current = false;
+      window.clearTimeout(id);
+    };
+  }, [money, typed]);
+  return local ?? (money && rated?.typed === typed ? rated.answer : null);
 }
 
 /** Address capsule: shield badge, autocomplete from local data only, bookmark star. */
@@ -59,7 +98,8 @@ export function AddressBar() {
         : [],
     [editing, value, tabs, vault, tab?.id],
   );
-  const open = suggestions.length > 0;
+  const answer = useAnswer(editing ? value : '');
+  const open = suggestions.length > 0 || !!answer;
   usePaneSuspend(open, 'suggest'); // the list drops over the page
 
   // Warm up DNS for the likely destination. Never from a private tab.
@@ -183,12 +223,24 @@ export function AddressBar() {
       </form>
 
       {open && (
-        <ul
-          id="address-suggestions"
-          role="listbox"
-          aria-label="Adres önerileri"
-          className="glass kz-pop absolute inset-x-0 top-9 z-50 rounded-lg p-1 shadow-2xl"
-        >
+        <div className="glass kz-pop absolute inset-x-0 top-9 z-50 rounded-lg p-1 shadow-2xl">
+          {answer && (
+            <button
+              type="button"
+              data-testid="instant-answer"
+              // mousedown, not click: the input's blur would remove the list first
+              onMouseDown={(e) => {
+                e.preventDefault();
+                void useUI.getState().copyText(answer.copy, 'Sonuç panoya kopyalandı.');
+              }}
+              className="kz-spot flex min-h-9 w-full cursor-pointer items-center gap-2.5 rounded-md px-2 text-left hover:bg-white/[0.08]"
+            >
+              <span className="min-w-0 truncate font-mono text-sm text-accent">{answer.text}</span>
+              <span className="min-w-0 flex-1 truncate text-[11px] text-ink-faint">{answer.note}</span>
+              <span className="telemetry shrink-0 text-ink-faint">KOPYALA</span>
+            </button>
+          )}
+        <ul id="address-suggestions" role="listbox" aria-label="Adres önerileri">
           {suggestions.map((s, i) => (
             <li
               key={s.url}
@@ -212,6 +264,7 @@ export function AddressBar() {
             </li>
           ))}
         </ul>
+        </div>
       )}
 
       {shieldOpen && <ShieldPopover />}

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CLIPBOARD_SECONDS, PICK_DIR, unlock } from './hooks.mjs';
-import { invoke, panes, paneRead, ROOT, session, shot, sleep, text, tool, typeAddress, until, views, visiblePanes } from './helpers.mjs';
+import { besidePanel, invoke, panes, paneRead, ROOT, session, shot, sleep, text, tool, typeAddress, until, views, visiblePanes } from './helpers.mjs';
 import { startSite } from './server.mjs';
 import { startStandalone } from './standalone.mjs';
 
@@ -51,7 +51,7 @@ describe('KUZGUN desktop — password manager', function () {
   it('adds a login with a generated password, which never reaches the vault view', async () => {
     page = await openTab('/login', 'Giriş Sayfası');
     await click('[aria-label="Parolalar"]');
-    await until('page hidden behind the panel', async () => (await visiblePanes()).length === 0);
+    await until('page stays visible beside the panel', besidePanel);
     await click('[aria-label="Yeni kayıt"]');
     await field('Ad').setValue('Deneme');
     assert.equal(await field('Adres').getValue(), site.url.slice(0, -1), 'the open site is proposed');

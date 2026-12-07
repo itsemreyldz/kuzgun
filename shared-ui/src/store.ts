@@ -692,7 +692,11 @@ export const useUI = create<UIState>((set, get) => {
       const s = get();
       if (!s.tabs.some((t) => t.id === id)) return;
       const shown = s.split.enabled ? (side === 'left' ? s.split.right : s.split.left) : s.activeTabId;
-      let other = shown && shown !== id ? shown : s.tabs.find((t) => t.id !== id)?.id;
+      // Otherwise the page used most recently, not just the first tab in the list.
+      const recent = s.tabs
+        .filter((t) => t.id !== id)
+        .sort((a, b) => Number(!!b.url) - Number(!!a.url) || b.lastActive - a.lastActive)[0];
+      let other = shown && shown !== id ? shown : recent?.id;
       if (!other) {
         other = get().newTab();
       }

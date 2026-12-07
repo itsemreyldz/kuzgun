@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { activeTab, useUI } from '../store';
+import { bridge } from '../lib/bridge';
 import { PRESETS } from '../lib/color';
 import { matches } from '../lib/suggest';
 import { TAGS } from '../lib/tags';
@@ -10,7 +11,7 @@ import { Kbd, useDialogFocus } from './ui';
 
 export interface PaletteItem {
   id: string;
-  group: 'Açık sekmeler' | 'Yer imleri' | 'Geçmiş' | 'Komutlar' | 'Tema';
+  group: 'Açık sekmeler' | 'Yer imleri' | 'Geçmiş' | 'Kasa' | 'Komutlar' | 'Tema';
   title: string;
   detail?: string;
   keys?: string;
@@ -55,6 +56,12 @@ export function paletteItems(): PaletteItem[] {
   cmd('Geçmişi aç', () => s.setPanel('history'), 'Ctrl H');
   cmd('İndirmeleri aç', () => s.setPanel('downloads'), 'Ctrl J');
   cmd('Parolalar', () => s.setPanel('passwords'));
+  cmd('Notlar ve kartlar', () => s.setPanel('records'));
+  cmd('Hassas bilgileri gizle (metin temizleyici)', () => s.openTool({ kind: 'redact' }));
+  if (tab?.url) {
+    cmd('Ana sayfaya dön', () => s.goHome(tab.id));
+    cmd(tab.muted ? 'Sekmenin sesini aç' : 'Sekmeyi sessize al', () => s.toggleMute(tab.id));
+  }
   cmd('Cihaz Eşitleme', () => s.setPanel('sync'));
   cmd('Eklentiler', () => s.setPanel('extensions'));
   cmd('Ayarlar', () => s.setPanel('settings'));
@@ -113,7 +120,24 @@ export function CommandPalette() {
 
   // Snapshot at open time: the list must not shift under the cursor.
   const all = useMemo(paletteItems, []);
-  const results = useMemo(() => searchPalette(all, query), [all, query]);
+  // Saved logins by name only; secrets stay in the core.
+  const [logins, setLogins] = useState<PaletteItem[]>([]);
+  useEffect(() => {
+    void bridge.passwordsList('').then(
+      (found) =>
+        setLogins(
+          found.map((m) => ({
+            id: `login:${m.id}`,
+            group: 'Kasa' as const,
+            title: m.title || m.url,
+            detail: m.username,
+            run: () => useUI.getState().setPanel('passwords'),
+          })),
+        ),
+      () => {},
+    );
+  }, []);
+  const results = useMemo(() => searchPalette([...all, ...logins], query), [all, logins, query]);
 
   useEffect(() => {
     box.current?.querySelector(`#palette-${index}`)?.scrollIntoView?.({ block: 'nearest' });

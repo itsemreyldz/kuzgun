@@ -26,8 +26,9 @@
 <div class="table-scroll" tabindex="0"><table>
 <thead><tr><th>Veri</th><th>Nerede</th><th>Koruma</th></tr></thead>
 <tbody>
-<tr><td>Yer imleri, geçmiş, oturum, ayarlar, site istisnaları, donanım profili tohumu</td><td>Kasa dosyası</td><td>Argon2id + XChaCha20-Poly1305. Ana parola kurtarılamaz.</td></tr>
-<tr><td>Kaydettiğiniz parolalar, kullanıcı adları, doğrulama anahtarları ve notlar</td><td>Kasa dosyası</td><td>Aynı şifreleme. Kasa kilitliyken okunamaz.</td></tr>
+<tr><td>Yer imleri, geçmiş, oturum, ertelenen sekmeler, ayarlar, site istisnaları, donanım profili tohumu</td><td>Kasa dosyası</td><td>Argon2id + XChaCha20-Poly1305. Ana parola kurtarılamaz.</td></tr>
+<tr><td>Kaydettiğiniz parolalar, kullanıcı adları, doğrulama anahtarları, şifreli notlar ve ödeme kartları (güvenlik kodu saklanmaz)</td><td>Kasa dosyası</td><td>Aynı şifreleme. Kasa kilitliyken okunamaz.</td></tr>
+<tr><td>Kurarsanız ikinci (yanıltma) parolanın kasası</td><td>Ayrı bir kasa klasörü</td><td>Aynı şifreleme. Diski inceleyen biri ikinci bir kasa olduğunu görebilir.</td></tr>
 <tr><td>Dışa aktardığınız <code>.kuzgun-sync</code> dosyası</td><td>Seçtiğiniz yer</td><td>Tek seferlik kodla XChaCha20-Poly1305. Dosyayı KUZGUN silmez.</td></tr>
 <tr><td>Yüklediğiniz eklentiler ve onların depoladıkları</td><td>Uygulama veri klasörü ve WebView2 profili</td><td>Windows kullanıcı hesabınız. Kasa ile <strong>şifrelenmez</strong>.</td></tr>
 <tr><td>Çerezler, site verileri, önbellek</td><td>WebView2 profil klasörü</td><td>Windows kullanıcı hesabınız. Kasa ile <strong>şifrelenmez</strong>. &quot;Oturumu Temizle&quot; siler.</td></tr>
@@ -43,6 +44,7 @@
 <tr><td>Bir siteyi açtığınızda</td><td>O site ve yüklediği kaynaklar</td><td>IP adresiniz, tarayıcı bilgisi, istediğiniz sayfa</td><td>Kalkan bilinen izleyicileri engeller</td></tr>
 <tr><td>Adres çubuğundan arama yaptığınızda</td><td>Google (KUZGUN Arama açıkken) veya DuckDuckGo (kapalıyken)</td><td>Arama sorgunuz ve IP adresiniz</td><td>Ayarlar → KUZGUN Arama</td></tr>
 <tr><td>Adres yazarken (gizli sekmede asla)</td><td>DNS çözücünüz</td><td>Yazdığınız alan adı</td><td>Ayarlar → Hızlı ön-bağlantı</td></tr>
+<tr><td>Adres çubuğuna döviz sorusu yazdığınızda (örn. &quot;450 USD kaç TL&quot;)</td><td>T.C. Merkez Bankası (<code>tcmb.gov.tr</code>, herkese açık günlük kur dosyası)</td><td>IP adresiniz ve istek bilgisi; yazdığınız tutar gönderilmez</td><td>Döviz sorusu yazmayın</td></tr>
 <tr><td>&quot;Sayfayı Özetle&quot; dediğinizde</td><td>Açık sayfanın sitesi</td><td>Sayfa yeniden istenir; özet cihazda çıkarılır</td><td>Kullanmayın</td></tr>
 <tr><td>Açılıştan kısa süre sonra ve 6 saatte bir</td><td>GitHub (sürüm ve filtre listesi)</td><td>IP adresiniz ve istek bilgisi</td><td>Ayarlar → Otomatik güncelleme</td></tr>
 <tr><td>Ağ optimizasyonunu açtığınızda</td><td>Cloudflare (1.1.1.1), yanıt vermezse Google (8.8.8.8)</td><td>Gezdiğiniz alan adları (şifreli DNS sorgusu)</td><td>Varsayılan olarak kapalıdır</td></tr>
@@ -54,8 +56,9 @@
 <p>Güncelleme dosyaları Ed25519 imzasıyla doğrulanır; imzasız veya değiştirilmiş dosya uygulanmaz.</p>
 <h2>Sayfalar üzerinde cihazda yapılan işlemler</h2>
 <p>KUZGUN Arama, çerez kutusu reddedici, YouTube reklam atlayıcı ve gece modu, size gelen sayfayı <strong>yalnızca cihazınızda</strong> değiştirir. Yerel OCR, açık sayfanın görüntüsünü Windows'un yerleşik OCR bileşeniyle okur; görüntü bellekte tutulur ve diske yazılmaz. QR kodu cihazda üretilir.</p>
+<p>Bağlantılardaki takip ekleri sayfa istenmeden önce cihazda silinir. Taklit adres ve aldatıcı dosya adı denetimi hiçbir yere sorulmadan, cihazdaki kurallarla yapılır. &quot;Hassas bilgileri gizle&quot; aracı panoyu yalnız siz &quot;Panodan al&quot; dediğinizde okur.</p>
 <h2>Parola yöneticisi, pano ve eşitleme</h2>
-<p>&quot;Doldur&quot; dediğinizde parola yalnız kayıtlı olduğu adresteki sayfaya yazılır. &quot;Bu sayfadaki girişi kaydet&quot; dediğinizde sayfadaki giriş formu bir kez okunur; siz onaylamadan kaydedilmez. KUZGUN formları arka planda okumaz. Kopyaladığınız kullanıcı adı, parola ve kodlar Windows pano geçmişine ve bulut panosuna alınmaz ve 30 saniye sonra silinir; bu süre içinde bilgisayarınızdaki başka uygulamalar panoyu okuyabilir.</p>
+<p>&quot;Doldur&quot; dediğinizde parola yalnız kayıtlı olduğu adresteki sayfaya yazılır. Ödeme kartı yalnız siz istediğinizde ve yalnız güvenli sayfalara doldurulur. &quot;Bu sayfadaki girişi kaydet&quot; dediğinizde sayfadaki giriş formu bir kez okunur; siz onaylamadan kaydedilmez. KUZGUN formları arka planda okumaz. Kopyaladığınız kullanıcı adı, parola ve kodlar Windows pano geçmişine ve bulut panosuna alınmaz ve 30 saniye sonra silinir; bu süre içinde bilgisayarınızdaki başka uygulamalar panoyu okuyabilir.</p>
 <p>Eşitleme yalnız siz başlattığınızda çalışır. Yer imleri, klasörler, parolalar, ayarlar, tema ve Kalkan istisnaları gider; geçmiş ve açık sekmeler gitmez.</p>
 <h2>Yer imi içe aktarma</h2>
 <p>Yalnızca siz isterseniz, Chrome, Edge ve Brave'in yer imi dosyaları okunur. Parola, çerez ve geçmiş okunmaz.</p>

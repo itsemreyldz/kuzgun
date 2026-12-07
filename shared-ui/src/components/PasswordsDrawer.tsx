@@ -5,7 +5,7 @@ import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 
 import { activeTab, useUI } from '../store';
 import { bridge, toCmdError } from '../lib/bridge';
 import { errorText } from '../i18n';
-import type { CaptureOffer, CredentialInput, CredentialMeta, GeneratorOptions, SecretField } from '../lib/types';
+import type { HealthIssue, CaptureOffer, CredentialInput, CredentialMeta, GeneratorOptions, SecretField } from '../lib/types';
 import { Button, Drawer, Empty, Field, IconButton, inputClass } from './ui';
 import { ClockIcon, EditIcon, EyeIcon, EyeOffIcon, KeyIcon, PlusIcon, TrashIcon, UserIcon } from './icons';
 
@@ -308,6 +308,39 @@ function Row({ entry, onEdit, onRemove }: { entry: CredentialMeta; onEdit: () =>
   );
 }
 
+/** Weak and reused passwords, worked out on this device. */
+function Health({ version }: { version: number }) {
+  const [issues, setIssues] = useState<HealthIssue[] | null>(null);
+  useEffect(() => setIssues(null), [version]);
+  return (
+    <div className="border-t border-line px-3 py-2">
+      <Button variant="quiet" onClick={() => void bridge.passwordsHealth().then(setIssues, complain)}>
+        Zayıf ve tekrarlanan parolaları denetle
+      </Button>
+      {issues && (
+        <div role="status" className="max-h-40 overflow-y-auto text-xs">
+          {issues.length === 0 ? (
+            <p className="py-1 text-accent">Zayıf veya tekrarlanan parola yok.</p>
+          ) : (
+            <ul aria-label="Sorunlu parolalar">
+              {issues.map((i) => (
+                <li key={i.id} className="flex justify-between gap-2 py-1">
+                  <span className="min-w-0 truncate">
+                    {i.title} <span className="text-ink-faint">{i.username}</span>
+                  </span>
+                  <span className="shrink-0 text-warn">
+                    {[i.weak && 'zayıf', i.reused_with > 0 && `${i.reused_with} kayıtta daha aynı`].filter(Boolean).join(' · ')}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function PasswordsDrawer() {
   const tab = useUI(activeTab);
   const url = tab?.url && webOrigin(tab.url) ? tab.url : '';
@@ -395,6 +428,7 @@ export default function PasswordsDrawer() {
               </ul>
             )}
           </div>
+          <Health version={version} />
           <p className="border-t border-line p-3 text-xs text-ink-dim">
             Parola yalnız siz “Doldur” dediğinizde ve yalnız kendi sitesine yazılır. Kopyalananlar panodan kısa süre sonra silinir.
           </p>

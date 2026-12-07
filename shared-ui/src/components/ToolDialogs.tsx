@@ -6,7 +6,8 @@ import { bridge, toCmdError } from '../lib/bridge';
 import { ALIAS_DOMAIN, randomAlias } from '../lib/alias';
 import { errorText } from '../i18n';
 import type { HardwareProfile, ImportSource, QrMatrix, Region, ToolDialog } from '../lib/types';
-import { Button, Modal, useDialogFocus } from './ui';
+import { redact } from '../lib/redact';
+import { Button, inputClass, Modal, useDialogFocus } from './ui';
 import { QrImage } from './QrImage';
 
 export { qrPath } from './QrImage';
@@ -258,6 +259,41 @@ function EmailDialog() {
   );
 }
 
+/** Strip personal data from a text before pasting it somewhere. */
+function RedactDialog() {
+  const [input, setInput] = useState('');
+  const result = redact(input);
+  const paste = () =>
+    void bridge.clipboardRead().then(setInput, () => useUI.getState().showToast('Pano okunamadı.'));
+  return (
+    <Modal title="Hassas bilgileri gizle" description="E-posta, telefon, IBAN, kart, kimlik numarası ve erişim anahtarları bu cihazda gizlenir." onClose={close} className="max-w-xl">
+      <textarea
+        data-autofocus
+        aria-label="Temizlenecek metin"
+        placeholder="Metni yazın veya panodan alın"
+        rows={6}
+        value={input}
+        onChange={(e) => setInput(e.target.value)}
+        className={`${inputClass} mt-4 py-2 font-mono`}
+      />
+      <output aria-label="Temizlenmiş metin" className="mt-2 block max-h-48 min-h-24 select-all overflow-y-auto whitespace-pre-wrap break-words rounded-md border border-line bg-obsidian px-3 py-2 font-mono text-[13px]">
+        {result.text}
+      </output>
+      <p className="mt-2 text-xs text-ink-dim" role="status">
+        {result.count} bilgi gizlendi. Paylaşmadan önce metni yine de gözden geçirin.
+      </p>
+      <div className="mt-4 flex justify-end gap-2">
+        <Button variant="quiet" onClick={paste}>
+          Panodan al
+        </Button>
+        <Button variant="primary" disabled={!result.text} onClick={() => void useUI.getState().copyText(result.text, 'Temiz metin panoya kopyalandı.')}>
+          Temiz metni kopyala
+        </Button>
+      </div>
+    </Modal>
+  );
+}
+
 export default function ToolDialogs({ tool }: { tool: ToolDialog }) {
   switch (tool.kind) {
     case 'import':
@@ -270,5 +306,7 @@ export default function ToolDialogs({ tool }: { tool: ToolDialog }) {
       return <RotateDialog />;
     case 'email':
       return <EmailDialog />;
+    case 'redact':
+      return <RedactDialog />;
   }
 }

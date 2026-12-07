@@ -114,7 +114,12 @@ export function ShieldPopover() {
           )}
         </div>
 
-        <footer className="flex justify-end gap-2 border-t border-line p-2">
+        <footer className="flex flex-wrap justify-end gap-2 border-t border-line p-2">
+          {site && globalOn && !excepted && (
+            <Button title="Sayfa bozuk görünüyorsa bu sitede korumayı gevşetip sayfayı yeniden açar" onClick={() => tab && void useUI.getState().setSiteShield(tab.url, false)}>
+              Siteyi onar
+            </Button>
+          )}
           <Button variant="quiet" onClick={() => useUI.getState().setXray(true)}>
             X-Ray’de canlı izle
           </Button>

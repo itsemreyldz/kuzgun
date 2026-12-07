@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { evalInPane, paneKey, panes, paneRead, placeholderRects, ROOT, session, shot, sleep, tabMenu, tabNames, text, tool, typeAddress, until, views, visiblePanes } from './helpers.mjs';
+import { besidePanel, evalInPane, paneKey, panes, paneRead, placeholderRects, ROOT, session, shot, sleep, tabMenu, tabNames, text, tool, typeAddress, until, views, visiblePanes } from './helpers.mjs';
 import { FILE_BODY, startSite } from './server.mjs';
 
 const $ = (sel) => session.browser.$(sel);
@@ -424,7 +424,7 @@ describe('KUZGUN desktop — shield, privacy and browser features (local site)',
     await $('[aria-label="Yer imi ekle"]').click();
     await $('[aria-label="Yer imini düzenle"]').waitForExist({ timeout: 5000 });
     await tool('Yer imleri');
-    await until('drawer open and pages hidden', async () => (await $('aside[role="dialog"]').isDisplayed()) && (await allHidden()));
+    await until('page stays visible beside the panel', besidePanel);
     assert.match(await text('aside[role="dialog"]'), /Kuzgun Test Sayfası/);
     await shot('14-bookmarks');
     await $('[aria-label="Paneli kapat"]').click();
@@ -471,7 +471,7 @@ describe('KUZGUN desktop — shield, privacy and browser features (local site)',
     await tabMenu(0, 'Sekmeyi uyut');
     await until('webview discarded', async () => (await panes()).length === live - 1);
     assert.match((await tabNames())[0], /uyuyor/);
-    await tabMenu(0, 'Etiket: İş');
+    await tabMenu(0, 'Etiket', 'Etiket: İş');
     await tabMenu(0, 'Sekmeyi sabitle');
     assert.match((await tabNames())[0], /sabitlenmiş, İş etiketi, uyuyor/);
     await shot('17-tabs');

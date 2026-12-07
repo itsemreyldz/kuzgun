@@ -1,21 +1,21 @@
 (function kuzgunSearch(cfg) {
   'use strict';
-  // Dresses a Google web-results page as KUZGUN Search, on this device: ads and tracking
+  // Dresses Google's result pages (all of their tabs) as KUZGUN Search, on this device: ads and tracking
   // redirects are removed from the page the user already received. Nothing is sent anywhere.
   if (window.top !== window) return;
   const host = location.hostname;
   const isSearch = /(^|\.)google\.(com?\.)?[a-z]{2,3}$/.test(host) || (cfg.search_hosts || []).includes(host);
   const params = new URLSearchParams(location.search);
-  // Only the web results: images, maps, consent and "unusual traffic" pages stay untouched.
-  if (!isSearch || location.pathname !== '/search' || params.has('tbm') || !['14', null].includes(params.get('udm'))) return;
+  // Result pages only: maps, consent and "unusual traffic" pages stay untouched.
+  if (!isSearch || location.pathname !== '/search') return;
   if ((cfg.skip || []).some((s) => host === s || host.endsWith('.' + s))) return;
 
   const accent = /^#[0-9a-f]{6}$/i.test(cfg.accent || '') ? cfg.accent : '#10B981';
-  const ADS = '#tads, #tadsb, #bottomads, #taw [data-text-ad], [data-text-ad], .uEierd, .commercial-unit-desktop-top, .cu-container, #tvcap';
+  const ADS = '#tads, #tadsb, #bottomads, #taw [data-text-ad], [data-text-ad], .uEierd, .commercial-unit-desktop-top, .cu-container, #tvcap, .pla-unit, .pla-unit-container';
   const css = `
     :root { --kz-bg:#09090B; --kz-surface:#0D0E12; --kz-line:rgba(255,255,255,.08); --kz-ink:#E4E4E7; --kz-dim:#A1A1AA; --kz-accent:${accent}; color-scheme: dark; }
     html, body { background: var(--kz-bg) !important; color: var(--kz-ink) !important; }
-    body { padding-top: 76px !important; }
+    body { padding-top: 108px !important; }
     ${ADS} { display: none !important; }
     #searchform, .sfbg, #appbar, #hdtb, #top_nav, #before-appbar, header[role="banner"], #footcnt, #sfooter, #fbar, #botstuff .fbar { display: none !important; }
     #rcnt, #rcnt *, #foot, #foot * { background-color: transparent !important; color: var(--kz-ink) !important; border-color: var(--kz-line) !important; box-shadow: none !important; }
@@ -56,11 +56,19 @@
   };
 
   const AD_LINK = /\/aclk\?|googleadservices\.com|\/pagead\//;
+  // Google's own controls (image previews, filters, paging) keep their attributes.
+  const offsite = (anchor) => {
+    try {
+      const url = new URL(anchor.getAttribute('href') || '', location.href);
+      return /^https?:$/.test(url.protocol) && (url.host !== location.host || url.pathname === '/url');
+    } catch (_) {
+      return false;
+    }
+  };
   const clean = (anchor) => {
+    if (!offsite(anchor)) return;
     for (const attr of ['ping', 'data-jsarwt', 'onmousedown', 'data-usg', 'data-ved']) anchor.removeAttribute(attr);
-    const raw = anchor.getAttribute('href') || '';
-    if (!raw || raw.startsWith('#')) return;
-    const next = cleanUrl(raw);
+    const next = cleanUrl(anchor.getAttribute('href'));
     if (next && next !== anchor.href) anchor.setAttribute('href', next);
   };
   // Google's own search box sits in its own block above the results and would leave a gap.
@@ -73,9 +81,8 @@
       block.style.display = 'none';
     }
   };
-  let original = false;
   const sweep = () => {
-    if (!original) hideSearchBox();
+    hideSearchBox();
     for (const a of document.querySelectorAll('a[href]')) {
       const raw = a.getAttribute('href') || '';
       if (AD_LINK.test(raw)) {
@@ -90,7 +97,7 @@
   for (const type of ['mousedown', 'auxclick', 'click', 'contextmenu']) {
     window.addEventListener(type, (e) => {
       const a = e.target instanceof Element && e.target.closest('a[href]');
-      if (!a) return;
+      if (!a || !offsite(a)) return;
       clean(a);
       if (type === 'mousedown') e.stopImmediatePropagation();
     }, true);
@@ -116,25 +123,27 @@
     input.name = 'q';
     input.value = params.get('q') || '';
     input.setAttribute('aria-label', 'KUZGUN Arama');
-    const web = el('input');
-    web.type = 'hidden';
-    web.name = 'udm';
-    web.value = '14';
-    form.append(input, web);
+    // A new search stays on the tab the user is on.
+    const kind = el('input');
+    kind.type = 'hidden';
+    kind.name = params.has('tbm') ? 'tbm' : 'udm';
+    kind.value = params.get('tbm') || params.get('udm') || '14';
+    form.append(input, kind);
     const notes = el('div', '', 'margin-left:auto;text-align:right;line-height:1.35;font-size:11px;color:#A1A1AA');
     notes.appendChild(el('div', 'Sonuçlar cihazınızda yerel olarak işlenir'));
     notes.appendChild(el('div', 'Kaynak: Google • reklam ve izleyici bağlantıları kaldırılır'));
-    const restore = el('button', 'Özgün görünüm', 'height:28px;border-radius:6px;border:1px solid rgba(255,255,255,.14);background:transparent;color:#E4E4E7;padding:0 10px;cursor:pointer;font:inherit;white-space:nowrap');
-    restore.type = 'button';
-    restore.addEventListener('click', () => {
-      original = true;
-      for (const block of hidden) block.style.display = '';
-      if (sheet) document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== sheet);
-      style?.remove();
-      header.remove();
-    });
-    bar.append(form, notes, restore);
-    root.appendChild(bar);
+    bar.append(form, notes);
+    const tabs = el('nav', '', `display:flex;gap:4px;height:32px;padding:0 16px;align-items:center;background:#0D0E12;border-bottom:1px solid rgba(255,255,255,.08);font:12px 'Segoe UI',system-ui,sans-serif`);
+    tabs.setAttribute('aria-label', 'Sonuç türü');
+    const current = params.get('tbm') ? `tbm=${params.get('tbm')}` : `udm=${params.get('udm') || '14'}`;
+    for (const [label, query] of [['Tümü', 'udm=14'], ['Görseller', 'udm=2'], ['Videolar', 'udm=7'], ['Haberler', 'tbm=nws'], ['Shorts', 'udm=39'], ['Alışveriş', 'udm=28']]) {
+      const on = query === current;
+      const link = el('a', label, `padding:3px 10px;border-radius:6px;text-decoration:none;color:${on ? accent : '#A1A1AA'};background:${on ? 'rgba(255,255,255,.07)' : 'transparent'}`);
+      link.href = `/search?q=${encodeURIComponent(params.get('q') || '')}&${query}`;
+      if (on) link.setAttribute('aria-current', 'page');
+      tabs.appendChild(link);
+    }
+    root.append(bar, tabs);
     document.body.appendChild(header);
   };
 

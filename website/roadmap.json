@@ -2,6 +2,11 @@
   "updated": "2026-12-07",
   "items": [
     {
+      "title": "Günlük kullanım güncellemesi",
+      "status": "active",
+      "summary": "Dört tema, dikey sekmeler, sekme sesi, adres çubuğunda hesap ve kur, şifreli notlar ve kartlar, taklit adres uyarısı, takip eklerini temizleme. Henüz indirilebilir sürümde yok."
+    },
+    {
       "title": "Wormhole P2P",
       "status": "planned",
       "summary": "İki cihaz arasında dosya ve sekme aktarımı: içerik bir sunucuya yüklenmeden, uçtan uca şifreli."

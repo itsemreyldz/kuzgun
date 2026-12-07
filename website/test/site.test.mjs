@@ -51,8 +51,10 @@ test('every page declares its language and a content security policy', () => {
   }
 });
 
-test('the roadmap lists the three planned features', () => {
+test('the roadmap marks nothing unreleased as shipped', () => {
   const roadmap = JSON.parse(read('roadmap.json'));
-  assert.deepEqual(roadmap.items.map((i) => i.title.split(' — ')[0]), ['Wormhole P2P', 'KUZGUN Mind', 'Gömülü Tor']);
-  for (const item of roadmap.items) assert.equal(item.status, 'planned');
+  assert.deepEqual(
+    roadmap.items.map((i) => [i.title.split(' — ')[0], i.status]),
+    [['Günlük kullanım güncellemesi', 'active'], ['Wormhole P2P', 'planned'], ['KUZGUN Mind', 'planned'], ['Gömülü Tor', 'planned']],
+  );
 });

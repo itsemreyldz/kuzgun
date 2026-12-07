@@ -25,6 +25,8 @@ export const ERROR_COPY: Record<TabError['code'], { title: string; body: string 
 /** A full red warning: going on is possible, but never the highlighted choice. */
 function LookalikeWarning({ tab }: { tab: Tab }) {
   const { url, shown, imitates } = tab.error!;
+  // Not the shared Button: its translucent look is unreadable on red.
+  const safe = 'min-h-9 cursor-pointer rounded-md bg-white px-3.5 text-[13px] font-semibold text-black hover:bg-white/90';
   return (
     <div className="flex h-full items-center justify-center overflow-y-auto bg-ghost p-6 text-white" data-testid="lookalike-page">
       <div className="max-w-md" role="alert">
@@ -39,19 +41,20 @@ function LookalikeWarning({ tab }: { tab: Tab }) {
         )}
         <div className="mt-4 flex flex-wrap gap-2">
           {imitates ? (
-            <Button className="border-0 bg-white font-semibold !text-black hover:!bg-white/90" onClick={() => void useUI.getState().navigate(tab.id, `https://${imitates}/`)}>
+            <button type="button" className={safe} onClick={() => void useUI.getState().navigate(tab.id, `https://${imitates}/`)}>
               {imitates} adresine git
-            </Button>
+            </button>
           ) : (
-            <Button className="border-0 bg-white font-semibold !text-black hover:!bg-white/90" onClick={() => useUI.getState().goHome(tab.id)}>
+            <button type="button" className={safe} onClick={() => useUI.getState().goHome(tab.id)}>
               Güvenli sayfaya dön
-            </Button>
+            </button>
           )}
           <Button variant="quiet" className="!text-white underline" onClick={() => void useUI.getState().proceedLookalike(tab.id)}>
             Riski anlıyorum, yine de aç
           </Button>
         </div>
-        <p className="telemetry mt-5 break-all">{shortUrl(url, 160)}</p>
+        {/* Never upper-cased: an address must read exactly as written. */}
+        <p className="mt-5 break-all font-mono text-[11px]">{shortUrl(url, 160)}</p>
       </div>
     </div>
   );

@@ -15,8 +15,9 @@ yönlendirdiği** bağlantıların tamamı yazılıdır.
 
 | Veri | Nerede | Koruma |
 |---|---|---|
-| Yer imleri, geçmiş, oturum, ayarlar, site istisnaları, donanım profili tohumu | Kasa dosyası | Argon2id + XChaCha20-Poly1305. Ana parola kurtarılamaz. |
-| Kaydettiğiniz parolalar, kullanıcı adları, doğrulama anahtarları ve notlar | Kasa dosyası | Aynı şifreleme. Kasa kilitliyken okunamaz. |
+| Yer imleri, geçmiş, oturum, ertelenen sekmeler, ayarlar, site istisnaları, donanım profili tohumu | Kasa dosyası | Argon2id + XChaCha20-Poly1305. Ana parola kurtarılamaz. |
+| Kaydettiğiniz parolalar, kullanıcı adları, doğrulama anahtarları, şifreli notlar ve ödeme kartları (güvenlik kodu saklanmaz) | Kasa dosyası | Aynı şifreleme. Kasa kilitliyken okunamaz. |
+| Kurarsanız ikinci (yanıltma) parolanın kasası | Ayrı bir kasa klasörü | Aynı şifreleme. Diski inceleyen biri ikinci bir kasa olduğunu görebilir. |
 | Dışa aktardığınız `.kuzgun-sync` dosyası | Seçtiğiniz yer | Tek seferlik kodla XChaCha20-Poly1305. Dosyayı KUZGUN silmez. |
 | Yüklediğiniz eklentiler ve onların depoladıkları | Uygulama veri klasörü ve WebView2 profili | Windows kullanıcı hesabınız. Kasa ile **şifrelenmez**. |
 | Çerezler, site verileri, önbellek | WebView2 profil klasörü | Windows kullanıcı hesabınız. Kasa ile **şifrelenmez**. "Oturumu Temizle" siler. |
@@ -31,6 +32,7 @@ yönlendirdiği** bağlantıların tamamı yazılıdır.
 | Bir siteyi açtığınızda | O site ve yüklediği kaynaklar | IP adresiniz, tarayıcı bilgisi, istediğiniz sayfa | Kalkan bilinen izleyicileri engeller |
 | Adres çubuğundan arama yaptığınızda | Google (KUZGUN Arama açıkken) veya DuckDuckGo (kapalıyken) | Arama sorgunuz ve IP adresiniz | Ayarlar → KUZGUN Arama |
 | Adres yazarken (gizli sekmede asla) | DNS çözücünüz | Yazdığınız alan adı | Ayarlar → Hızlı ön-bağlantı |
+| Adres çubuğuna döviz sorusu yazdığınızda (örn. "450 USD kaç TL") | T.C. Merkez Bankası (`tcmb.gov.tr`, herkese açık günlük kur dosyası) | IP adresiniz ve istek bilgisi; yazdığınız tutar gönderilmez | Döviz sorusu yazmayın |
 | "Sayfayı Özetle" dediğinizde | Açık sayfanın sitesi | Sayfa yeniden istenir; özet cihazda çıkarılır | Kullanmayın |
 | Açılıştan kısa süre sonra ve 6 saatte bir | GitHub (sürüm ve filtre listesi) | IP adresiniz ve istek bilgisi | Ayarlar → Otomatik güncelleme |
 | Ağ optimizasyonunu açtığınızda | Cloudflare (1.1.1.1), yanıt vermezse Google (8.8.8.8) | Gezdiğiniz alan adları (şifreli DNS sorgusu) | Varsayılan olarak kapalıdır |
@@ -46,9 +48,14 @@ KUZGUN Arama, çerez kutusu reddedici, YouTube reklam atlayıcı ve gece modu, s
 **yalnızca cihazınızda** değiştirir. Yerel OCR, açık sayfanın görüntüsünü Windows'un yerleşik
 OCR bileşeniyle okur; görüntü bellekte tutulur ve diske yazılmaz. QR kodu cihazda üretilir.
 
+Bağlantılardaki takip ekleri sayfa istenmeden önce cihazda silinir. Taklit adres ve aldatıcı dosya
+adı denetimi hiçbir yere sorulmadan, cihazdaki kurallarla yapılır. "Hassas bilgileri gizle" aracı
+panoyu yalnız siz "Panodan al" dediğinizde okur.
+
 ## Parola yöneticisi, pano ve eşitleme
 
-"Doldur" dediğinizde parola yalnız kayıtlı olduğu adresteki sayfaya yazılır. "Bu sayfadaki girişi
+"Doldur" dediğinizde parola yalnız kayıtlı olduğu adresteki sayfaya yazılır. Ödeme kartı yalnız siz
+istediğinizde ve yalnız güvenli sayfalara doldurulur. "Bu sayfadaki girişi
 kaydet" dediğinizde sayfadaki giriş formu bir kez okunur; siz onaylamadan kaydedilmez. KUZGUN
 formları arka planda okumaz. Kopyaladığınız kullanıcı adı, parola ve kodlar Windows pano geçmişine
 ve bulut panosuna alınmaz ve 30 saniye sonra silinir; bu süre içinde bilgisayarınızdaki başka

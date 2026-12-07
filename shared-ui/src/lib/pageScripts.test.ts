@@ -138,9 +138,8 @@ describe('KUZGUN search', () => {
     expect(root.querySelector('input')!.value).toBe('kuzgun');
     expect(injectedCss()).toContain('#38BDF8');
 
-    root.querySelector('button')!.click();
-    expect(document.getElementById('kuzgun-search')).toBeNull();
-    expect(injectedCss()).not.toContain('--kz-accent');
+    // Turning the look off is a setting, not a button inside the page.
+    expect(root.querySelector('button')).toBeNull();
   });
 
   it("hides Google's own search box and frames only real results", () => {
@@ -155,15 +154,30 @@ describe('KUZGUN search', () => {
     expect(document.getElementById('rcnt')!.style.display).toBe('');
     // Empty wrappers between results must not turn into empty cards.
     expect(injectedCss()).toContain('#rso > div:has(a h3)');
-
-    document.getElementById('kuzgun-search')!.shadowRoot!.querySelector('button')!.click();
-    expect(box.style.display).toBe('');
   });
 
-  it('leaves image search, other paths and other sites untouched', () => {
+  it('dresses every result tab, offers the tabs itself and keeps Google’s own controls', () => {
+    for (const [path, current, field] of [
+      ['/search?q=a&udm=2', 'Görseller', 'udm=2'],
+      ['/search?q=a&tbm=nws', 'Haberler', 'tbm=nws'],
+      ['/search?q=a&udm=39', 'Shorts', 'udm=39'],
+    ] as const) {
+      window.history.replaceState({}, '', path);
+      results();
+      document.body.insertAdjacentHTML('beforeend', '<a id="own" href="/imgres?x=1&utm_source=g" data-ved="v">önizleme</a>');
+      load(searchSource)(config());
+      const root = document.getElementById('kuzgun-search')!.shadowRoot!;
+      expect(document.getElementById('tads'), path).toBeNull();
+      expect(root.querySelector('[aria-current]')!.textContent).toBe(current);
+      const kind = root.querySelector<HTMLInputElement>('input[type="hidden"]')!;
+      expect(`${kind.name}=${kind.value}`).toBe(field);
+      expect(document.getElementById('own')!.getAttribute('data-ved')).toBe('v');
+      document.getElementById('kuzgun-search')!.remove();
+    }
+  });
+
+  it('leaves other paths and other sites untouched', () => {
     for (const [path, cfg] of [
-      ['/search?q=a&udm=2', config()],
-      ['/search?q=a&tbm=isch', config()],
       ['/maps?q=a', config()],
       ['/search?q=a', { search_hosts: [] }],
     ] as const) {

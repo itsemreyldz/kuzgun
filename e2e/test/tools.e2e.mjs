@@ -65,6 +65,21 @@ describe('KUZGUN desktop — page cleaners', function () {
     await shot('20-search-fixture');
   });
 
+  it('keeps the KUZGUN look and the ad cleaning on the other result tabs', async () => {
+    const page = await open('/search?q=kuzgun&udm=2', 'kuzgun - Arama');
+    await until('cockpit header', () => paneRead(page.label, `!!document.getElementById('kuzgun-search')`));
+    const seen = await paneRead(
+      page.label,
+      `({
+        ads: !!document.getElementById('tads'),
+        current: document.getElementById('kuzgun-search').shadowRoot.querySelector('[aria-current]').textContent,
+        tabs: document.getElementById('kuzgun-search').shadowRoot.querySelectorAll('nav a').length,
+        restore: document.getElementById('kuzgun-search').shadowRoot.querySelectorAll('button').length,
+      })`,
+    );
+    assert.deepEqual(seen, { ads: false, current: 'Görseller', tabs: 6, restore: 0 });
+  });
+
   it('rejects a cookie banner without ever accepting', async () => {
     const page = await open('/cookies', 'Çerez Sayfası');
     await until('reject pressed', () => site.count('/rejected') > 0);

@@ -120,6 +120,39 @@ export async function startSite() {
            <div><a id="two" href="https://example.org/yazi?gclid=1&page=2"><h3>İkinci sonuç</h3></a><div class="VwiC3b">Açıklama metni.</div></div>
          </div></div>`,
       );
+    } else if (url.pathname === '/aldatici') {
+      send('application/octet-stream', 'MZ', { 'content-disposition': 'attachment; filename="fatura.pdf.exe"' });
+    } else if (url.pathname === '/ses') {
+      // A looping 440 Hz tone, quiet enough not to bother anyone running the tests.
+      send(
+        'text/html; charset=utf-8',
+        `<!doctype html><meta charset="utf-8"><title>Ses Sayfası</title><audio id="tone" src="/ton.wav" loop></audio>
+         <script>addEventListener('keydown', () => tone.play())</script>`,
+      );
+    } else if (url.pathname === '/ton.wav') {
+      const rate = 8000;
+      const wav = Buffer.alloc(44 + rate * 2);
+      wav.write('RIFF', 0);
+      wav.writeUInt32LE(36 + rate * 2, 4);
+      wav.write('WAVEfmt ', 8);
+      wav.writeUInt32LE(16, 16);
+      wav.writeUInt16LE(1, 20);
+      wav.writeUInt16LE(1, 22);
+      wav.writeUInt32LE(rate, 24);
+      wav.writeUInt32LE(rate * 2, 28);
+      wav.writeUInt16LE(2, 32);
+      wav.writeUInt16LE(16, 34);
+      wav.write('data', 36);
+      wav.writeUInt32LE(rate * 2, 40);
+      for (let i = 0; i < rate; i++) wav.writeInt16LE(Math.round(Math.sin((2 * Math.PI * 440 * i) / rate) * 600), 44 + i * 2);
+      send('audio/wav', wav, { 'content-length': wav.length });
+    } else if (url.pathname === '/odeme') {
+      send(
+        'text/html; charset=utf-8',
+        `<!doctype html><meta charset="utf-8"><title>Ödeme Sayfası</title>
+         <form><input id="holder" autocomplete="cc-name"><input id="number" autocomplete="cc-number">
+         <input id="exp" autocomplete="cc-exp"><input id="cvv" autocomplete="cc-csc"></form>`,
+      );
     } else if (url.pathname === '/big') {
       // 24 MB sent at about 8 MB/s: a few seconds at full speed, about twelve when throttled.
       const chunk = Buffer.alloc(64 * 1024, 0x6b);

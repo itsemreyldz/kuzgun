@@ -114,6 +114,22 @@ indirmeler kısılır ve **GAMER PULSE AKTİF** rozeti görünür. Algılama ola
 * Bölünmüş görünüm, X-Ray engelleme izleyicisi, yerel sayfa özeti, komut paleti, sağ tuşu basılı
   tutunca açılan komut halkası ve **panik ekranı**
 
+### Sıradaki sürümde (henüz yayımlanmadı)
+
+Aşağıdakiler geliştirme dalındadır; yukarıdaki indirme bağlantılarındaki v0.2.0'da **yoktur**.
+
+* **Görünüm:** dört tema, cam yüzeyler, sayfayı daraltan yan paneller, durum çubuğunu gizleme
+* **Sekmeler:** dikey sekmeler ve site grupları, sürükleyerek yan yana açma, sekmeyi erteleme ve geri
+  sayım
+* **Ses:** sekme başına susturma ve ses düzeyi; yeni bir sekme ses verince eskileri kısılır
+* **Adres çubuğu:** hesap, birim, renk ve döviz (Merkez Bankası kuru) cevabı
+* **Koruma:** takip eklerini silme, taklit adres uyarısı, çift uzantılı dosyaları engelleme, parola
+  ekranlarını ekran görüntüsünden gizleme
+* **Kasa:** şifreli notlar, ödeme kartı doldurma (güvenlik kodu saklanmaz), zayıf ve tekrarlanan
+  parola denetimi, ikinci parolayla açılan yanıltma kasası
+* **Araçlar:** hassas bilgileri gizleme, "Siteyi onar", KUZGUN Arama'nın tüm Google sonuç
+  sekmelerinde çalışması
+
 ### Mimari
 
 | Katman | Teknoloji |
@@ -294,6 +310,20 @@ event-based.
   traffic only, and is not a VPN
 * Split view, X-Ray blocking monitor, on-device page summary, command palette, a command ring on
   holding the right mouse button, and a **panic screen**
+
+### In the next version (not released yet)
+
+The following is on the development branch; it is **not** in the v0.2.0 downloads linked above.
+
+* **Look:** four themes, glass surfaces, side panels that narrow the page, a status bar you can hide
+* **Tabs:** vertical tabs and per-site groups, drag a tab to split the view, snoozing and countdowns
+* **Sound:** mute and volume per tab; older tabs are turned down when a newer one starts playing
+* **Address bar:** sums, units, colours and currency (central bank rates) answered as you type
+* **Protection:** tracking parameters removed, imitation-address warning, double-extension downloads
+  blocked, password screens hidden from screenshots
+* **Vault:** encrypted notes, payment card filling (no security code stored), weak and reused password
+  check, a decoy vault behind a second password
+* **Tools:** sensitive-text redaction, "Repair this site", and KUZGUN Search on every Google result tab
 
 ### Architecture
 

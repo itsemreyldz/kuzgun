@@ -9,8 +9,11 @@ use crate::{CmdError, CmdResult};
 use serde::Serialize;
 use std::{sync::mpsc, time::Duration};
 use tauri::{AppHandle, Manager};
-use webview2_com::{CallDevToolsProtocolMethodCompletedHandler, Microsoft::Web::WebView2::Win32::ICoreWebView2};
-use windows_core::HSTRING;
+use webview2_com::{
+    CallDevToolsProtocolMethodCompletedHandler,
+    Microsoft::Web::WebView2::Win32::{ICoreWebView2, ICoreWebView2_8},
+};
+use windows_core::{Interface, HSTRING};
 
 // A page pane lives in its own container window inside the main window; WebView2's controller
 // bounds are relative to that container (always 0,0), so position and visibility come from the
@@ -106,6 +109,23 @@ pub fn e2e_capture_affinity(app: AppHandle) -> CmdResult<u32> {
         return Err(CmdError::internal("GetWindowDisplayAffinity failed"));
     }
     Ok(affinity)
+}
+
+/// WebView2's own mute state of one page.
+#[tauri::command]
+pub async fn e2e_pane_muted(app: AppHandle, id: String) -> CmdResult<bool> {
+    let wv = crate::panes::webview(&app, &id).ok_or_else(|| CmdError::internal(format!("no pane {id}")))?;
+    let (tx, rx) = mpsc::channel();
+    wv.with_webview(move |platform| {
+        let mut muted = windows_core::BOOL::default();
+        // SAFETY: `with_webview` runs on the thread that owns the controller.
+        let _ = unsafe {
+            platform.controller().CoreWebView2().and_then(|core| core.cast::<ICoreWebView2_8>()).and_then(|core| core.IsMuted(&mut muted))
+        };
+        let _ = tx.send(muted.as_bool());
+    })
+    .map_err(|e| CmdError::internal(e.to_string()))?;
+    rx.recv_timeout(Duration::from_secs(5)).map_err(|_| CmdError::internal("no answer"))
 }
 
 /// Every native webview (the shell UI as `main`, pages as `pane-<tab id>`), sorted by label.
