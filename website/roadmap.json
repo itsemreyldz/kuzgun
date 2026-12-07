@@ -1,0 +1,20 @@
+{
+  "updated": "2026-12-07",
+  "items": [
+    {
+      "title": "Wormhole P2P",
+      "status": "planned",
+      "summary": "İki cihaz arasında dosya ve sekme aktarımı: içerik bir sunucuya yüklenmeden, uçtan uca şifreli."
+    },
+    {
+      "title": "KUZGUN Mind — Yerel AI",
+      "status": "planned",
+      "summary": "Sayfa özeti ve soru-cevap için cihazda çalışan bir model. Metin buluta gönderilmez."
+    },
+    {
+      "title": "Gömülü Tor",
+      "status": "planned",
+      "summary": "Gizli sekmeleri isteğe bağlı olarak Tor ağı üzerinden açma."
+    }
+  ]
+}
