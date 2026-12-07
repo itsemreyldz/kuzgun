@@ -1,45 +1,214 @@
-//! Release helper for the serverless update channel (run on the maintainer's
-//! machine, never shipped to users).
+//! Release helper for the serverless update channel. It runs on the release
+//! machine (see `.github/workflows/release.yml`) and is never shipped to users.
 //!
 //! ```text
 //! cargo run -p core-vault --example release_tool -- keygen
-//! cargo run -p core-vault --example release_tool -- hash  <file>
-//! cargo run -p core-vault --example release_tool -- sign  <latest.json> <secret_b64>
+//! cargo run -p core-vault --example release_tool -- hash <file>
+//! cargo run -p core-vault --example release_tool -- publish \
+//!     --tag v0.1.0 --repo owner/name --date 2026-01-31T12:00:00Z --notes-file notes.md \
+//!     --nsis <setup.exe> --msi <package.msi> \
+//!     --filters core-vault/src/default_filters.txt --filter-serial <n> --out <dir>
 //! ```
 //!
 //! `keygen` prints a base64 secret seed (keep it private, e.g. as a GitHub
 //! Actions secret) and the base64 public key to embed in the client.
-//! `sign` prints the base64 detached signature to publish as `latest.json.sig`.
+//!
+//! `publish` writes `latest.json`, `latest.json.sig` and `filters.txt` into
+//! `--out`. The signing seed comes from `KUZGUN_MANIFEST_KEY`, and the result is
+//! checked against the public key built into the client before anything is kept.
+//! Each package needs the `<package>.sig` file that `tauri build` writes.
 
 use base64::Engine;
+use core_vault::crypto::blake3_hex;
+use core_vault::updater::{
+    pubkey_from_b64, verify_manifest, FilterRef, Manifest, PlatformAsset, CORE_UPDATE_PUBKEY_B64,
+};
 use ed25519_dalek::{Signer, SigningKey};
+use std::collections::BTreeMap;
+use std::path::Path;
+
+const B64: base64::engine::GeneralPurpose = base64::engine::general_purpose::STANDARD;
+
+/// One installer as it is uploaded to the release.
+struct Package {
+    name: String,
+    bytes: Vec<u8>,
+    /// Contents of the Tauri `.sig` file.
+    signature: String,
+}
+
+struct Release {
+    tag: String,
+    repo: String,
+    date: String,
+    notes: String,
+    nsis: Package,
+    msi: Package,
+    filters: Vec<u8>,
+    filter_serial: u64,
+}
+
+impl Release {
+    fn asset_url(&self, name: &str) -> String {
+        format!("https://github.com/{}/releases/download/{}/{name}", self.repo, self.tag)
+    }
+
+    fn asset(&self, p: &Package) -> PlatformAsset {
+        PlatformAsset {
+            url: self.asset_url(&p.name),
+            signature: Some(p.signature.trim().to_string()),
+            blake3: blake3_hex(&p.bytes),
+            size: p.bytes.len() as u64,
+        }
+    }
+
+    /// One manifest for both updaters. The Tauri updater tries
+    /// `windows-x86_64-<bundle>` first, so an MSI install stays an MSI install.
+    fn manifest(&self) -> Manifest {
+        let version = self.tag.trim_start_matches('v').to_string();
+        let platforms = BTreeMap::from([
+            ("windows-x86_64".to_string(), self.asset(&self.nsis)),
+            ("windows-x86_64-nsis".to_string(), self.asset(&self.nsis)),
+            ("windows-x86_64-msi".to_string(), self.asset(&self.msi)),
+        ]);
+        Manifest {
+            notes: self.notes.trim().to_string(),
+            pub_date: self.date.clone(),
+            platforms,
+            filters: Some(FilterRef {
+                serial: self.filter_serial,
+                url: self.asset_url("filters.txt"),
+                blake3: blake3_hex(&self.filters),
+                version: Some(version.clone()),
+            }),
+            version,
+        }
+    }
+}
+
+/// Serialise and sign `manifest`, then verify it the way a client will.
+fn sign_manifest(manifest: &Manifest, seed_b64: &str, public: &[u8; 32]) -> Result<(Vec<u8>, String), String> {
+    let raw = serde_json::to_vec_pretty(manifest).map_err(|e| e.to_string())?;
+    let signature = sign(&raw, seed_b64)?;
+    verify_manifest(&raw, &signature, public)
+        .map_err(|e| format!("the client would reject this manifest ({e}); is KUZGUN_MANIFEST_KEY the right key?"))?;
+    Ok((raw, signature))
+}
+
+fn sign(bytes: &[u8], seed_b64: &str) -> Result<String, String> {
+    let seed: [u8; 32] = B64
+        .decode(seed_b64.trim())
+        .map_err(|_| "the signing key is not base64")?
+        .try_into()
+        .map_err(|_| "the signing key must be 32 bytes")?;
+    Ok(B64.encode(SigningKey::from_bytes(&seed).sign(bytes).to_bytes()))
+}
+
+fn package(path: &str) -> Result<Package, String> {
+    let name = Path::new(path).file_name().and_then(|n| n.to_str()).ok_or("bad package path")?.to_string();
+    let signature = std::fs::read_to_string(format!("{path}.sig"))
+        .map_err(|e| format!("{path}.sig: {e} (was TAURI_SIGNING_PRIVATE_KEY set for the build?)"))?;
+    let bytes = std::fs::read(path).map_err(|e| format!("{path}: {e}"))?;
+    Ok(Package { name, bytes, signature })
+}
+
+fn publish(args: &[String]) -> Result<(), String> {
+    let get = |flag: &str| -> Result<&str, String> {
+        let i = args.iter().position(|a| a == flag).ok_or_else(|| format!("missing {flag}"))?;
+        args.get(i + 1).map(String::as_str).ok_or_else(|| format!("{flag} needs a value"))
+    };
+    let read = |path: &str| std::fs::read(path).map_err(|e| format!("{path}: {e}"));
+    let release = Release {
+        tag: get("--tag")?.to_string(),
+        repo: get("--repo")?.to_string(),
+        date: get("--date")?.to_string(),
+        notes: String::from_utf8_lossy(&read(get("--notes-file")?)?).into_owned(),
+        nsis: package(get("--nsis")?)?,
+        msi: package(get("--msi")?)?,
+        filters: read(get("--filters")?)?,
+        filter_serial: get("--filter-serial")?.parse().map_err(|_| "--filter-serial must be a number")?,
+    };
+    let out = Path::new(get("--out")?);
+    let seed = std::env::var("KUZGUN_MANIFEST_KEY").map_err(|_| "KUZGUN_MANIFEST_KEY is not set")?;
+    let public = pubkey_from_b64(CORE_UPDATE_PUBKEY_B64).map_err(|e| e.to_string())?;
+    let (raw, signature) = sign_manifest(&release.manifest(), &seed, &public)?;
+
+    std::fs::create_dir_all(out).map_err(|e| e.to_string())?;
+    let write = |name: &str, data: &[u8]| std::fs::write(out.join(name), data).map_err(|e| format!("{name}: {e}"));
+    write("latest.json", &raw)?;
+    write("latest.json.sig", signature.as_bytes())?;
+    write("filters.txt", &release.filters)?;
+    println!("signed latest.json for {} in {}", release.tag, out.display());
+    Ok(())
+}
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let b64 = base64::engine::general_purpose::STANDARD;
-    match args.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
-        ["keygen"] => {
-            let seed = core_vault::crypto::random_bytes::<32>().expect("OS randomness");
+    let result = match args.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
+        ["keygen"] => core_vault::crypto::random_bytes::<32>().map_err(|e| e.to_string()).map(|seed| {
             let key = SigningKey::from_bytes(&seed);
-            println!("secret: {}", b64.encode(seed));
-            println!("public: {}", b64.encode(key.verifying_key().to_bytes()));
+            println!("secret: {}", B64.encode(seed));
+            println!("public: {}", B64.encode(key.verifying_key().to_bytes()));
+        }),
+        ["hash", path] => std::fs::read(path)
+            .map_err(|e| format!("{path}: {e}"))
+            .map(|bytes| println!("{}  {}", blake3_hex(&bytes), bytes.len())),
+        ["publish", ..] => publish(&args[1..]),
+        _ => Err("usage: release_tool keygen | hash <file> | publish --tag … (see the file header)".into()),
+    };
+    if let Err(message) = result {
+        eprintln!("release_tool: {message}");
+        std::process::exit(1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use core_vault::updater::{check_update, pending_filter_update, verify_filter_list};
+
+    fn release() -> Release {
+        let package = |name: &str, body: &[u8]| Package {
+            name: name.into(),
+            bytes: body.to_vec(),
+            signature: format!("sig-of-{name}\n"),
+        };
+        Release {
+            tag: "v0.2.0".into(),
+            repo: "owner/name".into(),
+            date: "2026-01-31T12:00:00Z".into(),
+            notes: "Yenilikler\n".into(),
+            nsis: package("KUZGUN_0.2.0_x64-setup.exe", b"nsis"),
+            msi: package("KUZGUN_0.2.0_x64_tr-TR.msi", b"msi-package"),
+            filters: b"||tracker.example^\n".to_vec(),
+            filter_serial: 7,
         }
-        ["hash", path] => {
-            let bytes = std::fs::read(path).expect("cannot read file");
-            println!("{}  {}", core_vault::crypto::blake3_hex(&bytes), bytes.len());
-        }
-        ["sign", path, secret] => {
-            let bytes = std::fs::read(path).expect("cannot read file");
-            let seed: [u8; 32] = b64
-                .decode(secret.trim())
-                .expect("secret is not base64")
-                .try_into()
-                .expect("secret must be 32 bytes");
-            println!("{}", b64.encode(SigningKey::from_bytes(&seed).sign(&bytes).to_bytes()));
-        }
-        _ => {
-            eprintln!("usage: release_tool keygen | hash <file> | sign <file> <secret_b64>");
-            std::process::exit(2);
-        }
+    }
+
+    #[test]
+    fn a_client_accepts_the_signed_manifest() {
+        let seed = [9u8; 32];
+        let public = SigningKey::from_bytes(&seed).verifying_key().to_bytes();
+        let (raw, signature) = sign_manifest(&release().manifest(), &B64.encode(seed), &public).unwrap();
+        let manifest = verify_manifest(&raw, &signature, &public).unwrap();
+
+        let offer = check_update(&manifest, "0.1.0", "windows-x86_64", false).unwrap().unwrap();
+        assert_eq!(offer.url, "https://github.com/owner/name/releases/download/v0.2.0/KUZGUN_0.2.0_x64-setup.exe");
+        assert_eq!((offer.size, offer.blake3), (4, blake3_hex(b"nsis")));
+
+        let msi = &manifest.platforms["windows-x86_64-msi"];
+        assert!(msi.url.ends_with(".msi"));
+        assert_eq!(msi.signature.as_deref(), Some("sig-of-KUZGUN_0.2.0_x64_tr-TR.msi"));
+
+        let filters = pending_filter_update(&manifest, 6).unwrap();
+        verify_filter_list(b"||tracker.example^\n", filters).unwrap();
+        assert!(pending_filter_update(&manifest, 7).is_none());
+    }
+
+    #[test]
+    fn the_wrong_key_stops_the_release() {
+        let client = SigningKey::from_bytes(&[1u8; 32]).verifying_key().to_bytes();
+        let error = sign_manifest(&release().manifest(), &B64.encode([2u8; 32]), &client).unwrap_err();
+        assert!(error.contains("right key"), "{error}");
     }
 }

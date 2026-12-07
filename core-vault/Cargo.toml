@@ -45,6 +45,11 @@ libc = "0.2.191"
 [target."cfg(windows)".dependencies]
 windows-sys = { version = "0.101.0", features = ["Win32_System_Memory", "Win32_Foundation"] }
 
+# The release helper builds the update manifest, so its tests run with the workspace.
+[[example]]
+name = "release_tool"
+test = true
+
 [[bin]]
 name = "uniffi-bindgen"
 path = "src/bin/uniffi-bindgen.rs"

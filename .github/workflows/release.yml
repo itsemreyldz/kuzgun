@@ -1,0 +1,143 @@
+# Builds, signs and publishes the Windows release when a `v*` tag on main is pushed.
+#
+# Repository secrets (Settings → Secrets and variables → Actions):
+#   TAURI_SIGNING_PRIVATE_KEY           contents of the Tauri updater key      (required)
+#   TAURI_SIGNING_PRIVATE_KEY_PASSWORD  its password; leave unset if it has none
+#   KUZGUN_MANIFEST_KEY                 base64 seed that signs latest.json     (required)
+#   WINDOWS_CERTIFICATE                 base64 .pfx for Authenticode           (optional)
+#   WINDOWS_CERTIFICATE_PASSWORD        its password                           (optional)
+#
+# Without a certificate the installers still carry the updater signatures, but
+# Windows SmartScreen shows an "unknown publisher" warning.
+#
+# The end-to-end suite drives a real window and parts of it need the public
+# internet, so run `cd e2e && npm run all` before tagging.
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: The tag must be on main and match the app version
+        run: |
+          set -euo pipefail
+          git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main ||
+            { echo "::error::$GITHUB_REF_NAME is not on main"; exit 1; }
+          app=$(node -p "require('./desktop-client/src-tauri/tauri.conf.json').version")
+          core=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
+          if [ "v$app" != "$GITHUB_REF_NAME" ] || [ "$core" != "$app" ]; then
+            echo "::error::tag $GITHUB_REF_NAME, tauri.conf.json $app and Cargo.toml $core must agree"
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            shared-ui/package-lock.json
+            desktop-client/package-lock.json
+
+      - name: Rust toolchain
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+
+      - name: Install dependencies
+        run: |
+          npm --prefix shared-ui ci
+          npm --prefix desktop-client ci
+
+      - name: Test
+        run: |
+          npm --prefix shared-ui run typecheck
+          npm --prefix shared-ui test
+          node --test "website/test/*.test.mjs"
+          cargo test --workspace --locked
+
+      - name: Authenticode certificate
+        env:
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        shell: pwsh
+        run: |
+          $config = '{}'
+          if ($env:WINDOWS_CERTIFICATE) {
+            $pfx = Join-Path $env:RUNNER_TEMP 'signing.pfx'
+            [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE))
+            $options = @{ FilePath = $pfx; CertStoreLocation = 'Cert:\CurrentUser\My' }
+            if ($env:WINDOWS_CERTIFICATE_PASSWORD) {
+              $options.Password = ConvertTo-SecureString $env:WINDOWS_CERTIFICATE_PASSWORD -AsPlainText -Force
+            }
+            $cert = Import-PfxCertificate @options
+            Remove-Item $pfx
+            $config = @{ bundle = @{ windows = @{
+              certificateThumbprint = $cert.Thumbprint
+              digestAlgorithm = 'sha256'
+              timestampUrl = 'http://timestamp.digicert.com'
+            } } } | ConvertTo-Json -Depth 5
+          }
+          Set-Content -Path (Join-Path $env:RUNNER_TEMP 'signing.conf.json') -Value $config -Encoding ascii
+
+      - name: Build and sign the installers
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        working-directory: desktop-client
+        run: |
+          npm run build -- --bundles nsis,msi --config "$(cygpath -m "$RUNNER_TEMP")/signing.conf.json"
+          npm run portable
+
+      - name: Sign the update manifest
+        env:
+          KUZGUN_MANIFEST_KEY: ${{ secrets.KUZGUN_MANIFEST_KEY }}
+        run: |
+          set -euo pipefail
+          version=${GITHUB_REF_NAME#v}
+          git tag -l --format='%(contents)' "$GITHUB_REF_NAME" > notes.md
+          [ -s notes.md ] || echo "KUZGUN $GITHUB_REF_NAME" > notes.md
+          nsis=$(ls target/release/bundle/nsis/KUZGUN_"$version"_*-setup.exe)
+          msi=$(ls target/release/bundle/msi/KUZGUN_"$version"_*.msi)
+          cargo run --locked -p core-vault --example release_tool -- publish \
+            --tag "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --notes-file notes.md \
+            --nsis "$nsis" --msi "$msi" \
+            --filters core-vault/src/default_filters.txt \
+            --filter-serial "$(git log -1 --format=%ct -- core-vault/src/default_filters.txt)" \
+            --out release
+          cp "$nsis" "$nsis.sig" "$msi" "$msi.sig" release/
+          cp desktop-client/dist/KUZGUN-portable-"$version".zip release/
+
+      - name: Checksums and release notes
+        run: |
+          set -euo pipefail
+          (cd release && sha256sum -- *.exe *.msi *.zip latest.json filters.txt > SHA256SUMS.txt)
+          {
+            cat notes.md
+            printf '\n## SHA-256\n\n```\n'
+            cat release/SHA256SUMS.txt
+            printf '```\n\nİndirdiğiniz dosyayı PowerShell ile doğrulayın: `Get-FileHash .\\dosya -Algorithm SHA256`\n'
+          } > body.md
+
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" release/* --verify-tag --title "KUZGUN $GITHUB_REF_NAME" --notes-file body.md
