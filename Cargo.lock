@@ -2371,6 +2371,8 @@ dependencies = [
  "tauri-plugin-single-instance",
  "tauri-plugin-updater",
  "webview2-com",
+ "windows",
+ "windows-core",
 ]
 
 [[package]]

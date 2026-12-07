@@ -9,7 +9,8 @@ use crate::{CmdError, CmdResult};
 use serde::Serialize;
 use std::{sync::mpsc, time::Duration};
 use tauri::{AppHandle, Manager};
-use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2;
+use webview2_com::{CallDevToolsProtocolMethodCompletedHandler, Microsoft::Web::WebView2::Win32::ICoreWebView2};
+use windows_core::HSTRING;
 
 // A page pane lives in its own container window inside the main window; WebView2's controller
 // bounds are relative to that container (always 0,0), so position and visibility come from the
@@ -111,4 +112,34 @@ pub async fn e2e_pane_eval(app: AppHandle, id: String, script: String) -> CmdRes
         .get_webview(&format!("pane-{id}"))
         .ok_or_else(|| CmdError::internal(format!("no pane {id}")))?;
     wv.eval(script).map_err(|e| CmdError::internal(e.to_string()))
+}
+
+/// Deliver a trusted key press to one page pane through the engine's own input
+/// pipeline (never through the operating system, so no other window can receive it).
+#[tauri::command]
+pub async fn e2e_pane_key(app: AppHandle, id: String, key: String, vk: u32, ctrl: bool, shift: bool) -> CmdResult<()> {
+    let wv = app
+        .get_webview(&format!("pane-{id}"))
+        .ok_or_else(|| CmdError::internal(format!("no pane {id}")))?;
+    let modifiers = if ctrl { 2 } else { 0 } | if shift { 8 } else { 0 };
+    let events: Vec<String> = ["rawKeyDown", "keyUp"]
+        .iter()
+        .map(|kind| {
+            serde_json::json!({ "type": kind, "modifiers": modifiers, "key": key, "windowsVirtualKeyCode": vk })
+                .to_string()
+        })
+        .collect();
+    wv.set_focus().map_err(|e| CmdError::internal(e.to_string()))?;
+    wv.with_webview(move |platform| {
+        // SAFETY: `with_webview` runs on the thread that owns the controller.
+        if let Ok(core) = unsafe { platform.controller().CoreWebView2() } {
+            for params in events {
+                let done = CallDevToolsProtocolMethodCompletedHandler::create(Box::new(|_, _| Ok(())));
+                let _ = unsafe {
+                    core.CallDevToolsProtocolMethod(&HSTRING::from("Input.dispatchKeyEvent"), &HSTRING::from(params), &done)
+                };
+            }
+        }
+    })
+    .map_err(|e| CmdError::internal(e.to_string()))
 }

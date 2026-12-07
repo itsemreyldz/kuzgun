@@ -31,7 +31,10 @@ tauri-build = { version = "2", features = [] }
 # Embed the built UI (what `tauri build` enables) so a plain `cargo build` binary does not need the dev server.
 custom-protocol = ["tauri/custom-protocol"]
 # Test-only introspection commands for the end-to-end suite (e2e/). Never enabled in releases.
-e2e = ["dep:webview2-com"]
+e2e = []
 
+# Request blocking, shortcuts, popups and downloads inside page panes (src/webview2.rs).
 [target.'cfg(windows)'.dependencies]
-webview2-com = { version = "0.39.1", optional = true }
+webview2-com = "0.39.1"
+windows = { version = "0.62", features = ["Win32_System_Com"] }
+windows-core = "0.62"

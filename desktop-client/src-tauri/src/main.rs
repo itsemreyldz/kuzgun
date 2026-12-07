@@ -7,8 +7,9 @@
 
 use core_vault::{
     filter_cache::{load_persisted_filters, persist_filters},
+    library,
     memory::SecureBytes,
-    migrator::{Bookmark, DecoyKind, Settings, Theme, VaultData},
+    migrator::{DecoyKind, HistoryEntry, SessionTab, Settings, Theme, VaultData},
     shield::{ReloadReport, Request, ResourceType, ShieldEvent, Stats, Verdict},
     summarize::{fetch_summary, PageSummary},
     updater::{pubkey_from_b64, HttpFetcher, Updater, UpdaterConfig, CORE_UPDATE_PUBKEY_B64},
@@ -17,9 +18,10 @@ use core_vault::{
 use parking_lot::Mutex;
 use serde::Serialize;
 use std::{
+    net::ToSocketAddrs,
     path::{Path, PathBuf},
     sync::{
-        atomic::{AtomicU64, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
         Arc,
     },
     time::{Duration, SystemTime, UNIX_EPOCH},
@@ -27,16 +29,30 @@ use std::{
 use tauri::{AppHandle, Emitter, Manager, State, Url, WebviewWindowBuilder};
 use tauri_plugin_updater::UpdaterExt;
 
+mod downloads;
 mod panes;
+mod shortcuts;
+#[cfg(windows)]
+mod webview2;
 
 #[cfg(feature = "e2e")]
 mod e2e;
+
+use downloads::{DownloadItem, DownloadState, Downloads};
 
 const FIRST_CHECK_DELAY: Duration = Duration::from_secs(20);
 const CHECK_INTERVAL: Duration = Duration::from_secs(6 * 60 * 60);
 const EVT_UPDATE_READY: &str = "kuzgun://update-ready";
 const EVT_UPDATE_PROGRESS: &str = "kuzgun://update-progress";
 const EVT_FILTERS_UPDATED: &str = "kuzgun://filters-updated";
+const EVT_SHIELD: &str = "kuzgun://shield";
+const EVT_DOWNLOADS: &str = "kuzgun://downloads";
+/// Bursts of changes within this window reach the UI as one event.
+const COALESCE: Duration = Duration::from_millis(200);
+
+/// Wry's default browser switches (which setting any switch replaces).
+const BASE_BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection";
+const BLOCK_3P_COOKIES_ARG: &str = "--test-third-party-cookie-phaseout";
 
 // ───────────────────────────── errors ─────────────────────────────
 
@@ -78,6 +94,10 @@ struct AppState {
     pending_update: Mutex<Option<(tauri_plugin_updater::Update, Vec<u8>)>>,
     /// Native child webviews that host the websites (see `panes.rs`).
     panes: panes::Panes,
+    downloads: Arc<Downloads>,
+    /// One set of switches for every webview: WebView2 refuses a second
+    /// environment with different options on the same profile.
+    browser_args: String,
 }
 
 impl AppState {
@@ -98,13 +118,66 @@ impl AppState {
 
     fn mirror_settings(&self, s: &Settings) {
         self.shield.set_enabled(s.shield_enabled);
-        let marker = self.data_dir.join("auto_update.off");
-        if s.auto_update {
-            let _ = std::fs::remove_file(marker);
-        } else {
-            let _ = std::fs::write(marker, b"1");
-        }
+        set_marker(&self.data_dir.join("auto_update.off"), !s.auto_update);
+        // Read when the browser engine starts, before the vault is unlocked.
+        set_marker(&self.data_dir.join("cookies.allow"), !s.block_third_party_cookies);
     }
+
+    /// Change the vault and persist it; returns what the change produced.
+    fn edit<T>(&self, f: impl FnOnce(&mut VaultData) -> Result<T, CoreError>) -> CmdResult<(T, VaultView)> {
+        self.with_vault(|v| {
+            let out = f(v.data_mut())?;
+            v.save()?;
+            Ok((out, view(v)))
+        })
+    }
+}
+
+fn set_marker(path: &Path, present: bool) {
+    if present {
+        let _ = std::fs::write(path, b"1");
+    } else {
+        let _ = std::fs::remove_file(path);
+    }
+}
+
+fn browser_args(data_dir: &Path) -> String {
+    let mut args = String::from(BASE_BROWSER_ARGS);
+    if !data_dir.join("cookies.allow").exists() {
+        args.push(' ');
+        args.push_str(BLOCK_3P_COOKIES_ARG);
+    }
+    // WebView2 ignores WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS once the app sets its own switches,
+    // so test builds hand msedgedriver's `--remote-debugging-port` over explicitly.
+    #[cfg(feature = "e2e")]
+    if let Ok(extra) = std::env::var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS") {
+        args.push(' ');
+        args.push_str(&extra);
+    }
+    args
+}
+
+fn emit_coalesced(app: &AppHandle, pending: &'static AtomicBool, event: &'static str) {
+    if pending.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(COALESCE);
+        pending.store(false, Ordering::SeqCst);
+        let _ = app.emit(event, ());
+    });
+}
+
+/// Tell the UI the X-Ray log grew (nothing polls while the browser is idle).
+fn shield_changed(app: &AppHandle) {
+    static PENDING: AtomicBool = AtomicBool::new(false);
+    emit_coalesced(app, &PENDING, EVT_SHIELD);
+}
+
+fn downloads_changed(app: &AppHandle) {
+    static PENDING: AtomicBool = AtomicBool::new(false);
+    emit_coalesced(app, &PENDING, EVT_DOWNLOADS);
 }
 
 #[derive(Serialize)]
@@ -220,6 +293,7 @@ where
         .map_err(CmdError::internal)??;
     state.filter_serial.fetch_max(vault.data().filter_serial, Ordering::SeqCst);
     state.mirror_settings(&vault.data().settings);
+    state.shield.set_exceptions(vault.data().shield_exceptions.iter().cloned());
     let out = view(&vault);
     *state.vault.lock() = Some(vault);
     Ok(out)
@@ -241,6 +315,8 @@ async fn vault_unlock(state: State<'_, AppState>, password: String) -> CmdResult
 fn vault_lock(state: State<'_, AppState>) {
     // Dropping the Vault zeroizes and unlocks its key.
     *state.vault.lock() = None;
+    // The site list is vault data too.
+    state.shield.set_exceptions(Vec::new());
 }
 
 #[tauri::command]
@@ -295,23 +371,199 @@ fn vault_set_ghost_decoy(state: State<'_, AppState>, decoy: DecoyKind) -> CmdRes
     })
 }
 
+// ───────────────────────────── library: bookmarks, history, session ─────────────────────────────
+// `async` keeps the fsync of a vault write off the UI thread.
+
 #[tauri::command]
-fn vault_add_bookmark(state: State<'_, AppState>, title: String, url: String) -> CmdResult<VaultView> {
-    let bookmark = Bookmark::checked(&title, &url, now_ms())?;
+async fn vault_add_bookmark(
+    state: State<'_, AppState>,
+    title: String,
+    url: String,
+    folder: Option<String>,
+) -> CmdResult<VaultView> {
+    let folder = folder.unwrap_or_default();
+    Ok(state.edit(|d| library::add_bookmark(d, &title, &url, &folder, now_ms()))?.1)
+}
+
+#[tauri::command]
+async fn vault_update_bookmark(
+    state: State<'_, AppState>,
+    id: String,
+    title: String,
+    url: String,
+    folder: String,
+) -> CmdResult<VaultView> {
+    Ok(state.edit(|d| library::update_bookmark(d, &id, &title, &url, &folder))?.1)
+}
+
+#[tauri::command]
+async fn vault_remove_bookmark(state: State<'_, AppState>, id: String) -> CmdResult<VaultView> {
+    Ok(state
+        .edit(|d| {
+            library::remove_bookmark(d, &id);
+            Ok(())
+        })?
+        .1)
+}
+
+#[tauri::command]
+async fn vault_create_folder(state: State<'_, AppState>, name: String) -> CmdResult<VaultView> {
+    Ok(state.edit(|d| library::create_folder(d, &name))?.1)
+}
+
+#[tauri::command]
+async fn vault_rename_folder(state: State<'_, AppState>, from: String, to: String) -> CmdResult<VaultView> {
+    Ok(state.edit(|d| library::rename_folder(d, &from, &to))?.1)
+}
+
+#[tauri::command]
+async fn vault_remove_folder(state: State<'_, AppState>, name: String) -> CmdResult<VaultView> {
+    Ok(state
+        .edit(|d| {
+            library::remove_folder(d, &name);
+            Ok(())
+        })?
+        .1)
+}
+
+/// Returns only the touched entry: this runs on every page load.
+#[tauri::command]
+async fn history_record(state: State<'_, AppState>, url: String, title: String) -> CmdResult<Option<HistoryEntry>> {
     state.with_vault(|v| {
-        v.data_mut().bookmarks.push(bookmark);
-        v.save()?;
-        Ok(view(v))
+        let entry = library::record_visit(v.data_mut(), &url, &title, now_ms());
+        if entry.is_some() {
+            v.save()?;
+        }
+        Ok(entry)
     })
 }
 
 #[tauri::command]
-fn vault_remove_bookmark(state: State<'_, AppState>, id: String) -> CmdResult<VaultView> {
-    state.with_vault(|v| {
-        v.data_mut().bookmarks.retain(|b| b.id != id);
-        v.save()?;
-        Ok(view(v))
-    })
+async fn history_remove(state: State<'_, AppState>, url: String) -> CmdResult<VaultView> {
+    Ok(state
+        .edit(|d| {
+            library::remove_history(d, &url);
+            Ok(())
+        })?
+        .1)
+}
+
+#[tauri::command]
+async fn history_clear(state: State<'_, AppState>) -> CmdResult<VaultView> {
+    Ok(state
+        .edit(|d| {
+            d.history.clear();
+            Ok(())
+        })?
+        .1)
+}
+
+#[tauri::command]
+async fn session_save(state: State<'_, AppState>, tabs: Vec<SessionTab>) -> CmdResult<()> {
+    state.edit(|d| {
+        library::set_session(d, tabs);
+        Ok(())
+    })?;
+    Ok(())
+}
+
+/// Switch the shield off (or on again) for the site of `url`.
+#[tauri::command]
+async fn shield_set_site(state: State<'_, AppState>, url: String, enabled: bool) -> CmdResult<VaultView> {
+    let (_, out) = state.edit(|d| library::set_site_shield(d, &url, enabled))?;
+    state.shield.set_exceptions(out.data.shield_exceptions.iter().cloned());
+    Ok(out)
+}
+
+// ───────────────────────────── downloads ─────────────────────────────
+
+#[tauri::command]
+fn downloads_list(state: State<'_, AppState>) -> Vec<DownloadItem> {
+    state.downloads.list()
+}
+
+fn stop_download(app: &AppHandle, state: &AppState, id: u64) {
+    if state.downloads.finish(id, DownloadState::Cancelled) {
+        #[cfg(windows)]
+        let _ = app.run_on_main_thread(move || webview2::cancel_download(id));
+        downloads_changed(app);
+    }
+}
+
+#[tauri::command]
+fn download_cancel(app: AppHandle, state: State<'_, AppState>, id: u64) {
+    stop_download(&app, &state, id);
+}
+
+#[tauri::command]
+fn download_remove(app: AppHandle, state: State<'_, AppState>, id: u64) {
+    stop_download(&app, &state, id);
+    state.downloads.remove(id);
+    downloads_changed(&app);
+}
+
+/// Keep a finished download: move it out of the session cache.
+#[tauri::command]
+async fn download_save(app: AppHandle, state: State<'_, AppState>, id: u64) -> CmdResult<String> {
+    // Portable mode leaves nothing on the host machine.
+    let folder = if state.portable {
+        state.data_dir.join("Downloads")
+    } else {
+        app.path().download_dir().map_err(CmdError::internal)?
+    };
+    let path = state.downloads.save(id, &folder).map_err(|e| CmdError::new("io", e.to_string()))?;
+    downloads_changed(&app);
+    Ok(path.display().to_string())
+}
+
+/// Show a saved download in the system file manager.
+#[tauri::command]
+fn download_reveal(state: State<'_, AppState>, id: u64) -> CmdResult<()> {
+    let item = state
+        .downloads
+        .get(id)
+        .filter(|i| i.state == DownloadState::Saved)
+        .ok_or_else(|| CmdError::new("not_found", "download has not been saved"))?;
+    reveal_in_file_manager(&item.path).map_err(|e| CmdError::new("io", e.to_string()))
+}
+
+fn reveal_in_file_manager(path: &Path) -> std::io::Result<()> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        // Windows file names cannot contain quotes, so this cannot be escaped from.
+        std::process::Command::new("explorer.exe").raw_arg(format!("/select,\"{}\"", path.display())).spawn()?;
+    }
+    #[cfg(target_os = "macos")]
+    std::process::Command::new("open").arg("-R").arg(path).spawn()?;
+    #[cfg(all(unix, not(target_os = "macos")))]
+    std::process::Command::new("xdg-open").arg(path.parent().unwrap_or(path)).spawn()?;
+    Ok(())
+}
+
+// ───────────────────────────── network warm-up ─────────────────────────────
+
+/// The host worth resolving ahead of time: a public domain name over http(s).
+fn prefetch_target(url: &str) -> Option<(String, u16)> {
+    let url = Url::parse(url).ok()?;
+    if !matches!(url.scheme(), "http" | "https") {
+        return None;
+    }
+    let host = url.domain()?; // `None` for IP literals
+    if !host.contains('.') || host.ends_with('.') || host.ends_with(".localhost") || host.ends_with(".local") {
+        return None;
+    }
+    Some((host.to_string(), url.port_or_known_default()?))
+}
+
+/// Resolve a host while the user is still typing, warming the system DNS cache.
+#[tauri::command]
+async fn net_prefetch(state: State<'_, AppState>, url: String) -> CmdResult<bool> {
+    let allowed = state.vault.lock().as_ref().is_some_and(|v| v.data().settings.preconnect);
+    let Some(target) = prefetch_target(&url).filter(|_| allowed) else { return Ok(false) };
+    tauri::async_runtime::spawn_blocking(move || target.to_socket_addrs().is_ok())
+        .await
+        .map_err(CmdError::internal)
 }
 
 // ───────────────────────────── shield commands ─────────────────────────────
@@ -388,15 +640,48 @@ async fn page_summary(state: State<'_, AppState>, url: String) -> CmdResult<Page
 
 // ───────────────────────────── ghost mode ─────────────────────────────
 
-/// "RAM burn": forget X-Ray telemetry and wipe the webview's cookies, caches
-/// and storage. With `lock_vault` the vault key is wiped from RAM as well.
+/// Forget everything this session produced outside the vault: X-Ray telemetry,
+/// cookies, caches, storage and downloads that were not saved.
+fn burn_traces(app: &AppHandle, state: &AppState) {
+    state.shield.burn();
+    panes::clear_all_data(app);
+    state.downloads.wipe();
+    // Stop transfers, then delete whatever they still held open.
+    #[cfg(windows)]
+    {
+        let downloads = state.downloads.clone();
+        let _ = app.run_on_main_thread(move || {
+            webview2::cancel_all_downloads();
+            downloads.wipe();
+        });
+    }
+    shield_changed(app);
+    downloads_changed(app);
+}
+
+/// "RAM burn" (panic mode). With `lock_vault` the vault key is wiped as well.
 #[tauri::command]
 fn ghost_burn(app: AppHandle, state: State<'_, AppState>, lock_vault: bool) {
-    state.shield.burn();
-    panes::clear_all_data(&app);
+    burn_traces(&app, &state);
     if lock_vault {
-        *state.vault.lock() = None;
+        vault_lock(state);
     }
+}
+
+/// "Oturumu Temizle": burn the traces and forget the saved session (and, if
+/// asked, the browsing history).
+#[tauri::command]
+async fn session_clear(app: AppHandle, state: State<'_, AppState>, clear_history: bool) -> CmdResult<VaultView> {
+    burn_traces(&app, &state);
+    Ok(state
+        .edit(|d| {
+            d.session.clear();
+            if clear_history {
+                d.history.clear();
+            }
+            Ok(())
+        })?
+        .1)
 }
 
 // ───────────────────────────── page panes ─────────────────────────────
@@ -409,10 +694,24 @@ async fn panes_sync(app: AppHandle, state: State<'_, AppState>, panes: Vec<panes
     panes::sync(&app, &state, panes)
 }
 
-/// History navigation of one page (the cockpit's back / forward / reload buttons).
+/// History navigation of one page (the back / forward / reload buttons).
 #[tauri::command]
 async fn pane_history(app: AppHandle, id: String, action: String) -> CmdResult<()> {
     panes::history(&app, &id, &action)
+}
+
+/// Tabs playing sound; the memory saver leaves them awake.
+#[tauri::command]
+async fn panes_audible(app: AppHandle, state: State<'_, AppState>) -> CmdResult<Vec<String>> {
+    Ok(panes::audible(&app, &state))
+}
+
+/// Give the keyboard back to the browser UI (after a shortcut from a page).
+#[tauri::command]
+fn shell_focus(app: AppHandle) {
+    if let Some(wv) = app.get_webview("main") {
+        let _ = wv.set_focus();
+    }
 }
 
 // ───────────────────────────── updates ─────────────────────────────
@@ -557,20 +856,10 @@ fn spawn_background_updates(app: AppHandle) {
 
 // ───────────────────────────── bootstrap ─────────────────────────────
 
-/// WebView2 ignores WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS once the app sets its own browser arguments
-/// (wry always does), so msedgedriver's `--remote-debugging-port` would never arrive. Test builds hand it
-/// over explicitly, next to wry's defaults. Every webview of one profile must use the *same* arguments
-/// (WebView2 refuses a second environment with different options), so the page panes call this too.
-#[cfg(feature = "e2e")]
-pub(crate) fn e2e_browser_args() -> Option<String> {
-    let extra = std::env::var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS").ok()?;
-    Some(format!("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection {extra}"))
-}
-
 fn build_main_window(app: &AppHandle, state: &AppState) -> tauri::Result<()> {
     let shield = state.shield.clone();
     let dev = cfg!(debug_assertions);
-    // The frameless "Liquid Obsidian HUD" cockpit: geometry, `decorations: false` and `create: false`
+    // The frameless cockpit: geometry, `decorations: false` and `create: false`
     // live in tauri.conf.json (`app.windows[0]`); the shell builds it here so the page-security
     // hooks below are attached before the webview exists.
     let cfg = app
@@ -581,24 +870,20 @@ fn build_main_window(app: &AppHandle, state: &AppState) -> tauri::Result<()> {
         .find(|w| w.label == "main")
         .ok_or(tauri::Error::WindowNotFound)?;
     let mut builder = WebviewWindowBuilder::from_config(app, cfg)?
-        .background_color(tauri::window::Color(0, 0, 0, 255))
+        .background_color(tauri::window::Color(9, 9, 11, 255))
+        .additional_browser_args(&state.browser_args)
         .initialization_script_for_all_frames(shield.fingerprint_guard_script())
         .on_navigation(move |url| navigation_allowed(url, dev, &shield));
     if state.portable {
         builder = builder.data_directory(state.data_dir.join("webview"));
-    }
-    #[cfg(feature = "e2e")]
-    if let Some(args) = e2e_browser_args() {
-        builder = builder.additional_browser_args(&args);
     }
     builder.build()?;
     Ok(())
 }
 
 /// The command list; `--features e2e` appends the test-only introspection commands.
-#[cfg(not(feature = "e2e"))]
 macro_rules! app_handlers {
-    () => {
+    ($($extra:tt)*) => {
         tauri::generate_handler![
             app_info,
             vault_exists,
@@ -611,7 +896,16 @@ macro_rules! app_handlers {
             vault_update_theme,
             vault_set_ghost_decoy,
             vault_add_bookmark,
+            vault_update_bookmark,
             vault_remove_bookmark,
+            vault_create_folder,
+            vault_rename_folder,
+            vault_remove_folder,
+            history_record,
+            history_remove,
+            history_clear,
+            session_save,
+            session_clear,
             shield_check,
             shield_check_cookie,
             shield_report_fingerprint,
@@ -619,52 +913,36 @@ macro_rules! app_handlers {
             shield_events_since,
             shield_recent_events,
             shield_set_enabled,
+            shield_set_site,
             shield_fingerprint_script,
             ghost_burn,
+            downloads_list,
+            download_cancel,
+            download_remove,
+            download_save,
+            download_reveal,
+            net_prefetch,
             panes_sync,
+            panes_audible,
             pane_history,
+            shell_focus,
             page_summary,
             updater_refresh_filters,
             app_update_check,
             app_update_install,
-]
-    };
-}
-#[cfg(feature = "e2e")]
-macro_rules! app_handlers {
-    () => {
-        tauri::generate_handler![
-            app_info,
-            vault_exists,
-            vault_create,
-            vault_unlock,
-            vault_lock,
-            vault_snapshot,
-            vault_change_password,
-            vault_update_settings,
-            vault_update_theme,
-            vault_set_ghost_decoy,
-            vault_add_bookmark,
-            vault_remove_bookmark,
-            shield_check,
-            shield_check_cookie,
-            shield_report_fingerprint,
-            shield_stats,
-            shield_events_since,
-            shield_recent_events,
-            shield_set_enabled,
-            shield_fingerprint_script,
-            ghost_burn,
-            panes_sync,
-            pane_history,
-            page_summary,
-            updater_refresh_filters,
-            app_update_check,
-            app_update_install,
-            e2e::e2e_views,
-            e2e::e2e_pane_eval,
+            $($extra)*
         ]
     };
+}
+
+#[cfg(not(feature = "e2e"))]
+fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
+    app_handlers!()
+}
+
+#[cfg(feature = "e2e")]
+fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
+    app_handlers!(e2e::e2e_views, e2e::e2e_pane_eval, e2e::e2e_pane_key,)
 }
 
 fn main() {
@@ -683,6 +961,8 @@ fn main() {
             let shield = Arc::new(Shield::with_defaults());
             let serial = load_persisted_filters(&shield, &data_dir);
             let state = AppState {
+                downloads: Arc::new(Downloads::new(data_dir.join("downloads-cache"))),
+                browser_args: browser_args(&data_dir),
                 data_dir,
                 portable,
                 vault: Mutex::new(None),
@@ -696,9 +976,17 @@ fn main() {
             spawn_background_updates(app.handle().clone());
             Ok(())
         })
-        .invoke_handler(app_handlers!())
-        .run(tauri::generate_context!())
-        .expect("KUZGUN failed to start");
+        .invoke_handler(handlers())
+        .build(tauri::generate_context!())
+        .expect("KUZGUN failed to start")
+        .run(|app, event| {
+            // Unsaved downloads do not outlive the session.
+            if let tauri::RunEvent::Exit = event {
+                if let Some(state) = app.try_state::<AppState>() {
+                    state.downloads.wipe();
+                }
+            }
+        });
 }
 
 #[cfg(test)]
@@ -754,6 +1042,27 @@ mod tests {
         assert_eq!(code(CoreError::Net("x".into())), "network");
         let json = serde_json::to_string(&CmdError::locked()).unwrap();
         assert_eq!(json, r#"{"code":"locked","message":"vault is locked"}"#);
+    }
+
+    #[test]
+    fn prefetch_only_resolves_public_domain_names() {
+        assert_eq!(prefetch_target("https://www.example.org/a?b"), Some(("www.example.org".into(), 443)));
+        assert_eq!(prefetch_target("http://example.org:8080/"), Some(("example.org".into(), 8080)));
+        for bad in ["https://localhost/", "https://127.0.0.1/", "https://[::1]/", "https://intranet/", "https://nas.local/", "file:///x", "ftp://a.com/", "nope"] {
+            assert_eq!(prefetch_target(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn third_party_cookies_are_blocked_unless_the_user_allowed_them() {
+        let dir = std::env::temp_dir().join(format!("kuzgun-args-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        set_marker(&dir.join("cookies.allow"), false);
+        assert!(browser_args(&dir).contains(BLOCK_3P_COOKIES_ARG));
+        set_marker(&dir.join("cookies.allow"), true);
+        assert!(!browser_args(&dir).contains(BLOCK_3P_COOKIES_ARG));
+        assert!(browser_args(&dir).starts_with(BASE_BROWSER_ARGS));
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

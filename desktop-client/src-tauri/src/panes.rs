@@ -19,8 +19,10 @@
 //! * Pages talk to the shell through a per-pane secret navigation to a
 //!   private scheme (`kuzgun-cmd://<token>/…`) that is intercepted and
 //!   cancelled; no IPC is exposed to them.
+//! * On Windows a pane is born empty, gets its engine hooks (request blocking,
+//!   downloads, popups — see `webview2.rs`) and only then loads its URL.
 
-use crate::{AppState, CmdError, CmdResult};
+use crate::{shortcuts::Shortcut, AppState, CmdError, CmdResult};
 use core_vault::{
     shield::{Request, ResourceType},
     Shield,
@@ -87,6 +89,16 @@ pub enum PaneEvent {
     /// Right-button hold inside a page (coordinates relative to the pane).
     Ring { id: String, x: f64, y: f64 },
     Ghost,
+    /// The page received keyboard focus.
+    Focus { id: String },
+    /// A browser shortcut pressed while the page had the keyboard.
+    Shortcut { id: String, action: Shortcut },
+    /// A user-initiated popup / `target=_blank` link.
+    OpenTab { id: String, url: String },
+    /// The document finished loading.
+    Loaded { id: String },
+    /// A network-level failure (`dns`, `connect`, `timeout`, `offline`, `certificate`, `engine`).
+    LoadError { id: String, url: String, code: String },
 }
 
 // ───────────────────────────── validation ─────────────────────────────
@@ -140,7 +152,7 @@ pub fn validate(specs: Vec<PaneSpec>, dev: bool) -> Result<Vec<PaneSpec>, String
 #[derive(Debug, Clone, PartialEq)]
 pub enum PaneCommand {
     Ring { x: f64, y: f64 },
-    Ghost,
+    Key(Shortcut),
     /// `(api, page url)` pairs reported by the fingerprint guard.
     Fingerprint(Vec<(String, String)>),
 }
@@ -168,7 +180,7 @@ fn parse_command(url: &Url, token: &str) -> Option<PaneCommand> {
             let c = |k: &str| q.get(k).and_then(|v| v.parse::<f64>().ok()).filter(|v| v.is_finite() && v.abs() < 100_000.0);
             Some(PaneCommand::Ring { x: c("x")?, y: c("y")? })
         }
-        "/ghost" => Some(PaneCommand::Ghost),
+        "/key" => q.get("k").and_then(|k| Shortcut::parse(k)).map(PaneCommand::Key),
         "/fp" => {
             let d = q.get("d")?;
             if d.len() > MAX_FP_QUERY {
@@ -207,6 +219,37 @@ pub fn decide_navigation(url: &Url, token: &str, dev: bool, shield: &Shield) -> 
             }
         }
         _ => NavDecision::Block, // file:, tauri:, data:, javascript:, intent-style schemes …
+    }
+}
+
+// ───────────────────────────── popups ─────────────────────────────
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Popup {
+    OpenTab(String),
+    /// Opened by script without a user gesture while the shield is on.
+    Unsolicited,
+    /// Not a web address, or the shield refuses it.
+    Refused,
+}
+
+/// What to do with `window.open` / `target=_blank` from the page at `top`.
+pub fn popup_decision(url: &str, top: &str, user_initiated: bool, dev: bool, shield: &Shield) -> Popup {
+    let Ok(parsed) = Url::parse(url) else { return Popup::Refused };
+    if url.len() > MAX_URL_LEN || !matches!(parsed.scheme(), "http" | "https") || is_app_origin(&parsed, dev) {
+        return Popup::Refused;
+    }
+    if !user_initiated && shield.is_enabled() && !shield.is_site_excepted(top) {
+        return Popup::Unsolicited;
+    }
+    // Judged like an embedded document of the opener, so ordinary ad / tracker
+    // rules apply to popups (they do not apply to pages the user navigates to).
+    let source_url = (!top.is_empty()).then_some(top);
+    let request = Request { url: parsed.as_str(), source_url, resource_type: ResourceType::Subdocument };
+    if shield.check(&request).is_blocked() {
+        Popup::Refused
+    } else {
+        Popup::OpenTab(parsed.to_string())
     }
 }
 
@@ -364,9 +407,21 @@ const PANE_SCRIPT: &str = r#"
   addEventListener('mouseup', (e) => { if (e.button === 2) cancel(); }, true);
   addEventListener('contextmenu', (e) => { if (swallow) { swallow = false; e.preventDefault(); e.stopPropagation(); } else { cancel(); } }, true);
 
-  // Ctrl+Shift+X → Ghost Mode, even while a page has the keyboard focus.
+  // Browser shortcuts while a page has the keyboard. WebView2 handles these natively
+  // before they reach the page; this is the path for the other engines.
+  const KEYS = { t: 'new_tab', w: 'close_tab', l: 'focus_address', r: 'reload', d: 'bookmark', b: 'bookmarks', h: 'history', j: 'downloads', k: 'palette' };
+  const SHIFT_KEYS = { n: 'new_private_tab', r: 'reload', x: 'ghost' };
   addEventListener('keydown', (e) => {
-    if (e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey && (e.key === 'X' || e.key === 'x')) { e.preventDefault(); send('ghost'); }
+    if (!e.isTrusted || e.altKey) return;
+    let name = null;
+    if (e.key === 'F5') name = 'reload';
+    else if (!(e.ctrlKey || e.metaKey)) return;
+    else if (e.key === 'Tab') name = e.shiftKey ? 'prev_tab' : 'next_tab';
+    else name = (e.shiftKey ? SHIFT_KEYS : KEYS)[String(e.key).toLowerCase()] || null;
+    if (!name) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (name === 'reload') location.reload(); else send('key', 'k=' + name);
   }, true);
 
   // Fingerprint probes reported by the guard script → X-Ray (batched).
@@ -413,7 +468,7 @@ fn emit(app: &AppHandle, ev: &PaneEvent) {
     let _ = app.emit_to(MAIN_LABEL, EVT_PANE, ev);
 }
 
-fn is_page_url(u: &str) -> bool {
+pub fn is_page_url(u: &str) -> bool {
     u.starts_with("http://") || u.starts_with("https://")
 }
 
@@ -438,6 +493,7 @@ fn handle_navigation(
             true
         }
         NavDecision::Block => {
+            crate::shield_changed(app);
             let current = {
                 let mut m = entries.lock();
                 match m.get_mut(id) {
@@ -455,11 +511,13 @@ fn handle_navigation(
         NavDecision::Command(cmd) => {
             match cmd {
                 PaneCommand::Ring { x, y } => emit(app, &PaneEvent::Ring { id: id.to_string(), x, y }),
-                PaneCommand::Ghost => emit(app, &PaneEvent::Ghost),
+                PaneCommand::Key(Shortcut::Ghost) => emit(app, &PaneEvent::Ghost),
+                PaneCommand::Key(action) => emit(app, &PaneEvent::Shortcut { id: id.to_string(), action }),
                 PaneCommand::Fingerprint(list) => {
                     for (api, href) in list {
                         shield.report_fingerprint(&href, &api);
                     }
+                    crate::shield_changed(app);
                 }
             }
             false // never actually navigate to the private scheme
@@ -491,8 +549,12 @@ fn create_pane(
     let title_entries = state.panes.entries.clone();
     let title_id = id.to_string();
 
-    let mut builder = WebviewBuilder::new(label(id), WebviewUrl::External(parsed))
+    // Windows: start empty so the engine hooks are in place before the first request.
+    let initial = if cfg!(windows) { Url::parse("about:blank").map_err(|e| e.to_string())? } else { parsed };
+
+    let mut builder = WebviewBuilder::new(label(id), WebviewUrl::External(initial))
         .incognito(private)
+        .additional_browser_args(&state.browser_args)
         .disable_drag_drop_handler() // let sites use normal HTML5 drag & drop / file drops
         .initialization_script(pane_script(&token))
         .on_navigation(move |u| handle_navigation(&nav_app, &nav_entries, &nav_id, &nav_token, &nav_shield, u))
@@ -520,9 +582,18 @@ fn create_pane(
     if guard_on {
         builder = builder.initialization_script_for_all_frames(state.shield.fingerprint_guard_script());
     }
-    #[cfg(feature = "e2e")]
-    if let Some(args) = crate::e2e_browser_args() {
-        builder = builder.additional_browser_args(&args);
+    #[cfg(not(windows))]
+    {
+        let popup_app = app.clone();
+        let popup_shield = state.shield.clone();
+        let popup_id = id.to_string();
+        builder = builder.on_new_window(move |u, _| {
+            // These engines already require a user gesture for new windows.
+            if let Popup::OpenTab(url) = popup_decision(u.as_str(), "", true, cfg!(debug_assertions), &popup_shield) {
+                emit(&popup_app, &PaneEvent::OpenTab { id: popup_id.clone(), url });
+            }
+            tauri::webview::NewWindowResponse::Deny
+        });
     }
     if state.portable {
         // Every webview of the app must share one data directory (WebView2 requirement).
@@ -535,7 +606,69 @@ fn create_pane(
     if !show {
         wv.hide().map_err(|e| e.to_string())?;
     }
+    #[cfg(windows)]
+    install_hooks(app, state, id, url, &wv)?;
     Ok(())
+}
+
+#[cfg(windows)]
+fn install_hooks(app: &AppHandle, state: &AppState, id: &str, url: &str, wv: &tauri::Webview) -> Result<(), String> {
+    let entries = state.panes.entries.clone();
+    let entry_id = id.to_string();
+    let event_app = app.clone();
+    let shield_app = app.clone();
+    let download_app = app.clone();
+    let hooks = crate::webview2::Hooks {
+        id: id.to_string(),
+        shield: state.shield.clone(),
+        downloads: state.downloads.clone(),
+        top_url: Box::new(move || entries.lock().get(&entry_id).map(|e| e.committed.clone()).unwrap_or_default()),
+        emit: Box::new(move |event| emit(&event_app, &event)),
+        shield_changed: Box::new(move || crate::shield_changed(&shield_app)),
+        downloads_changed: Box::new(move || crate::downloads_changed(&download_app)),
+    };
+    let target = url.to_string();
+    let failed_app = app.clone();
+    let failed_id = id.to_string();
+    wv.with_webview(move |platform| {
+        // Fail closed: a page that cannot be filtered is not loaded.
+        if crate::webview2::attach_and_load(&platform, hooks, &target).is_err() {
+            emit(&failed_app, &PaneEvent::LoadError { id: failed_id, url: target, code: "engine".into() });
+        }
+    })
+    .map_err(|e| e.to_string())
+}
+
+/// Hidden pages are asked to give memory back; shown ones get it again.
+fn hint_memory(wv: &tauri::Webview, low: bool) {
+    #[cfg(windows)]
+    let _ = wv.with_webview(move |platform| crate::webview2::set_memory_low(&platform, low));
+    #[cfg(not(windows))]
+    let _ = (wv, low);
+}
+
+/// Tabs whose page is currently playing sound (they must not be put to sleep).
+pub fn audible(app: &AppHandle, state: &AppState) -> Vec<String> {
+    let ids: Vec<String> = state.panes.entries.lock().keys().cloned().collect();
+    ids.into_iter()
+        .filter(|id| {
+            let Some(wv) = app.get_webview(&label(id)) else { return false };
+            #[cfg(windows)]
+            {
+                let (tx, rx) = std::sync::mpsc::channel();
+                wv.with_webview(move |platform| {
+                    let _ = tx.send(crate::webview2::is_playing_audio(&platform));
+                })
+                .is_ok()
+                    && rx.recv_timeout(std::time::Duration::from_secs(1)).unwrap_or(false)
+            }
+            #[cfg(not(windows))]
+            {
+                let _ = wv;
+                false
+            }
+        })
+        .collect()
 }
 
 fn execute(app: &AppHandle, state: &AppState, op: &Op) -> Result<(), String> {
@@ -551,8 +684,17 @@ fn execute(app: &AppHandle, state: &AppState, op: &Op) -> Result<(), String> {
             wv.set_position(LogicalPosition::new(rect.x, rect.y)).map_err(|e| e.to_string())?;
             wv.set_size(LogicalSize::new(rect.w, rect.h)).map_err(|e| e.to_string())
         }
-        Op::Show { id } => webview(id)?.show().map_err(|e| e.to_string()),
-        Op::Hide { id } => webview(id)?.hide().map_err(|e| e.to_string()),
+        Op::Show { id } => {
+            let wv = webview(id)?;
+            hint_memory(&wv, false);
+            wv.show().map_err(|e| e.to_string())
+        }
+        Op::Hide { id } => {
+            let wv = webview(id)?;
+            wv.hide().map_err(|e| e.to_string())?;
+            hint_memory(&wv, true);
+            Ok(())
+        }
         Op::Close { id } => match app.get_webview(&label(id)) {
             Some(wv) => wv.close().map_err(|e| e.to_string()),
             None => Ok(()),
@@ -693,17 +835,44 @@ mod tests {
     fn page_commands_need_the_secret_token() {
         let shield = Shield::new_empty();
         let d = |s: &str| decide_navigation(&url(s), TOKEN, false, &shield);
-        assert_eq!(d(&format!("kuzgun-cmd://{TOKEN}/ghost")), NavDecision::Command(PaneCommand::Ghost));
+        assert_eq!(d(&format!("kuzgun-cmd://{TOKEN}/key?k=ghost")), NavDecision::Command(PaneCommand::Key(Shortcut::Ghost)));
+        assert_eq!(d(&format!("kuzgun-cmd://{TOKEN}/key?k=palette")), NavDecision::Command(PaneCommand::Key(Shortcut::Palette)));
+        assert_eq!(d(&format!("kuzgun-cmd://{TOKEN}/key?k=rm-rf")), NavDecision::Block);
         assert_eq!(
             d(&format!("kuzgun-cmd://{TOKEN}/ring?x=12.5&y=40")),
             NavDecision::Command(PaneCommand::Ring { x: 12.5, y: 40.0 })
         );
         // wrong token, missing token, unknown command, malformed numbers: all refused (and never navigated)
-        assert_eq!(d("kuzgun-cmd://deadbeef/ghost"), NavDecision::Block);
-        assert_eq!(d("kuzgun-cmd:///ghost"), NavDecision::Block);
+        assert_eq!(d("kuzgun-cmd://deadbeef/key?k=ghost"), NavDecision::Block);
+        assert_eq!(d("kuzgun-cmd:///key?k=ghost"), NavDecision::Block);
         assert_eq!(d(&format!("kuzgun-cmd://{TOKEN}/format-disk")), NavDecision::Block);
         assert_eq!(d(&format!("kuzgun-cmd://{TOKEN}/ring?x=NaN&y=1")), NavDecision::Block);
         assert_eq!(d(&format!("kuzgun-cmd://{TOKEN}/ring?x=1")), NavDecision::Block);
+    }
+
+    #[test]
+    fn popups_need_a_gesture_and_obey_the_shield() {
+        let shield = Shield::new_empty();
+        shield.hot_reload("||ads.example^").unwrap();
+        let top = "https://site.example/";
+        let d = |u: &str, user| popup_decision(u, top, user, false, &shield);
+        assert_eq!(d("https://other.example/x", true), Popup::OpenTab("https://other.example/x".into()));
+        assert_eq!(d("https://other.example/x", false), Popup::Unsolicited);
+        assert_eq!(d("https://ads.example/pop", true), Popup::Refused);
+        for bad in ["about:blank", "javascript:1", "file:///c", "https://tauri.localhost/", "nope"] {
+            assert_eq!(d(bad, true), Popup::Refused, "{bad}");
+        }
+        shield.set_exceptions(["site.example".to_string()]);
+        assert!(matches!(d("https://other.example/x", false), Popup::OpenTab(_)), "user switched the shield off");
+    }
+
+    #[test]
+    fn page_script_names_every_shortcut_the_shell_accepts() {
+        let script = pane_script(TOKEN);
+        for name in ["new_tab", "new_private_tab", "close_tab", "next_tab", "prev_tab", "focus_address", "reload", "bookmark", "bookmarks", "history", "downloads", "palette", "ghost"] {
+            assert!(Shortcut::parse(name).is_some() && script.contains(&format!("'{name}'")), "{name}");
+        }
+        assert!(script.contains("isTrusted"), "pages must not synthesise shortcuts");
     }
 
     #[test]
@@ -851,5 +1020,11 @@ mod tests {
         let j = serde_json::to_string(&PaneEvent::Blocked { id: "a".into(), url: "u".into(), current: "c".into() }).unwrap();
         assert_eq!(j, r#"{"kind":"blocked","id":"a","url":"u","current":"c"}"#);
         assert_eq!(serde_json::to_string(&PaneEvent::Ghost).unwrap(), r#"{"kind":"ghost"}"#);
+        let key = PaneEvent::Shortcut { id: "a".into(), action: Shortcut::NextTab };
+        assert_eq!(serde_json::to_string(&key).unwrap(), r#"{"kind":"shortcut","id":"a","action":"next_tab"}"#);
+        let open = PaneEvent::OpenTab { id: "a".into(), url: "u".into() };
+        assert_eq!(serde_json::to_string(&open).unwrap(), r#"{"kind":"open_tab","id":"a","url":"u"}"#);
+        let failed = PaneEvent::LoadError { id: "a".into(), url: "u".into(), code: "dns".into() };
+        assert_eq!(serde_json::to_string(&failed).unwrap(), r#"{"kind":"load_error","id":"a","url":"u","code":"dns"}"#);
     }
 }
