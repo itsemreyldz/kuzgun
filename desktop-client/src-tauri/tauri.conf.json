@@ -7,7 +7,7 @@
     "frontendDist": "../../shared-ui/dist",
     "devUrl": "http://localhost:5173",
     "beforeDevCommand": "npm --prefix ../shared-ui run dev",
-    "beforeBuildCommand": "npm --prefix ../shared-ui run build"
+    "beforeBuildCommand": "node scripts/make-license.mjs && npm --prefix ../shared-ui run build"
   },
   "app": {
     "withGlobalTauri": false,
@@ -23,7 +23,7 @@
         "resizable": true,
         "decorations": false,
         "shadow": true,
-        "backgroundColor": "#000000",
+        "backgroundColor": "#09090B",
         "create": false
       }
     ],
@@ -36,6 +36,7 @@
     "active": true,
     "targets": [
       "nsis",
+      "msi",
       "app",
       "dmg",
       "deb",
@@ -55,6 +56,9 @@
       "icons/icon.ico"
     ],
     "windows": {
+      "wix": {
+        "language": "tr-TR"
+      },
       "nsis": {
         "installMode": "both",
         "languages": [
@@ -66,7 +70,7 @@
         "compression": "lzma"
       }
     },
-    "licenseFile": "EULA_TR_EN.txt"
+    "licenseFile": "EULA_TR_EN.rtf"
   },
   "plugins": {
     "updater": {
