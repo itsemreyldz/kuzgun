@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
-import { dpr, evalInPane, panes, placeholderRects, session, shot, sleep, typeAddress, until, views, visiblePanes } from './helpers.mjs';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { evalInPane, paneKey, panes, placeholderRects, ROOT, session, shot, sleep, tabMenu, tabNames, text, tool, typeAddress, until, views, visiblePanes } from './helpers.mjs';
+import { FILE_BODY, startSite } from './server.mjs';
 
 const $ = (sel) => session.browser.$(sel);
 const $$ = (sel) => session.browser.$$(sel);
@@ -62,7 +65,7 @@ describe('KUZGUN desktop — native child webviews', function () {
     await $('[data-testid="start-page"]').waitForDisplayed({ timeout: 5000 });
   });
 
-  it('is one frameless HUD cockpit: drag strip, tabs, custom window controls, command deck', async () => {
+  it('is one frameless shell: drag strip, tabs, window controls, command bar and 26px status bar', async () => {
     const strip = await $('[data-tauri-drag-region]');
     await strip.waitForDisplayed({ timeout: 5000 });
     const top = await session.browser.execute(() => {
@@ -75,6 +78,8 @@ describe('KUZGUN desktop — native child webviews', function () {
       assert.ok(await $(`[aria-label="${label}"]`).isDisplayed(), `${label} is on screen`);
     }
     assert.match(await $('header').getText(), /SHIELD ON/);
+    const status = await session.browser.execute(() => document.querySelector('footer').getBoundingClientRect().height);
+    assert.ok(Math.abs(status - 26) < 1, `status bar height ${status}`);
     await shot('02b-cockpit');
   });
 
@@ -95,23 +100,23 @@ describe('KUZGUN desktop — native child webviews', function () {
     // It sits exactly where the UI's placeholder is (below the chrome, above the status bar).
     const [ph] = await placeholderRects();
     assert.ok(near(yt.x, ph.x) && near(yt.y, ph.y) && near(yt.w, ph.w) && near(yt.h, ph.h), `pane ${JSON.stringify(yt)} vs placeholder ${JSON.stringify(ph)}`);
-    // …and that box starts exactly at the bottom edge of the frameless cockpit (drag strip + command deck).
+    // …and that box starts exactly at the bottom edge of the frameless chrome (drag strip + command bar).
     const chromeBottom = await session.browser.execute(() => document.querySelector('header').getBoundingClientRect().bottom * window.devicePixelRatio);
     assert.ok(near(yt.y, chromeBottom, 2), `pane top ${yt.y} must equal the cockpit's bottom edge ${chromeBottom}`);
     const main = (await views()).find((v) => v.label === 'main');
     assert.ok(yt.x >= 0 && yt.y + yt.h <= main.h && yt.x + yt.w <= main.w, `pane ${JSON.stringify(yt)} stays inside the shell window ${main.w}×${main.h}`);
 
     // The tab strip followed the page title.
-    const tabText = await $('[role="tab"][aria-selected="true"]').getText();
+    const tabText = await $('[role="tab"][aria-selected="true"]').getAttribute('aria-label');
     assert.ok(tabText && !/Yeni Sekme/.test(tabText), `tab title not updated: "${tabText}"`);
     await sleep(1500);
     await shot('03-youtube');
 
-    // The cockpit's Yenile button reloads the page in place: same pane, same address, still visible.
+    // The Yenile button reloads the page in place: same pane, same address, still visible.
     await $('[aria-label="Yenile"]').click();
     await sleep(2500);
     const again = (await panes()).find((v) => v.label === yt.label);
-    assert.ok(again && again.visible && again.url.includes('youtube.com'), 'pane survives a reload from the cockpit');
+    assert.ok(again && again.visible && again.url.includes('youtube.com'), 'pane survives a reload from the command bar');
   });
 
   it('a second tab (Google, which sends X-Frame-Options: SAMEORIGIN) loads too; switching tabs hides/shows pages', async () => {
@@ -161,8 +166,8 @@ describe('KUZGUN desktop — native child webviews', function () {
 
   it('X-Ray hides the native pages and the glass panel is on top', async () => {
     await expectPagesHiddenWhile(
-      () => $('[aria-label="X-Ray aç/kapat"]').click(),
-      () => $('[aria-label="X-Ray aç/kapat"]').click(),
+      () => tool('X-Ray aç/kapat'),
+      () => $('aside[aria-label^="X-Ray"] header button').click(),
       'aside[aria-label^="X-Ray"]',
       '05-xray',
     );
@@ -182,7 +187,7 @@ describe('KUZGUN desktop — native child webviews', function () {
 
   it('the Radial Command Ring (toolbar) hides the native pages', async () => {
     await expectPagesHiddenWhile(
-      () => $('[aria-label="Komut halkası"]').click(),
+      () => tool('Komut halkası'),
       () => session.browser.keys('Escape'),
       '[data-ring]',
       '07-ring-toolbar',
@@ -204,7 +209,7 @@ describe('KUZGUN desktop — native child webviews', function () {
 
   it('Summarise opens its panel with the pages hidden', async () => {
     await expectPagesHiddenWhile(
-      () => $('[aria-label="Sayfayı özetle"]').click(),
+      () => tool('Sayfayı özetle'),
       async () => {
         await $('section[aria-label="Sayfa özeti"] button').click();
       },
@@ -248,22 +253,222 @@ describe('KUZGUN desktop — native child webviews', function () {
 
   it('Ctrl+Shift+X pressed while a PAGE has the keyboard also triggers Ghost Mode', async () => {
     const p = (await visiblePanes())[0];
-    await evalInPane(
-      p.label,
-      `document.dispatchEvent(new KeyboardEvent('keydown', { key: 'X', ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true }))`,
-    );
+    await paneKey(p.label, 'X', 88, { ctrl: true, shift: true });
     await $('[data-testid="ghost-decoy"]').waitForDisplayed({ timeout: 8000 });
     await until('no native page left', async () => (await panes()).length === 0);
   });
 
-  it('locking the vault closes every page webview', async () => {
+  it('a script-made key event inside a page cannot drive the browser', async () => {
     await session.browser.keys(['Control', 'Shift', 'x']);
     await $('[data-testid="ghost-decoy"]').waitForDisplayed({ reverse: true, timeout: 5000 });
-    await until('pages recreated', async () => (await visiblePanes()).length > 0, { timeout: 60000, interval: 500 });
+    const page = await until('pages recreated', async () => (await visiblePanes())[0], { timeout: 60000, interval: 500 });
+    await evalInPane(page.label, `document.dispatchEvent(new KeyboardEvent('keydown', { key: 'X', ctrlKey: true, shiftKey: true, bubbles: true }))`);
+    await sleep(1200);
+    assert.equal(await $('[data-testid="ghost-decoy"]').isExisting(), false, 'an untrusted event must be ignored');
+  });
+});
+
+describe('KUZGUN desktop — shield, privacy and browser features (local site)', function () {
+  let site;
+  const local = async () => (await visiblePanes()).find((v) => v.url.startsWith(site.url));
+
+  before(async () => {
+    site = await startSite();
+  });
+  after(async () => {
+    await site.close();
+  });
+
+  it('blocks a tracking request before it reaches the network', async () => {
+    const before = await text('[aria-label="Sistem telemetrisi"]');
+    await $('[aria-label="Yeni sekme"]').click();
+    await typeAddress(site.url);
+    await until('local page loaded', async () => (await local())?.title === 'Kuzgun Test Sayfası', { timeout: 30000, interval: 300 });
+    await until('allowed script requested', () => site.count('/ok.js') > 0);
+    await sleep(1000);
+    assert.equal(site.count('/pagead/js/adsbygoogle.js'), 0, 'the blocked script must never reach the server');
+    await until('status bar counter moved', async () => (await text('[aria-label="Sistem telemetrisi"]')) !== before);
+  });
+
+  it('does not send third-party cookies', async () => {
+    await until('third-party frame called back', () => site.count('/echo') > 0);
+    const echo = site.hits.find((h) => h.path === '/echo');
+    assert.equal(echo.host, 'localhost');
+    assert.equal(echo.cookie, '', `third-party cookie was sent: ${echo.cookie}`);
+  });
+
+  it('the shield card lists the blocked tracker and can switch the shield off for this site', async () => {
+    await $('[aria-label="Kalkan denetimi"]').click();
+    await until('pages hidden', allHidden);
+    const card = '[role="dialog"][aria-label="Kalkan denetimi"]';
+    await $(card).waitForDisplayed({ timeout: 5000 });
+    assert.match(await text(card), /127\.0\.0\.1/);
+    await shot('11-shield-card');
+
+    await $(`${card} [role="switch"]`).click(); // first switch: this site
+    await until('page reloaded with the shield off', () => site.count('/pagead/js/adsbygoogle.js') > 0, { timeout: 15000 });
+    assert.match(await $('header').getText(), /SHIELD OFF/);
+
+    // The card stays open, so switching the shield back on is one more click.
+    const reached = site.count('/pagead/js/adsbygoogle.js');
+    const loads = site.count('/ok.js');
+    await $(`${card} [role="switch"]`).click();
+    await until('page reloaded with the shield on', () => site.count('/ok.js') > loads, { timeout: 15000 });
+    await sleep(800);
+    assert.equal(site.count('/pagead/js/adsbygoogle.js'), reached, 'blocked again');
+    await session.browser.keys('Escape');
+    await until('page visible', local);
+  });
+
+  it('"Geri" on a freshly opened page never lands on a blank page', async () => {
+    await $('[aria-label="Geri"]').click();
+    await sleep(1200);
+    assert.ok(await local(), 'still on the first page');
+  });
+
+  it('refuses popups nobody asked for and opens user-initiated ones as tabs', async () => {
+    const count = (await tabNames()).length;
+    // Opened by the page itself: evalInPane would count as a user gesture and prove nothing.
+    await typeAddress(`${site.url}auto-popup`);
+    await until('the page tried to open a window', () => site.count('/tried') > 0, { timeout: 20000 });
+    await sleep(1500);
+    assert.equal((await tabNames()).length, count, 'an unsolicited popup must not open');
+    assert.equal(site.count('/popped'), 0, 'and its address is never requested');
+
+    await typeAddress(site.url);
+    const page = await until('back on the test page', async () => {
+      const p = await local();
+      return p?.title === 'Kuzgun Test Sayfası' ? p : null;
+    }, { timeout: 20000 });
+    await paneKey(page.label, 'o', 79);
+    await until('popup became a tab', async () => (await tabNames()).length === count + 1, { timeout: 10000 });
+    await until('popup page loaded', async () => (await visiblePanes()).some((v) => v.url.endsWith('/second')));
+    assert.equal((await views()).filter((v) => !/^(main$|pane-)/.test(v.label)).length, 0, 'no extra native window');
+  });
+
+  it('shortcuts work while a page has the keyboard', async () => {
+    const second = (await visiblePanes()).find((v) => v.url.endsWith('/second'));
+    await paneKey(second.label, 'w', 87, { ctrl: true });
+    await until('tab closed by Ctrl+W from the page', async () => !(await panes()).some((v) => v.label === second.label));
+
+    const page = await until('back on the first page', local);
+    await paneKey(page.label, 'k', 75, { ctrl: true });
+    await until('palette open and pages hidden', async () => (await $('[role="dialog"][aria-label="Komut paleti"]').isExisting()) && (await allHidden()));
+    await shot('12-palette');
+    await session.browser.keys('Escape');
+    await until('pages visible again', someVisible);
+
+    const count = (await tabNames()).length;
+    await paneKey((await local()).label, 't', 84, { ctrl: true });
+    await until('new tab from the page', async () => (await tabNames()).length === count + 1);
+    const focused = await until('keyboard moved to the address bar', () => session.browser.execute(() => document.activeElement?.id === 'address-bar'));
+    assert.ok(focused);
+  });
+
+  it('suggests from local history while typing, over the hidden page', async () => {
+    await $('#address-bar').setValue('kuzgun test');
+    const list = '[role="listbox"][aria-label="Adres önerileri"]';
+    await $(list).waitForDisplayed({ timeout: 5000 });
+    assert.match(await text(list), /Kuzgun Test Sayfası/);
+    await shot('13-suggestions');
+    const loads = site.count('/ok.js');
+    await session.browser.keys(['ArrowDown', 'Enter']);
+    // The page is already open in another tab, so the suggestion switches to it.
+    await until('switched to the open tab', local, { timeout: 20000 });
+    assert.equal(site.count('/ok.js'), loads, 'switching does not load anything');
+
+    // Entering the address on screen loads it again and keeps the real title.
+    await typeAddress(site.url);
+    await until('page loaded again', () => site.count('/ok.js') > loads, { timeout: 20000 });
+    await sleep(1000);
+    assert.ok((await tabNames()).includes('Kuzgun Test Sayfası'), `titles: ${await tabNames()}`);
+  });
+
+  it('saves a bookmark with the star and shows it in the drawer', async () => {
+    await $('[aria-label="Yer imi ekle"]').click();
+    await $('[aria-label="Yer imini düzenle"]').waitForExist({ timeout: 5000 });
+    await tool('Yer imleri');
+    await until('drawer open and pages hidden', async () => (await $('aside[role="dialog"]').isDisplayed()) && (await allHidden()));
+    assert.match(await text('aside[role="dialog"]'), /Kuzgun Test Sayfası/);
+    await shot('14-bookmarks');
+    await $('[aria-label="Paneli kapat"]').click();
+    await until('pages visible again', someVisible);
+  });
+
+  it('keeps a download in the session cache until the user saves it', async () => {
+    const page = await local();
+    const loads = site.count('/ok.js');
+    await evalInPane(page.label, `location.href = '/file'`);
+    await $('[data-testid="download-badge"]').waitForExist({ timeout: 15000 });
+    await sleep(500);
+    assert.equal(await $('[data-testid="error-page"]').isExisting(), false, 'a download is not a load error');
+    assert.ok((await tabNames()).includes('Kuzgun Test Sayfası'), `the tab keeps its title: ${await tabNames()}`);
+
+    await $('[aria-label^="İndirmeler"]').click();
+    const drawer = 'aside[role="dialog"]';
+    await until('download finished', async () => /GEÇİCİ ÖNBELLEKTE/i.test(await text(drawer)), { timeout: 15000 });
+    const saved = join(ROOT, 'run', 'KuzgunData', 'Downloads', 'kuzgun-rapor.txt');
+    assert.equal(existsSync(saved), false, 'nothing is written to the download folder on its own');
+    await shot('15-downloads');
+    await $('button=Kaydet').click();
+    await until('file saved', () => existsSync(saved), { timeout: 10000 });
+    assert.equal(readFileSync(saved, 'utf8'), FILE_BODY);
+    await $('[aria-label="Paneli kapat"]').click();
+    await until('page visible again', local);
+    await sleep(1000);
+    assert.equal(site.count('/ok.js'), loads, 'a download never reloads the page underneath');
+  });
+
+  it('shows a Turkish error page, with the native page hidden', async () => {
+    await typeAddress('http://yok.invalid/');
+    await $('[data-testid="error-page"]').waitForDisplayed({ timeout: 30000 });
+    assert.match(await text('[data-testid="error-page"]'), /Sunucu bulunamadı/);
+    assert.equal((await visiblePanes()).length, 0);
+    await shot('16-error');
+    await typeAddress(site.url);
+    await until('page back', local, { timeout: 20000 });
+  });
+
+  it('pins and labels tabs, and putting one to sleep frees its webview', async () => {
+    const live = (await panes()).length;
+    // index 0 is the YouTube tab, not on screen right now
+    await tabMenu(0, 'Sekmeyi uyut');
+    await until('webview discarded', async () => (await panes()).length === live - 1);
+    assert.match((await tabNames())[0], /uyuyor/);
+    await tabMenu(0, 'Etiket: İş');
+    await tabMenu(0, 'Sekmeyi sabitle');
+    assert.match((await tabNames())[0], /sabitlenmiş, İş etiketi, uyuyor/);
+    await shot('17-tabs');
+  });
+
+  it('locking closes every page; unlocking offers the previous session', async () => {
+    await sleep(1500); // history and session are written shortly after a change
     await $('[aria-label="Kasayı kilitle"]').click();
-    await $('//label[normalize-space()="Ana parola"]/../input').waitForDisplayed({ timeout: 10000 });
+    const password = await $('//label[normalize-space()="Ana parola"]/../input');
+    await password.waitForDisplayed({ timeout: 10000 });
     await until('all page webviews closed', async () => (await panes()).length === 0);
-    const v = await views();
-    assert.deepEqual(v.map((x) => x.label), ['main']);
+    assert.deepEqual((await views()).map((x) => x.label), ['main']);
+
+    await password.setValue(PASSWORD);
+    await $('button=Kasayı aç').click();
+    await $('[data-testid="browser"]').waitForDisplayed({ timeout: 90000 });
+    assert.match((await tabNames())[0], /sabitlenmiş, İş etiketi/, 'the pinned tab came back on its own');
+    await $('button=Sekmeleri geri yükle').waitForDisplayed({ timeout: 5000 });
+    await shot('18-restore');
+    await $('button=Sekmeleri geri yükle').click();
+    await until('restored tab loads', someVisible, { timeout: 60000, interval: 500 });
+  });
+
+  it('"Oturumu Temizle" closes every tab and empties the download list', async () => {
+    await $('[aria-label="Oturumu Temizle"]').click();
+    await until('pages hidden behind the dialog', allHidden);
+    await shot('19-clear-session');
+    await $('button=Temizle').click();
+    await until('one blank tab left', async () => (await tabNames()).join('|') === 'Yeni Sekme', { timeout: 15000 });
+    assert.equal((await panes()).length, 0);
+    await $('[aria-label^="İndirmeler"]').click();
+    await until('download list empty', async () => /indirme yok/.test(await text('aside[role="dialog"]')));
+    await $('[aria-label="Paneli kapat"]').click();
+    assert.ok(existsSync(join(ROOT, 'run', 'KuzgunData', 'Downloads', 'kuzgun-rapor.txt')), 'saved files are the user’s');
   });
 });

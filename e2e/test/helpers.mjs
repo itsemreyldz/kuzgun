@@ -84,3 +84,35 @@ export async function placeholderRects() {
     }),
   );
 }
+
+/** A trusted key press delivered to one page through the engine's input pipeline. */
+export async function paneKey(label, key, vk, { ctrl = false, shift = false } = {}) {
+  const id = label.replace(/^pane-/, '');
+  const r = await b().executeAsync(
+    (args, done) => {
+      window.__TAURI_INTERNALS__.invoke('e2e_pane_key', args).then(() => done(null), (e) => done(String(e?.message ?? JSON.stringify(e))));
+    },
+    { id, key, vk, ctrl, shift },
+  );
+  if (r) throw new Error(`e2e_pane_key: ${r}`);
+}
+
+/** Pick an entry of the "Diğer araçlar" menu. */
+export async function tool(name) {
+  await b().$('[aria-label="Diğer araçlar"]').click();
+  const item = await b().$(`//div[@role="menu"]//button[.//span[normalize-space()="${name}"]]`);
+  await item.waitForClickable({ timeout: 5000 });
+  await item.click();
+}
+
+/** Pick an entry of a tab's context menu (index in strip order). */
+export async function tabMenu(index, name) {
+  const tabs = await b().$$('[role="tab"]');
+  await tabs[index].click({ button: 'right' });
+  const item = await b().$(`//div[@role="menu"]//button[.//span[normalize-space()="${name}"]]`);
+  await item.waitForClickable({ timeout: 5000 });
+  await item.click();
+}
+
+export const tabNames = () => b().execute(() => [...document.querySelectorAll('[role="tab"]')].map((t) => t.getAttribute('aria-label')));
+export const text = (selector) => b().execute((s) => document.querySelector(s)?.textContent ?? '', selector);
