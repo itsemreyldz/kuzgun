@@ -4,10 +4,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../App';
 import { bridge } from '../lib/bridge';
 import { panes } from '../lib/panes';
-import { resetUIForTests, useUI } from '../store';
+import { makeTab, resetUIForTests, useUI } from '../store';
 import { makeVault, resetBridgeMock, STATS } from '../test/bridgeMock';
 import type { ShieldEvent, Tab } from '../lib/types';
-import { isGhostHotkey } from './GhostModeSwitch';
+import { isGhostHotkey } from '../lib/shortcuts';
 import { HOLD_MS_MOUSE, openRing, RadialCommandRing } from './RadialCommandRing';
 import { SplitViewManager } from './SplitViewManager';
 import { SummaryPanel } from './SummaryPanel';
@@ -29,7 +29,7 @@ const ev = (seq: number, kind: ShieldEvent['kind'], target = `https://t${seq}.ex
   source: null,
   rule: `||t${seq}.example^`,
 });
-const tab = (id: string, url = '', isPrivate = false): Tab => ({ id, url, title: url || 'Yeni Sekme', isPrivate });
+const tab = (id: string, url = '', isPrivate = false): Tab => makeTab({ id, url, isPrivate, title: url || 'Yeni Sekme' });
 
 beforeEach(() => {
   resetBridgeMock();
@@ -89,6 +89,10 @@ describe('OnboardingWizard', () => {
       block_third_party_cookies: false,
       fingerprint_guard: true,
       ghost_decoy: 'weather',
+      save_history: true,
+      memory_saver: true,
+      sleep_after_minutes: 15,
+      preconnect: true,
     });
     expect(useUI.getState().phase).toBe('unlocked');
   });
@@ -372,7 +376,7 @@ describe('SplitViewManager', () => {
 
   it('two panes with a keyboard-operable divider', async () => {
     const user = userEvent.setup();
-    useUI.getState().setSplit({ enabled: true });
+    useUI.getState().toggleSplit();
     const { container } = render(<SplitViewManager />);
     expect(container.querySelectorAll('iframe')).toHaveLength(0);
     expect(screen.getAllByTestId('native-pane')).toHaveLength(2);
@@ -386,23 +390,23 @@ describe('SplitViewManager', () => {
     await user.keyboard('{ArrowLeft}{ArrowLeft}');
     expect(useUI.getState().split.ratio).toBeCloseTo(0.48);
     await user.keyboard('{Home}');
-    expect(useUI.getState().split.ratio).toBe(0.2);
+    expect(useUI.getState().split.ratio).toBe(0.3);
     await user.keyboard('{End}');
-    expect(useUI.getState().split.ratio).toBe(0.8);
+    expect(useUI.getState().split.ratio).toBe(0.7);
     await user.keyboard('{Enter}');
     expect(useUI.getState().split.ratio).toBe(0.5);
   });
 
   it('the second pane can be closed', async () => {
     const user = userEvent.setup();
-    useUI.getState().setSplit({ enabled: true });
+    useUI.getState().toggleSplit();
     render(<SplitViewManager />);
     await user.click(screen.getByRole('button', { name: 'Bölmeyi kapat' }));
     expect(useUI.getState().split.enabled).toBe(false);
   });
 
   it('marks private tabs in their pane header', () => {
-    useUI.getState().setSplit({ enabled: true });
+    useUI.getState().toggleSplit();
     render(<SplitViewManager />);
     const second = screen.getByRole('region', { name: 'İkinci bölme' });
     expect(second.querySelector('.bg-ghost')).not.toBeNull();
@@ -424,7 +428,7 @@ describe('ThemeStudioModal', () => {
   });
 
   it('previews live, validates hex input, and saves through the bridge', async () => {
-    const saved = makeVault({ theme: { accent: '#FFB400', ghost_accent: '#FF2A5F', glass_opacity: 0.72 } });
+    const saved = makeVault({ theme: { accent: '#FFB400', ghost_accent: '#E11D48', glass_opacity: 0.92 } });
     b.updateTheme.mockResolvedValue(saved);
     const user = userEvent.setup();
     render(<ThemeStudioModal />);
@@ -442,7 +446,7 @@ describe('ThemeStudioModal', () => {
     expect(save).toBeEnabled();
     await user.click(save);
 
-    await waitFor(() => expect(b.updateTheme).toHaveBeenCalledWith({ accent: '#FFB400', ghost_accent: '#FF2A5F', glass_opacity: 0.72 }));
+    await waitFor(() => expect(b.updateTheme).toHaveBeenCalledWith({ accent: '#FFB400', ghost_accent: '#E11D48', glass_opacity: 0.92 }));
     await waitFor(() => expect(useUI.getState().themeOpen).toBe(false));
     expect(useUI.getState().vault?.data.theme.accent).toBe('#FFB400');
   });
@@ -459,11 +463,11 @@ describe('ThemeStudioModal', () => {
   it('Escape discards the preview and restores the saved theme', async () => {
     const user = userEvent.setup();
     render(<ThemeStudioModal />);
-    await user.click(await screen.findByRole('button', { name: 'Ion Blue' }));
-    expect(document.documentElement.style.getPropertyValue('--kz-accent')).toBe('#4CC9FF'); // live preview
+    await user.click(await screen.findByRole('button', { name: 'Çelik Mavisi' }));
+    expect(document.documentElement.style.getPropertyValue('--kz-accent')).toBe('#38BDF8'); // live preview
     await user.keyboard('{Escape}');
     expect(useUI.getState().themeOpen).toBe(false);
-    expect(document.documentElement.style.getPropertyValue('--kz-accent')).toBe('#00FFB4');
+    expect(document.documentElement.style.getPropertyValue('--kz-accent')).toBe('#10B981');
     expect(b.updateTheme).not.toHaveBeenCalled();
   });
 
@@ -603,23 +607,5 @@ describe('App phases', () => {
     await user.click(await screen.findByRole('button', { name: 'Kasayı kilitle' }));
     expect(await screen.findByRole('button', { name: 'Kasayı aç' })).toBeInTheDocument();
     expect(b.vaultLock).toHaveBeenCalled();
-  });
-});
-
-describe('Start page', () => {
-  it('adds a bookmark through the vault and opens it in the tab', async () => {
-    const user = userEvent.setup();
-    const withBm = makeVault({ bookmarks: [{ id: 'k1', title: 'Örnek', url: 'https://example.com/', created_ms: 1 }] });
-    b.addBookmark.mockResolvedValue(withBm);
-    b.appInfo.mockResolvedValue({ name: 'KUZGUN', version: '0.1.0', portable: false, data_dir: 'C:/d', target: 'windows-x86_64', vault_exists: true, unlocked: true });
-    b.vaultSnapshot.mockResolvedValue(makeVault());
-    render(<App />);
-    const page = await screen.findByTestId('start-page');
-    await user.type(within(page).getByLabelText('Başlık'), 'Örnek');
-    await user.type(within(page).getByLabelText('Adres'), 'example.com');
-    await user.click(within(page).getByRole('button', { name: 'Ekle' }));
-    expect(b.addBookmark).toHaveBeenCalledWith('Örnek', 'example.com');
-    await user.click(await within(page).findByRole('button', { name: /^Örnek(?!.*yer imini sil)/ }));
-    await waitFor(() => expect(useUI.getState().tabs[0]!.url).toBe('https://example.com/'));
   });
 });

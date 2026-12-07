@@ -1,0 +1,183 @@
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { activeTab, useUI } from '../store';
+import { PRESETS } from '../lib/color';
+import { matches } from '../lib/suggest';
+import { TAGS } from '../lib/tags';
+import { shortUrl } from '../lib/telemetry';
+import { openUrl } from './BookmarksDrawer';
+import { openRing } from './RadialCommandRing';
+import { Kbd, useDialogFocus } from './ui';
+
+export interface PaletteItem {
+  id: string;
+  group: 'Açık sekmeler' | 'Yer imleri' | 'Geçmiş' | 'Komutlar' | 'Tema';
+  title: string;
+  detail?: string;
+  keys?: string;
+  run: () => void;
+}
+
+const LIMIT_PER_GROUP = 6;
+
+/** Everything the palette can search: tabs, bookmarks, history, commands, themes. */
+export function paletteItems(): PaletteItem[] {
+  const s = useUI.getState();
+  const data = s.vault?.data;
+  const tab = activeTab(s);
+  const items: PaletteItem[] = [];
+
+  for (const t of s.tabs) {
+    items.push({ id: `tab:${t.id}`, group: 'Açık sekmeler', title: t.title, detail: t.url ? shortUrl(t.url) : undefined, run: () => s.selectTab(t.id) });
+  }
+  for (const b of data?.bookmarks ?? []) {
+    items.push({ id: `bm:${b.id}`, group: 'Yer imleri', title: b.title, detail: shortUrl(b.url), run: () => openUrl(b.url) });
+  }
+  for (const h of data?.history ?? []) {
+    items.push({ id: `h:${h.url}`, group: 'Geçmiş', title: h.title || shortUrl(h.url), detail: shortUrl(h.url), run: () => openUrl(h.url) });
+  }
+
+  const cmd = (title: string, run: () => void, keys?: string) => items.push({ id: `cmd:${title}`, group: 'Komutlar', title, keys, run });
+  cmd('Yeni sekme', () => s.runShortcut('new_tab'), 'Ctrl T');
+  cmd('Yeni gizli sekme', () => s.runShortcut('new_private_tab'), 'Ctrl ⇧ N');
+  if (tab) {
+    cmd('Sekmeyi kapat', () => s.closeTab(tab.id), 'Ctrl W');
+    cmd(tab.pinned ? 'Sekmenin sabitlemesini kaldır' : 'Sekmeyi sabitle', () => s.togglePin(tab.id));
+    for (const tag of TAGS) cmd(`Çalışma alanı etiketi: ${tag.label}`, () => s.setTag(tab.id, tag.id));
+    if (tab.tag) cmd('Çalışma alanı etiketini kaldır', () => s.setTag(tab.id, null));
+  }
+  if (tab?.url) {
+    cmd('Sayfayı yenile', () => void s.pageAction('reload'), 'Ctrl R');
+    cmd('Yer imi ekle', () => void s.bookmarkCurrent(), 'Ctrl D');
+  }
+  cmd('Adres çubuğuna git', () => s.focusAddress(), 'Ctrl L');
+  cmd(s.split.enabled ? 'Bölünmüş görünümü kapat' : 'Bölünmüş görünüm', () => s.toggleSplit());
+  cmd('Yer imlerini aç', () => s.setPanel('bookmarks'), 'Ctrl B');
+  cmd('Geçmişi aç', () => s.setPanel('history'), 'Ctrl H');
+  cmd('İndirmeleri aç', () => s.setPanel('downloads'), 'Ctrl J');
+  cmd('Ayarlar', () => s.setPanel('settings'));
+  cmd('Kalkan denetimi', () => s.setShieldOpen(true));
+  cmd('X-Ray aç/kapat', () => s.toggleXray());
+  cmd('Sayfayı özetle', () => void s.summarize());
+  cmd('Komut halkası', () => openRing());
+  cmd('Tema Stüdyosu', () => s.setThemeOpen(true));
+  cmd('Geçmişi temizle', () => void s.clearHistory());
+  cmd('Oturumu Temizle', () => s.setClearOpen(true));
+  cmd('Güncellemeleri denetle', () => void s.checkUpdates());
+  cmd('Panik ekranı (RAM yak)', () => void s.setGhost(true), 'Ctrl ⇧ X');
+  cmd('Kasayı kilitle', () => void s.lock());
+
+  if (data) {
+    for (const p of PRESETS) {
+      items.push({
+        id: `theme:${p.name}`,
+        group: 'Tema',
+        title: `Tema: ${p.name}`,
+        run: () => void s.saveTheme({ ...data.theme, accent: p.accent, ghost_accent: p.ghost }),
+      });
+    }
+  }
+  return items;
+}
+
+/** With no query: open tabs and commands. With one: every source, a few rows each. */
+export function searchPalette(items: PaletteItem[], query: string): PaletteItem[] {
+  const q = query.trim();
+  if (!q) return items.filter((i) => i.group === 'Açık sekmeler' || i.group === 'Komutlar');
+  const used = new Map<string, number>();
+  return items.filter((i) => {
+    if (!matches(q, i.title, i.detail ?? '', i.group)) return false;
+    const n = (used.get(i.group) ?? 0) + 1;
+    used.set(i.group, n);
+    return n <= LIMIT_PER_GROUP;
+  });
+}
+
+export function CommandPalette() {
+  const [query, setQuery] = useState('');
+  const [index, setIndex] = useState(0);
+  const box = useRef<HTMLDivElement>(null);
+  const close = () => useUI.getState().setPalette(false);
+  useDialogFocus(box, close);
+
+  // Snapshot at open time: the list must not shift under the cursor.
+  const all = useMemo(paletteItems, []);
+  const results = useMemo(() => searchPalette(all, query), [all, query]);
+
+  useEffect(() => {
+    box.current?.querySelector(`#palette-${index}`)?.scrollIntoView?.({ block: 'nearest' });
+  }, [index]);
+
+  const run = (item: PaletteItem | undefined) => {
+    if (!item) return;
+    close();
+    item.run();
+  };
+
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === 'ArrowDown') setIndex((i) => (i + 1) % Math.max(1, results.length));
+    else if (e.key === 'ArrowUp') setIndex((i) => (i - 1 + results.length) % Math.max(1, results.length));
+    else if (e.key === 'Enter') run(results[index]);
+    else return;
+    e.preventDefault();
+  };
+
+  return (
+    <div className="kz-fade fixed inset-0 z-[55] flex justify-center bg-black/60 px-4 pt-[12vh]" onMouseDown={(e) => e.target === e.currentTarget && close()}>
+      <div ref={box} role="dialog" aria-modal="true" aria-label="Komut paleti" className="glass kz-pop flex h-fit max-h-[70vh] w-full max-w-xl flex-col overflow-hidden rounded-lg shadow-2xl">
+        <input
+          data-autofocus
+          role="combobox"
+          aria-label="Sekme, yer imi, geçmiş veya komut ara"
+          aria-expanded="true"
+          aria-controls="palette-list"
+          aria-activedescendant={results[index] ? `palette-${index}` : undefined}
+          placeholder="Sekme, yer imi, geçmiş veya komut ara…"
+          value={query}
+          autoComplete="off"
+          spellCheck={false}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setIndex(0);
+          }}
+          onKeyDown={onKey}
+          className="h-12 shrink-0 border-b border-line bg-transparent px-4 text-sm outline-none placeholder:text-ink-faint"
+        />
+        <ul id="palette-list" role="listbox" aria-label="Sonuçlar" className="min-h-0 flex-1 overflow-y-auto p-1">
+          {results.length === 0 && <li className="px-3 py-6 text-center text-xs text-ink-dim">Eşleşen sonuç yok.</li>}
+          {results.map((item, i) => (
+            <li key={item.id} role="presentation">
+              {item.group !== results[i - 1]?.group && (
+                <p className="telemetry px-2.5 pb-1 pt-2 text-ink-faint" aria-hidden="true">
+                  {item.group}
+                </p>
+              )}
+              <div
+                id={`palette-${i}`}
+                role="option"
+                aria-selected={i === index}
+                onClick={() => run(item)}
+                onMouseMove={() => index !== i && setIndex(i)}
+                className={`flex min-h-8 cursor-pointer items-center gap-3 rounded-md px-2.5 text-[13px] ${i === index ? 'bg-white/[0.09]' : ''}`}
+              >
+                <span className="min-w-0 truncate">{item.title}</span>
+                <span className="min-w-0 flex-1 truncate text-right font-mono text-[11px] text-ink-faint">{item.detail}</span>
+                {item.keys && <Kbd>{item.keys}</Kbd>}
+              </div>
+            </li>
+          ))}
+        </ul>
+        <p className="flex shrink-0 gap-3 border-t border-line px-3 py-1.5 text-[11px] text-ink-faint">
+          <span>
+            <Kbd>↑↓</Kbd> gez
+          </span>
+          <span>
+            <Kbd>Enter</Kbd> çalıştır
+          </span>
+          <span>
+            <Kbd>Esc</Kbd> kapat
+          </span>
+        </p>
+      </div>
+    </div>
+  );
+}

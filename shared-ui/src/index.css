@@ -1,23 +1,69 @@
 @import 'tailwindcss';
 
-/* ── Liquid Obsidian tokens ─────────────────────────────────────────────
+/* ── Local fonts (no CDN): latin + latin-ext cover Turkish ───────────── */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('../node_modules/@fontsource-variable/inter/files/inter-latin-ext-wght-normal.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F,
+    U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 800;
+  src: url('../node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2')
+    format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 800;
+  src: url('../node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-ext-wght-normal.woff2')
+    format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F,
+    U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* ── Executive Dark Pro tokens ──────────────────────────────────────────
    The three --kz-* variables are rewritten at runtime by Theme Studio. */
 :root {
-  --kz-accent: #00ffb4; /* Quantum Mint   */
-  --kz-ghost: #ff2a5f; /* Laser Crimson  */
-  --kz-glass-a: 0.72;
+  --kz-accent: #10b981; /* cold emerald */
+  --kz-ghost: #e11d48; /* panic / destructive */
+  --kz-glass-a: 0.92;
   color-scheme: dark;
 }
 
 @theme inline {
-  --color-obsidian: #000000;
+  --color-obsidian: #09090b;
+  --color-surface: #0d0e12;
+  --color-raised: #15161c;
   --color-accent: var(--kz-accent);
   --color-ghost: var(--kz-ghost);
-  --color-ink: #f4f4f6;
-  --color-ink-dim: #a1a1ad; /* 7.9:1 on #000 — passes AA for body text */
+  --color-danger-ink: color-mix(in srgb, var(--kz-ghost) 68%, #fff); /* readable as text */
+  --color-warn: #f59e0b;
+  --color-ink: #ececef;
+  --color-ink-dim: #a1a1aa; /* 7.8:1 on obsidian */
+  --color-ink-faint: #85858f; /* 5.4:1 on obsidian */
   --color-line: rgba(255, 255, 255, 0.08);
-  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
-  --font-mono: ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas, monospace;
+  --color-line-strong: rgba(255, 255, 255, 0.16);
+  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Code', Consolas, monospace;
 }
 
 html,
@@ -28,35 +74,35 @@ body,
 
 body {
   margin: 0;
-  background: #000;
+  background: #09090b;
   color: var(--color-ink);
   font-family: var(--font-sans);
-  font-size: 16px;
+  font-size: 14px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   overflow: hidden;
 }
 
-/* Glass surface: rgba(18,18,22,.72) + blur-2xl + 1px hairline */
+/* Translucent surface for drawers, popovers and dialogs. */
 .glass {
-  background: rgba(18, 18, 22, var(--kz-glass-a));
-  -webkit-backdrop-filter: blur(40px);
-  backdrop-filter: blur(40px);
+  background: rgba(13, 14, 18, var(--kz-glass-a));
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
   border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .telemetry {
   font-family: var(--font-mono);
-  font-size: 0.75rem;
-  letter-spacing: 0.08em;
+  font-size: 0.6875rem;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Visible keyboard focus everywhere (never remove outlines without a replacement) */
 :where(button, a, input, select, textarea, [role='menuitem'], [role='separator'], [tabindex]):focus-visible {
   outline: 2px solid var(--kz-accent);
-  outline-offset: 2px;
-  border-radius: 8px;
+  outline-offset: 1px;
 }
 .ghost-mode :where(button, a, input, select, textarea, [tabindex]):focus-visible {
   outline-color: #6b7280;
@@ -64,6 +110,34 @@ body {
 
 ::selection {
   background: color-mix(in srgb, var(--kz-accent) 35%, transparent);
+}
+
+/* Motion is one-shot, transform/opacity only: nothing animates while idle. */
+.kz-fade {
+  animation: kz-fade 100ms ease-out both;
+}
+.kz-pop {
+  animation: kz-pop 140ms ease-out both;
+}
+.kz-slide {
+  animation: kz-slide 160ms ease-out both;
+}
+@keyframes kz-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes kz-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.985);
+  }
+}
+@keyframes kz-slide {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -77,79 +151,16 @@ body {
   }
 }
 
-/* Scrollbars that match the obsidian theme */
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
 }
-
-/* ── Cockpit FX (see components/fx.tsx) ──────────────────────────────── */
-
-/* Magic UI shimmer: a spark slides across and spins behind the button face */
-.kz-shimmer-box {
-  container-type: size;
-}
-.kz-shimmer-slide {
-  animation: kz-shimmer-slide var(--speed, 3s) ease-in-out infinite alternate;
-}
-.kz-shimmer-spin {
-  translate: 0 0;
-  background: conic-gradient(
-    from calc(270deg - (var(--spread, 90deg) * 0.5)),
-    transparent 0,
-    var(--shimmer-color, #fff) var(--spread, 90deg),
-    transparent var(--spread, 90deg)
-  );
-  animation: kz-spin-around calc(var(--speed, 3s) * 2) infinite linear;
-}
-@keyframes kz-shimmer-slide {
-  to {
-    transform: translate(calc(100cqw - 100%), 0);
-  }
-}
-@keyframes kz-spin-around {
-  0% {
-    transform: translateZ(0) rotate(0);
-  }
-  15%,
-  35% {
-    transform: translateZ(0) rotate(90deg);
-  }
-  65%,
-  85% {
-    transform: translateZ(0) rotate(270deg);
-  }
-  100% {
-    transform: translateZ(0) rotate(360deg);
-  }
-}
-
-/* HUD ring: slow dashed orbit behind the radial command ring */
-@keyframes kz-orbit {
-  to {
-    transform: rotate(360deg);
-  }
-}
-.kz-orbit {
-  animation: kz-orbit 40s linear infinite;
+.no-scrollbar {
+  scrollbar-width: none;
 }
 
 /* Drag handle of the frameless window: never let text selection or image drags start there */
 [data-tauri-drag-region] {
   -webkit-user-select: none;
   user-select: none;
-}
-
-/* Primary-button sheen: one soft sweep every few seconds */
-@keyframes kz-sheen {
-  0%,
-  62% {
-    transform: translateX(0) skewX(-12deg);
-  }
-  100% {
-    transform: translateX(520%) skewX(-12deg);
-  }
-}
-.kz-sheen {
-  animation: kz-sheen 3.8s ease-in-out infinite;
 }

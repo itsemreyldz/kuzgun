@@ -1,0 +1,55 @@
+import { useUI } from '../store';
+import { hostOf } from '../lib/url';
+import { shortUrl } from '../lib/telemetry';
+import type { Tab, TabError } from '../lib/types';
+import { Button } from './ui';
+import { AlertIcon, ShieldIcon } from './icons';
+
+export const ERROR_COPY: Record<TabError['code'], { title: string; body: string }> = {
+  dns: { title: 'Sunucu bulunamadı', body: 'Alan adı çözümlenemedi. Adresi kontrol edin veya birazdan yeniden deneyin.' },
+  connect: { title: 'Bağlantı kurulamadı', body: 'Sunucu yanıt vermiyor veya bağlantıyı reddediyor.' },
+  timeout: { title: 'Zaman aşımı', body: 'Sunucu zamanında yanıt vermedi.' },
+  offline: { title: 'İnternet bağlantısı yok', body: 'Ağ bağlantınızı kontrol edip yeniden deneyin.' },
+  certificate: {
+    title: 'Güvenli bağlantı kurulamadı',
+    body: 'Sitenin sertifikası doğrulanamadı. Verilerinizi korumak için sayfa açılmadı.',
+  },
+  engine: { title: 'Sayfa motoru başlatılamadı', body: 'Kalkan bu sayfaya bağlanamadığı için sayfa yüklenmedi.' },
+  blocked: { title: 'Kalkan bu adresi engelledi', body: 'Adres bir izleyici, reklam veya zararlı içerik listesinde.' },
+};
+
+/** Shown instead of the native page (which is hidden while this is on screen). */
+export function ErrorPage({ tab }: { tab: Tab }) {
+  const error = tab.error!;
+  const copy = ERROR_COPY[error.code];
+  const blocked = error.code === 'blocked';
+
+  const allowSite = async () => {
+    const s = useUI.getState();
+    await s.setSiteShield(error.url, false);
+    await s.navigate(tab.id, error.url);
+  };
+
+  return (
+    <div className="flex h-full items-center justify-center overflow-y-auto bg-obsidian p-6" data-testid="error-page">
+      <div className="max-w-md" role="alert">
+        <span className={blocked ? 'text-accent' : 'text-warn'}>
+          {blocked ? <ShieldIcon width={28} height={28} /> : <AlertIcon width={28} height={28} />}
+        </span>
+        <h1 className="mt-3 text-lg font-semibold">{copy.title}</h1>
+        <p className="mt-1 text-[13px] text-ink-dim">{copy.body}</p>
+        <p className="mt-3 break-all rounded-md border border-line bg-surface px-3 py-2 font-mono text-xs text-ink-dim">{shortUrl(error.url, 160)}</p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Button variant="primary" onClick={() => void useUI.getState().pageAction('reload')}>
+            Yeniden dene
+          </Button>
+          {blocked && <Button onClick={() => void allowSite()}>{hostOf(error.url)} için Kalkanı kapat ve aç</Button>}
+          <Button variant="quiet" onClick={() => useUI.getState().focusAddress()}>
+            Başka bir adres gir
+          </Button>
+        </div>
+        <p className="telemetry mt-5 text-ink-faint">HATA KODU • {error.code}</p>
+      </div>
+    </div>
+  );
+}

@@ -1,7 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type PointerEvent } from 'react';
-import { useUI } from '../store';
+import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { SPLIT_MAX, SPLIT_MIN, useUI } from '../store';
 import { panes } from '../lib/panes';
+import { tagOf } from '../lib/tags';
 import type { Tab } from '../lib/types';
+import { ErrorPage } from './ErrorPage';
 import { StartPage } from './StartPage';
 import { CloseIcon } from './icons';
 
@@ -33,26 +35,39 @@ function NativePane({ tab }: { tab: Tab }) {
     };
   }, [tab.id]);
 
-  return <div ref={box} data-testid="native-pane" data-pane-id={tab.id} className="h-full w-full bg-black" />;
+  return <div ref={box} data-testid="native-pane" data-pane-id={tab.id} className="h-full w-full bg-obsidian" />;
 }
 
 function Page({ tab }: { tab: Tab }) {
+  if (tab.error) return <ErrorPage tab={tab} />;
   return tab.url ? <NativePane tab={tab} /> : <StartPage tabId={tab.id} />;
 }
 
-function PaneHeader({ tab, children }: { tab: Tab; children?: React.ReactNode }) {
+function PaneHeader({ tab, focused, children }: { tab: Tab; focused: boolean; children?: ReactNode }) {
+  const tag = tagOf(tab.tag);
   return (
-    <div className="flex min-h-9 items-center gap-2 border-b border-line bg-black/60 px-3 text-xs text-ink-dim">
-      <span className={`h-2 w-2 shrink-0 rounded-full ${tab.isPrivate ? 'bg-ghost' : 'bg-accent'}`} aria-hidden="true" />
-      <span className="truncate">{tab.title}</span>
+    <div className={`flex h-7 shrink-0 items-center gap-2 border-b border-line px-2 text-xs ${focused ? 'bg-raised text-ink' : 'bg-surface text-ink-dim'}`}>
+      <button type="button" onClick={() => useUI.getState().selectTab(tab.id)} className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left">
+        <span
+          className={`h-1.5 w-1.5 shrink-0 rounded-full ${tab.isPrivate ? 'bg-ghost' : focused ? 'bg-accent' : 'bg-white/25'}`}
+          aria-hidden="true"
+        />
+        <span className="truncate">{tab.title}</span>
+        {tag && (
+          <span className="telemetry shrink-0" style={{ color: tag.color }}>
+            {tag.label}
+          </span>
+        )}
+      </button>
       {children}
     </div>
   );
 }
 
 /**
- * Hosts one or two panes. The second pane shows any other tab; the divider is
- * draggable (pointer) and keyboard-operable (arrow keys, Home/End).
+ * Hosts one or two panes. The focused side carries an accent frame (drawn around
+ * the native page, which would cover anything on top of it); the divider is
+ * draggable and keyboard-operable.
  */
 export function SplitViewManager() {
   const tabs = useUI((s) => s.tabs);
@@ -62,56 +77,58 @@ export function SplitViewManager() {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => () => panes.suspend('drag', false), []);
 
-  const primary = tabs.find((t) => t.id === activeId) ?? tabs[0];
-  const secondary = split.enabled ? tabs.find((t) => t.id === split.secondaryId) : undefined;
-  if (!primary) return null;
+  const active = tabs.find((t) => t.id === activeId) ?? tabs[0];
+  const left = split.enabled ? tabs.find((t) => t.id === split.left) : undefined;
+  const right = split.enabled ? tabs.find((t) => t.id === split.right) : undefined;
+
+  if (!left || !right) {
+    if (!active) return null;
+    return (
+      <div className="relative h-full min-h-0 flex-1" data-testid="pane-single">
+        <Page key={active.id} tab={active} />
+      </div>
+    );
+  }
 
   const vertical = split.orientation === 'row'; // panes side by side → separator is vertical
+  const pct = Math.round(split.ratio * 100);
 
   const drag = (e: PointerEvent<HTMLDivElement>) => {
     if (e.buttons !== 1 || !box.current) return;
     const r = box.current.getBoundingClientRect();
-    const ratio = vertical ? (e.clientX - r.left) / r.width : (e.clientY - r.top) / r.height;
-    setSplit({ ratio });
+    setSplit({ ratio: vertical ? (e.clientX - r.left) / r.width : (e.clientY - r.top) / r.height });
   };
 
   const key = (e: KeyboardEvent<HTMLDivElement>) => {
-    const dec = vertical ? 'ArrowLeft' : 'ArrowUp';
-    const inc = vertical ? 'ArrowRight' : 'ArrowDown';
-    if (e.key === dec) setSplit({ ratio: split.ratio - STEP });
-    else if (e.key === inc) setSplit({ ratio: split.ratio + STEP });
-    else if (e.key === 'Home') setSplit({ ratio: 0.2 });
-    else if (e.key === 'End') setSplit({ ratio: 0.8 });
+    if (e.key === (vertical ? 'ArrowLeft' : 'ArrowUp')) setSplit({ ratio: split.ratio - STEP });
+    else if (e.key === (vertical ? 'ArrowRight' : 'ArrowDown')) setSplit({ ratio: split.ratio + STEP });
+    else if (e.key === 'Home') setSplit({ ratio: SPLIT_MIN });
+    else if (e.key === 'End') setSplit({ ratio: SPLIT_MAX });
     else if (e.key === 'Enter') setSplit({ ratio: 0.5 });
     else return;
     e.preventDefault();
   };
 
-  if (!secondary) {
-    return (
-      <div className="relative h-full min-h-0 flex-1" data-testid="pane-single">
-        <Page tab={primary} />
-      </div>
-    );
-  }
+  const showOnRight = (id: string) => {
+    const s = useUI.getState();
+    s.selectTab(right.id); // focus the right side, so the chosen tab replaces it
+    s.selectTab(id);
+  };
 
-  const others = tabs.filter((t) => t.id !== primary.id);
-  const pct = Math.round(split.ratio * 100);
+  const frame = (id: string) =>
+    `flex min-h-0 min-w-0 flex-col border-2 ${activeId === id ? 'border-accent/70' : 'border-transparent'}`;
 
   return (
-    <div
-      ref={box}
-      data-testid="pane-split"
-      className={`flex min-h-0 flex-1 ${vertical ? 'flex-row' : 'flex-col'}`}
-    >
+    <div ref={box} data-testid="pane-split" className={`flex min-h-0 flex-1 ${vertical ? 'flex-row' : 'flex-col'}`}>
       <section
         aria-label="Birinci bölme"
-        className="flex min-h-0 min-w-0 flex-col"
+        data-focused={activeId === left.id}
+        className={frame(left.id)}
         style={{ flexBasis: `${split.ratio * 100}%`, flexGrow: 0, flexShrink: 0 }}
       >
-        <PaneHeader tab={primary} />
+        <PaneHeader tab={left} focused={activeId === left.id} />
         <div className="min-h-0 flex-1">
-          <Page tab={primary} />
+          <Page key={left.id} tab={left} />
         </div>
       </section>
 
@@ -120,8 +137,8 @@ export function SplitViewManager() {
         tabIndex={0}
         aria-orientation={vertical ? 'vertical' : 'horizontal'}
         aria-label="Bölme genişliği"
-        aria-valuemin={20}
-        aria-valuemax={80}
+        aria-valuemin={Math.round(SPLIT_MIN * 100)}
+        aria-valuemax={Math.round(SPLIT_MAX * 100)}
         aria-valuenow={pct}
         aria-valuetext={`Birinci bölme yüzde ${pct}`}
         onPointerDown={(e) => {
@@ -132,47 +149,47 @@ export function SplitViewManager() {
         onPointerCancel={() => panes.suspend('drag', false)}
         onLostPointerCapture={() => panes.suspend('drag', false)}
         onPointerMove={drag}
+        onDoubleClick={() => setSplit({ ratio: 0.5 })}
         onKeyDown={key}
-        className={`group relative shrink-0 bg-line transition-colors hover:bg-accent/50 focus-visible:bg-accent ${
-          vertical ? 'w-2 cursor-col-resize' : 'h-2 cursor-row-resize'
-        } touch-none`}
+        className={`group relative shrink-0 touch-none bg-line transition-colors hover:bg-accent/50 focus-visible:bg-accent ${
+          vertical ? 'w-1.5 cursor-col-resize' : 'h-1.5 cursor-row-resize'
+        }`}
       >
         <span
-          className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-ink-dim group-hover:bg-accent ${
-            vertical ? 'h-10 w-0.5' : 'h-0.5 w-10'
+          className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-ink-faint group-hover:bg-accent ${
+            vertical ? 'h-8 w-0.5' : 'h-0.5 w-8'
           }`}
           aria-hidden="true"
         />
       </div>
 
-      <section aria-label="İkinci bölme" className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <PaneHeader tab={secondary}>
-          <label className="sr-only" htmlFor="second-pane-tab">
-            İkinci bölmede gösterilecek sekme
-          </label>
+      <section aria-label="İkinci bölme" data-focused={activeId === right.id} className={`${frame(right.id)} flex-1`}>
+        <PaneHeader tab={right} focused={activeId === right.id}>
           <select
-            id="second-pane-tab"
-            value={secondary.id}
-            onChange={(e) => setSplit({ secondaryId: e.target.value })}
-            className="ml-auto min-h-8 max-w-[40%] cursor-pointer rounded-md border border-line bg-black px-2 text-xs text-ink"
+            aria-label="İkinci bölmede gösterilecek sekme"
+            value={right.id}
+            onChange={(e) => showOnRight(e.target.value)}
+            className="h-5 max-w-[40%] cursor-pointer rounded border border-line bg-obsidian px-1 text-[11px] text-ink"
           >
-            {others.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.title}
-              </option>
-            ))}
+            {tabs
+              .filter((t) => t.id !== left.id)
+              .map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.title}
+                </option>
+              ))}
           </select>
           <button
             type="button"
             aria-label="Bölmeyi kapat"
-            onClick={() => setSplit({ enabled: false })}
-            className="min-h-8 min-w-8 cursor-pointer rounded-md text-ink-dim hover:bg-white/10 hover:text-ink"
+            onClick={() => useUI.getState().toggleSplit()}
+            className="grid h-5 w-5 shrink-0 cursor-pointer place-items-center rounded text-ink-dim hover:bg-white/10 hover:text-ink"
           >
-            <CloseIcon width={16} height={16} className="mx-auto" />
+            <CloseIcon width={12} height={12} />
           </button>
         </PaneHeader>
         <div className="min-h-0 flex-1">
-          <Page tab={secondary} />
+          <Page key={right.id} tab={right} />
         </div>
       </section>
     </div>

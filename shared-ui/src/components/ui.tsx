@@ -1,66 +1,61 @@
-import { useId, type ButtonHTMLAttributes, type HTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  type ButtonHTMLAttributes,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { nodeId } from '../lib/telemetry';
+import { CloseIcon } from './icons';
 
-/** Liquid Obsidian glass surface. */
-export function GlassPanel({ className = '', ...rest }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={`glass rounded-2xl ${className}`} {...rest} />;
-}
-
-type BtnVariant = 'primary' | 'ghost' | 'danger' | 'quiet';
+type BtnVariant = 'primary' | 'secondary' | 'danger' | 'quiet';
 
 const VARIANTS: Record<BtnVariant, string> = {
   primary: 'bg-accent text-black font-semibold hover:brightness-110 active:brightness-95',
-  ghost: 'border border-line bg-white/5 text-ink hover:bg-white/10 active:bg-white/15',
-  danger: 'bg-ghost text-black font-semibold hover:brightness-110 active:brightness-95',
-  quiet: 'text-ink-dim hover:text-ink hover:bg-white/10',
+  secondary: 'border border-line bg-white/[0.04] text-ink hover:bg-white/[0.09] hover:border-line-strong',
+  danger: 'bg-ghost text-white font-semibold hover:brightness-110 active:brightness-95',
+  quiet: 'text-ink-dim hover:text-ink hover:bg-white/[0.07]',
 };
 
-interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: BtnVariant;
-}
-
-/** 44px minimum touch target, visible disabled state, no hover-only affordances. Primary buttons carry the Shimmer spark. */
-export function Button({ variant = 'ghost', className = '', type = 'button', children, ...rest }: ButtonProps) {
+export function Button({
+  variant = 'secondary',
+  className = '',
+  type = 'button',
+  ...rest
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: BtnVariant }) {
   return (
     <button
       type={type}
-      className={`relative isolate inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-xl px-4 text-sm transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-40 ${VARIANTS[variant]} ${className}`}
+      className={`inline-flex min-h-9 cursor-pointer items-center justify-center gap-2 rounded-md px-3.5 text-[13px] transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-40 ${VARIANTS[variant]} ${className}`}
       {...rest}
-    >
-      {variant === 'primary' && !rest.disabled && (
-        <span aria-hidden="true" className="kz-sheen pointer-events-none absolute inset-y-0 -left-1/2 w-1/3 -skew-x-12 bg-gradient-to-r from-transparent via-white/45 to-transparent" />
-      )}
-      {children}
-    </button>
+    />
   );
 }
 
 export function IconButton({
   label,
   pressed,
-  tone = 'default',
+  hint,
   className = '',
   children,
   ...rest
 }: ButtonHTMLAttributes<HTMLButtonElement> & {
   label: string;
   pressed?: boolean;
-  /** `ghost`: Laser Crimson icon (private / burn actions). Replaces the dim default instead of fighting it in CSS order. */
-  tone?: 'default' | 'ghost';
+  /** Extra tooltip text, e.g. the shortcut. */
+  hint?: string;
   children: ReactNode;
 }) {
   return (
     <button
       type="button"
       aria-label={label}
-      title={label}
+      title={hint ? `${label} (${hint})` : label}
       aria-pressed={pressed}
-      className={`inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-40 ${
-        pressed
-          ? 'bg-accent/15 text-accent'
-          : tone === 'ghost'
-            ? 'text-ghost drop-shadow-[0_0_6px_var(--kz-ghost)] hover:bg-ghost/15'
-            : 'text-ink-dim hover:bg-white/10 hover:text-ink'
+      className={`inline-flex h-8 min-w-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-md transition-colors duration-150 disabled:cursor-default disabled:opacity-35 ${
+        pressed ? 'bg-accent/15 text-accent' : 'text-ink-dim enabled:hover:bg-white/[0.08] enabled:hover:text-ink'
       } ${className}`}
       {...rest}
     >
@@ -68,6 +63,9 @@ export function IconButton({
     </button>
   );
 }
+
+export const inputClass =
+  'min-h-9 w-full rounded-md border border-line bg-obsidian px-3 text-[13px] text-ink placeholder:text-ink-faint focus:border-accent';
 
 /** Labelled input; the label is always visible (never placeholder-only). */
 export function Field({
@@ -81,18 +79,12 @@ export function Field({
   const describedBy = error ? `${id}-err` : hint ? `${id}-hint` : undefined;
   return (
     <div className={`flex flex-col gap-1.5 ${className}`}>
-      <label htmlFor={id} className="text-sm font-medium text-ink">
+      <label htmlFor={id} className="text-[13px] font-medium text-ink">
         {label}
       </label>
-      <input
-        id={id}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={describedBy}
-        className="min-h-11 rounded-xl border border-line bg-black/50 px-3 text-base text-ink placeholder:text-ink-dim/70 focus:border-accent"
-        {...rest}
-      />
+      <input id={id} aria-invalid={error ? true : undefined} aria-describedby={describedBy} className={inputClass} {...rest} />
       {error ? (
-        <p id={`${id}-err`} role="alert" className="text-sm text-ghost">
+        <p id={`${id}-err`} role="alert" className="text-[13px] text-danger-ink">
           {error}
         </p>
       ) : hint ? (
@@ -119,9 +111,9 @@ export function Switch({
 }) {
   const id = useId();
   return (
-    <div className="flex min-h-11 items-center justify-between gap-4 py-1">
+    <div className="flex min-h-11 items-center justify-between gap-4 py-1.5">
       <div className="min-w-0">
-        <div id={`${id}-l`} className="text-sm font-medium">
+        <div id={`${id}-l`} className="text-[13px] font-medium">
           {label}
         </div>
         {description && <div className="text-xs text-ink-dim">{description}</div>}
@@ -133,19 +125,24 @@ export function Switch({
         aria-labelledby={`${id}-l`}
         disabled={disabled}
         onClick={() => onChange(!checked)}
-        className={`relative h-7 w-12 shrink-0 cursor-pointer rounded-full border border-line transition-colors duration-150 disabled:opacity-40 ${
-          checked ? 'bg-accent' : 'bg-white/10'
+        className={`relative h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-40 ${
+          checked ? 'bg-accent' : 'bg-white/15'
         }`}
       >
         <span
-          className={`absolute top-0.5 h-6 w-6 rounded-full bg-white transition-all duration-150 ${
-            checked ? 'left-[22px] bg-black' : 'left-0.5'
+          aria-hidden="true"
+          className={`absolute left-0.5 top-0.5 h-4 w-4 rounded-full transition-transform duration-150 ${
+            checked ? 'translate-x-4 bg-black' : 'bg-white'
           }`}
         />
       </button>
     </div>
   );
 }
+
+export const Kbd = ({ children }: { children: ReactNode }) => (
+  <kbd className="rounded border border-line bg-white/[0.04] px-1 font-mono text-[10px] text-ink-dim">{children}</kbd>
+);
 
 /** `NODE #00418 • XCHACHA20 ACTIVE • 12 BLOCKED` */
 export function Telemetry({
@@ -160,10 +157,10 @@ export function Telemetry({
   className?: string;
 }) {
   return (
-    <p className={`telemetry text-ink-dim ${className}`} aria-label="Sistem telemetrisi">
+    <p className={`telemetry whitespace-nowrap text-ink-faint ${className}`} aria-label="Sistem telemetrisi">
       NODE #{nodeId(seed)} <span aria-hidden="true">•</span> XCHACHA20{' '}
-      <span className={active ? 'text-accent' : 'text-ghost'}>{active ? 'ACTIVE' : 'LOCKED'}</span>{' '}
-      <span aria-hidden="true">•</span> {blocked} BLOCKED
+      <span className={active ? 'text-accent' : 'text-warn'}>{active ? 'ACTIVE' : 'LOCKED'}</span>{' '}
+      <span aria-hidden="true">•</span> <span className="text-ink-dim">{blocked} BLOCKED</span>
     </p>
   );
 }
@@ -175,17 +172,146 @@ export function Toast({ message, onClose }: { message: string | null; onClose: (
       role="status"
       aria-live="polite"
       // Sits in the status-bar band: native page webviews cover everything above it.
-      className="glass fixed bottom-0 left-1/2 z-[60] flex h-9 max-w-[90vw] -translate-x-1/2 items-center gap-3 rounded-xl px-4 text-sm"
+      className="kz-fade fixed bottom-0 left-1/2 z-[70] flex h-[26px] max-w-[80vw] -translate-x-1/2 items-center gap-2 border-x border-t border-line-strong bg-raised pl-3 pr-1 text-xs"
     >
-      <span>{message}</span>
+      <span className="truncate" title={message}>
+        {message}
+      </span>
       <button
         type="button"
         onClick={onClose}
         aria-label="Bildirimi kapat"
-        className="min-h-9 min-w-9 cursor-pointer text-ink-dim hover:text-ink"
+        className="grid h-5 w-5 shrink-0 cursor-pointer place-items-center rounded text-ink-dim hover:text-ink"
       >
-        ×
+        <CloseIcon width={12} height={12} />
       </button>
     </div>
   );
 }
+
+const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea, [href], [tabindex]:not([tabindex="-1"])';
+
+/** Escape closes, Tab stays inside, focus returns to whatever opened it. */
+export function useDialogFocus(ref: RefObject<HTMLElement | null>, onClose: () => void, trap = true) {
+  const close = useRef(onClose);
+  close.current = onClose;
+
+  useEffect(() => {
+    const box = ref.current;
+    const opener = document.activeElement;
+    if (box && !box.contains(document.activeElement)) {
+      (box.querySelector<HTMLElement>('[data-autofocus]') ?? box.querySelector<HTMLElement>(FOCUSABLE))?.focus();
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        close.current();
+        return;
+      }
+      if (!trap || e.key !== 'Tab' || !box) return;
+      const els = Array.from(box.querySelectorAll<HTMLElement>(FOCUSABLE));
+      const first = els[0];
+      const last = els[els.length - 1];
+      const inside = box.contains(document.activeElement);
+      if (e.shiftKey && (document.activeElement === first || !inside)) {
+        e.preventDefault();
+        last?.focus();
+      } else if (!e.shiftKey && (document.activeElement === last || !inside)) {
+        e.preventDefault();
+        first?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      // Only give focus back if nothing else has claimed it meanwhile.
+      const held = !document.activeElement || document.activeElement === document.body || box?.contains(document.activeElement);
+      if (held && opener instanceof HTMLElement && opener.isConnected) opener.focus();
+    };
+  }, [ref, trap]);
+}
+
+/** Centred modal dialog over a dimmed backdrop. */
+export function Modal({
+  title,
+  description,
+  onClose,
+  children,
+  className = 'max-w-lg',
+}: {
+  title: string;
+  description?: ReactNode;
+  onClose: () => void;
+  children: ReactNode;
+  className?: string;
+}) {
+  const id = useId();
+  const box = useRef<HTMLDivElement>(null);
+  useDialogFocus(box, onClose);
+  return (
+    <div
+      className="kz-fade fixed inset-0 z-[55] flex items-center justify-center bg-black/60 p-4"
+      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+    >
+      <div
+        ref={box}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={id}
+        className={`glass kz-pop max-h-full w-full overflow-y-auto rounded-lg p-5 shadow-2xl ${className}`}
+      >
+        <h2 id={id} className="text-base font-semibold">
+          {title}
+        </h2>
+        {description && <div className="mt-1 text-[13px] text-ink-dim">{description}</div>}
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** Side sheet between the command bar and the status bar. */
+export function Drawer({
+  title,
+  onClose,
+  children,
+  actions,
+}: {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+  actions?: ReactNode;
+}) {
+  const id = useId();
+  const box = useRef<HTMLElement>(null);
+  useDialogFocus(box, onClose);
+  return (
+    <div className="fixed inset-x-0 bottom-[26px] top-[81px] z-40 bg-black/50" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <aside
+        ref={box}
+        role="dialog"
+        aria-labelledby={id}
+        className="glass kz-slide absolute bottom-0 right-0 top-0 flex w-[min(400px,100vw)] flex-col border-y-0 border-r-0"
+      >
+        <header className="flex min-h-11 items-center gap-2 border-b border-line pl-4 pr-2">
+          <h2 id={id} className="flex-1 text-[13px] font-semibold">
+            {title}
+          </h2>
+          {actions}
+          <IconButton label="Paneli kapat" onClick={onClose}>
+            <CloseIcon width={16} height={16} />
+          </IconButton>
+        </header>
+        {children}
+      </aside>
+    </div>
+  );
+}
+
+export const Empty = ({ icon, title, children }: { icon: ReactNode; title: string; children?: ReactNode }) => (
+  <div className="flex flex-col items-center gap-1.5 px-6 py-10 text-center">
+    <span className="text-ink-faint">{icon}</span>
+    <p className="text-[13px] font-medium">{title}</p>
+    {children && <p className="text-xs text-ink-dim">{children}</p>}
+  </div>
+);

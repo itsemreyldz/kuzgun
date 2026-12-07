@@ -17,16 +17,24 @@ export const STATS: ShieldStats = {
 export function makeVault(over: Partial<VaultView['data']> = {}): VaultView {
   return {
     data: {
-      schema_version: 2,
+      schema_version: 3,
       settings: {
         auto_update: true,
         shield_enabled: true,
         block_third_party_cookies: true,
         fingerprint_guard: true,
         ghost_decoy: 'news',
+        save_history: true,
+        memory_saver: true,
+        sleep_after_minutes: 15,
+        preconnect: true,
       },
-      theme: { accent: '#00FFB4', ghost_accent: '#FF2A5F', glass_opacity: 0.72 },
+      theme: { accent: '#10B981', ghost_accent: '#E11D48', glass_opacity: 0.92 },
       bookmarks: [],
+      folders: [],
+      history: [],
+      session: [],
+      shield_exceptions: [],
       filter_serial: 1,
       ...over,
     },
@@ -67,6 +75,26 @@ export const bridgeModule = {
     setGhostDecoy: fn(),
     addBookmark: fn(),
     removeBookmark: fn(),
+    updateBookmark: fn(),
+    createFolder: fn(),
+    renameFolder: fn(),
+    removeFolder: fn(),
+    historyRecord: fn(),
+    historyRemove: fn(),
+    historyClear: fn(),
+    sessionSave: fn(),
+    sessionClear: fn(),
+    downloadsList: fn(),
+    downloadCancel: fn(),
+    downloadRemove: fn(),
+    downloadSave: fn(),
+    downloadReveal: fn(),
+    onDownloadsChanged: fn(),
+    netPrefetch: fn(),
+    shieldSetSite: fn(),
+    onShieldChanged: fn(),
+    panesAudible: fn(),
+    shellFocus: fn(),
     shieldCheck: fn(),
     shieldStats: fn(),
     shieldEventsSince: fn(),
@@ -99,4 +127,16 @@ export function resetBridgeMock() {
   b.vaultLock!.mockResolvedValue(undefined);
   b.onUpdateReady!.mockResolvedValue(() => {});
   b.onFiltersUpdated!.mockResolvedValue(() => {});
+  b.onShieldChanged!.mockResolvedValue(() => {});
+  b.onDownloadsChanged!.mockResolvedValue(() => {});
+  b.historyRecord!.mockResolvedValue(null);
+  b.sessionSave!.mockResolvedValue(undefined);
+  b.downloadsList!.mockResolvedValue([]);
+  b.downloadCancel!.mockResolvedValue(undefined);
+  b.downloadRemove!.mockResolvedValue(undefined);
+  b.downloadReveal!.mockResolvedValue(undefined);
+  b.netPrefetch!.mockResolvedValue(true);
+  b.panesAudible!.mockResolvedValue([]);
+  b.shellFocus!.mockResolvedValue(undefined);
+  b.paneHistory!.mockResolvedValue(undefined);
 }

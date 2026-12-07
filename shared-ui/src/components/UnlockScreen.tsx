@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useUI } from '../store';
 import { errorText, TAGLINE } from '../i18n';
-import { LiquidAurora, SpotlightCard } from './fx';
 import { Button, Field, Telemetry } from './ui';
 
 export function UnlockScreen() {
@@ -20,11 +19,10 @@ export function UnlockScreen() {
   }
 
   return (
-    <main className="relative isolate flex h-full flex-col items-center justify-center gap-6 bg-black p-4">
-      <LiquidAurora opacity={0.38} className="-z-10" />
-      <SpotlightCard beam className="w-full max-w-sm p-6">
-        <img src="/kuzgun-icon.svg" alt="" width={56} height={56} className="mb-4" />
-        <h1 className="text-2xl font-semibold tracking-tight">KUZGUN</h1>
+    <main className="flex h-full flex-col items-center justify-center gap-6 bg-obsidian p-4">
+      <div className="w-full max-w-sm rounded-lg border border-line bg-surface p-6">
+        <img src="/kuzgun-icon.svg" alt="" width={40} height={40} className="mb-4" />
+        <h1 className="text-lg font-semibold tracking-[0.18em]">KUZGUN</h1>
         <p className="mb-5 text-sm text-ink-dim">{TAGLINE}</p>
         <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
           <Field
@@ -40,7 +38,7 @@ export function UnlockScreen() {
             {busy ? 'Açılıyor… (Argon2id)' : 'Kasayı aç'}
           </Button>
         </form>
-      </SpotlightCard>
+      </div>
       <Telemetry seed={info?.data_dir ?? 'kuzgun'} blocked={0} active={false} />
     </main>
   );

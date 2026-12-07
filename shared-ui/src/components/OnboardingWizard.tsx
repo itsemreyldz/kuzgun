@@ -1,11 +1,10 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
 import { useUI } from '../store';
 import { passwordStrength } from '../lib/password';
 import { errorText, STRENGTH_HINT, STRENGTH_LABEL, TAGLINE, TAGLINE_EN } from '../i18n';
 import type { DecoyKind, Settings } from '../lib/types';
-import { Button, Field, GlassPanel, Switch } from './ui';
-import { EyeIcon, GhostIcon, LockIcon, ShieldIcon } from './icons';
+import { Button, Field, Switch } from './ui';
+import { EraserIcon, EyeIcon, LockIcon, ShieldIcon } from './icons';
 
 const DEFAULTS: Settings = {
   auto_update: true,
@@ -13,6 +12,10 @@ const DEFAULTS: Settings = {
   block_third_party_cookies: true,
   fingerprint_guard: true,
   ghost_decoy: 'news',
+  save_history: true,
+  memory_saver: true,
+  sleep_after_minutes: 15,
+  preconnect: true,
 };
 
 const STEPS = ['Hoş geldiniz', 'Gizlilik', 'Ana parola'] as const;
@@ -44,7 +47,7 @@ export function OnboardingWizard() {
 
   return (
     <main className="flex h-full items-center justify-center overflow-y-auto p-4">
-      <GlassPanel className="w-full max-w-xl p-6 sm:p-8">
+      <div className="m-auto w-full max-w-xl rounded-lg border border-line bg-surface p-6 sm:p-8">
         <header className="mb-6">
           <p className="telemetry text-accent">KUZGUN OS • KURULUM</p>
           <ol className="mt-3 flex gap-2" aria-label="Kurulum adımları">
@@ -62,18 +65,11 @@ export function OnboardingWizard() {
           </p>
         </header>
 
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
-            key={step}
-            initial={{ opacity: 0, x: 16 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -16 }}
-            transition={{ duration: 0.18, ease: 'easeOut' }}
-          >
+          <div key={step} className="kz-fade">
             {step === 0 && (
               <section aria-labelledby="ob-h0">
-                <img src="/kuzgun-icon.svg" alt="" width={72} height={72} className="mb-4" />
-                <h1 id="ob-h0" className="text-3xl font-semibold tracking-tight">
+                <img src="/kuzgun-icon.svg" alt="" width={48} height={48} className="mb-4" />
+                <h1 id="ob-h0" className="text-2xl font-semibold tracking-tight">
                   {TAGLINE}
                 </h1>
                 <p className="telemetry mt-1 text-ink-dim">{TAGLINE_EN}</p>
@@ -93,9 +89,9 @@ export function OnboardingWizard() {
                     </span>
                   </li>
                   <li className="flex gap-3">
-                    <GhostIcon className="mt-0.5 shrink-0 text-ghost" />
+                    <EraserIcon className="mt-0.5 shrink-0 text-danger-ink" />
                     <span>
-                      <strong className="text-ink">Hayalet Mod.</strong>{' '}
+                      <strong className="text-ink">Panik ekranı.</strong>{' '}
                       <kbd className="rounded bg-white/10 px-1.5 font-mono text-xs">Ctrl+Shift+X</kbd> ile RAM’i
                       yakın, arayüz saniyenin beşte birinde sıradan bir haber tarayıcısına dönüşsün.
                     </span>
@@ -109,7 +105,7 @@ export function OnboardingWizard() {
                 <h2 id="ob-h1" className="mb-2 text-xl font-semibold">
                   Gizlilik varsayılanları
                 </h2>
-                <p className="mb-3 text-sm text-ink-dim">Dilediğiniz zaman Kokpit’ten değiştirebilirsiniz.</p>
+                <p className="mb-3 text-sm text-ink-dim">Dilediğiniz zaman Ayarlar’dan değiştirebilirsiniz.</p>
                 <div className="divide-y divide-line">
                   <Switch
                     label="Kalkan"
@@ -137,13 +133,13 @@ export function OnboardingWizard() {
                 </div>
                 <fieldset className="mt-4">
                   <legend className="mb-2 flex items-center gap-2 text-sm font-medium">
-                    <EyeIcon className="text-ghost" /> Hayalet Mod kılığı
+                    <EyeIcon className="text-danger-ink" /> Panik ekranı kılığı
                   </legend>
                   <div className="grid grid-cols-2 gap-2">
                     {(['news', 'weather'] as DecoyKind[]).map((k) => (
                       <label
                         key={k}
-                        className={`flex min-h-11 cursor-pointer items-center justify-center rounded-xl border px-3 text-sm ${
+                        className={`flex min-h-9 cursor-pointer items-center justify-center rounded-md border px-3 text-sm ${
                           settings.ghost_decoy === k ? 'border-accent bg-accent/10' : 'border-line hover:bg-white/5'
                         }`}
                       >
@@ -168,7 +164,7 @@ export function OnboardingWizard() {
                   Ana parolanızı belirleyin
                 </h2>
                 <p className="mb-4 text-sm text-ink-dim">
-                  Parola yalnızca bu cihazda kullanılır. <strong className="text-ghost">Kurtarma yolu yoktur</strong> —
+                  Parola yalnızca bu cihazda kullanılır. <strong className="text-danger-ink">Kurtarma yolu yoktur</strong> —
                   kaybederseniz kasa açılamaz.
                 </p>
                 <div className="flex flex-col gap-4">
@@ -207,7 +203,7 @@ export function OnboardingWizard() {
                     onChange={(e) => setPw2(e.target.value)}
                     error={mismatch ? 'Parolalar eşleşmiyor.' : null}
                   />
-                  <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
+                  <label className="flex min-h-9 cursor-pointer items-center gap-2 text-sm">
                     <input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} className="h-4 w-4 accent-[var(--kz-accent)]" />
                     Parolayı göster
                   </label>
@@ -217,7 +213,7 @@ export function OnboardingWizard() {
                   </label>
                 </div>
                 {error && (
-                  <p role="alert" className="mt-4 text-sm text-ghost">
+                  <p role="alert" className="mt-4 text-sm text-danger-ink">
                     {errorText(error.code, error.message)}
                   </p>
                 )}
@@ -226,8 +222,7 @@ export function OnboardingWizard() {
                 </Button>
               </form>
             )}
-          </motion.div>
-        </AnimatePresence>
+          </div>
 
         <footer className="mt-6 flex justify-between gap-3">
           <Button variant="quiet" onClick={() => setStep((s) => Math.max(0, s - 1))} disabled={step === 0 || busy}>
@@ -239,7 +234,7 @@ export function OnboardingWizard() {
             </Button>
           )}
         </footer>
-      </GlassPanel>
+      </div>
     </main>
   );
 }

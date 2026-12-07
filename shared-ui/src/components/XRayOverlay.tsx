@@ -1,10 +1,8 @@
 import { useMemo, useState, type ReactElement } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
 import { useUI } from '../store';
 import { CATEGORY_LABEL } from '../i18n';
 import { clock, shortUrl } from '../lib/telemetry';
 import type { Category } from '../lib/types';
-import { HudFrame } from './fx';
 import { CloseIcon, CookieIcon, EyeIcon, FingerprintIcon, ShieldIcon } from './icons';
 
 const CATEGORY_ICON: Record<Category, ReactElement> = {
@@ -19,7 +17,7 @@ const ALL: Category[] = ['tracker', 'ad', 'fingerprint', 'cookie', 'malware'];
 
 /**
  * Live X-Ray: every tracker, cookie and fingerprinting attempt the shield
- * stopped, newest first. State comes from the store's shield poller.
+ * stopped, newest first. The shell pushes a notification whenever there is something new.
  */
 export function XRayOverlay() {
   const xray = useUI((s) => s.xray);
@@ -35,29 +33,16 @@ export function XRayOverlay() {
 
   const count = (c: Category) => events.filter((e) => e.kind === c).length;
 
+  if (!xray) return null;
   return (
-    <AnimatePresence>
-      {xray && (
-        <motion.aside
+        <aside
           aria-label="X-Ray: engellenen izleyiciler"
-          className="fixed bottom-12 right-3 top-[7.25rem] z-40 flex w-[min(380px,calc(100vw-1.5rem))] flex-col"
-          initial={{ x: 40, opacity: 0 }}
-          animate={{ x: 0, opacity: 1 }}
-          exit={{ x: 40, opacity: 0 }}
-          transition={{ duration: 0.2, ease: 'easeOut' }}
+          className="glass kz-slide fixed bottom-[26px] right-0 top-[81px] z-40 flex w-[min(380px,100vw)] flex-col border-y-0 border-r-0"
         >
-          <HudFrame
-            chamfer={18}
-            corners={['lt', 'rb']}
-            stroke="color-mix(in srgb, var(--kz-ghost) 60%, transparent)"
-            fill="rgba(12, 8, 12, 0.82)"
-            className="min-h-0 flex-1"
-            innerClassName="flex min-h-0 flex-col overflow-hidden"
-          >
           <header className="flex items-center justify-between border-b border-line px-4 py-3">
             <div>
-              <h2 className="telemetry flex items-center gap-2 text-ghost">
-                <span className="h-2 w-2 animate-pulse rounded-full bg-ghost" aria-hidden="true" />
+              <h2 className="telemetry flex items-center gap-2 text-danger-ink">
+                <span className="h-1.5 w-1.5 rounded-full bg-ghost" aria-hidden="true" />
                 X-RAY CANLI
               </h2>
               <p className="telemetry mt-0.5 text-ink-dim">
@@ -68,7 +53,7 @@ export function XRayOverlay() {
               type="button"
               onClick={() => setXray(false)}
               aria-label="X-Ray’i kapat"
-              className="min-h-11 min-w-11 cursor-pointer rounded-xl text-ink-dim hover:bg-white/10 hover:text-ink"
+              className="min-h-11 min-w-11 cursor-pointer rounded-md text-ink-dim hover:bg-white/10 hover:text-ink"
             >
               <CloseIcon className="mx-auto" />
             </button>
@@ -79,7 +64,7 @@ export function XRayOverlay() {
               type="button"
               aria-pressed={only === null}
               onClick={() => setOnly(null)}
-              className={`telemetry min-h-9 cursor-pointer rounded-lg border px-2.5 ${
+              className={`telemetry min-h-9 cursor-pointer rounded-md border px-2.5 ${
                 only === null ? 'border-accent text-accent' : 'border-line text-ink-dim hover:text-ink'
               }`}
             >
@@ -91,8 +76,8 @@ export function XRayOverlay() {
                 type="button"
                 aria-pressed={only === c}
                 onClick={() => setOnly(only === c ? null : c)}
-                className={`telemetry flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 ${
-                  only === c ? 'border-ghost text-ghost' : 'border-line text-ink-dim hover:text-ink'
+                className={`telemetry flex min-h-9 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 ${
+                  only === c ? 'border-ghost text-danger-ink' : 'border-line text-ink-dim hover:text-ink'
                 }`}
               >
                 {CATEGORY_ICON[c]}
@@ -111,9 +96,9 @@ export function XRayOverlay() {
               </li>
             ) : (
               shown.map((e) => (
-                <li key={e.seq} className="rounded-xl border border-line bg-black/30 px-3 py-2">
+                <li key={e.seq} className="rounded-md border border-line bg-obsidian px-3 py-2">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="telemetry flex items-center gap-1.5 text-ghost">
+                    <span className="telemetry flex items-center gap-1.5 text-danger-ink">
                       {CATEGORY_ICON[e.kind]}
                       {CATEGORY_LABEL[e.kind]}
                     </span>
@@ -129,9 +114,6 @@ export function XRayOverlay() {
               ))
             )}
           </ul>
-          </HudFrame>
-        </motion.aside>
-      )}
-    </AnimatePresence>
+        </aside>
   );
 }

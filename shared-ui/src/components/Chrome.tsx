@@ -1,112 +1,33 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { motion } from 'framer-motion';
-import { useAutoAnimate } from '@formkit/auto-animate/react';
-import { useUI } from '../store';
-import { bridge, toCmdError, windowControls } from '../lib/bridge';
-import { GhostModeSwitch } from './GhostModeSwitch';
+import { useEffect, useState } from 'react';
+import { activeTab, isLive, useUI } from '../store';
+import { windowControls } from '../lib/bridge';
+import { AddressBar } from './AddressBar';
+import { Menu, type MenuItem } from './Menu';
 import { openRing } from './RadialCommandRing';
-import { BorderBeam, DynamicIsland, type IslandNote } from './fx';
-import { IconButton, Telemetry } from './ui';
+import { TabStrip } from './TabStrip';
+import { IconButton, Kbd, Telemetry } from './ui';
 import {
   BackIcon,
+  ClockIcon,
   CloseIcon,
+  DownloadIcon,
+  EraserIcon,
   EyeIcon,
   ForwardIcon,
+  GearIcon,
   LockIcon,
   MaximizeIcon,
   MinimizeIcon,
+  MoreIcon,
   PaletteIcon,
-  PlusIcon,
   RefreshIcon,
   RestoreIcon,
   RingIcon,
-  ShieldIcon,
+  SearchIcon,
   SparkIcon,
   SplitIcon,
+  StarIcon,
 } from './icons';
-
-/** Height of the drag strip (title row). The command deck below it sizes itself. */
-const STRIP = 'h-10';
-
-// ───────────────────────────── Dynamic Island host ─────────────────────────────
-
-/** Turns shield / summary / update store changes into one island note at a time. */
-function IslandHost() {
-  const blocked = useUI((s) => s.stats?.blocked_total ?? null);
-  const summary = useUI((s) => s.summary);
-  const update = useUI((s) => s.update);
-  const installUpdate = useUI((s) => s.installUpdate);
-  const [note, setNote] = useState<IslandNote | null>(null);
-  const timer = useRef<number | null>(null);
-  const prevBlocked = useRef<number | null>(null);
-
-  const show = useCallback((n: IslandNote, ms?: number) => {
-    if (timer.current != null) window.clearTimeout(timer.current);
-    timer.current = ms ? window.setTimeout(() => setNote(null), ms) : null;
-    setNote(n);
-  }, []);
-  useEffect(() => () => void (timer.current != null && window.clearTimeout(timer.current)), []);
-
-  // Shield: announce what was stopped since the last poll (the first value is only a baseline).
-  useEffect(() => {
-    const before = prevBlocked.current;
-    prevBlocked.current = blocked;
-    if (blocked == null || before == null || blocked <= before) return;
-    show(
-      {
-        id: 'shield',
-        tone: 'shield',
-        icon: <ShieldIcon width={16} height={16} />,
-        title: `+${blocked - before} ENGELLENDİ`,
-        detail: `${blocked} TOPLAM`,
-      },
-      3500,
-    );
-  }, [blocked, show]);
-
-  // Summary: working → done / failed.
-  useEffect(() => {
-    if (summary.status === 'loading') {
-      show({ id: 'summary', tone: 'info', icon: <SparkIcon width={16} height={16} />, title: 'ÖZETLENİYOR', detail: 'CİHAZDA', busy: true });
-    } else if (summary.status === 'done') {
-      show(
-        {
-          id: 'summary',
-          tone: 'shield',
-          icon: <SparkIcon width={16} height={16} />,
-          title: 'ÖZET HAZIR',
-          detail: `${summary.result?.sentences.length ?? 0} CÜMLE`,
-        },
-        4000,
-      );
-    } else if (summary.status === 'error') {
-      show({ id: 'summary', tone: 'warn', icon: <SparkIcon width={16} height={16} />, title: 'ÖZET ALINAMADI' }, 4500);
-    } else {
-      setNote((n) => (n?.id === 'summary' ? null : n));
-    }
-  }, [summary.status, summary.result, show]);
-
-  // Updates: a signed build is ready.
-  const version = update?.version ?? null;
-  useEffect(() => {
-    if (!version) return;
-    show(
-      {
-        id: 'update',
-        tone: 'shield',
-        icon: <RefreshIcon width={16} height={16} />,
-        title: 'GÜNCELLEME HAZIR',
-        detail: `v${version}`,
-        action: { label: 'YÜKLE', onClick: () => void installUpdate() },
-      },
-      9000,
-    );
-  }, [version, installUpdate, show]);
-
-  return <DynamicIsland note={note} onDismiss={() => setNote(null)} />;
-}
-
-// ───────────────────────────── window controls ─────────────────────────────
 
 function WindowControls() {
   const [maxed, setMaxed] = useState(false);
@@ -123,12 +44,11 @@ function WindowControls() {
     };
   }, []);
 
-  const base =
-    'grid w-12 cursor-pointer place-items-center text-ink-dim transition-colors duration-150 focus-visible:-outline-offset-2';
+  const base = 'grid w-11 cursor-pointer place-items-center text-ink-dim transition-colors duration-150 focus-visible:-outline-offset-2';
   return (
-    <div className="flex items-stretch" role="group" aria-label="Pencere denetimleri">
+    <div className="flex shrink-0 items-stretch" role="group" aria-label="Pencere denetimleri">
       <button type="button" aria-label="Küçült" title="Küçült" onClick={() => void windowControls.minimize()} className={`${base} hover:bg-white/10 hover:text-ink`}>
-        <MinimizeIcon width={18} height={18} />
+        <MinimizeIcon width={15} height={15} />
       </button>
       <button
         type="button"
@@ -137,231 +57,206 @@ function WindowControls() {
         onClick={() => void windowControls.toggleMaximize()}
         className={`${base} hover:bg-white/10 hover:text-ink`}
       >
-        {maxed ? <RestoreIcon width={18} height={18} /> : <MaximizeIcon width={18} height={18} />}
+        {maxed ? <RestoreIcon width={15} height={15} /> : <MaximizeIcon width={15} height={15} />}
       </button>
       <button
         type="button"
         aria-label="Pencereyi kapat"
         title="Pencereyi kapat"
         onClick={() => void windowControls.close()}
-        className={`${base} hover:bg-ghost hover:text-black`}
+        className={`${base} hover:bg-[#e11d48] hover:text-white`}
       >
-        <CloseIcon width={18} height={18} />
+        <CloseIcon width={15} height={15} />
       </button>
     </div>
   );
 }
 
-// ───────────────────────────── cockpit ─────────────────────────────
-
-/**
- * The frameless Liquid Obsidian cockpit. Row 1 is the drag strip (emblem · tabs · window controls);
- * row 2 is one glass command deck (navigation · address capsule · tools).
- * Everything here lives in HTML above the native page webviews, so nothing can be covered by them.
- */
-export function TopBar() {
-  const tabs = useUI((s) => s.tabs);
-  const activeId = useUI((s) => s.activeTabId);
-  const xray = useUI((s) => s.xray);
-  const split = useUI((s) => s.split);
-  const shieldOn = useUI((s) => s.stats?.enabled !== false);
-  const selectTab = useUI((s) => s.selectTab);
-  const closeTab = useUI((s) => s.closeTab);
-  const newTab = useUI((s) => s.newTab);
-  const navigate = useUI((s) => s.navigate);
-  const toggleXray = useUI((s) => s.toggleXray);
-  const setSplit = useUI((s) => s.setSplit);
-  const setThemeOpen = useUI((s) => s.setThemeOpen);
-  const summarize = useUI((s) => s.summarize);
-  const lock = useUI((s) => s.lock);
-  const showToast = useUI((s) => s.showToast);
-
-  const active = tabs.find((t) => t.id === activeId);
-  const [address, setAddress] = useState('');
-  useEffect(() => setAddress(active?.url ?? ''), [active?.id, active?.url]);
-  const [tabStrip] = useAutoAnimate<HTMLDivElement>({ duration: 180, easing: 'ease-out' });
-
-  const go = (e: FormEvent) => {
-    e.preventDefault();
-    if (active) void navigate(active.id, address);
-  };
-
-  const history = async (action: 'back' | 'forward' | 'reload') => {
-    if (!active?.url) return;
-    try {
-      await bridge.paneHistory(active.id, action);
-    } catch (e) {
-      showToast(toCmdError(e).message);
-    }
-  };
-  const hasPage = Boolean(active?.url);
+/** Downloads button with a count and overall progress while files are arriving. */
+function DownloadsButton() {
+  const downloads = useUI((s) => s.downloads);
+  const panel = useUI((s) => s.panel);
+  const active = downloads.filter((d) => d.state === 'active');
+  const ready = downloads.filter((d) => d.state === 'ready').length;
+  const known = active.filter((d) => d.total > 0);
+  const total = known.reduce((n, d) => n + d.total, 0);
+  const percent = total ? Math.floor((known.reduce((n, d) => n + d.received, 0) / total) * 100) : null;
+  const badge = active.length ? (percent === null ? `${active.length}` : `%${percent}`) : ready ? `${ready}` : null;
 
   return (
-    <header className="relative z-30 flex flex-col border-b border-line bg-black">
-      {/* Row 1 — drag strip */}
-      <div data-tauri-drag-region className={`flex ${STRIP} items-stretch`}>
-        <div data-tauri-drag-region className="flex shrink-0 items-center gap-2.5 pl-3 pr-5">
-          <img
-            src="/kuzgun-icon.svg"
-            alt=""
-            width={22}
-            height={22}
-            draggable={false}
-            className="pointer-events-none drop-shadow-[0_0_8px_var(--kz-accent)]"
-          />
-          <span className="telemetry pointer-events-none font-semibold tracking-[0.22em] text-ink">
-            KUZGUN <span className="text-accent">OS</span>
-          </span>
-        </div>
+    <IconButton
+      label={active.length ? `İndirmeler: ${active.length} sürüyor${percent === null ? '' : `, yüzde ${percent}`}` : 'İndirmeler'}
+      hint="Ctrl+J"
+      pressed={panel === 'downloads'}
+      onClick={() => useUI.getState().setPanel(panel === 'downloads' ? null : 'downloads')}
+      className={`relative ${badge ? 'px-1.5' : ''}`}
+    >
+      <DownloadIcon width={16} height={16} />
+      {badge && (
+        <span data-testid="download-badge" className={`font-mono text-[10px] ${active.length ? 'text-accent' : 'text-ink'}`}>
+          {badge}
+        </span>
+      )}
+      {percent !== null && (
+        <span aria-hidden="true" className="absolute inset-x-1 bottom-0.5 h-px bg-white/10">
+          <span className="block h-px origin-left bg-accent" style={{ transform: `scaleX(${percent / 100})` }} />
+        </span>
+      )}
+    </IconButton>
+  );
+}
 
-        <div ref={tabStrip} role="tablist" aria-label="Sekmeler" data-tauri-drag-region className="flex min-w-0 flex-1 items-stretch gap-0.5">
-          {tabs.map((t) => {
-            const on = t.id === activeId;
-            return (
-              <div
-                key={t.id}
-                role="presentation"
-                className={`group relative flex min-w-[76px] max-w-[210px] flex-1 items-stretch rounded-t-lg transition-colors duration-150 ${
-                  on ? 'bg-gradient-to-b from-white/[0.08] to-transparent' : 'hover:bg-white/[0.04]'
-                }`}
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={on}
-                  onClick={() => selectTab(t.id)}
-                  className={`flex min-w-0 flex-1 cursor-pointer items-center gap-2 pl-3 pr-1 text-sm ${on ? 'text-ink' : 'text-ink-dim'}`}
-                >
-                  <span
-                    className={`h-2 w-2 shrink-0 rounded-full ${t.isPrivate ? 'bg-ghost' : 'bg-accent'}`}
-                    aria-label={t.isPrivate ? 'Gizli sekme' : undefined}
-                    role={t.isPrivate ? 'img' : undefined}
-                  />
-                  <span className="truncate">{t.title}</span>
-                </button>
-                <button
-                  type="button"
-                  aria-label={`${t.title} sekmesini kapat`}
-                  onClick={() => closeTab(t.id)}
-                  className={`grid min-w-8 cursor-pointer place-items-center text-ink-dim hover:text-ink focus-visible:opacity-100 ${
-                    on ? '' : 'opacity-0 group-hover:opacity-100'
-                  }`}
-                >
-                  <CloseIcon width={14} height={14} />
-                </button>
-                {on && (
-                  <motion.span
-                    layoutId="kz-tab-underline"
-                    aria-hidden="true"
-                    className="absolute inset-x-2 bottom-0 h-0.5 rounded-full"
-                    style={{
-                      background: t.isPrivate ? 'var(--kz-ghost)' : 'var(--kz-accent)',
-                      boxShadow: `0 0 10px 1px ${t.isPrivate ? 'var(--kz-ghost)' : 'var(--kz-accent)'}`,
-                    }}
-                    transition={{ type: 'spring', stiffness: 520, damping: 38, mass: 0.8 }}
-                  />
-                )}
-              </div>
-            );
-          })}
-          <div className="flex shrink-0 items-center">
-            <IconButton label="Yeni sekme" onClick={() => newTab()} className="min-h-9 min-w-9">
-              <PlusIcon />
-            </IconButton>
-            <IconButton label="Yeni gizli sekme" onClick={() => newTab({ isPrivate: true })} tone="ghost" className="min-h-9 min-w-9">
-              <PlusIcon />
-            </IconButton>
-          </div>
-        </div>
+function MoreButton() {
+  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+  const xray = useUI((s) => s.xray);
 
+  const items = (): MenuItem[] => {
+    const s = useUI.getState();
+    return [
+      { label: 'Yer imleri', icon: <StarIcon width={14} height={14} />, hint: 'Ctrl+B', run: () => s.setPanel('bookmarks') },
+      { label: 'Geçmiş', icon: <ClockIcon width={14} height={14} />, hint: 'Ctrl+H', run: () => s.setPanel('history') },
+      { label: 'X-Ray aç/kapat', icon: <EyeIcon width={14} height={14} />, checked: xray, separated: true, run: () => s.toggleXray() },
+      { label: 'Sayfayı özetle', icon: <SparkIcon width={14} height={14} />, run: () => void s.summarize() },
+      { label: 'Komut halkası', icon: <RingIcon width={14} height={14} />, run: () => openRing() },
+      { label: 'Ayarlar', icon: <GearIcon width={14} height={14} />, separated: true, run: () => s.setPanel('settings') },
+    ];
+  };
+
+  return (
+    <>
+      <IconButton
+        label="Diğer araçlar"
+        aria-haspopup="menu"
+        aria-expanded={!!at}
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          setAt({ x: r.right - 208, y: r.bottom + 4 });
+        }}
+      >
+        <MoreIcon width={16} height={16} />
+      </IconButton>
+      {at && <Menu label="Diğer araçlar" at={at} items={items()} onClose={() => setAt(null)} />}
+    </>
+  );
+}
+
+/**
+ * Frameless window chrome. Row 1: emblem, tabs, window controls (the empty part
+ * drags the window). Row 2: navigation, address capsule, tools.
+ * It all lives above the native page webviews, so they can never cover it.
+ * Fixed height (36 + 44 + 1 = 81px): drawers start right below it.
+ */
+export function TopBar() {
+  const tab = useUI(activeTab);
+  const tabCount = useUI((s) => s.tabs.length);
+  const split = useUI((s) => s.split.enabled);
+  const paletteOpen = useUI((s) => s.paletteOpen);
+  const themeOpen = useUI((s) => s.themeOpen);
+  const pageAction = useUI((s) => s.pageAction);
+  const hasPage = Boolean(tab?.url);
+
+  return (
+    <header className="relative z-50 shrink-0 border-b border-line bg-obsidian">
+      <div data-tauri-drag-region className="flex h-9 items-stretch border-b border-line">
+        <div data-tauri-drag-region className="flex shrink-0 items-center gap-2 border-r border-line px-3">
+          <img src="/kuzgun-icon.svg" alt="KUZGUN" width={16} height={16} draggable={false} className="pointer-events-none" />
+          <span className="pointer-events-none text-[11px] font-semibold tracking-[0.18em]">KUZGUN</span>
+        </div>
+        <TabStrip />
+        <div data-tauri-drag-region className="min-w-8 flex-1" />
         <WindowControls />
       </div>
 
-      {/* Row 2 — one-piece glass command deck */}
-      <div className="glass mx-2 mb-2 flex items-center gap-1.5 rounded-2xl p-1">
+      <div className="flex h-11 items-center gap-1 bg-surface px-2">
         <div className="flex items-center" role="group" aria-label="Gezinme">
-          <IconButton label="Geri" disabled={!hasPage} onClick={() => void history('back')}>
-            <BackIcon />
+          <IconButton label="Geri" disabled={!hasPage || !!tab?.error} onClick={() => void pageAction('back')}>
+            <BackIcon width={16} height={16} />
           </IconButton>
-          <IconButton label="İleri" disabled={!hasPage} onClick={() => void history('forward')}>
-            <ForwardIcon />
+          <IconButton label="İleri" disabled={!hasPage || !!tab?.error} onClick={() => void pageAction('forward')}>
+            <ForwardIcon width={16} height={16} />
           </IconButton>
-          <IconButton label="Yenile" disabled={!hasPage} onClick={() => void history('reload')}>
-            <RefreshIcon />
+          <IconButton label="Yenile" hint="Ctrl+R" disabled={!hasPage} onClick={() => void pageAction('reload')}>
+            <RefreshIcon width={16} height={16} />
           </IconButton>
         </div>
 
-        <form onSubmit={go} className="relative flex min-w-0 flex-1 items-center rounded-xl bg-black/60" role="search">
-          <BorderBeam size={110} duration={7} colorFrom="var(--kz-accent)" colorTo="var(--kz-ghost)" />
-          <BorderBeam size={70} duration={7} delay={3.5} colorFrom="var(--kz-ghost)" colorTo="var(--kz-accent)" reverse />
-          <span
-            className={`telemetry ml-2 flex shrink-0 items-center gap-1.5 rounded-lg border px-2 py-1 ${
-              shieldOn ? 'border-accent/40 bg-accent/10 text-accent' : 'border-ghost/50 bg-ghost/10 text-ghost'
-            }`}
-          >
-            <ShieldIcon width={14} height={14} />
-            {shieldOn ? 'SHIELD ON' : 'SHIELD OFF'}
+        <AddressBar />
+
+        <DownloadsButton />
+        <IconButton
+          label="Komut paleti"
+          hint="Ctrl+K"
+          pressed={paletteOpen}
+          onClick={() => useUI.getState().setPalette(!paletteOpen)}
+          className="px-1.5"
+        >
+          <SearchIcon width={15} height={15} />
+          <span className="hidden lg:inline">
+            <Kbd>Ctrl K</Kbd>
           </span>
-          <label htmlFor="address-bar" className="sr-only">
-            Adres çubuğu
-          </label>
-          <input
-            id="address-bar"
-            value={address}
-            onChange={(e) => setAddress(e.target.value)}
-            onFocus={(e) => e.currentTarget.select()}
-            placeholder="Ara veya adres gir"
-            autoComplete="off"
-            spellCheck={false}
-            className="min-h-11 min-w-0 flex-1 bg-transparent px-3 font-mono text-sm placeholder:text-ink-dim/70"
-          />
-        </form>
-
-        <div className="flex items-center gap-0.5">
-          <IconButton label="Sayfayı özetle" onClick={() => void summarize()}>
-            <SparkIcon />
-          </IconButton>
-          <IconButton label="X-Ray aç/kapat" pressed={xray} onClick={toggleXray}>
-            <EyeIcon />
-          </IconButton>
-          <IconButton
-            label="Bölünmüş görünüm"
-            pressed={split.enabled}
-            disabled={tabs.length < 2 && !split.enabled}
-            onClick={() => setSplit({ enabled: !split.enabled })}
-          >
-            <SplitIcon />
-          </IconButton>
-          <IconButton label="Komut halkası" onClick={() => openRing()}>
-            <RingIcon />
-          </IconButton>
-          <IconButton label="Tema Stüdyosu" onClick={() => setThemeOpen(true)}>
-            <PaletteIcon />
-          </IconButton>
-          <IconButton label="Kasayı kilitle" onClick={() => void lock()}>
-            <LockIcon />
-          </IconButton>
-        </div>
-        <GhostModeSwitch />
+        </IconButton>
+        <IconButton
+          label="Bölünmüş görünüm"
+          pressed={split}
+          disabled={tabCount < 1}
+          onClick={() => useUI.getState().toggleSplit()}
+        >
+          <SplitIcon width={16} height={16} />
+        </IconButton>
+        <IconButton label="Tema Stüdyosu" pressed={themeOpen} onClick={() => useUI.getState().setThemeOpen(true)}>
+          <PaletteIcon width={16} height={16} />
+        </IconButton>
+        <MoreButton />
+        <span aria-hidden="true" className="mx-1 h-5 w-px bg-line" />
+        <button
+          type="button"
+          aria-label="Oturumu Temizle"
+          title="Oturumu Temizle: çerezler, önbellek, indirmeler"
+          onClick={() => useUI.getState().setClearOpen(true)}
+          className="flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-ghost/40 px-2 text-xs font-medium text-danger-ink hover:bg-ghost/10"
+        >
+          <EraserIcon width={15} height={15} />
+          <span className="hidden xl:inline">Oturumu Temizle</span>
+        </button>
+        <IconButton label="Kasayı kilitle" onClick={() => void useUI.getState().lock()}>
+          <LockIcon width={16} height={16} />
+        </IconButton>
       </div>
-
-      <IslandHost />
     </header>
   );
 }
 
-/** Monospace telemetry strip along the bottom edge. */
+/** 26px telemetry strip: live shield counter, tab count, shortcut hints. */
 export function StatusBar() {
   const stats = useUI((s) => s.stats);
   const info = useUI((s) => s.info);
+  const tabs = useUI((s) => s.tabs);
+  const update = useUI((s) => s.update);
+  const asleep = tabs.filter((t) => t.asleep && !isLive(t)).length;
+  const shieldOn = stats?.enabled !== false;
+
   return (
-    <footer className="glass relative z-30 flex min-h-9 items-center justify-between gap-4 rounded-none border-x-0 border-b-0 px-3">
+    <footer className="relative z-30 flex h-[26px] shrink-0 items-center gap-4 overflow-hidden border-t border-line bg-obsidian px-3">
       <Telemetry seed={info?.data_dir ?? 'kuzgun'} blocked={stats?.blocked_total ?? 0} active />
-      <p className="telemetry hidden text-ink-dim sm:block">
-        {stats?.enabled === false ? 'KALKAN KAPALI' : '0 LEAKS'}
-        {info?.portable ? ' • PORTABLE' : ''}
-        {info?.version ? ` • v${info.version}` : ''}
+      <span className={`telemetry flex shrink-0 items-center gap-1.5 ${shieldOn ? 'text-ink-dim' : 'text-warn'}`}>
+        <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${shieldOn ? 'bg-accent' : 'bg-warn'}`} />
+        {shieldOn ? 'KALKAN AKTİF' : 'KALKAN KAPALI'}
+      </span>
+      <span className="telemetry shrink-0 text-ink-faint" data-testid="tab-count">
+        {tabs.length} SEKME{asleep ? ` • ${asleep} UYUYOR` : ''}
+      </span>
+      <div className="min-w-0 flex-1" />
+      {update && (
+        <button type="button" onClick={() => void useUI.getState().installUpdate()} className="telemetry h-5 shrink-0 cursor-pointer rounded bg-accent px-2 font-semibold text-black">
+          v{update.version} HAZIR — YÜKLE
+        </button>
+      )}
+      <p className="hidden shrink-0 items-center gap-1.5 text-[11px] text-ink-faint lg:flex" aria-label="Klavye kısayolları">
+        <Kbd>Ctrl K</Kbd> Komutlar <Kbd>Ctrl T</Kbd> Sekme <Kbd>Ctrl L</Kbd> Adres <Kbd>Ctrl ⇧ X</Kbd> Panik
       </p>
+      <span className="telemetry shrink-0 text-ink-faint">
+        {info?.portable ? 'PORTABLE • ' : ''}v{info?.version ?? ''}
+      </span>
     </footer>
   );
 }

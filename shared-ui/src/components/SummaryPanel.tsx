@@ -1,4 +1,3 @@
-import { AnimatePresence, motion } from 'framer-motion';
 import { useUI } from '../store';
 import { titleFor } from '../lib/url';
 import { CloseIcon, SparkIcon } from './icons';
@@ -8,16 +7,11 @@ export function SummaryPanel() {
   const summary = useUI((s) => s.summary);
   const close = useUI((s) => s.closeSummary);
 
+  if (summary.status === 'idle') return null;
   return (
-    <AnimatePresence>
-      {summary.status !== 'idle' && (
-        <motion.section
+        <section
           aria-label="Sayfa özeti"
-          className="glass fixed bottom-12 left-3 z-40 max-h-[60vh] w-[min(460px,calc(100vw-1.5rem))] overflow-y-auto rounded-2xl p-4"
-          initial={{ y: 24, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          exit={{ y: 24, opacity: 0 }}
-          transition={{ duration: 0.2, ease: 'easeOut' }}
+          className="glass kz-pop fixed bottom-9 left-3 z-40 max-h-[60vh] w-[min(460px,calc(100vw-1.5rem))] overflow-y-auto rounded-lg p-4"
         >
           <header className="mb-2 flex items-start justify-between gap-3">
             <div className="min-w-0">
@@ -30,7 +24,7 @@ export function SummaryPanel() {
               type="button"
               onClick={close}
               aria-label="Özeti kapat"
-              className="min-h-11 min-w-11 shrink-0 cursor-pointer rounded-xl text-ink-dim hover:bg-white/10 hover:text-ink"
+              className="h-8 w-8 shrink-0 cursor-pointer rounded-md text-ink-dim hover:bg-white/10 hover:text-ink"
             >
               <CloseIcon className="mx-auto" />
             </button>
@@ -39,7 +33,7 @@ export function SummaryPanel() {
           <div aria-live="polite">
             {summary.status === 'loading' && <p className="py-4 text-sm text-ink-dim">Sayfa cihazınızda okunuyor ve özetleniyor…</p>}
             {summary.status === 'error' && (
-              <p role="alert" className="py-2 text-sm text-ghost">
+              <p role="alert" className="py-2 text-sm text-danger-ink">
                 {summary.error}
               </p>
             )}
@@ -58,8 +52,6 @@ export function SummaryPanel() {
               </>
             )}
           </div>
-        </motion.section>
-      )}
-    </AnimatePresence>
+        </section>
   );
 }

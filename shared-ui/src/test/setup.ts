@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import { afterEach, vi } from 'vitest';
+import { afterEach } from 'vitest';
 import { cleanup } from '@testing-library/react';
 
 afterEach(() => cleanup());
@@ -24,10 +24,3 @@ class RO {
   disconnect() {}
 }
 (globalThis as { ResizeObserver?: unknown }).ResizeObserver ??= RO;
-
-// jsdom has no Web Animations API (el.animate), which auto-animate needs for the tab strip.
-// The real behaviour is covered in the desktop e2e suite; here the hook is a no-op ref.
-vi.mock('@formkit/auto-animate/react', async () => {
-  const { useRef } = await import('react');
-  return { useAutoAnimate: () => [useRef(null), () => {}] as const };
-});

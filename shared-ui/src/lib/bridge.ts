@@ -9,9 +9,12 @@ import type {
   AppUpdate,
   CmdError,
   DecoyKind,
+  DownloadItem,
   FilterRefresh,
+  HistoryEntry,
   PageSummary,
   ResourceType,
+  SessionTab,
   Settings,
   ShieldEvent,
   ShieldStats,
@@ -55,8 +58,30 @@ export const bridge = {
   updateSettings: (settings: Settings) => call<VaultView>('vault_update_settings', { settings }),
   updateTheme: (theme: Theme) => call<VaultView>('vault_update_theme', { theme }),
   setGhostDecoy: (decoy: DecoyKind) => call<VaultView>('vault_set_ghost_decoy', { decoy }),
-  addBookmark: (title: string, url: string) => call<VaultView>('vault_add_bookmark', { title, url }),
+  addBookmark: (title: string, url: string, folder = '') => call<VaultView>('vault_add_bookmark', { title, url, folder }),
+  updateBookmark: (id: string, title: string, url: string, folder: string) =>
+    call<VaultView>('vault_update_bookmark', { id, title, url, folder }),
   removeBookmark: (id: string) => call<VaultView>('vault_remove_bookmark', { id }),
+  createFolder: (name: string) => call<VaultView>('vault_create_folder', { name }),
+  renameFolder: (from: string, to: string) => call<VaultView>('vault_rename_folder', { from, to }),
+  removeFolder: (name: string) => call<VaultView>('vault_remove_folder', { name }),
+
+  historyRecord: (url: string, title: string) => call<HistoryEntry | null>('history_record', { url, title }),
+  historyRemove: (url: string) => call<VaultView>('history_remove', { url }),
+  historyClear: () => call<VaultView>('history_clear'),
+  sessionSave: (tabs: SessionTab[]) => call<void>('session_save', { tabs }),
+  /** "Oturumu Temizle": cookies, caches, telemetry, downloads and the saved session. */
+  sessionClear: (clearHistory: boolean) => call<VaultView>('session_clear', { clearHistory }),
+
+  downloadsList: () => call<DownloadItem[]>('downloads_list'),
+  downloadCancel: (id: number) => call<void>('download_cancel', { id }),
+  downloadRemove: (id: number) => call<void>('download_remove', { id }),
+  downloadSave: (id: number) => call<string>('download_save', { id }),
+  downloadReveal: (id: number) => call<void>('download_reveal', { id }),
+  onDownloadsChanged: (cb: () => void): Promise<UnlistenFn> => listen('kuzgun://downloads', () => cb()),
+
+  /** Resolve a host ahead of navigation (DNS warm-up). */
+  netPrefetch: (url: string) => call<boolean>('net_prefetch', { url }),
 
   shieldCheck: (url: string, sourceUrl: string | null, resourceType: ResourceType = 'document') =>
     call<Verdict>('shield_check', { url, sourceUrl, resourceType }),
@@ -64,6 +89,8 @@ export const bridge = {
   shieldEventsSince: (after: number) => call<ShieldEvent[]>('shield_events_since', { after }),
   shieldRecentEvents: (limit: number) => call<ShieldEvent[]>('shield_recent_events', { limit }),
   shieldSetEnabled: (enabled: boolean) => call<void>('shield_set_enabled', { enabled }),
+  shieldSetSite: (url: string, enabled: boolean) => call<VaultView>('shield_set_site', { url, enabled }),
+  onShieldChanged: (cb: () => void): Promise<UnlistenFn> => listen('kuzgun://shield', () => cb()),
 
   pageSummary: (url: string) => call<PageSummary>('page_summary', { url }),
 
@@ -74,6 +101,9 @@ export const bridge = {
   onPaneEvent: (cb: (e: PaneEvent) => void): Promise<UnlistenFn> => listen<PaneEvent>('kuzgun://pane', (e) => cb(e.payload)),
   /** Back / forward / reload inside one page webview. */
   paneHistory: (id: string, action: 'back' | 'forward' | 'reload') => call<void>('pane_history', { id, action }),
+  panesAudible: () => call<string[]>('panes_audible'),
+  /** Move the keyboard from a page webview back to the browser UI. */
+  shellFocus: () => call<void>('shell_focus'),
 
   refreshFilters: () => call<FilterRefresh | null>('updater_refresh_filters'),
   appUpdateCheck: () => call<AppUpdate | null>('app_update_check'),

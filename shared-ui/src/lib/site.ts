@@ -1,0 +1,24 @@
+// Registrable domain (eTLD+1) of a page. Mirrors core-vault/src/shield.rs.
+
+const MULTI_PART_SUFFIXES = new Set(
+  'co.uk org.uk gov.uk ac.uk com.tr org.tr gov.tr edu.tr net.tr com.au net.au org.au com.br co.jp co.kr co.in co.nz com.cn com.mx com.ar co.za com.sg com.hk'.split(' '),
+);
+
+export function registrableDomain(host: string): string {
+  const clean = host.replace(/\.+$/, '').toLowerCase();
+  if (clean.includes(':') || /^[\d.]+$/.test(clean)) return clean;
+  const labels = clean.split('.');
+  const two = labels.slice(-2).join('.');
+  return MULTI_PART_SUFFIXES.has(two) ? labels.slice(-3).join('.') : two;
+}
+
+/** The site a web address belongs to, or '' for anything else. */
+export function siteOf(url: string | null | undefined): string {
+  if (!url) return '';
+  try {
+    const u = new URL(url);
+    return u.protocol === 'http:' || u.protocol === 'https:' ? registrableDomain(u.hostname) : '';
+  } catch {
+    return '';
+  }
+}

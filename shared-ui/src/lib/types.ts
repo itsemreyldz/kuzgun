@@ -8,6 +8,10 @@ export interface Settings {
   block_third_party_cookies: boolean;
   fingerprint_guard: boolean;
   ghost_decoy: DecoyKind;
+  save_history: boolean;
+  memory_saver: boolean;
+  sleep_after_minutes: number;
+  preconnect: boolean;
 }
 
 export interface Theme {
@@ -21,6 +25,22 @@ export interface Bookmark {
   title: string;
   url: string;
   created_ms: number;
+  /** '' = top level */
+  folder: string;
+}
+
+export interface HistoryEntry {
+  url: string;
+  title: string;
+  last_visit_ms: number;
+  visits: number;
+}
+
+export interface SessionTab {
+  url: string;
+  title: string;
+  pinned: boolean;
+  tag: string | null;
 }
 
 export interface VaultData {
@@ -28,6 +48,10 @@ export interface VaultData {
   settings: Settings;
   theme: Theme;
   bookmarks: Bookmark[];
+  folders: string[];
+  history: HistoryEntry[];
+  session: SessionTab[];
+  shield_exceptions: string[];
   filter_serial: number;
 }
 
@@ -110,11 +134,39 @@ export interface CmdError {
   message: string;
 }
 
+export type DownloadState = 'active' | 'ready' | 'saved' | 'failed' | 'cancelled';
+
+export interface DownloadItem {
+  id: number;
+  /** Tab that started it. */
+  pane: string;
+  file_name: string;
+  host: string;
+  received: number;
+  /** 0 = unknown size */
+  total: number;
+  state: DownloadState;
+}
+
+/** Why a tab shows an error screen instead of its page. */
+export interface TabError {
+  code: 'dns' | 'connect' | 'timeout' | 'offline' | 'certificate' | 'engine' | 'blocked';
+  url: string;
+}
+
 export interface Tab {
   id: string;
   url: string;
   title: string;
   isPrivate: boolean;
+  pinned: boolean;
+  /** Workspace label id (see lib/tags.ts). */
+  tag: string | null;
+  /** The page was discarded to free memory; it reloads when selected. */
+  asleep: boolean;
+  /** When the tab was last on screen (ms). */
+  lastActive: number;
+  error: TabError | null;
 }
 
 export interface PageSummary {
@@ -131,13 +183,29 @@ export interface PaneRect {
   h: number;
 }
 
-/** One tab as the shell should see it. `rect: null` keeps the page alive but hidden; an empty `url` means "no page". */
+/** One tab as the shell should see it. `rect: null` keeps the page alive but hidden. */
 export interface PaneSpec {
   id: string;
   url: string;
   private: boolean;
   rect: PaneRect | null;
 }
+
+/** Same names as `Shortcut` in src-tauri/src/shortcuts.rs. */
+export type ShortcutAction =
+  | 'new_tab'
+  | 'new_private_tab'
+  | 'close_tab'
+  | 'next_tab'
+  | 'prev_tab'
+  | 'focus_address'
+  | 'reload'
+  | 'bookmark'
+  | 'bookmarks'
+  | 'history'
+  | 'downloads'
+  | 'palette'
+  | 'ghost';
 
 /** Messages from native page webviews (`kuzgun://pane`). */
 export type PaneEvent =
@@ -147,4 +215,9 @@ export type PaneEvent =
   | { kind: 'blocked'; id: string; url: string; current: string }
   /** Right-button hold inside a page; x/y are relative to the pane. */
   | { kind: 'ring'; id: string; x: number; y: number }
-  | { kind: 'ghost' };
+  | { kind: 'ghost' }
+  | { kind: 'focus'; id: string }
+  | { kind: 'shortcut'; id: string; action: ShortcutAction }
+  | { kind: 'open_tab'; id: string; url: string }
+  | { kind: 'loaded'; id: string }
+  | { kind: 'load_error'; id: string; url: string; code: TabError['code'] };

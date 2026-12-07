@@ -28,13 +28,6 @@ export const ShieldIcon = (p: P) => (
     <path d="M9 12l2 2 4-4" />
   </Svg>
 );
-export const GhostIcon = (p: P) => (
-  <Svg {...p}>
-    <path d="M6 20V10a6 6 0 0112 0v10l-2.5-2-1.8 2-1.7-2-1.7 2-1.8-2L6 20z" />
-    <circle cx="10" cy="11" r="0.8" fill="currentColor" />
-    <circle cx="14" cy="11" r="0.8" fill="currentColor" />
-  </Svg>
-);
 export const EyeIcon = (p: P) => (
   <Svg {...p}>
     <path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12z" />
@@ -136,5 +129,76 @@ export const RestoreIcon = (p: P) => (
   <Svg {...p}>
     <rect x="5" y="9" width="10" height="10" rx="1.5" />
     <path d="M9 9V6.5A1.5 1.5 0 0110.5 5H17.5A1.5 1.5 0 0119 6.5V13.5A1.5 1.5 0 0117.5 15H15" />
+  </Svg>
+);
+export const EyeOffIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M4 4l16 16M9.9 6.3A10 10 0 0112 6c6.400 0 10 6 10 6a17 17 0 01-3 3.500M6.3 7.800C3.600 9.500 2 12 2 12s3.600 6 10 6a10 10 0 004-.800M9.900 9.900a3 3 0 004.200 4.200" />
+  </Svg>
+);
+export const DownloadIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M12 4v11M7.500 10.500L12 15l4.500-4.500M5 20h14" />
+  </Svg>
+);
+export const SearchIcon = (p: P) => (
+  <Svg {...p}>
+    <circle cx="11" cy="11" r="6.500" />
+    <path d="M20 20l-4.200-4.200" />
+  </Svg>
+);
+export const PinIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M9 4h6l-1 6 3 3H7l3-3-1-6zM12 13v7" />
+  </Svg>
+);
+export const MoonIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M19 14.500A8 8 0 019.500 5a8 8 0 109.500 9.500z" />
+  </Svg>
+);
+export const EraserIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M4 7h16M9 7V5h6v2M6.500 7l1 12h9l1-12M10 11v5M14 11v5" />
+  </Svg>
+);
+export const ClockIcon = (p: P) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="8" />
+    <path d="M12 8v4.500l3 1.800" />
+  </Svg>
+);
+export const FolderIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z" />
+  </Svg>
+);
+export const EditIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M4 20h4L19 9l-4-4L4 16v4zM13.500 6.500l4 4" />
+  </Svg>
+);
+export const MoreIcon = (p: P) => (
+  <Svg {...p}>
+    <circle cx="5" cy="12" r="1.200" fill="currentColor" />
+    <circle cx="12" cy="12" r="1.200" fill="currentColor" />
+    <circle cx="19" cy="12" r="1.200" fill="currentColor" />
+  </Svg>
+);
+export const GearIcon = (p: P) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="3" />
+    <path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M18.400 5.600l-2.100 2.100M7.700 16.300l-2.100 2.100" />
+  </Svg>
+);
+export const AlertIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M12 4l9 16H3l9-16zM12 10v4M12 17v.01" />
+  </Svg>
+);
+export const GlobeIcon = (p: P) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="8" />
+    <path d="M4 12h16M12 4c2.500 2.500 2.500 13.500 0 16M12 4c-2.500 2.500-2.500 13.500 0 16" />
   </Svg>
 );

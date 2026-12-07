@@ -27,8 +27,8 @@ export function readableOn(bg: string): '#000000' | '#ffffff' {
 }
 
 export const PRESETS: { name: string; accent: string; ghost: string }[] = [
-  { name: 'Quantum Mint', accent: '#00FFB4', ghost: '#FF2A5F' },
-  { name: 'Ion Blue', accent: '#4CC9FF', ghost: '#FF2A5F' },
-  { name: 'Solar Amber', accent: '#FFC53D', ghost: '#FF4D4D' },
-  { name: 'Violet Pulse', accent: '#B794FF', ghost: '#FF5C8A' },
+  { name: 'Soğuk Zümrüt', accent: '#10B981', ghost: '#E11D48' },
+  { name: 'Çelik Mavisi', accent: '#38BDF8', ghost: '#E11D48' },
+  { name: 'Kehribar', accent: '#F59E0B', ghost: '#E11D48' },
+  { name: 'Grafit Mor', accent: '#A78BFA', ghost: '#E11D48' },
 ];

@@ -4,31 +4,46 @@ import { applyTheme } from './lib/theme';
 import { panes } from './lib/panes';
 import { OPEN_RING_EVENT } from './lib/radial';
 import { normalizeInput, titleFor } from './lib/url';
+import { siteOf } from './lib/site';
 import { DECOY_TITLES, errorText } from './i18n';
 import type {
   AppInfo,
   AppUpdate,
   CmdError,
+  DownloadItem,
   PageSummary,
+  PaneEvent,
+  SessionTab,
   Settings,
   ShieldEvent,
   ShieldStats,
+  ShortcutAction,
   Tab,
-  PaneEvent,
   Theme,
+  VaultData,
   VaultView,
 } from './lib/types';
 
 export type Phase = 'booting' | 'native_required' | 'onboarding' | 'locked' | 'unlocked';
 export type SplitOrientation = 'row' | 'col';
+export type Panel = 'bookmarks' | 'history' | 'downloads' | 'settings';
 
 export interface SplitState {
   enabled: boolean;
-  secondaryId: string | null;
-  /** share of the primary pane, 0.2 … 0.8 */
+  /** Tab ids shown first / second while split; one of them is the active tab. */
+  left: string | null;
+  right: string | null;
+  /** share of the first pane */
   ratio: number;
   orientation: SplitOrientation;
 }
+
+export const SPLIT_MIN = 0.3;
+export const SPLIT_MAX = 0.7;
+/** Native page webviews kept alive at once; older ones are put to sleep. */
+export const MAX_LIVE_PAGES = 24;
+export const VISIT_DELAY_MS = 1200;
+export const SESSION_DELAY_MS = 800;
 
 export interface SummaryState {
   status: 'idle' | 'loading' | 'done' | 'error';
@@ -38,8 +53,24 @@ export interface SummaryState {
 }
 
 const MAX_EVENTS = 200;
+const NEW_TAB_TITLE = 'Yeni Sekme';
 let tabCounter = 0;
 const newId = () => `t${Date.now().toString(36)}${(tabCounter++).toString(36)}`;
+
+export function makeTab(over: Partial<Tab> & Pick<Tab, 'id'>): Tab {
+  const url = over.url ?? '';
+  return {
+    url,
+    title: url ? titleFor(url) : NEW_TAB_TITLE,
+    isPrivate: false,
+    pinned: false,
+    tag: null,
+    asleep: false,
+    lastActive: Date.now(),
+    error: null,
+    ...over,
+  };
+}
 
 export interface UIState {
   phase: Phase;
@@ -52,6 +83,13 @@ export interface UIState {
   ghost: boolean;
   xray: boolean;
   themeOpen: boolean;
+  panel: Panel | null;
+  paletteOpen: boolean;
+  shieldOpen: boolean;
+  clearOpen: boolean;
+  /** Bumped whenever the address bar should take the keyboard. */
+  addressFocus: number;
+  editingBookmark: string | null;
 
   tabs: Tab[];
   activeTabId: string | null;
@@ -62,32 +100,66 @@ export interface UIState {
   lastSeq: number;
   update: AppUpdate | null;
   summary: SummaryState;
+  downloads: DownloadItem[];
+  /** Tabs from the previous session, offered until restored or dismissed. */
+  restore: SessionTab[] | null;
 
   boot: () => Promise<void>;
   createVault: (password: string, settings: Settings) => Promise<boolean>;
   unlock: (password: string) => Promise<boolean>;
   lock: () => Promise<void>;
 
-  newTab: (opts?: { isPrivate?: boolean; url?: string }) => string;
+  newTab: (opts?: { isPrivate?: boolean; url?: string; after?: string; tag?: string | null }) => string;
   closeTab: (id: string) => void;
+  closeOtherTabs: (id: string) => void;
   selectTab: (id: string) => void;
+  cycleTab: (step: 1 | -1) => void;
+  togglePin: (id: string) => void;
+  setTag: (id: string, tag: string | null) => void;
+  sleepTab: (id: string) => void;
+  sleepIdleTabs: () => Promise<void>;
   navigate: (id: string, input: string) => Promise<void>;
-  /** Something happened inside a native page webview (location, title, blocked navigation, …). */
+  pageAction: (action: 'back' | 'forward' | 'reload') => Promise<void>;
+  /** Something happened inside a native page webview. */
   applyPaneEvent: (ev: PaneEvent) => void;
+  runShortcut: (action: ShortcutAction) => void;
+  focusAddress: () => void;
 
   toggleXray: () => void;
   setXray: (on: boolean) => void;
   setGhost: (on: boolean) => Promise<void>;
   toggleGhost: () => Promise<void>;
   setThemeOpen: (open: boolean) => void;
+  setPanel: (panel: Panel | null) => void;
+  setPalette: (open: boolean) => void;
+  setShieldOpen: (open: boolean) => void;
+  setClearOpen: (open: boolean) => void;
   saveTheme: (theme: Theme) => Promise<boolean>;
   saveSettings: (settings: Settings) => Promise<boolean>;
   setSplit: (patch: Partial<SplitState>) => void;
+  toggleSplit: () => void;
   pollShield: () => Promise<void>;
+  setSiteShield: (url: string, enabled: boolean) => Promise<void>;
   summarize: () => Promise<void>;
   closeSummary: () => void;
-  addBookmark: (title: string, url: string) => Promise<void>;
+
+  bookmarkCurrent: () => Promise<void>;
+  addBookmark: (title: string, url: string, folder?: string) => Promise<boolean>;
+  updateBookmark: (id: string, title: string, url: string, folder: string) => Promise<boolean>;
   removeBookmark: (id: string) => Promise<void>;
+  createFolder: (name: string) => Promise<boolean>;
+  renameFolder: (from: string, to: string) => Promise<boolean>;
+  removeFolder: (name: string) => Promise<void>;
+  setEditingBookmark: (id: string | null) => void;
+  removeHistory: (url: string) => Promise<void>;
+  clearHistory: () => Promise<void>;
+
+  refreshDownloads: () => Promise<void>;
+  downloadAction: (id: number, action: 'cancel' | 'save' | 'remove' | 'reveal') => Promise<void>;
+  clearSession: (clearHistory: boolean) => Promise<void>;
+  restoreSession: () => void;
+  dismissRestore: () => void;
+
   checkUpdates: () => Promise<void>;
   installUpdate: () => Promise<void>;
   showToast: (msg: string | null) => void;
@@ -95,6 +167,16 @@ export interface UIState {
 }
 
 const emptySummary: SummaryState = { status: 'idle', url: '', result: null, error: null };
+const noSplit: SplitState = { enabled: false, left: null, right: null, ratio: 0.5, orientation: 'row' };
+const closedOverlays = {
+  xray: false,
+  themeOpen: false,
+  panel: null,
+  paletteOpen: false,
+  shieldOpen: false,
+  clearOpen: false,
+  editingBookmark: null,
+} as const;
 
 const initial = {
   phase: 'booting' as Phase,
@@ -104,304 +186,752 @@ const initial = {
   busy: false,
   toast: null,
   ghost: false,
-  xray: false,
-  themeOpen: false,
+  ...closedOverlays,
+  addressFocus: 0,
   tabs: [] as Tab[],
   activeTabId: null,
-  split: { enabled: false, secondaryId: null, ratio: 0.5, orientation: 'row' as SplitOrientation },
+  split: noSplit,
   stats: null,
   events: [] as ShieldEvent[],
   lastSeq: 0,
   update: null,
   summary: emptySummary,
+  downloads: [] as DownloadItem[],
+  restore: null,
 };
 
-export const useUI = create<UIState>((set, get) => ({
-  ...initial,
+// ───────────────────────────── selectors ─────────────────────────────
 
-  async boot() {
-    if (!isNativeShell()) {
-      set({ phase: 'native_required' });
-      return;
-    }
-    try {
-      const [info, snap] = await Promise.all([bridge.appInfo(), bridge.vaultSnapshot()]);
-      if (snap) applyTheme(snap.data.theme);
-      set({
-        info,
-        vault: snap,
-        phase: snap ? 'unlocked' : info.vault_exists ? 'locked' : 'onboarding',
-      });
-      if (snap && get().tabs.length === 0) get().newTab();
-      void bridge.onUpdateReady((u) => set({ update: u }));
-      void bridge.onPaneEvent((e) => get().applyPaneEvent(e));
-    } catch (e) {
-      set({ error: toCmdError(e), phase: 'locked' });
-    }
-  },
+/** Ids of the tabs currently on screen. */
+export function visibleIds(s: Pick<UIState, 'split' | 'activeTabId'>): string[] {
+  const ids = s.split.enabled ? [s.split.left, s.split.right] : [s.activeTabId];
+  return ids.filter((id): id is string => !!id);
+}
 
-  async createVault(password, settings) {
-    set({ busy: true, error: null });
+export const activeTab = (s: Pick<UIState, 'tabs' | 'activeTabId'>): Tab | undefined =>
+  s.tabs.find((t) => t.id === s.activeTabId);
+
+/** A tab that owns a native page webview right now. */
+export const isLive = (t: Tab): boolean => !!t.url && !t.asleep && t.error?.code !== 'blocked';
+
+const canSleep = (t: Tab, visible: string[]): boolean => isLive(t) && !t.pinned && !t.isPrivate && !visible.includes(t.id);
+
+/** When the next background tab becomes due for sleep, or `null` if none will. */
+export function nextSleepAt(s: Pick<UIState, 'tabs' | 'split' | 'activeTabId' | 'vault'>): number | null {
+  const settings = s.vault?.data.settings;
+  if (!settings?.memory_saver) return null;
+  const visible = visibleIds(s);
+  const due = s.tabs.filter((t) => canSleep(t, visible)).map((t) => t.lastActive + settings.sleep_after_minutes * 60_000);
+  return due.length ? Math.min(...due) : null;
+}
+
+/** What is worth offering again after the next unlock: never private tabs. */
+export function sessionOf(tabs: Tab[]): SessionTab[] {
+  return tabs
+    .filter((t) => !t.isPrivate && t.url)
+    .map((t) => ({ url: t.url, title: t.title, pinned: t.pinned, tag: t.tag }));
+}
+
+/** Pinned tabs always sit in front. */
+const pinnedFirst = (tabs: Tab[]): Tab[] => [...tabs.filter((t) => t.pinned), ...tabs.filter((t) => !t.pinned)];
+
+function enforceLiveLimit(tabs: Tab[], visible: string[]): Tab[] {
+  let excess = tabs.filter(isLive).length - MAX_LIVE_PAGES;
+  if (excess <= 0) return tabs;
+  // Least recently used first; private pages (whose state cannot be reloaded) last.
+  const victims = tabs
+    .filter((t) => isLive(t) && !visible.includes(t.id))
+    .sort((a, b) => Number(a.isPrivate) - Number(b.isPrivate) || a.lastActive - b.lastActive)
+    .slice(0, excess)
+    .map((t) => t.id);
+  return tabs.map((t) => (victims.includes(t.id) ? { ...t, asleep: true } : t));
+}
+
+// ───────────────────────────── debounced persistence ─────────────────────────────
+
+const visitTimers = new Map<string, ReturnType<typeof setTimeout>>();
+let sessionTimer: ReturnType<typeof setTimeout> | null = null;
+let savedSession = '';
+let listening = false;
+
+function cancelTimers() {
+  for (const t of visitTimers.values()) clearTimeout(t);
+  visitTimers.clear();
+  if (sessionTimer) clearTimeout(sessionTimer);
+  sessionTimer = null;
+}
+
+const patchData = (vault: VaultView | null, patch: Partial<VaultData>): VaultView | null =>
+  vault && { ...vault, data: { ...vault.data, ...patch } };
+
+/** Record a page in the encrypted history once its title has settled. */
+function scheduleVisit(id: string) {
+  clearTimeout(visitTimers.get(id));
+  visitTimers.set(
+    id,
+    setTimeout(async () => {
+      visitTimers.delete(id);
+      const s = useUI.getState();
+      const tab = s.tabs.find((t) => t.id === id);
+      if (!tab?.url || tab.isPrivate || tab.error || s.ghost || !s.vault?.data.settings.save_history) return;
+      try {
+        const entry = await bridge.historyRecord(tab.url, tab.title);
+        if (!entry) return;
+        useUI.setState((now) => ({
+          vault: patchData(now.vault, {
+            history: [entry, ...(now.vault?.data.history ?? []).filter((h) => h.url !== entry.url)],
+          }),
+        }));
+      } catch {
+        /* history is best-effort */
+      }
+    }, VISIT_DELAY_MS),
+  );
+}
+
+async function saveSessionNow() {
+  if (sessionTimer) clearTimeout(sessionTimer);
+  sessionTimer = null;
+  const s = useUI.getState();
+  if (s.phase !== 'unlocked' || s.ghost) return;
+  const tabs = sessionOf(s.tabs);
+  // While the previous session is still on offer, an empty browser must not erase it.
+  if (tabs.length === 0 && s.restore) return;
+  const key = JSON.stringify(tabs);
+  if (key === savedSession) return;
+  savedSession = key;
+  try {
+    await bridge.sessionSave(tabs);
+  } catch {
+    savedSession = '';
+  }
+}
+
+function scheduleSessionSave() {
+  if (sessionTimer) clearTimeout(sessionTimer);
+  sessionTimer = setTimeout(() => void saveSessionNow(), SESSION_DELAY_MS);
+}
+
+export const useUI = create<UIState>((set, get) => {
+  const patchTab = (id: string, f: (t: Tab) => Tab) =>
+    set((s) => ({ tabs: s.tabs.map((t) => (t.id === id ? f(t) : t)) }));
+
+  const fail = (e: unknown) => {
+    const err = toCmdError(e);
+    set({ toast: errorText(err.code, err.message) });
+  };
+
+  /** Run a vault command that returns the new view; `false` (and a toast) on failure. */
+  const vaultOp = async (op: () => Promise<VaultView>, done?: string): Promise<boolean> => {
     try {
-      await bridge.vaultCreate(password);
-      const view = await bridge.updateSettings(settings);
-      applyTheme(view.data.theme);
-      set({ vault: view, phase: 'unlocked', busy: false });
-      get().newTab();
+      const vault = await op();
+      set(done ? { vault, toast: done } : { vault });
       return true;
     } catch (e) {
-      set({ error: toCmdError(e), busy: false });
+      fail(e);
       return false;
     }
-  },
+  };
 
-  async unlock(password) {
-    set({ busy: true, error: null });
-    try {
-      const view = await bridge.vaultUnlock(password);
-      applyTheme(view.data.theme);
-      set({ vault: view, phase: 'unlocked', busy: false });
-      if (get().tabs.length === 0) get().newTab();
-      return true;
-    } catch (e) {
-      set({ error: toCmdError(e), busy: false });
-      return false;
-    }
-  },
+  /** Fresh browser after unlocking: pinned tabs come back, the rest is offered. */
+  const enterBrowser = (vault: VaultView) => {
+    applyTheme(vault.data.theme);
+    const session = vault.data.session;
+    savedSession = JSON.stringify(session);
+    const pinned = session.filter((t) => t.pinned).map((t) => makeTab({ ...t, id: newId(), asleep: true }));
+    const offered = session.filter((t) => !t.pinned);
+    set({ vault, phase: 'unlocked', busy: false, restore: offered.length ? offered : null, tabs: pinned, activeTabId: null });
+    get().newTab();
+  };
 
-  async lock() {
-    await bridge.vaultLock();
-    set({ vault: null, phase: 'locked', tabs: [], activeTabId: null, events: [], lastSeq: 0, xray: false, summary: emptySummary });
-  },
+  const subscribe = () => {
+    if (listening) return;
+    listening = true;
+    void bridge.onUpdateReady((u) => set({ update: u }));
+    void bridge.onPaneEvent((e) => get().applyPaneEvent(e));
+    void bridge.onShieldChanged(() => void get().pollShield());
+    void bridge.onDownloadsChanged(() => void get().refreshDownloads());
+    void bridge.onFiltersUpdated(() => void get().pollShield());
+  };
 
-  newTab(opts = {}) {
-    const id = newId();
-    const url = opts.url ?? '';
-    const tab: Tab = { id, url, title: url ? titleFor(url) : 'Yeni Sekme', isPrivate: !!opts.isPrivate };
-    set((s) => ({ tabs: [...s.tabs, tab], activeTabId: id }));
-    return id;
-  },
+  return {
+    ...initial,
 
-  closeTab(id) {
-    set((s) => {
-      const tabs = s.tabs.filter((t) => t.id !== id);
-      const active = s.activeTabId === id ? (tabs[tabs.length - 1]?.id ?? null) : s.activeTabId;
-      const secondaryGone = s.split.secondaryId === id;
-      return {
-        tabs,
-        activeTabId: active,
-        split: secondaryGone ? { ...s.split, enabled: false, secondaryId: null } : s.split,
-      };
-    });
-    if (get().tabs.length === 0) get().newTab();
-  },
-
-  selectTab(id) {
-    if (get().tabs.some((t) => t.id === id)) set({ activeTabId: id });
-  },
-
-  async navigate(id, input) {
-    const url = normalizeInput(input);
-    if (!url) {
-      set({ toast: 'Geçerli bir adres veya arama terimi girin.' });
-      return;
-    }
-    try {
-      const verdict = await bridge.shieldCheck(url, null, 'document');
-      if (verdict.action === 'block') {
-        set({ toast: `Kalkan engelledi (${verdict.category}): ${titleFor(url)}` });
+    async boot() {
+      if (!isNativeShell()) {
+        set({ phase: 'native_required' });
         return;
       }
-    } catch (e) {
-      set({ toast: toCmdError(e).message });
-      return;
-    }
-    set((s) => ({ tabs: s.tabs.map((t) => (t.id === id ? { ...t, url, title: titleFor(url) } : t)) }));
-  },
-
-  applyPaneEvent(ev) {
-    const patch = (id: string, f: (t: Tab) => Tab) =>
-      set((s) => ({ tabs: s.tabs.map((t) => (t.id === id ? f(t) : t)) }));
-    switch (ev.kind) {
-      case 'location':
-        // The page moved on its own (link, redirect, script): follow it without re-navigating.
-        patch(ev.id, (t) => (t.url === ev.url ? t : { ...t, url: ev.url, title: titleFor(ev.url) }));
-        break;
-      case 'title': {
-        const title = ev.title.trim();
-        if (title) patch(ev.id, (t) => (t.title === title ? t : { ...t, title }));
-        break;
-      }
-      case 'blocked':
-        set({ toast: `Kalkan engelledi: ${titleFor(ev.url)}` });
-        patch(ev.id, (t) => ({ ...t, url: ev.current, title: ev.current ? titleFor(ev.current) : 'Yeni Sekme' }));
-        break;
-      case 'ring': {
-        // Page coordinates → window coordinates, then open the ring there.
-        const r = panes.rectOf(ev.id);
-        window.dispatchEvent(new CustomEvent(OPEN_RING_EVENT, { detail: { x: (r?.x ?? 0) + ev.x, y: (r?.y ?? 0) + ev.y } }));
-        break;
-      }
-      case 'ghost':
-        void get().toggleGhost();
-        break;
-    }
-  },
-
-  toggleXray: () => set((s) => ({ xray: !s.xray })),
-  setXray: (on) => set({ xray: on }),
-
-  async setGhost(on) {
-    if (get().ghost === on) return;
-    // Flip the UI first so the morph starts within the same frame…
-    set({ ghost: on });
-    if (on) {
-      const title = DECOY_TITLES[get().vault?.data.settings.ghost_decoy ?? 'news'];
-      void setNativeTitle(title);
-      set((s) => {
-        const tabs = s.tabs.filter((t) => !t.isPrivate);
-        return {
-          tabs,
-          activeTabId: tabs.some((t) => t.id === s.activeTabId) ? s.activeTabId : (tabs[0]?.id ?? null),
-          xray: false,
-          events: [],
-          lastSeq: 0,
-          stats: null,
-          themeOpen: false,
-          summary: emptySummary,
-          split: { ...s.split, enabled: false, secondaryId: null },
-        };
-      });
-      // …then burn the native side (telemetry, cookies, caches).
       try {
-        await bridge.ghostBurn(false);
+        const [info, snap] = await Promise.all([bridge.appInfo(), bridge.vaultSnapshot()]);
+        set({ info });
+        subscribe();
+        if (snap) {
+          if (get().phase !== 'unlocked') enterBrowser(snap);
+        } else {
+          set({ phase: info.vault_exists ? 'locked' : 'onboarding' });
+        }
       } catch (e) {
-        set({ toast: toCmdError(e).message });
+        set({ error: toCmdError(e), phase: 'locked' });
+      }
+    },
+
+    async createVault(password, settings) {
+      set({ busy: true, error: null });
+      try {
+        await bridge.vaultCreate(password);
+        enterBrowser(await bridge.updateSettings(settings));
+        return true;
+      } catch (e) {
+        set({ error: toCmdError(e), busy: false });
+        return false;
+      }
+    },
+
+    async unlock(password) {
+      set({ busy: true, error: null });
+      try {
+        enterBrowser(await bridge.vaultUnlock(password));
+        return true;
+      } catch (e) {
+        set({ error: toCmdError(e), busy: false });
+        return false;
+      }
+    },
+
+    async lock() {
+      await saveSessionNow();
+      cancelTimers();
+      await bridge.vaultLock();
+      set({
+        ...closedOverlays,
+        vault: null,
+        phase: 'locked',
+        tabs: [],
+        activeTabId: null,
+        split: noSplit,
+        events: [],
+        lastSeq: 0,
+        summary: emptySummary,
+        restore: null,
+      });
+    },
+
+    newTab(opts = {}) {
+      const id = newId();
+      const tab = makeTab({ id, url: opts.url ?? '', isPrivate: !!opts.isPrivate, tag: opts.tag ?? null });
+      set((s) => {
+        const tabs = [...s.tabs];
+        const after = opts.after ? tabs.findIndex((t) => t.id === opts.after) : -1;
+        tabs.splice(after >= 0 ? after + 1 : tabs.length, 0, tab);
+        return { tabs: pinnedFirst(tabs) };
+      });
+      get().selectTab(id);
+      set((s) => ({ tabs: enforceLiveLimit(s.tabs, visibleIds(s)) }));
+      if (!tab.url) get().focusAddress();
+      else scheduleVisit(id);
+      return id;
+    },
+
+    closeTab(id) {
+      clearTimeout(visitTimers.get(id));
+      visitTimers.delete(id);
+      const before = get();
+      const index = before.tabs.findIndex((t) => t.id === id);
+      if (index < 0) return;
+      const tabs = before.tabs.filter((t) => t.id !== id);
+      const inSplit = before.split.enabled && (before.split.left === id || before.split.right === id);
+      const partner = before.split.left === id ? before.split.right : before.split.left;
+      set({ tabs, split: inSplit ? { ...before.split, enabled: false, left: null, right: null } : before.split });
+      if (before.activeTabId === id) {
+        const next = (inSplit ? tabs.find((t) => t.id === partner) : undefined) ?? tabs[Math.min(index, tabs.length - 1)];
+        set({ activeTabId: null });
+        if (next) get().selectTab(next.id);
       }
       if (get().tabs.length === 0) get().newTab();
-    } else {
-      void setNativeTitle('KUZGUN');
-    }
-  },
+    },
 
-  toggleGhost: () => get().setGhost(!get().ghost),
+    closeOtherTabs(id) {
+      for (const t of get().tabs) if (t.id !== id && !t.pinned) get().closeTab(t.id);
+      get().selectTab(id);
+    },
 
-  setThemeOpen: (open) => set({ themeOpen: open }),
-
-  async saveTheme(theme) {
-    try {
-      const view = await bridge.updateTheme(theme);
-      applyTheme(view.data.theme);
-      set({ vault: view, error: null });
-      return true;
-    } catch (e) {
-      set({ error: toCmdError(e) });
-      return false;
-    }
-  },
-
-  async saveSettings(settings) {
-    try {
-      const view = await bridge.updateSettings(settings);
-      set({ vault: view, error: null });
-      return true;
-    } catch (e) {
-      set({ error: toCmdError(e) });
-      return false;
-    }
-  },
-
-  setSplit(patch) {
-    set((s) => {
-      const next = { ...s.split, ...patch };
-      next.ratio = Math.min(0.8, Math.max(0.2, next.ratio));
-      if (next.enabled) {
-        const others = s.tabs.filter((t) => t.id !== s.activeTabId);
-        if (!next.secondaryId || !others.some((t) => t.id === next.secondaryId)) {
-          next.secondaryId = others[0]?.id ?? null;
-        }
-        if (!next.secondaryId) next.enabled = false; // nothing to show in the second pane
+    selectTab(id) {
+      const s = get();
+      if (!s.tabs.some((t) => t.id === id)) return;
+      const split = { ...s.split };
+      if (split.enabled && split.left !== id && split.right !== id) {
+        // The chosen tab takes the place of the focused side.
+        if (s.activeTabId === split.right) split.right = id;
+        else split.left = id;
       }
-      return { split: next };
-    });
-  },
-
-  async pollShield() {
-    if (get().ghost) return;
-    try {
-      const [stats, fresh] = await Promise.all([bridge.shieldStats(), bridge.shieldEventsSince(get().lastSeq)]);
-      set((s) => ({
-        stats,
-        events: fresh.length ? [...s.events, ...fresh].slice(-MAX_EVENTS) : s.events,
-        lastSeq: fresh.length ? Math.max(s.lastSeq, ...fresh.map((e) => e.seq)) : s.lastSeq,
-      }));
-    } catch {
-      /* polling is best-effort */
-    }
-  },
-
-  async summarize() {
-    const tab = get().tabs.find((t) => t.id === get().activeTabId);
-    if (!tab || !tab.url) {
-      set({ summary: { status: 'error', url: '', result: null, error: 'Özetlenecek bir sayfa açık değil.' } });
-      return;
-    }
-    set({ summary: { status: 'loading', url: tab.url, result: null, error: null } });
-    try {
-      const result = await bridge.pageSummary(tab.url);
-      set({ summary: { status: 'done', url: tab.url, result, error: null } });
-    } catch (e) {
-      const err = toCmdError(e);
-      set({ summary: { status: 'error', url: tab.url, result: null, error: errorText(err.code, err.message) } });
-    }
-  },
-
-  closeSummary: () => set({ summary: emptySummary }),
-
-  async addBookmark(title, url) {
-    try {
-      set({ vault: await bridge.addBookmark(title, url), toast: 'Yer imi eklendi.' });
-    } catch (e) {
-      set({ toast: toCmdError(e).message });
-    }
-  },
-
-  async removeBookmark(id) {
-    try {
-      set({ vault: await bridge.removeBookmark(id) });
-    } catch (e) {
-      set({ toast: toCmdError(e).message });
-    }
-  },
-
-  async checkUpdates() {
-    try {
-      const [filters, app] = await Promise.all([bridge.refreshFilters(), bridge.appUpdateCheck()]);
+      const now = Date.now();
+      const leaving = visibleIds(s);
+      const entering = visibleIds({ split, activeTabId: id });
       set({
-        update: app,
-        toast: app
-          ? `Yeni sürüm: ${app.version}`
-          : filters
-            ? `Filtre listesi güncellendi (${filters.rules} kural).`
-            : 'KUZGUN güncel.',
+        activeTabId: id,
+        split,
+        tabs: s.tabs.map((t) => {
+          if (entering.includes(t.id)) return { ...t, asleep: false, lastActive: now };
+          return leaving.includes(t.id) ? { ...t, lastActive: now } : t;
+        }),
       });
-    } catch (e) {
-      set({ toast: toCmdError(e).message });
-    }
-  },
+    },
 
-  async installUpdate() {
-    try {
-      await bridge.appUpdateInstall();
-    } catch (e) {
-      set({ toast: toCmdError(e).message });
-    }
-  },
+    cycleTab(step) {
+      const { tabs, activeTabId } = get();
+      const i = tabs.findIndex((t) => t.id === activeTabId);
+      const next = tabs[(i + step + tabs.length) % tabs.length];
+      if (next) get().selectTab(next.id);
+    },
 
-  showToast: (msg) => set({ toast: msg }),
-  clearError: () => set({ error: null }),
-}));
+    togglePin(id) {
+      set((s) => ({ tabs: pinnedFirst(s.tabs.map((t) => (t.id === id ? { ...t, pinned: !t.pinned } : t))) }));
+    },
+
+    setTag(id, tag) {
+      patchTab(id, (t) => ({ ...t, tag }));
+    },
+
+    sleepTab(id) {
+      const s = get();
+      if (visibleIds(s).includes(id)) return;
+      patchTab(id, (t) => (t.url ? { ...t, asleep: true } : t));
+    },
+
+    async sleepIdleTabs() {
+      const s = get();
+      const settings = s.vault?.data.settings;
+      if (!settings?.memory_saver || s.ghost) return;
+      const limit = settings.sleep_after_minutes * 60_000;
+      const due = (state: UIState) => {
+        const visible = visibleIds(state);
+        return state.tabs.filter((t) => canSleep(t, visible) && Date.now() - t.lastActive >= limit);
+      };
+      if (due(s).length === 0) return;
+      let busy: string[] = [];
+      try {
+        busy = await bridge.panesAudible();
+      } catch {
+        return; // never discard a page we cannot check
+      }
+      busy = busy.concat(get().downloads.filter((d) => d.state === 'active').map((d) => d.pane));
+      const ids = due(get()).map((t) => t.id);
+      set((now) => ({
+        tabs: now.tabs.map((t) => {
+          if (!ids.includes(t.id)) return t;
+          // Playing or downloading counts as use: look again after another period.
+          return busy.includes(t.id) ? { ...t, lastActive: Date.now() } : { ...t, asleep: true };
+        }),
+      }));
+    },
+
+    async navigate(id, input) {
+      const url = normalizeInput(input);
+      if (!url) {
+        set({ toast: 'Geçerli bir adres veya arama terimi girin.' });
+        return;
+      }
+      try {
+        const verdict = await bridge.shieldCheck(url, null, 'document');
+        if (verdict.action === 'block') {
+          set({ toast: `Kalkan engelledi: ${titleFor(url)}` });
+          // With no page to keep showing, explain what happened in the tab itself.
+          patchTab(id, (t) => (t.url && !t.error ? t : { ...t, url, title: titleFor(url), error: { code: 'blocked', url } }));
+          void get().pollShield();
+          return;
+        }
+      } catch (e) {
+        fail(e);
+        return;
+      }
+      patchTab(id, (t) => ({ ...t, url, title: titleFor(url), asleep: false, error: null, lastActive: Date.now() }));
+      set((s) => ({ tabs: enforceLiveLimit(s.tabs, visibleIds(s)) }));
+      scheduleVisit(id);
+    },
+
+    async pageAction(action) {
+      const tab = activeTab(get());
+      if (!tab?.url) return;
+      if (tab.error) {
+        if (action === 'reload') {
+          const failed = tab.error;
+          patchTab(tab.id, (t) => ({ ...t, error: null }));
+          if (failed.code === 'blocked') return get().navigate(tab.id, failed.url);
+        } else {
+          return;
+        }
+      }
+      try {
+        await bridge.paneHistory(tab.id, action);
+      } catch (e) {
+        fail(e);
+      }
+    },
+
+    applyPaneEvent(ev) {
+      if (get().ghost && ev.kind !== 'ghost') return;
+      switch (ev.kind) {
+        case 'location':
+          // The page moved on its own (link, redirect, script): follow it without re-navigating.
+          patchTab(ev.id, (t) => (t.url === ev.url ? t : { ...t, url: ev.url, title: titleFor(ev.url), error: null }));
+          scheduleVisit(ev.id);
+          break;
+        case 'title': {
+          const title = ev.title.trim();
+          if (!title) break;
+          patchTab(ev.id, (t) => (t.title === title ? t : { ...t, title }));
+          scheduleVisit(ev.id);
+          break;
+        }
+        case 'blocked':
+          set({ toast: `Kalkan engelledi: ${titleFor(ev.url)}` });
+          patchTab(ev.id, (t) =>
+            ev.current
+              ? { ...t, url: ev.current, title: titleFor(ev.current) }
+              : { ...t, url: ev.url, title: titleFor(ev.url), error: { code: 'blocked', url: ev.url } },
+          );
+          break;
+        case 'ring': {
+          // Page coordinates → window coordinates, then open the ring there.
+          const r = panes.rectOf(ev.id);
+          window.dispatchEvent(new CustomEvent(OPEN_RING_EVENT, { detail: { x: (r?.x ?? 0) + ev.x, y: (r?.y ?? 0) + ev.y } }));
+          break;
+        }
+        case 'ghost':
+          void get().toggleGhost();
+          break;
+        case 'focus': {
+          const { split, activeTabId } = get();
+          if (split.enabled && ev.id !== activeTabId && (ev.id === split.left || ev.id === split.right)) get().selectTab(ev.id);
+          break;
+        }
+        case 'shortcut':
+          void bridge.shellFocus().catch(() => {});
+          get().runShortcut(ev.action);
+          break;
+        case 'open_tab': {
+          const opener = get().tabs.find((t) => t.id === ev.id);
+          if (opener) get().newTab({ url: ev.url, isPrivate: opener.isPrivate, after: opener.id, tag: opener.tag });
+          break;
+        }
+        case 'loaded':
+          patchTab(ev.id, (t) => (t.error ? { ...t, error: null } : t));
+          break;
+        case 'load_error':
+          patchTab(ev.id, (t) => ({ ...t, error: { code: ev.code, url: ev.url } }));
+          break;
+      }
+    },
+
+    runShortcut(action) {
+      const s = get();
+      if (s.phase !== 'unlocked') return;
+      if (action === 'ghost') return void s.toggleGhost();
+      if (s.ghost) return;
+      const toggle = (panel: Panel) => s.setPanel(s.panel === panel ? null : panel);
+      switch (action) {
+        case 'new_tab':
+        case 'new_private_tab':
+          set(closedOverlays);
+          s.newTab({ isPrivate: action === 'new_private_tab' });
+          break;
+        case 'close_tab':
+          set(closedOverlays);
+          if (s.activeTabId) s.closeTab(s.activeTabId);
+          break;
+        case 'next_tab':
+          s.cycleTab(1);
+          break;
+        case 'prev_tab':
+          s.cycleTab(-1);
+          break;
+        case 'focus_address':
+          s.focusAddress();
+          break;
+        case 'reload':
+          void s.pageAction('reload');
+          break;
+        case 'bookmark':
+          void s.bookmarkCurrent();
+          break;
+        case 'bookmarks':
+          toggle('bookmarks');
+          break;
+        case 'history':
+          toggle('history');
+          break;
+        case 'downloads':
+          toggle('downloads');
+          break;
+        case 'palette':
+          s.setPalette(!s.paletteOpen);
+          break;
+      }
+    },
+
+    focusAddress: () => set((s) => ({ ...closedOverlays, addressFocus: s.addressFocus + 1 })),
+
+    toggleXray: () => get().setXray(!get().xray),
+    setXray: (on) => set(on ? { ...closedOverlays, xray: true } : { xray: false }),
+
+    async setGhost(on) {
+      if (get().ghost === on) return;
+      if (on) cancelTimers();
+      // Flip the UI first so the morph starts within the same frame…
+      set({ ghost: on });
+      if (on) {
+        const title = DECOY_TITLES[get().vault?.data.settings.ghost_decoy ?? 'news'];
+        void setNativeTitle(title);
+        set((s) => {
+          const tabs = s.tabs.filter((t) => !t.isPrivate);
+          return {
+            ...closedOverlays,
+            tabs,
+            activeTabId: tabs.some((t) => t.id === s.activeTabId) ? s.activeTabId : (tabs[0]?.id ?? null),
+            events: [],
+            lastSeq: 0,
+            stats: null,
+            downloads: [],
+            summary: emptySummary,
+            split: noSplit,
+          };
+        });
+        // …then burn the native side (telemetry, cookies, caches, downloads).
+        try {
+          await bridge.ghostBurn(false);
+        } catch (e) {
+          fail(e);
+        }
+        if (get().tabs.length === 0) get().newTab();
+      } else {
+        void setNativeTitle('KUZGUN');
+      }
+    },
+
+    toggleGhost: () => get().setGhost(!get().ghost),
+
+    setThemeOpen: (open) => set(open ? { ...closedOverlays, themeOpen: true } : { themeOpen: false }),
+    setPanel: (panel) => {
+      set(panel ? { ...closedOverlays, panel } : { panel: null, editingBookmark: null });
+      if (panel === 'downloads') void get().refreshDownloads();
+    },
+    setPalette: (open) => set(open ? { ...closedOverlays, paletteOpen: true } : { paletteOpen: false }),
+    setShieldOpen: (open) => {
+      set(open ? { ...closedOverlays, shieldOpen: true } : { shieldOpen: false });
+      if (open) void get().pollShield();
+    },
+    setClearOpen: (open) => set(open ? { ...closedOverlays, clearOpen: true } : { clearOpen: false }),
+
+    async saveTheme(theme) {
+      try {
+        const view = await bridge.updateTheme(theme);
+        applyTheme(view.data.theme);
+        set({ vault: view, error: null });
+        return true;
+      } catch (e) {
+        set({ error: toCmdError(e) });
+        fail(e);
+        return false;
+      }
+    },
+
+    async saveSettings(settings) {
+      const ok = await vaultOp(() => bridge.updateSettings(settings));
+      if (ok) void get().pollShield();
+      return ok;
+    },
+
+    setSplit(patch) {
+      set((s) => {
+        const next = { ...s.split, ...patch };
+        next.ratio = Math.min(SPLIT_MAX, Math.max(SPLIT_MIN, next.ratio));
+        return { split: next };
+      });
+    },
+
+    toggleSplit() {
+      const s = get();
+      if (s.split.enabled) {
+        set({ split: { ...s.split, enabled: false, left: null, right: null } });
+        return;
+      }
+      const left = s.activeTabId;
+      if (!left) return;
+      let right = s.tabs.find((t) => t.id !== left)?.id;
+      if (!right) {
+        right = get().newTab();
+        set({ activeTabId: left });
+      }
+      set((now) => ({
+        split: { ...now.split, enabled: true, left, right },
+        tabs: now.tabs.map((t) => (t.id === right ? { ...t, asleep: false, lastActive: Date.now() } : t)),
+      }));
+    },
+
+    async pollShield() {
+      if (get().ghost || get().phase !== 'unlocked') return;
+      try {
+        const [stats, fresh] = await Promise.all([bridge.shieldStats(), bridge.shieldEventsSince(get().lastSeq)]);
+        set((s) => {
+          const unseen = fresh.filter((e) => e.seq > s.lastSeq);
+          return {
+            stats,
+            events: unseen.length ? [...s.events, ...unseen].slice(-MAX_EVENTS) : s.events,
+            lastSeq: unseen.length ? Math.max(s.lastSeq, ...unseen.map((e) => e.seq)) : s.lastSeq,
+          };
+        });
+      } catch {
+        /* telemetry is best-effort */
+      }
+    },
+
+    async setSiteShield(url, enabled) {
+      const site = siteOf(url);
+      if (!site) return;
+      if (await vaultOp(() => bridge.shieldSetSite(url, enabled), `${site}: kalkan ${enabled ? 'açıldı' : 'kapatıldı'}.`)) {
+        const tab = activeTab(get());
+        if (tab && siteOf(tab.url) === site) await get().pageAction('reload');
+      }
+    },
+
+    async summarize() {
+      const tab = activeTab(get());
+      set(closedOverlays);
+      if (!tab || !tab.url) {
+        set({ summary: { status: 'error', url: '', result: null, error: 'Özetlenecek bir sayfa açık değil.' } });
+        return;
+      }
+      set({ summary: { status: 'loading', url: tab.url, result: null, error: null } });
+      try {
+        const result = await bridge.pageSummary(tab.url);
+        set({ summary: { status: 'done', url: tab.url, result, error: null } });
+      } catch (e) {
+        const err = toCmdError(e);
+        set({ summary: { status: 'error', url: tab.url, result: null, error: errorText(err.code, err.message) } });
+      }
+    },
+
+    closeSummary: () => set({ summary: emptySummary }),
+
+    async bookmarkCurrent() {
+      const tab = activeTab(get());
+      if (!tab?.url) {
+        set({ toast: 'Yer imi eklenecek bir sayfa yok.' });
+        return;
+      }
+      const existing = get().vault?.data.bookmarks.find((b) => b.url === tab.url);
+      if (existing) {
+        // Already saved: show it for editing rather than silently removing it.
+        get().setPanel('bookmarks');
+        set({ editingBookmark: existing.id });
+        return;
+      }
+      await get().addBookmark(tab.title, tab.url);
+    },
+
+    addBookmark: (title, url, folder = '') => vaultOp(() => bridge.addBookmark(title, url, folder), 'Yer imi kaydedildi.'),
+    updateBookmark: (id, title, url, folder) => vaultOp(() => bridge.updateBookmark(id, title, url, folder)),
+    async removeBookmark(id) {
+      await vaultOp(() => bridge.removeBookmark(id), 'Yer imi silindi.');
+    },
+    createFolder: (name) => vaultOp(() => bridge.createFolder(name)),
+    renameFolder: (from, to) => vaultOp(() => bridge.renameFolder(from, to)),
+    async removeFolder(name) {
+      await vaultOp(() => bridge.removeFolder(name));
+    },
+    setEditingBookmark: (id) => set({ editingBookmark: id }),
+
+    async removeHistory(url) {
+      await vaultOp(() => bridge.historyRemove(url));
+    },
+    async clearHistory() {
+      await vaultOp(() => bridge.historyClear(), 'Gezinme geçmişi temizlendi.');
+    },
+
+    async refreshDownloads() {
+      if (get().ghost || get().phase !== 'unlocked') return;
+      try {
+        set({ downloads: await bridge.downloadsList() });
+      } catch {
+        /* the list refreshes on the next change */
+      }
+    },
+
+    async downloadAction(id, action) {
+      try {
+        if (action === 'save') set({ toast: `Kaydedildi: ${await bridge.downloadSave(id)}` });
+        else if (action === 'cancel') await bridge.downloadCancel(id);
+        else if (action === 'remove') await bridge.downloadRemove(id);
+        else await bridge.downloadReveal(id);
+      } catch (e) {
+        fail(e);
+      }
+      await get().refreshDownloads();
+    },
+
+    async clearSession(clearHistory) {
+      cancelTimers();
+      // Close every page first so nothing is written back after the wipe.
+      set({ ...closedOverlays, tabs: [], activeTabId: null, split: noSplit, summary: emptySummary, restore: null });
+      const ok = await vaultOp(() => bridge.sessionClear(clearHistory), 'Oturum temizlendi: çerezler, önbellek ve indirmeler silindi.');
+      savedSession = '';
+      set({ events: [], lastSeq: 0, downloads: [] });
+      get().newTab();
+      if (ok) void get().pollShield();
+    },
+
+    restoreSession() {
+      const offered = get().restore;
+      if (!offered) return;
+      const blank = get().tabs.filter((t) => !t.url && !t.pinned && !t.isPrivate).map((t) => t.id);
+      const restored = offered.map((t) => makeTab({ ...t, id: newId(), asleep: true }));
+      set((s) => ({ restore: null, tabs: pinnedFirst([...s.tabs.filter((t) => !blank.includes(t.id)), ...restored]) }));
+      if (restored[0]) get().selectTab(restored[0].id);
+    },
+
+    dismissRestore() {
+      set({ restore: null });
+      scheduleSessionSave();
+    },
+
+    async checkUpdates() {
+      try {
+        const [filters, app] = await Promise.all([bridge.refreshFilters(), bridge.appUpdateCheck()]);
+        set({
+          update: app,
+          toast: app
+            ? `Yeni sürüm: ${app.version}`
+            : filters
+              ? `Filtre listesi güncellendi (${filters.rules} kural).`
+              : 'KUZGUN güncel.',
+        });
+      } catch (e) {
+        fail(e);
+      }
+    },
+
+    async installUpdate() {
+      try {
+        await saveSessionNow();
+        await bridge.appUpdateInstall();
+      } catch (e) {
+        fail(e);
+      }
+    },
+
+    showToast: (msg) => set({ toast: msg }),
+    clearError: () => set({ error: null }),
+  };
+});
+
+useUI.subscribe((s, prev) => {
+  if (s.tabs !== prev.tabs && s.phase === 'unlocked' && !s.ghost) scheduleSessionSave();
+});
 
 export function resetUIForTests() {
-  useUI.setState({ ...initial, summary: emptySummary });
+  cancelTimers();
+  savedSession = '';
+  listening = false;
+  useUI.setState({ ...initial, summary: emptySummary, split: noSplit });
 }

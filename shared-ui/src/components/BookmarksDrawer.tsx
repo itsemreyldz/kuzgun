@@ -1,0 +1,209 @@
+import { useState, type FormEvent, type MouseEvent } from 'react';
+import { activeTab, useUI } from '../store';
+import { matches } from '../lib/suggest';
+import { shortUrl } from '../lib/telemetry';
+import type { Bookmark } from '../lib/types';
+import { Button, Drawer, Empty, Field, IconButton, inputClass } from './ui';
+import { CloseIcon, EditIcon, FolderIcon, PlusIcon, StarIcon } from './icons';
+
+/** Open in the current tab; Ctrl/⌘-click or middle click opens a new one. */
+export function openUrl(url: string, e?: MouseEvent) {
+  const s = useUI.getState();
+  const tab = activeTab(s);
+  if (!tab || e?.ctrlKey || e?.metaKey || e?.button === 1) s.newTab({ url });
+  else void s.navigate(tab.id, url);
+  s.setPanel(null);
+}
+
+function EditForm({ bookmark, folders }: { bookmark: Bookmark; folders: string[] }) {
+  const [title, setTitle] = useState(bookmark.title);
+  const [url, setUrl] = useState(bookmark.url);
+  const [folder, setFolder] = useState(bookmark.folder);
+  const done = () => useUI.getState().setEditingBookmark(null);
+
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    if (await useUI.getState().updateBookmark(bookmark.id, title, url, folder)) done();
+  };
+
+  return (
+    <form onSubmit={save} className="space-y-2 rounded-md border border-line-strong bg-obsidian p-3" aria-label="Yer imini düzenle">
+      <Field label="Başlık" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} autoFocus />
+      <Field label="Adres" value={url} onChange={(e) => setUrl(e.target.value)} />
+      <label className="flex flex-col gap-1.5 text-[13px] font-medium">
+        Klasör
+        <select value={folder} onChange={(e) => setFolder(e.target.value)} className={inputClass}>
+          <option value="">Klasörsüz</option>
+          {folders.map((f) => (
+            <option key={f} value={f}>
+              {f}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="flex justify-end gap-2">
+        <Button variant="quiet" onClick={done}>
+          Vazgeç
+        </Button>
+        <Button type="submit" variant="primary" disabled={!url.trim()}>
+          Kaydet
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function FolderHeader({ name, count }: { name: string; count: number }) {
+  const [renaming, setRenaming] = useState<string | null>(null);
+
+  const rename = async (e: FormEvent) => {
+    e.preventDefault();
+    if (renaming !== null && (await useUI.getState().renameFolder(name, renaming))) setRenaming(null);
+  };
+
+  if (renaming !== null) {
+    return (
+      <form onSubmit={rename} className="flex gap-1 px-2 py-1">
+        <input
+          aria-label={`${name} klasörünün yeni adı`}
+          value={renaming}
+          maxLength={60}
+          autoFocus
+          onChange={(e) => setRenaming(e.target.value)}
+          className={inputClass}
+        />
+        <Button type="submit" variant="primary" disabled={!renaming.trim()}>
+          Adlandır
+        </Button>
+        <Button variant="quiet" onClick={() => setRenaming(null)}>
+          Vazgeç
+        </Button>
+      </form>
+    );
+  }
+  return (
+    <div className="group flex items-center gap-2 px-2 pt-3">
+      <FolderIcon width={13} height={13} className="text-ink-faint" />
+      <h3 className="telemetry flex-1 truncate text-ink-dim">
+        {name} • {count}
+      </h3>
+      <IconButton label={`${name} klasörünü yeniden adlandır`} onClick={() => setRenaming(name)} className="h-6 min-w-6">
+        <EditIcon width={13} height={13} />
+      </IconButton>
+      <IconButton
+        label={`${name} klasörünü sil (yer imleri korunur)`}
+        onClick={() => void useUI.getState().removeFolder(name)}
+        className="h-6 min-w-6"
+      >
+        <CloseIcon width={13} height={13} />
+      </IconButton>
+    </div>
+  );
+}
+
+/** Folders, search, edit and delete. Everything lives in the encrypted vault. */
+export function BookmarksDrawer() {
+  const data = useUI((s) => s.vault?.data);
+  const editing = useUI((s) => s.editingBookmark);
+  const tab = useUI(activeTab);
+  const [query, setQuery] = useState('');
+  const [folderName, setFolderName] = useState<string | null>(null);
+
+  const bookmarks = data?.bookmarks ?? [];
+  const folders = data?.folders ?? [];
+  const found = query.trim() ? bookmarks.filter((b) => matches(query, b.title, b.url, b.folder)) : bookmarks;
+  const groups = ['', ...folders]
+    .map((name) => ({ name, items: found.filter((b) => (folders.includes(b.folder) ? b.folder : '') === name) }))
+    .filter((g) => g.items.length > 0 || (g.name && !query.trim()));
+
+  const addFolder = async (e: FormEvent) => {
+    e.preventDefault();
+    if (folderName?.trim() && (await useUI.getState().createFolder(folderName))) setFolderName(null);
+  };
+
+  return (
+    <Drawer
+      title="Yer imleri"
+      onClose={() => useUI.getState().setPanel(null)}
+      actions={
+        <>
+          <IconButton label="Bu sayfayı yer imlerine ekle" disabled={!tab?.url} onClick={() => void useUI.getState().bookmarkCurrent()}>
+            <PlusIcon width={16} height={16} />
+          </IconButton>
+          <IconButton label="Yeni klasör" onClick={() => setFolderName('')}>
+            <FolderIcon width={16} height={16} />
+          </IconButton>
+        </>
+      }
+    >
+      <div className="space-y-2 border-b border-line p-3">
+        <input
+          type="search"
+          data-autofocus
+          aria-label="Yer imlerinde ara"
+          placeholder="Yer imlerinde ara"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          className={inputClass}
+        />
+        {folderName !== null && (
+          <form onSubmit={addFolder} className="flex gap-1">
+            <input
+              aria-label="Klasör adı"
+              placeholder="Klasör adı"
+              value={folderName}
+              maxLength={60}
+              autoFocus
+              onChange={(e) => setFolderName(e.target.value)}
+              className={inputClass}
+            />
+            <Button type="submit" variant="primary" disabled={!folderName.trim()}>
+              Oluştur
+            </Button>
+          </form>
+        )}
+      </div>
+
+      <div className="min-h-0 flex-1 overflow-y-auto p-1">
+        {groups.length === 0 ? (
+          <Empty icon={<StarIcon width={24} height={24} />} title={query ? 'Eşleşen yer imi yok' : 'Henüz yer imi yok'}>
+            {query ? 'Farklı bir arama deneyin.' : 'Adres çubuğundaki yıldıza veya Ctrl+D’ye basın. Yer imleri kasanızda şifreli saklanır.'}
+          </Empty>
+        ) : (
+          groups.map((g) => (
+            <section key={g.name || 'root'} aria-label={g.name || 'Klasörsüz yer imleri'}>
+              {g.name && <FolderHeader name={g.name} count={g.items.length} />}
+              <ul>
+                {g.items.map((b) => (
+                  <li key={b.id}>
+                    {editing === b.id ? (
+                      <EditForm bookmark={b} folders={folders} />
+                    ) : (
+                      <div className="group flex items-center rounded-md hover:bg-white/[0.05]">
+                        <button
+                          type="button"
+                          onClick={(e) => openUrl(b.url, e)}
+                          onAuxClick={(e) => openUrl(b.url, e)}
+                          className="min-w-0 flex-1 cursor-pointer px-2 py-1.5 text-left"
+                        >
+                          <span className="block truncate text-[13px]">{b.title}</span>
+                          <span className="block truncate font-mono text-[11px] text-ink-faint">{shortUrl(b.url)}</span>
+                        </button>
+                        <IconButton label={`${b.title} yer imini düzenle`} onClick={() => useUI.getState().setEditingBookmark(b.id)} className="h-7 min-w-7">
+                          <EditIcon width={14} height={14} />
+                        </IconButton>
+                        <IconButton label={`${b.title} yer imini sil`} onClick={() => void useUI.getState().removeBookmark(b.id)} className="mr-1 h-7 min-w-7">
+                          <CloseIcon width={14} height={14} />
+                        </IconButton>
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))
+        )}
+      </div>
+    </Drawer>
+  );
+}

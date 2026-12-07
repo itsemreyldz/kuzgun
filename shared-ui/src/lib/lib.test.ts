@@ -93,7 +93,7 @@ describe('colour helpers', () => {
     expect(contrastRatio('#000000', '#ffffff')).toBeCloseTo(21, 0);
     expect(contrastRatio('#ffffff', '#000000')).toBeCloseTo(21, 0);
     expect(contrastRatio('#123456', '#123456')).toBeCloseTo(1, 5);
-    for (const p of PRESETS) expect(contrastRatio(p.accent, '#000000')).toBeGreaterThanOrEqual(4.5);
+    for (const p of PRESETS) expect(contrastRatio(p.accent, '#09090B')).toBeGreaterThanOrEqual(4.5);
   });
 
   it('validates hex and picks readable text', () => {
