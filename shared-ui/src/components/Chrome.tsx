@@ -37,6 +37,8 @@ import {
   SparkIcon,
   SplitIcon,
   StarIcon,
+  VolumeIcon,
+  FolderIcon,
 } from './icons';
 
 function WindowControls({ light = false }: { light?: boolean }) {
@@ -95,6 +97,21 @@ export function TitleStrip({ light = false }: { light?: boolean }) {
   );
 }
 
+/** Shown only while there is something to do with sound or video. */
+function MediaButton() {
+  const panel = useUI((s) => s.panel);
+  const relevant = useUI((s) => {
+    const tab = activeTab(s);
+    return s.tabs.some((t) => t.playing) || (!!tab && (s.mediaPages[tab.id]?.includes(tab.url) ?? false));
+  });
+  if (!relevant && panel !== 'media') return null;
+  return (
+    <IconButton label="Medya" pressed={panel === 'media'} onClick={() => useUI.getState().setPanel(panel === 'media' ? null : 'media')}>
+      <VolumeIcon width={16} height={16} />
+    </IconButton>
+  );
+}
+
 /** Downloads button with a count and overall progress while files are arriving. */
 function DownloadsButton() {
   const downloads = useUI((s) => s.downloads);
@@ -143,6 +160,10 @@ function MoreButton() {
       { label: 'Sayfa araçları', icon: <ScanIcon width={14} height={14} />, run: () => s.setPanel('page') },
       { label: 'Sayfayı özetle', icon: <SparkIcon width={14} height={14} />, run: () => void s.summarize() },
       { label: 'Yerel yardımcı', icon: <SparkIcon width={14} height={14} />, run: () => s.setPanel('ai') },
+      { label: 'Medya ve sesli dinle', icon: <VolumeIcon width={14} height={14} />, run: () => s.setPanel('media') },
+      { label: 'Sepet', icon: <FolderIcon width={14} height={14} />, run: () => s.setPanel('basket') },
+      { label: 'Dosya istasyonu', icon: <PuzzleIcon width={14} height={14} />, run: () => s.setPanel('station') },
+      { label: 'Ekran görüntüsü', icon: <ScanIcon width={14} height={14} />, run: () => void s.screenshot(false) },
       { label: 'Komut halkası', icon: <RingIcon width={14} height={14} />, run: () => openRing() },
       { label: 'Gece modu (bu sekme)', icon: <MoonIcon width={14} height={14} />, hint: 'Alt+D', checked: dark, separated: true, run: () => void s.toggleForceDark() },
       { label: 'Alandan metin oku', icon: <ScanIcon width={14} height={14} />, hint: 'Alt+S', run: () => void s.readArea() },
@@ -262,6 +283,7 @@ export function TopBar() {
 
         {statusHidden && <UpdateButton />}
 
+        <MediaButton />
         <DownloadsButton />
         <IconButton
           label="Parolalar"

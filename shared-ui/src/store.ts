@@ -3,6 +3,7 @@ import { bridge, isNativeShell, requestAttention, setNativeTitle, toCmdError } f
 import { applyTheme } from './lib/theme';
 import { panes } from './lib/panes';
 import { OPEN_RING_EVENT } from './lib/radial';
+import { add as addItems, type BasketItem } from './lib/basket';
 import { normalizeInput, searchBase, titleFor } from './lib/url';
 import { siteOf } from './lib/site';
 import { DECOY_TITLES, errorText } from './i18n';
@@ -29,7 +30,7 @@ import type {
 
 export type Phase = 'booting' | 'native_required' | 'onboarding' | 'locked' | 'unlocked';
 export type SplitOrientation = 'row' | 'col';
-export type Panel = 'bookmarks' | 'history' | 'downloads' | 'settings' | 'passwords' | 'records' | 'sync' | 'extensions' | 'page' | 'ai';
+export type Panel = 'bookmarks' | 'history' | 'downloads' | 'settings' | 'passwords' | 'records' | 'sync' | 'extensions' | 'page' | 'ai' | 'media' | 'station' | 'basket';
 
 /** Reading aids that are on inside a tab's page; gone when the page changes. */
 export type PageMode = 'ruler' | 'cinema' | 'contents' | 'radar';
@@ -228,6 +229,13 @@ export interface UIState {
   /** Recognise the selected part of the captured page; the text goes to the clipboard. */
   finishRead: (region: Region) => Promise<void>;
   shareSelection: () => Promise<void>;
+  screenshot: (full: boolean) => Promise<void>;
+  /** Rewrite the clipboard as plain text, dropping fonts and colours. */
+  plainClipboard: () => Promise<void>;
+  basket: BasketItem[];
+  addToBasket: (values: string[]) => void;
+  /** Addresses of each tab that played something savable. */
+  mediaPages: Record<string, string[]>;
   showQr: () => Promise<void>;
   rotateIdentity: () => Promise<void>;
   importBookmarks: (sources: string[]) => Promise<void>;
@@ -280,6 +288,8 @@ const initial = {
   restore: null,
   pulse: idlePulse,
   pageModes: {} as Record<string, PageModes>,
+  basket: [] as BasketItem[],
+  mediaPages: {} as Record<string, string[]>,
 };
 
 // ───────────────────────────── selectors ─────────────────────────────
@@ -556,6 +566,8 @@ export const useUI = create<UIState>((set, get) => {
         summary: emptySummary,
         restore: null,
         pageModes: {},
+        basket: [],
+        mediaPages: {},
       });
     },
 
@@ -948,7 +960,18 @@ export const useUI = create<UIState>((set, get) => {
           if (get().vault?.data.settings.dictionary) void import('./lib/aiSession').then((ai) => ai.defineWord(ev));
           break;
         case 'menu':
-          void get().hideElement(ev.id);
+          if (ev.action === 'basket') {
+            get().addToBasket([ev.value]);
+            set({ toast: 'Sepete eklendi.' });
+          } else {
+            void get().hideElement(ev.id);
+          }
+          break;
+        case 'media':
+          set((s) => {
+            const known = s.mediaPages[ev.id] ?? [];
+            return known.includes(ev.url) ? {} : { mediaPages: { ...s.mediaPages, [ev.id]: [...known, ev.url].slice(-20) } };
+          });
           break;
         case 'load_error':
           patchTab(ev.id, (t) => ({ ...t, error: { code: ev.code, url: ev.url } }));
@@ -1039,6 +1062,7 @@ export const useUI = create<UIState>((set, get) => {
       if (on) {
         cancelTimers();
         closed = [];
+        set({ basket: [] });
       }
       // Flip the UI first so the morph starts within the same frame…
       set({ ghost: on });
@@ -1349,6 +1373,41 @@ export const useUI = create<UIState>((set, get) => {
       } catch (e) {
         fail(e);
       }
+    },
+
+    async screenshot(full) {
+      const tab = activeTab(get());
+      if (!tab || !isLive(tab) || tab.error) {
+        set({ toast: 'Görüntüsü alınacak bir sayfa açık değil.' });
+        return;
+      }
+      set(closedOverlays);
+      try {
+        // Taken while the page is on screen; the editor then hides it.
+        await panes.whenShown();
+        get().openTool({ kind: 'shot', image: await bridge.paneScreenshot(tab.id, full), name: tab.title });
+      } catch (e) {
+        fail(e);
+      }
+    },
+
+    async plainClipboard() {
+      set(closedOverlays);
+      try {
+        const text = await bridge.clipboardRead();
+        if (!text) {
+          set({ toast: 'Panoda metin yok.' });
+          return;
+        }
+        await bridge.clipboardWrite(text);
+        set({ toast: 'Panodaki metin biçimsiz hale getirildi.' });
+      } catch (e) {
+        fail(e);
+      }
+    },
+
+    addToBasket(values) {
+      set((s) => ({ basket: addItems(s.basket, values) }));
     },
 
     async showQr() {

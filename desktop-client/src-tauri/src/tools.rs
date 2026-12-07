@@ -471,7 +471,42 @@ pub async fn pick_save(app: &AppHandle, name: &str, kind: &str, extension: &str)
 
 // ───────────────────────────── sharing ─────────────────────────────
 
-const MAX_PNG_BYTES: usize = 40 * 1024 * 1024;
+const MAX_PICTURE_BYTES: usize = 40 * 1024 * 1024;
+/// A page screenshot stops here; taller pages are cut.
+const MAX_SHOT_HEIGHT: f64 = 16_000.0;
+
+fn picture_kind(bytes: &[u8]) -> Option<&'static str> {
+    if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+        Some("png")
+    } else if bytes.starts_with(b"\xff\xd8\xff") {
+        Some("jpg")
+    } else if bytes.len() > 12 && bytes.starts_with(b"RIFF") && &bytes[8..12] == b"WEBP" {
+        Some("webp")
+    } else {
+        None
+    }
+}
+
+/// The visible part of a page, or all of it, as a PNG without any metadata.
+#[tauri::command]
+pub async fn pane_screenshot(app: AppHandle, id: String, full: bool) -> CmdResult<String> {
+    let wv = page(&app, &id)?;
+    let mut params = serde_json::json!({ "format": "png" });
+    if full {
+        let metrics: serde_json::Value =
+            serde_json::from_str(&devtools(&wv, "Page.getLayoutMetrics", "{}".into())?).map_err(CmdError::internal)?;
+        let size = &metrics["cssContentSize"];
+        let width = size["width"].as_f64().unwrap_or(0.0);
+        let height = size["height"].as_f64().unwrap_or(0.0).min(MAX_SHOT_HEIGHT);
+        if width >= 1.0 && height >= 1.0 {
+            params["captureBeyondViewport"] = true.into();
+            params["clip"] = serde_json::json!({ "x": 0, "y": 0, "width": width, "height": height, "scale": 1 });
+        }
+    }
+    let reply: serde_json::Value =
+        serde_json::from_str(&devtools(&wv, "Page.captureScreenshot", params.to_string())?).map_err(CmdError::internal)?;
+    reply["data"].as_str().map(str::to_string).ok_or_else(|| CmdError::new("engine", "no picture was taken"))
+}
 
 /// The address without its tracking identifiers.
 #[tauri::command]
@@ -479,20 +514,18 @@ pub fn clean_link(url: String) -> String {
     core_vault::protect::clean_url(&url).unwrap_or(url)
 }
 
-/// Save a picture drawn by the UI; nothing, if the user closed the window.
+/// Save a picture made by the UI; nothing, if the user closed the window.
 #[tauri::command]
-pub async fn save_png(app: AppHandle, name: String, data: String) -> CmdResult<Option<String>> {
+pub async fn save_image(app: AppHandle, name: String, data: String) -> CmdResult<Option<String>> {
     use base64::Engine;
     let invalid = || CmdError::new("invalid_input", "not a picture");
-    if data.len() > MAX_PNG_BYTES / 3 * 4 {
+    if data.len() > MAX_PICTURE_BYTES / 3 * 4 {
         return Err(invalid());
     }
     let bytes = base64::engine::general_purpose::STANDARD.decode(data).map_err(|_| invalid())?;
-    if !bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
-        return Err(invalid());
-    }
-    let name = safe_name(&name, "png");
-    let Some(path) = pick_save(&app, &name, "PNG", "png").await else { return Ok(None) };
+    let kind = picture_kind(&bytes).ok_or_else(invalid)?;
+    let name = safe_name(&name, kind);
+    let Some(path) = pick_save(&app, &name, "Görsel", kind).await else { return Ok(None) };
     std::fs::write(&path, bytes).map_err(|e| CmdError::new("io", e.to_string()))?;
     Ok(Some(path.display().to_string()))
 }

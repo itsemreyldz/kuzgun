@@ -12,7 +12,7 @@ import { record, type Recording } from '../lib/recorder';
 import type { LocalConfig, NoteMeta } from '../lib/types';
 import { Button, Drawer, Field, inputClass, Switch } from './ui';
 
-const EMPTY: LocalConfig = { ai_endpoint: 'http://127.0.0.1:11434', ai_model: '', speech_endpoint: '', speech_model: '' };
+const EMPTY: LocalConfig = { ai_endpoint: 'http://127.0.0.1:11434', ai_model: '', speech_endpoint: '', speech_model: '', ffmpeg: '' };
 
 const heading = 'telemetry mb-1 mt-4 text-ink-dim';
 

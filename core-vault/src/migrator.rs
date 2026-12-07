@@ -233,6 +233,8 @@ pub struct LocalConfig {
     /// OpenAI-compatible speech-to-text server run by the user.
     pub speech_endpoint: String,
     pub speech_model: String,
+    /// The user's ffmpeg, chosen with a file window; empty looks on the PATH.
+    pub ffmpeg: String,
 }
 
 impl Default for LocalConfig {
@@ -242,6 +244,7 @@ impl Default for LocalConfig {
             ai_model: String::new(),
             speech_endpoint: String::new(),
             speech_model: "whisper-1".into(),
+            ffmpeg: String::new(),
         }
     }
 }

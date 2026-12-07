@@ -226,6 +226,8 @@ pub async fn e2e_pane_cdp(app: AppHandle, id: String, method: String, params: se
 
 /// Entries KUZGUN added to the last right-click menu (the menu itself is not shown).
 pub static MENU: parking_lot::Mutex<Vec<String>> = parking_lot::Mutex::new(Vec::new());
+/// What was under the cursor for that menu.
+pub static CLICKED: parking_lot::Mutex<String> = parking_lot::Mutex::new(String::new());
 
 #[tauri::command]
 pub fn e2e_menu() -> Vec<String> {
@@ -234,5 +236,6 @@ pub fn e2e_menu() -> Vec<String> {
 
 #[tauri::command]
 pub fn e2e_menu_pick(app: AppHandle, id: String, action: String) {
-    crate::panes::announce_menu(&app, &id, &action);
+    let value = if action == "basket" { CLICKED.lock().clone() } else { String::new() };
+    crate::panes::announce_menu(&app, &id, &action, value);
 }

@@ -88,7 +88,9 @@ pub async fn local_config_set(state: State<'_, AppState>, config: LocalConfig) -
     let config = config.validated()?;
     Ok(state
         .edit(|d| {
-            d.local = config;
+            // The program to run is only ever set by picking a file.
+            let ffmpeg = std::mem::take(&mut d.local.ffmpeg);
+            d.local = core_vault::migrator::LocalConfig { ffmpeg, ..config };
             Ok(())
         })?
         .1)

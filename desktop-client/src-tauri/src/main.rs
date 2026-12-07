@@ -35,6 +35,8 @@ mod extensions;
 mod gamer;
 mod guards;
 mod local_ai;
+mod media;
+mod station;
 mod ocr;
 mod pagetools;
 mod pairing;
@@ -403,6 +405,7 @@ fn vault_lock(app: AppHandle, state: State<'_, AppState>) {
     state.decoy_session.store(false, Ordering::SeqCst);
     state.panes.guards.forget();
     state.forms.clear();
+    media::forget();
     state.panes.guards.set(true, true);
 }
 
@@ -740,6 +743,7 @@ fn burn_traces(app: &AppHandle, state: &AppState) {
     state.shield.burn();
     state.panes.guards.forget();
     state.forms.clear();
+    media::forget();
     state.copied.wipe();
     extensions::close_popup(app);
     panes::clear_all_data(app);
@@ -1111,7 +1115,16 @@ macro_rules! app_handlers {
             vault_records::snooze_remove,
             vault_records::notes_add_page,
             tools::clean_link,
-            tools::save_png,
+            tools::save_image,
+            tools::pane_screenshot,
+            media::media_streams,
+            media::media_download,
+            media::ffmpeg_ready,
+            media::ffmpeg_pick,
+            media::convert_media,
+            station::pdf_pages,
+            station::pdf_merge,
+            station::pdf_extract,
             local_ai::subtitle_file,
             local_ai::local_config_set,
             local_ai::ai_models,

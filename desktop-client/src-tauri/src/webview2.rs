@@ -371,6 +371,8 @@ unsafe fn block_requests(core: &ICoreWebView2, env: ICoreWebView2Environment, ho
                 env.CreateWebResourceResponse(None::<&IStream>, 403, &HSTRING::from("Blocked"), &empty)?;
             args.SetResponse(&response)?;
             (hooks.shield_changed)();
+        } else if crate::media::note(&hooks.id, &top, &url, context == COREWEBVIEW2_WEB_RESOURCE_CONTEXT_MEDIA) {
+            (hooks.emit)(PaneEvent::Media { id: hooks.id.clone(), url: top.clone() });
         }
         Ok(())
     }));
@@ -605,7 +607,27 @@ pub fn allow_own_microphone(platform: &PlatformWebview) {
 }
 
 /// KUZGUN's own entries in a page's right-click menu: `(label, action)`.
-const PAGE_MENU: [(&str, &str); 1] = [("Bu öğeyi kalıcı gizle", "hide")];
+const HIDE: (&str, &str) = ("Bu öğeyi kalıcı gizle", "hide");
+const KEEP: (&str, &str) = ("Sepete ekle", "basket");
+
+/// What was right-clicked, as something to keep: a link, a picture or the selection.
+unsafe fn clicked(args: &ICoreWebView2ContextMenuRequestedEventArgs) -> windows_core::Result<String> {
+    let target = args.ContextMenuTarget()?;
+    let mut has = BOOL::default();
+    target.HasLinkUri(&mut has)?;
+    if has.as_bool() {
+        return wide_string(|p| target.LinkUri(p));
+    }
+    target.HasSourceUri(&mut has)?;
+    if has.as_bool() {
+        return wide_string(|p| target.SourceUri(p));
+    }
+    target.HasSelection(&mut has)?;
+    if has.as_bool() {
+        return wide_string(|p| target.SelectionText(p));
+    }
+    Ok(String::new())
+}
 
 unsafe fn page_menu(core: &ICoreWebView2, environment: &ICoreWebView2Environment, hooks: &Shared) -> windows_core::Result<()> {
     let core11: ICoreWebView2_11 = core.cast()?;
@@ -618,13 +640,16 @@ unsafe fn page_menu(core: &ICoreWebView2, environment: &ICoreWebView2Environment
             let items = args.MenuItems()?;
             let mut count = 0u32;
             items.Count(&mut count)?;
-            for (label, action) in PAGE_MENU {
+            let value: String = clicked(&args)?.chars().take(20_000).collect();
+            let entries: Vec<(&str, &str)> = if value.is_empty() { vec![HIDE] } else { vec![HIDE, KEEP] };
+            for &(label, action) in &entries {
                 let item = environment.CreateContextMenuItem(&HSTRING::from(label), None, COREWEBVIEW2_CONTEXT_MENU_ITEM_KIND_COMMAND)?;
                 let hooks = hooks.clone();
+                let kept = if action == KEEP.1 { value.clone() } else { String::new() };
                 let mut token = 0i64;
                 item.add_CustomItemSelected(
                     &CustomItemSelectedEventHandler::create(Box::new(move |_, _| {
-                        (hooks.emit)(PaneEvent::Menu { id: hooks.id.clone(), action: action.to_string() });
+                        (hooks.emit)(PaneEvent::Menu { id: hooks.id.clone(), action: action.to_string(), value: kept.clone() });
                         Ok(())
                     })),
                     &mut token,
@@ -635,7 +660,8 @@ unsafe fn page_menu(core: &ICoreWebView2, environment: &ICoreWebView2Environment
             // A native menu cannot be driven by a test: record it and keep it closed.
             #[cfg(feature = "e2e")]
             {
-                *crate::e2e::MENU.lock() = PAGE_MENU.iter().map(|(label, _)| label.to_string()).collect();
+                *crate::e2e::MENU.lock() = entries.iter().map(|(label, _)| label.to_string()).collect();
+                *crate::e2e::CLICKED.lock() = value.clone();
                 args.SetHandled(true)?;
             }
             Ok(())

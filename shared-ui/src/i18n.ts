@@ -29,6 +29,10 @@ export const ERRORS: Record<string, string> = {
   ext_restart: 'Eklentiler için KUZGUN’u yeniden başlatın.',
   ai_offline: 'Model sunucusuna ulaşılamadı. Sunucunun (ör. Ollama veya LM Studio) açık olduğundan emin olun.',
   ai_no_model: 'Sunucuda yüklü bir model yok.',
+  no_ffmpeg: 'ffmpeg bulunamadı. Dosya istasyonunda ffmpeg dosyasını gösterebilirsiniz.',
+  convert: 'Dönüştürme başarısız oldu. Dosya bozuk veya biçim desteklenmiyor olabilir.',
+  bad_pdf: 'Bu dosya okunabilir bir PDF değil.',
+  pdf_locked: 'Parola korumalı PDF dosyaları desteklenmiyor.',
   speech_unset: 'Önce Yerel yardımcı → Sunucu ayarları’na bir ses tanıma sunucusu ekleyin.',
 };
 

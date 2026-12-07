@@ -1,0 +1,248 @@
+// The media centre: what is playing in any tab, saving what the open page
+// plays, and listening to an article.
+
+import { useCallback, useEffect, useState } from 'react';
+import { activeTab, isLive, useUI } from '../store';
+import { bridge, toCmdError } from '../lib/bridge';
+import { errorText } from '../i18n';
+import * as aloud from '../lib/readAloud';
+import { useReadAloud } from '../lib/readAloud';
+import type { FoundMedia, MediaPlayer } from '../lib/types';
+import { Button, Drawer, inputClass } from './ui';
+
+const heading = 'telemetry mb-1 mt-4 text-ink-dim';
+
+const toast = (text: string) => useUI.setState({ toast: text });
+const report = (e: unknown) => {
+  const err = toCmdError(e);
+  toast(errorText(err.code, err.message));
+};
+
+const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+
+interface Group {
+  id: string;
+  title: string;
+  players: MediaPlayer[];
+}
+
+function Players() {
+  const tabs = useUI((s) => s.tabs);
+  const [groups, setGroups] = useState<Group[] | null>(null);
+  // Only pages that are loaded can be asked; the list is read again after each change.
+  const live = tabs.filter((t) => isLive(t) && !t.error && /^https?:/.test(t.url));
+  const key = live.map((t) => `${t.id}:${t.url}:${t.playing}`).join();
+
+  const load = useCallback(async () => {
+    const found = await Promise.all(
+      useUI
+        .getState()
+        .tabs.filter((t) => isLive(t) && !t.error && /^https?:/.test(t.url))
+        .map(async (t) => ({
+          id: t.id,
+          title: t.title,
+          players: (await bridge.paneTool<MediaPlayer[]>(t.id, 'media').catch(() => null)) ?? [],
+        })),
+    );
+    setGroups(found.filter((g) => g.players.length));
+  }, []);
+  useEffect(() => {
+    void load();
+  }, [key, load]);
+
+  const control = async (id: string, index: number, action: string) => {
+    try {
+      if (!(await bridge.paneTool<boolean>(id, 'control', [index, action])) && action === 'pip') {
+        toast('Bu video küçük pencereye alınamıyor.');
+      }
+      // The page needs a moment before it reports the new state.
+      await new Promise((done) => setTimeout(done, 200));
+      await load();
+    } catch (e) {
+      report(e);
+    }
+  };
+
+  return (
+    <section aria-label="Sekmelerdeki oynatıcılar">
+      <div className="flex items-center gap-2">
+        <h3 className={`${heading} flex-1`}>SEKMELERDE ÇALANLAR</h3>
+        <Button variant="quiet" onClick={() => void load()}>
+          Yenile
+        </Button>
+      </div>
+      {groups?.length === 0 && <p className="text-xs text-ink-dim">Açık sayfalarda video veya ses yok.</p>}
+      <ul className="space-y-2">
+        {(groups ?? []).flatMap((g) =>
+          g.players.map((p) => (
+            <li key={`${g.id}-${p.i}`} className="rounded-md border border-line p-2" data-testid="player">
+              <p className="truncate text-[13px] font-medium">{g.title}</p>
+              <p className="telemetry text-ink-dim">
+                {p.video ? 'VİDEO' : 'SES'} • {p.paused ? 'DURDU' : 'ÇALIYOR'} • {clock(p.time)}
+                {p.duration ? ` / ${clock(p.duration)}` : ''}
+              </p>
+              <div className="mt-1 flex flex-wrap gap-1">
+                <Button variant="quiet" onClick={() => void control(g.id, p.i, p.paused ? 'play' : 'pause')}>
+                  {p.paused ? 'Oynat' : 'Duraklat'}
+                </Button>
+                <Button variant="quiet" onClick={() => void control(g.id, p.i, 'back')}>
+                  −10 sn
+                </Button>
+                <Button variant="quiet" onClick={() => void control(g.id, p.i, 'forward')}>
+                  +10 sn
+                </Button>
+                {p.video && (
+                  <Button variant="quiet" onClick={() => void control(g.id, p.i, 'pip')}>
+                    Küçük pencere
+                  </Button>
+                )}
+              </div>
+            </li>
+          )),
+        )}
+      </ul>
+    </section>
+  );
+}
+
+function Downloads() {
+  const tab = useUI(activeTab);
+  const found = useUI((s) => (tab ? s.mediaPages[tab.id] : undefined));
+  const [streams, setStreams] = useState<FoundMedia[]>([]);
+  const [busy, setBusy] = useState('');
+
+  useEffect(() => {
+    setStreams([]);
+    if (tab?.url) void bridge.mediaStreams(tab.id, tab.url).then((s) => setStreams(s ?? []), () => {});
+  }, [tab?.id, tab?.url, found]);
+
+  const save = async (url: string, format: string) => {
+    if (!tab) return;
+    setBusy(url);
+    try {
+      const path = await bridge.mediaDownload(tab.id, tab.url, url, format);
+      if (path) toast('Medya dosyası kaydedildi.');
+    } catch (e) {
+      report(e);
+    }
+    setBusy('');
+  };
+
+  return (
+    <section aria-label="Bu sayfadaki medya">
+      <h3 className={heading}>BU SAYFADAN KAYDET</h3>
+      {!streams.length && (
+        <p className="text-xs text-ink-dim">Kaydedilebilecek bir dosya görülmedi. Videoyu başlatıp yeniden bakın.</p>
+      )}
+      <ul className="space-y-2">
+        {streams.map((s) => (
+          <li key={s.url} className="rounded-md border border-line p-2" data-testid="stream">
+            <p className="truncate text-[13px]" title={s.url}>
+              {s.name}
+            </p>
+            <div className="mt-1 flex flex-wrap gap-1">
+              <Button disabled={!!busy} onClick={() => void save(s.url, '')}>
+                {busy === s.url ? 'Kaydediliyor…' : s.playlist ? 'MP4 olarak indir' : 'İndir'}
+              </Button>
+              <Button variant="quiet" disabled={!!busy} onClick={() => void save(s.url, 'mp3')}>
+                MP3
+              </Button>
+              <Button variant="quiet" disabled={!!busy} onClick={() => void save(s.url, 'flac')}>
+                FLAC
+              </Button>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-1 text-xs text-ink-dim">
+        Biçim değiştirmek için bilgisayarınızda ffmpeg gerekir. Kopya korumalı yayınlar ve YouTube kaydedilmez.
+      </p>
+    </section>
+  );
+}
+
+function Listen() {
+  const tab = useUI(activeTab);
+  const { state, title, rate, voice } = useReadAloud();
+  const [voices, setVoices] = useState(aloud.localVoices);
+
+  useEffect(() => {
+    const synth = window.speechSynthesis;
+    if (!synth) return;
+    const update = () => setVoices(aloud.localVoices());
+    update();
+    synth.addEventListener('voiceschanged', update);
+    return () => synth.removeEventListener('voiceschanged', update);
+  }, []);
+
+  const start = async () => {
+    if (!tab?.url) return;
+    try {
+      const doc = await bridge.paneTool<{ title: string; blocks: { text: string }[] }>(tab.id, 'reader');
+      if (!aloud.speak(doc.title, doc.blocks.map((b) => b.text))) toast('Okunacak metin veya yüklü bir ses bulunamadı.');
+    } catch (e) {
+      report(e);
+    }
+  };
+
+  return (
+    <section aria-label="Sesli dinle">
+      <h3 className={heading}>SESLİ DİNLE</h3>
+      <p className="mb-2 text-xs text-ink-dim">
+        {state === 'idle' ? 'Açık yazıyı reklamsız olarak Windows’taki seslerle okur.' : `Okunan: ${title}`}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {state === 'idle' ? (
+          <Button disabled={!tab?.url || !!tab.error} onClick={() => void start()}>
+            Sayfayı dinle
+          </Button>
+        ) : (
+          <>
+            <Button onClick={state === 'paused' ? aloud.resume : aloud.pause}>{state === 'paused' ? 'Sürdür' : 'Duraklat'}</Button>
+            <Button variant="quiet" onClick={aloud.stop}>
+              Okumayı bitir
+            </Button>
+          </>
+        )}
+      </div>
+      <label className="mt-2 flex items-center justify-between gap-3 text-[13px] font-medium">
+        Ses
+        <select className={`${inputClass} !w-56`} value={voice} onChange={(e) => useReadAloud.setState({ voice: e.target.value })}>
+          <option value="">Kendiliğinden</option>
+          {voices.map((v) => (
+            <option key={v.name} value={v.name}>
+              {v.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="mt-2 flex items-center justify-between gap-3 text-[13px] font-medium">
+        Okuma hızı
+        <select className={`${inputClass} !w-56`} value={rate} onChange={(e) => useReadAloud.setState({ rate: Number(e.target.value) })}>
+          {[0.8, 1, 1.25, 1.5, 2].map((r) => (
+            <option key={r} value={r}>
+              {String(r).replace('.', ',')}×
+            </option>
+          ))}
+        </select>
+      </label>
+    </section>
+  );
+}
+
+// Reading aloud ends with the session; it is only ever started from here.
+useUI.subscribe((s, prev) => {
+  if ((s.phase !== 'unlocked' && prev.phase === 'unlocked') || (s.ghost && !prev.ghost)) aloud.stop();
+});
+
+export default function MediaDrawer() {
+  return (
+    <Drawer title="Medya" onClose={() => useUI.getState().setPanel(null)}>
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+        <Players />
+        <Downloads />
+        <Listen />
+      </div>
+    </Drawer>
+  );
+}

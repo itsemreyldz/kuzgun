@@ -61,6 +61,8 @@ export interface LocalConfig {
   ai_model: string;
   speech_endpoint: string;
   speech_model: string;
+  /** Set only by picking the program in a file window. */
+  ffmpeg: string;
 }
 
 export type ThemePreset = 'onyx' | 'frost' | 'emerald' | 'oled';
@@ -440,6 +442,7 @@ export type ToolDialog =
   | { kind: 'qr'; text: string; selection: boolean }
   | { kind: 'ocr'; image: string; lens?: string }
   | { kind: 'share'; quote: string; title: string; url: string }
+  | { kind: 'shot'; image: string; name: string }
   | { kind: 'rotate' }
   | { kind: 'email' }
   | { kind: 'redact' };
@@ -509,4 +512,22 @@ export type PaneEvent =
   | { kind: 'word'; id: string; word: string; context: string; x: number; y: number }
   /** A copied payment address was swapped by other software and has been put back. */
   | { kind: 'swapped'; id: string; address: string }
-  | { kind: 'menu'; id: string; action: 'hide' };
+  | { kind: 'menu'; id: string; action: 'hide' | 'basket'; value: string }
+  | { kind: 'media'; id: string; url: string };
+
+/** One video or sound element of a page. */
+export interface MediaPlayer {
+  i: number;
+  video: boolean;
+  paused: boolean;
+  time: number;
+  duration: number;
+  src: string;
+}
+
+/** Something a page played that can be saved. */
+export interface FoundMedia {
+  url: string;
+  name: string;
+  playlist: boolean;
+}

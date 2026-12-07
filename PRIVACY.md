@@ -36,6 +36,7 @@ yönlendirdiği** bağlantıların tamamı yazılıdır.
 | Adres çubuğuna döviz sorusu yazdığınızda (örn. "450 USD kaç TL") | T.C. Merkez Bankası (`tcmb.gov.tr`, herkese açık günlük kur dosyası) | IP adresiniz ve istek bilgisi; yazdığınız tutar gönderilmez | Döviz sorusu yazmayın |
 | Bir bağlantının ön izlemesini istediğinizde (Alt ile; "Beklerken de ön izle" açıksa imleci tutunca) | Bağlantının gittiği site (yalnız güvenli bağlantılar veya bulunduğunuz site) | IP adresiniz ve istenen sayfa; çerez gönderilmez | Ayarlar → Bağlantı ön izlemesi |
 | Yerel yardımcıyı kullandığınızda (özet, soru, çeviri, sözlük, altyazı, sesli komut) | Sizin çalıştırdığınız model veya ses tanıma sunucusu; yalnız bu bilgisayarda ya da kendi ağınızda olabilir | İlgili sayfa metni, sorunuz, seçtiğiniz dosya veya ses kaydı | Özellikleri kullanmayın; ses sunucusu adresi boşsa ses özellikleri kapalıdır |
+| Medya panelinden bir dosyayı kaydettiğinizde | Dosyanın bulunduğu site (kayıtlı oturum çerezleriniz gönderilmez) | IP adresiniz, istenen dosya ve bulunduğunuz sayfanın adresi | Kaydetmeyin |
 | "Sayfayı Özetle" dediğinizde | Açık sayfanın sitesi | Sayfa yeniden istenir; özet cihazda çıkarılır | Kullanmayın |
 | Açılıştan kısa süre sonra ve 6 saatte bir | GitHub (sürüm ve filtre listesi) | IP adresiniz ve istek bilgisi | Ayarlar → Otomatik güncelleme |
 | Ağ optimizasyonunu açtığınızda | Cloudflare (1.1.1.1), yanıt vermezse Google (8.8.8.8) | Gezdiğiniz alan adları (şifreli DNS sorgusu) | Varsayılan olarak kapalıdır |
@@ -63,6 +64,10 @@ saniye izlenir. "Temiz PDF kaydet" dosyayı yalnız seçtiğiniz yere yazar.
 Mikrofon yalnız siz bir kayıt düğmesine bastığınızda açılır ve kayıt bitince kapanır; web sayfaları
 bu izinden yararlanmaz. Sayfa notları şifreli kasada saklanır. Özet, yanıt ve sohbetler yalnız
 bellekte tutulur ve kasa kilitlenince silinir. Alıntı görseli cihazda çizilir.
+
+PDF birleştirme/ayırma, görsel dönüştürme, ekran görüntüsü ve sesli okuma tamamen cihazda yapılır
+(sesli okuma yalnız Windows'a yüklü sesleri kullanır). Ses ve video dönüştürme, bilgisayarınızdaki
+ffmpeg programını çalıştırır. Sepet yalnız bellektedir.
 
 ## Parola yöneticisi, pano ve eşitleme
 

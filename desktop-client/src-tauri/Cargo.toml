@@ -33,6 +33,7 @@ zip = { version = "9.9", default-features = false, features = ["deflate-flate2-z
 # Native file / folder pickers.
 rfd = "0.18"
 zeroize = "1.9.2"
+lopdf = { version = "0.48.0", default-features = false }
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

@@ -8,6 +8,7 @@ import { errorText } from '../i18n';
 import type { HardwareProfile, ImportSource, QrMatrix, Region, ToolDialog } from '../lib/types';
 import { redact } from '../lib/redact';
 import { drawCard } from '../lib/quoteCard';
+import ShotEditor from './ShotEditor';
 import { Button, inputClass, Modal, useDialogFocus } from './ui';
 import { QrImage } from './QrImage';
 
@@ -206,7 +207,7 @@ function ShareDialog({ quote, title, url }: { quote: string; title: string; url:
 
   const save = async () => {
     try {
-      const path = await bridge.savePng(title, card.split(',')[1] ?? '');
+      const path = await bridge.saveImage(title, card.split(',')[1] ?? '');
       if (path) useUI.setState({ toast: 'Alıntı görseli kaydedildi.' });
     } catch (e) {
       useUI.setState({ toast: errorText(toCmdError(e).code, toCmdError(e).message) });
@@ -359,6 +360,8 @@ export default function ToolDialogs({ tool }: { tool: ToolDialog }) {
       return <OcrOverlay image={tool.image} lens={tool.lens} />;
     case 'share':
       return <ShareDialog quote={tool.quote} title={tool.title} url={tool.url} />;
+    case 'shot':
+      return <ShotEditor image={tool.image} name={tool.name} />;
     case 'rotate':
       return <RotateDialog />;
     case 'email':

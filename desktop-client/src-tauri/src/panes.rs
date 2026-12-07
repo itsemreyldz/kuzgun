@@ -128,7 +128,10 @@ pub enum PaneEvent {
     /// A copied payment address was replaced by something else and has been put back.
     Swapped { id: String, address: String },
     /// A KUZGUN entry picked in the page's right-click menu.
-    Menu { id: String, action: String },
+    /// `value`: the link, picture or text that was right-clicked, when kept.
+    Menu { id: String, action: String, value: String },
+    /// The page at `url` started playing something that can be saved.
+    Media { id: String, url: String },
 }
 
 // ───────────────────────────── validation ─────────────────────────────
@@ -705,8 +708,8 @@ fn label(id: &str) -> String {
 }
 
 #[cfg(feature = "e2e")]
-pub fn announce_menu(app: &AppHandle, id: &str, action: &str) {
-    emit(app, &PaneEvent::Menu { id: id.to_string(), action: action.to_string() });
+pub fn announce_menu(app: &AppHandle, id: &str, action: &str, value: String) {
+    emit(app, &PaneEvent::Menu { id: id.to_string(), action: action.to_string(), value });
 }
 
 pub fn announce_swap(app: &AppHandle, id: &str, address: &str) {
