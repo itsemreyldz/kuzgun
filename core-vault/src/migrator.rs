@@ -9,6 +9,8 @@
 //! * v1 – flat `theme_accent`, bookmarks without ids, minimal settings.
 //! * v2 – structured `theme`, bookmark ids + timestamps, cookie / fingerprint
 //!   / ghost-decoy settings.
+//! * v3 – bookmark folders, encrypted history and session, per-site shield
+//!   exceptions, memory-saver / preconnect settings, "Executive Dark" theme.
 
 use crate::crypto::blake3_hex;
 use crate::{Error, Result};
@@ -16,7 +18,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 use std::collections::HashSet;
 
-pub const CURRENT_SCHEMA: u32 = 2;
+pub const CURRENT_SCHEMA: u32 = 3;
+
+/// Factory theme of schema 2; vaults still carrying it move to the new default.
+const V2_THEME: (&str, &str) = ("#00FFB4", "#FF2A5F");
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
@@ -34,6 +39,14 @@ pub struct Settings {
     pub block_third_party_cookies: bool,
     pub fingerprint_guard: bool,
     pub ghost_decoy: DecoyKind,
+    /// Record visited pages (encrypted, vault only).
+    pub save_history: bool,
+    /// Discard the web view of long-idle background tabs.
+    pub memory_saver: bool,
+    /// Idle minutes before a background tab is put to sleep.
+    pub sleep_after_minutes: u32,
+    /// Resolve a typed host before the user presses Enter.
+    pub preconnect: bool,
 }
 
 impl Default for Settings {
@@ -44,6 +57,10 @@ impl Default for Settings {
             block_third_party_cookies: true,
             fingerprint_guard: true,
             ghost_decoy: DecoyKind::News,
+            save_history: true,
+            memory_saver: true,
+            sleep_after_minutes: 15,
+            preconnect: true,
         }
     }
 }
@@ -51,9 +68,9 @@ impl Default for Settings {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Theme {
-    /// Quantum Mint.
+    /// Primary accent (cold emerald by default).
     pub accent: String,
-    /// Laser Crimson.
+    /// Alert colour for panic / destructive actions.
     pub ghost_accent: String,
     pub glass_opacity: f32,
 }
@@ -61,9 +78,9 @@ pub struct Theme {
 impl Default for Theme {
     fn default() -> Self {
         Self {
-            accent: "#00FFB4".into(),
-            ghost_accent: "#FF2A5F".into(),
-            glass_opacity: 0.72,
+            accent: "#10B981".into(),
+            ghost_accent: "#E11D48".into(),
+            glass_opacity: 0.92,
         }
     }
 }
@@ -75,6 +92,31 @@ pub struct Bookmark {
     pub url: String,
     #[serde(default)]
     pub created_ms: u64,
+    /// Folder name; empty means the top level.
+    #[serde(default)]
+    pub folder: String,
+}
+
+/// One visited address (deduplicated; `visits` counts repeats).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HistoryEntry {
+    pub url: String,
+    pub title: String,
+    pub last_visit_ms: u64,
+    #[serde(default)]
+    pub visits: u32,
+}
+
+/// A tab to offer again after the next unlock. Private tabs are never stored.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SessionTab {
+    pub url: String,
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub pinned: bool,
+    #[serde(default)]
+    pub tag: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -86,6 +128,16 @@ pub struct VaultData {
     pub theme: Theme,
     #[serde(default)]
     pub bookmarks: Vec<Bookmark>,
+    #[serde(default)]
+    pub folders: Vec<String>,
+    /// Newest first.
+    #[serde(default)]
+    pub history: Vec<HistoryEntry>,
+    #[serde(default)]
+    pub session: Vec<SessionTab>,
+    /// Registrable domains for which the user switched the shield off.
+    #[serde(default)]
+    pub shield_exceptions: Vec<String>,
     /// Serial of the filter list currently installed (see updater).
     #[serde(default)]
     pub filter_serial: u64,
@@ -98,6 +150,10 @@ impl Default for VaultData {
             settings: Settings::default(),
             theme: Theme::default(),
             bookmarks: Vec::new(),
+            folders: Vec::new(),
+            history: Vec::new(),
+            session: Vec::new(),
+            shield_exceptions: Vec::new(),
             filter_serial: 0,
         }
     }
@@ -138,7 +194,7 @@ impl Bookmark {
         let title: String = title.trim().chars().take(200).collect();
         let title = if title.is_empty() { url.to_string() } else { title };
         let id = blake3_hex(format!("{url}\n{title}\n{created_ms}").as_bytes())[..16].to_string();
-        Ok(Bookmark { id, title, url: url.to_string(), created_ms })
+        Ok(Bookmark { id, title, url: url.to_string(), created_ms, folder: String::new() })
     }
 }
 
@@ -160,7 +216,7 @@ pub struct Migrated {
 type Step = fn(Value) -> Result<Value>;
 
 /// `MIGRATIONS[n]` upgrades schema `n + 1` to `n + 2`.
-const MIGRATIONS: &[Step] = &[v1_to_v2];
+const MIGRATIONS: &[Step] = &[v1_to_v2, v2_to_v3];
 
 fn obj(v: &mut Value) -> Result<&mut Map<String, Value>> {
     v.as_object_mut()
@@ -217,6 +273,21 @@ fn v1_to_v2(mut v: Value) -> Result<Value> {
     Ok(v)
 }
 
+fn v2_to_v3(mut v: Value) -> Result<Value> {
+    let root = obj(&mut v)?;
+    // Only an untouched factory theme follows the redesign; custom colours stay.
+    let factory = root.get("theme").is_some_and(|t| {
+        let is = |k: &str, want: &str| t.get(k).and_then(Value::as_str).is_some_and(|c| c.eq_ignore_ascii_case(want));
+        is("accent", V2_THEME.0) && is("ghost_accent", V2_THEME.1)
+    });
+    if factory {
+        root.insert("theme".into(), serde_json::to_value(Theme::default())?);
+    }
+    // Every new collection and setting has a serde default.
+    root.insert("schema_version".into(), json!(3));
+    Ok(v)
+}
+
 /// Upgrade an arbitrary decoded payload to the current schema.
 pub fn migrate(mut value: Value) -> Result<Migrated> {
     let from = value
@@ -268,14 +339,14 @@ mod tests {
         assert!(m.changed);
         assert_eq!(m.from_version, 1);
         let d = m.data;
-        assert_eq!(d.schema_version, 2);
+        assert_eq!(d.schema_version, 3);
         assert!(!d.settings.auto_update, "existing settings are preserved");
         assert!(d.settings.shield_enabled);
         assert!(d.settings.block_third_party_cookies);
         assert!(d.settings.fingerprint_guard);
         assert_eq!(d.settings.ghost_decoy, DecoyKind::News);
         assert_eq!(d.theme.accent, "#112233");
-        assert_eq!(d.theme.ghost_accent, "#FF2A5F");
+        assert_eq!(d.theme.ghost_accent, "#E11D48", "a customised accent survives; the alert colour follows the factory default");
         assert_eq!(d.filter_serial, 9);
         assert_eq!(d.bookmarks.len(), 3, "entry without url dropped");
         assert_eq!(d.bookmarks[0].title, "Örnek Site");
@@ -313,7 +384,7 @@ mod tests {
 
     #[test]
     fn future_zero_missing_and_malformed_versions_are_rejected() {
-        assert!(matches!(migrate(json!({ "schema_version": 3 })), Err(Error::UnsupportedVersion(3))));
+        assert!(matches!(migrate(json!({ "schema_version": 4 })), Err(Error::UnsupportedVersion(4))));
         assert!(matches!(
             migrate(json!({ "schema_version": 99999999999u64 })),
             Err(Error::UnsupportedVersion(_))
@@ -339,6 +410,28 @@ mod tests {
         assert!(matches!(r, Err(Error::Migration(_))));
         let r = migrate(json!({ "schema_version": 1, "bookmarks": 5, "settings": [1] }));
         assert!(r.is_ok(), "v1 junk is normalised away: {r:?}");
+    }
+
+    #[test]
+    fn v2_gains_library_fields_and_the_new_factory_theme() {
+        let v2 = json!({
+            "schema_version": 2,
+            "settings": { "auto_update": false },
+            "theme": { "accent": "#00ffb4", "ghost_accent": "#FF2A5F", "glass_opacity": 0.72 },
+            "bookmarks": [{ "id": "a", "title": "A", "url": "https://a.example/", "created_ms": 4 }]
+        });
+        let m = migrate(v2).unwrap();
+        assert_eq!((m.from_version, m.changed), (2, true));
+        let d = m.data;
+        assert_eq!(d.theme, Theme::default());
+        assert_eq!(d.bookmarks[0].folder, "");
+        assert!(d.history.is_empty() && d.session.is_empty() && d.folders.is_empty() && d.shield_exceptions.is_empty());
+        assert!(!d.settings.auto_update);
+        assert!(d.settings.save_history && d.settings.memory_saver && d.settings.preconnect);
+        assert_eq!(d.settings.sleep_after_minutes, 15);
+
+        let custom = json!({ "schema_version": 2, "theme": { "accent": "#4CC9FF", "ghost_accent": "#FF2A5F", "glass_opacity": 0.5 } });
+        assert_eq!(migrate(custom).unwrap().data.theme.accent, "#4CC9FF");
     }
 
     #[test]

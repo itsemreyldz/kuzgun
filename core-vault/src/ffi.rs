@@ -456,7 +456,7 @@ mod tests {
         let created = c.create_vault(PW.into()).unwrap();
         assert!(c.vault_exists() && c.is_unlocked());
         let data: serde_json::Value = serde_json::from_str(&created.data_json).unwrap();
-        assert_eq!(data["schema_version"], 2);
+        assert_eq!(data["schema_version"], 3);
         assert_eq!(data["settings"]["auto_update"], true, "auto-update is on by default");
 
         c.add_bookmark("Örnek".into(), "https://example.com/".into()).unwrap();

@@ -9,12 +9,14 @@
 //! * [`shield`]   – tracker / ad blocking, X-Ray telemetry, fingerprint guard
 //! * [`updater`]  – Ed25519-signed static manifests, filter hot-reload
 //! * [`migrator`] – vault schema versioning
+//! * [`library`] – bookmarks, folders, history, saved session
 //! * [`summarize`] – on-device extractive page summaries
 //! * [`filter_cache`] – offline cache of the last verified filter list
 //! * `ffi` (feature `uniffi`) – Kotlin / Swift bindings
 
 pub mod crypto;
 pub mod filter_cache;
+pub mod library;
 pub mod memory;
 pub mod migrator;
 pub mod shield;
@@ -299,6 +301,7 @@ mod vault_tests {
             title: "KUZGUN".into(),
             url: "https://kuzgun.example/".into(),
             created_ms: 1,
+            folder: String::new(),
         });
         v.data_mut().settings.auto_update = false;
         assert_eq!(v.save().unwrap(), 2);
@@ -321,6 +324,7 @@ mod vault_tests {
             title: "SUPER-SECRET-TITLE".into(),
             url: "https://secret.example/".into(),
             created_ms: 0,
+            folder: String::new(),
         });
         v.save().unwrap();
         for f in [SLOT_A_FILE, SLOT_B_FILE] {
@@ -385,7 +389,7 @@ mod vault_tests {
     }
 
     #[test]
-    fn v1_vault_is_migrated_backed_up_and_saved_as_v2() {
+    fn v1_vault_is_migrated_backed_up_and_saved_as_current() {
         let d = tempdir().unwrap();
         let sealed = write_raw_vault(
             d.path(),
@@ -402,7 +406,7 @@ mod vault_tests {
         drop(v);
 
         let again = Vault::unlock(d.path(), b"pw").unwrap();
-        assert!(again.migrated_from().is_none(), "already v2 on disk");
+        assert!(again.migrated_from().is_none(), "already current on disk");
         assert_eq!(again.data().bookmarks[0].url, "https://a.example/");
     }
 

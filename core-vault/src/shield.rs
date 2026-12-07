@@ -13,11 +13,17 @@
 //! skipped rather than half-applied, so a list can never over-block.
 //! `! @category ad|tracker|fingerprint|cookie|malware` lines label the rules
 //! that follow.
+//!
+//! [`Shield::check`] runs for every sub-resource of every page, so the allow
+//! path does not copy the request: URLs are only lower-cased when they actually
+//! contain capitals, hosts are slices, host rules are found by hash lookup and
+//! generic rules through a 4-byte gram index.
 
 use crate::{Error, Result};
 use parking_lot::{Mutex, RwLock};
 use serde::{Deserialize, Serialize};
-use std::collections::{HashMap, VecDeque};
+use std::borrow::Cow;
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -31,6 +37,8 @@ const MAX_EVENTS: usize = 512;
 const MAX_LINE_LEN: usize = 2048;
 const MAX_STARS: usize = 6;
 const MIN_GENERIC_LITERAL: usize = 3;
+/// Length of the byte gram that indexes generic rules.
+const GRAM: usize = 4;
 
 // ───────────────────────────── public types ─────────────────────────────
 
@@ -168,13 +176,23 @@ pub struct ReloadReport {
 
 // ───────────────────────────── URL helpers ─────────────────────────────
 
-struct ParsedUrl {
-    host: String,
+struct ParsedUrl<'a> {
+    host: &'a str,
     /// Byte index in the lower-cased URL where the host ends.
     host_end: usize,
 }
 
-fn parse_url(lower: &str) -> Option<ParsedUrl> {
+/// Lower-case only when needed; most request URLs already are.
+fn lowered(s: &str) -> Cow<'_, str> {
+    let s = s.trim();
+    if s.bytes().any(|b| b.is_ascii_uppercase()) {
+        Cow::Owned(s.to_ascii_lowercase())
+    } else {
+        Cow::Borrowed(s)
+    }
+}
+
+fn parse_url(lower: &str) -> Option<ParsedUrl<'_>> {
     let scheme_end = lower.find("://")?;
     match &lower[..scheme_end] {
         "http" | "https" | "ws" | "wss" => {}
@@ -191,14 +209,11 @@ fn parse_url(lower: &str) -> Option<ParsedUrl> {
     } else {
         hostport.find(':').unwrap_or(hostport.len())
     };
-    let host = hostport[..host_len].trim_end_matches('.').to_string();
+    let host = hostport[..host_len].trim_end_matches('.');
     if host.is_empty() {
         return None;
     }
-    Some(ParsedUrl {
-        host,
-        host_end: auth_start + user_len + host_len,
-    })
+    Some(ParsedUrl { host, host_end: auth_start + user_len + host_len })
 }
 
 const MULTI_PART_SUFFIXES: &[&str] = &[
@@ -210,18 +225,20 @@ const MULTI_PART_SUFFIXES: &[&str] = &[
 ];
 
 /// Approximate registrable domain (eTLD+1) without a full public-suffix list.
-pub fn registrable_domain(host: &str) -> String {
+/// Returns a slice of `host`.
+pub fn registrable_domain(host: &str) -> &str {
     let host = host.trim_end_matches('.');
-    if host.contains(':') || host.chars().all(|c| c.is_ascii_digit() || c == '.') {
-        return host.to_string(); // IP literal
+    if host.contains(':') || host.bytes().all(|c| c.is_ascii_digit() || c == b'.') {
+        return host; // IP literal
     }
-    let labels: Vec<&str> = host.split('.').collect();
-    if labels.len() <= 2 {
-        return host.to_string();
+    // Byte offset where the last `n` labels start (0 when there are fewer).
+    let tail = |n: usize| host.rmatch_indices('.').nth(n - 1).map_or(0, |(i, _)| i + 1);
+    let two = &host[tail(2)..];
+    if MULTI_PART_SUFFIXES.contains(&two) {
+        &host[tail(3)..]
+    } else {
+        two
     }
-    let last_two = labels[labels.len() - 2..].join(".");
-    let take = if MULTI_PART_SUFFIXES.contains(&last_two.as_str()) { 3 } else { 2 };
-    labels[labels.len().saturating_sub(take)..].join(".")
 }
 
 fn host_matches_domain(host: &str, domain: &str) -> bool {
@@ -408,13 +425,37 @@ impl Rule {
     }
 }
 
+/// Generic (not host-anchored) rules, bucketed by one 4-byte gram of their
+/// longest literal: a URL can only match a rule whose gram it contains.
+#[derive(Default)]
+struct GenericIndex {
+    by_gram: HashMap<[u8; GRAM], Vec<u32>>,
+    /// Literals shorter than a gram: always checked.
+    short: Vec<u32>,
+}
+
+impl GenericIndex {
+    fn insert(&mut self, id: u32, needle: &str) {
+        // The least crowded bucket keeps scans short when literals share prefixes.
+        let gram = needle
+            .as_bytes()
+            .windows(GRAM)
+            .filter_map(|w| <[u8; GRAM]>::try_from(w).ok())
+            .min_by_key(|g| self.by_gram.get(g).map_or(0, Vec::len));
+        match gram {
+            Some(g) => self.by_gram.entry(g).or_default().push(id),
+            None => self.short.push(id),
+        }
+    }
+}
+
 #[derive(Default)]
 struct RuleSet {
     rules: Vec<Rule>,
     block_host: HashMap<String, Vec<u32>>,
-    block_generic: Vec<u32>,
+    block_generic: GenericIndex,
     exc_host: HashMap<String, Vec<u32>>,
-    exc_generic: Vec<u32>,
+    exc_generic: GenericIndex,
     blocks: usize,
     exceptions: usize,
     version: Option<String>,
@@ -434,7 +475,7 @@ impl RuleSet {
             };
             match &r.target {
                 Target::Host { host, .. } => host_map.entry(host.clone()).or_default().push(i),
-                Target::Generic(_) => generic.push(i),
+                Target::Generic(p) => generic.insert(i, &p.needle),
             }
         }
         rs.rules = rules;
@@ -459,7 +500,7 @@ impl RuleSet {
         false
     }
 
-    fn find(&self, host_map: &HashMap<String, Vec<u32>>, generic: &[u32], c: &Ctx) -> Option<&Rule> {
+    fn find(&self, host_map: &HashMap<String, Vec<u32>>, generic: &GenericIndex, c: &Ctx) -> Option<&Rule> {
         let mut best: Option<&Rule> = None;
         // Walk `a.b.example.com`, `b.example.com`, `example.com`, `com`.
         let mut suffix = c.host;
@@ -474,7 +515,18 @@ impl RuleSet {
                 None => break,
             }
         }
-        self.scan(generic, c, &mut best);
+        if self.scan(&generic.short, c, &mut best) {
+            return best;
+        }
+        if !generic.by_gram.is_empty() {
+            for window in c.url.as_bytes().windows(GRAM) {
+                if let Some(ids) = <[u8; GRAM]>::try_from(window).ok().and_then(|g| generic.by_gram.get(&g)) {
+                    if self.scan(ids, c, &mut best) {
+                        return best;
+                    }
+                }
+            }
+        }
         best
     }
 
@@ -660,6 +712,8 @@ fn parse_list(text: &str) -> ParsedList {
 
 pub struct Shield {
     rules: RwLock<Arc<RuleSet>>,
+    /// Registrable domains the user switched the shield off for.
+    exceptions: RwLock<HashSet<String>>,
     enabled: AtomicBool,
     events: Mutex<VecDeque<ShieldEvent>>,
     seq: AtomicU64,
@@ -681,6 +735,7 @@ impl Shield {
     pub fn new_empty() -> Shield {
         Shield {
             rules: RwLock::new(Arc::new(RuleSet::default())),
+            exceptions: RwLock::new(HashSet::new()),
             enabled: AtomicBool::new(true),
             events: Mutex::new(VecDeque::with_capacity(MAX_EVENTS)),
             seq: AtomicU64::new(0),
@@ -721,6 +776,21 @@ impl Shield {
         self.enabled.load(Ordering::Relaxed)
     }
 
+    /// Replace the per-site "shield off" list (registrable domains).
+    pub fn set_exceptions<I: IntoIterator<Item = String>>(&self, sites: I) {
+        *self.exceptions.write() = sites.into_iter().map(|s| s.to_ascii_lowercase()).collect();
+    }
+
+    fn is_excepted_host(&self, host: &str) -> bool {
+        let set = self.exceptions.read();
+        !set.is_empty() && set.contains(registrable_domain(host))
+    }
+
+    /// `true` if the user switched the shield off for the site of `url`.
+    pub fn is_site_excepted(&self, url: &str) -> bool {
+        parse_url(&lowered(url)).is_some_and(|p| self.is_excepted_host(p.host))
+    }
+
     fn record(&self, kind: Category, target: &str, source: Option<&str>, rule: &str) {
         self.counters[kind.idx()].fetch_add(1, Ordering::Relaxed);
         let seq = self.seq.fetch_add(1, Ordering::SeqCst) + 1;
@@ -743,21 +813,22 @@ impl Shield {
         if !self.is_enabled() {
             return Verdict::Allow;
         }
-        let url = req.url.trim().to_ascii_lowercase();
+        let url = lowered(req.url);
         let Some(parsed) = parse_url(&url) else {
             return Verdict::Allow; // data:, about:, file:, malformed …
         };
-        let source_lower = req.source_url.map(|s| s.trim().to_ascii_lowercase());
+        let source_lower = req.source_url.map(lowered);
         let source_host = source_lower.as_deref().and_then(parse_url).map(|p| p.host);
-        let third_party = match &source_host {
-            Some(sh) => registrable_domain(sh) != registrable_domain(&parsed.host),
-            None => false,
-        };
+        // The exception belongs to the page being visited, not to the resource.
+        if self.is_excepted_host(source_host.unwrap_or(parsed.host)) {
+            return Verdict::Allow;
+        }
+        let third_party = source_host.is_some_and(|sh| registrable_domain(sh) != registrable_domain(parsed.host));
         let ctx = Ctx {
             url: &url,
-            host: &parsed.host,
+            host: parsed.host,
             host_end: parsed.host_end,
-            source_host: source_host.as_deref(),
+            source_host,
             third_party,
             rtype: req.resource_type,
         };
@@ -777,10 +848,10 @@ impl Shield {
         if !self.is_enabled() {
             return true;
         }
-        let page = page_url.trim().to_ascii_lowercase();
+        let page = lowered(page_url);
         let Some(p) = parse_url(&page) else { return true };
         let cd = cookie_domain.trim().trim_start_matches('.').to_ascii_lowercase();
-        if cd.is_empty() || registrable_domain(&cd) == registrable_domain(&p.host) {
+        if cd.is_empty() || self.is_excepted_host(p.host) || registrable_domain(&cd) == registrable_domain(p.host) {
             return true;
         }
         self.record(Category::Cookie, &cd, Some(page_url), "policy: block third-party cookies");
@@ -1129,6 +1200,71 @@ mod tests {
         for needle in ["__KUZGUN_FP__", "toDataURL", "getChannelData", "UNMASKED_VENDOR", "hardwareConcurrency"] {
             assert!(js.contains(needle), "script lacks {needle}");
         }
+    }
+
+    #[test]
+    fn site_exceptions_switch_the_shield_off_for_one_site_only() {
+        let s = shield("||t.net^");
+        s.set_exceptions(["Shop.com".to_string()]);
+        let t = ResourceType::Script;
+        assert!(!s.check(&req("https://t.net/x", Some("https://www.shop.com/cart"), t)).is_blocked());
+        assert!(s.check(&req("https://t.net/x", Some("https://other.org/"), t)).is_blocked());
+        assert!(s.is_site_excepted("https://m.shop.com/"));
+        assert!(!s.is_site_excepted("https://shop.com.evil.org/"));
+        assert!(s.check_cookie("https://shop.com/", "t.net"));
+        s.set_exceptions(Vec::new());
+        assert!(s.check(&req("https://t.net/x", Some("https://www.shop.com/cart"), t)).is_blocked());
+    }
+
+    #[test]
+    fn gram_index_agrees_with_a_brute_force_scan() {
+        let list = "/ad/\n/adserver/*\n-banner-728.\n/track.js|\n|https://px.\n_ad_slot^\n@@/adserver/allowed/*\n/zz$important";
+        let s = shield(list);
+        let rules = parse_list(list).rules;
+        let urls = [
+            "https://a.com/ad/x", "https://a.com/lead/x", "https://a.com/adserver/1", "https://a.com/adserver/allowed/1",
+            "https://a.com/x-banner-728.png", "https://a.com/js/track.js", "https://a.com/js/track.json",
+            "https://px.example.com/", "https://a.com/_ad_slot?x", "https://a.com/zz", "https://a.com/", "https://a.com/AD/Y",
+        ];
+        for u in urls {
+            let lower = u.to_ascii_lowercase();
+            let parsed = parse_url(&lower).unwrap();
+            let ctx = Ctx {
+                url: &lower,
+                host: parsed.host,
+                host_end: parsed.host_end,
+                source_host: Some("p.org"),
+                third_party: true,
+                rtype: ResourceType::Script,
+            };
+            let hit = |exception: bool| rules.iter().any(|r| r.exception == exception && r.applies(&ctx));
+            let important = rules.iter().any(|r| r.important && !r.exception && r.applies(&ctx));
+            let want = important || (hit(false) && !hit(true));
+            let got = s.check(&req(u, Some("https://p.org/"), ResourceType::Script)).is_blocked();
+            assert_eq!(got, want, "{u}");
+        }
+    }
+
+    /// `cargo test -p core-vault --release -- --ignored --nocapture shield_throughput`
+    #[test]
+    #[ignore = "benchmark"]
+    fn shield_throughput() {
+        let mut list = String::from(DEFAULT_LIST);
+        for i in 0..20_000 {
+            list.push_str(&format!("\n||t{i}.example^\n/generic-ad-{i}/*"));
+        }
+        let s = shield(&list);
+        let n = 200_000u32;
+        let start = std::time::Instant::now();
+        for _ in 0..n {
+            let v = s.check(&req(
+                "https://static.cdn.example.org/assets/js/app.bundle.min.js?v=1234",
+                Some("https://www.example.org/"),
+                ResourceType::Script,
+            ));
+            assert!(!v.is_blocked());
+        }
+        println!("{} rules, {} ns/check", s.stats().rules, start.elapsed().as_nanos() / u128::from(n));
     }
 
     #[test]

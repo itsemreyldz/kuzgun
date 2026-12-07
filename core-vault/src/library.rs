@@ -1,0 +1,341 @@
+//! The user's library inside the vault: bookmarks and folders, browsing
+//! history, the saved session and per-site shield exceptions.
+//!
+//! Everything operates on [`VaultData`]; persisting (and thereby encrypting)
+//! is the caller's job through [`crate::Vault::save`].
+
+use crate::migrator::{Bookmark, HistoryEntry, SessionTab, VaultData};
+use crate::shield::registrable_domain;
+use crate::{Error, Result};
+
+pub const MAX_BOOKMARKS: usize = 5_000;
+pub const MAX_FOLDERS: usize = 100;
+pub const MAX_FOLDER_CHARS: usize = 60;
+pub const MAX_HISTORY: usize = 2_000;
+pub const MAX_SESSION_TABS: usize = 64;
+const MAX_TITLE_CHARS: usize = 200;
+const MAX_TAG_LEN: usize = 24;
+
+// ───────────────────────────── search ─────────────────────────────
+
+/// Case- and diacritic-insensitive form for matching Turkish text:
+/// `İstanbul`, `ISTANBUL` and `istanbul` are all the same word.
+pub fn fold(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        match c {
+            'İ' | 'I' | 'ı' | 'î' | 'Î' => out.push('i'),
+            'Ş' | 'ş' => out.push('s'),
+            'Ç' | 'ç' => out.push('c'),
+            'Ğ' | 'ğ' => out.push('g'),
+            'Ö' | 'ö' => out.push('o'),
+            'Ü' | 'ü' | 'û' | 'Û' => out.push('u'),
+            'â' | 'Â' => out.push('a'),
+            c => out.extend(c.to_lowercase()),
+        }
+    }
+    out
+}
+
+/// `true` if every whitespace-separated term of `query` occurs in some field.
+pub fn matches_query(query: &str, fields: &[&str]) -> bool {
+    let hay = fold(&fields.join("\n"));
+    fold(query).split_whitespace().all(|term| hay.contains(term))
+}
+
+/// Bookmarks matching `query` (title, address or folder), in stored order.
+pub fn search_bookmarks<'a>(data: &'a VaultData, query: &str) -> Vec<&'a Bookmark> {
+    data.bookmarks
+        .iter()
+        .filter(|b| matches_query(query, &[&b.title, &b.url, &b.folder]))
+        .collect()
+}
+
+// ───────────────────────────── bookmarks & folders ─────────────────────────────
+
+fn folder_name(raw: &str) -> Result<String> {
+    let name = raw.trim();
+    if name.is_empty() || name.chars().count() > MAX_FOLDER_CHARS || name.chars().any(char::is_control) {
+        return Err(Error::InvalidInput("folder name must be 1-60 visible characters"));
+    }
+    Ok(name.to_string())
+}
+
+/// Create `name` unless an equal folder (case-insensitive) exists; returns the stored spelling.
+pub fn create_folder(data: &mut VaultData, name: &str) -> Result<String> {
+    let name = folder_name(name)?;
+    if let Some(existing) = data.folders.iter().find(|f| fold(f) == fold(&name)) {
+        return Ok(existing.clone());
+    }
+    if data.folders.len() >= MAX_FOLDERS {
+        return Err(Error::InvalidInput("too many folders"));
+    }
+    data.folders.push(name.clone());
+    Ok(name)
+}
+
+pub fn rename_folder(data: &mut VaultData, from: &str, to: &str) -> Result<()> {
+    let to = folder_name(to)?;
+    let index = data
+        .folders
+        .iter()
+        .position(|f| f == from)
+        .ok_or(Error::InvalidInput("folder not found"))?;
+    if data.folders.iter().enumerate().any(|(i, f)| i != index && fold(f) == fold(&to)) {
+        return Err(Error::InvalidInput("a folder with that name exists"));
+    }
+    data.folders[index] = to.clone();
+    for b in data.bookmarks.iter_mut().filter(|b| b.folder == from) {
+        b.folder = to.clone();
+    }
+    Ok(())
+}
+
+/// Delete a folder; its bookmarks move to the top level rather than vanish.
+pub fn remove_folder(data: &mut VaultData, name: &str) {
+    data.folders.retain(|f| f != name);
+    for b in data.bookmarks.iter_mut().filter(|b| b.folder == name) {
+        b.folder.clear();
+    }
+}
+
+fn resolve_folder(data: &mut VaultData, folder: &str) -> Result<String> {
+    if folder.trim().is_empty() {
+        Ok(String::new())
+    } else {
+        create_folder(data, folder)
+    }
+}
+
+/// Save a page. Bookmarking an address twice updates the existing entry.
+pub fn add_bookmark(data: &mut VaultData, title: &str, url: &str, folder: &str, now_ms: u64) -> Result<String> {
+    let mut fresh = Bookmark::checked(title, url, now_ms)?;
+    fresh.folder = resolve_folder(data, folder)?;
+    if let Some(existing) = data.bookmarks.iter_mut().find(|b| b.url == fresh.url) {
+        existing.title = fresh.title;
+        existing.folder = fresh.folder;
+        return Ok(existing.id.clone());
+    }
+    if data.bookmarks.len() >= MAX_BOOKMARKS {
+        return Err(Error::InvalidInput("too many bookmarks"));
+    }
+    let id = fresh.id.clone();
+    data.bookmarks.push(fresh);
+    Ok(id)
+}
+
+pub fn update_bookmark(data: &mut VaultData, id: &str, title: &str, url: &str, folder: &str) -> Result<()> {
+    let checked = Bookmark::checked(title, url, 0)?;
+    if !data.bookmarks.iter().any(|b| b.id == id) {
+        return Err(Error::InvalidInput("bookmark not found"));
+    }
+    let folder = resolve_folder(data, folder)?;
+    for b in data.bookmarks.iter_mut().filter(|b| b.id == id) {
+        b.title = checked.title.clone();
+        b.url = checked.url.clone();
+        b.folder = folder.clone();
+    }
+    Ok(())
+}
+
+pub fn remove_bookmark(data: &mut VaultData, id: &str) {
+    data.bookmarks.retain(|b| b.id != id);
+}
+
+// ───────────────────────────── history ─────────────────────────────
+
+fn is_web_url(url: &str) -> bool {
+    url.len() <= 2048
+        && url::Url::parse(url)
+            .map(|u| matches!(u.scheme(), "http" | "https") && u.host_str().is_some())
+            .unwrap_or(false)
+}
+
+fn clip_title(title: &str) -> String {
+    title.trim().chars().take(MAX_TITLE_CHARS).collect()
+}
+
+/// Record a visit, newest first. Returns the stored entry, or `None` when the
+/// address is not a web page or history is switched off.
+pub fn record_visit(data: &mut VaultData, url: &str, title: &str, now_ms: u64) -> Option<HistoryEntry> {
+    if !data.settings.save_history || !is_web_url(url) {
+        return None;
+    }
+    let mut entry = match data.history.iter().position(|h| h.url == url) {
+        Some(i) => data.history.remove(i),
+        None => HistoryEntry { url: url.to_string(), title: String::new(), last_visit_ms: 0, visits: 0 },
+    };
+    let title = clip_title(title);
+    if !title.is_empty() {
+        entry.title = title;
+    }
+    // A reload or a late title within a few seconds is the same visit.
+    if now_ms.saturating_sub(entry.last_visit_ms) > 10_000 {
+        entry.visits = entry.visits.saturating_add(1);
+    }
+    entry.last_visit_ms = now_ms;
+    data.history.insert(0, entry.clone());
+    data.history.truncate(MAX_HISTORY);
+    Some(entry)
+}
+
+pub fn remove_history(data: &mut VaultData, url: &str) {
+    data.history.retain(|h| h.url != url);
+}
+
+// ───────────────────────────── session ─────────────────────────────
+
+fn valid_tag(tag: &str) -> bool {
+    !tag.is_empty() && tag.len() <= MAX_TAG_LEN && tag.bytes().all(|b| b.is_ascii_lowercase() || b == b'-')
+}
+
+/// Replace the saved session. Non-web entries are dropped, not rejected.
+pub fn set_session(data: &mut VaultData, tabs: Vec<SessionTab>) {
+    data.session = tabs
+        .into_iter()
+        .filter(|t| is_web_url(&t.url))
+        .take(MAX_SESSION_TABS)
+        .map(|t| SessionTab {
+            title: clip_title(&t.title),
+            tag: t.tag.filter(|g| valid_tag(g)),
+            ..t
+        })
+        .collect();
+}
+
+// ───────────────────────────── per-site shield ─────────────────────────────
+
+/// The registrable domain (`news.example.co.uk` → `example.co.uk`) of a web URL.
+pub fn site_of(url: &str) -> Option<String> {
+    let parsed = url::Url::parse(url).ok()?;
+    if !matches!(parsed.scheme(), "http" | "https") {
+        return None;
+    }
+    parsed.host_str().map(|h| registrable_domain(h).to_string())
+}
+
+/// Switch the shield on or off for the site of `url`; returns the site.
+pub fn set_site_shield(data: &mut VaultData, url: &str, enabled: bool) -> Result<String> {
+    let site = site_of(url).ok_or(Error::InvalidInput("not a web page"))?;
+    data.shield_exceptions.retain(|s| s != &site);
+    if !enabled {
+        data.shield_exceptions.push(site.clone());
+    }
+    Ok(site)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn data() -> VaultData {
+        VaultData::default()
+    }
+
+    #[test]
+    fn folding_is_turkish_aware() {
+        assert_eq!(fold("İSTANBUL IŞIK"), "istanbul isik");
+        assert!(matches_query("istanbul ışık", &["İstanbul", "Işık"]));
+        assert!(matches_query("CAGRI", &["çağrı"]));
+        assert!(matches_query("", &["anything"]));
+        assert!(!matches_query("istanbul ankara", &["İstanbul"]));
+    }
+
+    #[test]
+    fn bookmarking_twice_updates_instead_of_duplicating() {
+        let mut d = data();
+        let a = add_bookmark(&mut d, "A", "https://a.example/", "", 1).unwrap();
+        let b = add_bookmark(&mut d, "A2", "https://a.example/", "İş", 2).unwrap();
+        assert_eq!(a, b);
+        assert_eq!(d.bookmarks.len(), 1);
+        assert_eq!((d.bookmarks[0].title.as_str(), d.bookmarks[0].folder.as_str()), ("A2", "İş"));
+        assert_eq!(d.folders, ["İş"], "the folder is created on demand");
+        assert!(add_bookmark(&mut d, "x", "javascript:1", "", 3).is_err());
+    }
+
+    #[test]
+    fn bookmarks_can_be_edited_searched_and_removed() {
+        let mut d = data();
+        let id = add_bookmark(&mut d, "Borsa", "https://borsa.example/", "Finans", 1).unwrap();
+        add_bookmark(&mut d, "Haber", "https://haber.example/", "", 2).unwrap();
+        assert_eq!(search_bookmarks(&d, "finans").len(), 1);
+        assert_eq!(search_bookmarks(&d, "example").len(), 2);
+        update_bookmark(&mut d, &id, "Piyasalar", "https://piyasa.example/", "").unwrap();
+        assert_eq!(search_bookmarks(&d, "piyasalar")[0].folder, "");
+        assert!(update_bookmark(&mut d, "nope", "x", "https://x.example/", "").is_err());
+        assert!(update_bookmark(&mut d, &id, "x", "file:///c", "").is_err());
+        remove_bookmark(&mut d, &id);
+        assert_eq!(d.bookmarks.len(), 1);
+    }
+
+    #[test]
+    fn folders_rename_and_delete_without_losing_bookmarks() {
+        let mut d = data();
+        create_folder(&mut d, "  Araştırma ").unwrap();
+        assert_eq!(create_folder(&mut d, "ARAŞTIRMA").unwrap(), "Araştırma", "no case duplicates");
+        add_bookmark(&mut d, "A", "https://a.example/", "Araştırma", 1).unwrap();
+        create_folder(&mut d, "Arşiv").unwrap();
+        assert!(rename_folder(&mut d, "Araştırma", "arşiv").is_err());
+        rename_folder(&mut d, "Araştırma", "Okuma").unwrap();
+        assert_eq!(d.bookmarks[0].folder, "Okuma");
+        remove_folder(&mut d, "Okuma");
+        assert_eq!(d.folders, ["Arşiv"]);
+        assert_eq!((d.bookmarks.len(), d.bookmarks[0].folder.as_str()), (1, ""));
+        for bad in ["", "   ", "a\nb", &"x".repeat(61)] {
+            assert!(create_folder(&mut d, bad).is_err(), "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn history_is_deduplicated_newest_first_and_bounded() {
+        let mut d = data();
+        record_visit(&mut d, "https://a.example/", "A", 100_000).unwrap();
+        record_visit(&mut d, "https://b.example/", "B", 200_000).unwrap();
+        let again = record_visit(&mut d, "https://a.example/", "", 300_000).unwrap();
+        assert_eq!((again.visits, again.title.as_str()), (2, "A"), "empty title keeps the old one");
+        assert_eq!(d.history[0].url, "https://a.example/");
+        assert_eq!(record_visit(&mut d, "https://a.example/", "A!", 301_000).unwrap().visits, 2, "same visit");
+        assert_eq!(d.history.len(), 2);
+        for bad in ["about:blank", "file:///x", "javascript:1", ""] {
+            assert!(record_visit(&mut d, bad, "x", 1).is_none(), "{bad}");
+        }
+        remove_history(&mut d, "https://a.example/");
+        assert_eq!(d.history.len(), 1);
+        for i in 0..(MAX_HISTORY + 5) {
+            record_visit(&mut d, &format!("https://h.example/{i}"), "h", i as u64);
+        }
+        assert_eq!(d.history.len(), MAX_HISTORY);
+
+        d.settings.save_history = false;
+        assert!(record_visit(&mut d, "https://off.example/", "x", 1).is_none());
+    }
+
+    #[test]
+    fn session_keeps_only_web_tabs_and_valid_tags() {
+        let mut d = data();
+        let tab = |url: &str, tag: Option<&str>| SessionTab {
+            url: url.into(),
+            title: "t".repeat(500),
+            pinned: true,
+            tag: tag.map(String::from),
+        };
+        set_session(&mut d, vec![tab("https://a.example/", Some("work")), tab("", None), tab("https://b.example/", Some("<x>"))]);
+        assert_eq!(d.session.len(), 2);
+        assert_eq!(d.session[0].tag.as_deref(), Some("work"));
+        assert_eq!(d.session[1].tag, None);
+        assert_eq!(d.session[0].title.chars().count(), 200);
+        set_session(&mut d, (0..200).map(|i| tab(&format!("https://x.example/{i}"), None)).collect());
+        assert_eq!(d.session.len(), MAX_SESSION_TABS);
+    }
+
+    #[test]
+    fn site_exceptions_use_the_registrable_domain() {
+        let mut d = data();
+        assert_eq!(set_site_shield(&mut d, "https://www.shop.com.tr/x", false).unwrap(), "shop.com.tr");
+        set_site_shield(&mut d, "https://cdn.shop.com.tr/y", false).unwrap();
+        assert_eq!(d.shield_exceptions, ["shop.com.tr"]);
+        set_site_shield(&mut d, "https://shop.com.tr/", true).unwrap();
+        assert!(d.shield_exceptions.is_empty());
+        assert!(set_site_shield(&mut d, "about:blank", false).is_err());
+    }
+}
