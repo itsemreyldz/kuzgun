@@ -99,6 +99,13 @@ describe('OnboardingWizard', () => {
       game_mode_auto: true,
       dpi_optimize: false,
       extensions_enabled: false, // off until the user asks for it
+      show_status_bar: true,
+      strip_tracking: true,
+      lookalike_warning: true,
+      capture_guard: true,
+      vertical_tabs: false,
+      group_tabs: false,
+      auto_duck: true,
     });
     expect(useUI.getState().phase).toBe('unlocked');
   });
@@ -442,7 +449,7 @@ describe('ThemeStudioModal', () => {
   });
 
   it('previews live, validates hex input, and saves through the bridge', async () => {
-    const saved = makeVault({ theme: { accent: '#FFB400', ghost_accent: '#E11D48', glass_opacity: 0.92 } });
+    const saved = makeVault({ theme: { preset: 'onyx', accent: '#FFB400', ghost_accent: '#E11D48', glass_opacity: 0.92 } });
     b.updateTheme.mockResolvedValue(saved);
     const user = userEvent.setup();
     render(<ThemeStudioModal />);
@@ -460,7 +467,7 @@ describe('ThemeStudioModal', () => {
     expect(save).toBeEnabled();
     await user.click(save);
 
-    await waitFor(() => expect(b.updateTheme).toHaveBeenCalledWith({ accent: '#FFB400', ghost_accent: '#E11D48', glass_opacity: 0.92 }));
+    await waitFor(() => expect(b.updateTheme).toHaveBeenCalledWith({ preset: 'onyx', accent: '#FFB400', ghost_accent: '#E11D48', glass_opacity: 0.92 }));
     await waitFor(() => expect(useUI.getState().themeOpen).toBe(false));
     expect(useUI.getState().vault?.data.theme.accent).toBe('#FFB400');
   });

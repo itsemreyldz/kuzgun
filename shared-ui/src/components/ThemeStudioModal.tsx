@@ -2,8 +2,16 @@ import { useEffect, useState } from 'react';
 import { useUI } from '../store';
 import { contrastRatio, isHexColor, PRESETS, readableOn } from '../lib/color';
 import { applyTheme } from '../lib/theme';
-import type { Theme } from '../lib/types';
+import type { Theme, ThemePreset } from '../lib/types';
 import { Button, Modal } from './ui';
+
+/** The four looks: name, background and surface swatch. */
+const LOOKS: [ThemePreset, string, string, string][] = [
+  ['onyx', 'Kuzgun Gece', '#09090B', '#15161C'],
+  ['frost', 'Buzlu Kristal', '#0B1018', '#1B2636'],
+  ['emerald', 'Zümrüt Gölge', '#050B08', '#11201A'],
+  ['oled', 'Saf OLED Siyah', '#000000', '#0C0C0E'],
+];
 
 function ColorRow({
   label,
@@ -90,8 +98,28 @@ export function ThemeStudioModal() {
             onClose={() => close(true)}
           >
             <div className="mt-4">
+              <fieldset className="mb-4">
+                <legend className="mb-2 text-sm font-medium">Görünüm</legend>
+                <div className="grid grid-cols-2 gap-2">
+                  {LOOKS.map(([preset, name, bg, raised]) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      aria-pressed={draft.preset === preset}
+                      onClick={() => setDraft({ ...draft, preset })}
+                      className={`kz-spot flex min-h-9 cursor-pointer items-center gap-2 rounded-md border px-3 text-sm ${
+                        draft.preset === preset ? 'border-accent bg-accent/10' : 'border-line hover:bg-white/5'
+                      }`}
+                    >
+                      <span className="h-4 w-6 rounded border border-line-strong" style={{ background: `linear-gradient(135deg, ${bg} 50%, ${raised} 50%)` }} aria-hidden="true" />
+                      {name}
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
+
               <fieldset className="mb-5">
-                <legend className="mb-2 text-sm font-medium">Hazır temalar</legend>
+                <legend className="mb-2 text-sm font-medium">Hazır renkler</legend>
                 <div className="grid grid-cols-2 gap-2">
                   {PRESETS.map((p) => {
                     const on = draft.accent.toUpperCase() === p.accent && draft.ghost_accent.toUpperCase() === p.ghost;

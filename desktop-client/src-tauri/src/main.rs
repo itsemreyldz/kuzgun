@@ -29,9 +29,11 @@ use std::{
 use tauri::{AppHandle, Emitter, Manager, State, Url, WebviewWindowBuilder};
 use tauri_plugin_updater::UpdaterExt;
 
+mod daily;
 mod downloads;
 mod extensions;
 mod gamer;
+mod guards;
 mod ocr;
 mod pairing;
 mod panes;
@@ -39,6 +41,7 @@ mod passwords;
 mod proxy;
 mod shortcuts;
 mod tools;
+mod vault_records;
 #[cfg(windows)]
 mod webview2;
 
@@ -96,6 +99,8 @@ struct AppState {
     data_dir: PathBuf,
     portable: bool,
     vault: Mutex<Option<Vault>>,
+    /// The open vault is the second, decoy one.
+    decoy_session: AtomicBool,
     shield: Arc<Shield>,
     filter_serial: AtomicU64,
     pending_update: Mutex<Option<(tauri_plugin_updater::Update, Vec<u8>)>>,
@@ -130,6 +135,10 @@ impl AppState {
         self.data_dir.join("vault")
     }
 
+    fn decoy_dir(&self) -> PathBuf {
+        self.data_dir.join("vault-2")
+    }
+
     fn with_vault<T>(&self, f: impl FnOnce(&mut Vault) -> CmdResult<T>) -> CmdResult<T> {
         let mut guard = self.vault.lock();
         f(guard.as_mut().ok_or_else(CmdError::locked)?)
@@ -143,6 +152,7 @@ impl AppState {
 
     fn mirror_settings(&self, s: &Settings) {
         self.shield.set_enabled(s.shield_enabled);
+        self.panes.guards.set(s.strip_tracking, s.lookalike_warning);
         set_marker(&self.data_dir.join("auto_update.off"), !s.auto_update);
         // Read when the browser engine starts, before the vault is unlocked.
         set_marker(&self.data_dir.join("cookies.allow"), !s.block_third_party_cookies);
@@ -342,13 +352,27 @@ where
 #[tauri::command]
 async fn vault_create(app: AppHandle, state: State<'_, AppState>, password: String) -> CmdResult<VaultView> {
     let pw = SecureBytes::from_string(password);
+    state.decoy_session.store(false, Ordering::SeqCst);
     open_vault(&app, &state, move |dir| Vault::create(dir, pw.expose())).await
 }
 
 #[tauri::command]
 async fn vault_unlock(app: AppHandle, state: State<'_, AppState>, password: String) -> CmdResult<VaultView> {
     let pw = SecureBytes::from_string(password);
-    open_vault(&app, &state, move |dir| Vault::unlock(dir, pw.expose())).await
+    let decoy = state.decoy_dir();
+    let used_decoy = Arc::new(AtomicBool::new(false));
+    let flag = used_decoy.clone();
+    let out = open_vault(&app, &state, move |dir| match Vault::unlock(dir, pw.expose()) {
+        Err(CoreError::Decrypt) if Vault::exists(&decoy) => {
+            let vault = Vault::unlock(decoy, pw.expose())?;
+            flag.store(true, Ordering::SeqCst);
+            Ok(vault)
+        }
+        other => other,
+    })
+    .await?;
+    state.decoy_session.store(used_decoy.load(Ordering::SeqCst), Ordering::SeqCst);
+    Ok(out)
 }
 
 #[tauri::command]
@@ -364,6 +388,9 @@ fn vault_lock(app: AppHandle, state: State<'_, AppState>) {
     tools::watch_games(&app, &state, false);
     // The site list is vault data too.
     state.shield.set_exceptions(Vec::new());
+    state.decoy_session.store(false, Ordering::SeqCst);
+    state.panes.guards.forget();
+    state.panes.guards.set(true, true);
 }
 
 #[tauri::command]
@@ -697,6 +724,7 @@ async fn page_summary(state: State<'_, AppState>, url: String) -> CmdResult<Page
 /// cookies, caches, storage and downloads that were not saved.
 fn burn_traces(app: &AppHandle, state: &AppState) {
     state.shield.burn();
+    state.panes.guards.forget();
     state.copied.wipe();
     extensions::close_popup(app);
     panes::clear_all_data(app);
@@ -1040,6 +1068,27 @@ macro_rules! app_handlers {
             extensions::extensions_set_enabled,
             extensions::extensions_remove,
             extensions::extensions_open,
+            daily::pane_set_audio,
+            daily::lookalike_allow,
+            daily::window_capture_guard,
+            daily::clipboard_read,
+            daily::exchange_rates,
+            daily::decoy_status,
+            daily::decoy_set,
+            daily::decoy_remove,
+            vault_records::passwords_health,
+            vault_records::notes_list,
+            vault_records::notes_get,
+            vault_records::notes_save,
+            vault_records::notes_remove,
+            vault_records::cards_list,
+            vault_records::cards_add,
+            vault_records::cards_remove,
+            vault_records::cards_copy,
+            vault_records::cards_fill,
+            vault_records::snooze_tab,
+            vault_records::snooze_wake_due,
+            vault_records::snooze_remove,
             $($extra)*
         ]
     };
@@ -1052,7 +1101,7 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
 
 #[cfg(feature = "e2e")]
 fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
-    app_handlers!(e2e::e2e_views, e2e::e2e_pane_eval, e2e::e2e_pane_key, e2e::e2e_pane_read, e2e::e2e_clipboard,)
+    app_handlers!(e2e::e2e_views, e2e::e2e_pane_eval, e2e::e2e_pane_key, e2e::e2e_pane_read, e2e::e2e_clipboard, e2e::e2e_capture_affinity,)
 }
 
 /// Commands are for the shell UI. Page and extension webviews already have no
@@ -1114,6 +1163,7 @@ fn main() {
                 data_dir,
                 portable,
                 vault: Mutex::new(None),
+                decoy_session: AtomicBool::new(false),
                 shield,
                 filter_serial: AtomicU64::new(serial),
                 pending_update: Mutex::new(None),

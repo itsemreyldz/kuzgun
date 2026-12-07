@@ -3,6 +3,7 @@ import { useUI } from '../store';
 import { bridge } from '../lib/bridge';
 import type { DecoyKind, Settings } from '../lib/types';
 import { Button, Drawer, inputClass, Switch } from './ui';
+import { DecoyVault, SnoozedList } from './SettingsExtras';
 
 const SLEEP_CHOICES = [5, 15, 30, 60, 120];
 
@@ -25,6 +26,18 @@ export function SettingsDrawer() {
   return (
     <Drawer title="Ayarlar" onClose={() => useUI.getState().setPanel(null)}>
       <div className="min-h-0 flex-1 overflow-y-auto pb-4">
+        <h3 className={heading}>GÖRÜNÜM</h3>
+        <div className={group}>
+          <div className="flex min-h-11 items-center justify-between gap-3 text-[13px] font-medium">
+            Tema ve renkler
+            <Button onClick={() => useUI.getState().setThemeOpen(true)}>Temayı seç</Button>
+          </div>
+          <Switch label="Alt durum çubuğu" description="Kapatınca sayfa pencerenin altına kadar uzar" checked={settings.show_status_bar} onChange={(v) => set({ show_status_bar: v })} />
+          <Switch label="Dikey sekmeler" description="Sekmeleri solda alt alta gösterir" checked={settings.vertical_tabs} onChange={(v) => set({ vertical_tabs: v })} />
+          <Switch label="Aynı siteyi grupla" description="Aynı sitenin sekmeleri renkli bir başlık altında toplanır" checked={settings.group_tabs} onChange={(v) => set({ group_tabs: v })} />
+          <Switch label="Sesleri sırayla duyur" description="Yeni bir sekme ses çıkarınca diğerleri kısılır" checked={settings.auto_duck} onChange={(v) => set({ auto_duck: v })} />
+        </div>
+
         <h3 className={heading}>GİZLİLİK</h3>
         <div className={group}>
           <Switch label="Kalkan" description="Reklam ve izleyici engelleme" checked={settings.shield_enabled} onChange={(v) => set({ shield_enabled: v })} />
@@ -40,6 +53,9 @@ export function SettingsDrawer() {
             checked={settings.fingerprint_guard}
             onChange={(v) => set({ fingerprint_guard: v })}
           />
+          <Switch label="Takip kodlarını temizle" description="Bağlantılardaki sizi izleyen ekleri açmadan önce siler" checked={settings.strip_tracking} onChange={(v) => set({ strip_tracking: v })} />
+          <Switch label="Taklit adres uyarısı" description="Tanıdık bir siteyi taklit eden adresleri açmadan önce sorar" checked={settings.lookalike_warning} onChange={(v) => set({ lookalike_warning: v })} />
+          <Switch label="Ekran görüntüsünden gizle" description="Kasa veya gizli sekme açıkken pencere kayıtlarda siyah görünür" checked={settings.capture_guard} onChange={(v) => set({ capture_guard: v })} />
           <Switch label="Geçmişi kaydet" checked={settings.save_history} onChange={(v) => set({ save_history: v })} />
         </div>
 
@@ -120,6 +136,12 @@ export function SettingsDrawer() {
             </div>
           )}
         </div>
+
+        <h3 className={heading}>ZORLAMA ALTINDA İKİNCİ PAROLA</h3>
+        <DecoyVault />
+
+        <h3 className={heading}>ERTELENEN SEKMELER</h3>
+        <SnoozedList />
 
         <h3 className={heading}>UYGULAMA</h3>
         <div className={group}>

@@ -13,11 +13,20 @@ pub const YOUTUBE_CLEANER_JS: &str = include_str!("page_scripts/youtube_cleaner.
 pub const SEARCH_COCKPIT_JS: &str = include_str!("page_scripts/search_cockpit.js");
 pub const FORCE_DARK_JS: &str = include_str!("page_scripts/force_dark.js");
 pub const LOGIN_FILL_JS: &str = include_str!("page_scripts/login_fill.js");
+/// Per-tab loudness; installed in every frame, does nothing until asked.
+pub const VOLUME_JS: &str = include_str!("page_scripts/volume.js");
+const CARD_FILL_JS: &str = include_str!("page_scripts/card_fill.js");
 pub const LOGIN_CAPTURE_JS: &str = include_str!("page_scripts/login_capture.js");
 
 /// The file's function expression without its trailing semicolon, ready to call.
 fn expression(source: &str) -> &str {
     source.trim().trim_end_matches(';')
+}
+
+/// Fill the payment form of the page. Evaluates to `"ok"`, `"no_form"` or `"insecure"`.
+pub fn card_fill(holder: &str, number: &str, exp_month: u8, exp_year: u16) -> String {
+    let card = serde_json::json!({ "holder": holder, "number": number, "exp_month": exp_month, "exp_year": exp_year });
+    format!("{}({card})", expression(CARD_FILL_JS))
 }
 
 /// Fill the sign-in form of the page, if it still is on `origin`. Evaluates to

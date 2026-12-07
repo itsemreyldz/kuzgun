@@ -16,6 +16,9 @@
 //! * [`identity`] – coherent, rotatable hardware profile
 //! * [`netguard`] – DNS-over-HTTPS messages, TLS ClientHello fragmentation
 //! * [`page_scripts`] – DOM scripts injected into web pages
+//! * [`rates`]    – central-bank exchange rates for the address bar
+//! * [`records`]  – secure notes, payment cards, snoozed tabs
+//! * [`protect`]  – tracking identifiers, imitation addresses, deceptive files
 //! * `ffi` (feature `uniffi`) – Kotlin / Swift bindings
 
 pub mod crypto;
@@ -28,6 +31,9 @@ pub mod migrator;
 pub mod netguard;
 pub mod page_scripts;
 pub mod passwords;
+pub mod protect;
+pub mod rates;
+pub mod records;
 pub mod shield;
 pub mod storage;
 pub mod summarize;

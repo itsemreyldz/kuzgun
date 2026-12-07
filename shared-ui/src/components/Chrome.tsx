@@ -13,9 +13,11 @@ import {
   DownloadIcon,
   EraserIcon,
   EyeIcon,
+  EyeOffIcon,
   ForwardIcon,
   GamepadIcon,
   GearIcon,
+  GlobeIcon,
   KeyIcon,
   PuzzleIcon,
   SyncIcon,
@@ -25,6 +27,7 @@ import {
   MoonIcon,
   MoreIcon,
   PaletteIcon,
+  PlusIcon,
   QrIcon,
   RefreshIcon,
   RestoreIcon,
@@ -166,6 +169,52 @@ function MoreButton() {
   );
 }
 
+/** The logo opens the quick launcher. */
+function Launcher() {
+  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+  const items = (): MenuItem[] => {
+    const s = useUI.getState();
+    return [
+      { label: 'Ana sayfa', icon: <GlobeIcon width={14} height={14} />, run: () => s.activeTabId && s.goHome(s.activeTabId) },
+      { label: 'Yeni sekme', icon: <PlusIcon width={14} height={14} />, hint: 'Ctrl+T', run: () => s.newTab() },
+      { label: 'Gizli sekme', icon: <EyeOffIcon width={14} height={14} />, hint: 'Ctrl+Shift+N', run: () => s.newTab({ isPrivate: true }) },
+      { label: 'Kasa ve parolalar', icon: <KeyIcon width={14} height={14} />, separated: true, run: () => s.setPanel('passwords') },
+      { label: 'Notlar ve kartlar', icon: <LockIcon width={14} height={14} />, run: () => s.setPanel('records') },
+      { label: 'Araçlar', icon: <SearchIcon width={14} height={14} />, hint: 'Ctrl+K', run: () => s.setPalette(true) },
+      { label: 'Ayarlar', icon: <GearIcon width={14} height={14} />, separated: true, run: () => s.setPanel('settings') },
+    ];
+  };
+  return (
+    <div data-tauri-drag-region className="flex shrink-0 items-center border-r border-line px-1.5">
+      <IconButton
+        label="KUZGUN başlatıcı"
+        aria-haspopup="menu"
+        aria-expanded={!!at}
+        className="h-7 min-w-8"
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          setAt({ x: r.left, y: r.bottom + 4 });
+        }}
+      >
+        <img src="/kuzgun-icon.svg" alt="" width={18} height={18} draggable={false} className="pointer-events-none" />
+      </IconButton>
+      {at && <Menu label="KUZGUN başlatıcı" at={at} items={items()} onClose={() => setAt(null)} />}
+    </div>
+  );
+}
+
+/** The "new version" button: in the status bar, or in the toolbar when that is hidden. */
+function UpdateButton() {
+  const update = useUI((s) => s.update);
+  const portable = useUI((s) => s.info?.portable ?? false);
+  if (!update) return null;
+  return (
+    <button type="button" onClick={() => void useUI.getState().installUpdate()} className="telemetry h-5 shrink-0 cursor-pointer rounded bg-accent px-2 font-semibold text-black">
+      {portable ? `v${update.version} YAYINDA — İNDİR` : `v${update.version} HAZIR — YÜKLE`}
+    </button>
+  );
+}
+
 /**
  * Frameless window chrome. Row 1: emblem, tabs, window controls (the empty part
  * drags the window). Row 2: navigation, address capsule, tools.
@@ -182,15 +231,14 @@ export function TopBar() {
   const gameMode = useUI((s) => s.pulse.active);
   const passwordsOpen = useUI((s) => s.panel === 'passwords');
   const hasPage = Boolean(tab?.url);
+  const vertical = useUI((s) => !!s.vault?.data.settings.vertical_tabs);
+  const statusHidden = useUI((s) => s.vault?.data.settings.show_status_bar === false);
 
   return (
     <header className="relative z-50 shrink-0 border-b border-line bg-obsidian">
       <div data-tauri-drag-region className="flex h-9 items-stretch border-b border-line">
-        <div data-tauri-drag-region className="flex shrink-0 items-center gap-2 border-r border-line px-3">
-          <img src="/kuzgun-icon.svg" alt="KUZGUN" width={16} height={16} draggable={false} className="pointer-events-none" />
-          <span className="pointer-events-none text-[11px] font-semibold tracking-[0.18em]">KUZGUN</span>
-        </div>
-        <TabStrip />
+        <Launcher />
+        {!vertical && <TabStrip />}
         <div data-tauri-drag-region className="min-w-8 flex-1" />
         <WindowControls />
       </div>
@@ -209,6 +257,8 @@ export function TopBar() {
         </div>
 
         <AddressBar />
+
+        {statusHidden && <UpdateButton />}
 
         <DownloadsButton />
         <IconButton
@@ -269,8 +319,6 @@ export function StatusBar() {
   const stats = useUI((s) => s.stats);
   const info = useUI((s) => s.info);
   const tabs = useUI((s) => s.tabs);
-  const update = useUI((s) => s.update);
-  const portable = useUI((s) => s.info?.portable ?? false);
   const gameMode = useUI((s) => s.pulse.active);
   const asleep = tabs.filter((t) => t.asleep && !isLive(t)).length;
   const shieldOn = stats?.enabled !== false;
@@ -292,11 +340,7 @@ export function StatusBar() {
         {tabs.length} SEKME{asleep ? ` • ${asleep} UYUYOR` : ''}
       </span>
       <div className="min-w-0 flex-1" />
-      {update && (
-        <button type="button" onClick={() => void useUI.getState().installUpdate()} className="telemetry h-5 shrink-0 cursor-pointer rounded bg-accent px-2 font-semibold text-black">
-          {portable ? `v${update.version} YAYINDA — İNDİR` : `v${update.version} HAZIR — YÜKLE`}
-        </button>
-      )}
+      <UpdateButton />
       <p className="hidden shrink-0 items-center gap-1.5 text-[11px] text-ink-faint lg:flex" aria-label="Klavye kısayolları">
         <Kbd>Ctrl K</Kbd> Komutlar <Kbd>Ctrl T</Kbd> Sekme <Kbd>Ctrl L</Kbd> Adres <Kbd>Ctrl ⇧ X</Kbd> Panik
       </p>

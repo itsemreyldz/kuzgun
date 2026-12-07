@@ -245,3 +245,15 @@ export const GlobeIcon = (p: P) => (
     <path d="M4 12h16M12 4c2.500 2.500 2.500 13.500 0 16M12 4c-2.500 2.500-2.500 13.500 0 16" />
   </Svg>
 );
+export const VolumeIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M4 9v6h4l5 4V5L8 9H4z" />
+    <path d="M16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11" />
+  </Svg>
+);
+export const MuteIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M4 9v6h4l5 4V5L8 9H4z" />
+    <path d="M17 9.5l5 5M22 9.5l-5 5" />
+  </Svg>
+);

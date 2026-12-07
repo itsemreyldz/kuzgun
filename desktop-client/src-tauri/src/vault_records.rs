@@ -1,0 +1,114 @@
+//! Commands for secure notes, payment cards, the password health check and
+//! snoozed tabs. As with passwords, a secret leaves the core only for the one
+//! entry the user asked about.
+
+use crate::{now_ms, panes, tools, AppState, CmdError, CmdResult, VaultView};
+use core_vault::{
+    migrator::SnoozedTab,
+    page_scripts,
+    passwords::{self, HealthIssue},
+    records::{self, CardInput, CardMeta, NoteMeta},
+};
+use serde::Serialize;
+use tauri::{AppHandle, State};
+use zeroize::Zeroizing;
+
+#[tauri::command]
+pub async fn passwords_health(state: State<'_, AppState>) -> CmdResult<Vec<HealthIssue>> {
+    state.with_vault(|v| Ok(passwords::health(v.data())))
+}
+
+#[tauri::command]
+pub async fn notes_list(state: State<'_, AppState>) -> CmdResult<Vec<NoteMeta>> {
+    state.with_vault(|v| Ok(records::list_notes(v.data())))
+}
+
+#[tauri::command]
+pub async fn notes_get(state: State<'_, AppState>, id: String) -> CmdResult<String> {
+    state.with_vault(|v| Ok(records::note(v.data(), &id)?.body.clone()))
+}
+
+#[tauri::command]
+pub async fn notes_save(state: State<'_, AppState>, id: Option<String>, title: String, body: String) -> CmdResult<String> {
+    let body = Zeroizing::new(body);
+    Ok(state.edit(|d| records::save_note(d, id.as_deref(), &title, &body, now_ms()))?.0)
+}
+
+#[tauri::command]
+pub async fn notes_remove(state: State<'_, AppState>, id: String) -> CmdResult<()> {
+    state.edit(|d| {
+        records::remove_note(d, &id);
+        Ok(())
+    })?;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn cards_list(state: State<'_, AppState>) -> CmdResult<Vec<CardMeta>> {
+    state.with_vault(|v| Ok(records::list_cards(v.data())))
+}
+
+#[tauri::command]
+pub async fn cards_add(state: State<'_, AppState>, input: CardInput) -> CmdResult<String> {
+    Ok(state.edit(|d| records::add_card(d, input))?.0)
+}
+
+#[tauri::command]
+pub async fn cards_remove(state: State<'_, AppState>, id: String) -> CmdResult<()> {
+    state.edit(|d| {
+        records::remove_card(d, &id);
+        Ok(())
+    })?;
+    Ok(())
+}
+
+/// Copy a card number; it leaves the clipboard like a password does.
+#[tauri::command]
+pub async fn cards_copy(state: State<'_, AppState>, id: String) -> CmdResult<u32> {
+    let number = state.with_vault(|v| Ok(Zeroizing::new(records::card(v.data(), &id)?.number.clone())))?;
+    state.copied.copy(&number)
+}
+
+/// Fill the open page's payment form (secure pages only).
+#[tauri::command]
+pub async fn cards_fill(app: AppHandle, state: State<'_, AppState>, pane: String, id: String) -> CmdResult<()> {
+    let wv = panes::webview(&app, &pane).ok_or_else(|| CmdError::new("not_found", "the page is not open"))?;
+    let script = state.with_vault(|v| {
+        let c = records::card(v.data(), &id)?;
+        Ok(Zeroizing::new(page_scripts::card_fill(&c.holder, &c.number, c.exp_month, c.exp_year)))
+    })?;
+    let answer: String = serde_json::from_str(&tools::evaluate(&wv, script.to_string())?).unwrap_or_default();
+    match answer.as_str() {
+        "ok" => Ok(()),
+        "insecure" => Err(CmdError::new("insecure_page", "cards are filled on secure pages only")),
+        _ => Err(CmdError::new("no_form", "no payment form on this page")),
+    }
+}
+
+#[tauri::command]
+pub async fn snooze_tab(state: State<'_, AppState>, url: String, title: String, wake_ms: u64) -> CmdResult<VaultView> {
+    Ok(state.edit(|d| records::snooze(d, &url, &title, wake_ms, now_ms()))?.1)
+}
+
+#[derive(Serialize)]
+pub struct Woken {
+    tabs: Vec<SnoozedTab>,
+    view: VaultView,
+}
+
+/// Hand back the tabs whose time has come.
+#[tauri::command]
+pub async fn snooze_wake_due(state: State<'_, AppState>) -> CmdResult<Woken> {
+    let (tabs, view) = state.edit(|d| Ok(records::wake_due(d, now_ms())))?;
+    Ok(Woken { tabs, view })
+}
+
+#[tauri::command]
+pub async fn snooze_remove(state: State<'_, AppState>, id: String) -> CmdResult<VaultView> {
+    Ok(state
+        .edit(|d| {
+            records::remove_snoozed(d, &id);
+            Ok(())
+        })?
+        .1)
+}

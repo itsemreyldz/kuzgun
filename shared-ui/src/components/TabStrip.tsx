@@ -1,11 +1,17 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { useUI, visibleIds } from '../store';
+import { useFlip } from '../lib/flip';
+import { groupTabs } from '../lib/groups';
+import { snoozeChoices } from '../lib/snooze';
 import { TAGS, tagOf } from '../lib/tags';
 import { hostOf } from '../lib/url';
 import type { Tab } from '../lib/types';
 import { Menu, type MenuItem } from './Menu';
 import { IconButton } from './ui';
-import { CloseIcon, EyeOffIcon, MoonIcon, PinIcon, PlusIcon } from './icons';
+import { ClockIcon, CloseIcon, EyeOffIcon, MoonIcon, MuteIcon, PinIcon, PlusIcon, SplitIcon, VolumeIcon } from './icons';
+
+/** Minutes offered for a tab countdown. */
+const COUNTDOWNS = [5, 15, 25, 60];
 
 /** One-letter site mark. Favicons are not fetched: that would be an extra request per site. */
 export function monogram(tab: Pick<Tab, 'url' | 'title'>): string {
@@ -20,15 +26,40 @@ function tabLabel(t: Tab): string {
     .join(', ');
 }
 
-export function TabStrip() {
+function VolumeSlider({ id }: { id: string }) {
+  const volume = useUI((s) => s.tabs.find((t) => t.id === id)?.volume ?? 100);
+  return (
+    <label className="flex items-center gap-2 border-b border-line px-2.5 py-2 text-xs text-ink-dim">
+      <VolumeIcon width={14} height={14} />
+      <input
+        type="range"
+        min={0}
+        max={100}
+        step={5}
+        value={volume}
+        aria-label="Bu sekmenin ses düzeyi"
+        onChange={(e) => useUI.getState().setVolume(id, Number(e.target.value))}
+        className="min-w-0 flex-1 accent-[var(--kz-accent)]"
+      />
+      <span className="w-9 text-right font-mono text-[11px]">%{volume}</span>
+    </label>
+  );
+}
+
+export function TabStrip({ vertical = false }: { vertical?: boolean }) {
   const tabs = useUI((s) => s.tabs);
   const activeId = useUI((s) => s.activeTabId);
   const split = useUI((s) => s.split);
+  const grouping = useUI((s) => !!s.vault?.data.settings.group_tabs);
   const selectTab = useUI((s) => s.selectTab);
   const closeTab = useUI((s) => s.closeTab);
   const newTab = useUI((s) => s.newTab);
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
+  const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
+  const [narrow, setNarrow] = useState(false);
   const list = useRef<HTMLDivElement>(null);
+  const compact = vertical && narrow;
+  useFlip(list);
 
   useEffect(() => {
     list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
@@ -42,9 +73,9 @@ export function TabStrip() {
   };
 
   const onKey = (e: KeyboardEvent) => {
+    const [back, ahead] = vertical ? ['ArrowUp', 'ArrowDown'] : ['ArrowLeft', 'ArrowRight'];
     const i = tabs.findIndex((t) => t.id === activeId);
-    const to =
-      e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : null;
+    const to = e.key === ahead ? i + 1 : e.key === back ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : null;
     if (to === null) return;
     e.preventDefault();
     const next = tabs[(to + tabs.length) % tabs.length];
@@ -58,15 +89,44 @@ export function TabStrip() {
 
   const menuItems = (t: Tab): MenuItem[] => {
     const s = useUI.getState();
+    const inSplit = split.enabled && (split.left === t.id || split.right === t.id);
     return [
       { label: t.pinned ? 'Sabitlemeyi kaldır' : 'Sekmeyi sabitle', icon: <PinIcon width={14} height={14} />, run: () => s.togglePin(t.id) },
-      ...TAGS.map((tag, i) => ({
-        label: `Etiket: ${tag.label}`,
-        icon: <span className="h-2.5 w-2.5 rounded-sm" style={{ background: tag.color }} />,
-        checked: t.tag === tag.id,
-        separated: i === 0,
-        run: () => s.setTag(t.id, t.tag === tag.id ? null : tag.id),
-      })),
+      {
+        label: inSplit ? 'Bölünmüş görünümden çıkar' : 'Yan yana aç',
+        icon: <SplitIcon width={14} height={14} />,
+        disabled: !inSplit && tabs.length < 2,
+        run: () => (inSplit ? s.toggleSplit() : s.splitWith(t.id, 'right')),
+      },
+      {
+        label: t.muted ? 'Sesi aç' : 'Sekmeyi sessize al',
+        icon: t.muted ? <VolumeIcon width={14} height={14} /> : <MuteIcon width={14} height={14} />,
+        disabled: !t.url,
+        run: () => s.toggleMute(t.id),
+      },
+      {
+        label: 'Etiket',
+        separated: true,
+        items: TAGS.map((tag) => ({
+          label: `Etiket: ${tag.label}`,
+          icon: <span className="h-2.5 w-2.5 rounded-sm" style={{ background: tag.color }} />,
+          checked: t.tag === tag.id,
+          run: () => s.setTag(t.id, t.tag === tag.id ? null : tag.id),
+        })),
+      },
+      {
+        label: 'Sekmeyi ertele',
+        icon: <ClockIcon width={14} height={14} />,
+        disabled: !t.url || t.isPrivate,
+        items: snoozeChoices().map((c) => ({ label: c.label, run: () => void s.snooze(t.id, c.at) })),
+      },
+      {
+        label: 'Geri sayım',
+        items: [
+          ...COUNTDOWNS.map((m) => ({ label: `${m} dakika sonra öne getir`, run: () => s.setAlarm(t.id, m) })),
+          { label: 'Geri sayımı durdur', disabled: t.alarmAt === null, separated: true, run: () => s.setAlarm(t.id, null) },
+        ],
+      },
       {
         label: 'Sekmeyi uyut',
         icon: <MoonIcon width={14} height={14} />,
@@ -79,83 +139,177 @@ export function TabStrip() {
     ];
   };
 
-  return (
+  const edge = vertical ? 'border-b' : 'border-r';
+
+  const renderTab = (t: Tab, groupColor?: string) => {
+    const on = t.id === activeId;
+    const tag = tagOf(t.tag);
+    const iconOnly = compact || (!vertical && t.pinned);
+    return (
+      <div
+        key={t.id}
+        role="presentation"
+        data-flip={t.id}
+        draggable
+        onDragStart={(e) => {
+          e.dataTransfer.setData('text/kuzgun-tab', t.id);
+          e.dataTransfer.effectAllowed = 'move';
+          useUI.getState().setDragTab(t.id);
+        }}
+        onDragEnd={() => useUI.getState().setDragTab(null)}
+        onDragOver={(e) => e.dataTransfer.types.includes('text/kuzgun-tab') && e.preventDefault()}
+        onDrop={(e) => {
+          e.preventDefault();
+          const moved = e.dataTransfer.getData('text/kuzgun-tab');
+          if (moved) useUI.getState().moveTab(moved, t.id);
+          useUI.getState().setDragTab(null);
+        }}
+        onContextMenu={(e) => openMenu(e, t.id)}
+        onAuxClick={(e) => e.button === 1 && !t.pinned && closeTab(t.id)}
+        className={`kz-tab kz-spot group flex items-stretch border-line ${edge} ${
+          vertical ? 'h-8 shrink-0' : iconOnly ? 'w-10 shrink-0' : 'w-48 min-w-24 shrink'
+        } ${on ? 'bg-surface' : shown.includes(t.id) ? 'bg-white/[0.04]' : 'hover:bg-white/[0.03]'}`}
+      >
+        <button
+          type="button"
+          role="tab"
+          data-tab={t.id}
+          aria-selected={on}
+          aria-label={tabLabel(t)}
+          tabIndex={on ? 0 : -1}
+          title={t.title}
+          onClick={() => selectTab(t.id)}
+          className={`flex min-w-0 flex-1 cursor-pointer items-center gap-2 focus-visible:-outline-offset-2 ${
+            iconOnly ? 'justify-center' : 'pl-2.5 pr-1'
+          } text-xs ${on ? 'text-ink' : 'text-ink-dim'} ${t.asleep ? 'opacity-60' : ''}`}
+        >
+          <span
+            aria-hidden="true"
+            className={`grid h-4 w-4 shrink-0 place-items-center rounded font-mono text-[10px] font-semibold ${
+              t.isPrivate ? 'bg-ghost/20 text-danger-ink' : 'bg-white/10 text-ink'
+            }`}
+            style={groupColor ? { boxShadow: `inset 0 -2px 0 ${groupColor}` } : undefined}
+          >
+            {t.isPrivate ? <EyeOffIcon width={11} height={11} /> : t.asleep ? <MoonIcon width={11} height={11} /> : monogram(t)}
+          </span>
+          {!iconOnly && <span className="truncate">{t.title}</span>}
+          {!iconOnly && t.alarmAt !== null && <ClockIcon width={11} height={11} className="shrink-0 text-warn" aria-label="Geri sayım sürüyor" />}
+        </button>
+        {!iconOnly && (t.playing || t.muted) && (
+          <button
+            type="button"
+            aria-label={t.muted ? `${t.title}: sesi aç` : `${t.title}: sessize al`}
+            title={t.muted ? 'Sesi aç' : 'Sessize al'}
+            onClick={() => useUI.getState().toggleMute(t.id)}
+            className={`grid h-5 w-5 shrink-0 cursor-pointer place-items-center self-center rounded hover:bg-white/10 ${t.muted ? 'text-warn' : 'text-accent'}`}
+          >
+            {t.muted ? <MuteIcon width={12} height={12} /> : <VolumeIcon width={12} height={12} />}
+          </button>
+        )}
+        {!iconOnly && !t.pinned && (
+          <button
+            type="button"
+            aria-label={`${t.title} sekmesini kapat`}
+            tabIndex={on ? 0 : -1}
+            onClick={() => closeTab(t.id)}
+            className={`mr-1 grid h-5 w-5 shrink-0 cursor-pointer place-items-center self-center rounded text-ink-faint hover:bg-white/10 hover:text-ink focus-visible:opacity-100 ${
+              on ? '' : 'opacity-0 group-hover:opacity-100'
+            }`}
+          >
+            <CloseIcon width={12} height={12} />
+          </button>
+        )}
+        {tag && <span aria-hidden="true" data-tag={tag.id} className="absolute inset-x-0 top-0 h-0.5" style={{ background: tag.color }} />}
+        {on && (
+          <span
+            aria-hidden="true"
+            className={`absolute ${vertical ? 'inset-y-0 left-0 w-0.5' : 'inset-x-0 bottom-0 h-px'} ${t.isPrivate ? 'bg-ghost' : 'bg-accent'}`}
+          />
+        )}
+      </div>
+    );
+  };
+
+  const rows = grouping ? groupTabs(tabs) : tabs.map((tab) => ({ tab }));
+  const toggleFold = (site: string) =>
+    setFolded((now) => {
+      const next = new Set(now);
+      if (!next.delete(site)) next.add(site);
+      return next;
+    });
+
+  const newButtons = (
+    <div className={`flex shrink-0 items-center gap-0.5 px-1 ${vertical ? 'flex-wrap justify-center border-t border-line py-1' : ''}`}>
+      <IconButton label="Yeni sekme" hint="Ctrl+T" onClick={() => newTab()} className="h-7 min-w-7">
+        <PlusIcon width={16} height={16} />
+      </IconButton>
+      <IconButton label="Yeni gizli sekme" hint="Ctrl+Shift+N" onClick={() => newTab({ isPrivate: true })} className="h-7 min-w-7">
+        <EyeOffIcon width={15} height={15} />
+      </IconButton>
+      {vertical && (
+        <IconButton label={narrow ? 'Sekme listesini genişlet' : 'Sekme listesini daralt'} onClick={() => setNarrow(!narrow)} className="h-7 min-w-7">
+          <span aria-hidden="true">{narrow ? '»' : '«'}</span>
+        </IconButton>
+      )}
+    </div>
+  );
+
+  const body = (
     <>
       <div
         ref={list}
         role="tablist"
         aria-label="Sekmeler"
+        aria-orientation={vertical ? 'vertical' : 'horizontal'}
         onKeyDown={onKey}
-        className="no-scrollbar flex min-w-0 items-stretch overflow-x-auto"
+        className={`no-scrollbar flex min-w-0 items-stretch ${vertical ? 'min-h-0 flex-1 flex-col overflow-y-auto' : 'overflow-x-auto'}`}
         data-no-ring
       >
-        {tabs.map((t) => {
-          const on = t.id === activeId;
-          const tag = tagOf(t.tag);
-          return (
-            <div
-              key={t.id}
-              role="presentation"
-              onContextMenu={(e) => openMenu(e, t.id)}
-              onAuxClick={(e) => e.button === 1 && !t.pinned && closeTab(t.id)}
-              className={`group relative flex items-stretch border-r border-line ${
-                t.pinned ? 'w-10 shrink-0' : 'w-48 min-w-24 shrink'
-              } ${on ? 'bg-surface' : shown.includes(t.id) ? 'bg-white/[0.04]' : 'hover:bg-white/[0.03]'}`}
+        {rows.map((row) => {
+          if ('tab' in row) return renderTab(row.tab);
+          const { site, color, tabs: members } = row.group;
+          const closed = folded.has(site);
+          return [
+            <button
+              key={`group:${site}`}
+              type="button"
+              data-flip={`group:${site}`}
+              aria-expanded={!closed}
+              aria-label={`${site} grubu, ${members.length} sekme`}
+              title={site}
+              onClick={() => toggleFold(site)}
+              className={`flex shrink-0 cursor-pointer items-center gap-1.5 border-line px-2 text-[11px] text-ink-dim hover:text-ink ${edge} ${vertical ? 'h-7' : ''}`}
             >
-              <button
-                type="button"
-                role="tab"
-                data-tab={t.id}
-                aria-selected={on}
-                aria-label={tabLabel(t)}
-                tabIndex={on ? 0 : -1}
-                title={t.title}
-                onClick={() => selectTab(t.id)}
-                className={`flex min-w-0 flex-1 cursor-pointer items-center gap-2 focus-visible:-outline-offset-2 ${
-                  t.pinned ? 'justify-center' : 'pl-2.5 pr-1'
-                } text-xs ${on ? 'text-ink' : 'text-ink-dim'} ${t.asleep ? 'opacity-60' : ''}`}
-              >
-                <span
-                  aria-hidden="true"
-                  className={`grid h-4 w-4 shrink-0 place-items-center rounded font-mono text-[10px] font-semibold ${
-                    t.isPrivate ? 'bg-ghost/20 text-danger-ink' : 'bg-white/10 text-ink'
-                  }`}
-                >
-                  {t.isPrivate ? <EyeOffIcon width={11} height={11} /> : t.asleep ? <MoonIcon width={11} height={11} /> : monogram(t)}
-                </span>
-                {!t.pinned && <span className="truncate">{t.title}</span>}
-              </button>
-              {!t.pinned && (
-                <button
-                  type="button"
-                  aria-label={`${t.title} sekmesini kapat`}
-                  tabIndex={on ? 0 : -1}
-                  onClick={() => closeTab(t.id)}
-                  className={`mr-1 grid h-5 w-5 shrink-0 cursor-pointer place-items-center self-center rounded text-ink-faint hover:bg-white/10 hover:text-ink focus-visible:opacity-100 ${
-                    on ? '' : 'opacity-0 group-hover:opacity-100'
-                  }`}
-                >
-                  <CloseIcon width={12} height={12} />
-                </button>
-              )}
-              {tag && <span aria-hidden="true" data-tag={tag.id} className="absolute inset-x-0 top-0 h-0.5" style={{ background: tag.color }} />}
-              {on && <span aria-hidden="true" className={`absolute inset-x-0 bottom-0 h-px ${t.isPrivate ? 'bg-ghost' : 'bg-accent'}`} />}
-            </div>
-          );
+              <span aria-hidden="true" className="h-2 w-2 rounded-full" style={{ background: color }} />
+              {!compact && <span className="max-w-24 truncate">{site}</span>}
+              <span className="font-mono text-[10px]">{members.length}</span>
+            </button>,
+            // A folded group still shows the tab the user is on.
+            ...members.filter((t) => !closed || t.id === activeId).map((t) => renderTab(t, color)),
+          ];
         })}
       </div>
+      {newButtons}
+    </>
+  );
 
-      <div className="flex shrink-0 items-center gap-0.5 px-1">
-        <IconButton label="Yeni sekme" hint="Ctrl+T" onClick={() => newTab()} className="h-7 min-w-7">
-          <PlusIcon width={16} height={16} />
-        </IconButton>
-        <IconButton label="Yeni gizli sekme" hint="Ctrl+Shift+N" onClick={() => newTab({ isPrivate: true })} className="h-7 min-w-7">
-          <EyeOffIcon width={15} height={15} />
-        </IconButton>
-      </div>
-
+  return (
+    <>
+      {vertical ? (
+        <nav aria-label="Dikey sekmeler" className={`flex shrink-0 flex-col border-r border-line bg-obsidian ${narrow ? 'w-11' : 'w-52'}`}>
+          {body}
+        </nav>
+      ) : (
+        body
+      )}
       {menu && target && (
-        <Menu label={`${target.title} sekmesi`} at={menu} items={menuItems(target)} onClose={() => setMenu(null)} />
+        <Menu
+          label={`${target.title} sekmesi`}
+          at={menu}
+          header={target.url ? <VolumeSlider id={target.id} /> : undefined}
+          items={menuItems(target)}
+          onClose={() => setMenu(null)}
+        />
       )}
     </>
   );

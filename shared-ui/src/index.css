@@ -46,20 +46,45 @@
   --kz-accent: #10b981; /* cold emerald */
   --kz-ghost: #e11d48; /* panic / destructive */
   --kz-glass-a: 0.92;
+  --kz-bg: #09090b;
+  --kz-surface: #0d0e12;
+  --kz-raised: #15161c;
+  --kz-faint: #85858f;
+  --kz-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --kz-drawer: min(400px, 100vw);
   color-scheme: dark;
 }
 
+/* The four looks. All are dark, so text colours keep their contrast. */
+:root[data-theme='frost'] {
+  --kz-bg: #0b1018;
+  --kz-surface: #121a26;
+  --kz-raised: #1b2636;
+  --kz-faint: #979cab;
+}
+:root[data-theme='emerald'] {
+  --kz-bg: #050b08;
+  --kz-surface: #0a1410;
+  --kz-raised: #11201a;
+  --kz-faint: #87918c;
+}
+:root[data-theme='oled'] {
+  --kz-bg: #000000;
+  --kz-surface: #000000;
+  --kz-raised: #0c0c0e;
+}
+
 @theme inline {
-  --color-obsidian: #09090b;
-  --color-surface: #0d0e12;
-  --color-raised: #15161c;
+  --color-obsidian: var(--kz-bg);
+  --color-surface: var(--kz-surface);
+  --color-raised: var(--kz-raised);
   --color-accent: var(--kz-accent);
   --color-ghost: var(--kz-ghost);
   --color-danger-ink: color-mix(in srgb, var(--kz-ghost) 68%, #fff); /* readable as text */
   --color-warn: #f59e0b;
   --color-ink: #ececef;
   --color-ink-dim: #a1a1aa; /* 7.8:1 on obsidian */
-  --color-ink-faint: #85858f; /* 5.4:1 on obsidian */
+  --color-ink-faint: var(--kz-faint); /* at least 4.5:1 in every theme */
   --color-line: rgba(255, 255, 255, 0.08);
   --color-line-strong: rgba(255, 255, 255, 0.16);
   --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -74,7 +99,7 @@ body,
 
 body {
   margin: 0;
-  background: #09090b;
+  background: var(--kz-bg);
   color: var(--color-ink);
   font-family: var(--font-sans);
   font-size: 14px;
@@ -85,10 +110,34 @@ body {
 
 /* Translucent surface for drawers, popovers and dialogs. */
 .glass {
-  background: rgba(13, 14, 18, var(--kz-glass-a));
-  -webkit-backdrop-filter: blur(16px);
-  backdrop-filter: blur(16px);
+  background: color-mix(in srgb, var(--kz-surface) calc(var(--kz-glass-a) * 100%), transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
   border: 1px solid rgba(255, 255, 255, 0.08);
+  border-top-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 18px 48px -18px rgba(0, 0, 0, 0.65), 0 2px 8px -4px rgba(0, 0, 0, 0.5);
+}
+
+/* A soft light under the pointer; lib/spotlight.ts sets the position. */
+@layer components {
+  .kz-spot {
+    position: relative;
+    isolation: isolate;
+  }
+}
+.kz-spot::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(90px circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, 0.1), transparent 70%);
+  opacity: 0;
+  transition: opacity 200ms var(--kz-spring);
+}
+.kz-spot:hover:not(:disabled)::after {
+  opacity: 1;
 }
 
 .telemetry {
@@ -117,10 +166,19 @@ body {
   animation: kz-fade 100ms ease-out both;
 }
 .kz-pop {
-  animation: kz-pop 140ms ease-out both;
+  animation: kz-pop 220ms var(--kz-spring) both;
 }
 .kz-slide {
-  animation: kz-slide 160ms ease-out both;
+  animation: kz-slide 260ms var(--kz-spring) both;
+}
+.kz-tab {
+  animation: kz-tab 260ms var(--kz-spring) both;
+}
+@keyframes kz-tab {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.96);
+  }
 }
 @keyframes kz-fade {
   from {
@@ -130,7 +188,7 @@ body {
 @keyframes kz-pop {
   from {
     opacity: 0;
-    transform: translateY(-4px) scale(0.985);
+    transform: scale(0.97);
   }
 }
 @keyframes kz-slide {
@@ -138,6 +196,22 @@ body {
     opacity: 0;
     transform: translateX(16px);
   }
+}
+
+/* Game mode: no motion and no blur, the GPU belongs to the game. */
+:root[data-effects='off'] *,
+:root[data-effects='off'] *::before,
+:root[data-effects='off'] *::after {
+  animation: none !important;
+  transition: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+:root[data-effects='off'] .glass {
+  background: var(--kz-surface);
+}
+:root[data-effects='off'] .kz-spot::after {
+  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

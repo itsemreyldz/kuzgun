@@ -7,7 +7,7 @@ import kotlinx.serialization.json.Json
 /** JSON mirror of core-vault's `VaultData` (see core-vault/src/migrator.rs). */
 @Serializable
 data class VaultData(
-    @SerialName("schema_version") val schemaVersion: Int = 5,
+    @SerialName("schema_version") val schemaVersion: Int = 6,
     val settings: Settings = Settings(),
     val theme: Theme = Theme(),
     val bookmarks: List<Bookmark> = emptyList(),
@@ -33,6 +33,13 @@ data class Settings(
     @SerialName("game_mode_auto") val gameModeAuto: Boolean = true,
     @SerialName("dpi_optimize") val dpiOptimize: Boolean = false,
     @SerialName("extensions_enabled") val extensionsEnabled: Boolean = false,
+    @SerialName("show_status_bar") val showStatusBar: Boolean = true,
+    @SerialName("strip_tracking") val stripTracking: Boolean = true,
+    @SerialName("lookalike_warning") val lookalikeWarning: Boolean = true,
+    @SerialName("capture_guard") val captureGuard: Boolean = true,
+    @SerialName("vertical_tabs") val verticalTabs: Boolean = false,
+    @SerialName("group_tabs") val groupTabs: Boolean = false,
+    @SerialName("auto_duck") val autoDuck: Boolean = true,
 )
 
 @Serializable
@@ -43,6 +50,8 @@ enum class DecoyKind {
 
 @Serializable
 data class Theme(
+    /** Desktop surface palette; mirrored so that saving the theme here does not reset it. */
+    val preset: String = "onyx",
     val accent: String = "#10B981",
     @SerialName("ghost_accent") val ghostAccent: String = "#E11D48",
     @SerialName("glass_opacity") val glassOpacity: Float = 0.92f,

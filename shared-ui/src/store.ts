@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { bridge, isNativeShell, setNativeTitle, toCmdError } from './lib/bridge';
+import { bridge, isNativeShell, requestAttention, setNativeTitle, toCmdError } from './lib/bridge';
 import { applyTheme } from './lib/theme';
 import { panes } from './lib/panes';
 import { OPEN_RING_EVENT } from './lib/radial';
@@ -29,7 +29,10 @@ import type {
 
 export type Phase = 'booting' | 'native_required' | 'onboarding' | 'locked' | 'unlocked';
 export type SplitOrientation = 'row' | 'col';
-export type Panel = 'bookmarks' | 'history' | 'downloads' | 'settings' | 'passwords' | 'sync' | 'extensions';
+export type Panel = 'bookmarks' | 'history' | 'downloads' | 'settings' | 'passwords' | 'records' | 'sync' | 'extensions';
+
+/** Share of its chosen volume a playing tab keeps while a newer one plays. */
+export const DUCK_FACTOR = 0.2;
 
 export interface SplitState {
   enabled: boolean;
@@ -73,6 +76,10 @@ export function makeTab(over: Partial<Tab> & Pick<Tab, 'id'>): Tab {
     lastActive: Date.now(),
     error: null,
     dark: false,
+    playing: false,
+    muted: false,
+    volume: 100,
+    alarmAt: null,
     ...over,
   };
 }
@@ -124,6 +131,26 @@ export interface UIState {
   togglePin: (id: string) => void;
   setTag: (id: string, tag: string | null) => void;
   sleepTab: (id: string) => void;
+  /** Close the page and show the start page in this tab. */
+  goHome: (id: string) => void;
+  toggleMute: (id: string) => void;
+  setVolume: (id: string, volume: number) => void;
+  /** Visit an address despite the imitation warning. */
+  proceedLookalike: (id: string) => Promise<void>;
+  /** Put a tab away until `wakeMs`. */
+  snooze: (id: string, wakeMs: number) => Promise<void>;
+  wakeSnoozed: () => Promise<void>;
+  cancelSnooze: (id: string) => Promise<void>;
+  /** Start (minutes) or stop (null) a tab's countdown. */
+  setAlarm: (id: string, minutes: number | null) => void;
+  fireAlarms: () => void;
+  /** Show tab `id` on one side of a split view. */
+  splitWith: (id: string, side: 'left' | 'right') => void;
+  /** The tab being dragged; drop zones appear over the page area while set. */
+  dragTab: string | null;
+  setDragTab: (id: string | null) => void;
+  /** Drag and drop in the tab list: place `id` before `target`. */
+  moveTab: (id: string, target: string) => void;
   sleepIdleTabs: () => Promise<void>;
   navigate: (id: string, input: string) => Promise<void>;
   pageAction: (action: 'back' | 'forward' | 'reload') => Promise<void>;
@@ -200,6 +227,7 @@ const closedOverlays = {
   clearOpen: false,
   editingBookmark: null,
   tool: null,
+  dragTab: null,
 } as const;
 const idlePulse: PulseStatus = { active: false, manual: false, detected: false };
 
@@ -238,7 +266,7 @@ export const activeTab = (s: Pick<UIState, 'tabs' | 'activeTabId'>): Tab | undef
   s.tabs.find((t) => t.id === s.activeTabId);
 
 /** A tab that owns a native page webview right now. */
-export const isLive = (t: Tab): boolean => !!t.url && !t.asleep && t.error?.code !== 'blocked';
+export const isLive = (t: Tab): boolean => !!t.url && !t.asleep && t.error?.code !== 'blocked' && t.error?.code !== 'lookalike';
 
 const canSleep = (t: Tab, visible: string[]): boolean => isLive(t) && !t.pinned && !t.isPrivate && !visible.includes(t.id);
 
@@ -271,6 +299,31 @@ function enforceLiveLimit(tabs: Tab[], visible: string[]): Tab[] {
     .slice(0, excess)
     .map((t) => t.id);
   return tabs.map((t) => (victims.includes(t.id) ? { ...t, asleep: true } : t));
+}
+
+// ───────────────────────────── sound ─────────────────────────────
+
+/** Playing tabs, oldest first: the newest one keeps its volume. */
+let playOrder: string[] = [];
+/** What the shell was last told per tab (`muted:volume`). */
+const sentAudio = new Map<string, string>();
+
+/** Push each page's mute and loudness to the shell when they differ from what it has. */
+function syncAudio() {
+  const s = useUI.getState();
+  const duck = !!s.vault?.data.settings.auto_duck;
+  const audible = s.tabs.filter((t) => isLive(t) && t.playing && !t.muted).map((t) => t.id);
+  playOrder = [...playOrder.filter((id) => audible.includes(id)), ...audible.filter((id) => !playOrder.includes(id))];
+  const newest = playOrder[playOrder.length - 1];
+  for (const t of s.tabs) {
+    if (!isLive(t)) continue;
+    const ducked = duck && t.id !== newest && playOrder.includes(t.id);
+    const volume = ducked ? Math.round(t.volume * DUCK_FACTOR) : t.volume;
+    const key = `${t.muted}:${volume}`;
+    if ((sentAudio.get(t.id) ?? 'false:100') === key) continue;
+    sentAudio.set(t.id, key);
+    void bridge.paneSetAudio(t.id, t.muted, volume).catch(() => sentAudio.delete(t.id));
+  }
 }
 
 // ───────────────────────────── debounced persistence ─────────────────────────────
@@ -508,7 +561,8 @@ export const useUI = create<UIState>((set, get) => {
         activeTabId: id,
         split,
         tabs: s.tabs.map((t) => {
-          if (entering.includes(t.id)) return { ...t, asleep: false, lastActive: now };
+          // A page that wakes up is silent until the engine says otherwise.
+          if (entering.includes(t.id)) return { ...t, asleep: false, playing: t.asleep ? false : t.playing, lastActive: now };
           return leaving.includes(t.id) ? { ...t, lastActive: now } : t;
         }),
       });
@@ -562,6 +616,112 @@ export const useUI = create<UIState>((set, get) => {
       }));
     },
 
+    goHome(id) {
+      clearTimeout(visitTimers.get(id));
+      visitTimers.delete(id);
+      patchTab(id, (t) => ({ ...t, url: '', title: NEW_TAB_TITLE, error: null, asleep: false, playing: false, dark: false }));
+    },
+
+    toggleMute(id) {
+      patchTab(id, (t) => ({ ...t, muted: !t.muted }));
+    },
+
+    setVolume(id, volume) {
+      const next = Math.round(Math.min(100, Math.max(0, volume)));
+      patchTab(id, (t) => ({ ...t, volume: next, muted: next === 0 ? t.muted : false }));
+    },
+
+    async proceedLookalike(id) {
+      const error = get().tabs.find((t) => t.id === id)?.error;
+      if (error?.code !== 'lookalike') return;
+      try {
+        await bridge.lookalikeAllow(error.url);
+        patchTab(id, (t) => ({ ...t, url: error.url, title: titleFor(error.url), error: null }));
+      } catch (e) {
+        fail(e);
+      }
+    },
+
+    async snooze(id, wakeMs) {
+      const tab = get().tabs.find((t) => t.id === id);
+      if (!tab?.url || tab.isPrivate) {
+        set({ toast: 'Gizli veya boş sekme ertelenemez.' });
+        return;
+      }
+      const when = new Date(wakeMs).toLocaleString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+      if (await vaultOp(() => bridge.snoozeTab(tab.url, tab.title, wakeMs), `Sekme ertelendi: ${when} tarihinde açılacak.`)) {
+        get().closeTab(id);
+      }
+    },
+
+    async wakeSnoozed() {
+      if (get().phase !== 'unlocked' || get().ghost) return;
+      try {
+        const { tabs, view } = await bridge.snoozeWakeDue();
+        set({ vault: view });
+        for (const t of tabs) {
+          const woken = makeTab({ id: newId(), url: t.url, title: t.title || titleFor(t.url), asleep: true });
+          set((s) => ({ tabs: pinnedFirst([...s.tabs, woken]) }));
+        }
+        if (tabs.length) set({ toast: tabs.length === 1 ? `Ertelenen sekme geri geldi: ${tabs[0]!.title}` : `${tabs.length} ertelenen sekme geri geldi.` });
+      } catch (e) {
+        fail(e);
+      }
+    },
+
+    async cancelSnooze(id) {
+      await vaultOp(() => bridge.snoozeRemove(id));
+    },
+
+    setAlarm(id, minutes) {
+      patchTab(id, (t) => ({ ...t, alarmAt: minutes === null ? null : Date.now() + minutes * 60_000 }));
+      if (minutes !== null) set({ toast: `Geri sayım başladı: ${minutes} dakika.` });
+    },
+
+    fireAlarms() {
+      const due = get().tabs.filter((t) => t.alarmAt !== null && t.alarmAt <= Date.now());
+      for (const t of due) {
+        patchTab(t.id, (x) => ({ ...x, alarmAt: null }));
+        get().selectTab(t.id);
+        set({ toast: `Süre doldu: ${t.title}` });
+      }
+      if (due.length) void requestAttention();
+    },
+
+    splitWith(id, side) {
+      const s = get();
+      if (!s.tabs.some((t) => t.id === id)) return;
+      const shown = s.split.enabled ? (side === 'left' ? s.split.right : s.split.left) : s.activeTabId;
+      let other = shown && shown !== id ? shown : s.tabs.find((t) => t.id !== id)?.id;
+      if (!other) {
+        other = get().newTab();
+      }
+      const [left, right] = side === 'left' ? [id, other] : [other, id];
+      set((now) => ({
+        split: { ...now.split, enabled: true, left, right, orientation: 'row' },
+        activeTabId: id,
+        tabs: now.tabs.map((t) => (t.id === left || t.id === right ? { ...t, asleep: false, lastActive: Date.now() } : t)),
+      }));
+    },
+
+    setDragTab(id) {
+      set({ dragTab: id });
+    },
+
+    moveTab(id, target) {
+      if (id === target) return;
+      set((s) => {
+        const moving = s.tabs.find((t) => t.id === id);
+        const from = s.tabs.findIndex((t) => t.id === id);
+        const to = s.tabs.findIndex((t) => t.id === target);
+        if (!moving || to < 0) return s;
+        const rest = s.tabs.filter((t) => t.id !== id);
+        // Moving right lands after the target, moving left before it.
+        rest.splice(rest.findIndex((t) => t.id === target) + (from < to ? 1 : 0), 0, moving);
+        return { tabs: pinnedFirst(rest) };
+      });
+    },
+
     async navigate(id, input) {
       const url = normalizeInput(input, searchBase(get().vault?.data.settings.search_cockpit ?? true));
       if (!url) {
@@ -584,7 +744,7 @@ export const useUI = create<UIState>((set, get) => {
       // Entering the address the page already shows means "load it again": the shell only
       // navigates when the address changes, so ask it to reload and keep the title.
       const before = get().tabs.find((t) => t.id === id);
-      const again = before?.url === url && !before.asleep && before.error?.code !== 'blocked';
+      const again = before?.url === url && isLive(before);
       patchTab(id, (t) => ({ ...t, url, title: again ? t.title : titleFor(url), asleep: false, error: null, lastActive: Date.now() }));
       set((s) => ({ tabs: enforceLiveLimit(s.tabs, visibleIds(s)) }));
       scheduleVisit(id);
@@ -601,7 +761,7 @@ export const useUI = create<UIState>((set, get) => {
       const tab = activeTab(get());
       if (!tab?.url) return;
       if (tab.error) {
-        if (action === 'reload') {
+        if (action === 'reload' && tab.error.code !== 'lookalike') {
           const failed = tab.error;
           patchTab(tab.id, (t) => ({ ...t, error: null }));
           if (failed.code === 'blocked') return get().navigate(tab.id, failed.url);
@@ -667,6 +827,20 @@ export const useUI = create<UIState>((set, get) => {
           break;
         case 'load_error':
           patchTab(ev.id, (t) => ({ ...t, error: { code: ev.code, url: ev.url } }));
+          break;
+        case 'lookalike':
+          patchTab(ev.id, (t) => ({
+            ...t,
+            url: ev.url,
+            title: titleFor(ev.url),
+            error: { code: 'lookalike', url: ev.url, shown: ev.shown, imitates: ev.imitates },
+          }));
+          break;
+        case 'audio':
+          patchTab(ev.id, (t) => (t.playing === ev.playing && t.muted === ev.muted ? t : { ...t, playing: ev.playing, muted: ev.muted }));
+          break;
+        case 'refused':
+          set({ toast: `Tehlikeli dosya engellendi: "${ev.file_name}" belge gibi görünen bir program.` });
           break;
       }
     },
@@ -1135,7 +1309,10 @@ export const useUI = create<UIState>((set, get) => {
 });
 
 useUI.subscribe((s, prev) => {
-  if (s.tabs !== prev.tabs && s.phase === 'unlocked' && !s.ghost) scheduleSessionSave();
+  if (s.tabs !== prev.tabs && s.phase === 'unlocked' && !s.ghost) {
+    scheduleSessionSave();
+    syncAudio();
+  }
   // However the OCR window closes, the picture of the page is dropped.
   if (prev.tool?.kind === 'ocr' && s.tool !== prev.tool) void bridge.ocrDiscard()?.catch(() => {});
 });
@@ -1144,5 +1321,7 @@ export function resetUIForTests() {
   cancelTimers();
   savedSession = '';
   listening = false;
+  playOrder = [];
+  sentAudio.clear();
   useUI.setState({ ...initial, summary: emptySummary, split: noSplit });
 }

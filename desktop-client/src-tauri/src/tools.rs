@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Emitter, Manager, State};
 
 const EVT_GAME: &str = "kuzgun://game";
-const MAX_CLIPBOARD_CHARS: usize = 100_000;
+pub const MAX_CLIPBOARD_CHARS: usize = 100_000;
 const MAX_QR_BYTES: usize = 2000;
 #[cfg(windows)]
 const ENGINE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);

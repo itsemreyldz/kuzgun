@@ -67,7 +67,7 @@ impl CopiedSecret {
     }
 
     /// Put `text` on the clipboard and schedule its removal; one timer per copy.
-    fn copy(self: &Arc<Self>, text: &str) -> CmdResult<u32> {
+    pub fn copy(self: &Arc<Self>, text: &str) -> CmdResult<u32> {
         tools::clipboard_secret(text)?;
         let number = self.remember(text);
         let seconds = clipboard_seconds();

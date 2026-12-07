@@ -33,6 +33,7 @@ extern "system" {
     fn IsWindowVisible(hwnd: isize) -> i32;
     fn GetParent(hwnd: isize) -> isize;
     fn ScreenToClient(hwnd: isize, point: *mut Point) -> i32;
+    fn GetWindowDisplayAffinity(hwnd: isize, affinity: *mut u32) -> i32;
 }
 
 #[derive(Debug, Serialize)]
@@ -92,6 +93,19 @@ fn read_view(label: &str, wv: &tauri::Webview) -> Result<NativeView, String> {
     })
     .map_err(|e| e.to_string())?;
     rx.recv_timeout(Duration::from_secs(5)).map_err(|_| "webview did not answer".to_string())?
+}
+
+/// The window's display affinity as Windows reports it (0x11 = excluded from capture).
+#[tauri::command]
+pub fn e2e_capture_affinity(app: AppHandle) -> CmdResult<u32> {
+    let window = app.get_window(crate::panes::MAIN_LABEL).ok_or_else(|| CmdError::internal("no window"))?;
+    let hwnd = window.hwnd().map_err(CmdError::internal)?.0 as isize;
+    let mut affinity = 0u32;
+    // SAFETY: our own window; the out-pointer lives across the call.
+    if unsafe { GetWindowDisplayAffinity(hwnd, &mut affinity) } == 0 {
+        return Err(CmdError::internal("GetWindowDisplayAffinity failed"));
+    }
+    Ok(affinity)
 }
 
 /// Every native webview (the shell UI as `main`, pages as `pane-<tab id>`), sorted by label.

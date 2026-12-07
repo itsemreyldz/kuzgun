@@ -20,9 +20,19 @@ export interface Settings {
   dpi_optimize: boolean;
   /** Load the user's browser extensions (takes effect after a restart). */
   extensions_enabled: boolean;
+  show_status_bar: boolean;
+  strip_tracking: boolean;
+  lookalike_warning: boolean;
+  capture_guard: boolean;
+  vertical_tabs: boolean;
+  group_tabs: boolean;
+  auto_duck: boolean;
 }
 
+export type ThemePreset = 'onyx' | 'frost' | 'emerald' | 'oled';
+
 export interface Theme {
+  preset: ThemePreset;
   accent: string;
   ghost_accent: string;
   glass_opacity: number;
@@ -62,6 +72,51 @@ export interface VaultData {
   shield_exceptions: string[];
   filter_serial: number;
   hardware_seed: number;
+  snoozed: SnoozedTab[];
+}
+
+export interface SnoozedTab {
+  id: string;
+  url: string;
+  title: string;
+  wake_ms: number;
+}
+
+export interface NoteMeta {
+  id: string;
+  title: string;
+  updated_ms: number;
+}
+
+export interface CardMeta {
+  id: string;
+  label: string;
+  holder: string;
+  brand: string;
+  last4: string;
+  exp_month: number;
+  exp_year: number;
+}
+
+export interface CardInput {
+  label: string;
+  holder: string;
+  number: string;
+  exp_month: number;
+  exp_year: number;
+}
+
+export interface HealthIssue {
+  id: string;
+  title: string;
+  username: string;
+  weak: boolean;
+  reused_with: number;
+}
+
+export interface Rates {
+  date: string;
+  lira_per: Record<string, number>;
 }
 
 export interface VaultView {
@@ -159,8 +214,11 @@ export interface DownloadItem {
 
 /** Why a tab shows an error screen instead of its page. */
 export interface TabError {
-  code: 'dns' | 'connect' | 'timeout' | 'offline' | 'certificate' | 'engine' | 'blocked';
+  code: 'dns' | 'connect' | 'timeout' | 'offline' | 'certificate' | 'engine' | 'blocked' | 'lookalike';
   url: string;
+  /** Imitation warning: the address as it reads, and the site it imitates. */
+  shown?: string;
+  imitates?: string | null;
 }
 
 export interface Tab {
@@ -178,6 +236,13 @@ export interface Tab {
   error: TabError | null;
   /** Forced dark mode is on for this tab. */
   dark: boolean;
+  /** The page is making sound right now. */
+  playing: boolean;
+  muted: boolean;
+  /** Loudness the user chose, 0–100. */
+  volume: number;
+  /** When this tab's countdown ends (ms), if one is running. */
+  alarmAt: number | null;
 }
 
 /** Game mode ("Gamer Pulse"): on by the switch, or because a full-screen game runs. */
@@ -337,7 +402,8 @@ export type ToolDialog =
   | { kind: 'qr'; text: string; selection: boolean }
   | { kind: 'ocr'; image: string }
   | { kind: 'rotate' }
-  | { kind: 'email' };
+  | { kind: 'email' }
+  | { kind: 'redact' };
 
 export interface PageSummary {
   title: string | null;
@@ -393,4 +459,7 @@ export type PaneEvent =
   | { kind: 'shortcut'; id: string; action: ShortcutAction }
   | { kind: 'open_tab'; id: string; url: string }
   | { kind: 'loaded'; id: string }
-  | { kind: 'load_error'; id: string; url: string; code: TabError['code'] };
+  | { kind: 'load_error'; id: string; url: string; code: TabError['code'] }
+  | { kind: 'lookalike'; id: string; url: string; shown: string; imitates: string | null }
+  | { kind: 'audio'; id: string; playing: boolean; muted: boolean }
+  | { kind: 'refused'; id: string; file_name: string };

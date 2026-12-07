@@ -22,6 +22,7 @@
         "center": true,
         "resizable": true,
         "decorations": false,
+        "dragDropEnabled": false,
         "shadow": true,
         "backgroundColor": "#09090B",
         "create": false

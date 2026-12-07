@@ -35,6 +35,7 @@ use webview2_com::{
     CallDevToolsProtocolMethodCompletedHandler, CapturePreviewCompletedHandler, ClearBrowsingDataCompletedHandler,
     ProfileAddBrowserExtensionCompletedHandler, ProfileGetBrowserExtensionsCompletedHandler,
     DownloadStartingEventHandler, ExecuteScriptCompletedHandler, FocusChangedEventHandler,
+    IsDocumentPlayingAudioChangedEventHandler, IsMutedChangedEventHandler,
     Microsoft::Web::WebView2::Win32::*, NavigationCompletedEventHandler, NewWindowRequestedEventHandler,
     StateChangedEventHandler, WebResourceRequestedEventHandler,
 };
@@ -58,6 +59,8 @@ pub struct Hooks {
     pub identity: Option<HardwareProfile>,
     /// The tab had forced dark mode on.
     pub force_dark: bool,
+    /// The tab was muted before it reloaded.
+    pub muted: bool,
     pub pulse: Arc<Pulse>,
     /// Resume a throttled download after a wait.
     pub resume_later: Box<dyn Fn(u64, Duration) + Send>,
@@ -170,6 +173,7 @@ pub fn attach_and_load(
         popups(&core, &hooks)?;
         downloads(&core, &hooks)?;
         load_state(&core, &hooks)?;
+        sound(&core, &hooks)?;
         if let Some(profile) = &hooks.identity {
             let version = wide_string(|p| environment_version.BrowserVersionString(p))?;
             if let Some(params) = profile.user_agent_override(&version) {
@@ -450,6 +454,12 @@ unsafe fn downloads(core: &ICoreWebView2, hooks: &Shared) -> windows_core::Resul
             args.SetHandled(true)?; // our UI replaces the built-in download flyout
             let operation = args.DownloadOperation()?;
             let suggested = wide_string(|p| args.ResultFilePath(p))?;
+            let file_name = suggested.rsplit(['\\', '/']).next().unwrap_or_default().to_string();
+            if core_vault::protect::deceptive_file_name(&file_name) {
+                args.SetCancel(true)?;
+                (hooks.emit)(PaneEvent::Refused { id: hooks.id.clone(), file_name });
+                return keep_document(webview, &hooks);
+            }
             let uri = wide_string(|p| operation.Uri(p))?;
             let mut total = 0i64;
             operation.TotalBytesToReceive(&mut total)?;
@@ -527,20 +537,54 @@ unsafe fn downloads(core: &ICoreWebView2, hooks: &Shared) -> windows_core::Resul
             OPERATIONS.with(|m| m.borrow_mut().insert(id, operation));
             (hooks.downloads_changed)();
 
-            // A download is not a page change: keep the shell and the address bar on the document.
-            if let Some(webview) = webview {
-                let document = wide_string(|p| webview.Source(p))?;
-                if panes::is_page_url(&document) {
-                    (hooks.document_kept)(document.clone());
-                    (hooks.emit)(PaneEvent::Location { id: hooks.id.clone(), url: document });
-                    let title = wide_string(|p| webview.DocumentTitle(p))?;
-                    (hooks.emit)(PaneEvent::Title { id: hooks.id.clone(), title });
-                }
-            }
-            Ok(())
+            keep_document(webview, &hooks)
         })),
         &mut token,
     )
+}
+
+/// A download is not a page change: keep the shell and the address bar on the document.
+unsafe fn keep_document(webview: Option<ICoreWebView2>, hooks: &Shared) -> windows_core::Result<()> {
+    let Some(webview) = webview else { return Ok(()) };
+    let document = wide_string(|p| webview.Source(p))?;
+    if panes::is_page_url(&document) {
+        (hooks.document_kept)(document.clone());
+        (hooks.emit)(PaneEvent::Location { id: hooks.id.clone(), url: document });
+        let title = wide_string(|p| webview.DocumentTitle(p))?;
+        (hooks.emit)(PaneEvent::Title { id: hooks.id.clone(), title });
+    }
+    Ok(())
+}
+
+/// Tell the UI when this page starts or stops making sound (nothing polls).
+unsafe fn sound(core: &ICoreWebView2, hooks: &Shared) -> windows_core::Result<()> {
+    let core8: ICoreWebView2_8 = core.cast()?;
+    core8.SetIsMuted(hooks.muted)?;
+    let report = {
+        let (core8, hooks) = (core8.clone(), hooks.clone());
+        move || -> windows_core::Result<()> {
+            let (mut playing, mut muted) = (BOOL::default(), BOOL::default());
+            core8.IsDocumentPlayingAudio(&mut playing)?;
+            core8.IsMuted(&mut muted)?;
+            (hooks.emit)(PaneEvent::Audio { id: hooks.id.clone(), playing: playing.as_bool(), muted: muted.as_bool() });
+            Ok(())
+        }
+    };
+    let mut token = 0i64;
+    let on_playing = report.clone();
+    core8.add_IsDocumentPlayingAudioChanged(
+        &IsDocumentPlayingAudioChangedEventHandler::create(Box::new(move |_, _| on_playing())),
+        &mut token,
+    )?;
+    core8.add_IsMutedChanged(&IsMutedChangedEventHandler::create(Box::new(move |_, _| report())), &mut token)
+}
+
+/// Silence one tab (the others keep playing).
+pub fn set_muted(platform: &PlatformWebview, muted: bool) {
+    // SAFETY: called by `with_webview` on the owning thread.
+    let _ = unsafe {
+        platform.controller().CoreWebView2().and_then(|core| core.cast::<ICoreWebView2_8>()).and_then(|core| core.SetIsMuted(muted))
+    };
 }
 
 unsafe fn load_state(core: &ICoreWebView2, hooks: &Shared) -> windows_core::Result<()> {

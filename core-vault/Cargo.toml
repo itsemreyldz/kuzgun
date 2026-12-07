@@ -20,6 +20,7 @@ chacha20poly1305 = "0.11.0"
 ed25519-dalek = "3.0.0"
 getrandom = "0.4.3"
 hmac = "0.13.0"
+idna = "1.1.0"
 parking_lot = "0.13.0"
 semver = "1.0.28"
 serde = { version = "1.0.229", features = ["derive"] }

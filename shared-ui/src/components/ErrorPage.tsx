@@ -16,11 +16,51 @@ export const ERROR_COPY: Record<TabError['code'], { title: string; body: string 
   },
   engine: { title: 'Sayfa motoru başlatılamadı', body: 'Kalkan bu sayfaya bağlanamadığı için sayfa yüklenmedi.' },
   blocked: { title: 'Kalkan bu adresi engelledi', body: 'Adres bir izleyici, reklam veya zararlı içerik listesinde.' },
+  lookalike: {
+    title: 'Bu adres taklit olabilir',
+    body: 'Tanıdık bir siteye benzeyecek şekilde yazılmış. Sayfa açılmadı ve hiçbir şey gönderilmedi.',
+  },
 };
+
+/** A full red warning: going on is possible, but never the highlighted choice. */
+function LookalikeWarning({ tab }: { tab: Tab }) {
+  const { url, shown, imitates } = tab.error!;
+  return (
+    <div className="flex h-full items-center justify-center overflow-y-auto bg-ghost p-6 text-white" data-testid="lookalike-page">
+      <div className="max-w-md" role="alert">
+        <AlertIcon width={36} height={36} />
+        <h1 className="mt-3 text-xl font-semibold">{ERROR_COPY.lookalike.title}</h1>
+        <p className="mt-1 text-[13px]">{ERROR_COPY.lookalike.body}</p>
+        <p className="mt-3 break-all rounded-md bg-black/30 px-3 py-2 font-mono text-sm">{shown}</p>
+        {imitates && (
+          <p className="mt-2 text-[13px]">
+            Gerçek site: <strong className="font-mono">{imitates}</strong>
+          </p>
+        )}
+        <div className="mt-4 flex flex-wrap gap-2">
+          {imitates ? (
+            <Button className="border-0 bg-white font-semibold !text-black hover:!bg-white/90" onClick={() => void useUI.getState().navigate(tab.id, `https://${imitates}/`)}>
+              {imitates} adresine git
+            </Button>
+          ) : (
+            <Button className="border-0 bg-white font-semibold !text-black hover:!bg-white/90" onClick={() => useUI.getState().goHome(tab.id)}>
+              Güvenli sayfaya dön
+            </Button>
+          )}
+          <Button variant="quiet" className="!text-white underline" onClick={() => void useUI.getState().proceedLookalike(tab.id)}>
+            Riski anlıyorum, yine de aç
+          </Button>
+        </div>
+        <p className="telemetry mt-5 break-all">{shortUrl(url, 160)}</p>
+      </div>
+    </div>
+  );
+}
 
 /** Shown instead of the native page (which is hidden while this is on screen). */
 export function ErrorPage({ tab }: { tab: Tab }) {
   const error = tab.error!;
+  if (error.code === 'lookalike') return <LookalikeWarning tab={tab} />;
   const copy = ERROR_COPY[error.code];
   const blocked = error.code === 'blocked';
 

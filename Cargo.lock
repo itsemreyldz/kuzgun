@@ -844,6 +844,7 @@ dependencies = [
  "ed25519-dalek",
  "getrandom 0.4.3",
  "hmac",
+ "idna",
  "libc",
  "parking_lot 0.13.0",
  "semver",

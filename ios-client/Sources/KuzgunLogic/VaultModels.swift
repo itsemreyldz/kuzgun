@@ -14,7 +14,7 @@ public struct VaultData: Codable, Equatable {
         case hardwareSeed = "hardware_seed"
     }
 
-    public init(schemaVersion: Int = 4, settings: Settings = Settings(), theme: Theme = Theme(),
+    public init(schemaVersion: Int = 6, settings: Settings = Settings(), theme: Theme = Theme(),
                 bookmarks: [Bookmark] = [], filterSerial: UInt64 = 0, hardwareSeed: UInt32 = 0) {
         self.schemaVersion = schemaVersion; self.settings = settings; self.theme = theme
         self.bookmarks = bookmarks; self.filterSerial = filterSerial; self.hardwareSeed = hardwareSeed
@@ -23,7 +23,7 @@ public struct VaultData: Codable, Equatable {
     // Forward compatible: unknown keys are ignored, absent sections fall back to defaults.
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        schemaVersion = try c.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 4
+        schemaVersion = try c.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 6
         settings = try c.decodeIfPresent(Settings.self, forKey: .settings) ?? Settings()
         theme = try c.decodeIfPresent(Theme.self, forKey: .theme) ?? Theme()
         bookmarks = try c.decodeIfPresent([Bookmark].self, forKey: .bookmarks) ?? []
@@ -53,6 +53,13 @@ public struct Settings: Codable, Equatable {
     public var gameModeAuto: Bool
     public var dpiOptimize: Bool
     public var extensionsEnabled: Bool
+    public var showStatusBar: Bool
+    public var stripTracking: Bool
+    public var lookalikeWarning: Bool
+    public var captureGuard: Bool
+    public var verticalTabs: Bool
+    public var groupTabs: Bool
+    public var autoDuck: Bool
 
     enum CodingKeys: String, CodingKey {
         case autoUpdate = "auto_update", shieldEnabled = "shield_enabled"
@@ -63,13 +70,18 @@ public struct Settings: Codable, Equatable {
         case searchCockpit = "search_cockpit", cookieBanners = "cookie_banners"
         case youtubeCleaner = "youtube_cleaner", gameModeAuto = "game_mode_auto", dpiOptimize = "dpi_optimize"
         case extensionsEnabled = "extensions_enabled"
+        case showStatusBar = "show_status_bar", stripTracking = "strip_tracking"
+        case lookalikeWarning = "lookalike_warning", captureGuard = "capture_guard"
+        case verticalTabs = "vertical_tabs", groupTabs = "group_tabs", autoDuck = "auto_duck"
     }
 
     public init(autoUpdate: Bool = true, shieldEnabled: Bool = true, blockThirdPartyCookies: Bool = true,
                 fingerprintGuard: Bool = true, ghostDecoy: DecoyKind = .news, saveHistory: Bool = true,
                 memorySaver: Bool = true, sleepAfterMinutes: Int = 15, preconnect: Bool = true,
                 searchCockpit: Bool = true, cookieBanners: Bool = true, youtubeCleaner: Bool = true,
-                gameModeAuto: Bool = true, dpiOptimize: Bool = false, extensionsEnabled: Bool = false) {
+                gameModeAuto: Bool = true, dpiOptimize: Bool = false, extensionsEnabled: Bool = false,
+                showStatusBar: Bool = true, stripTracking: Bool = true, lookalikeWarning: Bool = true,
+                captureGuard: Bool = true, verticalTabs: Bool = false, groupTabs: Bool = false, autoDuck: Bool = true) {
         self.autoUpdate = autoUpdate; self.shieldEnabled = shieldEnabled
         self.blockThirdPartyCookies = blockThirdPartyCookies
         self.fingerprintGuard = fingerprintGuard; self.ghostDecoy = ghostDecoy
@@ -78,6 +90,9 @@ public struct Settings: Codable, Equatable {
         self.searchCockpit = searchCockpit; self.cookieBanners = cookieBanners
         self.youtubeCleaner = youtubeCleaner; self.gameModeAuto = gameModeAuto; self.dpiOptimize = dpiOptimize
         self.extensionsEnabled = extensionsEnabled
+        self.showStatusBar = showStatusBar; self.stripTracking = stripTracking
+        self.lookalikeWarning = lookalikeWarning; self.captureGuard = captureGuard
+        self.verticalTabs = verticalTabs; self.groupTabs = groupTabs; self.autoDuck = autoDuck
     }
 
     public init(from decoder: Decoder) throws {
@@ -97,24 +112,34 @@ public struct Settings: Codable, Equatable {
         gameModeAuto = try c.decodeIfPresent(Bool.self, forKey: .gameModeAuto) ?? true
         dpiOptimize = try c.decodeIfPresent(Bool.self, forKey: .dpiOptimize) ?? false
         extensionsEnabled = try c.decodeIfPresent(Bool.self, forKey: .extensionsEnabled) ?? false
+        showStatusBar = try c.decodeIfPresent(Bool.self, forKey: .showStatusBar) ?? true
+        stripTracking = try c.decodeIfPresent(Bool.self, forKey: .stripTracking) ?? true
+        lookalikeWarning = try c.decodeIfPresent(Bool.self, forKey: .lookalikeWarning) ?? true
+        captureGuard = try c.decodeIfPresent(Bool.self, forKey: .captureGuard) ?? true
+        verticalTabs = try c.decodeIfPresent(Bool.self, forKey: .verticalTabs) ?? false
+        groupTabs = try c.decodeIfPresent(Bool.self, forKey: .groupTabs) ?? false
+        autoDuck = try c.decodeIfPresent(Bool.self, forKey: .autoDuck) ?? true
     }
 }
 
 public struct Theme: Codable, Equatable {
+    /// Desktop surface palette; mirrored so that saving the theme here does not reset it.
+    public var preset: String
     public var accent: String
     public var ghostAccent: String
     public var glassOpacity: Double
 
     enum CodingKeys: String, CodingKey {
-        case accent, ghostAccent = "ghost_accent", glassOpacity = "glass_opacity"
+        case preset, accent, ghostAccent = "ghost_accent", glassOpacity = "glass_opacity"
     }
 
-    public init(accent: String = "#10B981", ghostAccent: String = "#E11D48", glassOpacity: Double = 0.92) {
-        self.accent = accent; self.ghostAccent = ghostAccent; self.glassOpacity = glassOpacity
+    public init(preset: String = "onyx", accent: String = "#10B981", ghostAccent: String = "#E11D48", glassOpacity: Double = 0.92) {
+        self.preset = preset; self.accent = accent; self.ghostAccent = ghostAccent; self.glassOpacity = glassOpacity
     }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        preset = try c.decodeIfPresent(String.self, forKey: .preset) ?? "onyx"
         accent = try c.decodeIfPresent(String.self, forKey: .accent) ?? "#10B981"
         ghostAccent = try c.decodeIfPresent(String.self, forKey: .ghostAccent) ?? "#E11D48"
         glassOpacity = try c.decodeIfPresent(Double.self, forKey: .glassOpacity) ?? 0.92

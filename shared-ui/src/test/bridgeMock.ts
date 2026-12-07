@@ -17,7 +17,7 @@ export const STATS: ShieldStats = {
 export function makeVault(over: Partial<VaultView['data']> = {}): VaultView {
   return {
     data: {
-      schema_version: 5,
+      schema_version: 6,
       settings: {
         auto_update: true,
         shield_enabled: true,
@@ -34,8 +34,15 @@ export function makeVault(over: Partial<VaultView['data']> = {}): VaultView {
         game_mode_auto: true,
         dpi_optimize: false,
         extensions_enabled: false,
+        show_status_bar: true,
+        strip_tracking: true,
+        lookalike_warning: true,
+        capture_guard: true,
+        vertical_tabs: false,
+        group_tabs: false,
+        auto_duck: true,
       },
-      theme: { accent: '#10B981', ghost_accent: '#E11D48', glass_opacity: 0.92 },
+      theme: { preset: 'onyx', accent: '#10B981', ghost_accent: '#E11D48', glass_opacity: 0.92 },
       bookmarks: [],
       folders: [],
       history: [],
@@ -43,6 +50,7 @@ export function makeVault(over: Partial<VaultView['data']> = {}): VaultView {
       shield_exceptions: [],
       filter_serial: 1,
       hardware_seed: 42,
+      snoozed: [],
       ...over,
     },
     generation: 1,
@@ -62,6 +70,7 @@ export const bridgeModule = {
       ? { code: String((e as { code: unknown }).code), message: String((e as { message: unknown }).message) }
       : { code: 'internal', message: typeof e === 'string' ? e : 'Bilinmeyen hata' },
   setNativeTitle: vi.fn(async () => {}),
+  requestAttention: vi.fn(async () => {}),
   windowControls: {
     minimize: vi.fn(async () => {}),
     toggleMaximize: vi.fn(async () => {}),
@@ -161,6 +170,27 @@ export const bridgeModule = {
     extensionsRemove: fn(),
     extensionsOpen: fn(),
     onOpenUrl: fn(),
+    paneSetAudio: fn(),
+    lookalikeAllow: fn(),
+    windowCaptureGuard: fn(),
+    clipboardRead: fn(),
+    exchangeRates: fn(),
+    decoyStatus: fn(),
+    decoySet: fn(),
+    decoyRemove: fn(),
+    passwordsHealth: fn(),
+    notesList: fn(),
+    notesGet: fn(),
+    notesSave: fn(),
+    notesRemove: fn(),
+    cardsList: fn(),
+    cardsAdd: fn(),
+    cardsRemove: fn(),
+    cardsCopy: fn(),
+    cardsFill: fn(),
+    snoozeTab: fn(),
+    snoozeWakeDue: fn(),
+    snoozeRemove: fn(),
   },
 };
 
@@ -209,4 +239,11 @@ export function resetBridgeMock() {
   b.identityGet!.mockResolvedValue({ id: 'AB12CD34', cores: 8, memory_gb: 8, screen_w: 1920, screen_h: 1080, gpu_vendor: 'Google Inc. (Intel)', brand: 'Google Chrome' });
   b.dpiRunning!.mockResolvedValue(false);
   b.appRelaunch!.mockResolvedValue(undefined);
+  b.paneSetAudio!.mockResolvedValue(undefined);
+  b.lookalikeAllow!.mockResolvedValue(undefined);
+  b.windowCaptureGuard!.mockResolvedValue(undefined);
+  b.decoyStatus!.mockResolvedValue(false);
+  b.passwordsHealth!.mockResolvedValue([]);
+  b.notesList!.mockResolvedValue([]);
+  b.cardsList!.mockResolvedValue([]);
 }

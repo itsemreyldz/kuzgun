@@ -48,7 +48,9 @@ describe('window chrome', () => {
     unlocked([tab('a')]);
     const { container } = render(<TopBar />);
     expect(container.querySelector('[data-tauri-drag-region]')).not.toBeNull();
-    expect(screen.getByText('KUZGUN')).toBeInTheDocument();
+    // The emblem alone, no wordmark; it opens the launcher.
+    expect(screen.queryByText('KUZGUN')).toBeNull();
+    expect(screen.getByRole('button', { name: 'KUZGUN başlatıcı' })).toHaveAttribute('aria-haspopup', 'menu');
     const controls = screen.getByRole('group', { name: 'Pencere denetimleri' });
     const user = userEvent.setup();
     await user.click(within(controls).getByRole('button', { name: 'Küçült' }));
@@ -168,6 +170,7 @@ describe('tab strip', () => {
     const open = () => fireEvent.contextMenu(screen.getByRole('tab', { name: /^b\.example/ }));
 
     open();
+    await user.click(screen.getByRole('menuitem', { name: /^Etiket/ }));
     await user.click(screen.getByRole('menuitemcheckbox', { name: 'Etiket: İş' }));
     expect(screen.getByRole('tab', { name: 'b.example, İş etiketi' })).toBeInTheDocument();
 

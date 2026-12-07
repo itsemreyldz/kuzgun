@@ -22,6 +22,13 @@ const DEFAULTS: Settings = {
   game_mode_auto: true,
   dpi_optimize: false,
   extensions_enabled: false,
+  show_status_bar: true,
+  strip_tracking: true,
+  lookalike_warning: true,
+  capture_guard: true,
+  vertical_tabs: false,
+  group_tabs: false,
+  auto_duck: true,
 };
 
 const STEPS = ['Hoş geldiniz', 'Gizlilik', 'Ana parola'] as const;

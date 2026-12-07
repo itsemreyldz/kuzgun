@@ -1,5 +1,8 @@
-import { lazy, Suspense, useEffect, type ReactNode } from 'react';
-import { isLive, nextSleepAt, useUI } from './store';
+import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { isLive, nextSleepAt, useUI, visibleIds } from './store';
+import { bridge } from './lib/bridge';
+import { installSpotlight } from './lib/spotlight';
+import { TabStrip } from './components/TabStrip';
 import { BookmarksDrawer } from './components/BookmarksDrawer';
 import { StatusBar, TitleStrip, TopBar } from './components/Chrome';
 import { ClearSessionDialog } from './components/ClearSessionDialog';
@@ -23,6 +26,7 @@ import { shortcutFor } from './lib/shortcuts';
 const TOAST_MS = 4000;
 const ToolDialogs = lazy(() => import('./components/ToolDialogs'));
 const PasswordsDrawer = lazy(() => import('./components/PasswordsDrawer'));
+const RecordsDrawer = lazy(() => import('./components/RecordsDrawer'));
 const SyncDrawer = lazy(() => import('./components/SyncDrawer'));
 const ExtensionsDrawer = lazy(() => import('./components/ExtensionsDrawer'));
 
@@ -80,6 +84,73 @@ function useMemorySaver() {
   }, [at]);
 }
 
+/** One timer for the next snoozed tab or countdown, instead of polling. */
+function useDueTimers() {
+  const wake = useUI((s) => s.vault?.data.snoozed.reduce<number | null>((min, t) => (min === null ? t.wake_ms : Math.min(min, t.wake_ms)), null) ?? null);
+  const alarm = useUI((s) => s.tabs.reduce<number | null>((min, t) => (t.alarmAt === null ? min : min === null ? t.alarmAt : Math.min(min, t.alarmAt)), null));
+  useEffect(() => {
+    if (wake === null) return;
+    // Longer waits than the timer can hold simply re-arm.
+    const id = window.setTimeout(() => void useUI.getState().wakeSnoozed(), Math.min(2 ** 31 - 1, Math.max(0, wake - Date.now() + 250)));
+    return () => window.clearTimeout(id);
+  }, [wake]);
+  useEffect(() => {
+    if (alarm === null) return;
+    const id = window.setTimeout(() => useUI.getState().fireAlarms(), Math.max(0, alarm - Date.now()));
+    return () => window.clearTimeout(id);
+  }, [alarm]);
+}
+
+/** Keep the window out of screen captures while secrets or a private page are on it. */
+function useCaptureGuard() {
+  const wanted = useUI(
+    (s) =>
+      s.phase === 'unlocked' &&
+      !s.ghost &&
+      !!s.vault?.data.settings.capture_guard &&
+      (s.panel === 'passwords' || s.panel === 'records' || visibleIds(s).some((id) => s.tabs.find((t) => t.id === id)?.isPrivate)),
+  );
+  const applied = useRef(false);
+  useEffect(() => {
+    if (wanted === applied.current) return;
+    applied.current = wanted;
+    void bridge.windowCaptureGuard(wanted).catch(() => {});
+  }, [wanted]);
+}
+
+/** Where a dragged tab can be dropped to show it beside another one. */
+function DropZones() {
+  const dragging = useUI((s) => s.dragTab);
+  const [over, setOver] = useState<'left' | 'right' | null>(null);
+  useEffect(() => setOver(null), [dragging]);
+  if (!dragging) return null;
+  return (
+    <div className="absolute inset-0 z-30 flex gap-2 p-2" data-testid="drop-zones">
+      {(['left', 'right'] as const).map((side) => (
+        <div
+          key={side}
+          data-side={side}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setOver(side);
+          }}
+          onDragLeave={() => setOver(null)}
+          onDrop={(e) => {
+            e.preventDefault();
+            useUI.getState().splitWith(dragging, side);
+            useUI.getState().setDragTab(null);
+          }}
+          className={`flex flex-1 items-center justify-center rounded-lg border-2 border-dashed text-[13px] ${
+            over === side ? 'border-accent bg-accent/10 text-ink' : 'border-line-strong text-ink-dim'
+          }`}
+        >
+          {side === 'left' ? 'Solda aç' : 'Sağda aç'}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /**
  * Native page webviews paint above all HTML, so anything drawn over the content
  * area hides them while it is open. (Menus, the ring, the shield card and the
@@ -90,6 +161,7 @@ function Overlays() {
   const theme = useUI((s) => s.themeOpen);
   const summary = useUI((s) => s.summary.status !== 'idle');
   const panel = useUI((s) => s.panel);
+  const dragging = useUI((s) => s.dragTab !== null);
   const palette = useUI((s) => s.paletteOpen);
   const clear = useUI((s) => s.clearOpen);
   const tool = useUI((s) => s.tool);
@@ -97,7 +169,8 @@ function Overlays() {
   usePaneSuspend(xray, 'xray');
   usePaneSuspend(theme, 'theme');
   usePaneSuspend(summary, 'summary');
-  usePaneSuspend(panel !== null, 'panel');
+  // A side panel does not hide the pages: the page area shrinks beside it.
+  usePaneSuspend(dragging, 'drag');
   usePaneSuspend(palette, 'palette');
   usePaneSuspend(clear, 'clear');
 
@@ -112,6 +185,7 @@ function Overlays() {
       {panel === 'settings' && <SettingsDrawer />}
       <Suspense fallback={null}>
         {panel === 'passwords' && <PasswordsDrawer />}
+        {panel === 'records' && <RecordsDrawer />}
         {panel === 'sync' && <SyncDrawer />}
         {panel === 'extensions' && <ExtensionsDrawer />}
       </Suspense>
@@ -128,19 +202,31 @@ function Overlays() {
 
 function Browser() {
   useMemorySaver();
+  useDueTimers();
+  const panel = useUI((s) => s.panel);
+  const vertical = useUI((s) => !!s.vault?.data.settings.vertical_tabs);
+  const showStatus = useUI((s) => s.vault?.data.settings.show_status_bar !== false);
+  const noticeOnly = useUI((s) => !showStatus && !!s.toast);
   useEffect(() => {
     // First fill; after that the shell pushes changes (nothing polls while idle).
     void useUI.getState().pollShield();
     void useUI.getState().refreshDownloads();
+    void useUI.getState().wakeSnoozed();
   }, []);
 
   return (
-    <div className="flex h-full flex-col" data-testid="browser">
+    <div className="flex h-full flex-col" data-testid="browser" style={{ '--kz-status': showStatus ? '26px' : '0px' } as CSSProperties}>
       <TopBar />
-      <main className="flex min-h-0 flex-1 flex-col">
-        <SplitViewManager />
-      </main>
-      <StatusBar />
+      <div className="flex min-h-0 flex-1">
+        {vertical && <TabStrip vertical />}
+        <main className="relative flex min-h-0 min-w-0 flex-1 flex-col" style={panel ? { marginRight: 'var(--kz-drawer)' } : undefined}>
+          <SplitViewManager />
+          <DropZones />
+        </main>
+      </div>
+      {showStatus && <StatusBar />}
+      {/* Notices need a strip of their own: native pages would cover them. */}
+      {noticeOnly && <div className="h-[26px] shrink-0" />}
       <Overlays />
     </div>
   );
@@ -165,6 +251,23 @@ export default function App() {
 
   useShortcuts();
   usePaneTabs();
+  useCaptureGuard();
+  const gameMode = useUI((s) => s.pulse.active);
+
+  useEffect(() => installSpotlight(), []);
+  useEffect(() => {
+    document.documentElement.dataset.effects = gameMode ? 'off' : 'on';
+  }, [gameMode]);
+  // A file dropped on the interface must not replace it.
+  useEffect(() => {
+    const stop = (e: DragEvent) => e.dataTransfer?.types.includes('Files') && e.preventDefault();
+    window.addEventListener('dragover', stop);
+    window.addEventListener('drop', stop);
+    return () => {
+      window.removeEventListener('dragover', stop);
+      window.removeEventListener('drop', stop);
+    };
+  }, []);
 
   useEffect(() => {
     void boot();

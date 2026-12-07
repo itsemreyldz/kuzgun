@@ -42,6 +42,12 @@ import type {
   SyncEvent,
   Synced,
   SyncOffer,
+  CardInput,
+  CardMeta,
+  HealthIssue,
+  NoteMeta,
+  Rates,
+  SnoozedTab,
 } from './types';
 
 /** True when running inside the KUZGUN desktop shell. */
@@ -184,6 +190,29 @@ export const bridge = {
   /** A link followed inside an extension window. */
   onOpenUrl: (cb: (url: string) => void): Promise<UnlistenFn> => listen<string>('kuzgun://open-url', (e) => cb(e.payload)),
 
+  paneSetAudio: (id: string, muted: boolean, volume: number) => call<void>('pane_set_audio', { id, muted, volume }),
+  /** Visit an address despite the imitation warning (until restart). */
+  lookalikeAllow: (url: string) => call<void>('lookalike_allow', { url }),
+  windowCaptureGuard: (on: boolean) => call<void>('window_capture_guard', { on }),
+  clipboardRead: () => call<string>('clipboard_read'),
+  exchangeRates: () => call<Rates>('exchange_rates'),
+  decoyStatus: () => call<boolean>('decoy_status'),
+  decoySet: (password: string) => call<void>('decoy_set', { password }),
+  decoyRemove: () => call<void>('decoy_remove'),
+  passwordsHealth: () => call<HealthIssue[]>('passwords_health'),
+  notesList: () => call<NoteMeta[]>('notes_list'),
+  notesGet: (id: string) => call<string>('notes_get', { id }),
+  notesSave: (id: string | null, title: string, body: string) => call<string>('notes_save', { id, title, body }),
+  notesRemove: (id: string) => call<void>('notes_remove', { id }),
+  cardsList: () => call<CardMeta[]>('cards_list'),
+  cardsAdd: (input: CardInput) => call<string>('cards_add', { input }),
+  cardsRemove: (id: string) => call<void>('cards_remove', { id }),
+  cardsCopy: (id: string) => call<number>('cards_copy', { id }),
+  cardsFill: (pane: string, id: string) => call<void>('cards_fill', { pane, id }),
+  snoozeTab: (url: string, title: string, wakeMs: number) => call<VaultView>('snooze_tab', { url, title, wakeMs }),
+  snoozeWakeDue: () => call<{ tabs: SnoozedTab[]; view: VaultView }>('snooze_wake_due'),
+  snoozeRemove: (id: string) => call<VaultView>('snooze_remove', { id }),
+
   refreshFilters: () => call<FilterRefresh | null>('updater_refresh_filters'),
   appUpdateCheck: () => call<AppUpdate | null>('app_update_check'),
   appUpdateInstall: () => call<void>('app_update_install'),
@@ -248,6 +277,17 @@ export const windowControls = {
     }
   },
 };
+
+/** Flash the taskbar button (a countdown ended while the user was elsewhere). */
+export async function requestAttention(): Promise<void> {
+  if (!isNativeShell()) return;
+  try {
+    const { getCurrentWindow, UserAttentionType } = await import('@tauri-apps/api/window');
+    await getCurrentWindow().requestUserAttention(UserAttentionType.Informational);
+  } catch {
+    /* attention is cosmetic */
+  }
+}
 
 /** Window title for the native shell (no-op in a plain browser). */
 export async function setNativeTitle(title: string): Promise<void> {

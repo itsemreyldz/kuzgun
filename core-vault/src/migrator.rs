@@ -14,15 +14,18 @@
 //! * v4 – page-cleanup, game-mode and DPI settings, hardware-profile seed.
 //! * v5 – password manager, sync bookkeeping (change times and deletion
 //!   marks), extension switch.
+//! * v6 – theme presets, shell layout and protection switches, snoozed tabs,
+//!   secure notes and payment cards.
 
 use crate::crypto::blake3_hex;
 use crate::passwords::Credential;
+use crate::records::{Card, SecureNote};
 use crate::{Error, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 use std::collections::HashSet;
 
-pub const CURRENT_SCHEMA: u32 = 5;
+pub const CURRENT_SCHEMA: u32 = 6;
 
 /// Factory theme of schema 2; vaults still carrying it move to the new default.
 const V2_THEME: (&str, &str) = ("#00FFB4", "#FF2A5F");
@@ -63,6 +66,20 @@ pub struct Settings {
     pub dpi_optimize: bool,
     /// Load the extensions the user installed (takes effect after a restart).
     pub extensions_enabled: bool,
+    /// Show the status bar under the page.
+    pub show_status_bar: bool,
+    /// Drop campaign and click identifiers from addresses before they load.
+    pub strip_tracking: bool,
+    /// Warn before opening an address that imitates a well-known site.
+    pub lookalike_warning: bool,
+    /// Keep the window out of screen recordings while secrets are on screen.
+    pub capture_guard: bool,
+    /// Show tabs in a rail on the left instead of the top strip.
+    pub vertical_tabs: bool,
+    /// Collect tabs of the same site into collapsible groups.
+    pub group_tabs: bool,
+    /// Turn other tabs down while a new one starts playing.
+    pub auto_duck: bool,
 }
 
 impl Default for Settings {
@@ -83,13 +100,36 @@ impl Default for Settings {
             game_mode_auto: true,
             dpi_optimize: false,
             extensions_enabled: false,
+            show_status_bar: true,
+            strip_tracking: true,
+            lookalike_warning: true,
+            capture_guard: true,
+            vertical_tabs: false,
+            group_tabs: false,
+            auto_duck: true,
         }
     }
+}
+
+/// The surface palette; the accent colours are chosen on top of it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum ThemePreset {
+    /// "Kuzgun Gece".
+    #[default]
+    Onyx,
+    /// "Buzlu Kristal".
+    Frost,
+    /// "Zümrüt Gölge".
+    Emerald,
+    /// "Saf OLED Siyah".
+    Oled,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Theme {
+    pub preset: ThemePreset,
     /// Primary accent (cold emerald by default).
     pub accent: String,
     /// Alert colour for panic / destructive actions.
@@ -100,6 +140,7 @@ pub struct Theme {
 impl Default for Theme {
     fn default() -> Self {
         Self {
+            preset: ThemePreset::Onyx,
             accent: "#10B981".into(),
             ghost_accent: "#E11D48".into(),
             glass_opacity: 0.92,
@@ -142,6 +183,16 @@ pub struct SessionTab {
     pub pinned: bool,
     #[serde(default)]
     pub tag: Option<String>,
+}
+
+/// A tab put away until a chosen time.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SnoozedTab {
+    pub id: String,
+    pub url: String,
+    #[serde(default)]
+    pub title: String,
+    pub wake_ms: u64,
 }
 
 /// What a [`SyncMark`] is about.
@@ -205,6 +256,14 @@ pub struct VaultData {
     /// When the last sync package was written (for "changes only" packages).
     #[serde(default)]
     pub last_sync_export_ms: u64,
+    #[serde(default)]
+    pub snoozed: Vec<SnoozedTab>,
+    /// Free-text secrets. Never part of [`VaultData::public_view`].
+    #[serde(default)]
+    pub notes: Vec<SecureNote>,
+    /// Payment cards. Never part of [`VaultData::public_view`].
+    #[serde(default)]
+    pub cards: Vec<Card>,
 }
 
 impl Default for VaultData {
@@ -225,6 +284,9 @@ impl Default for VaultData {
             settings_updated_ms: 0,
             theme_updated_ms: 0,
             last_sync_export_ms: 0,
+            snoozed: Vec::new(),
+            notes: Vec::new(),
+            cards: Vec::new(),
         }
     }
 }
@@ -273,7 +335,7 @@ impl VaultData {
         Ok(serde_json::to_vec(self)?)
     }
 
-    /// The vault as a UI may hold it: no saved logins, no sync bookkeeping.
+    /// The vault as a UI may hold it: no secrets, no sync bookkeeping.
     /// Fields are listed one by one so a new one needs a decision here.
     pub fn public_view(&self) -> VaultData {
         VaultData {
@@ -292,6 +354,9 @@ impl VaultData {
             settings_updated_ms: self.settings_updated_ms,
             theme_updated_ms: self.theme_updated_ms,
             last_sync_export_ms: self.last_sync_export_ms,
+            snoozed: self.snoozed.clone(),
+            notes: Vec::new(),
+            cards: Vec::new(),
         }
     }
 }
@@ -308,7 +373,7 @@ pub struct Migrated {
 type Step = fn(Value) -> Result<Value>;
 
 /// `MIGRATIONS[n]` upgrades schema `n + 1` to `n + 2`.
-const MIGRATIONS: &[Step] = &[v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5];
+const MIGRATIONS: &[Step] = &[v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6];
 
 fn obj(v: &mut Value) -> Result<&mut Map<String, Value>> {
     v.as_object_mut()
@@ -409,6 +474,12 @@ fn v4_to_v5(mut v: Value) -> Result<Value> {
     Ok(v)
 }
 
+fn v5_to_v6(mut v: Value) -> Result<Value> {
+    // Every new field has a serde default.
+    obj(&mut v)?.insert("schema_version".into(), json!(6));
+    Ok(v)
+}
+
 /// Upgrade an arbitrary decoded payload to the current schema.
 pub fn migrate(mut value: Value) -> Result<Migrated> {
     let from = value
@@ -505,7 +576,7 @@ mod tests {
 
     #[test]
     fn future_zero_missing_and_malformed_versions_are_rejected() {
-        assert!(matches!(migrate(json!({ "schema_version": 6 })), Err(Error::UnsupportedVersion(6))));
+        assert!(matches!(migrate(json!({ "schema_version": 7 })), Err(Error::UnsupportedVersion(7))));
         assert!(matches!(
             migrate(json!({ "schema_version": 99999999999u64 })),
             Err(Error::UnsupportedVersion(_))
@@ -584,6 +655,32 @@ mod tests {
     }
 
     #[test]
+    fn v5_gains_the_new_switches_without_touching_the_rest() {
+        let v5 = json!({
+            "schema_version": 5,
+            "settings": { "preconnect": false },
+            "theme": { "accent": "#4CC9FF", "ghost_accent": "#E11D48", "glass_opacity": 0.5 }
+        });
+        let d = migrate(v5).unwrap().data;
+        let s = d.settings;
+        assert!(!s.preconnect, "existing settings are preserved");
+        assert!(s.show_status_bar && s.strip_tracking && s.lookalike_warning && s.capture_guard);
+        assert!(!s.vertical_tabs && !s.group_tabs && s.auto_duck);
+        assert_eq!((d.theme.preset, d.theme.accent.as_str()), (ThemePreset::Onyx, "#4CC9FF"));
+        assert!(d.snoozed.is_empty() && d.notes.is_empty() && d.cards.is_empty());
+    }
+
+    #[test]
+    fn the_public_view_has_no_notes_or_cards() {
+        let mut d = VaultData::default();
+        let (mut note, mut card) = (SecureNote::default(), Card::default());
+        (note.body, card.number) = ("HUNTER-NOTE".into(), "HUNTER-CARD".into());
+        d.notes.push(note);
+        d.cards.push(card);
+        assert!(!serde_json::to_string(&d.public_view()).unwrap().contains("HUNTER"));
+    }
+
+    #[test]
     fn the_public_view_has_no_saved_logins() {
         let mut d = VaultData::default();
         let mut login = Credential::default();
@@ -606,7 +703,7 @@ mod validation_tests {
     use super::*;
 
     fn theme(accent: &str, ghost: &str, glass: f32) -> Theme {
-        Theme { accent: accent.into(), ghost_accent: ghost.into(), glass_opacity: glass }
+        Theme { preset: ThemePreset::Onyx, accent: accent.into(), ghost_accent: ghost.into(), glass_opacity: glass }
     }
 
     #[test]

@@ -8,6 +8,7 @@ import {
   type RefObject,
 } from 'react';
 import { nodeId } from '../lib/telemetry';
+import { usePaneSuspend } from '../lib/panes';
 import { CloseIcon } from './icons';
 
 type BtnVariant = 'primary' | 'secondary' | 'danger' | 'quiet';
@@ -28,7 +29,7 @@ export function Button({
   return (
     <button
       type={type}
-      className={`inline-flex min-h-9 cursor-pointer items-center justify-center gap-2 rounded-md px-3.5 text-[13px] transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-40 ${VARIANTS[variant]} ${className}`}
+      className={`kz-spot inline-flex min-h-9 cursor-pointer items-center justify-center gap-2 rounded-md px-3.5 text-[13px] transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-40 ${VARIANTS[variant]} ${className}`}
       {...rest}
     />
   );
@@ -54,7 +55,7 @@ export function IconButton({
       aria-label={label}
       title={hint ? `${label} (${hint})` : label}
       aria-pressed={pressed}
-      className={`inline-flex h-8 min-w-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-md transition-colors duration-150 disabled:cursor-default disabled:opacity-35 ${
+      className={`kz-spot inline-flex h-8 min-w-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-md transition-colors duration-150 disabled:cursor-default disabled:opacity-35 ${
         pressed ? 'bg-accent/15 text-accent' : 'text-ink-dim enabled:hover:bg-white/[0.08] enabled:hover:text-ink'
       } ${className}`}
       {...rest}
@@ -204,6 +205,8 @@ export function useDialogFocus(ref: RefObject<HTMLElement | null>, onClose: () =
     }
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        // A side panel leaves Escape to whatever is on top of it.
+        if (!trap && (e.defaultPrevented || document.querySelector('[aria-modal="true"]'))) return;
         e.preventDefault();
         close.current();
         return;
@@ -248,6 +251,8 @@ export function Modal({
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
   useDialogFocus(box, onClose);
+  // Native pages paint above all HTML: they step aside while the dialog is open.
+  usePaneSuspend(true, 'modal');
   return (
     <div
       className="kz-fade fixed inset-0 z-[55] flex items-center justify-center bg-black/60 p-4"
@@ -270,7 +275,10 @@ export function Modal({
   );
 }
 
-/** Side sheet between the command bar and the status bar. */
+/**
+ * Side panel between the command bar and the status bar. It is not a dialog over
+ * the page: the page area shrinks beside it and stays usable.
+ */
 export function Drawer({
   title,
   onClose,
@@ -284,14 +292,13 @@ export function Drawer({
 }) {
   const id = useId();
   const box = useRef<HTMLElement>(null);
-  useDialogFocus(box, onClose);
+  useDialogFocus(box, onClose, false);
   return (
-    <div className="fixed inset-x-0 bottom-[26px] top-[81px] z-40 bg-black/50" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <aside
         ref={box}
         role="dialog"
         aria-labelledby={id}
-        className="glass kz-slide absolute bottom-0 right-0 top-0 flex w-[min(400px,100vw)] flex-col border-y-0 border-r-0"
+        className="glass kz-slide fixed bottom-[var(--kz-status,26px)] right-0 top-[81px] z-40 flex w-[var(--kz-drawer)] flex-col border-y-0 border-r-0"
       >
         <header className="flex min-h-11 items-center gap-2 border-b border-line pl-4 pr-2">
           <h2 id={id} className="flex-1 text-[13px] font-semibold">
@@ -304,7 +311,6 @@ export function Drawer({
         </header>
         {children}
       </aside>
-    </div>
   );
 }
 

@@ -240,6 +240,71 @@ pub fn for_url(data: &VaultData, url: &str) -> Vec<CredentialMeta> {
     sorted(data.passwords.iter().filter(|c| c.origin == origin).map(CredentialMeta::from).collect())
 }
 
+// ───────────────────────────── health check ─────────────────────────────
+
+/// What is wrong with a saved password. Judged on the device; nothing is looked up.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct HealthIssue {
+    pub id: String,
+    pub title: String,
+    pub username: String,
+    pub weak: bool,
+    /// Number of other entries with the same password.
+    pub reused_with: usize,
+}
+
+/// The passwords attackers try first (compared case-insensitively).
+const COMMON: [&str; 24] = [
+    "123456", "123456789", "12345678", "1234567890", "password", "password1", "qwerty", "qwerty123", "111111",
+    "123123", "abc123", "iloveyou", "admin123", "welcome1", "letmein", "000000", "sifre123", "parola123", "123456a",
+    "galatasaray", "fenerbahce", "besiktas", "1q2w3e4r", "asdfghjkl",
+];
+
+/// Short, guessable or made of too few kinds of character.
+pub fn is_weak(password: &str) -> bool {
+    let chars: Vec<char> = password.chars().collect();
+    let kinds = [
+        chars.iter().any(|c| c.is_lowercase()),
+        chars.iter().any(|c| c.is_uppercase()),
+        chars.iter().any(|c| c.is_ascii_digit()),
+        chars.iter().any(|c| !c.is_alphanumeric()),
+    ]
+    .iter()
+    .filter(|&&k| k)
+    .count();
+    let distinct = chars.iter().collect::<std::collections::HashSet<_>>().len();
+    chars.len() < 10
+        || distinct < 5
+        || COMMON.contains(&password.to_lowercase().as_str())
+        // A long passphrase is strong with one kind of character; a short one is not.
+        || (chars.len() < 16 && kinds < 2)
+}
+
+/// Entries that are weak or share their password, worst first.
+pub fn health(data: &VaultData) -> Vec<HealthIssue> {
+    let mut count: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
+    for c in &data.passwords {
+        *count.entry(c.password.as_str()).or_default() += 1;
+    }
+    let mut issues: Vec<HealthIssue> = data
+        .passwords
+        .iter()
+        .filter_map(|c| {
+            let weak = is_weak(&c.password);
+            let reused_with = count[c.password.as_str()] - 1;
+            (weak || reused_with > 0).then(|| HealthIssue {
+                id: c.id.clone(),
+                title: c.title.clone(),
+                username: c.username.clone(),
+                weak,
+                reused_with,
+            })
+        })
+        .collect();
+    issues.sort_by_cached_key(|i| (std::cmp::Reverse((i.reused_with > 0, i.weak, i.reused_with)), fold(&i.title)));
+    issues
+}
+
 // ───────────────────────────── generator ─────────────────────────────
 
 const LOWER: &str = "abcdefghijklmnopqrstuvwxyz";
@@ -386,6 +451,27 @@ pub fn totp_code(secret: &str, unix_seconds: u64) -> Result<TotpCode> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn health_flags_weak_and_reused_passwords_without_exposing_them() {
+        let mut d = VaultData::default();
+        let mut push = |title: &str, password: &str| {
+            let input = CredentialInput { title: title.into(), password: password.into(), ..Default::default() };
+            add(&mut d, input, 1).unwrap();
+        };
+        push("Strong", "Kf7!mq2#Lp9$zr");
+        push("Short", "Ab1!");
+        push("Twin A", "ayni-Parola-2024!");
+        push("Twin B", "ayni-Parola-2024!");
+        push("Phrase", "kirmizi balik gole dustu");
+        push("Common", "Password1");
+        let issues = health(&d);
+        let titles: Vec<&str> = issues.iter().map(|i| i.title.as_str()).collect();
+        assert_eq!(titles, ["Twin A", "Twin B", "Common", "Short"]);
+        assert_eq!(issues[0].reused_with, 1);
+        assert!(!issues[0].weak && issues[2].weak);
+        assert!(!serde_json::to_string(&issues).unwrap().contains("ayni"));
+    }
     use crate::migrator::{MarkKind, VaultData};
 
     fn input(title: &str, url: &str, user: &str, pass: &str) -> CredentialInput {

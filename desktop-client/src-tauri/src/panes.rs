@@ -22,7 +22,11 @@
 //! * On Windows a pane is born empty, gets its engine hooks (request blocking,
 //!   downloads, popups — see `webview2.rs`) and only then loads its URL.
 
-use crate::{shortcuts::Shortcut, AppState, CmdError, CmdResult};
+use crate::{
+    guards::{Guards, Verdict},
+    shortcuts::Shortcut,
+    AppState, CmdError, CmdResult,
+};
 use core_vault::{
     identity::HardwareProfile,
     page_scripts::{self, PageScriptConfig},
@@ -34,6 +38,7 @@ use serde::{Deserialize, Serialize};
 use std::{
     collections::{HashMap, HashSet},
     sync::Arc,
+    time::Instant,
 };
 use tauri::{
     webview::WebviewBuilder, AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Url, WebviewUrl,
@@ -106,6 +111,12 @@ pub enum PaneEvent {
     Loaded { id: String },
     /// A network-level failure (`dns`, `connect`, `timeout`, `offline`, `certificate`, `engine`).
     LoadError { id: String, url: String, code: String },
+    /// The address imitates another site; nothing was requested.
+    Lookalike { id: String, url: String, shown: String, imitates: Option<String> },
+    /// The page started or stopped making sound, or was muted.
+    Audio { id: String, playing: bool, muted: bool },
+    /// A download whose name hides what it runs was refused.
+    Refused { id: String, file_name: String },
 }
 
 // ───────────────────────────── validation ─────────────────────────────
@@ -480,9 +491,43 @@ pub struct Panes {
     last_rect: Mutex<Option<PaneRect>>,
     /// Tabs with forced dark mode; kept while a tab sleeps.
     dark: Mutex<HashSet<String>>,
+    /// Muted state and loudness (percent) per tab; kept while a tab sleeps.
+    audio: Arc<Mutex<HashMap<String, AudioLevel>>>,
+    pub guards: Arc<Guards>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct AudioLevel {
+    pub muted: bool,
+    pub volume: u8,
+}
+
+impl Default for AudioLevel {
+    fn default() -> Self {
+        Self { muted: false, volume: 100 }
+    }
+}
+
+/// The fixed call that applies a loudness; only a number is spliced in.
+fn volume_script(percent: u8) -> String {
+    format!("window.__kzVolume && window.__kzVolume({})", f64::from(percent.min(100)) / 100.0)
 }
 
 impl Panes {
+    /// Remember how loud tab `id` should be.
+    fn set_audio(&self, id: &str, level: AudioLevel) -> CmdResult<()> {
+        if !valid_id(id) || level.volume > 100 {
+            return Err(CmdError::new("invalid_input", "invalid pane id or volume"));
+        }
+        let mut audio = self.audio.lock();
+        if level == AudioLevel::default() {
+            audio.remove(id);
+        } else {
+            audio.insert(id.to_string(), level);
+        }
+        Ok(())
+    }
+
     pub fn set_dark(&self, id: &str, on: bool) -> CmdResult<()> {
         if !valid_id(id) {
             return Err(CmdError::new("invalid_input", "invalid pane id"));
@@ -495,6 +540,17 @@ impl Panes {
         }
         Ok(())
     }
+}
+
+/// Mute a tab and set its loudness, now and after it reloads.
+pub fn set_audio(app: &AppHandle, state: &AppState, id: &str, muted: bool, volume: u8) -> CmdResult<()> {
+    state.panes.set_audio(id, AudioLevel { muted, volume })?;
+    if let Some(wv) = webview(app, id) {
+        #[cfg(windows)]
+        wv.with_webview(move |platform| crate::webview2::set_muted(&platform, muted)).map_err(CmdError::internal)?;
+        wv.eval(volume_script(volume)).map_err(CmdError::internal)?;
+    }
+    Ok(())
 }
 
 /// The native webview of tab `id`, if it has one.
@@ -615,8 +671,15 @@ fn handle_navigation(
     id: &str,
     token: &str,
     shield: &Shield,
+    guards: &Guards,
     url: &Url,
 ) -> bool {
+    if is_page_url(url.as_str()) {
+        match guards.judge(id, url.as_str(), Instant::now()) {
+            Verdict::Pass => {}
+            held => return hold_navigation(app, entries, id, url.as_str(), held),
+        }
+    }
     match decide_navigation(url, token, cfg!(debug_assertions), shield) {
         NavDecision::Allow => {
             if is_page_url(url.as_str()) {
@@ -662,6 +725,44 @@ fn handle_navigation(
     }
 }
 
+/// Cancel a navigation the guards want changed. The address the UI may still echo
+/// back is remembered as refused, so the next sync does not retry it.
+fn hold_navigation(app: &AppHandle, entries: &Mutex<HashMap<String, PaneEntry>>, id: &str, url: &str, held: Verdict) -> bool {
+    let current = {
+        let mut m = entries.lock();
+        let Some(e) = m.get_mut(id) else { return false };
+        e.blocked = Some(url.to_string());
+        e.url = match &held {
+            Verdict::Clean(clean) => clean.clone(),
+            _ => e.committed.clone(),
+        };
+        e.url.clone()
+    };
+    match held {
+        Verdict::Clean(clean) => {
+            emit(app, &PaneEvent::Location { id: id.to_string(), url: current });
+            // Not from inside the engine callback that is cancelling the old load.
+            let (app, label) = (app.clone(), label(id));
+            std::thread::spawn(move || {
+                if let (Some(wv), Ok(clean)) = (app.get_webview(&label), Url::parse(&clean)) {
+                    let _ = wv.navigate(clean);
+                }
+            });
+        }
+        Verdict::Warn(found) => emit(
+            app,
+            &PaneEvent::Lookalike {
+                id: id.to_string(),
+                url: url.to_string(),
+                shown: found.shown,
+                imitates: found.imitates.map(String::from),
+            },
+        ),
+        Verdict::Pass => {}
+    }
+    false
+}
+
 fn create_pane(
     app: &AppHandle,
     state: &AppState,
@@ -681,6 +782,7 @@ fn create_pane(
     let nav_id = id.to_string();
     let nav_token = token.clone();
     let nav_shield = state.shield.clone();
+    let nav_guards = state.panes.guards.clone();
 
     let title_app = app.clone();
     let title_entries = state.panes.entries.clone();
@@ -693,7 +795,8 @@ fn create_pane(
         .incognito(private)
         .disable_drag_drop_handler() // let sites use normal HTML5 drag & drop / file drops
         .initialization_script(pane_script(&token))
-        .on_navigation(move |u| handle_navigation(&nav_app, &nav_entries, &nav_id, &nav_token, &nav_shield, u))
+        .on_navigation(move |u| handle_navigation(&nav_app, &nav_entries, &nav_id, &nav_token, &nav_shield, &nav_guards, u))
+        .initialization_script_for_all_frames(format!("{}();", page_scripts::VOLUME_JS.trim_end()))
         .on_document_title_changed(move |wv, title| {
             // Single-page apps (YouTube, …) change the URL without a navigation event; the title change catches them.
             if let Ok(u) = wv.url() {
@@ -762,6 +865,7 @@ fn install_hooks(
     let entries = state.panes.entries.clone();
     let entry_id = id.to_string();
     let event_app = app.clone();
+    let levels = state.panes.audio.clone();
     let shield_app = app.clone();
     let download_app = app.clone();
     let kept_entries = state.panes.entries.clone();
@@ -772,6 +876,7 @@ fn install_hooks(
         downloads: state.downloads.clone(),
         identity,
         force_dark: state.panes.dark.lock().contains(id),
+        muted: state.panes.audio.lock().get(id).is_some_and(|a| a.muted),
         pulse: state.pulse.clone(),
         resume_later: Box::new(move |download, wait| {
             let app = resume_app.clone();
@@ -781,7 +886,16 @@ fn install_hooks(
             });
         }),
         top_url: Box::new(move || entries.lock().get(&entry_id).map(|e| e.committed.clone()).unwrap_or_default()),
-        emit: Box::new(move |event| emit(&event_app, &event)),
+        emit: Box::new(move |event| {
+            // A reloaded page starts at full volume again.
+            if let PaneEvent::Loaded { id } = &event {
+                let volume = levels.lock().get(id).map(|a| a.volume);
+                if let (Some(volume), Some(wv)) = (volume.filter(|v| *v < 100), webview(&event_app, id)) {
+                    let _ = wv.eval(volume_script(volume));
+                }
+            }
+            emit(&event_app, &event)
+        }),
         document_kept: Box::new(move |document| {
             if let Some(e) = kept_entries.lock().get_mut(&kept_id) {
                 e.keep_document(document);
