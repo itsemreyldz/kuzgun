@@ -16,6 +16,8 @@ import { SettingsDrawer } from './components/SettingsDrawer';
 import { SplitViewManager } from './components/SplitViewManager';
 import { Dock } from './components/Dock';
 import { SweepDialog } from './components/SweepDialog';
+import { TabSwitcher } from './components/TabSwitcher';
+import { thumbs } from './lib/thumbs';
 import { dockPaneId } from './lib/dock';
 import { SummaryPanel } from './components/SummaryPanel';
 import { ThemeStudioModal } from './components/ThemeStudioModal';
@@ -96,6 +98,19 @@ function useMemorySaver() {
     const id = window.setTimeout(() => void useUI.getState().sleepIdleTabs(), Math.max(1000, at - Date.now() + 250));
     return () => window.clearTimeout(id);
   }, [at]);
+}
+
+/** Picture the tab in front once it has settled, for the Ctrl+Tab grid. */
+function useThumbnails() {
+  const key = useUI((s) => {
+    const t = s.tabs.find((x) => x.id === s.activeTabId);
+    return t && isLive(t) && !t.isPrivate && !t.error ? `${t.id} ${t.url} ${t.title}` : '';
+  });
+  useEffect(() => {
+    if (!key) return;
+    const id = window.setTimeout(() => void thumbs.capture(key.slice(0, key.indexOf(' '))), 1500);
+    return () => window.clearTimeout(id);
+  }, [key]);
 }
 
 /** One timer for the next hidden page that is due to be frozen. */
@@ -207,6 +222,7 @@ function Overlays() {
     <>
       <XRayOverlay />
       {sweeping && <SweepDialog keep={sweeping} />}
+      <TabSwitcher />
       {panel === 'summary' && <SummaryPanel />}
       <ThemeStudioModal />
       {panel === 'bookmarks' && <BookmarksDrawer />}
@@ -240,6 +256,7 @@ function Overlays() {
 function Browser() {
   useMemorySaver();
   useSuspender();
+  useThumbnails();
   useDueTimers();
   const panel = useUI((s) => s.panel);
   const vertical = useUI((s) => !!s.vault?.data.settings.vertical_tabs);

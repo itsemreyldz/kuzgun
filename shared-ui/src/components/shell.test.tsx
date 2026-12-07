@@ -1,11 +1,17 @@
-import { act } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeTab, resetUIForTests, useUI, wholeSession } from '../store';
 import { makeVault, resetBridgeMock, STATS } from '../test/bridgeMock';
 import { paletteItems } from './CommandPalette';
+import { TabSwitcher } from './TabSwitcher';
+import { bridge } from '../lib/bridge';
+import { thumbs } from '../lib/thumbs';
+import { panes } from '../lib/panes';
 import type { Tab } from '../lib/types';
 
 vi.mock('../lib/bridge', async () => (await import('../test/bridgeMock')).bridgeModule);
+// jsdom draws nothing.
+vi.mock('../lib/cover', () => ({ pngBlob: vi.fn(() => new Blob()), toCover: vi.fn(async () => 'data:image/jpeg;base64,AAAA') }));
 
 const ui = () => useUI.getState();
 const tab = (id: string, over: Partial<Tab> = {}) => makeTab({ id, url: `https://${id}.example/`, title: id, ...over });
@@ -18,6 +24,8 @@ function unlocked(tabs: Tab[]) {
 beforeEach(() => {
   resetBridgeMock();
   resetUIForTests();
+  panes.reset();
+  thumbs.clear();
 });
 
 describe('work spaces', () => {
@@ -85,5 +93,74 @@ describe('work spaces', () => {
     act(() => ui().switchSpace('work'));
     await act(() => ui().lock());
     expect([ui().space, ui().parked]).toEqual(['daily', {}]);
+  });
+});
+
+describe('the Ctrl+Tab grid', () => {
+  const key = (k: string) => act(() => void fireEvent.keyDown(window, { key: k }));
+  const release = () => act(() => void fireEvent.keyUp(window, { key: 'Control' }));
+  const wait = () => act(() => new Promise<void>((done) => setTimeout(done, 260)));
+
+  it('switches on a tap without ever showing', async () => {
+    unlocked([tab('a'), tab('b')]);
+    render(<TabSwitcher />);
+    act(() => ui().openSwitcher(1));
+    expect(screen.queryByRole('listbox')).toBeNull();
+    release();
+    expect(ui().activeTabId).toBe('b');
+    await wait();
+    expect(screen.queryByRole('listbox')).toBeNull();
+  });
+
+  it('shows every tab while held and jumps where the arrows point', async () => {
+    unlocked([tab('a'), tab('b'), tab('c', { isPrivate: true })]);
+    panes.setRect('a', { x: 0, y: 0, w: 800, h: 600 });
+    vi.mocked(bridge).paneScreenshot.mockResolvedValue('AAAA');
+    render(<TabSwitcher />);
+    act(() => ui().openSwitcher(1));
+    await wait();
+    expect(screen.getAllByRole('option').map((o) => o.getAttribute('aria-label'))).toEqual(['a', 'b', 'c']);
+    // The tab in front was pictured just now; the others are shown by name.
+    expect(bridge.paneScreenshot).toHaveBeenCalledWith('a', false);
+    expect(thumbs.get('a')).toMatch(/^data:image/);
+    expect(screen.getByRole('option', { name: 'b' })).toHaveAttribute('aria-selected', 'true');
+    key('ArrowRight');
+    expect(screen.getByRole('option', { name: 'c' })).toHaveAttribute('aria-selected', 'true');
+    key('Enter');
+    expect(ui().activeTabId).toBe('c');
+    expect(screen.queryByRole('listbox')).toBeNull();
+  });
+
+  it('can be given up with Escape or taken with the mouse', async () => {
+    unlocked([tab('a'), tab('b'), tab('c')]);
+    render(<TabSwitcher />);
+    act(() => ui().openSwitcher(1));
+    await wait();
+    key('Escape');
+    expect(ui().activeTabId).toBe('a');
+    act(() => ui().openSwitcher(1));
+    await wait();
+    fireEvent.click(screen.getByText('c'));
+    expect(ui().activeTabId).toBe('c');
+  });
+
+  it('does not hang open when Ctrl was released inside a page', async () => {
+    unlocked([tab('a'), tab('b')]);
+    vi.mocked(bridge).controlHeld.mockResolvedValue(false);
+    render(<TabSwitcher />);
+    act(() => ui().applyPaneEvent({ kind: 'shortcut', id: 'a', action: 'next_tab' }));
+    await wait();
+    expect([ui().switcher, ui().activeTabId]).toEqual([null, 'b']);
+    expect(screen.queryByRole('listbox')).toBeNull();
+  });
+
+  it('forgets the pictures when the vault locks', async () => {
+    unlocked([tab('a'), tab('b')]);
+    panes.setRect('a', { x: 0, y: 0, w: 800, h: 600 });
+    vi.mocked(bridge).paneScreenshot.mockResolvedValue('AAAA');
+    await act(() => thumbs.capture('a'));
+    expect(thumbs.get('a')).toBeDefined();
+    await act(() => ui().lock());
+    expect(thumbs.get('a')).toBeUndefined();
   });
 });

@@ -3,6 +3,7 @@ import { bridge, isNativeShell, requestAttention, setNativeTitle, toCmdError } f
 import { applyTheme } from './lib/theme';
 import { isDockPane } from './lib/dock';
 import { savedSpace, type Parked, type SpaceId } from './lib/spaces';
+import { thumbs } from './lib/thumbs';
 import { panes } from './lib/panes';
 import { OPEN_RING_EVENT } from './lib/radial';
 import { add as addItems, type BasketItem } from './lib/basket';
@@ -152,6 +153,12 @@ export interface UIState {
   closeTab: (id: string) => void;
   /** Bring back the most recently closed tab (never a private one). */
   reopenTab: () => void;
+  /** The Ctrl+Tab choice in progress. */
+  switcher: { ids: string[]; index: number; fromPage: boolean } | null;
+  openSwitcher: (step: number, fromPage?: boolean) => void;
+  moveSwitcher: (step: number) => void;
+  commitSwitcher: (id?: string) => void;
+  cancelSwitcher: () => void;
   /** The work space on screen; the others wait in `parked` with their pages closed. */
   space: SpaceId;
   parked: Parked;
@@ -302,6 +309,7 @@ const initial = {
   ghost: false,
   dockOpen: null,
   dockLive: [] as string[],
+  switcher: null,
   space: 'daily' as SpaceId,
   parked: {} as Parked,
   ...closedOverlays,
@@ -651,6 +659,7 @@ export const useUI = create<UIState>((set, get) => {
       cancelTimers();
       await bridge.vaultLock();
       closed = [];
+      thumbs.clear();
       set({
         ...closedOverlays,
         vault: null,
@@ -700,6 +709,7 @@ export const useUI = create<UIState>((set, get) => {
         closed = [...closed, { url: gone.url, tag: gone.tag, after: before.tabs[index - 1]?.id }].slice(-MAX_CLOSED_TABS);
       }
       forgetModes(id);
+      thumbs.forget(id);
       const tabs = before.tabs.filter((t) => t.id !== id);
       const inSplit = before.split.enabled && (before.split.left === id || before.split.right === id);
       const partner = before.split.left === id ? before.split.right : before.split.left;
@@ -756,6 +766,32 @@ export const useUI = create<UIState>((set, get) => {
     },
 
     describeBookmark: (id, note, cover) => vaultOp(() => bridge.describeBookmark(id, note, cover)),
+
+    openSwitcher(step, fromPage = false) {
+      const { tabs, activeTabId, switcher, ghost } = get();
+      if (switcher) return get().moveSwitcher(step);
+      if (ghost || tabs.length < 2) return;
+      const ids = tabs.map((t) => t.id);
+      const here = Math.max(0, ids.indexOf(activeTabId ?? ''));
+      set({ ...closedOverlays, switcher: { ids, index: (here + step + ids.length) % ids.length, fromPage } });
+    },
+
+    moveSwitcher(step) {
+      set((s) => {
+        if (!s.switcher) return {};
+        const n = s.switcher.ids.length;
+        return { switcher: { ...s.switcher, index: (((s.switcher.index + step) % n) + n) % n } };
+      });
+    },
+
+    commitSwitcher(id) {
+      const { switcher } = get();
+      if (!switcher) return;
+      set({ switcher: null });
+      get().selectTab(id ?? switcher.ids[switcher.index]!);
+    },
+
+    cancelSwitcher: () => set({ switcher: null }),
 
     switchSpace(id) {
       const s = get();
@@ -1121,6 +1157,7 @@ export const useUI = create<UIState>((set, get) => {
           void bridge.shellFocus().catch(() => {});
           // Ctrl+W inside a pinned app closes its pane, not the tab behind it.
           if (ev.action === 'close_tab' && isDockPane(ev.id)) get().closeDock();
+          else if (ev.action === 'next_tab' || ev.action === 'prev_tab') get().openSwitcher(ev.action === 'next_tab' ? 1 : -1, true);
           else get().runShortcut(ev.action);
           break;
         case 'open_tab': {
@@ -1203,10 +1240,10 @@ export const useUI = create<UIState>((set, get) => {
           if (s.activeTabId) s.closeTab(s.activeTabId);
           break;
         case 'next_tab':
-          s.cycleTab(1);
+          s.openSwitcher(1);
           break;
         case 'prev_tab':
-          s.cycleTab(-1);
+          s.openSwitcher(-1);
           break;
         case 'focus_address':
           s.focusAddress();
@@ -1258,7 +1295,8 @@ export const useUI = create<UIState>((set, get) => {
         set({ basket: [] });
       }
       // Flip the UI first so the morph starts within the same frame…
-      set(on ? { ghost: on, dockOpen: null, dockLive: [], sweeping: null } : { ghost: on });
+      if (on) thumbs.clear();
+      set(on ? { ghost: on, dockOpen: null, dockLive: [], sweeping: null, switcher: null } : { ghost: on });
       if (on) {
         const title = DECOY_TITLES[get().vault?.data.settings.ghost_decoy ?? 'news'];
         void setNativeTitle(title);
@@ -1483,6 +1521,7 @@ export const useUI = create<UIState>((set, get) => {
 
     async clearSession(clearHistory) {
       cancelTimers();
+      thumbs.clear();
       // Close every page first so nothing is written back after the wipe.
       set({ ...closedOverlays, tabs: [], activeTabId: null, split: noSplit, summary: emptySummary, restore: null, dockOpen: null, dockLive: [], space: 'daily', parked: {} });
       const ok = await vaultOp(() => bridge.sessionClear(clearHistory), 'Oturum temizlendi: çerezler, önbellek ve indirmeler silindi.');

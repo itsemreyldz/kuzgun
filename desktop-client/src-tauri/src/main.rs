@@ -900,6 +900,22 @@ async fn pane_memory(app: AppHandle, id: String) -> Option<u64> {
     panes::memory(&app, &id)
 }
 
+/// Is Ctrl physically down? (A shortcut pressed inside a page may be released
+/// before the interface gets the keyboard.)
+#[tauri::command]
+fn control_held() -> bool {
+    // Test builds press keys inside the engine, which the system never sees.
+    #[cfg(all(windows, not(feature = "e2e")))]
+    {
+        // SAFETY: reads the keyboard state; no pointers involved.
+        unsafe { windows::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState(0x11) < 0 }
+    }
+    #[cfg(any(not(windows), feature = "e2e"))]
+    {
+        true
+    }
+}
+
 /// Give the keyboard back to the browser UI (after a shortcut from a page).
 #[tauri::command]
 fn shell_focus(app: AppHandle) {
@@ -1160,6 +1176,7 @@ macro_rules! app_handlers {
             panes_audible,
             pane_suspend,
             pane_memory,
+            control_held,
             pane_history,
             shell_focus,
             page_summary,

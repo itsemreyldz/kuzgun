@@ -91,6 +91,11 @@ export const panes = {
     return rects.get(id);
   },
 
+  /** The page of `id` is on screen: it has a place and nothing covers it. */
+  shows(id: string): boolean {
+    return suspended.size === 0 && rects.has(id);
+  },
+
   /** Wait until nothing covers the pages and the shell has the layout (before taking a picture of one). */
   async whenShown(): Promise<void> {
     const pause = () => new Promise<void>((done) => setTimeout(done, 20));

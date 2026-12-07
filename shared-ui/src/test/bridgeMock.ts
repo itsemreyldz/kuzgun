@@ -114,6 +114,7 @@ export const bridgeModule = {
     weeklySummary: fn(),
     paneSuspend: fn(),
     paneMemory: fn(),
+    controlHeld: fn(),
     createFolder: fn(),
     renameFolder: fn(),
     removeFolder: fn(),

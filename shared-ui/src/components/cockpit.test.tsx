@@ -266,9 +266,12 @@ describe('keyboard shortcuts', () => {
     expect(useUI.getState().tabs).toHaveLength(2);
     act(() => void press('N', true));
     expect(useUI.getState().tabs[2]!.isPrivate).toBe(true);
+    // A tap of Ctrl+Tab switches when Ctrl is let go.
     act(() => void press('Tab'));
+    act(() => void fireEvent.keyUp(window, { key: 'Control' }));
     expect(useUI.getState().activeTabId).toBe(useUI.getState().tabs[0]!.id);
     act(() => void press('Tab', true));
+    act(() => void fireEvent.keyUp(window, { key: 'Control' }));
     expect(useUI.getState().activeTabId).toBe(useUI.getState().tabs[2]!.id);
     act(() => void press('w'));
     expect(useUI.getState().tabs).toHaveLength(2);

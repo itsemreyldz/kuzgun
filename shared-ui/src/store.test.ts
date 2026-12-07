@@ -349,6 +349,7 @@ describe('native page events', () => {
     expect(b.shellFocus).toHaveBeenCalled();
     expect(useUI.getState().paletteOpen).toBe(true);
     useUI.getState().applyPaneEvent({ kind: 'shortcut', id: 'a', action: 'next_tab' });
+    useUI.getState().commitSwitcher();
     expect(useUI.getState().activeTabId).toBe('p');
   });
 

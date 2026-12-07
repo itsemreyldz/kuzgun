@@ -1,7 +1,7 @@
 // Work spaces, the ghost window, frozen background pages and the memory hint on
 // the real app. Runs after the other suites: the vault exists and is unlocked.
 import assert from 'node:assert/strict';
-import { invoke, paneRead, panes, session, shot, tabNames, typeAddress, until, visiblePanes } from './helpers.mjs';
+import { invoke, paneKey, paneRead, panes, session, shot, sleep, tabNames, typeAddress, until, visiblePanes } from './helpers.mjs';
 import { startSite } from './server.mjs';
 
 const $ = (sel) => session.browser.$(sel);
@@ -52,6 +52,24 @@ describe('KUZGUN desktop — work spaces and background pages', function () {
     await click(`[data-tab="${id(daily)}"]`);
     await onPage(`${site.url}second`);
     assert.equal(await paneRead(daily.label, 'document.body.innerText.trim()'), 'ikinci', 'it wakes when shown');
+  });
+
+  it('shows a picture grid while Ctrl+Tab is held in a page', async () => {
+    const page = await openTab(`${site.url}makale`);
+    // The picture of a tab is taken once it has settled.
+    await sleep(2500);
+    await paneKey(page.label, 'Tab', 9, { ctrl: true });
+    const grid = await $('[role="listbox"][aria-label="Açık sekmeler"]');
+    await grid.waitForDisplayed({ timeout: 8000 });
+    await until('pages hidden behind the grid', async () => (await visiblePanes()).length === 0);
+    assert.equal(await session.browser.execute(() => document.querySelectorAll('[role="option"]').length), (await tabNames()).length);
+    const sources = await session.browser.execute(() => [...document.querySelectorAll('[role="option"] img')].map((i) => i.src));
+    assert.ok(sources.length >= 1, 'at least the page just left is pictured');
+    assert.ok(sources.every((s) => s.startsWith('data:image/jpeg;base64,')));
+    await shot('ctrl-tab');
+    await click('[role="option"][aria-label="İkinci Sayfa"] button');
+    await onPage(`${site.url}second`);
+    await grid.waitForExist({ reverse: true, timeout: 5000 });
   });
 
   it('gives each work space its own tabs and unloads the ones left behind', async () => {
