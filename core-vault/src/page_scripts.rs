@@ -1,5 +1,6 @@
 //! DOM scripts injected into web pages: cookie-banner rejection, the YouTube ad
-//! skipper, the KUZGUN skin for search results and forced dark mode.
+//! skipper, the KUZGUN skin for search results, forced dark mode and (only on
+//! the user's request) filling or reading a login form.
 //!
 //! Each file is one function expression taking its configuration, so the UI test
 //! suite can load and run it directly. A script that does not apply to the
@@ -11,6 +12,26 @@ pub const COOKIE_CLEANER_JS: &str = include_str!("page_scripts/cookie_cleaner.js
 pub const YOUTUBE_CLEANER_JS: &str = include_str!("page_scripts/youtube_cleaner.js");
 pub const SEARCH_COCKPIT_JS: &str = include_str!("page_scripts/search_cockpit.js");
 pub const FORCE_DARK_JS: &str = include_str!("page_scripts/force_dark.js");
+pub const LOGIN_FILL_JS: &str = include_str!("page_scripts/login_fill.js");
+pub const LOGIN_CAPTURE_JS: &str = include_str!("page_scripts/login_capture.js");
+
+/// The file's function expression without its trailing semicolon, ready to call.
+fn expression(source: &str) -> &str {
+    source.trim().trim_end_matches(';')
+}
+
+/// Fill the sign-in form of the page, if it still is on `origin`. Evaluates to
+/// `"ok"`, `"user_only"`, `"no_form"` or `"origin"`.
+pub fn login_fill(origin: &str, username: &str, password: &str) -> String {
+    // JSON is a JavaScript literal, so no value can break out of the call.
+    let login = serde_json::json!({ "origin": origin, "username": username, "password": password });
+    format!("{}({login})", expression(LOGIN_FILL_JS))
+}
+
+/// Evaluates to `{username, password, title}` or `null`.
+pub fn login_capture() -> String {
+    format!("{}()", expression(LOGIN_CAPTURE_JS))
+}
 
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct PageScriptConfig {
@@ -47,7 +68,7 @@ pub fn bundle(cfg: &PageScriptConfig) -> String {
 /// Turn forced dark mode on or off. Evaluates to `"on"`, `"off"` or `"dark"`
 /// (the page already is dark, so nothing was changed).
 pub fn force_dark(on: bool) -> String {
-    format!("{}({{\"on\":{on}}})", FORCE_DARK_JS.trim().trim_end_matches(';'))
+    format!("{}({{\"on\":{on}}})", expression(FORCE_DARK_JS))
 }
 
 #[cfg(test)]
@@ -67,6 +88,15 @@ mod tests {
         let all = bundle(&cfg);
         assert!(all.contains("kuzgunCookies") && all.contains("kuzgunSearch"));
         assert!(all.contains("Sonuçlar cihazınızda yerel olarak işlenir"));
+    }
+
+    #[test]
+    fn login_values_cannot_break_out_of_the_fill_call() {
+        let js = login_fill("https://a.example", "a\"});alert(1);//", "p\\n");
+        assert!(js.starts_with("// Run by the shell") && js.contains("(function kuzgunFill"));
+        assert!(js.contains(r#""username":"a\"});alert(1);//""#), "{js}");
+        assert!(js.contains(r#""password":"p\\n""#), "{js}");
+        assert!(login_capture().ends_with("})()"));
     }
 
     #[test]

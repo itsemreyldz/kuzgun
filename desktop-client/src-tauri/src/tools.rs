@@ -101,7 +101,7 @@ pub async fn import_bookmarks(state: State<'_, AppState>, sources: Vec<String>) 
     let (report, view) = state.edit(|data| {
         let mut total = ImportReport::default();
         for (name, items) in &found {
-            total.absorb(import::merge(data, name, items));
+            total.absorb(import::merge(data, name, items, crate::now_ms()));
         }
         Ok(total)
     })?;
@@ -117,7 +117,7 @@ pub struct QrMatrix {
     rows: Vec<String>,
 }
 
-fn qr_matrix(text: &str) -> Result<QrMatrix, &'static str> {
+pub fn qr_matrix(text: &str) -> Result<QrMatrix, &'static str> {
     if text.is_empty() {
         return Err("nothing to encode");
     }
@@ -150,10 +150,19 @@ use arboard as _;
 #[cfg(feature = "e2e")]
 pub static TEST_CLIPBOARD: parking_lot::Mutex<String> = parking_lot::Mutex::new(String::new());
 
+/// Lets a test read the clipboard after the process that wrote it has ended.
+#[cfg(feature = "e2e")]
+fn mirror_test_clipboard(text: &str) {
+    if let Some(path) = std::env::var_os("KUZGUN_E2E_CLIPBOARD_FILE") {
+        let _ = std::fs::write(path, text);
+    }
+}
+
 fn to_clipboard(text: &str) -> CmdResult<()> {
     #[cfg(feature = "e2e")]
     {
         *TEST_CLIPBOARD.lock() = text.to_string();
+        mirror_test_clipboard(text);
         Ok(())
     }
     #[cfg(not(feature = "e2e"))]
@@ -161,6 +170,44 @@ fn to_clipboard(text: &str) -> CmdResult<()> {
         arboard::Clipboard::new()
             .and_then(|mut c| c.set_text(text))
             .map_err(|e| CmdError::new("io", e.to_string()))
+    }
+}
+
+/// A password or one-time code: kept out of Windows' clipboard history and cloud clipboard.
+pub fn clipboard_secret(text: &str) -> CmdResult<()> {
+    #[cfg(all(windows, not(feature = "e2e")))]
+    {
+        use arboard::SetExtWindows;
+        arboard::Clipboard::new()
+            .and_then(|mut c| c.set().exclude_from_history().exclude_from_cloud().text(text))
+            .map_err(|e| CmdError::new("io", e.to_string()))
+    }
+    #[cfg(not(all(windows, not(feature = "e2e"))))]
+    {
+        to_clipboard(text)
+    }
+}
+
+pub fn clipboard_text() -> Option<String> {
+    #[cfg(feature = "e2e")]
+    {
+        Some(TEST_CLIPBOARD.lock().clone())
+    }
+    #[cfg(not(feature = "e2e"))]
+    {
+        arboard::Clipboard::new().and_then(|mut c| c.get_text()).ok()
+    }
+}
+
+pub fn clipboard_clear() {
+    #[cfg(feature = "e2e")]
+    {
+        TEST_CLIPBOARD.lock().clear();
+        mirror_test_clipboard("");
+    }
+    #[cfg(not(feature = "e2e"))]
+    if let Ok(mut clipboard) = arboard::Clipboard::new() {
+        let _ = clipboard.clear();
     }
 }
 
@@ -192,6 +239,19 @@ fn ask_engine<T: Send + 'static>(
 #[cfg(not(windows))]
 fn windows_only<T>() -> CmdResult<T> {
     Err(CmdError::new("unsupported", "this tool is only available on Windows"))
+}
+
+/// The JSON result of a script run in a page's top document.
+pub fn evaluate(wv: &tauri::Webview, script: String) -> CmdResult<String> {
+    #[cfg(windows)]
+    {
+        ask_engine(wv, move |platform, tx| crate::webview2::evaluate(&platform, &script, tx))
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (wv, script);
+        windows_only()
+    }
 }
 
 /// The text selected in the page (empty if none).
@@ -276,6 +336,66 @@ pub fn ocr_discard(state: State<'_, AppState>) {
     *state.capture.lock() = None;
 }
 
+// ───────────────────────────── file windows ─────────────────────────────
+// Test builds never open a system window: they take the path from
+// `KUZGUN_E2E_PICK_DIR/pick.txt` (open) or write into that folder (save).
+
+#[cfg(feature = "e2e")]
+fn test_dir() -> Option<PathBuf> {
+    std::env::var_os("KUZGUN_E2E_PICK_DIR").map(PathBuf::from)
+}
+
+#[cfg(feature = "e2e")]
+fn test_pick() -> Option<PathBuf> {
+    let text = std::fs::read_to_string(test_dir()?.join("pick.txt")).ok()?;
+    Some(PathBuf::from(text.trim()))
+}
+
+#[cfg(not(feature = "e2e"))]
+fn dialog(app: &AppHandle, title: &str) -> rfd::AsyncFileDialog {
+    let dialog = rfd::AsyncFileDialog::new().set_title(title);
+    match app.get_window("main") {
+        Some(window) => dialog.set_parent(&window),
+        None => dialog,
+    }
+}
+
+pub async fn pick_file(app: &AppHandle, kind: &str, extensions: &[&str]) -> Option<PathBuf> {
+    #[cfg(feature = "e2e")]
+    {
+        let _ = (app, kind, extensions);
+        test_pick()
+    }
+    #[cfg(not(feature = "e2e"))]
+    {
+        dialog(app, kind).add_filter(kind, extensions).pick_file().await.map(|f| f.path().to_path_buf())
+    }
+}
+
+pub async fn pick_folder(app: &AppHandle, title: &str) -> Option<PathBuf> {
+    #[cfg(feature = "e2e")]
+    {
+        let _ = (app, title);
+        test_pick()
+    }
+    #[cfg(not(feature = "e2e"))]
+    {
+        dialog(app, title).pick_folder().await.map(|f| f.path().to_path_buf())
+    }
+}
+
+pub async fn pick_save(app: &AppHandle, name: &str, kind: &str, extension: &str) -> Option<PathBuf> {
+    #[cfg(feature = "e2e")]
+    {
+        let _ = (app, kind, extension);
+        test_dir().map(|d| d.join(name))
+    }
+    #[cfg(not(feature = "e2e"))]
+    {
+        dialog(app, kind).set_file_name(name).add_filter(kind, &[extension]).save_file().await.map(|f| f.path().to_path_buf())
+    }
+}
+
 // ───────────────────────────── hardware profile ─────────────────────────────
 
 #[tauri::command]
@@ -357,7 +477,9 @@ pub fn dpi_running(state: State<'_, AppState>) -> bool {
 
 #[tauri::command]
 pub fn app_relaunch(app: AppHandle) {
-    app.restart()
+    // Not `restart()`: called on the main thread it skips the exit event, and a copied
+    // password would stay on the clipboard.
+    app.request_restart()
 }
 
 #[cfg(test)]

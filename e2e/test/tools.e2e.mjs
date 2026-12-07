@@ -1,10 +1,10 @@
 // Page cleaners, power tools, game mode and the network switch, on the real app.
 // Runs after app.e2e.mjs: the vault exists, is unlocked and has one blank tab.
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { startApp } from './hooks.mjs';
+import { restart } from './hooks.mjs';
 import { invoke, paneKey, panes, paneRead, ROOT, session, shot, sleep, tabNames, text, tool, typeAddress, until, visiblePanes } from './helpers.mjs';
 import { startSite } from './server.mjs';
 import { startStandalone } from './standalone.mjs';
@@ -360,23 +360,6 @@ describe('KUZGUN desktop — game mode', function () {
 });
 
 describe('KUZGUN desktop — network optimisation (opt-in)', function () {
-  const unlock = async () => {
-    const password = await $('//label[normalize-space()="Ana parola"]/../input');
-    await password.waitForDisplayed({ timeout: 30000 });
-    await password.setValue(PASSWORD);
-    await $('button=Kasayı aç').click();
-    await $('[data-testid="browser"]').waitForDisplayed({ timeout: 90000 });
-  };
-  const restart = async () => {
-    await session.browser.deleteSession();
-    await until(
-      'app closed',
-      () => !execFileSync('tasklist', ['/FI', 'IMAGENAME eq kuzgun-desktop.exe'], { encoding: 'utf8' }).includes('kuzgun-desktop.exe'),
-      { timeout: 20000, interval: 500 },
-    );
-    await startApp();
-    await unlock();
-  };
   const flip = async () => {
     await tool('Ayarlar');
     const toggle = await $('//div[starts-with(normalize-space(), "Ağ Bağlantı Kararlılığı")]/../../button[@role="switch"]');
@@ -390,7 +373,7 @@ describe('KUZGUN desktop — network optimisation (opt-in)', function () {
   it('is off until switched on, and then routes pages through the local proxy after a restart', async () => {
     assert.equal(await invoke('dpi_running'), false);
     await flip();
-    await restart();
+    await restart(PASSWORD);
     assert.equal(await invoke('dpi_running'), true);
 
     // Plain HTTP through the proxy arrives one request per connection.
@@ -410,7 +393,7 @@ describe('KUZGUN desktop — network optimisation (opt-in)', function () {
 
   it('switching it off restores the direct connection', async () => {
     await flip();
-    await restart();
+    await restart(PASSWORD);
     assert.equal(await invoke('dpi_running'), false);
     await open('/second', 'İkinci Sayfa');
     assert.notEqual(site.hits.filter((h) => h.path === '/second').at(-1).connection, 'close');

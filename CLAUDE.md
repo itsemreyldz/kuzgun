@@ -19,7 +19,7 @@ Slogan: *"İz Bırakma. Görünmez Kal."* / *"Zero Trace. Pure Speed."*
 
 | Yol | İçerik |
 |---|---|
-| `core-vault/` | Platformdan bağımsız Rust çekirdeği (kripto, kasa, Kalkan, güncelleme, kütüphane) |
+| `core-vault/` | Platformdan bağımsız Rust çekirdeği (kripto, kasa, Kalkan, güncelleme, kütüphane, parolalar, eşitleme) |
 | `desktop-client/src-tauri/` | Tauri v2 kabuğu: komutlar, native sayfa webview'ları, WebView2 kancaları |
 | `shared-ui/` | React 19 + TypeScript + Tailwind 4 + zustand arayüzü |
 | `e2e/` | Gerçek WebView2 penceresini süren WebdriverIO testleri |
@@ -34,7 +34,8 @@ Slogan: *"İz Bırakma. Görünmez Kal."* / *"Zero Trace. Pure Speed."*
 `updater` (Ed25519 imzalı `latest.json`), `summarize`, `filter_cache`, `ffi`,
 `import` (Chrome/Edge/Brave yer imleri), `identity` (donanım profili tohumu), `netguard` (TLS
 parçalama ve DoH iletileri), `page_scripts` (sayfalara enjekte edilen betikler: arama kokpiti, çerez
-kutusu, YouTube, gece modu).
+kutusu, YouTube, gece modu, giriş formu doldurma/okuma), `passwords` (kayıtlar, üretici, TOTP),
+`sync` (birleştirme, şifreli paket, yerel ağ protokolü).
 
 Kasa şeması değişince Android ve iOS modelleri de güncellenir; yoksa mobilde kaydetmek yeni ayarları siler.
 
@@ -47,7 +48,9 @@ Kasa şeması değişince Android ve iOS modelleri de güncellenir; yoksa mobild
   ayarlar kasa dışındaki işaret dosyalarına yansıtılır ve yeniden başlatınca geçerli olur.
 * Pencere çerçevesizdir: **her ekranda** sürükleme alanı ve `— □ ×` bulunmalıdır.
 * `gamer.rs` (olay tabanlı tam ekran algılama, indirme kısma), `proxy.rs` (yerel DoH + TLS parçalama
-  vekili, yalnız ayar açıkken), `ocr.rs` (Windows.Media.Ocr), `tools.rs` (güç aracı komutları).
+  vekili, yalnız ayar açıkken), `ocr.rs` (Windows.Media.Ocr), `tools.rs` (güç aracı komutları),
+  `passwords.rs` (parola komutları, pano temizleme), `pairing.rs` (eşitleme; kapı yalnız panel açıkken),
+  `extensions.rs` (MV3 eklenti deposu ve açılır penceresi).
 * Sayfa betikleri webview oluşturulurken sabitlenir: ayar değişikliği yeni açılan sayfalarda geçerlidir.
 
 ### Bozulmaması gerekenler (her biri gerçek bir hatadan)
@@ -59,6 +62,12 @@ Kasa şeması değişince Android ve iOS modelleri de güncellenir; yoksa mobild
 * Google, WebDriver altında bot denetimini bitirmez; gerçek sonuç sayfası `e2e/test/standalone.mjs`
   ile denetlenir. Bir E2E testi beklenmeyen durumda **atlanmaz, başarısız olur**.
 * Taşınabilir sürüm güncelleme paketini indirmez ve kurmaz; yalnız yeni sürümü bildirir.
+* Parolalar kasa görünümüne ve FFI'ye çıkmaz (`public_view`). IPC yalnız `main` webview'ından kabul
+  edilir. Parola için sayfa → kabuk mesajı eklenmez: doldurma ve okuma kullanıcının isteğiyle yapılır.
+* Eklentiler açıkken arayüz **ayrı bir profil klasöründe** çalışır. msedgedriver tüm webview'ları tek
+  klasöre zorladığı için eklenti testleri WebDriver'sız kopyada (`e2e/test/standalone.mjs`) koşar.
+* Yeniden başlatma `request_restart` ile yapılır: ana iş parçacığında `restart` çıkış olayını atlar ve
+  kopyalanan parola panoda kalır.
 
 ## 3. Tasarım sistemi — "Executive Dark Pro"
 

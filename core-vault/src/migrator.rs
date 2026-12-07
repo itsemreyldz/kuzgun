@@ -12,14 +12,17 @@
 //! * v3 – bookmark folders, encrypted history and session, per-site shield
 //!   exceptions, memory-saver / preconnect settings, "Executive Dark" theme.
 //! * v4 – page-cleanup, game-mode and DPI settings, hardware-profile seed.
+//! * v5 – password manager, sync bookkeeping (change times and deletion
+//!   marks), extension switch.
 
 use crate::crypto::blake3_hex;
+use crate::passwords::Credential;
 use crate::{Error, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 use std::collections::HashSet;
 
-pub const CURRENT_SCHEMA: u32 = 4;
+pub const CURRENT_SCHEMA: u32 = 5;
 
 /// Factory theme of schema 2; vaults still carrying it move to the new default.
 const V2_THEME: (&str, &str) = ("#00FFB4", "#FF2A5F");
@@ -58,6 +61,8 @@ pub struct Settings {
     pub game_mode_auto: bool,
     /// Route page traffic through the local DoH + TLS-fragmentation proxy.
     pub dpi_optimize: bool,
+    /// Load the extensions the user installed (takes effect after a restart).
+    pub extensions_enabled: bool,
 }
 
 impl Default for Settings {
@@ -77,6 +82,7 @@ impl Default for Settings {
             youtube_cleaner: true,
             game_mode_auto: true,
             dpi_optimize: false,
+            extensions_enabled: false,
         }
     }
 }
@@ -111,6 +117,9 @@ pub struct Bookmark {
     /// Folder name; empty means the top level.
     #[serde(default)]
     pub folder: String,
+    /// Last change, for sync conflicts.
+    #[serde(default)]
+    pub updated_ms: u64,
 }
 
 /// One visited address (deduplicated; `visits` counts repeats).
@@ -133,6 +142,29 @@ pub struct SessionTab {
     pub pinned: bool,
     #[serde(default)]
     pub tag: Option<String>,
+}
+
+/// What a [`SyncMark`] is about.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MarkKind {
+    /// Keyed by bookmark id.
+    Bookmark,
+    /// Keyed by password entry id.
+    Password,
+    /// Keyed by folder name (case-folded).
+    Folder,
+    /// Keyed by registrable domain.
+    ShieldException,
+}
+
+/// "This was deleted / created at that time": lets two vaults agree on removals.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SyncMark {
+    pub kind: MarkKind,
+    pub key: String,
+    pub at: u64,
+    pub deleted: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -160,6 +192,19 @@ pub struct VaultData {
     /// Seed of the current hardware profile (`identity`); 0 until first chosen.
     #[serde(default)]
     pub hardware_seed: u32,
+    /// Saved logins. Never part of [`VaultData::public_view`].
+    #[serde(default)]
+    pub passwords: Vec<Credential>,
+    #[serde(default)]
+    pub sync_marks: Vec<SyncMark>,
+    /// Last change of the settings that travel between devices; 0 = factory.
+    #[serde(default)]
+    pub settings_updated_ms: u64,
+    #[serde(default)]
+    pub theme_updated_ms: u64,
+    /// When the last sync package was written (for "changes only" packages).
+    #[serde(default)]
+    pub last_sync_export_ms: u64,
 }
 
 impl Default for VaultData {
@@ -175,6 +220,11 @@ impl Default for VaultData {
             shield_exceptions: Vec::new(),
             filter_serial: 0,
             hardware_seed: 0,
+            passwords: Vec::new(),
+            sync_marks: Vec::new(),
+            settings_updated_ms: 0,
+            theme_updated_ms: 0,
+            last_sync_export_ms: 0,
         }
     }
 }
@@ -214,13 +264,35 @@ impl Bookmark {
         let title: String = title.trim().chars().take(200).collect();
         let title = if title.is_empty() { url.to_string() } else { title };
         let id = blake3_hex(format!("{url}\n{title}\n{created_ms}").as_bytes())[..16].to_string();
-        Ok(Bookmark { id, title, url: url.to_string(), created_ms, folder: String::new() })
+        Ok(Bookmark { id, title, url: url.to_string(), created_ms, folder: String::new(), updated_ms: created_ms })
     }
 }
 
 impl VaultData {
     pub fn to_bytes(&self) -> Result<Vec<u8>> {
         Ok(serde_json::to_vec(self)?)
+    }
+
+    /// The vault as a UI may hold it: no saved logins, no sync bookkeeping.
+    /// Fields are listed one by one so a new one needs a decision here.
+    pub fn public_view(&self) -> VaultData {
+        VaultData {
+            schema_version: self.schema_version,
+            settings: self.settings.clone(),
+            theme: self.theme.clone(),
+            bookmarks: self.bookmarks.clone(),
+            folders: self.folders.clone(),
+            history: self.history.clone(),
+            session: self.session.clone(),
+            shield_exceptions: self.shield_exceptions.clone(),
+            filter_serial: self.filter_serial,
+            hardware_seed: self.hardware_seed,
+            passwords: Vec::new(),
+            sync_marks: Vec::new(),
+            settings_updated_ms: self.settings_updated_ms,
+            theme_updated_ms: self.theme_updated_ms,
+            last_sync_export_ms: self.last_sync_export_ms,
+        }
     }
 }
 
@@ -236,7 +308,7 @@ pub struct Migrated {
 type Step = fn(Value) -> Result<Value>;
 
 /// `MIGRATIONS[n]` upgrades schema `n + 1` to `n + 2`.
-const MIGRATIONS: &[Step] = &[v1_to_v2, v2_to_v3, v3_to_v4];
+const MIGRATIONS: &[Step] = &[v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5];
 
 fn obj(v: &mut Value) -> Result<&mut Map<String, Value>> {
     v.as_object_mut()
@@ -311,6 +383,29 @@ fn v2_to_v3(mut v: Value) -> Result<Value> {
 fn v3_to_v4(mut v: Value) -> Result<Value> {
     // Every new setting has a serde default.
     obj(&mut v)?.insert("schema_version".into(), json!(4));
+    Ok(v)
+}
+
+fn v4_to_v5(mut v: Value) -> Result<Value> {
+    let root = obj(&mut v)?;
+    // A bookmark was last changed when it was made, as far as anyone knows.
+    if let Some(Value::Array(items)) = root.get_mut("bookmarks") {
+        for item in items.iter_mut().filter_map(Value::as_object_mut) {
+            let created = item.get("created_ms").cloned().unwrap_or(json!(0));
+            item.entry("updated_ms").or_insert(created);
+        }
+    }
+    // Settings the user changed must win over an untouched vault when syncing.
+    let customised = |value: Option<&Value>, factory: Value| {
+        value.and_then(Value::as_object).is_some_and(|m| m.iter().any(|(k, v)| factory.get(k).is_some_and(|d| d != v)))
+    };
+    if customised(root.get("settings"), serde_json::to_value(Settings::default())?) {
+        root.insert("settings_updated_ms".into(), json!(1));
+    }
+    if customised(root.get("theme"), serde_json::to_value(Theme::default())?) {
+        root.insert("theme_updated_ms".into(), json!(1));
+    }
+    root.insert("schema_version".into(), json!(5));
     Ok(v)
 }
 
@@ -410,7 +505,7 @@ mod tests {
 
     #[test]
     fn future_zero_missing_and_malformed_versions_are_rejected() {
-        assert!(matches!(migrate(json!({ "schema_version": 5 })), Err(Error::UnsupportedVersion(5))));
+        assert!(matches!(migrate(json!({ "schema_version": 6 })), Err(Error::UnsupportedVersion(6))));
         assert!(matches!(
             migrate(json!({ "schema_version": 99999999999u64 })),
             Err(Error::UnsupportedVersion(_))
@@ -470,6 +565,34 @@ mod tests {
         assert!(s.search_cockpit && s.cookie_banners && s.youtube_cleaner && s.game_mode_auto);
         assert!(!s.dpi_optimize, "network optimisation is opt-in");
         assert_eq!(m.data.hardware_seed, 0);
+    }
+
+    #[test]
+    fn v4_gains_an_empty_password_list_and_change_times() {
+        let v4 = json!({
+            "schema_version": 4,
+            "settings": { "preconnect": false },
+            "theme": serde_json::to_value(Theme::default()).unwrap(),
+            "bookmarks": [{ "id": "a", "title": "A", "url": "https://a.example/", "created_ms": 40 }]
+        });
+        let d = migrate(v4).unwrap().data;
+        assert!(d.passwords.is_empty() && d.sync_marks.is_empty());
+        assert_eq!(d.bookmarks[0].updated_ms, 40);
+        assert!(!d.settings.extensions_enabled, "extensions are opt-in");
+        assert_eq!(d.settings_updated_ms, 1, "changed settings outrank factory ones");
+        assert_eq!(d.theme_updated_ms, 0, "an untouched theme does not");
+    }
+
+    #[test]
+    fn the_public_view_has_no_saved_logins() {
+        let mut d = VaultData::default();
+        let mut login = Credential::default();
+        (login.password, login.username) = ("HUNTER-PASS".into(), "HUNTER-USER".into());
+        d.passwords.push(login);
+        d.sync_marks.push(SyncMark { kind: MarkKind::Password, key: "k".into(), at: 1, deleted: true });
+        let view = d.public_view();
+        assert!(view.passwords.is_empty() && view.sync_marks.is_empty());
+        assert!(!serde_json::to_string(&view).unwrap().contains("HUNTER"));
     }
 
     #[test]

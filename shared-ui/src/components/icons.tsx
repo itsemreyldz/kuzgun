@@ -207,6 +207,33 @@ export const GearIcon = (p: P) => (
     <path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M18.400 5.600l-2.100 2.100M7.700 16.300l-2.100 2.100" />
   </Svg>
 );
+export const KeyIcon = (p: P) => (
+  <Svg {...p}>
+    <circle cx="8" cy="15" r="4" />
+    <path d="M11 12l8-8M16 7l3 3M13.5 9.5l2 2" />
+  </Svg>
+);
+export const UserIcon = (p: P) => (
+  <Svg {...p}>
+    <circle cx="12" cy="8" r="3.5" />
+    <path d="M5 20c0-3.5 3-6 7-6s7 2.5 7 6" />
+  </Svg>
+);
+export const SyncIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M4 8h13M14 4l4 4-4 4M20 16H7M10 12l-4 4 4 4" />
+  </Svg>
+);
+export const PuzzleIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M9 5a2 2 0 014 0h4v4a2 2 0 010 4v6H5v-6a2 2 0 000-4V5h4z" />
+  </Svg>
+);
+export const TrashIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v5M14 11v5" />
+  </Svg>
+);
 export const AlertIcon = (p: P) => (
   <Svg {...p}>
     <path d="M12 4l9 16H3l9-16zM12 10v4M12 17v.01" />

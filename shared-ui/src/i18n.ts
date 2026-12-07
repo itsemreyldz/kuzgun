@@ -18,6 +18,15 @@ export const ERRORS: Record<string, string> = {
   invalid_input: 'Girilen değer geçersiz.',
   locked: 'Kasa kilitli.',
   blocked: 'Bu adres Kalkan tarafından engellendi.',
+  origin_mismatch: 'Bu kayıt başka bir adrese ait; parola yalnız kendi sitesine doldurulur.',
+  no_form: 'Bu sayfada uygun bir giriş formu bulunamadı.',
+  unsupported: 'Bu özellik bu sistemde yok.',
+  ext_manifest: 'manifest.json bulunamadı veya okunamadı.',
+  ext_version: 'Yalnız Manifest V3 eklentileri desteklenir.',
+  ext_forbidden: 'Bu eklenti izin verilmeyen bir yetki istiyor (nativeMessaging veya debugger).',
+  ext_archive: 'Arşiv açılamadı veya güvenli değil.',
+  ext_too_large: 'Eklenti çok büyük.',
+  ext_restart: 'Eklentiler için KUZGUN’u yeniden başlatın.',
 };
 
 export function errorText(code: string, fallback: string): string {

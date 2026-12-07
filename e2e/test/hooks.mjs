@@ -13,6 +13,10 @@ const APP = join(RUN_DIR, 'kuzgun-desktop.exe');
 const EDGE_DRIVER = join(ROOT, 'drivers', 'msedgedriver.exe');
 const PORT = 4444;
 
+/** Test builds open no system file windows: they use this folder instead. */
+export const PICK_DIR = join(RUN_DIR, 'pick');
+export const CLIPBOARD_SECONDS = 4;
+
 let driver = null;
 
 /** Stand-in for %LOCALAPPDATA%: the test build never reads the real browsers. */
@@ -49,6 +53,26 @@ export async function startApp() {
   if (!session.pid) throw new Error('app process not found');
 }
 
+export async function unlock(password) {
+  const field = await session.browser.$('//label[normalize-space()="Ana parola"]/../input');
+  await field.waitForDisplayed({ timeout: 30000 });
+  await field.setValue(password);
+  await session.browser.$('button=Kasayı aç').click();
+  await session.browser.$('[data-testid="browser"]').waitForDisplayed({ timeout: 90000 });
+}
+
+/** Close the app, start it again and open the vault. */
+export async function restart(password) {
+  await session.browser.deleteSession();
+  await until(
+    'app closed',
+    () => !execFileSync('tasklist', ['/FI', 'IMAGENAME eq kuzgun-desktop.exe'], { encoding: 'utf8' }).includes('kuzgun-desktop.exe'),
+    { timeout: 20000, interval: 500 },
+  );
+  await startApp();
+  await unlock(password);
+}
+
 function killStragglers() {
   for (const name of ['kuzgun-desktop.exe', 'msedgedriver.exe', 'tauri-driver.exe']) {
     try {
@@ -76,11 +100,18 @@ export const mochaHooks = {
     mkdirSync(RUN_DIR, { recursive: true });
     copyFileSync(APP_SRC, APP);
     writeImportFixture();
+    mkdirSync(PICK_DIR, { recursive: true });
 
     // KUZGUN_PORTABLE keeps vault + WebView2 profile next to the copied exe (run/KuzgunData).
     driver = spawn('tauri-driver', ['--native-driver', EDGE_DRIVER], {
       stdio: ['ignore', 'inherit', 'inherit'],
-      env: { ...process.env, KUZGUN_PORTABLE: '1', KUZGUN_E2E_IMPORT_ROOT: IMPORT_ROOT },
+      env: {
+        ...process.env,
+        KUZGUN_PORTABLE: '1',
+        KUZGUN_E2E_IMPORT_ROOT: IMPORT_ROOT,
+        KUZGUN_E2E_PICK_DIR: PICK_DIR,
+        KUZGUN_E2E_CLIPBOARD_SECONDS: String(CLIPBOARD_SECONDS),
+      },
       shell: false,
     });
     driver.on('error', (e) => console.error('tauri-driver:', e.message));

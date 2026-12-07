@@ -57,11 +57,12 @@ export async function evalInPane(label, script) {
 export const dpr = () => b().execute(() => window.devicePixelRatio);
 
 /** Screenshot of the whole window, native page webviews included. */
-export async function shot(name) {
+/** A picture of a KUZGUN window: the one under WebDriver unless another process is given. */
+export async function shot(name, pid = session.pid) {
   const out = join(SHOTS, `${name}.png`);
   execFileSync(
     'powershell',
-    ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(ROOT, 'scripts', 'shot.ps1'), '-ProcessId', String(session.pid), '-Out', out],
+    ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(ROOT, 'scripts', 'shot.ps1'), '-ProcessId', String(pid), '-Out', out],
     { stdio: 'pipe' },
   );
   return out;

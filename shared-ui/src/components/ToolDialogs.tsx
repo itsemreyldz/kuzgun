@@ -7,6 +7,9 @@ import { ALIAS_DOMAIN, randomAlias } from '../lib/alias';
 import { errorText } from '../i18n';
 import type { HardwareProfile, ImportSource, QrMatrix, Region, ToolDialog } from '../lib/types';
 import { Button, Modal, useDialogFocus } from './ui';
+import { QrImage } from './QrImage';
+
+export { qrPath } from './QrImage';
 
 const close = () => useUI.getState().openTool(null);
 
@@ -80,17 +83,6 @@ function ImportDialog() {
 
 // ───────────────────────────── QR bridge ─────────────────────────────
 
-/** Quiet zone around the symbol, required by scanners. */
-const MARGIN = 4;
-
-export function qrPath(qr: QrMatrix): string {
-  let d = '';
-  qr.rows.forEach((row, y) => {
-    for (let x = 0; x < row.length; x++) if (row[x] === '1') d += `M${x + MARGIN} ${y + MARGIN}h1v1h-1z`;
-  });
-  return d;
-}
-
 function QrDialog({ text, selection }: { text: string; selection: boolean }) {
   const [qr, setQr] = useState<QrMatrix | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -99,7 +91,6 @@ function QrDialog({ text, selection }: { text: string; selection: boolean }) {
     void bridge.qrCode(text).then(setQr, (e: unknown) => setError(errorText(toCmdError(e).code, 'Bu metin bir QR koduna sığmıyor.')));
   }, [text]);
 
-  const side = qr ? qr.size + MARGIN * 2 : 0;
   return (
     <Modal title="QR ile telefona aktar" description="Kod bu cihazda üretilir; hiçbir yere gönderilmez." onClose={close} className="max-w-sm">
       <div className="mt-4 flex min-h-[280px] items-center justify-center">
@@ -108,11 +99,7 @@ function QrDialog({ text, selection }: { text: string; selection: boolean }) {
             {error}
           </p>
         ) : qr ? (
-          // Black on white whatever the theme: phone cameras need the contrast.
-          <svg viewBox={`0 0 ${side} ${side}`} width="280" height="280" role="img" aria-label="QR kodu" shapeRendering="crispEdges">
-            <rect width={side} height={side} fill="white" />
-            <path d={qrPath(qr)} fill="black" />
-          </svg>
+          <QrImage qr={qr} label="QR kodu" />
         ) : null}
       </div>
       <p className="telemetry mt-3 text-ink-faint">{selection ? 'SEÇİLİ METİN' : 'SAYFA ADRESİ'}</p>

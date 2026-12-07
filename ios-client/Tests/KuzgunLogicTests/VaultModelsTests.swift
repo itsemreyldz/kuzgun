@@ -45,12 +45,13 @@ final class VaultModelsTests: XCTestCase {
     }
 
     func testSavingSettingsKeepsTheDesktopOnlyChoices() throws {
-        let v = try VaultJSON.parse(#"{"schema_version":4,"settings":{"dpi_optimize":true,"search_cockpit":false},"hardware_seed":4000000000}"#)
+        let v = try VaultJSON.parse(#"{"schema_version":5,"settings":{"dpi_optimize":true,"search_cockpit":false,"extensions_enabled":true},"hardware_seed":4000000000}"#)
         XCTAssertEqual(v.hardwareSeed, 4_000_000_000)
         let s = try VaultJSON.encode(v.settings)
         XCTAssertTrue(s.contains("\"dpi_optimize\":true"), s)
         XCTAssertTrue(s.contains("\"search_cockpit\":false"), s)
         XCTAssertTrue(s.contains("\"game_mode_auto\":true"), s)
+        XCTAssertTrue(s.contains("\"extensions_enabled\":true"), s)
     }
 
     func testTelemetryMatchesTheWebImplementation() {

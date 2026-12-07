@@ -89,7 +89,7 @@ fn folder_label(source: &str, folder: &str) -> String {
 
 /// Add `items` to the vault under folders named after `source`. Nothing already
 /// bookmarked is changed.
-pub fn merge(data: &mut VaultData, source: &str, items: &[Imported]) -> ImportReport {
+pub fn merge(data: &mut VaultData, source: &str, items: &[Imported], now_ms: u64) -> ImportReport {
     let mut report = ImportReport::default();
     let mut known: HashSet<String> = data.bookmarks.iter().map(|b| b.url.clone()).collect();
     for item in items {
@@ -106,9 +106,11 @@ pub fn merge(data: &mut VaultData, source: &str, items: &[Imported]) -> ImportRe
             continue;
         }
         // Past the folder limit, entries gather in the browser's own folder.
-        bookmark.folder = library::create_folder(data, &folder_label(source, &item.folder))
-            .or_else(|_| library::create_folder(data, source))
+        bookmark.folder = library::create_folder(data, &folder_label(source, &item.folder), now_ms)
+            .or_else(|_| library::create_folder(data, source, now_ms))
             .unwrap_or_default();
+        // Importing is something the user did now, even if the page is old.
+        bookmark.updated_ms = now_ms;
         known.insert(bookmark.url.clone());
         data.bookmarks.push(bookmark);
         report.added += 1;
@@ -154,11 +156,11 @@ mod tests {
         let mut data = VaultData::default();
         library::add_bookmark(&mut data, "Benim", "https://loose.example/", "", 1).unwrap();
         let items = parse_chromium(FILE.as_bytes()).unwrap();
-        let report = merge(&mut data, "Chrome", &items);
+        let report = merge(&mut data, "Chrome", &items, 5);
         assert_eq!(report, ImportReport { added: 2, duplicates: 1, skipped: 2 });
         assert_eq!(data.folders, ["Chrome", "Chrome · İş"]);
         assert_eq!(data.bookmarks[0].title, "Benim", "an existing bookmark is left alone");
-        assert_eq!(merge(&mut data, "Edge", &items), ImportReport { added: 0, duplicates: 3, skipped: 2 });
+        assert_eq!(merge(&mut data, "Edge", &items, 6), ImportReport { added: 0, duplicates: 3, skipped: 2 });
     }
 
     #[test]
@@ -172,7 +174,7 @@ mod tests {
                 created_ms: 0,
             })
             .collect();
-        let report = merge(&mut data, "Brave", &many);
+        let report = merge(&mut data, "Brave", &many, 7);
         assert_eq!((report.added, report.skipped), (MAX_BOOKMARKS, 10));
         assert!(data.folders.len() <= library::MAX_FOLDERS);
         assert!(data.bookmarks.iter().all(|b| b.folder.is_empty() || data.folders.contains(&b.folder)));

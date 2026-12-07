@@ -29,6 +29,19 @@ import type {
   PulseStatus,
   QrMatrix,
   Region,
+  CaptureOffer,
+  Copied,
+  CredentialInput,
+  CredentialMeta,
+  ExportedPackage,
+  ExtensionInfo,
+  GeneratorOptions,
+  InstalledExtensions,
+  SecretField,
+  Secrets,
+  SyncEvent,
+  Synced,
+  SyncOffer,
 } from './types';
 
 /** True when running inside the KUZGUN desktop shell. */
@@ -135,6 +148,41 @@ export const bridge = {
   /** Whether this run sends page traffic through the DoH / fragmentation proxy. */
   dpiRunning: () => call<boolean>('dpi_running'),
   appRelaunch: () => call<void>('app_relaunch'),
+
+  passwordsList: (query: string) => call<CredentialMeta[]>('passwords_list', { query }),
+  passwordsForUrl: (url: string) => call<CredentialMeta[]>('passwords_for_url', { url }),
+  passwordsAdd: (input: CredentialInput) => call<string>('passwords_add', { input }),
+  passwordsUpdate: (id: string, input: CredentialInput) => call<void>('passwords_update', { id, input }),
+  passwordsRemove: (id: string) => call<void>('passwords_remove', { id }),
+  /** The secrets of one entry, to show or edit it. */
+  passwordsReveal: (id: string) => call<Secrets>('passwords_reveal', { id }),
+  /** Copied by the shell and cleared again after a while. */
+  passwordsCopy: (id: string, field: SecretField) => call<Copied>('passwords_copy', { id, field }),
+  passwordsCopyText: (text: string) => call<number>('passwords_copy_text', { text }),
+  passwordsGenerate: (options: GeneratorOptions) => call<string>('passwords_generate', { options }),
+  passwordsFill: (pane: string, id: string) => call<'ok' | 'user_only'>('passwords_fill', { pane, id }),
+  passwordsCapture: (pane: string) => call<CaptureOffer>('passwords_capture', { pane }),
+  passwordsCaptureSave: () => call<void>('passwords_capture_save'),
+  passwordsCaptureDiscard: () => call<void>('passwords_capture_discard'),
+
+  syncHostStart: () => call<SyncOffer>('sync_host_start'),
+  syncHostStop: () => call<void>('sync_host_stop'),
+  syncConnect: (target: string, code: string) => call<Synced>('sync_connect', { target, code }),
+  syncExport: (changesOnly: boolean) => call<ExportedPackage | null>('sync_export', { changesOnly }),
+  syncPickPackage: () => call<string | null>('sync_pick_package'),
+  syncImport: (path: string, code: string) => call<Synced>('sync_import', { path, code }),
+  onSync: (cb: (e: SyncEvent) => void): Promise<UnlistenFn> => listen<SyncEvent>('kuzgun://sync', (e) => cb(e.payload)),
+
+  extensionsList: () => call<InstalledExtensions>('extensions_list'),
+  /** Choose a folder or archive; nothing is installed until confirmed. */
+  extensionsPick: (kind: 'folder' | 'archive') => call<ExtensionInfo | null>('extensions_pick', { kind }),
+  extensionsInstall: (id: string) => call<InstalledExtensions>('extensions_install', { id }),
+  extensionsDiscard: () => call<void>('extensions_discard'),
+  extensionsSetEnabled: (id: string, enabled: boolean) => call<InstalledExtensions>('extensions_set_enabled', { id, enabled }),
+  extensionsRemove: (id: string) => call<InstalledExtensions>('extensions_remove', { id }),
+  extensionsOpen: (id: string, page: 'popup' | 'options') => call<void>('extensions_open', { id, page }),
+  /** A link followed inside an extension window. */
+  onOpenUrl: (cb: (url: string) => void): Promise<UnlistenFn> => listen<string>('kuzgun://open-url', (e) => cb(e.payload)),
 
   refreshFilters: () => call<FilterRefresh | null>('updater_refresh_filters'),
   appUpdateCheck: () => call<AppUpdate | null>('app_update_check'),

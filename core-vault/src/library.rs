@@ -4,7 +4,7 @@
 //! Everything operates on [`VaultData`]; persisting (and thereby encrypting)
 //! is the caller's job through [`crate::Vault::save`].
 
-use crate::migrator::{Bookmark, HistoryEntry, SessionTab, VaultData};
+use crate::migrator::{Bookmark, HistoryEntry, MarkKind, SessionTab, Settings, SyncMark, Theme, VaultData};
 use crate::shield::registrable_domain;
 use crate::{Error, Result};
 
@@ -13,6 +13,7 @@ pub const MAX_FOLDERS: usize = 100;
 pub const MAX_FOLDER_CHARS: usize = 60;
 pub const MAX_HISTORY: usize = 2_000;
 pub const MAX_SESSION_TABS: usize = 64;
+pub const MAX_SYNC_MARKS: usize = 20_000;
 const MAX_TITLE_CHARS: usize = 200;
 const MAX_TAG_LEN: usize = 24;
 
@@ -51,9 +52,47 @@ pub fn search_bookmarks<'a>(data: &'a VaultData, query: &str) -> Vec<&'a Bookmar
         .collect()
 }
 
+// ───────────────────────────── sync bookkeeping ─────────────────────────────
+
+/// Record that `key` was removed (or brought back) at `at`; one mark per thing.
+pub(crate) fn mark(data: &mut VaultData, kind: MarkKind, key: &str, at: u64, deleted: bool) {
+    data.sync_marks.retain(|m| !(m.kind == kind && m.key == key));
+    data.sync_marks.push(SyncMark { kind, key: key.to_string(), at, deleted });
+    if data.sync_marks.len() > MAX_SYNC_MARKS {
+        if let Some(oldest) = (0..data.sync_marks.len()).min_by_key(|&i| data.sync_marks[i].at) {
+            data.sync_marks.remove(oldest);
+        }
+    }
+}
+
+/// The settings that mean the same on every device.
+pub(crate) fn portable_settings(s: &Settings) -> Settings {
+    Settings {
+        auto_update: true,
+        dpi_optimize: false,
+        extensions_enabled: false,
+        ..s.clone()
+    }
+}
+
+/// Store new settings, noting the time if something that syncs changed.
+pub fn apply_settings(data: &mut VaultData, settings: Settings, now_ms: u64) {
+    if portable_settings(&settings) != portable_settings(&data.settings) {
+        data.settings_updated_ms = now_ms;
+    }
+    data.settings = settings;
+}
+
+pub fn apply_theme(data: &mut VaultData, theme: Theme, now_ms: u64) {
+    if theme != data.theme {
+        data.theme_updated_ms = now_ms;
+    }
+    data.theme = theme;
+}
+
 // ───────────────────────────── bookmarks & folders ─────────────────────────────
 
-fn folder_name(raw: &str) -> Result<String> {
+pub(crate) fn folder_name(raw: &str) -> Result<String> {
     let name = raw.trim();
     if name.is_empty() || name.chars().count() > MAX_FOLDER_CHARS || name.chars().any(char::is_control) {
         return Err(Error::InvalidInput("folder name must be 1-60 visible characters"));
@@ -62,7 +101,7 @@ fn folder_name(raw: &str) -> Result<String> {
 }
 
 /// Create `name` unless an equal folder (case-insensitive) exists; returns the stored spelling.
-pub fn create_folder(data: &mut VaultData, name: &str) -> Result<String> {
+pub fn create_folder(data: &mut VaultData, name: &str, now_ms: u64) -> Result<String> {
     let name = folder_name(name)?;
     if let Some(existing) = data.folders.iter().find(|f| fold(f) == fold(&name)) {
         return Ok(existing.clone());
@@ -71,10 +110,12 @@ pub fn create_folder(data: &mut VaultData, name: &str) -> Result<String> {
         return Err(Error::InvalidInput("too many folders"));
     }
     data.folders.push(name.clone());
+    // Dated, so a deletion made earlier on another device does not take it away.
+    mark(data, MarkKind::Folder, &fold(&name), now_ms, false);
     Ok(name)
 }
 
-pub fn rename_folder(data: &mut VaultData, from: &str, to: &str) -> Result<()> {
+pub fn rename_folder(data: &mut VaultData, from: &str, to: &str, now_ms: u64) -> Result<()> {
     let to = folder_name(to)?;
     let index = data
         .folders
@@ -87,33 +128,46 @@ pub fn rename_folder(data: &mut VaultData, from: &str, to: &str) -> Result<()> {
     data.folders[index] = to.clone();
     for b in data.bookmarks.iter_mut().filter(|b| b.folder == from) {
         b.folder = to.clone();
+        b.updated_ms = now_ms;
+    }
+    if fold(from) != fold(&to) {
+        mark(data, MarkKind::Folder, &fold(from), now_ms, true);
+        mark(data, MarkKind::Folder, &fold(&to), now_ms, false);
     }
     Ok(())
 }
 
 /// Delete a folder; its bookmarks move to the top level rather than vanish.
-pub fn remove_folder(data: &mut VaultData, name: &str) {
+pub fn remove_folder(data: &mut VaultData, name: &str, now_ms: u64) {
+    let before = data.folders.len();
     data.folders.retain(|f| f != name);
+    if data.folders.len() != before {
+        mark(data, MarkKind::Folder, &fold(name), now_ms, true);
+    }
     for b in data.bookmarks.iter_mut().filter(|b| b.folder == name) {
         b.folder.clear();
+        b.updated_ms = now_ms;
     }
 }
 
-fn resolve_folder(data: &mut VaultData, folder: &str) -> Result<String> {
+fn resolve_folder(data: &mut VaultData, folder: &str, now_ms: u64) -> Result<String> {
     if folder.trim().is_empty() {
         Ok(String::new())
     } else {
-        create_folder(data, folder)
+        create_folder(data, folder, now_ms)
     }
 }
 
 /// Save a page. Bookmarking an address twice updates the existing entry.
 pub fn add_bookmark(data: &mut VaultData, title: &str, url: &str, folder: &str, now_ms: u64) -> Result<String> {
     let mut fresh = Bookmark::checked(title, url, now_ms)?;
-    fresh.folder = resolve_folder(data, folder)?;
+    fresh.folder = resolve_folder(data, folder, now_ms)?;
     if let Some(existing) = data.bookmarks.iter_mut().find(|b| b.url == fresh.url) {
-        existing.title = fresh.title;
-        existing.folder = fresh.folder;
+        if (&existing.title, &existing.folder) != (&fresh.title, &fresh.folder) {
+            existing.title = fresh.title;
+            existing.folder = fresh.folder;
+            existing.updated_ms = now_ms;
+        }
         return Ok(existing.id.clone());
     }
     if data.bookmarks.len() >= MAX_BOOKMARKS {
@@ -124,13 +178,14 @@ pub fn add_bookmark(data: &mut VaultData, title: &str, url: &str, folder: &str, 
     Ok(id)
 }
 
-pub fn update_bookmark(data: &mut VaultData, id: &str, title: &str, url: &str, folder: &str) -> Result<()> {
+pub fn update_bookmark(data: &mut VaultData, id: &str, title: &str, url: &str, folder: &str, now_ms: u64) -> Result<()> {
     let checked = Bookmark::checked(title, url, 0)?;
     if !data.bookmarks.iter().any(|b| b.id == id) {
         return Err(Error::InvalidInput("bookmark not found"));
     }
-    let folder = resolve_folder(data, folder)?;
+    let folder = resolve_folder(data, folder, now_ms)?;
     for b in data.bookmarks.iter_mut().filter(|b| b.id == id) {
+        b.updated_ms = now_ms;
         b.title = checked.title.clone();
         b.url = checked.url.clone();
         b.folder = folder.clone();
@@ -138,8 +193,12 @@ pub fn update_bookmark(data: &mut VaultData, id: &str, title: &str, url: &str, f
     Ok(())
 }
 
-pub fn remove_bookmark(data: &mut VaultData, id: &str) {
+pub fn remove_bookmark(data: &mut VaultData, id: &str, now_ms: u64) {
+    let before = data.bookmarks.len();
     data.bookmarks.retain(|b| b.id != id);
+    if data.bookmarks.len() != before {
+        mark(data, MarkKind::Bookmark, id, now_ms, true);
+    }
 }
 
 // ───────────────────────────── history ─────────────────────────────
@@ -215,12 +274,13 @@ pub fn site_of(url: &str) -> Option<String> {
 }
 
 /// Switch the shield on or off for the site of `url`; returns the site.
-pub fn set_site_shield(data: &mut VaultData, url: &str, enabled: bool) -> Result<String> {
+pub fn set_site_shield(data: &mut VaultData, url: &str, enabled: bool, now_ms: u64) -> Result<String> {
     let site = site_of(url).ok_or(Error::InvalidInput("not a web page"))?;
     data.shield_exceptions.retain(|s| s != &site);
     if !enabled {
         data.shield_exceptions.push(site.clone());
     }
+    mark(data, MarkKind::ShieldException, &site, now_ms, enabled);
     Ok(site)
 }
 
@@ -260,29 +320,29 @@ mod tests {
         add_bookmark(&mut d, "Haber", "https://haber.example/", "", 2).unwrap();
         assert_eq!(search_bookmarks(&d, "finans").len(), 1);
         assert_eq!(search_bookmarks(&d, "example").len(), 2);
-        update_bookmark(&mut d, &id, "Piyasalar", "https://piyasa.example/", "").unwrap();
+        update_bookmark(&mut d, &id, "Piyasalar", "https://piyasa.example/", "", 3).unwrap();
         assert_eq!(search_bookmarks(&d, "piyasalar")[0].folder, "");
-        assert!(update_bookmark(&mut d, "nope", "x", "https://x.example/", "").is_err());
-        assert!(update_bookmark(&mut d, &id, "x", "file:///c", "").is_err());
-        remove_bookmark(&mut d, &id);
+        assert!(update_bookmark(&mut d, "nope", "x", "https://x.example/", "", 3).is_err());
+        assert!(update_bookmark(&mut d, &id, "x", "file:///c", "", 3).is_err());
+        remove_bookmark(&mut d, &id, 4);
         assert_eq!(d.bookmarks.len(), 1);
     }
 
     #[test]
     fn folders_rename_and_delete_without_losing_bookmarks() {
         let mut d = data();
-        create_folder(&mut d, "  Araştırma ").unwrap();
-        assert_eq!(create_folder(&mut d, "ARAŞTIRMA").unwrap(), "Araştırma", "no case duplicates");
+        create_folder(&mut d, "  Araştırma ", 1).unwrap();
+        assert_eq!(create_folder(&mut d, "ARAŞTIRMA", 1).unwrap(), "Araştırma", "no case duplicates");
         add_bookmark(&mut d, "A", "https://a.example/", "Araştırma", 1).unwrap();
-        create_folder(&mut d, "Arşiv").unwrap();
-        assert!(rename_folder(&mut d, "Araştırma", "arşiv").is_err());
-        rename_folder(&mut d, "Araştırma", "Okuma").unwrap();
+        create_folder(&mut d, "Arşiv", 1).unwrap();
+        assert!(rename_folder(&mut d, "Araştırma", "arşiv", 2).is_err());
+        rename_folder(&mut d, "Araştırma", "Okuma", 2).unwrap();
         assert_eq!(d.bookmarks[0].folder, "Okuma");
-        remove_folder(&mut d, "Okuma");
+        remove_folder(&mut d, "Okuma", 3);
         assert_eq!(d.folders, ["Arşiv"]);
         assert_eq!((d.bookmarks.len(), d.bookmarks[0].folder.as_str()), (1, ""));
         for bad in ["", "   ", "a\nb", &"x".repeat(61)] {
-            assert!(create_folder(&mut d, bad).is_err(), "{bad:?}");
+            assert!(create_folder(&mut d, bad, 1).is_err(), "{bad:?}");
         }
     }
 
@@ -329,13 +389,58 @@ mod tests {
     }
 
     #[test]
+    fn changes_are_timestamped_and_deletions_marked() {
+        let mut d = data();
+        let id = add_bookmark(&mut d, "A", "https://a.example/", "İş", 10).unwrap();
+        assert_eq!(d.bookmarks[0].updated_ms, 10);
+        add_bookmark(&mut d, "A", "https://a.example/", "İş", 20).unwrap();
+        assert_eq!(d.bookmarks[0].updated_ms, 10, "saving the same thing again is not a change");
+        update_bookmark(&mut d, &id, "B", "https://a.example/", "İş", 30).unwrap();
+        assert_eq!(d.bookmarks[0].updated_ms, 30);
+        remove_folder(&mut d, "İş", 40);
+        assert_eq!(d.bookmarks[0].updated_ms, 40, "moving out of a folder is a change");
+        remove_bookmark(&mut d, &id, 50);
+        remove_bookmark(&mut d, "nope", 51);
+        set_site_shield(&mut d, "https://a.example/", false, 60).unwrap();
+        set_site_shield(&mut d, "https://a.example/", true, 70).unwrap();
+        let marks: Vec<(MarkKind, &str, u64, bool)> = d.sync_marks.iter().map(|m| (m.kind, m.key.as_str(), m.at, m.deleted)).collect();
+        assert_eq!(
+            marks,
+            [
+                (MarkKind::Folder, "is", 40, true),
+                (MarkKind::Bookmark, id.as_str(), 50, true),
+                (MarkKind::ShieldException, "a.example", 70, true),
+            ]
+        );
+    }
+
+    #[test]
+    fn only_portable_settings_count_as_a_change_to_sync() {
+        let mut d = data();
+        let mut s = d.settings.clone();
+        s.auto_update = false;
+        s.dpi_optimize = true;
+        s.extensions_enabled = true;
+        apply_settings(&mut d, s.clone(), 10);
+        assert_eq!(d.settings_updated_ms, 0, "device-only switches stay on the device");
+        s.cookie_banners = false;
+        apply_settings(&mut d, s, 20);
+        assert_eq!(d.settings_updated_ms, 20);
+        let same = d.theme.clone();
+        apply_theme(&mut d, same, 30);
+        assert_eq!(d.theme_updated_ms, 0);
+        apply_theme(&mut d, Theme { accent: "#38BDF8".into(), ..Theme::default() }, 40);
+        assert_eq!(d.theme_updated_ms, 40);
+    }
+
+    #[test]
     fn site_exceptions_use_the_registrable_domain() {
         let mut d = data();
-        assert_eq!(set_site_shield(&mut d, "https://www.shop.com.tr/x", false).unwrap(), "shop.com.tr");
-        set_site_shield(&mut d, "https://cdn.shop.com.tr/y", false).unwrap();
+        assert_eq!(set_site_shield(&mut d, "https://www.shop.com.tr/x", false, 1).unwrap(), "shop.com.tr");
+        set_site_shield(&mut d, "https://cdn.shop.com.tr/y", false, 2).unwrap();
         assert_eq!(d.shield_exceptions, ["shop.com.tr"]);
-        set_site_shield(&mut d, "https://shop.com.tr/", true).unwrap();
+        set_site_shield(&mut d, "https://shop.com.tr/", true, 3).unwrap();
         assert!(d.shield_exceptions.is_empty());
-        assert!(set_site_shield(&mut d, "about:blank", false).is_err());
+        assert!(set_site_shield(&mut d, "about:blank", false, 4).is_err());
     }
 }

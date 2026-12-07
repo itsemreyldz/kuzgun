@@ -31,6 +31,13 @@ hizmetlerin kullanım şartlarına uygun biçimde kullanmak sizin sorumluluğunu
   olabilir; yasalara ve ağ kurallarına uygunluk size aittir. Türkiye'de erişim engellemelerine
   ilişkin 5651 sayılı Kanun dahil, yürürlükteki mevzuatı gözetin.
 
+### Parola yöneticisi, eşitleme ve eklentiler
+
+* **Eşitleme:** Yalnız kendi cihazlarınız arasında kullanın. Eşleştirme veya paket kodunu bilen kişi
+  verilerinizi (parolalar dahil) alabilir.
+* **Eklentiler:** Üçüncü tarafların yazdığı kodlardır; KUZGUN onları incelemez ve imzalarını
+  doğrulamaz. Neyi yükleyeceğinize siz karar verirsiniz ve lisanslarına uymak size aittir.
+
 ### Kimlik araçları
 
 * **Donanım profili sıfırlama ve parmak izi koruması:** Dolandırıcılık, yasak veya engel aşma,

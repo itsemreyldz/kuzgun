@@ -25,6 +25,10 @@ Yalnızca en son yayımlanan sürüm güvenlik düzeltmesi alır.
 * İmzasız veya değiştirilmiş bir güncellemenin ya da filtre listesinin kabul edilmesi
 * Yerel DoH / TLS vekil sunucusunun başka süreçlerce veya ağdan kötüye kullanılması
 * Gizli sekme veya "Oturumu Temizle" sonrasında iz kalması
+* Bir parolanın kayıtlı olmadığı adrese yazılması, kasa kilitliyken okunabilmesi veya panoda kalması
+* Eşitleme kodunu bilmeyen birinin veri alabilmesi veya gönderebilmesi (yerel ağ veya paket)
+* Bir eklentinin şifreli kasaya veya KUZGUN arayüzüne erişebilmesi; hazırlanmış bir arşivin kendi
+  klasörü dışına yazabilmesi
 
 ## Bilinen sınırlar (açık sayılmaz)
 
@@ -33,6 +37,8 @@ Yalnızca en son yayımlanan sürüm güvenlik düzeltmesi alır.
 * Sayfalar Tauri'nin genel nesnelerini görebilir, dolayısıyla tarayıcının KUZGUN olduğu
   anlaşılabilir. Kabuk komutları sayfalardan reddedilir (uçtan uca testle denetlenir).
 * Cihaza yönetici erişimi olan bir saldırgan kapsam dışıdır.
+* Yüklediğiniz bir eklenti, erişim verdiğiniz sayfalarda yazılan veya doldurulan parolaları okuyabilir.
+* Eklenti arşivlerinin (CRX) imzaları doğrulanmaz.
 
 ## İmza anahtarları
 

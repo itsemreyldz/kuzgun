@@ -1,8 +1,8 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Permissions for the KUZGUN shell window (local app origin only).",
-  "windows": ["main"],
+  "description": "Permissions for the KUZGUN shell UI only: page and extension webviews get none, even inside the same window.",
+  "webviews": ["main"],
   "permissions": [
     "core:default",
     "core:window:allow-set-title",

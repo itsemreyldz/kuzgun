@@ -27,9 +27,11 @@ pub mod memory;
 pub mod migrator;
 pub mod netguard;
 pub mod page_scripts;
+pub mod passwords;
 pub mod shield;
 pub mod storage;
 pub mod summarize;
+pub mod sync;
 pub mod updater;
 
 #[cfg(feature = "uniffi")]
@@ -310,6 +312,7 @@ mod vault_tests {
             url: "https://kuzgun.example/".into(),
             created_ms: 1,
             folder: String::new(),
+            updated_ms: 1,
         });
         v.data_mut().settings.auto_update = false;
         assert_eq!(v.save().unwrap(), 2);
@@ -333,6 +336,7 @@ mod vault_tests {
             url: "https://secret.example/".into(),
             created_ms: 0,
             folder: String::new(),
+            updated_ms: 0,
         });
         v.save().unwrap();
         for f in [SLOT_A_FILE, SLOT_B_FILE] {

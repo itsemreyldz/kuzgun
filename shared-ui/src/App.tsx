@@ -22,6 +22,9 @@ import { shortcutFor } from './lib/shortcuts';
 
 const TOAST_MS = 4000;
 const ToolDialogs = lazy(() => import('./components/ToolDialogs'));
+const PasswordsDrawer = lazy(() => import('./components/PasswordsDrawer'));
+const SyncDrawer = lazy(() => import('./components/SyncDrawer'));
+const ExtensionsDrawer = lazy(() => import('./components/ExtensionsDrawer'));
 
 function NativeRequired() {
   return (
@@ -107,6 +110,11 @@ function Overlays() {
       {panel === 'history' && <HistoryDrawer />}
       {panel === 'downloads' && <DownloadsDrawer />}
       {panel === 'settings' && <SettingsDrawer />}
+      <Suspense fallback={null}>
+        {panel === 'passwords' && <PasswordsDrawer />}
+        {panel === 'sync' && <SyncDrawer />}
+        {panel === 'extensions' && <ExtensionsDrawer />}
+      </Suspense>
       {palette && <CommandPalette />}
       {clear && <ClearSessionDialog />}
       {tool && (

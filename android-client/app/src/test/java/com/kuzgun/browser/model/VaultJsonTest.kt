@@ -49,12 +49,13 @@ class VaultJsonTest {
     }
 
     @Test fun savingSettingsKeepsTheDesktopOnlyChoices() {
-        val v = VaultJson.parse("""{"schema_version":4,"settings":{"dpi_optimize":true,"search_cockpit":false},"hardware_seed":4000000000}""")
+        val v = VaultJson.parse("""{"schema_version":5,"settings":{"dpi_optimize":true,"search_cockpit":false,"extensions_enabled":true},"hardware_seed":4000000000}""")
         assertEquals(4000000000L, v.hardwareSeed)
         val s = VaultJson.encode(v.settings.copy(autoUpdate = false))
         assertTrue(s, s.contains("\"dpi_optimize\":true"))
         assertTrue(s, s.contains("\"search_cockpit\":false"))
         assertTrue(s, s.contains("\"game_mode_auto\":true"))
+        assertTrue(s, s.contains("\"extensions_enabled\":true"))
     }
 
     @Test fun telemetryMatchesTheWebImplementation() {

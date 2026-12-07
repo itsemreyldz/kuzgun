@@ -12,10 +12,10 @@
 
 ### [Web sitesi · Website](https://kuzgun.itsemreyldz.workers.dev)
 
-**İndir · Download (v0.1.1)**<br>
-[Kurulum · Installer (.exe)](https://github.com/itsemreyldz/kuzgun/releases/download/v0.1.1/KUZGUN_0.1.1_x64-setup.exe) ·
-[MSI](https://github.com/itsemreyldz/kuzgun/releases/download/v0.1.1/KUZGUN_0.1.1_x64_tr-TR.msi) ·
-[Taşınabilir · Portable (.zip)](https://github.com/itsemreyldz/kuzgun/releases/download/v0.1.1/KUZGUN-portable-0.1.1.zip) ·
+**İndir · Download (v0.2.0)**<br>
+[Kurulum · Installer (.exe)](https://github.com/itsemreyldz/kuzgun/releases/download/v0.2.0/KUZGUN_0.2.0_x64-setup.exe) ·
+[MSI](https://github.com/itsemreyldz/kuzgun/releases/download/v0.2.0/KUZGUN_0.2.0_x64_tr-TR.msi) ·
+[Taşınabilir · Portable (.zip)](https://github.com/itsemreyldz/kuzgun/releases/download/v0.2.0/KUZGUN-portable-0.2.0.zip) ·
 [Tüm sürümler · All releases](https://github.com/itsemreyldz/kuzgun/releases)
 
 **[ [Türkçe](#türkçe) | [English](#english) ]**
@@ -29,7 +29,7 @@
 ## Türkçe
 
 KUZGUN, Windows için **yerel öncelikli, sunucusuz ve telemetrisiz** bir masaüstü tarayıcısıdır.
-Hesap açmazsınız; yer imleriniz, geçmişiniz ve ayarlarınız cihazınızdaki şifreli kasada durur.
+Hesap açmazsınız; yer imleriniz, geçmişiniz, parolalarınız ve ayarlarınız cihazınızdaki şifreli kasada durur.
 Güncellemeler ve filtre listesi GitHub Releases üzerindeki imzalı statik dosyalardan gelir;
 arada bir KUZGUN sunucusu yoktur.
 
@@ -76,6 +76,28 @@ Aşağıdaki görsellerin tümü çalışan uygulamadan, boş bir deneme kasası
 * **KUZGUN Arama:** Google sonuçları cihazınızda temizlenir (reklam ve izleme parametreleri) ve
   KUZGUN görünümüyle gösterilir.
 
+**Parola yöneticisi**
+
+* Kayıtlar şifreli kasanın içindedir; kasa kilitliyken hiçbiri okunamaz
+* 8–128 karakterlik güçlü parola üretici ve iki adımlı doğrulama (TOTP) kodları
+* Doldurma ve kaydetme yalnız siz istediğinizde olur; parola yalnız kayıtlı olduğu sitenin adresine
+  yazılır
+* Kopyalananlar Windows pano geçmişine ve bulut panosuna alınmaz, 30 saniye sonra panodan silinir
+
+**Sunucusuz cihaz eşitleme**
+
+* Aynı ağdaki iki bilgisayar tek seferlik bir kodla doğrudan eşleşir, ya da şifreli bir
+  `.kuzgun-sync` dosyası taşırsınız (XChaCha20-Poly1305). Sunucu ve hesap yoktur.
+* Yer imleri, klasörler, parolalar, ayarlar, tema ve Kalkan istisnaları eşitlenir; geçmiş ve sekmeler
+  gönderilmez. Aynı kayıt iki yerde değiştiyse yeni olan kalır.
+
+**Eklentiler**
+
+* **Manifest V3** eklentileri klasörden veya `.zip` / `.crx` arşivinden yüklenir; izinler kurulumdan
+  önce gösterilir
+* Varsayılan olarak kapalıdır. Gizli sekmelerde ve KUZGUN arayüzünde çalışmaz, şifreli kasaya
+  erişemez.
+
 **Gamer Pulse**
 
 Tam ekran bir oyun algılandığında (veya araç çubuğundan açtığınızda) arka plan sekmeleri uyutulur,
@@ -102,7 +124,7 @@ indirmeler kısılır ve **GAMER PULSE AKTİF** rozeti görünür. Algılama ola
 
 * **Şifreli kasa:** Argon2id (64 MB, 3 tur, 4 şerit) ile türetilen anahtar, **XChaCha20-Poly1305**
   ile şifreleme, atomik A/B yazımı. Ana parola kurtarılamaz.
-* **Sayfa ile kabuk ayrımı:** web sayfalarından gelen kabuk komutları reddedilir.
+* **Sayfa ile kabuk ayrımı:** web sayfalarından ve eklentilerden gelen kabuk komutları reddedilir.
 * **Sunucu yok:** güncellemeler ve filtre listesi Ed25519 imzalıdır.
 * **Sıfır telemetri:** uygulama kendisi hakkında hiçbir yere veri göndermez. Tarayıcının kurduğu
   bağlantıların tamamı [PRIVACY.md](PRIVACY.md) dosyasında listelenir.
@@ -143,8 +165,14 @@ indirmeler kısılır ve **GAMER PULSE AKTİF** rozeti görünür. Algılama ola
 
 ### Bilinmesi gerekenler
 
-* Şimdilik yalnızca **Windows**. Android ve iOS klasörleri iskelet aşamasındadır.
-* Eklenti desteği, cihazlar arası eşitleme ve parola yöneticisi **yoktur**.
+* Şimdilik yalnızca **Windows**. Android ve iOS klasörleri iskelet aşamasındadır; parola yöneticisi
+  ve eşitleme ekranları orada yoktur.
+* Eşitleme **kendiliğinden çalışmaz**: her seferinde siz başlatırsınız. Diğer cihaz otomatik
+  bulunmaz (bağlantı veya adres girilir) ve KUZGUN, QR kodunu kamerayla okumaz.
+* Parola yöneticisi formları kendiliğinden doldurmaz ve başka tarayıcılardan parola aktarmaz.
+* Eklentiler için **mağaza ve otomatik güncelleme yoktur**, arşiv imzaları doğrulanmaz ve her Chrome
+  eklenti özelliği çalışmayabilir. Bir siteye erişim verdiğiniz eklenti, orada yazdığınız veya
+  doldurduğunuz parolaları da okuyabilir.
 * Parmak izi koruması izlenmeyi zorlaştırır ama **anonimlik sağlamaz**; IP adresiniz gizlenmez.
 * Videonun içine gömülü sponsor bölümleri atlanmaz.
 
@@ -178,7 +206,7 @@ Ayrıntılar: [LICENSE](LICENSE) · [Gizlilik](PRIVACY.md) · [Kullanım şartla
 ## English
 
 KUZGUN is a **local-first, serverless, telemetry-free** desktop browser for Windows. There is no
-account; your bookmarks, history and settings stay in an encrypted vault on your device. Updates
+account; your bookmarks, history, passwords and settings stay in an encrypted vault on your device. Updates
 and the filter list are signed static files on GitHub Releases, with no KUZGUN server in between.
 
 The interface is in Turkish, and the screenshots show it as it is.
@@ -226,6 +254,29 @@ All images below come from the running app, with an empty throw-away vault.
 * **KUZGUN Search:** Google results are cleaned on your device (ads and tracking parameters) and
   shown in the KUZGUN style.
 
+**Password manager**
+
+* Logins live inside the encrypted vault; none of them can be read while the vault is locked
+* A strong password generator (8–128 characters) and two-step verification (TOTP) codes
+* Filling and saving happen only when you ask, and a password is typed only into the address it was
+  saved for
+* Copied values stay out of Windows clipboard history and cloud clipboard, and are cleared after 30
+  seconds
+
+**Serverless device sync**
+
+* Two computers on the same network pair directly with a one-time code, or you carry an encrypted
+  `.kuzgun-sync` file across (XChaCha20-Poly1305). No server, no account.
+* Bookmarks, folders, passwords, settings, theme and Shield exceptions are synced; history and tabs
+  are not sent. If a record changed on both sides, the newer one wins.
+
+**Extensions**
+
+* **Manifest V3** extensions install from a folder or a `.zip` / `.crx` archive; permissions are
+  shown before installing
+* Off by default. They do not run in private tabs or in KUZGUN's own interface, and cannot reach the
+  encrypted vault.
+
 **Gamer Pulse**
 
 When a full-screen game is detected (or when you switch it on from the toolbar), background tabs are
@@ -254,7 +305,7 @@ event-based.
 
 * **Encrypted vault:** key derived with Argon2id (64 MB, 3 iterations, 4 lanes), encryption with
   **XChaCha20-Poly1305**, atomic A/B writes. The master password cannot be recovered.
-* **Pages are separated from the shell:** shell commands coming from web pages are refused.
+* **Pages are separated from the shell:** shell commands coming from web pages and extensions are refused.
 * **No server:** updates and the filter list are signed with Ed25519.
 * **Zero telemetry:** the app sends no data about itself anywhere. Every connection the browser
   makes is listed in [PRIVACY.md](PRIVACY.md) (in Turkish).
@@ -295,8 +346,15 @@ event-based.
 
 ### Good to know
 
-* **Windows only** for now. The Android and iOS folders are skeletons.
-* There is **no** extension support, device sync or password manager.
+* **Windows only** for now. The Android and iOS folders are skeletons; they have no password manager or
+  sync screens.
+* Sync is **not automatic**: you start it each time. The other device is not discovered for you (you
+  enter the link or address), and KUZGUN does not scan the QR code with a camera.
+* The password manager does not fill forms by itself and does not import passwords from other
+  browsers.
+* Extensions have **no store and no automatic updates**, archive signatures are not verified, and not
+  every Chrome extension feature works. An extension you give access to a site can also read the
+  passwords typed or filled there.
 * Fingerprinting protection makes tracking harder but **does not make you anonymous**; your IP
   address is not hidden.
 * Sponsor segments embedded in a video are not skipped.

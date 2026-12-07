@@ -21,6 +21,7 @@ const DEFAULTS: Settings = {
   youtube_cleaner: true,
   game_mode_auto: true,
   dpi_optimize: false,
+  extensions_enabled: false,
 };
 
 const STEPS = ['Hoş geldiniz', 'Gizlilik', 'Ana parola'] as const;

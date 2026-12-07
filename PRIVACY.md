@@ -16,6 +16,9 @@ yönlendirdiği** bağlantıların tamamı yazılıdır.
 | Veri | Nerede | Koruma |
 |---|---|---|
 | Yer imleri, geçmiş, oturum, ayarlar, site istisnaları, donanım profili tohumu | Kasa dosyası | Argon2id + XChaCha20-Poly1305. Ana parola kurtarılamaz. |
+| Kaydettiğiniz parolalar, kullanıcı adları, doğrulama anahtarları ve notlar | Kasa dosyası | Aynı şifreleme. Kasa kilitliyken okunamaz. |
+| Dışa aktardığınız `.kuzgun-sync` dosyası | Seçtiğiniz yer | Tek seferlik kodla XChaCha20-Poly1305. Dosyayı KUZGUN silmez. |
+| Yüklediğiniz eklentiler ve onların depoladıkları | Uygulama veri klasörü ve WebView2 profili | Windows kullanıcı hesabınız. Kasa ile **şifrelenmez**. |
 | Çerezler, site verileri, önbellek | WebView2 profil klasörü | Windows kullanıcı hesabınız. Kasa ile **şifrelenmez**. "Oturumu Temizle" siler. |
 | Kaydetmediğiniz indirmeler | Oturum önbelleği | Oturum temizlenince silinir. |
 | İndirip "Kaydet" dediğiniz dosyalar | Seçtiğiniz yer | KUZGUN artık yönetmez. |
@@ -31,6 +34,9 @@ yönlendirdiği** bağlantıların tamamı yazılıdır.
 | "Sayfayı Özetle" dediğinizde | Açık sayfanın sitesi | Sayfa yeniden istenir; özet cihazda çıkarılır | Kullanmayın |
 | Açılıştan kısa süre sonra ve 6 saatte bir | GitHub (sürüm ve filtre listesi) | IP adresiniz ve istek bilgisi | Ayarlar → Otomatik güncelleme |
 | Ağ optimizasyonunu açtığınızda | Cloudflare (1.1.1.1), yanıt vermezse Google (8.8.8.8) | Gezdiğiniz alan adları (şifreli DNS sorgusu) | Varsayılan olarak kapalıdır |
+| "Eşleştirme kodu oluştur" dediğinizde (en çok 5 dakika) | Aynı yerel ağdaki cihazlar | Bu bilgisayarın bir bağlantı noktasını dinlediği; veri yalnız kodu bilen cihaza, şifreli gider | İptal edin veya paneli kapatın |
+| "Bağlan ve eşitle" dediğinizde | Girdiğiniz yerel ağ adresi | IP adresiniz ve uçtan uca şifreli eşitleme verisi | Kullanmayın |
+| Eklenti desteğini açıp eklenti yüklediğinizde | Eklentinin bağlandığı sunucular | Eklentinin gönderdikleri | Varsayılan olarak kapalıdır |
 
 Güncelleme dosyaları Ed25519 imzasıyla doğrulanır; imzasız veya değiştirilmiş dosya uygulanmaz.
 
@@ -39,6 +45,17 @@ Güncelleme dosyaları Ed25519 imzasıyla doğrulanır; imzasız veya değiştir
 KUZGUN Arama, çerez kutusu reddedici, YouTube reklam atlayıcı ve gece modu, size gelen sayfayı
 **yalnızca cihazınızda** değiştirir. Yerel OCR, açık sayfanın görüntüsünü Windows'un yerleşik
 OCR bileşeniyle okur; görüntü bellekte tutulur ve diske yazılmaz. QR kodu cihazda üretilir.
+
+## Parola yöneticisi, pano ve eşitleme
+
+"Doldur" dediğinizde parola yalnız kayıtlı olduğu adresteki sayfaya yazılır. "Bu sayfadaki girişi
+kaydet" dediğinizde sayfadaki giriş formu bir kez okunur; siz onaylamadan kaydedilmez. KUZGUN
+formları arka planda okumaz. Kopyaladığınız kullanıcı adı, parola ve kodlar Windows pano geçmişine
+ve bulut panosuna alınmaz ve 30 saniye sonra silinir; bu süre içinde bilgisayarınızdaki başka
+uygulamalar panoyu okuyabilir.
+
+Eşitleme yalnız siz başlattığınızda çalışır. Yer imleri, klasörler, parolalar, ayarlar, tema ve
+Kalkan istisnaları gider; geçmiş ve açık sekmeler gitmez.
 
 ## Yer imi içe aktarma
 
@@ -51,6 +68,9 @@ geçmiş okunmaz.
   güncellemeleri Microsoft'un koşullarına ve Windows ayarlarınıza tabidir.
 * WebView2'nin SmartScreen denetimi, adreslerin Microsoft'a sorulmaması için **kapatılmıştır**.
   Bunun karşılığında zararlı site uyarısı da almazsınız.
+* Yüklediğiniz eklentiler üçüncü tarafların kodudur. Erişim verdiğiniz sayfaların içeriğini, orada
+  yazdığınız parolalar dahil, okuyup gönderebilirler; kendi bağlantıları KUZGUN'un denetimi
+  dışındadır. Eklentiler şifreli kasaya erişemez.
 * Ziyaret ettiğiniz siteler kendi gizlilik politikalarına tabidir. Parmak izi koruması ve
   donanım profili izlenmeyi zorlaştırır, **anonimlik sağlamaz**; IP adresiniz gizlenmez.
 

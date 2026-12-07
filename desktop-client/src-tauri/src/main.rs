@@ -30,9 +30,12 @@ use tauri::{AppHandle, Emitter, Manager, State, Url, WebviewWindowBuilder};
 use tauri_plugin_updater::UpdaterExt;
 
 mod downloads;
+mod extensions;
 mod gamer;
 mod ocr;
+mod pairing;
 mod panes;
+mod passwords;
 mod proxy;
 mod shortcuts;
 mod tools;
@@ -111,6 +114,15 @@ struct AppState {
     dpi_port: Option<u16>,
     /// Page picture waiting for its OCR selection (RAM only).
     capture: Mutex<Option<Vec<u8>>>,
+    /// The secret last copied, so it can be taken off the clipboard.
+    copied: Arc<passwords::CopiedSecret>,
+    /// A login read from a page, waiting for the user's yes.
+    pending_login: Mutex<Option<passwords::PendingLogin>>,
+    /// Open pairing window for device sync.
+    sync_host: Mutex<Option<pairing::Host>>,
+    extensions: extensions::Store,
+    /// This run loads extensions (and keeps the UI in its own engine profile).
+    extensions_on: bool,
 }
 
 impl AppState {
@@ -135,6 +147,7 @@ impl AppState {
         // Read when the browser engine starts, before the vault is unlocked.
         set_marker(&self.data_dir.join("cookies.allow"), !s.block_third_party_cookies);
         set_marker(&self.data_dir.join("dpi.on"), s.dpi_optimize);
+        set_marker(&self.data_dir.join("extensions.on"), s.extensions_enabled);
     }
 
     /// Change the vault and persist it; returns what the change produced.
@@ -212,7 +225,8 @@ struct VaultView {
 
 fn view(v: &Vault) -> VaultView {
     VaultView {
-        data: v.data().clone(),
+        // Saved logins stay in Rust.
+        data: v.data().public_view(),
         generation: v.generation(),
         recovered: v.recovered(),
         migrated_from: v.migrated_from(),
@@ -342,6 +356,10 @@ fn vault_lock(app: AppHandle, state: State<'_, AppState>) {
     // Dropping the Vault zeroizes and unlocks its key.
     *state.vault.lock() = None;
     *state.capture.lock() = None;
+    *state.pending_login.lock() = None;
+    state.copied.wipe();
+    pairing::stop_host(&state);
+    extensions::close_popup(&app);
     state.pulse.set_manual(false);
     tools::watch_games(&app, &state, false);
     // The site list is vault data too.
@@ -373,7 +391,7 @@ async fn vault_change_password(state: State<'_, AppState>, new_password: String)
 #[tauri::command]
 fn vault_update_settings(app: AppHandle, state: State<'_, AppState>, settings: Settings) -> CmdResult<VaultView> {
     let out = state.with_vault(|v| {
-        v.data_mut().settings = settings.clone();
+        library::apply_settings(v.data_mut(), settings.clone(), now_ms());
         v.save()?;
         Ok(view(v))
     })?;
@@ -387,7 +405,7 @@ fn vault_update_settings(app: AppHandle, state: State<'_, AppState>, settings: S
 fn vault_update_theme(state: State<'_, AppState>, theme: Theme) -> CmdResult<VaultView> {
     let theme = theme.validated()?;
     state.with_vault(|v| {
-        v.data_mut().theme = theme;
+        library::apply_theme(v.data_mut(), theme, now_ms());
         v.save()?;
         Ok(view(v))
     })
@@ -396,7 +414,9 @@ fn vault_update_theme(state: State<'_, AppState>, theme: Theme) -> CmdResult<Vau
 #[tauri::command]
 fn vault_set_ghost_decoy(state: State<'_, AppState>, decoy: DecoyKind) -> CmdResult<VaultView> {
     state.with_vault(|v| {
-        v.data_mut().settings.ghost_decoy = decoy;
+        let mut settings = v.data().settings.clone();
+        settings.ghost_decoy = decoy;
+        library::apply_settings(v.data_mut(), settings, now_ms());
         v.save()?;
         Ok(view(v))
     })
@@ -424,14 +444,14 @@ async fn vault_update_bookmark(
     url: String,
     folder: String,
 ) -> CmdResult<VaultView> {
-    Ok(state.edit(|d| library::update_bookmark(d, &id, &title, &url, &folder))?.1)
+    Ok(state.edit(|d| library::update_bookmark(d, &id, &title, &url, &folder, now_ms()))?.1)
 }
 
 #[tauri::command]
 async fn vault_remove_bookmark(state: State<'_, AppState>, id: String) -> CmdResult<VaultView> {
     Ok(state
         .edit(|d| {
-            library::remove_bookmark(d, &id);
+            library::remove_bookmark(d, &id, now_ms());
             Ok(())
         })?
         .1)
@@ -439,19 +459,19 @@ async fn vault_remove_bookmark(state: State<'_, AppState>, id: String) -> CmdRes
 
 #[tauri::command]
 async fn vault_create_folder(state: State<'_, AppState>, name: String) -> CmdResult<VaultView> {
-    Ok(state.edit(|d| library::create_folder(d, &name))?.1)
+    Ok(state.edit(|d| library::create_folder(d, &name, now_ms()))?.1)
 }
 
 #[tauri::command]
 async fn vault_rename_folder(state: State<'_, AppState>, from: String, to: String) -> CmdResult<VaultView> {
-    Ok(state.edit(|d| library::rename_folder(d, &from, &to))?.1)
+    Ok(state.edit(|d| library::rename_folder(d, &from, &to, now_ms()))?.1)
 }
 
 #[tauri::command]
 async fn vault_remove_folder(state: State<'_, AppState>, name: String) -> CmdResult<VaultView> {
     Ok(state
         .edit(|d| {
-            library::remove_folder(d, &name);
+            library::remove_folder(d, &name, now_ms());
             Ok(())
         })?
         .1)
@@ -501,7 +521,7 @@ async fn session_save(state: State<'_, AppState>, tabs: Vec<SessionTab>) -> CmdR
 /// Switch the shield off (or on again) for the site of `url`.
 #[tauri::command]
 async fn shield_set_site(state: State<'_, AppState>, url: String, enabled: bool) -> CmdResult<VaultView> {
-    let (_, out) = state.edit(|d| library::set_site_shield(d, &url, enabled))?;
+    let (_, out) = state.edit(|d| library::set_site_shield(d, &url, enabled, now_ms()))?;
     state.shield.set_exceptions(out.data.shield_exceptions.iter().cloned());
     Ok(out)
 }
@@ -643,7 +663,9 @@ fn shield_set_enabled(state: State<'_, AppState>, enabled: bool) -> CmdResult<()
     state.shield.set_enabled(enabled);
     // Persist the choice if the vault is open; a locked vault keeps it for the session.
     if let Some(v) = state.vault.lock().as_mut() {
-        v.data_mut().settings.shield_enabled = enabled;
+        let mut settings = v.data().settings.clone();
+        settings.shield_enabled = enabled;
+        library::apply_settings(v.data_mut(), settings, now_ms());
         v.save()?;
     }
     Ok(())
@@ -675,6 +697,8 @@ async fn page_summary(state: State<'_, AppState>, url: String) -> CmdResult<Page
 /// cookies, caches, storage and downloads that were not saved.
 fn burn_traces(app: &AppHandle, state: &AppState) {
     state.shield.burn();
+    state.copied.wipe();
+    extensions::close_popup(app);
     panes::clear_all_data(app);
     state.downloads.wipe();
     // Stop transfers, then delete whatever they still held open.
@@ -914,7 +938,11 @@ fn build_main_window(app: &AppHandle, state: &AppState) -> tauri::Result<()> {
         .initialization_script("Object.freeze(Object.prototype);")
         .initialization_script_for_all_frames(shield.fingerprint_guard_script())
         .on_navigation(move |url| navigation_allowed(url, dev, &shield));
-    if state.portable {
+    if state.extensions_on {
+        // Extensions run on pages; they must not share a profile with this UI.
+        let base = if state.portable { state.data_dir.clone() } else { app.path().app_local_data_dir()? };
+        builder = builder.data_directory(base.join("webview-ui"));
+    } else if state.portable {
         builder = builder.data_directory(state.data_dir.join("webview"));
     }
     builder.build()?;
@@ -986,6 +1014,32 @@ macro_rules! app_handlers {
             tools::game_set_manual,
             tools::dpi_running,
             tools::app_relaunch,
+            passwords::passwords_list,
+            passwords::passwords_for_url,
+            passwords::passwords_add,
+            passwords::passwords_update,
+            passwords::passwords_remove,
+            passwords::passwords_reveal,
+            passwords::passwords_copy,
+            passwords::passwords_copy_text,
+            passwords::passwords_generate,
+            passwords::passwords_fill,
+            passwords::passwords_capture,
+            passwords::passwords_capture_save,
+            passwords::passwords_capture_discard,
+            pairing::sync_host_start,
+            pairing::sync_host_stop,
+            pairing::sync_connect,
+            pairing::sync_export,
+            pairing::sync_pick_package,
+            pairing::sync_import,
+            extensions::extensions_list,
+            extensions::extensions_pick,
+            extensions::extensions_install,
+            extensions::extensions_discard,
+            extensions::extensions_set_enabled,
+            extensions::extensions_remove,
+            extensions::extensions_open,
             $($extra)*
         ]
     };
@@ -999,6 +1053,20 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
 #[cfg(feature = "e2e")]
 fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
     app_handlers!(e2e::e2e_views, e2e::e2e_pane_eval, e2e::e2e_pane_key, e2e::e2e_pane_read, e2e::e2e_clipboard,)
+}
+
+/// Commands are for the shell UI. Page and extension webviews already have no
+/// capability; this refuses them again at the door.
+fn only_the_shell(
+    handler: impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static,
+) -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
+    move |invoke| {
+        if invoke.message.webview_ref().label() != "main" {
+            invoke.resolver.reject("forbidden");
+            return true;
+        }
+        handler(invoke)
+    }
 }
 
 /// A second launch only brings the running window forward.
@@ -1031,6 +1099,11 @@ fn main() {
                 port
             });
             let state = AppState {
+                copied: Arc::default(),
+                pending_login: Mutex::new(None),
+                sync_host: Mutex::new(None),
+                extensions: extensions::Store::new(&data_dir),
+                extensions_on: cfg!(windows) && data_dir.join("extensions.on").exists(),
                 downloads: Arc::new(Downloads::new(data_dir.join("downloads-cache"))),
                 browser_args: browser_args(&data_dir, dpi_port),
                 pulse: Arc::default(),
@@ -1051,16 +1124,22 @@ fn main() {
             spawn_background_updates(app.handle().clone());
             Ok(())
         })
-        .invoke_handler(handlers())
+        .invoke_handler(only_the_shell(handlers()))
         .build(tauri::generate_context!())
         .expect("KUZGUN failed to start")
-        .run(|app, event| {
-            // Unsaved downloads do not outlive the session.
-            if let tauri::RunEvent::Exit = event {
+        .run(|app, event| match event {
+            // An extension window must not keep KUZGUN running once its own window is gone.
+            tauri::RunEvent::WindowEvent { label, event: tauri::WindowEvent::Destroyed, .. } if label == panes::MAIN_LABEL => {
+                extensions::close_popup(app);
+            }
+            // Unsaved downloads and copied secrets do not outlive the session.
+            tauri::RunEvent::Exit => {
                 if let Some(state) = app.try_state::<AppState>() {
+                    state.copied.wipe();
                     state.downloads.wipe();
                 }
             }
+            _ => {}
         });
 }
 

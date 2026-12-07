@@ -52,6 +52,7 @@ public struct Settings: Codable, Equatable {
     public var youtubeCleaner: Bool
     public var gameModeAuto: Bool
     public var dpiOptimize: Bool
+    public var extensionsEnabled: Bool
 
     enum CodingKeys: String, CodingKey {
         case autoUpdate = "auto_update", shieldEnabled = "shield_enabled"
@@ -61,13 +62,14 @@ public struct Settings: Codable, Equatable {
         case sleepAfterMinutes = "sleep_after_minutes", preconnect
         case searchCockpit = "search_cockpit", cookieBanners = "cookie_banners"
         case youtubeCleaner = "youtube_cleaner", gameModeAuto = "game_mode_auto", dpiOptimize = "dpi_optimize"
+        case extensionsEnabled = "extensions_enabled"
     }
 
     public init(autoUpdate: Bool = true, shieldEnabled: Bool = true, blockThirdPartyCookies: Bool = true,
                 fingerprintGuard: Bool = true, ghostDecoy: DecoyKind = .news, saveHistory: Bool = true,
                 memorySaver: Bool = true, sleepAfterMinutes: Int = 15, preconnect: Bool = true,
                 searchCockpit: Bool = true, cookieBanners: Bool = true, youtubeCleaner: Bool = true,
-                gameModeAuto: Bool = true, dpiOptimize: Bool = false) {
+                gameModeAuto: Bool = true, dpiOptimize: Bool = false, extensionsEnabled: Bool = false) {
         self.autoUpdate = autoUpdate; self.shieldEnabled = shieldEnabled
         self.blockThirdPartyCookies = blockThirdPartyCookies
         self.fingerprintGuard = fingerprintGuard; self.ghostDecoy = ghostDecoy
@@ -75,6 +77,7 @@ public struct Settings: Codable, Equatable {
         self.sleepAfterMinutes = sleepAfterMinutes; self.preconnect = preconnect
         self.searchCockpit = searchCockpit; self.cookieBanners = cookieBanners
         self.youtubeCleaner = youtubeCleaner; self.gameModeAuto = gameModeAuto; self.dpiOptimize = dpiOptimize
+        self.extensionsEnabled = extensionsEnabled
     }
 
     public init(from decoder: Decoder) throws {
@@ -93,6 +96,7 @@ public struct Settings: Codable, Equatable {
         youtubeCleaner = try c.decodeIfPresent(Bool.self, forKey: .youtubeCleaner) ?? true
         gameModeAuto = try c.decodeIfPresent(Bool.self, forKey: .gameModeAuto) ?? true
         dpiOptimize = try c.decodeIfPresent(Bool.self, forKey: .dpiOptimize) ?? false
+        extensionsEnabled = try c.decodeIfPresent(Bool.self, forKey: .extensionsEnabled) ?? false
     }
 }
 

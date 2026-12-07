@@ -44,7 +44,9 @@ pub const EVT_PANE: &str = "kuzgun://pane";
 /// Private scheme pages use to message the shell (always cancelled).
 pub const CMD_SCHEME: &str = "kuzgun-cmd";
 
-const MAIN_LABEL: &str = "main";
+pub(crate) const MAIN_LABEL: &str = "main";
+#[cfg(windows)]
+const CLEANER_LABEL: &str = "cleaner";
 const MAX_PANES: usize = 32;
 const MAX_URL_LEN: usize = 2048;
 const MAX_TITLE_CHARS: usize = 200;
@@ -500,6 +502,48 @@ pub fn webview(app: &AppHandle, id: &str) -> Option<tauri::Webview> {
     app.get_webview(&label(id))
 }
 
+/// Engine options every page webview shares (WebView2 refuses a second set on
+/// the same profile).
+fn page_profile<R: tauri::Runtime>(builder: WebviewBuilder<R>, state: &AppState) -> WebviewBuilder<R> {
+    let builder = builder.additional_browser_args(&state.browser_args).browser_extensions_enabled(state.extensions_on);
+    if state.portable {
+        builder.data_directory(state.data_dir.join("webview"))
+    } else {
+        builder
+    }
+}
+
+/// An open page that is not private, if there is one.
+pub fn public_page(app: &AppHandle, state: &AppState) -> Option<tauri::Webview> {
+    let id = state.panes.entries.lock().iter().find(|(_, e)| !e.private).map(|(id, _)| id.clone())?;
+    webview(app, &id)
+}
+
+/// With extensions on, pages live in another profile than the UI; clear it
+/// through a short-lived webview that stays until the engine is done.
+#[cfg(windows)]
+fn clear_page_profile(app: &AppHandle) {
+    let app = app.clone();
+    // Creating a webview waits for the main thread, so not from here.
+    std::thread::spawn(move || {
+        let state = app.state::<AppState>();
+        let _serial = state.panes.gate.lock();
+        let (Some(window), Ok(blank)) = (app.get_window(MAIN_LABEL), Url::parse("about:blank")) else { return };
+        if app.get_webview(CLEANER_LABEL).is_some() {
+            return;
+        }
+        let builder = page_profile(WebviewBuilder::new(CLEANER_LABEL, WebviewUrl::External(blank)), &state);
+        let Ok(wv) = window.add_child(builder, LogicalPosition::new(0.0, 0.0), LogicalSize::new(1.0, 1.0)) else { return };
+        let _ = wv.hide();
+        let closing = wv.clone();
+        let _ = wv.with_webview(move |platform| {
+            crate::webview2::clear_profile(&platform, move || {
+                std::thread::spawn(move || closing.close());
+            })
+        });
+    });
+}
+
 /// What the vault says a new page should be created with.
 #[derive(Default)]
 struct PageSetup {
@@ -645,9 +689,8 @@ fn create_pane(
     // Windows: start empty so the engine hooks are in place before the first request.
     let initial = if cfg!(windows) { Url::parse("about:blank").map_err(|e| e.to_string())? } else { parsed };
 
-    let mut builder = WebviewBuilder::new(label(id), WebviewUrl::External(initial))
+    let mut builder = page_profile(WebviewBuilder::new(label(id), WebviewUrl::External(initial)), state)
         .incognito(private)
-        .additional_browser_args(&state.browser_args)
         .disable_drag_drop_handler() // let sites use normal HTML5 drag & drop / file drops
         .initialization_script(pane_script(&token))
         .on_navigation(move |u| handle_navigation(&nav_app, &nav_entries, &nav_id, &nav_token, &nav_shield, u))
@@ -694,11 +737,6 @@ fn create_pane(
             tauri::webview::NewWindowResponse::Deny
         });
     }
-    if state.portable {
-        // Every webview of the app must share one data directory (WebView2 requirement).
-        builder = builder.data_directory(state.data_dir.join("webview"));
-    }
-
     let wv = window
         .add_child(builder, LogicalPosition::new(rect.x, rect.y), LogicalSize::new(rect.w, rect.h))
         .map_err(|e| e.to_string())?;
@@ -706,7 +744,7 @@ fn create_pane(
         wv.hide().map_err(|e| e.to_string())?;
     }
     #[cfg(windows)]
-    install_hooks(app, state, id, url, setup.identity, &wv)?;
+    install_hooks(app, state, id, url, private, setup.identity, &wv)?;
     Ok(())
 }
 
@@ -716,6 +754,7 @@ fn install_hooks(
     state: &AppState,
     id: &str,
     url: &str,
+    private: bool,
     identity: Option<HardwareProfile>,
     wv: &tauri::Webview,
 ) -> Result<(), String> {
@@ -751,12 +790,20 @@ fn install_hooks(
         shield_changed: Box::new(move || crate::shield_changed(&shield_app)),
         downloads_changed: Box::new(move || crate::downloads_changed(&download_app)),
     };
+    // Private tabs run without extensions.
+    let extensions = (state.extensions_on && !private).then(|| state.extensions.engine_set());
+    let synced_app = app.clone();
     let target = url.to_string();
     let failed_app = app.clone();
     let failed_id = id.to_string();
     wv.with_webview(move |platform| {
         // Fail closed: a page that cannot be filtered is not loaded.
-        if crate::webview2::attach_and_load(&platform, hooks, &target).is_err() {
+        let extensions = extensions.map(|set| {
+            let report: crate::webview2::Report =
+                Box::new(move |synced| synced_app.state::<AppState>().extensions.engine_synced(&synced));
+            (set, report)
+        });
+        if crate::webview2::attach_and_load(&platform, hooks, &target, extensions).is_err() {
             emit(&failed_app, &PaneEvent::LoadError { id: failed_id, url: target, code: "engine".into() });
         }
     })
@@ -883,6 +930,10 @@ pub fn history(app: &AppHandle, id: &str, action: &str) -> CmdResult<()> {
 pub fn clear_all_data(app: &AppHandle) {
     for (_, wv) in app.webviews() {
         let _ = wv.clear_all_browsing_data();
+    }
+    #[cfg(windows)]
+    if app.try_state::<AppState>().is_some_and(|s| s.extensions_on) {
+        clear_page_profile(app);
     }
 }
 

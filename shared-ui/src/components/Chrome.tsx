@@ -16,6 +16,9 @@ import {
   ForwardIcon,
   GamepadIcon,
   GearIcon,
+  KeyIcon,
+  PuzzleIcon,
+  SyncIcon,
   LockIcon,
   MaximizeIcon,
   MinimizeIcon,
@@ -139,7 +142,9 @@ function MoreButton() {
       { label: 'Gece modu (bu sekme)', icon: <MoonIcon width={14} height={14} />, hint: 'Alt+D', checked: dark, separated: true, run: () => void s.toggleForceDark() },
       { label: 'Alandan metin oku', icon: <ScanIcon width={14} height={14} />, hint: 'Alt+S', run: () => void s.readArea() },
       { label: 'QR ile aktar', icon: <QrIcon width={14} height={14} />, hint: 'Alt+Q', run: () => void s.showQr() },
-      { label: 'Ayarlar', icon: <GearIcon width={14} height={14} />, separated: true, run: () => s.setPanel('settings') },
+      { label: 'Cihaz Eşitleme', icon: <SyncIcon width={14} height={14} />, separated: true, run: () => s.setPanel('sync') },
+      { label: 'Eklentiler', icon: <PuzzleIcon width={14} height={14} />, run: () => s.setPanel('extensions') },
+      { label: 'Ayarlar', icon: <GearIcon width={14} height={14} />, run: () => s.setPanel('settings') },
     ];
   };
 
@@ -175,6 +180,7 @@ export function TopBar() {
   const themeOpen = useUI((s) => s.themeOpen);
   const pageAction = useUI((s) => s.pageAction);
   const gameMode = useUI((s) => s.pulse.active);
+  const passwordsOpen = useUI((s) => s.panel === 'passwords');
   const hasPage = Boolean(tab?.url);
 
   return (
@@ -205,6 +211,13 @@ export function TopBar() {
         <AddressBar />
 
         <DownloadsButton />
+        <IconButton
+          label="Parolalar"
+          pressed={passwordsOpen}
+          onClick={() => useUI.getState().setPanel(passwordsOpen ? null : 'passwords')}
+        >
+          <KeyIcon width={16} height={16} />
+        </IconButton>
         <IconButton
           label="Komut paleti"
           hint="Ctrl+K"

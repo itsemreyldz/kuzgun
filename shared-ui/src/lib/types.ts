@@ -18,6 +18,8 @@ export interface Settings {
   youtube_cleaner: boolean;
   game_mode_auto: boolean;
   dpi_optimize: boolean;
+  /** Load the user's browser extensions (takes effect after a restart). */
+  extensions_enabled: boolean;
 }
 
 export interface Theme {
@@ -194,6 +196,115 @@ export interface ImportSource {
 export interface ImportResult {
   report: { added: number; duplicates: number; skipped: number };
   view: VaultView;
+}
+
+/** A saved login without its secrets. */
+export interface CredentialMeta {
+  id: string;
+  title: string;
+  url: string;
+  origin: string;
+  username: string;
+  has_totp: boolean;
+  has_notes: boolean;
+  created_at: number;
+  updated_at: number;
+}
+
+export interface CredentialInput {
+  title: string;
+  url: string;
+  username: string;
+  password: string;
+  totp_secret: string | null;
+  notes: string;
+}
+
+export interface Secrets {
+  password: string;
+  totp_secret: string | null;
+  notes: string;
+}
+
+export type SecretField = 'username' | 'password' | 'totp';
+
+export interface Copied {
+  /** Seconds until the shell takes it off the clipboard. */
+  clears_in: number;
+  /** One-time codes: seconds the code stays valid. */
+  valid_for: number | null;
+}
+
+export interface GeneratorOptions {
+  length: number;
+  lowercase: boolean;
+  uppercase: boolean;
+  digits: boolean;
+  symbols: boolean;
+  exclude_ambiguous: boolean;
+}
+
+/** A login read from the open page; the password stays in the shell. */
+export interface CaptureOffer {
+  origin: string;
+  username: string;
+  updates: CredentialMeta | null;
+}
+
+export interface SyncReport {
+  bookmarks_added: number;
+  bookmarks_updated: number;
+  bookmarks_removed: number;
+  passwords_added: number;
+  passwords_updated: number;
+  passwords_removed: number;
+  folders_changed: boolean;
+  exceptions_changed: boolean;
+  settings_changed: boolean;
+  theme_changed: boolean;
+}
+
+export interface SyncOffer {
+  address: string;
+  code: string;
+  link: string;
+  qr: QrMatrix;
+  expires_in: number;
+}
+
+export interface SyncEvent {
+  state: 'done' | 'expired' | 'failed';
+  report: SyncReport | null;
+}
+
+export interface Synced {
+  report: SyncReport;
+  view: VaultView;
+}
+
+export interface ExportedPackage {
+  path: string;
+  code: string;
+}
+
+export interface ExtensionInfo {
+  id: string;
+  name: string;
+  version: string;
+  description: string;
+  permissions: string[];
+  hosts: string[];
+  all_sites: boolean;
+  popup: string | null;
+  options: string | null;
+  enabled: boolean;
+  engine_id: string | null;
+}
+
+export interface InstalledExtensions {
+  /** Whether this run loads extensions. */
+  running: boolean;
+  items: ExtensionInfo[];
 }
 
 export interface QrMatrix {

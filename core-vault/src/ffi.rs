@@ -13,7 +13,8 @@
 
 use crate::{
     filter_cache::{load_persisted_filters, persist_filters},
-    migrator::{Bookmark, Settings, Theme},
+    library,
+    migrator::{Settings, Theme},
     shield::{Request, ResourceType, Shield},
     summarize,
     updater::{pubkey_from_b64, HttpFetcher, Updater, UpdaterConfig, CORE_UPDATE_PUBKEY_B64},
@@ -231,7 +232,7 @@ impl KuzgunCore {
         let settings: Settings = serde_json::from_str(&settings_json).map_err(Error::from)?;
         self.shield.set_enabled(settings.shield_enabled);
         self.with_vault(|v| {
-            v.data_mut().settings = settings;
+            library::apply_settings(v.data_mut(), settings, now_ms());
             v.save()?;
             snapshot_of(v)
         })
@@ -243,16 +244,15 @@ impl KuzgunCore {
         let theme: Theme = serde_json::from_str(&theme_json).map_err(Error::from)?;
         let theme = theme.validated()?;
         self.with_vault(|v| {
-            v.data_mut().theme = theme;
+            library::apply_theme(v.data_mut(), theme, now_ms());
             v.save()?;
             snapshot_of(v)
         })
     }
 
     pub fn add_bookmark(&self, title: String, url: String) -> FfiResult<VaultSnapshot> {
-        let bookmark = Bookmark::checked(&title, &url, now_ms())?;
         self.with_vault(|v| {
-            v.data_mut().bookmarks.push(bookmark);
+            library::add_bookmark(v.data_mut(), &title, &url, "", now_ms())?;
             v.save()?;
             snapshot_of(v)
         })
@@ -260,7 +260,7 @@ impl KuzgunCore {
 
     pub fn remove_bookmark(&self, id: String) -> FfiResult<VaultSnapshot> {
         self.with_vault(|v| {
-            v.data_mut().bookmarks.retain(|b| b.id != id);
+            library::remove_bookmark(v.data_mut(), &id, now_ms());
             v.save()?;
             snapshot_of(v)
         })
@@ -408,7 +408,8 @@ impl KuzgunCore {
 
 fn snapshot_of(v: &Vault) -> Result<VaultSnapshot, Error> {
     Ok(VaultSnapshot {
-        data_json: serde_json::to_string(v.data())?,
+        // Saved logins never cross into the host app.
+        data_json: serde_json::to_string(&v.data().public_view())?,
         generation: v.generation(),
         recovered: v.recovered(),
         migrated_from: v.migrated_from(),
@@ -456,7 +457,7 @@ mod tests {
         let created = c.create_vault(PW.into()).unwrap();
         assert!(c.vault_exists() && c.is_unlocked());
         let data: serde_json::Value = serde_json::from_str(&created.data_json).unwrap();
-        assert_eq!(data["schema_version"], 3);
+        assert_eq!(data["schema_version"], crate::CURRENT_SCHEMA);
         assert_eq!(data["settings"]["auto_update"], true, "auto-update is on by default");
 
         c.add_bookmark("Örnek".into(), "https://example.com/".into()).unwrap();
@@ -472,6 +473,20 @@ mod tests {
         assert_eq!(data["bookmarks"][0]["title"], "Örnek");
         assert!(snap.generation >= 2);
         assert_eq!(code(again.create_vault(PW.into())), "already_exists");
+    }
+
+    #[test]
+    fn saved_logins_never_reach_the_host_app() {
+        let (d, c) = core();
+        c.create_vault(PW.into()).unwrap();
+        c.lock();
+        let mut vault = crate::Vault::unlock(d.path(), PW.as_bytes()).unwrap();
+        let input = crate::passwords::CredentialInput { title: "x".into(), password: "HUNTER-PASS".into(), ..Default::default() };
+        crate::passwords::add(vault.data_mut(), input, 1).unwrap();
+        vault.save().unwrap();
+        drop(vault);
+        let snap = c.unlock(PW.into()).unwrap();
+        assert!(!snap.data_json.contains("HUNTER"), "{}", snap.data_json);
     }
 
     #[test]

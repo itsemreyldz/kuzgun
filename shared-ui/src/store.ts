@@ -29,7 +29,7 @@ import type {
 
 export type Phase = 'booting' | 'native_required' | 'onboarding' | 'locked' | 'unlocked';
 export type SplitOrientation = 'row' | 'col';
-export type Panel = 'bookmarks' | 'history' | 'downloads' | 'settings';
+export type Panel = 'bookmarks' | 'history' | 'downloads' | 'settings' | 'passwords' | 'sync' | 'extensions';
 
 export interface SplitState {
   enabled: boolean;
@@ -136,6 +136,8 @@ export interface UIState {
   setXray: (on: boolean) => void;
   setGhost: (on: boolean) => Promise<void>;
   toggleGhost: () => Promise<void>;
+  /** The shell changed the vault (device sync): show it. */
+  adoptVault: (view: VaultView) => void;
   setThemeOpen: (open: boolean) => void;
   setPanel: (panel: Panel | null) => void;
   setPalette: (open: boolean) => void;
@@ -378,6 +380,9 @@ export const useUI = create<UIState>((set, get) => {
     void bridge.onDownloadsChanged(() => void get().refreshDownloads());
     void bridge.onFiltersUpdated(() => void get().pollShield());
     void bridge.onGameChanged((s) => get().applyPulse(s));
+    void bridge.onOpenUrl((url) => {
+      if (get().phase === 'unlocked' && !get().ghost) get().newTab({ url });
+    });
   };
 
   return {
@@ -763,6 +768,11 @@ export const useUI = create<UIState>((set, get) => {
     toggleGhost: () => get().setGhost(!get().ghost),
 
     setThemeOpen: (open) => set(open ? { ...closedOverlays, themeOpen: true } : { themeOpen: false }),
+    adoptVault: (vault) => {
+      if (get().phase !== 'unlocked') return;
+      applyTheme(vault.data.theme);
+      set({ vault });
+    },
     setPanel: (panel) => {
       set(panel ? { ...closedOverlays, panel } : { panel: null, editingBookmark: null });
       if (panel === 'downloads') void get().refreshDownloads();

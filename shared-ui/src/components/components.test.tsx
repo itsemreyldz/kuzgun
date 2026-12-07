@@ -98,6 +98,7 @@ describe('OnboardingWizard', () => {
       youtube_cleaner: true,
       game_mode_auto: true,
       dpi_optimize: false,
+      extensions_enabled: false, // off until the user asks for it
     });
     expect(useUI.getState().phase).toBe('unlocked');
   });

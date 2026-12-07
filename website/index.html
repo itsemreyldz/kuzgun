@@ -27,7 +27,7 @@
   <section class="hero">
     <p class="label">Zero Trace. Pure Speed.</p>
     <h1>İz bırakma. Görünmez kal.</h1>
-    <p class="lead">KUZGUN, sunucusu ve hesabı olmayan bir Windows tarayıcısıdır. Yer imleriniz ve geçmişiniz cihazınızdaki şifreli kasada kalır; geliştiricilere hiçbir veri gönderilmez.</p>
+    <p class="lead">KUZGUN, sunucusu ve hesabı olmayan bir Windows tarayıcısıdır. Yer imleriniz, geçmişiniz ve parolalarınız cihazınızdaki şifreli kasada kalır; geliştiricilere hiçbir veri gönderilmez.</p>
     <p class="actions"><a class="button primary" href="#indir">Windows için indir</a><a class="button" href="https://github.com/itsemreyldz/kuzgun">Kaynak kodu (AGPL-3.0)</a></p>
     <img class="shot" src="assets/cockpit.png" width="1280" height="800" alt="KUZGUN'un yeni sekme ekranı: adres çubuğu, hızlı erişim, kasa ve gizlilik özeti">
   </section>
@@ -37,6 +37,9 @@
     <ul class="grid three">
       <li class="card"><h3>Kalkan</h3><p class="muted">Bilinen izleyici ve reklam isteklerini engeller, üçüncü taraf çerezlerini kapatır, parmak izi okumalarını bozar. Varsayılan olarak açıktır.</p></li>
       <li class="card"><h3>Şifreli kasa</h3><p class="muted">Argon2id ve XChaCha20-Poly1305. Ana parola cihazdan çıkmaz ve kurtarılamaz.</p></li>
+      <li class="card"><h3>Parola yöneticisi</h3><p class="muted">Parolalar şifreli kasada durur. Güçlü parola üretici, doğrulama kodları ve yalnız siz isteyince, yalnız kendi sitesine doldurma.</p></li>
+      <li class="card"><h3>Sunucusuz eşitleme</h3><p class="muted">Aynı ağdaki iki bilgisayar tek seferlik kodla doğrudan eşleşir veya şifreli bir dosya taşırsınız. Sunucu ve hesap yoktur.</p></li>
+      <li class="card"><h3>Eklentiler</h3><p class="muted">Manifest V3 eklentileri klasörden veya arşivden yüklenir, izinleri önceden gösterilir. Varsayılan olarak kapalıdır; kasaya erişemez.</p></li>
       <li class="card"><h3>KUZGUN Arama</h3><p class="muted">Google sonuçlarını sizin cihazınızda temizler: reklamlar ve izleme parametreleri kaldırılır, sayfa KUZGUN görünümüne alınır.</p></li>
       <li class="card"><h3>Sayfa temizliği</h3><p class="muted">Çerez onay kutularını reddeder veya gizler; YouTube video reklamlarını sessize alıp atlar.</p></li>
       <li class="card"><h3>Gamer Pulse</h3><p class="muted">Tam ekran oyun algılanınca arka plan sekmeleri uyutulur ve indirmeler yaklaşık 2 MB/sn ile sınırlanır.</p></li>
@@ -63,9 +66,9 @@
           <tr><th scope="row">Parmak izi koruması</th><td class="own">Açık</td><td>Yok</td><td>Sınırlı</td><td>Açık</td><td>Kısmi</td></tr>
           <tr><th scope="row">Geliştiriciye kullanım verisi</th><td class="own">Gönderilmez</td><td>Var, kısılabilir</td><td>Var, kısılabilir</td><td>Var, kapatılabilir</td><td>Var, kapatılabilir</td></tr>
           <tr><th scope="row">Yer imi ve geçmiş ana parolayla şifreli</th><td class="own">Evet</td><td>Hayır</td><td>Hayır</td><td>Hayır</td><td>Hayır</td></tr>
-          <tr><th scope="row">Cihazlar arası eşitleme</th><td class="own">Yok</td><td>Var</td><td>Var</td><td>Var</td><td>Var</td></tr>
-          <tr><th scope="row">Eklenti desteği</th><td class="own">Yok</td><td>Var</td><td>Var</td><td>Var</td><td>Var</td></tr>
-          <tr><th scope="row">Parola yöneticisi</th><td class="own">Yok</td><td>Var</td><td>Var</td><td>Var</td><td>Var</td></tr>
+          <tr><th scope="row">Cihazlar arası eşitleme</th><td class="own">Elle: yerel ağ veya şifreli dosya</td><td>Var</td><td>Var</td><td>Var</td><td>Var</td></tr>
+          <tr><th scope="row">Eklenti desteği</th><td class="own">Sınırlı: yerel MV3, mağaza yok</td><td>Var</td><td>Var</td><td>Var</td><td>Var</td></tr>
+          <tr><th scope="row">Parola yöneticisi</th><td class="own">Var, elle doldurma</td><td>Var</td><td>Var</td><td>Var</td><td>Var</td></tr>
           <tr><th scope="row">Platformlar</th><td class="own">Windows</td><td>Masaüstü ve mobil</td><td>Masaüstü ve mobil</td><td>Masaüstü ve mobil</td><td>Masaüstü ve mobil</td></tr>
         </tbody>
       </table>

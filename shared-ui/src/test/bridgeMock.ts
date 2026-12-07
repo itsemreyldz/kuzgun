@@ -17,7 +17,7 @@ export const STATS: ShieldStats = {
 export function makeVault(over: Partial<VaultView['data']> = {}): VaultView {
   return {
     data: {
-      schema_version: 4,
+      schema_version: 5,
       settings: {
         auto_update: true,
         shield_enabled: true,
@@ -33,6 +33,7 @@ export function makeVault(over: Partial<VaultView['data']> = {}): VaultView {
         youtube_cleaner: true,
         game_mode_auto: true,
         dpi_optimize: false,
+        extensions_enabled: false,
       },
       theme: { accent: '#10B981', ghost_accent: '#E11D48', glass_opacity: 0.92 },
       bookmarks: [],
@@ -132,6 +133,34 @@ export const bridgeModule = {
     onGameChanged: fn(),
     dpiRunning: fn(),
     appRelaunch: fn(),
+    passwordsList: fn(),
+    passwordsForUrl: fn(),
+    passwordsAdd: fn(),
+    passwordsUpdate: fn(),
+    passwordsRemove: fn(),
+    passwordsReveal: fn(),
+    passwordsCopy: fn(),
+    passwordsCopyText: fn(),
+    passwordsGenerate: fn(),
+    passwordsFill: fn(),
+    passwordsCapture: fn(),
+    passwordsCaptureSave: fn(),
+    passwordsCaptureDiscard: fn(),
+    syncHostStart: fn(),
+    syncHostStop: fn(),
+    syncConnect: fn(),
+    syncExport: fn(),
+    syncPickPackage: fn(),
+    syncImport: fn(),
+    onSync: fn(),
+    extensionsList: fn(),
+    extensionsPick: fn(),
+    extensionsInstall: fn(),
+    extensionsDiscard: fn(),
+    extensionsSetEnabled: fn(),
+    extensionsRemove: fn(),
+    extensionsOpen: fn(),
+    onOpenUrl: fn(),
   },
 };
 
@@ -170,6 +199,14 @@ export function resetBridgeMock() {
   b.panesReset!.mockResolvedValue(undefined);
   b.gameStatus!.mockResolvedValue({ active: false, manual: false, detected: false });
   b.onGameChanged!.mockResolvedValue(() => {});
+  b.onOpenUrl!.mockResolvedValue(() => {});
+  b.onSync!.mockResolvedValue(() => {});
+  b.syncHostStop!.mockResolvedValue(undefined);
+  b.passwordsList!.mockResolvedValue([]);
+  b.passwordsForUrl!.mockResolvedValue([]);
+  b.passwordsCaptureDiscard!.mockResolvedValue(undefined);
+  b.extensionsDiscard!.mockResolvedValue(undefined);
   b.identityGet!.mockResolvedValue({ id: 'AB12CD34', cores: 8, memory_gb: 8, screen_w: 1920, screen_h: 1080, gpu_vendor: 'Google Inc. (Intel)', brand: 'Google Chrome' });
   b.dpiRunning!.mockResolvedValue(false);
+  b.appRelaunch!.mockResolvedValue(undefined);
 }

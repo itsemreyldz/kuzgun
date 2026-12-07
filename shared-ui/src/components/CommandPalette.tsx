@@ -54,6 +54,9 @@ export function paletteItems(): PaletteItem[] {
   cmd('Yer imlerini aç', () => s.setPanel('bookmarks'), 'Ctrl B');
   cmd('Geçmişi aç', () => s.setPanel('history'), 'Ctrl H');
   cmd('İndirmeleri aç', () => s.setPanel('downloads'), 'Ctrl J');
+  cmd('Parolalar', () => s.setPanel('passwords'));
+  cmd('Cihaz Eşitleme', () => s.setPanel('sync'));
+  cmd('Eklentiler', () => s.setPanel('extensions'));
   cmd('Ayarlar', () => s.setPanel('settings'));
   cmd('Kalkan denetimi', () => s.setShieldOpen(true));
   cmd('X-Ray aç/kapat', () => s.toggleXray());

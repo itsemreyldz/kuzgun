@@ -1,0 +1,241 @@
+// Device sync without a server: a direct exchange on the local network, or an
+// encrypted file. Loaded only when opened (React.lazy).
+
+import { useEffect, useState, type FormEvent } from 'react';
+import { useUI } from '../store';
+import { bridge, toCmdError } from '../lib/bridge';
+import { errorText } from '../i18n';
+import type { ExportedPackage, SyncEvent, SyncOffer, SyncReport } from '../lib/types';
+import { Button, Drawer, Field } from './ui';
+import { QrImage } from './QrImage';
+
+const PROBLEMS: Record<string, string> = {
+  sync_unreachable: 'Cihaza ulaşılamadı. İki cihaz aynı ağda mı, güvenlik duvarı izin veriyor mu?',
+  sync_refused: 'Diğer cihaz kodu kabul etmedi veya bağlantı kesildi.',
+  wrong_code: 'Kod bu paketi açmıyor.',
+  invalid_input: 'Bağlantıyı ve kodu kontrol edin. Yalnız kendi ağınızdaki cihazlarla eşleşilir.',
+  corrupted: 'Bu bir KUZGUN eşitleme paketi değil veya dosya bozuk.',
+  unsupported_version: 'Veri daha yeni bir KUZGUN sürümünden geliyor; önce bu cihazı güncelleyin.',
+};
+
+const problem = (e: unknown) => {
+  const err = toCmdError(e);
+  return PROBLEMS[err.code] ?? errorText(err.code, err.message);
+};
+
+export function describeReport(r: SyncReport): string {
+  const counts: [number, string][] = [
+    [r.bookmarks_added, 'yer imi eklendi'],
+    [r.bookmarks_updated, 'yer imi güncellendi'],
+    [r.bookmarks_removed, 'yer imi silindi'],
+    [r.passwords_added, 'parola eklendi'],
+    [r.passwords_updated, 'parola güncellendi'],
+    [r.passwords_removed, 'parola silindi'],
+  ];
+  const flags: [boolean, string][] = [
+    [r.folders_changed, 'klasörler güncellendi'],
+    [r.exceptions_changed, 'Kalkan istisnaları güncellendi'],
+    [r.settings_changed, 'ayarlar güncellendi'],
+    [r.theme_changed, 'tema güncellendi'],
+  ];
+  const parts = [...counts.filter(([n]) => n > 0).map(([n, what]) => `${n} ${what}`), ...flags.filter(([on]) => on).map(([, what]) => what)];
+  return parts.length ? `Bu cihazda: ${parts.join(', ')}.` : 'Her şey zaten eşit.';
+}
+
+interface Notice {
+  ok: boolean;
+  text: string;
+}
+
+const heading = 'telemetry text-ink-faint';
+
+/** Copied through the shell, so it is cleared from the clipboard again. */
+const copy = (text: string, what: string) =>
+  void bridge.passwordsCopyText(text).then(
+    (s) => useUI.getState().showToast(`${what} kopyalandı. ${s} sn sonra panodan silinir.`),
+    (e: unknown) => useUI.getState().showToast(problem(e)),
+  );
+
+export default function SyncDrawer() {
+  const [offer, setOffer] = useState<SyncOffer | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [target, setTarget] = useState('');
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [changesOnly, setChangesOnly] = useState(false);
+  const [exported, setExported] = useState<ExportedPackage | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [packageCode, setPackageCode] = useState('');
+
+  useEffect(() => {
+    const finished = (e: SyncEvent) => {
+      setOffer(null);
+      if (e.state === 'done' && e.report) {
+        setNotice({ ok: true, text: `Eşitlendi. ${describeReport(e.report)}` });
+        void bridge.vaultSnapshot().then((view) => view && useUI.getState().adoptVault(view));
+      } else {
+        setNotice({
+          ok: false,
+          text: e.state === 'expired' ? 'Eşleştirme kodunun süresi doldu.' : 'Çok fazla hatalı deneme; kod iptal edildi.',
+        });
+      }
+    };
+    const unlisten = bridge.onSync(finished);
+    return () => {
+      void unlisten.then((stop) => stop());
+      // The door is open only while this panel is.
+      void bridge.syncHostStop();
+    };
+  }, []);
+
+  /** Run one exchange and show how it went. */
+  const run = async (op: () => Promise<void>) => {
+    setBusy(true);
+    setNotice(null);
+    try {
+      await op();
+    } catch (e) {
+      setNotice({ ok: false, text: problem(e) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const host = () => run(async () => setOffer(await bridge.syncHostStart()));
+
+  const connect = (event: FormEvent) => {
+    event.preventDefault();
+    void run(async () => {
+      const { report, view } = await bridge.syncConnect(target.trim(), code.trim());
+      useUI.getState().adoptVault(view);
+      setNotice({ ok: true, text: `Eşitlendi. ${describeReport(report)}` });
+    });
+  };
+
+  const importPackage = (event: FormEvent) => {
+    event.preventDefault();
+    void run(async () => {
+      const { report, view } = await bridge.syncImport(picked!, packageCode.trim());
+      useUI.getState().adoptVault(view);
+      setPicked(null);
+      setPackageCode('');
+      setNotice({ ok: true, text: `Paket içe aktarıldı. ${describeReport(report)}` });
+    });
+  };
+
+  return (
+    <Drawer title="Cihaz Eşitleme" onClose={() => useUI.getState().setPanel(null)}>
+      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4">
+        {notice && (
+          <p
+            role={notice.ok ? 'status' : 'alert'}
+            className={`rounded-md border p-2.5 text-[13px] ${notice.ok ? 'border-accent/40' : 'border-ghost/50 text-danger-ink'}`}
+          >
+            {notice.text}
+          </p>
+        )}
+
+        <section className="space-y-2.5">
+          <h3 className={heading}>AYNI AĞDA • BU CİHAZDAN BAŞLAT</h3>
+          {offer ? (
+            <div className="space-y-2.5 rounded-md border border-line p-3">
+              <div className="flex justify-center">
+                <QrImage qr={offer.qr} label="Eşleştirme QR kodu" size={180} />
+              </div>
+              <p className="telemetry text-ink-faint">KOD</p>
+              <p className="select-all break-all font-mono text-[15px]">{offer.code}</p>
+              <p className="telemetry text-ink-faint">ADRES</p>
+              <p className="font-mono text-[13px]">{offer.address}</p>
+              <p className="text-xs text-ink-dim">
+                Diğer cihaza bağlantıyı yapıştırın veya adresle kodu yazın. Kod bir kez kullanılır ve {Math.round(offer.expires_in / 60)} dakika
+                geçerlidir. Windows güvenlik duvarı izin isteyebilir. KUZGUN masaüstü QR kodunu kamerayla okumaz.
+              </p>
+              <div className="flex justify-end gap-2">
+                <Button
+                  variant="quiet"
+                  onClick={() => {
+                    setOffer(null);
+                    void bridge.syncHostStop();
+                  }}
+                >
+                  İptal
+                </Button>
+                <Button onClick={() => copy(offer.link, 'Bağlantı')}>Bağlantıyı kopyala</Button>
+              </div>
+            </div>
+          ) : (
+            <Button className="w-full" variant="primary" disabled={busy} onClick={() => void host()}>
+              Eşleştirme kodu oluştur
+            </Button>
+          )}
+        </section>
+
+        <form className="space-y-2.5" onSubmit={connect}>
+          <h3 className={heading}>AYNI AĞDA • DİĞER CİHAZA BAĞLAN</h3>
+          <Field
+            label="Bağlantı veya adres"
+            placeholder="kuzgun-sync://… veya 192.168.1.5:50000"
+            value={target}
+            onChange={(e) => setTarget(e.target.value)}
+            spellCheck={false}
+            autoComplete="off"
+          />
+          <Field label="Kod" hint="Bağlantı kodu içeriyorsa boş bırakın" value={code} onChange={(e) => setCode(e.target.value)} spellCheck={false} autoComplete="off" />
+          <Button type="submit" className="w-full" disabled={busy || !target.trim()}>
+            Bağlan ve eşitle
+          </Button>
+        </form>
+
+        <section className="space-y-2.5">
+          <h3 className={heading}>DOSYAYLA (.kuzgun-sync)</h3>
+          <label className="flex min-h-8 cursor-pointer items-center gap-2.5 text-[13px]">
+            <input type="checkbox" checked={changesOnly} onChange={(e) => setChangesOnly(e.target.checked)} className="h-4 w-4 accent-[var(--kz-accent)]" />
+            Yalnız son dışa aktarımdan sonrakiler
+          </label>
+          <div className="flex gap-2">
+            <Button
+              className="flex-1"
+              disabled={busy}
+              onClick={() => void run(async () => setExported(await bridge.syncExport(changesOnly)))}
+            >
+              Paketi dışa aktar
+            </Button>
+            <Button
+              className="flex-1"
+              disabled={busy}
+              onClick={() => void run(async () => setPicked(await bridge.syncPickPackage()))}
+            >
+              Paket seç
+            </Button>
+          </div>
+          {exported && (
+            <div className="space-y-1.5 rounded-md border border-line p-3">
+              <p className="break-all text-xs text-ink-dim">{exported.path}</p>
+              <p className="telemetry text-ink-faint">PAKETİN KODU</p>
+              <p className="select-all break-all font-mono text-[15px]">{exported.code}</p>
+              <p className="text-xs text-warn">Kodsuz açılamaz ve yeniden gösterilmez. Dosyayla aynı yoldan göndermeyin.</p>
+              <div className="flex justify-end">
+                <Button variant="quiet" onClick={() => copy(exported.code, 'Kod')}>
+                  Kodu kopyala
+                </Button>
+              </div>
+            </div>
+          )}
+          {picked && (
+            <form className="space-y-2.5 rounded-md border border-line p-3" onSubmit={importPackage}>
+              <p className="break-all text-xs text-ink-dim">{picked}</p>
+              <Field label="Paketin kodu" value={packageCode} onChange={(e) => setPackageCode(e.target.value)} spellCheck={false} autoComplete="off" />
+              <Button type="submit" variant="primary" className="w-full" disabled={busy || !packageCode.trim()}>
+                İçe aktar
+              </Button>
+            </form>
+          )}
+        </section>
+      </div>
+      <p className="border-t border-line p-3 text-xs text-ink-dim">
+        Yer imleri, klasörler, parolalar, ayarlar, tema ve Kalkan istisnaları eşitlenir; geçmiş ve sekmeler eşitlenmez. Aynı kayıt iki
+        yerde değiştiyse yeni olan kalır. Sunucu ve hesap yoktur.
+      </p>
+    </Drawer>
+  );
+}

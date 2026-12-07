@@ -6,7 +6,7 @@ Drives the **real desktop app** (WebView2) with WebdriverIO through `tauri-drive
 cd e2e
 npm install
 npm run drivers     # tauri-driver (cargo) + the msedgedriver that matches the installed WebView2 exactly
-npm run all         # build the interface and the app (--features custom-protocol,e2e), then run the suite (~3 min)
+npm run all         # build the interface and the app (--features custom-protocol,e2e), then run the suite (~5 min)
 ```
 
 Every run copies the exe to `e2e/run/` and starts it in portable mode (`KUZGUN_PORTABLE=1`), so it always
@@ -53,5 +53,21 @@ browser arguments.
   for a few seconds
 * Google never finishes its bot check for a WebDriver-driven browser, so the real result page is
   checked in a second copy of the app started without WebDriver (`test/standalone.mjs`, needs internet)
+
+## Passwords, sync and extensions (`test/vault.e2e.mjs`)
+
+* a saved password is filled only on its own origin, is absent from the vault view, leaves the
+  clipboard again and cannot be asked for by a page
+* two copies of the app pair with a one-time code over 127.0.0.1 and exchange an encrypted package
+  (a real two-machine network is not covered)
+* an unpacked test extension: permission review, content script, worker, storage, popup without
+  access to the vault, off in private tabs and in the browser UI, disable, remove
+* msedgedriver forces **every webview into one profile folder**, while KUZGUN keeps its own screen
+  and the pages apart when extensions are on. The extension tests therefore run on a standalone copy
+  (`test/standalone.mjs`); under WebDriver, WebView2 refuses to create the pages.
+
+Test builds only: `KUZGUN_E2E_PICK_DIR` replaces the file windows (`pick.txt` names what to open),
+`KUZGUN_E2E_CLIPBOARD_SECONDS` shortens the clipboard timer, and `KUZGUN_E2E_CLIPBOARD_FILE` mirrors
+the test clipboard so it can be read after the app has ended.
 
 Windows only. Do not call `setWindowSize`: msedgedriver emulates the viewport instead of resizing the window.

@@ -27,6 +27,9 @@
 <thead><tr><th>Veri</th><th>Nerede</th><th>Koruma</th></tr></thead>
 <tbody>
 <tr><td>Yer imleri, geçmiş, oturum, ayarlar, site istisnaları, donanım profili tohumu</td><td>Kasa dosyası</td><td>Argon2id + XChaCha20-Poly1305. Ana parola kurtarılamaz.</td></tr>
+<tr><td>Kaydettiğiniz parolalar, kullanıcı adları, doğrulama anahtarları ve notlar</td><td>Kasa dosyası</td><td>Aynı şifreleme. Kasa kilitliyken okunamaz.</td></tr>
+<tr><td>Dışa aktardığınız <code>.kuzgun-sync</code> dosyası</td><td>Seçtiğiniz yer</td><td>Tek seferlik kodla XChaCha20-Poly1305. Dosyayı KUZGUN silmez.</td></tr>
+<tr><td>Yüklediğiniz eklentiler ve onların depoladıkları</td><td>Uygulama veri klasörü ve WebView2 profili</td><td>Windows kullanıcı hesabınız. Kasa ile <strong>şifrelenmez</strong>.</td></tr>
 <tr><td>Çerezler, site verileri, önbellek</td><td>WebView2 profil klasörü</td><td>Windows kullanıcı hesabınız. Kasa ile <strong>şifrelenmez</strong>. &quot;Oturumu Temizle&quot; siler.</td></tr>
 <tr><td>Kaydetmediğiniz indirmeler</td><td>Oturum önbelleği</td><td>Oturum temizlenince silinir.</td></tr>
 <tr><td>İndirip &quot;Kaydet&quot; dediğiniz dosyalar</td><td>Seçtiğiniz yer</td><td>KUZGUN artık yönetmez.</td></tr>
@@ -43,17 +46,24 @@
 <tr><td>&quot;Sayfayı Özetle&quot; dediğinizde</td><td>Açık sayfanın sitesi</td><td>Sayfa yeniden istenir; özet cihazda çıkarılır</td><td>Kullanmayın</td></tr>
 <tr><td>Açılıştan kısa süre sonra ve 6 saatte bir</td><td>GitHub (sürüm ve filtre listesi)</td><td>IP adresiniz ve istek bilgisi</td><td>Ayarlar → Otomatik güncelleme</td></tr>
 <tr><td>Ağ optimizasyonunu açtığınızda</td><td>Cloudflare (1.1.1.1), yanıt vermezse Google (8.8.8.8)</td><td>Gezdiğiniz alan adları (şifreli DNS sorgusu)</td><td>Varsayılan olarak kapalıdır</td></tr>
+<tr><td>&quot;Eşleştirme kodu oluştur&quot; dediğinizde (en çok 5 dakika)</td><td>Aynı yerel ağdaki cihazlar</td><td>Bu bilgisayarın bir bağlantı noktasını dinlediği; veri yalnız kodu bilen cihaza, şifreli gider</td><td>İptal edin veya paneli kapatın</td></tr>
+<tr><td>&quot;Bağlan ve eşitle&quot; dediğinizde</td><td>Girdiğiniz yerel ağ adresi</td><td>IP adresiniz ve uçtan uca şifreli eşitleme verisi</td><td>Kullanmayın</td></tr>
+<tr><td>Eklenti desteğini açıp eklenti yüklediğinizde</td><td>Eklentinin bağlandığı sunucular</td><td>Eklentinin gönderdikleri</td><td>Varsayılan olarak kapalıdır</td></tr>
 </tbody>
 </table></div>
 <p>Güncelleme dosyaları Ed25519 imzasıyla doğrulanır; imzasız veya değiştirilmiş dosya uygulanmaz.</p>
 <h2>Sayfalar üzerinde cihazda yapılan işlemler</h2>
 <p>KUZGUN Arama, çerez kutusu reddedici, YouTube reklam atlayıcı ve gece modu, size gelen sayfayı <strong>yalnızca cihazınızda</strong> değiştirir. Yerel OCR, açık sayfanın görüntüsünü Windows'un yerleşik OCR bileşeniyle okur; görüntü bellekte tutulur ve diske yazılmaz. QR kodu cihazda üretilir.</p>
+<h2>Parola yöneticisi, pano ve eşitleme</h2>
+<p>&quot;Doldur&quot; dediğinizde parola yalnız kayıtlı olduğu adresteki sayfaya yazılır. &quot;Bu sayfadaki girişi kaydet&quot; dediğinizde sayfadaki giriş formu bir kez okunur; siz onaylamadan kaydedilmez. KUZGUN formları arka planda okumaz. Kopyaladığınız kullanıcı adı, parola ve kodlar Windows pano geçmişine ve bulut panosuna alınmaz ve 30 saniye sonra silinir; bu süre içinde bilgisayarınızdaki başka uygulamalar panoyu okuyabilir.</p>
+<p>Eşitleme yalnız siz başlattığınızda çalışır. Yer imleri, klasörler, parolalar, ayarlar, tema ve Kalkan istisnaları gider; geçmiş ve açık sekmeler gitmez.</p>
 <h2>Yer imi içe aktarma</h2>
 <p>Yalnızca siz isterseniz, Chrome, Edge ve Brave'in yer imi dosyaları okunur. Parola, çerez ve geçmiş okunmaz.</p>
 <h2>KUZGUN'un denetleyemedikleri</h2>
 <ul>
 <li>Sayfalar Microsoft Edge <strong>WebView2</strong> çalışma zamanıyla çizilir. Bu bileşenin davranışı ve güncellemeleri Microsoft'un koşullarına ve Windows ayarlarınıza tabidir.</li>
 <li>WebView2'nin SmartScreen denetimi, adreslerin Microsoft'a sorulmaması için <strong>kapatılmıştır</strong>. Bunun karşılığında zararlı site uyarısı da almazsınız.</li>
+<li>Yüklediğiniz eklentiler üçüncü tarafların kodudur. Erişim verdiğiniz sayfaların içeriğini, orada yazdığınız parolalar dahil, okuyup gönderebilirler; kendi bağlantıları KUZGUN'un denetimi dışındadır. Eklentiler şifreli kasaya erişemez.</li>
 <li>Ziyaret ettiğiniz siteler kendi gizlilik politikalarına tabidir. Parmak izi koruması ve donanım profili izlenmeyi zorlaştırır, <strong>anonimlik sağlamaz</strong>; IP adresiniz gizlenmez.</li>
 </ul>
 <h2>Bu web sitesi</h2>

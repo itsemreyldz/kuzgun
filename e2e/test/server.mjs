@@ -36,6 +36,12 @@ export async function startSite() {
            });
          </script>`,
       );
+    } else if (url.pathname === '/login') {
+      send(
+        'text/html; charset=utf-8',
+        `<!doctype html><meta charset="utf-8"><title>Giriş Sayfası</title>
+         <form onsubmit="return false"><input id="u" name="username"><input id="p" type="password"></form>`,
+      );
     } else if (url.pathname === '/second') {
       send('text/html; charset=utf-8', '<!doctype html><meta charset="utf-8"><title>İkinci Sayfa</title><p>ikinci</p>');
     } else if (url.pathname === '/auto-popup') {
