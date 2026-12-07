@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { bridge, isNativeShell, requestAttention, setNativeTitle, toCmdError } from './lib/bridge';
 import { applyTheme } from './lib/theme';
+import { isDockPane } from './lib/dock';
 import { panes } from './lib/panes';
 import { OPEN_RING_EVENT } from './lib/radial';
 import { add as addItems, type BasketItem } from './lib/basket';
@@ -146,10 +147,24 @@ export interface UIState {
   fillPersona: () => Promise<void>;
   lock: () => Promise<void>;
 
-  newTab: (opts?: { isPrivate?: boolean; url?: string; after?: string; tag?: string | null }) => string;
+  newTab: (opts?: { isPrivate?: boolean; url?: string; after?: string; tag?: string | null; from?: string }) => string;
   closeTab: (id: string) => void;
   /** Bring back the most recently closed tab (never a private one). */
   reopenTab: () => void;
+  /** The tab the sweeper keeps, while its dialog is open. */
+  sweeping: string | null;
+  openSweep: (keep?: string) => void;
+  closeSweep: () => void;
+  runSweep: (ids: string[]) => void;
+  /** Address of the pinned app shown in the side pane. */
+  dockOpen: string | null;
+  /** Pinned apps whose page exists in this session. */
+  dockLive: string[];
+  openDock: (url: string) => void;
+  closeDock: () => void;
+  pinToDock: (tabId: string) => Promise<void>;
+  unpinDock: (url: string) => Promise<void>;
+  describeBookmark: (id: string, note: string, cover: string) => Promise<boolean>;
   pageModes: Record<string, PageModes>;
   setPageMode: (mode: PageMode, on: boolean, term?: string) => Promise<void>;
   /** Keep the right-clicked element of a page hidden. */
@@ -267,6 +282,7 @@ const closedOverlays = {
   editingBookmark: null,
   tool: null,
   dragTab: null,
+  sweeping: null,
 } as const;
 const idlePulse: PulseStatus = { active: false, manual: false, detected: false };
 
@@ -278,6 +294,8 @@ const initial = {
   busy: false,
   toast: null,
   ghost: false,
+  dockOpen: null,
+  dockLive: [] as string[],
   ...closedOverlays,
   addressFocus: 0,
   tabs: [] as Tab[],
@@ -603,12 +621,15 @@ export const useUI = create<UIState>((set, get) => {
         pageModes: {},
         basket: [],
         mediaPages: {},
+        dockOpen: null,
+        dockLive: [],
       });
     },
 
     newTab(opts = {}) {
       const id = newId();
       const tab = withDefaults(makeTab({ id, url: opts.url ?? '', isPrivate: !!opts.isPrivate, tag: opts.tag ?? null }));
+      if (opts.from) tab.from = opts.from;
       set((s) => {
         const tabs = [...s.tabs];
         const after = opts.after ? tabs.findIndex((t) => t.id === opts.after) : -1;
@@ -644,6 +665,51 @@ export const useUI = create<UIState>((set, get) => {
       }
       if (get().tabs.length === 0) get().newTab();
     },
+
+    openSweep(keep) {
+      const id = keep ?? get().activeTabId;
+      if (!id || !get().tabs.find((t) => t.id === id)?.url) {
+        set({ toast: 'Süpürge için önce ana sekmenizde bir sayfa açın.' });
+        return;
+      }
+      set({ ...closedOverlays, sweeping: id });
+    },
+
+    closeSweep: () => set({ sweeping: null }),
+
+    runSweep(ids) {
+      const keep = get().sweeping;
+      set({ sweeping: null });
+      if (keep) get().selectTab(keep);
+      for (const id of ids) get().closeTab(id);
+      set({ toast: `${ids.length} sekme süpürüldü.` });
+    },
+
+    openDock(url) {
+      set((s) => ({
+        dockOpen: s.dockOpen === url ? null : url,
+        dockLive: s.dockLive.includes(url) ? s.dockLive : [...s.dockLive, url],
+      }));
+    },
+
+    closeDock: () => set({ dockOpen: null }),
+
+    async pinToDock(tabId) {
+      const tab = get().tabs.find((t) => t.id === tabId);
+      if (!tab?.url || tab.isPrivate) return;
+      if ((get().vault?.data.dock.length ?? 0) >= 4 && !get().vault?.data.dock.some((a) => a.url === tab.url)) {
+        set({ toast: 'Hızlı Dok dolu: en çok dört uygulama. Birini sağ tıklayıp çıkarın.' });
+        return;
+      }
+      await vaultOp(() => bridge.dockAdd(tab.title, tab.url), 'Hızlı Dok’a sabitlendi.');
+    },
+
+    async unpinDock(url) {
+      set((s) => ({ dockOpen: s.dockOpen === url ? null : s.dockOpen, dockLive: s.dockLive.filter((u) => u !== url) }));
+      await vaultOp(() => bridge.dockRemove(url));
+    },
+
+    describeBookmark: (id, note, cover) => vaultOp(() => bridge.describeBookmark(id, note, cover)),
 
     reopenTab() {
       const last = closed.pop();
@@ -968,11 +1034,14 @@ export const useUI = create<UIState>((set, get) => {
         }
         case 'shortcut':
           void bridge.shellFocus().catch(() => {});
-          get().runShortcut(ev.action);
+          // Ctrl+W inside a pinned app closes its pane, not the tab behind it.
+          if (ev.action === 'close_tab' && isDockPane(ev.id)) get().closeDock();
+          else get().runShortcut(ev.action);
           break;
         case 'open_tab': {
           const opener = get().tabs.find((t) => t.id === ev.id);
-          if (opener) get().newTab({ url: ev.url, isPrivate: opener.isPrivate, after: opener.id, tag: opener.tag });
+          if (opener) get().newTab({ url: ev.url, isPrivate: opener.isPrivate, after: opener.id, tag: opener.tag, from: opener.id });
+          else if (isDockPane(ev.id)) get().newTab({ url: ev.url });
           break;
         }
         case 'loaded':
@@ -981,7 +1050,10 @@ export const useUI = create<UIState>((set, get) => {
           settle(ev.id);
           break;
         case 'gesture':
-          if (ev.gesture === 'close') get().closeTab(ev.id);
+          if (ev.gesture === 'close') {
+            if (isDockPane(ev.id)) get().closeDock();
+            else get().closeTab(ev.id);
+          }
           else void bridge.paneHistory(ev.id, ev.gesture).catch(fail);
           break;
         case 'peek':
@@ -1101,7 +1173,7 @@ export const useUI = create<UIState>((set, get) => {
         set({ basket: [] });
       }
       // Flip the UI first so the morph starts within the same frame…
-      set({ ghost: on });
+      set(on ? { ghost: on, dockOpen: null, dockLive: [], sweeping: null } : { ghost: on });
       if (on) {
         const title = DECOY_TITLES[get().vault?.data.settings.ghost_decoy ?? 'news'];
         void setNativeTitle(title);
@@ -1326,7 +1398,7 @@ export const useUI = create<UIState>((set, get) => {
     async clearSession(clearHistory) {
       cancelTimers();
       // Close every page first so nothing is written back after the wipe.
-      set({ ...closedOverlays, tabs: [], activeTabId: null, split: noSplit, summary: emptySummary, restore: null });
+      set({ ...closedOverlays, tabs: [], activeTabId: null, split: noSplit, summary: emptySummary, restore: null, dockOpen: null, dockLive: [] });
       const ok = await vaultOp(() => bridge.sessionClear(clearHistory), 'Oturum temizlendi: çerezler, önbellek ve indirmeler silindi.');
       savedSession = '';
       set({ events: [], lastSeq: 0, downloads: [] });

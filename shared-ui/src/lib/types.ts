@@ -81,6 +81,15 @@ export interface Bookmark {
   created_ms: number;
   /** '' = top level */
   folder: string;
+  note?: string;
+  /** A small `data:image/…` picture for the card view. */
+  cover?: string;
+}
+
+/** A web app pinned to the left edge. */
+export interface DockApp {
+  url: string;
+  title: string;
 }
 
 export interface HistoryEntry {
@@ -112,6 +121,7 @@ export interface VaultData {
   sites: SitePrefs[];
   local: LocalConfig;
   macros: Macro[];
+  dock: DockApp[];
 }
 
 export interface SnoozedTab {
@@ -264,6 +274,8 @@ export interface TabError {
 
 export interface Tab {
   id: string;
+  /** The tab whose link opened this one. */
+  from?: string;
   url: string;
   title: string;
   isPrivate: boolean;

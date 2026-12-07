@@ -403,9 +403,9 @@ describe('start and error pages', () => {
       session: [{ url: 'https://old.example/', title: 'Eski sayfa', pinned: false, tag: null }],
     });
     const page = screen.getByTestId('start-page');
-    expect(within(page).getByRole('region', { name: 'Oturum kurtarma' })).toHaveTextContent('Eski sayfa');
+    expect(within(page).getByRole('region', { name: 'Neredeydim' })).toHaveTextContent('Eski sayfa');
     expect(within(page).getByRole('button', { name: /Örnek/ })).toBeInTheDocument();
-    await user.click(within(page).getByRole('button', { name: 'Sekmeleri geri yükle' }));
+    await user.click(within(page).getByRole('button', { name: 'Devam et' }));
     expect(useUI.getState().tabs.map((t) => t.title)).toEqual(['Eski sayfa']);
   });
 

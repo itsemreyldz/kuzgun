@@ -14,7 +14,7 @@ const STEP = 0.02;
  * (see `src-tauri/src/panes.rs`), so it is not subject to X-Frame-Options;
  * this box only reports where the shell must draw it.
  */
-function NativePane({ tab }: { tab: Tab }) {
+export function NativePane({ id }: { id: string }) {
   const box = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
@@ -22,7 +22,7 @@ function NativePane({ tab }: { tab: Tab }) {
     if (!el) return;
     const report = () => {
       const r = el.getBoundingClientRect();
-      panes.setRect(tab.id, r.width >= 1 && r.height >= 1 ? { x: r.left, y: r.top, w: r.width, h: r.height } : null);
+      panes.setRect(id, r.width >= 1 && r.height >= 1 ? { x: r.left, y: r.top, w: r.width, h: r.height } : null);
     };
     report();
     const ro = new ResizeObserver(report);
@@ -31,16 +31,16 @@ function NativePane({ tab }: { tab: Tab }) {
     return () => {
       ro.disconnect();
       window.removeEventListener('resize', report);
-      panes.setRect(tab.id, null); // placeholder gone (tab switched, split closed, …): hide the page
+      panes.setRect(id, null); // placeholder gone (tab switched, split closed, …): hide the page
     };
-  }, [tab.id]);
+  }, [id]);
 
-  return <div ref={box} data-testid="native-pane" data-pane-id={tab.id} className="h-full w-full bg-obsidian" />;
+  return <div ref={box} data-testid="native-pane" data-pane-id={id} className="h-full w-full bg-obsidian" />;
 }
 
 function Page({ tab }: { tab: Tab }) {
   if (tab.error) return <ErrorPage tab={tab} />;
-  return tab.url ? <NativePane tab={tab} /> : <StartPage tabId={tab.id} />;
+  return tab.url ? <NativePane id={tab.id} /> : <StartPage tabId={tab.id} />;
 }
 
 function PaneHeader({ tab, focused, children }: { tab: Tab; focused: boolean; children?: ReactNode }) {

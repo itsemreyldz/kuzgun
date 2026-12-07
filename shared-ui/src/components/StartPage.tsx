@@ -1,5 +1,7 @@
-import { useMemo, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { useUI } from '../store';
+import { bridge } from '../lib/bridge';
+import { savedData, savedTime, sessionLine } from '../lib/digest';
 import { siteOf } from '../lib/site';
 import { shortUrl } from '../lib/telemetry';
 import { titleFor } from '../lib/url';
@@ -41,6 +43,45 @@ function Stat({ label, value, children }: { label: string; value: ReactNode; chi
       <p className="mt-1 font-mono text-xl font-semibold tabular-nums">{value}</p>
       <div className="mt-1 text-xs text-ink-dim">{children}</div>
     </div>
+  );
+}
+
+/** What the shield saved in the last seven days; counted on this computer. */
+function WeekCard({ blocked }: { blocked: number }) {
+  const [week, setWeek] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    // Asked again only when something new was blocked.
+    const ask = async () => {
+      const n = await bridge.weeklySummary();
+      if (alive) setWeek(n || 0);
+    };
+    void ask().catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [blocked]);
+  if (week === 0) return null;
+  return (
+    <section aria-labelledby="week-h">
+      <h2 id="week-h" className="telemetry mb-2 text-ink-faint">
+        BU HAFTA
+      </h2>
+      <div className="grid grid-cols-3 gap-2">
+        <Stat label="ENGELLENEN" value={week.toLocaleString('tr-TR')}>
+          izleyici ve reklam isteği
+        </Stat>
+        <Stat label="KOTA (TAHMİNİ)" value={savedData(week)}>
+          indirilmeyen veri
+        </Stat>
+        <Stat label="ZAMAN (TAHMİNİ)" value={savedTime(week)}>
+          beklenmeyen süre
+        </Stat>
+      </div>
+      <p className="mt-2 text-xs text-ink-faint">
+        Yalnız bu bilgisayarda sayılır. Tahminler her engellenen isteği ortalama 60 KB ve 0,05 saniye kabul eder.
+      </p>
+    </section>
   );
 }
 
@@ -118,30 +159,17 @@ export function StartPage({ tabId }: { tabId: string }) {
         )}
 
         {restore && (
-          <section aria-label="Oturum kurtarma" className="rounded-lg border border-line-strong bg-surface p-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="text-[13px] font-semibold">Önceki oturumunuz duruyor</h2>
-                <p className="text-xs text-ink-dim">{restore.length} sekme • gizli sekmeler kaydedilmez</p>
-              </div>
-              <div className="flex gap-2">
-                <Button variant="quiet" onClick={() => useUI.getState().dismissRestore()}>
-                  Yoksay
-                </Button>
-                <Button variant="primary" onClick={() => useUI.getState().restoreSession()}>
-                  Sekmeleri geri yükle
-                </Button>
-              </div>
-            </div>
-            <ul className="mt-3 space-y-0.5 border-t border-line pt-2">
-              {restore.slice(0, 5).map((t, i) => (
-                <li key={`${t.url}-${i}`} className="flex gap-2 text-xs">
-                  <span className="max-w-[45%] shrink-0 truncate">{t.title}</span>
-                  <span className="truncate font-mono text-ink-faint">{shortUrl(t.url)}</span>
-                </li>
-              ))}
-              {restore.length > 5 && <li className="text-xs text-ink-faint">+{restore.length - 5} sekme daha</li>}
-            </ul>
+          <section aria-label="Neredeydim" className="flex items-center gap-3 rounded-lg border border-line-strong bg-surface py-2 pl-3 pr-2">
+            <h2 className="shrink-0 text-[13px] font-semibold">Neredeydim?</h2>
+            <p className="min-w-0 flex-1 truncate text-[13px] text-ink-dim" title={restore.map((t) => `${t.title} — ${shortUrl(t.url)}`).join('\n')}>
+              {sessionLine(restore)} • {restore.length} sekme
+            </p>
+            <Button variant="quiet" onClick={() => useUI.getState().dismissRestore()}>
+              Temiz başla
+            </Button>
+            <Button variant="primary" onClick={() => useUI.getState().restoreSession()}>
+              Devam et
+            </Button>
           </section>
         )}
 
@@ -175,6 +203,8 @@ export function StartPage({ tabId }: { tabId: string }) {
             </ul>
           )}
         </section>
+
+        <WeekCard blocked={stats?.blocked_total ?? 0} />
 
         <section aria-labelledby="privacy-h">
           <h2 id="privacy-h" className="telemetry mb-2 text-ink-faint">

@@ -56,6 +56,7 @@ pub fn compact(data: &VaultData, password: &[u8]) -> Result<Vec<u8>> {
     data.seen.clear();
     data.documents.clear();
     data.snapshots.clear();
+    data.bookmarks.iter_mut().for_each(|b| b.cover.clear());
     seal(data, Vec::new(), password)
 }
 

@@ -97,6 +97,11 @@ export const bridge = {
   updateTheme: (theme: Theme) => call<VaultView>('vault_update_theme', { theme }),
   setGhostDecoy: (decoy: DecoyKind) => call<VaultView>('vault_set_ghost_decoy', { decoy }),
   addBookmark: (title: string, url: string, folder = '') => call<VaultView>('vault_add_bookmark', { title, url, folder }),
+  describeBookmark: (id: string, note: string, cover: string) => call<VaultView>('vault_describe_bookmark', { id, note, cover }),
+  dockAdd: (title: string, url: string) => call<VaultView>('dock_add', { title, url }),
+  dockRemove: (url: string) => call<VaultView>('dock_remove', { url }),
+  /** Requests blocked in the last seven days. */
+  weeklySummary: () => call<number>('weekly_summary'),
   updateBookmark: (id: string, title: string, url: string, folder: string) =>
     call<VaultView>('vault_update_bookmark', { id, title, url, folder }),
   removeBookmark: (id: string) => call<VaultView>('vault_remove_bookmark', { id }),

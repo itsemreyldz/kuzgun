@@ -122,6 +122,8 @@ fn clean_bookmark(raw: &Bookmark, now_ms: u64) -> Option<Bookmark> {
     out.id = raw.id.clone();
     out.updated_ms = raw.updated_ms.min(now_ms);
     out.folder = library::folder_name(&raw.folder).unwrap_or_default();
+    out.note = library::clean_note(&raw.note);
+    out.cover = library::clean_cover(&raw.cover).unwrap_or_default().to_string();
     Some(out)
 }
 
@@ -638,6 +640,8 @@ mod tests {
             created_ms: 1,
             folder: String::new(),
             updated_ms: u64::MAX,
+            note: String::new(),
+            cover: String::new(),
         });
         bad.bookmarks.push(crate::migrator::Bookmark {
             id: "y".into(),
@@ -646,6 +650,8 @@ mod tests {
             created_ms: 1,
             folder: "a\nb".into(),
             updated_ms: u64::MAX,
+            note: String::new(),
+            cover: String::new(),
         });
         bad.shield_exceptions = vec!["not a domain".into(), "https://x/".into(), "fine.example".into()];
         bad.theme = Some(Theme { accent: "red;}".into(), ..Theme::default() });

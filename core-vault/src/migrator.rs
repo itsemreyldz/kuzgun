@@ -200,6 +200,26 @@ pub struct Bookmark {
     /// Last change, for sync conflicts.
     #[serde(default)]
     pub updated_ms: u64,
+    /// The user's own words about the page.
+    #[serde(default)]
+    pub note: String,
+    /// A small picture for the card view, as a `data:image/…` address; empty = none.
+    #[serde(default)]
+    pub cover: String,
+}
+
+/// A web app pinned to the left edge.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DockApp {
+    pub url: String,
+    pub title: String,
+}
+
+/// Requests the shield blocked on one day (days since 1970, UTC).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct DayCount {
+    pub day: u32,
+    pub blocked: u64,
 }
 
 /// One visited address (deduplicated; `visits` counts repeats).
@@ -367,6 +387,12 @@ pub struct VaultData {
     pub watchers: Vec<Watcher>,
     #[serde(default)]
     pub macros: Vec<Macro>,
+    /// Web apps pinned to the left edge (at most four).
+    #[serde(default)]
+    pub dock: Vec<DockApp>,
+    /// Daily totals for the weekly summary; the last two weeks only.
+    #[serde(default)]
+    pub blocked_days: Vec<DayCount>,
 }
 
 /// Fingerprints of a page's paragraphs, to mark what was added since.
@@ -405,6 +431,8 @@ impl Default for VaultData {
             snapshots: Vec::new(),
             watchers: Vec::new(),
             macros: Vec::new(),
+            dock: Vec::new(),
+            blocked_days: Vec::new(),
         }
     }
 }
@@ -444,7 +472,16 @@ impl Bookmark {
         let title: String = title.trim().chars().take(200).collect();
         let title = if title.is_empty() { url.to_string() } else { title };
         let id = blake3_hex(format!("{url}\n{title}\n{created_ms}").as_bytes())[..16].to_string();
-        Ok(Bookmark { id, title, url: url.to_string(), created_ms, folder: String::new(), updated_ms: created_ms })
+        Ok(Bookmark {
+            id,
+            title,
+            url: url.to_string(),
+            created_ms,
+            folder: String::new(),
+            updated_ms: created_ms,
+            note: String::new(),
+            cover: String::new(),
+        })
     }
 }
 
@@ -483,6 +520,8 @@ impl VaultData {
             snapshots: Vec::new(),
             watchers: Vec::new(),
             macros: self.macros.clone(),
+            dock: self.dock.clone(),
+            blocked_days: Vec::new(),
         }
     }
 }

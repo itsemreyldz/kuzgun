@@ -134,6 +134,8 @@ export function TabStrip({ vertical = false }: { vertical?: boolean }) {
         disabled: !t.url || t.asleep || shown.includes(t.id),
         run: () => s.sleepTab(t.id),
       },
+      { label: 'Bu konudaki sekmeleri süpür', disabled: !t.url || tabs.length < 2, run: () => s.openSweep(t.id) },
+      { label: 'Hızlı Dok’a sabitle', disabled: !t.url || t.isPrivate, run: () => void s.pinToDock(t.id) },
       { label: 'Diğer sekmeleri kapat', disabled: tabs.length < 2, run: () => s.closeOtherTabs(t.id) },
       { label: 'Sekmeyi kapat', icon: <CloseIcon width={14} height={14} />, hint: 'Ctrl+W', run: () => s.closeTab(t.id) },
     ];

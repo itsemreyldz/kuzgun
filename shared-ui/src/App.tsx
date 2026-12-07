@@ -14,6 +14,9 @@ import { OnboardingWizard } from './components/OnboardingWizard';
 import { RadialCommandRing } from './components/RadialCommandRing';
 import { SettingsDrawer } from './components/SettingsDrawer';
 import { SplitViewManager } from './components/SplitViewManager';
+import { Dock } from './components/Dock';
+import { SweepDialog } from './components/SweepDialog';
+import { dockPaneId } from './lib/dock';
 import { SummaryPanel } from './components/SummaryPanel';
 import { ThemeStudioModal } from './components/ThemeStudioModal';
 import { UnlockScreen } from './components/UnlockScreen';
@@ -74,11 +77,15 @@ function usePaneTabs() {
   const tabs = useUI((s) => s.tabs);
   const phase = useUI((s) => s.phase);
   const ghost = useUI((s) => s.ghost);
+  const dock = useUI((s) => s.dockLive);
   const live = phase === 'unlocked' && !ghost;
   useEffect(() => {
     // A sleeping or blocked tab sends no address: its webview is discarded.
-    panes.setTabs(live ? tabs.map((t) => ({ id: t.id, url: isLive(t) ? t.url : '', isPrivate: t.isPrivate })) : []);
-  }, [tabs, live]);
+    const pages = tabs.map((t) => ({ id: t.id, url: isLive(t) ? t.url : '', isPrivate: t.isPrivate }));
+    // Pinned apps the user opened keep their page until they are unpinned.
+    const apps = dock.map((url) => ({ id: dockPaneId(url), url, isPrivate: false }));
+    panes.setTabs(live ? [...pages, ...apps] : []);
+  }, [tabs, dock, live]);
 }
 
 /** One timer for the next tab that becomes due, instead of polling. */
@@ -180,10 +187,12 @@ function Overlays() {
   usePaneSuspend(dragging, 'drag');
   usePaneSuspend(palette, 'palette');
   usePaneSuspend(clear, 'clear');
+  const sweeping = useUI((s) => s.sweeping);
 
   return (
     <>
       <XRayOverlay />
+      {sweeping && <SweepDialog keep={sweeping} />}
       <SummaryPanel />
       <ThemeStudioModal />
       {panel === 'bookmarks' && <BookmarksDrawer />}
@@ -233,6 +242,7 @@ function Browser() {
       <TopBar />
       <div className="flex min-h-0 flex-1">
         {vertical && <TabStrip vertical />}
+        <Dock />
         <main className="relative flex min-h-0 min-w-0 flex-1 flex-col" style={panel ? { marginRight: 'var(--kz-drawer)' } : undefined}>
           <SplitViewManager />
           <DropZones />

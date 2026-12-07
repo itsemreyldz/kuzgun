@@ -112,6 +112,8 @@ struct AppState {
     /// The open vault is the second, decoy one.
     decoy_session: AtomicBool,
     watch: watcher::WatchState,
+    /// Blocked requests already written to the vault's daily totals.
+    counted: std::sync::atomic::AtomicU64,
     shield: Arc<Shield>,
     filter_serial: AtomicU64,
     pending_update: Mutex<Option<(tauri_plugin_updater::Update, Vec<u8>)>>,
@@ -172,6 +174,24 @@ impl AppState {
         set_marker(&self.data_dir.join("dpi.on"), s.dpi_optimize);
         set_marker(&self.data_dir.join("extensions.on"), s.extensions_enabled);
         set_marker(&self.data_dir.join("webrtc.open"), !s.webrtc_guard);
+    }
+
+    /// Requests blocked since the count was last written to the vault.
+    fn take_blocked(&self) -> u64 {
+        let total = self.shield.stats().blocked_total;
+        unwritten(total, self.counted.swap(total, Ordering::SeqCst))
+    }
+
+    /// Write that count down before the vault closes.
+    fn keep_blocked_count(&self) {
+        let blocked = self.take_blocked();
+        if blocked > 0 {
+            // A locked vault has nowhere to keep it; the number is only a summary.
+            let _ = self.edit(|d| {
+                library::count_blocked(d, today(), blocked);
+                Ok(())
+            });
+        }
     }
 
     /// Change the vault and persist it; returns what the change produced.
@@ -400,6 +420,7 @@ async fn vault_unlock(app: AppHandle, state: State<'_, AppState>, password: Stri
 #[tauri::command]
 fn vault_lock(app: AppHandle, state: State<'_, AppState>) {
     // Dropping the Vault zeroizes and unlocks its key.
+    state.keep_blocked_count();
     state.watch.stop();
     *state.vault.lock() = None;
     *state.capture.lock() = None;
@@ -564,11 +585,59 @@ async fn history_clear(state: State<'_, AppState>) -> CmdResult<VaultView> {
 
 #[tauri::command]
 async fn session_save(state: State<'_, AppState>, tabs: Vec<SessionTab>) -> CmdResult<()> {
+    let blocked = state.take_blocked();
     state.edit(|d| {
         library::set_session(d, tabs);
+        library::count_blocked(d, today(), blocked);
         Ok(())
     })?;
     Ok(())
+}
+
+#[tauri::command]
+async fn vault_describe_bookmark(
+    state: State<'_, AppState>,
+    id: String,
+    note: String,
+    cover: String,
+) -> CmdResult<VaultView> {
+    Ok(state.edit(|d| library::describe_bookmark(d, &id, &note, &cover, now_ms()))?.1)
+}
+
+#[tauri::command]
+async fn dock_add(state: State<'_, AppState>, title: String, url: String) -> CmdResult<VaultView> {
+    Ok(state.edit(|d| library::dock_add(d, &title, &url))?.1)
+}
+
+#[tauri::command]
+async fn dock_remove(state: State<'_, AppState>, url: String) -> CmdResult<VaultView> {
+    Ok(state
+        .edit(|d| {
+            library::dock_remove(d, &url);
+            Ok(())
+        })?
+        .1)
+}
+
+/// Requests blocked in the last seven days, counted on this computer only.
+#[tauri::command]
+async fn weekly_summary(state: State<'_, AppState>) -> CmdResult<u64> {
+    let pending = unwritten(state.shield.stats().blocked_total, state.counted.load(Ordering::SeqCst));
+    state.with_vault(|v| Ok(library::blocked_since(v.data(), today().saturating_sub(6)) + pending))
+}
+
+fn today() -> u32 {
+    (now_ms() / 86_400_000) as u32
+}
+
+/// What the running total has gained since `written`; a smaller total means the
+/// shield started counting again (the session was cleared).
+fn unwritten(total: u64, written: u64) -> u64 {
+    if total >= written {
+        total - written
+    } else {
+        total
+    }
 }
 
 /// Switch the shield off (or on again) for the site of `url`.
@@ -1027,6 +1096,10 @@ macro_rules! app_handlers {
             vault_add_bookmark,
             vault_update_bookmark,
             vault_remove_bookmark,
+            vault_describe_bookmark,
+            dock_add,
+            dock_remove,
+            weekly_summary,
             vault_create_folder,
             vault_rename_folder,
             vault_remove_folder,
@@ -1256,6 +1329,7 @@ fn main() {
                 vault: Mutex::new(None),
                 decoy_session: AtomicBool::new(false),
                 watch: Default::default(),
+                counted: Default::default(),
                 shield,
                 filter_serial: AtomicU64::new(serial),
                 pending_update: Mutex::new(None),
@@ -1277,6 +1351,7 @@ fn main() {
             // Unsaved downloads and copied secrets do not outlive the session.
             tauri::RunEvent::Exit => {
                 if let Some(state) = app.try_state::<AppState>() {
+                    state.keep_blocked_count();
                     state.copied.wipe();
                     state.downloads.wipe();
                 }
@@ -1288,6 +1363,14 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_new_blocks_are_added_to_the_day() {
+        assert_eq!(unwritten(10, 4), 6);
+        assert_eq!(unwritten(4, 4), 0);
+        // The counters were cleared in between.
+        assert_eq!(unwritten(3, 40), 3);
+    }
 
     fn url(s: &str) -> Url {
         Url::parse(s).unwrap()

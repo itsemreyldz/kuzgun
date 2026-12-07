@@ -337,6 +337,8 @@ mod vault_tests {
             created_ms: 1,
             folder: String::new(),
             updated_ms: 1,
+            note: String::new(),
+            cover: String::new(),
         });
         v.data_mut().settings.auto_update = false;
         assert_eq!(v.save().unwrap(), 2);
@@ -361,6 +363,8 @@ mod vault_tests {
             created_ms: 0,
             folder: String::new(),
             updated_ms: 0,
+            note: String::new(),
+            cover: String::new(),
         });
         v.save().unwrap();
         for f in [SLOT_A_FILE, SLOT_B_FILE] {

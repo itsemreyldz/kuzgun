@@ -2,9 +2,13 @@ import { useState, type FormEvent, type MouseEvent } from 'react';
 import { activeTab, useUI } from '../store';
 import { matches } from '../lib/suggest';
 import { shortUrl } from '../lib/telemetry';
+import { bridge } from '../lib/bridge';
+import { pngBlob, toCover } from '../lib/cover';
+import { panes } from '../lib/panes';
 import type { Bookmark } from '../lib/types';
 import { Button, Drawer, Empty, Field, IconButton, inputClass } from './ui';
-import { CloseIcon, EditIcon, FolderIcon, PlusIcon, StarIcon } from './icons';
+import { monogram } from './TabStrip';
+import { CloseIcon, EditIcon, FolderIcon, GridIcon, PlusIcon, StarIcon } from './icons';
 
 /** Open in the current tab; Ctrl/⌘-click or middle click opens a new one. */
 export function openUrl(url: string, e?: MouseEvent) {
@@ -19,11 +23,25 @@ function EditForm({ bookmark, folders }: { bookmark: Bookmark; folders: string[]
   const [title, setTitle] = useState(bookmark.title);
   const [url, setUrl] = useState(bookmark.url);
   const [folder, setFolder] = useState(bookmark.folder);
+  const [note, setNote] = useState(bookmark.note ?? '');
+  const [cover, setCover] = useState(bookmark.cover ?? '');
+  const page = useUI(activeTab);
   const done = () => useUI.getState().setEditingBookmark(null);
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
-    if (await useUI.getState().updateBookmark(bookmark.id, title, url, folder)) done();
+    const s = useUI.getState();
+    if (!(await s.updateBookmark(bookmark.id, title, url, folder))) return;
+    const changed = note.trim() !== (bookmark.note ?? '') || cover !== (bookmark.cover ?? '');
+    if (!changed || (await s.describeBookmark(bookmark.id, note, cover))) done();
+  };
+
+  const fromPicture = async (source: () => Promise<Blob>) => {
+    try {
+      setCover(await toCover(await source()));
+    } catch {
+      useUI.getState().showToast('Kapak görseli hazırlanamadı.');
+    }
   };
 
   return (
@@ -41,6 +59,47 @@ function EditForm({ bookmark, folders }: { bookmark: Bookmark; folders: string[]
           ))}
         </select>
       </label>
+      <label className="flex flex-col gap-1.5 text-[13px] font-medium">
+        Not
+        <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} rows={2} className={`${inputClass} h-auto py-1.5`} />
+      </label>
+      <div className="space-y-1.5">
+        <p className="text-[13px] font-medium">Kart kapağı</p>
+        {cover && <img src={cover} alt="Seçilen kapak" className="aspect-[8/5] w-40 rounded-md border border-line object-cover" />}
+        <div className="flex flex-wrap gap-1.5">
+          <Button
+            disabled={page?.url !== bookmark.url}
+            title="Yer imi şu an açık sayfaysa kullanılabilir"
+            onClick={() =>
+              void fromPicture(async () => {
+                await panes.whenShown();
+                return pngBlob(await bridge.paneScreenshot(page!.id, false));
+              })
+            }
+          >
+            Sayfanın görüntüsünü kullan
+          </Button>
+          <label className="inline-flex h-8 cursor-pointer items-center rounded-md border border-line-strong px-3 text-[13px] hover:bg-white/[0.08]">
+            Resim seç
+            <input
+              type="file"
+              accept="image/*"
+              aria-label="Kapak resmi seç"
+              className="sr-only"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) void fromPicture(async () => file);
+                e.target.value = '';
+              }}
+            />
+          </label>
+          {cover && (
+            <Button variant="quiet" onClick={() => setCover('')}>
+              Kapağı kaldır
+            </Button>
+          )}
+        </div>
+      </div>
       <div className="flex justify-end gap-2">
         <Button variant="quiet" onClick={done}>
           Vazgeç
@@ -101,6 +160,42 @@ function FolderHeader({ name, count }: { name: string; count: number }) {
   );
 }
 
+/** The same bookmarks as picture cards; folders are the collections. */
+function Cards({ items, folders, editing }: { items: Bookmark[]; folders: string[]; editing: string | null }) {
+  return (
+    <ul className="grid grid-cols-2 gap-2 p-2">
+      {items.map((b) =>
+        editing === b.id ? (
+          <li key={b.id} className="col-span-2">
+            <EditForm bookmark={b} folders={folders} />
+          </li>
+        ) : (
+          <li key={b.id} className="relative overflow-hidden rounded-lg border border-line bg-surface hover:border-line-strong">
+            <button type="button" onClick={(e) => openUrl(b.url, e)} onAuxClick={(e) => openUrl(b.url, e)} className="block w-full cursor-pointer text-left">
+              {b.cover ? (
+                <img src={b.cover} alt="" className="aspect-[8/5] w-full object-cover" />
+              ) : (
+                <span aria-hidden="true" className="grid aspect-[8/5] w-full place-items-center bg-white/[0.05] font-mono text-lg font-semibold text-ink-dim">
+                  {monogram(b)}
+                </span>
+              )}
+              <span className="block truncate px-2 pt-1.5 text-[13px]">{b.title}</span>
+              <span className="line-clamp-2 min-h-[1.9rem] px-2 pb-1.5 text-[11px] text-ink-dim">{b.note || shortUrl(b.url)}</span>
+            </button>
+            <IconButton
+              label={`${b.title} yer imini düzenle`}
+              onClick={() => useUI.getState().setEditingBookmark(b.id)}
+              className="absolute right-1 top-1 h-6 min-w-6 bg-obsidian/80"
+            >
+              <EditIcon width={13} height={13} />
+            </IconButton>
+          </li>
+        ),
+      )}
+    </ul>
+  );
+}
+
 /** Folders, search, edit and delete. Everything lives in the encrypted vault. */
 export function BookmarksDrawer() {
   const data = useUI((s) => s.vault?.data);
@@ -108,6 +203,7 @@ export function BookmarksDrawer() {
   const tab = useUI(activeTab);
   const [query, setQuery] = useState('');
   const [folderName, setFolderName] = useState<string | null>(null);
+  const [cards, setCards] = useState(false);
 
   const bookmarks = data?.bookmarks ?? [];
   const folders = data?.folders ?? [];
@@ -129,6 +225,9 @@ export function BookmarksDrawer() {
         <>
           <IconButton label="Bu sayfayı yer imlerine ekle" disabled={!tab?.url} onClick={() => void useUI.getState().bookmarkCurrent()}>
             <PlusIcon width={16} height={16} />
+          </IconButton>
+          <IconButton label="Kart görünümü" pressed={cards} onClick={() => setCards(!cards)}>
+            <GridIcon width={16} height={16} />
           </IconButton>
           <IconButton label="Yeni klasör" onClick={() => setFolderName('')}>
             <FolderIcon width={16} height={16} />
@@ -173,7 +272,7 @@ export function BookmarksDrawer() {
           groups.map((g) => (
             <section key={g.name || 'root'} aria-label={g.name || 'Klasörsüz yer imleri'}>
               {g.name && <FolderHeader name={g.name} count={g.items.length} />}
-              <ul>
+              {cards ? <Cards items={g.items} folders={folders} editing={editing} /> : <ul>
                 {g.items.map((b) => (
                   <li key={b.id}>
                     {editing === b.id ? (
@@ -199,7 +298,7 @@ export function BookmarksDrawer() {
                     )}
                   </li>
                 ))}
-              </ul>
+              </ul>}
             </section>
           ))
         )}

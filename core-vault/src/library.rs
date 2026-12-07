@@ -4,7 +4,9 @@
 //! Everything operates on [`VaultData`]; persisting (and thereby encrypting)
 //! is the caller's job through [`crate::Vault::save`].
 
-use crate::migrator::{Bookmark, HistoryEntry, MarkKind, SeenPage, SessionTab, Settings, SyncMark, Theme, VaultData};
+use crate::migrator::{
+    Bookmark, DayCount, DockApp, HistoryEntry, MarkKind, SeenPage, SessionTab, Settings, SyncMark, Theme, VaultData,
+};
 use crate::shield::registrable_domain;
 use crate::{Error, Result};
 
@@ -193,6 +195,75 @@ pub fn update_bookmark(data: &mut VaultData, id: &str, title: &str, url: &str, f
     Ok(())
 }
 
+const MAX_NOTE_CHARS: usize = 500;
+/// A 240×150 JPEG is far below this.
+const MAX_COVER_LEN: usize = 60_000;
+pub const MAX_DOCK_APPS: usize = 4;
+const KEPT_DAYS: u32 = 14;
+
+/// A cover is a small picture carried inside the address itself, so showing it
+/// never asks any server for anything.
+pub fn clean_cover(cover: &str) -> Option<&str> {
+    if cover.is_empty() {
+        return Some(cover);
+    }
+    let body = ["data:image/jpeg;base64,", "data:image/png;base64,", "data:image/webp;base64,"]
+        .iter()
+        .find_map(|prefix| cover.strip_prefix(prefix))?;
+    let plain = body.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/' | b'='));
+    (cover.len() <= MAX_COVER_LEN && !body.is_empty() && plain).then_some(cover)
+}
+
+pub fn clean_note(note: &str) -> String {
+    note.trim().chars().take(MAX_NOTE_CHARS).collect()
+}
+
+/// Set the note and cover of a bookmark.
+pub fn describe_bookmark(data: &mut VaultData, id: &str, note: &str, cover: &str, now_ms: u64) -> Result<()> {
+    let cover = clean_cover(cover).ok_or(Error::InvalidInput("the cover is not a small picture"))?;
+    let bookmark =
+        data.bookmarks.iter_mut().find(|b| b.id == id).ok_or(Error::InvalidInput("bookmark not found"))?;
+    bookmark.note = clean_note(note);
+    bookmark.cover = cover.to_string();
+    bookmark.updated_ms = now_ms;
+    Ok(())
+}
+
+/// Pin a web app to the left edge. Pinning the same address again renames it.
+pub fn dock_add(data: &mut VaultData, title: &str, url: &str) -> Result<()> {
+    let checked = Bookmark::checked(title, url, 0)?;
+    if let Some(app) = data.dock.iter_mut().find(|a| a.url == checked.url) {
+        app.title = checked.title;
+        return Ok(());
+    }
+    if data.dock.len() >= MAX_DOCK_APPS {
+        return Err(Error::InvalidInput("the dock is full"));
+    }
+    data.dock.push(DockApp { url: checked.url, title: checked.title });
+    Ok(())
+}
+
+pub fn dock_remove(data: &mut VaultData, url: &str) {
+    data.dock.retain(|a| a.url != url);
+}
+
+/// Add `blocked` requests to the total of `day`; older days fall away.
+pub fn count_blocked(data: &mut VaultData, day: u32, blocked: u64) {
+    if blocked == 0 {
+        return;
+    }
+    match data.blocked_days.iter_mut().find(|d| d.day == day) {
+        Some(d) => d.blocked = d.blocked.saturating_add(blocked),
+        None => data.blocked_days.push(DayCount { day, blocked }),
+    }
+    data.blocked_days.retain(|d| d.day.saturating_add(KEPT_DAYS) > day);
+}
+
+/// Blocked requests on `from` and later.
+pub fn blocked_since(data: &VaultData, from: u32) -> u64 {
+    data.blocked_days.iter().filter(|d| d.day >= from).map(|d| d.blocked).sum()
+}
+
 pub fn remove_bookmark(data: &mut VaultData, id: &str, now_ms: u64) {
     let before = data.bookmarks.len();
     data.bookmarks.retain(|b| b.id != id);
@@ -306,6 +377,55 @@ pub fn set_site_shield(data: &mut VaultData, url: &str, enabled: bool, now_ms: u
     }
     mark(data, MarkKind::ShieldException, &site, now_ms, enabled);
     Ok(site)
+}
+
+#[cfg(test)]
+mod card_tests {
+    use super::*;
+
+    #[test]
+    fn a_cover_is_only_ever_a_small_inline_picture() {
+        let mut data = VaultData::default();
+        let id = add_bookmark(&mut data, "Kuzgun", "https://a.example/", "", 1).unwrap();
+        describe_bookmark(&mut data, &id, "  okunacak  ", "data:image/jpeg;base64,/9j/4AAQ", 2).unwrap();
+        assert_eq!((data.bookmarks[0].note.as_str(), data.bookmarks[0].updated_ms), ("okunacak", 2));
+        for bad in ["https://tracker.example/x.png", "data:text/html;base64,AAAA", "data:image/png;base64,\"><script>"] {
+            assert!(describe_bookmark(&mut data, &id, "", bad, 3).is_err(), "{bad}");
+        }
+        let huge = format!("data:image/png;base64,{}", "A".repeat(70_000));
+        assert!(describe_bookmark(&mut data, &id, "", &huge, 3).is_err());
+        // Saving the same page again keeps the card.
+        add_bookmark(&mut data, "Yeni ad", "https://a.example/", "", 4).unwrap();
+        assert_eq!(data.bookmarks[0].note, "okunacak");
+        assert!(describe_bookmark(&mut data, "yok", "", "", 5).is_err());
+    }
+
+    #[test]
+    fn the_dock_holds_four_web_apps() {
+        let mut data = VaultData::default();
+        for n in 0..MAX_DOCK_APPS {
+            dock_add(&mut data, "Uygulama", &format!("https://{n}.example/")).unwrap();
+        }
+        assert!(dock_add(&mut data, "Beşinci", "https://5.example/").is_err());
+        assert!(dock_add(&mut data, "Dosya", "file:///c:/x").is_err());
+        dock_add(&mut data, "Yeni ad", "https://0.example/").unwrap();
+        assert_eq!(data.dock[0].title, "Yeni ad");
+        dock_remove(&mut data, "https://0.example/");
+        assert_eq!(data.dock.len(), 3);
+    }
+
+    #[test]
+    fn the_week_adds_up_and_old_days_fall_away() {
+        let mut data = VaultData::default();
+        count_blocked(&mut data, 100, 5);
+        count_blocked(&mut data, 100, 2);
+        count_blocked(&mut data, 106, 1);
+        count_blocked(&mut data, 106, 0);
+        assert_eq!(blocked_since(&data, 100), 8);
+        assert_eq!(blocked_since(&data, 101), 1);
+        count_blocked(&mut data, 114, 3);
+        assert_eq!(data.blocked_days.iter().map(|d| d.day).collect::<Vec<_>>(), [106, 114]);
+    }
 }
 
 #[cfg(test)]

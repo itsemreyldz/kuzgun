@@ -490,9 +490,9 @@ describe('KUZGUN desktop — shield, privacy and browser features (local site)',
     await $('button=Kasayı aç').click();
     await $('[data-testid="browser"]').waitForDisplayed({ timeout: 90000 });
     assert.match((await tabNames())[0], /sabitlenmiş, İş etiketi/, 'the pinned tab came back on its own');
-    await $('button=Sekmeleri geri yükle').waitForDisplayed({ timeout: 5000 });
+    await $('button=Devam et').waitForDisplayed({ timeout: 5000 });
     await shot('18-restore');
-    await $('button=Sekmeleri geri yükle').click();
+    await $('button=Devam et').click();
     await until('restored tab loads', someVisible, { timeout: 60000, interval: 500 });
   });
 

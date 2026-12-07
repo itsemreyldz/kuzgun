@@ -58,6 +58,14 @@ export const PaletteIcon = (p: P) => (
     <circle cx="16" cy="11" r="1" fill="currentColor" />
   </Svg>
 );
+export const GridIcon = (p: P) => (
+  <Svg {...p}>
+    <rect x="3" y="3" width="8" height="8" rx="1.5" />
+    <rect x="13" y="3" width="8" height="8" rx="1.5" />
+    <rect x="3" y="13" width="8" height="8" rx="1.5" />
+    <rect x="13" y="13" width="8" height="8" rx="1.5" />
+  </Svg>
+);
 export const SplitIcon = (p: P) => (
   <Svg {...p}>
     <rect x="3" y="4" width="18" height="16" rx="2" />

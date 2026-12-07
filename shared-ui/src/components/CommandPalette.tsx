@@ -49,6 +49,8 @@ export function paletteItems(): PaletteItem[] {
   if (tab?.url) {
     cmd('Sayfayı yenile', () => void s.pageAction('reload'), 'Ctrl R');
     cmd('Yer imi ekle', () => void s.bookmarkCurrent(), 'Ctrl D');
+    cmd('Sekme süpürgesi (bu konudaki diğer sekmeleri kapat)', () => s.openSweep(tab.id));
+    if (!tab.isPrivate) cmd('Bu sayfayı Hızlı Dok’a ekle', () => void s.pinToDock(tab.id));
   }
   cmd('Adres çubuğuna git', () => s.focusAddress(), 'Ctrl L');
   cmd(s.split.enabled ? 'Bölünmüş görünümü kapat' : 'Bölünmüş görünüm', () => s.toggleSplit());
