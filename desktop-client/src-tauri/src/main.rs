@@ -114,6 +114,8 @@ struct AppState {
     watch: watcher::WatchState,
     /// Blocked requests already written to the vault's daily totals.
     counted: std::sync::atomic::AtomicU64,
+    /// Desktop notifications are held back (ambient mode or digital sunset).
+    quiet_notices: std::sync::atomic::AtomicBool,
     shield: Arc<Shield>,
     filter_serial: AtomicU64,
     pending_update: Mutex<Option<(tauri_plugin_updater::Update, Vec<u8>)>>,
@@ -916,6 +918,12 @@ fn control_held() -> bool {
     }
 }
 
+/// Hold back desktop notifications (ambient modes and the digital sunset).
+#[tauri::command]
+fn notices_quiet(state: State<'_, AppState>, on: bool) {
+    state.quiet_notices.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
 /// Give the keyboard back to the browser UI (after a shortcut from a page).
 #[tauri::command]
 fn shell_focus(app: AppHandle) {
@@ -1177,6 +1185,7 @@ macro_rules! app_handlers {
             pane_suspend,
             pane_memory,
             control_held,
+            notices_quiet,
             pane_history,
             shell_focus,
             page_summary,
@@ -1361,6 +1370,7 @@ fn main() {
                 decoy_session: AtomicBool::new(false),
                 watch: Default::default(),
                 counted: Default::default(),
+                quiet_notices: Default::default(),
                 shield,
                 filter_serial: AtomicU64::new(serial),
                 pending_update: Mutex::new(None),

@@ -4,6 +4,7 @@ import { applyTheme } from './lib/theme';
 import { isDockPane } from './lib/dock';
 import { savedSpace, type Parked, type SpaceId } from './lib/spaces';
 import { thumbs } from './lib/thumbs';
+import { isDistracting, VOLUME_FACTOR, warmthFor, type Ambient } from './lib/ambient';
 import { panes } from './lib/panes';
 import { OPEN_RING_EVENT } from './lib/radial';
 import { add as addItems, type BasketItem } from './lib/basket';
@@ -153,6 +154,15 @@ export interface UIState {
   closeTab: (id: string) => void;
   /** Bring back the most recently closed tab (never a private one). */
   reopenTab: () => void;
+  /** Ambient mode of this session. */
+  ambient: Ambient;
+  setAmbient: (mode: Ambient) => void;
+  /** The evening look is on. */
+  sunset: boolean;
+  setSunset: (on: boolean) => void;
+  /** Show the tabs a mode hid. */
+  revealed: boolean;
+  toggleRevealed: () => void;
   /** The Ctrl+Tab choice in progress. */
   switcher: { ids: string[]; index: number; fromPage: boolean } | null;
   openSwitcher: (step: number, fromPage?: boolean) => void;
@@ -310,6 +320,9 @@ const initial = {
   dockOpen: null,
   dockLive: [] as string[],
   switcher: null,
+  ambient: 'home' as Ambient,
+  sunset: false,
+  revealed: false,
   space: 'daily' as SpaceId,
   parked: {} as Parked,
   ...closedOverlays,
@@ -398,6 +411,50 @@ function enforceLiveLimit(tabs: Tab[], visible: string[]): Tab[] {
   return tabs.map((t) => (victims.includes(t.id) ? { ...t, asleep: true } : t));
 }
 
+// ───────────────────────────── ambient modes ─────────────────────────────
+
+/** Tabs an ambient mode keeps out of the strip: distracting ones not on screen. */
+export function hiddenIds(s: Pick<UIState, 'ambient' | 'revealed' | 'tabs' | 'split' | 'activeTabId'>): string[] {
+  if (s.ambient === 'home' || s.revealed) return [];
+  const shown = visibleIds(s);
+  return s.tabs.filter((t) => !shown.includes(t.id) && isDistracting(t.url)).map((t) => t.id);
+}
+
+/** Tabs night mode itself turned dark, to be turned back. */
+const darkened = new Set<string>();
+
+type Look = Pick<UIState, 'ambient' | 'sunset' | 'vault'>;
+const warmthNow = (s: Look) => warmthFor(s.vault?.data.settings.warm_filter ?? 0, s.ambient, s.sunset);
+
+/** Give one page the current light (and, at night, the dark). */
+function dressPage(id: string) {
+  const s = useUI.getState();
+  const t = s.tabs.find((x) => x.id === id);
+  if (!t?.url || t.error) return;
+  if (!t.asleep) void bridge.paneTool(id, 'warm', [warmthNow(s)])?.catch(() => {});
+  if (s.ambient === 'night' && !t.dark) {
+    darkened.add(id);
+    void bridge.paneForceDark(id, true)?.catch(() => {});
+    useUI.setState((now) => ({ tabs: now.tabs.map((x) => (x.id === id ? { ...x, dark: true } : x)) }));
+  }
+}
+
+/** Apply a change of mode or of sunset to everything that is open. */
+function applyAmbient() {
+  const s = useUI.getState();
+  void bridge.noticesQuiet(s.ambient !== 'home' || s.sunset)?.catch(() => {});
+  if (s.ambient !== 'night') {
+    for (const id of darkened) {
+      if (!s.tabs.some((t) => t.id === id)) continue;
+      void bridge.paneForceDark(id, false)?.catch(() => {});
+      useUI.setState((now) => ({ tabs: now.tabs.map((x) => (x.id === id ? { ...x, dark: false } : x)) }));
+    }
+    darkened.clear();
+  }
+  for (const t of s.tabs) dressPage(t.id);
+  syncAudio();
+}
+
 // ───────────────────────────── sound ─────────────────────────────
 
 /** Playing tabs, oldest first: the newest one keeps its volume. */
@@ -415,11 +472,15 @@ function syncAudio() {
   for (const t of s.tabs) {
     if (!isLive(t)) continue;
     const ducked = duck && t.id !== newest && playOrder.includes(t.id);
-    const volume = ducked ? Math.round(t.volume * DUCK_FACTOR) : t.volume;
-    const key = `${t.muted}:${volume}`;
+    const factor = VOLUME_FACTOR[s.ambient];
+    const own = ducked ? t.volume * DUCK_FACTOR : t.volume;
+    // A silent mode mutes and leaves the level alone.
+    const muted = t.muted || factor === 0;
+    const volume = Math.round(factor === 0 ? own : own * factor);
+    const key = `${muted}:${volume}`;
     if ((sentAudio.get(t.id) ?? 'false:100') === key) continue;
     sentAudio.set(t.id, key);
-    void bridge.paneSetAudio(t.id, t.muted, volume).catch(() => sentAudio.delete(t.id));
+    void bridge.paneSetAudio(t.id, muted, volume).catch(() => sentAudio.delete(t.id));
   }
 }
 
@@ -678,7 +739,11 @@ export const useUI = create<UIState>((set, get) => {
         dockLive: [],
         space: 'daily',
         parked: {},
+        ambient: 'home',
+        sunset: false,
+        revealed: false,
       });
+      darkened.clear();
     },
 
     newTab(opts = {}) {
@@ -767,11 +832,31 @@ export const useUI = create<UIState>((set, get) => {
 
     describeBookmark: (id, note, cover) => vaultOp(() => bridge.describeBookmark(id, note, cover)),
 
+    setAmbient(mode) {
+      if (mode === get().ambient) return;
+      set({ ambient: mode, revealed: false });
+      const s = get();
+      // The tab in front is never hidden, so step off a distracting one.
+      const front = activeTab(s);
+      if (mode !== 'home' && front && isDistracting(front.url)) {
+        const calm = [...s.tabs].filter((t) => !isDistracting(t.url)).sort((a, b) => b.lastActive - a.lastActive)[0];
+        if (calm) s.selectTab(calm.id);
+        else s.newTab();
+      }
+    },
+
+    setSunset(on) {
+      if (on !== get().sunset) set({ sunset: on });
+    },
+
+    toggleRevealed: () => set((s) => ({ revealed: !s.revealed })),
+
     openSwitcher(step, fromPage = false) {
       const { tabs, activeTabId, switcher, ghost } = get();
       if (switcher) return get().moveSwitcher(step);
-      if (ghost || tabs.length < 2) return;
-      const ids = tabs.map((t) => t.id);
+      const hidden = hiddenIds(get());
+      const ids = tabs.map((t) => t.id).filter((id) => !hidden.includes(id));
+      if (ghost || ids.length < 2) return;
       const here = Math.max(0, ids.indexOf(activeTabId ?? ''));
       set({ ...closedOverlays, switcher: { ids, index: (here + step + ids.length) % ids.length, fromPage } });
     },
@@ -1170,6 +1255,8 @@ export const useUI = create<UIState>((set, get) => {
           patchTab(ev.id, (t) => (t.error ? { ...t, error: null } : t));
           forgetModes(ev.id);
           settle(ev.id);
+          // The shell applies the saved light; a mode or the sunset may ask for more.
+          if (get().ambient !== 'home' || get().sunset) dressPage(ev.id);
           break;
         case 'gesture':
           if (ev.gesture === 'close') {
@@ -1365,7 +1452,7 @@ export const useUI = create<UIState>((set, get) => {
       if (ok && settings.warm_filter !== warmth) {
         // The light changes at once, also on pages that are already open.
         for (const t of get().tabs) {
-          if (t.url && !t.asleep && !t.error) void bridge.paneTool(t.id, 'warm', [settings.warm_filter]).catch(() => {});
+          if (t.url && !t.asleep && !t.error) void bridge.paneTool(t.id, 'warm', [warmthNow(get())]).catch(() => {});
         }
       }
       return ok;
@@ -1780,6 +1867,11 @@ useUI.subscribe((s, prev) => {
     scheduleSessionSave();
     syncAudio();
   }
+  if ((s.ambient !== prev.ambient || s.sunset !== prev.sunset) && s.phase === 'unlocked') applyAmbient();
+  else if (s.ambient !== 'home' || s.sunset) {
+    // A frozen page missed the change; give it the light as it wakes.
+    for (const t of s.tabs) if (!t.suspended && prev.tabs.find((p) => p.id === t.id)?.suspended) dressPage(t.id);
+  }
   // However the OCR window closes, the picture of the page is dropped.
   if (prev.tool?.kind === 'ocr' && s.tool !== prev.tool) void bridge.ocrDiscard()?.catch(() => {});
 });
@@ -1790,5 +1882,6 @@ export function resetUIForTests() {
   listening = false;
   playOrder = [];
   sentAudio.clear();
+  darkened.clear();
   useUI.setState({ ...initial, summary: emptySummary, split: noSplit });
 }

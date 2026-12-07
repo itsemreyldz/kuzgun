@@ -1,3 +1,4 @@
+import { AMBIENTS } from '../lib/ambient';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { activeTab, useUI } from '../store';
 import { bridge } from '../lib/bridge';
@@ -56,6 +57,9 @@ export function paletteItems(): PaletteItem[] {
   cmd('Adres çubuğuna git', () => s.focusAddress(), 'Ctrl L');
   for (const space of [...SPACES, GHOST_SPACE]) {
     if (space.id !== s.space) cmd(`Çalışma alanına geç: ${space.label}`, () => s.switchSpace(space.id));
+  }
+  for (const mode of AMBIENTS) {
+    if (mode.id !== s.ambient) cmd(`Ortam modu: ${mode.label}`, () => s.setAmbient(mode.id));
   }
   cmd(s.split.enabled ? 'Bölünmüş görünümü kapat' : 'Bölünmüş görünüm', () => s.toggleSplit());
   cmd('Yer imlerini aç', () => s.setPanel('bookmarks'), 'Ctrl B');

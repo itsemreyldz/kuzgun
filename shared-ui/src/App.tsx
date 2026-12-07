@@ -18,6 +18,7 @@ import { Dock } from './components/Dock';
 import { SweepDialog } from './components/SweepDialog';
 import { TabSwitcher } from './components/TabSwitcher';
 import { thumbs } from './lib/thumbs';
+import { sunsetState } from './lib/ambient';
 import { dockPaneId } from './lib/dock';
 import { SummaryPanel } from './components/SummaryPanel';
 import { ThemeStudioModal } from './components/ThemeStudioModal';
@@ -111,6 +112,26 @@ function useThumbnails() {
     const id = window.setTimeout(() => void thumbs.capture(key.slice(0, key.indexOf(' '))), 1500);
     return () => window.clearTimeout(id);
   }, [key]);
+}
+
+/** The evening look, switched by one timer at the next boundary (and checked on return). */
+function useSunset() {
+  const time = useUI((s) => (s.phase === 'unlocked' ? (s.vault?.data.settings.sunset_at ?? '') : ''));
+  useEffect(() => {
+    let timer: number | undefined;
+    const check = () => {
+      window.clearTimeout(timer);
+      const state = sunsetState(time, new Date());
+      useUI.getState().setSunset(!!state?.on);
+      if (state) timer = window.setTimeout(check, Math.max(1000, state.next.getTime() - Date.now() + 250));
+    };
+    check();
+    window.addEventListener('focus', check);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('focus', check);
+    };
+  }, [time]);
 }
 
 /** One timer for the next hidden page that is due to be frozen. */
@@ -257,6 +278,7 @@ function Browser() {
   useMemorySaver();
   useSuspender();
   useThumbnails();
+  useSunset();
   useDueTimers();
   const panel = useUI((s) => s.panel);
   const vertical = useUI((s) => !!s.vault?.data.settings.vertical_tabs);

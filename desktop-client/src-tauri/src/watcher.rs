@@ -99,7 +99,10 @@ fn value_in(html: &str, selector: &str) -> Option<String> {
 
 fn tell(app: &AppHandle, state: &AppState, watcher: &Watcher, change: &Change) {
     let body = format!("{} → {}", change.before, change.after);
-    let _ = app.notification().builder().title(format!("KUZGUN: {}", change.label)).body(&body).show();
+    // In quiet hours the change is only listed inside KUZGUN.
+    if !state.quiet_notices.load(std::sync::atomic::Ordering::Relaxed) {
+        let _ = app.notification().builder().title(format!("KUZGUN: {}", change.label)).body(&body).show();
+    }
     let _ = app.emit_to(panes::MAIN_LABEL, EVT_WATCH, change);
 
     // A line per change, for the user's own tools to read.

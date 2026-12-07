@@ -107,6 +107,8 @@ pub struct Settings {
     pub auto_dark: bool,
     /// Mark what was added to a page since the last visit.
     pub change_highlight: bool,
+    /// "HH:MM" when the evening look begins; empty = no digital sunset.
+    pub sunset_at: String,
 }
 
 impl Default for Settings {
@@ -146,6 +148,7 @@ impl Default for Settings {
             webrtc_guard: true,
             auto_dark: false,
             change_highlight: true,
+            sunset_at: String::new(),
         }
     }
 }

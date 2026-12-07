@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
-import { isLive, useUI, visibleIds } from '../store';
+import { hiddenIds, isLive, useUI, visibleIds } from '../store';
 import { bridge } from '../lib/bridge';
 import { useFlip } from '../lib/flip';
 import { groupTabs } from '../lib/groups';
@@ -49,6 +49,7 @@ function VolumeSlider({ id }: { id: string }) {
 
 export function TabStrip({ vertical = false }: { vertical?: boolean }) {
   const tabs = useUI((s) => s.tabs);
+  const hidden = useUI((s) => hiddenIds(s).join(' '));
   const activeId = useUI((s) => s.activeTabId);
   const split = useUI((s) => s.split);
   const grouping = useUI((s) => !!s.vault?.data.settings.group_tabs);
@@ -248,7 +249,8 @@ export function TabStrip({ vertical = false }: { vertical?: boolean }) {
     );
   };
 
-  const rows = grouping ? groupTabs(tabs) : tabs.map((tab) => ({ tab }));
+  const inStrip = hidden ? tabs.filter((t) => !hidden.split(' ').includes(t.id)) : tabs;
+  const rows = grouping ? groupTabs(inStrip) : inStrip.map((tab) => ({ tab }));
   const toggleFold = (site: string) =>
     setFolded((now) => {
       const next = new Set(now);

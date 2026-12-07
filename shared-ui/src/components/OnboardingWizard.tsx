@@ -41,6 +41,7 @@ const DEFAULTS: Settings = {
   warm_filter: 0,
   webrtc_guard: true,
   auto_dark: false,
+  sunset_at: '',
   change_highlight: true,
 };
 

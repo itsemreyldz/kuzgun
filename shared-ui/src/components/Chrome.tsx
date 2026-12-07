@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { activeTab, isLive, useUI } from '../store';
+import { activeTab, hiddenIds, isLive, useUI } from '../store';
 import { bridge, windowControls } from '../lib/bridge';
 import { pastSignIn } from '../lib/accounts';
+import { AMBIENTS, ambientOf } from '../lib/ambient';
 import { AddressBar } from './AddressBar';
 import { Menu, type MenuItem } from './Menu';
 import { openRing } from './RadialCommandRing';
@@ -272,6 +273,46 @@ function SpaceSwitcher() {
   );
 }
 
+/** The three modes, plus what a mode hid. */
+function ambientItems(): MenuItem[] {
+  const s = useUI.getState();
+  const modes: MenuItem[] = AMBIENTS.map((a) => ({ label: a.label, checked: s.ambient === a.id, run: () => s.setAmbient(a.id) }));
+  if (s.ambient !== 'home') {
+    modes.push({ label: 'Gizlenen sekmeleri göster', checked: s.revealed, separated: true, run: () => s.toggleRevealed() });
+  }
+  return modes;
+}
+
+/** Shown only while a mode or the sunset changes things, so they are never a mystery. */
+function AmbientChip() {
+  const ambient = useUI((s) => s.ambient);
+  const sunset = useUI((s) => s.sunset);
+  const hidden = useUI((s) => hiddenIds(s).length);
+  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+  if (ambient === 'home' && !sunset) return null;
+  const { label, hint } = ambient === 'home' ? { label: 'Gün batımı', hint: 'Akşam görünümü: sıcak ton, sessiz uyarılar' } : ambientOf(ambient);
+  return (
+    <div data-tauri-drag-region className="flex shrink-0 items-center border-r border-line px-1">
+      <button
+        type="button"
+        aria-label={`Ortam: ${label}`}
+        title={hint}
+        aria-haspopup="menu"
+        aria-expanded={!!at}
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          setAt({ x: r.left, y: r.bottom + 4 });
+        }}
+        className="flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-1.5 text-[11px] text-warn hover:bg-white/[0.08]"
+      >
+        <span>{label}</span>
+        {hidden > 0 && <span className="text-ink-faint">{hidden} gizli</span>}
+      </button>
+      {at && <Menu label="Ortam modları" at={at} items={ambientItems()} onClose={() => setAt(null)} />}
+    </div>
+  );
+}
+
 /** The logo opens the quick launcher. */
 function Launcher() {
   const [at, setAt] = useState<{ x: number; y: number } | null>(null);
@@ -283,6 +324,7 @@ function Launcher() {
       { label: 'Gizli sekme', icon: <EyeOffIcon width={14} height={14} />, hint: 'Ctrl+Shift+N', run: () => s.newTab({ isPrivate: true }) },
       { label: 'Gizli Hayalet Pencere', icon: <EyeOffIcon width={14} height={14} />, checked: s.space === 'ghost', run: () => s.switchSpace('ghost') },
       { label: 'Çalışma alanları', icon: <GridIcon width={14} height={14} />, separated: true, items: spaceItems() },
+      { label: 'Ortam modu', icon: <MoonIcon width={14} height={14} />, items: ambientItems() },
       { label: 'Kasa ve parolalar', icon: <KeyIcon width={14} height={14} />, separated: true, run: () => s.setPanel('passwords') },
       { label: 'Notlar, kartlar, belgeler', icon: <LockIcon width={14} height={14} />, run: () => s.setPanel('records') },
       { label: 'Araçlar', icon: <SearchIcon width={14} height={14} />, hint: 'Ctrl+K', run: () => s.setPalette(true) },
@@ -344,6 +386,7 @@ export function TopBar() {
       <div data-tauri-drag-region className="flex h-9 items-stretch border-b border-line">
         <Launcher />
         <SpaceSwitcher />
+        <AmbientChip />
         {!vertical && <TabStrip />}
         <div data-tauri-drag-region className="min-w-8 flex-1" />
         <WindowControls />

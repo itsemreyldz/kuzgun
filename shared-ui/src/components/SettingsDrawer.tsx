@@ -50,6 +50,20 @@ export function SettingsDrawer() {
               <option value={35}>Güçlü</option>
             </select>
           </label>
+          <label className="flex min-h-11 items-center justify-between gap-3 text-[13px] font-medium">
+            <span>
+              Dijital gün batımı
+              <span className="block text-xs font-normal text-ink-dim">Bu saatten sabah 06:00'ya kadar ekranı sıcak tona çeker, değer uyarılarını sessizce biriktirir</span>
+            </span>
+            <select value={settings.sunset_at} onChange={(e) => set({ sunset_at: e.target.value })} className={`${inputClass} !w-32`}>
+              <option value="">Kapalı</option>
+              {['18:00', '19:00', '20:00', '21:00', '22:00', '23:00'].map((t) => (
+                <option key={t} value={t}>
+                  {t}
+                </option>
+              ))}
+            </select>
+          </label>
           <Switch label="Sesleri sırayla duyur" description="Yeni bir sekme ses çıkarınca diğerleri kısılır" checked={settings.auto_duck} onChange={(v) => set({ auto_duck: v })} />
         </div>
 

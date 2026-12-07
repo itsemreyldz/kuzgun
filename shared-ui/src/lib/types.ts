@@ -40,6 +40,8 @@ export interface Settings {
   webrtc_guard: boolean;
   auto_dark: boolean;
   change_highlight: boolean;
+  /** "HH:MM" when the evening look begins; empty = off. */
+  sunset_at: string;
 }
 
 /** What the user chose for one site. */

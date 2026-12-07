@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { makeTab, resetUIForTests, useUI, wholeSession } from '../store';
+import { hiddenIds, makeTab, resetUIForTests, useUI, wholeSession } from '../store';
+import { sunsetState } from '../lib/ambient';
 import { makeVault, resetBridgeMock, STATS } from '../test/bridgeMock';
 import { paletteItems } from './CommandPalette';
 import { TabSwitcher } from './TabSwitcher';
@@ -162,5 +163,38 @@ describe('the Ctrl+Tab grid', () => {
     expect(thumbs.get('a')).toBeDefined();
     await act(() => ui().lock());
     expect(thumbs.get('a')).toBeUndefined();
+  });
+});
+
+describe('ambient modes and the digital sunset', () => {
+  it('silence, hide distracting tabs and give them back', () => {
+    unlocked([tab('v', { url: 'https://www.youtube.com/watch?v=1' }), tab('a')]);
+    act(() => ui().setAmbient('library'));
+    expect(ui().activeTabId).toBe('a');
+    expect(hiddenIds(ui())).toEqual(['v']);
+    expect(bridge.noticesQuiet).toHaveBeenLastCalledWith(true);
+    expect(bridge.paneTool).toHaveBeenCalledWith('a', 'warm', [12]);
+    expect(bridge.paneSetAudio).toHaveBeenCalledWith('a', true, 100);
+    act(() => ui().setAmbient('home'));
+    expect(hiddenIds(ui())).toEqual([]);
+    expect(bridge.noticesQuiet).toHaveBeenLastCalledWith(false);
+    expect(bridge.paneSetAudio).toHaveBeenLastCalledWith(expect.any(String), false, 100);
+  });
+
+  it('turns pages dark at night and back afterwards', () => {
+    unlocked([tab('a')]);
+    act(() => ui().setAmbient('night'));
+    expect(bridge.paneForceDark).toHaveBeenLastCalledWith('a', true);
+    act(() => ui().setAmbient('home'));
+    expect(bridge.paneForceDark).toHaveBeenLastCalledWith('a', false);
+    expect(ui().tabs[0]!.dark).toBe(false);
+  });
+
+  it('knows when the evening starts and ends', () => {
+    const at = (h: number) => sunsetState('20:00', new Date(2026, 0, 5, h, 0))!;
+    expect([at(12).on, at(21).on, at(3).on]).toEqual([false, true, true]);
+    expect(at(21).next).toEqual(new Date(2026, 0, 6, 6, 0));
+    expect(sunsetState('', new Date())).toBeNull();
+    expect(sunsetState('03:00', new Date())).toBeNull();
   });
 });

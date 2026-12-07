@@ -108,6 +108,8 @@ export const bridge = {
   paneMemory: (id: string) => call<number | null>('pane_memory', { id }),
   /** Is the Ctrl key physically down right now? */
   controlHeld: () => call<boolean>('control_held'),
+  /** Hold back desktop notifications. */
+  noticesQuiet: (on: boolean) => call<void>('notices_quiet', { on }),
   updateBookmark: (id: string, title: string, url: string, folder: string) =>
     call<VaultView>('vault_update_bookmark', { id, title, url, folder }),
   removeBookmark: (id: string) => call<VaultView>('vault_remove_bookmark', { id }),
