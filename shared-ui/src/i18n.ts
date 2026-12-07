@@ -27,6 +27,9 @@ export const ERRORS: Record<string, string> = {
   ext_archive: 'Arşiv açılamadı veya güvenli değil.',
   ext_too_large: 'Eklenti çok büyük.',
   ext_restart: 'Eklentiler için KUZGUN’u yeniden başlatın.',
+  ai_offline: 'Model sunucusuna ulaşılamadı. Sunucunun (ör. Ollama veya LM Studio) açık olduğundan emin olun.',
+  ai_no_model: 'Sunucuda yüklü bir model yok.',
+  speech_unset: 'Önce Yerel yardımcı → Sunucu ayarları’na bir ses tanıma sunucusu ekleyin.',
 };
 
 export function errorText(code: string, fallback: string): string {

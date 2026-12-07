@@ -122,6 +122,8 @@ export interface NoteMeta {
   id: string;
   title: string;
   updated_ms: number;
+  /** The page the note belongs to; empty for a free note. */
+  url: string;
 }
 
 export interface CardMeta {
@@ -436,7 +438,8 @@ export interface Region {
 export type ToolDialog =
   | { kind: 'import' }
   | { kind: 'qr'; text: string; selection: boolean }
-  | { kind: 'ocr'; image: string }
+  | { kind: 'ocr'; image: string; lens?: string }
+  | { kind: 'share'; quote: string; title: string; url: string }
   | { kind: 'rotate' }
   | { kind: 'email' }
   | { kind: 'redact' };

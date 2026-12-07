@@ -7,6 +7,7 @@ import { ALIAS_DOMAIN, randomAlias } from '../lib/alias';
 import { errorText } from '../i18n';
 import type { HardwareProfile, ImportSource, QrMatrix, Region, ToolDialog } from '../lib/types';
 import { redact } from '../lib/redact';
+import { drawCard } from '../lib/quoteCard';
 import { Button, inputClass, Modal, useDialogFocus } from './ui';
 import { QrImage } from './QrImage';
 
@@ -125,7 +126,7 @@ export function regionBetween(a: { x: number; y: number }, b: { x: number; y: nu
   return { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) };
 }
 
-function OcrOverlay({ image }: { image: string }) {
+function OcrOverlay({ image, lens }: { image: string; lens?: string }) {
   const box = useRef<HTMLDivElement>(null);
   const [start, setStart] = useState<{ x: number; y: number } | null>(null);
   const [region, setRegion] = useState<Region | null>(null);
@@ -139,14 +140,15 @@ function OcrOverlay({ image }: { image: string }) {
   };
   const read = (target: Region) => {
     setBusy(true);
-    void useUI.getState().finishRead(target);
+    if (lens) void import('../lib/aiSession').then((ai) => ai.lens(lens, target));
+    else void useUI.getState().finishRead(target);
   };
 
   return (
     <div ref={box} role="dialog" aria-modal="true" aria-label="Metin okunacak alanı seçin" className="kz-fade fixed inset-0 z-[55] flex flex-col bg-black/85 p-4">
       <div className="mb-3 flex shrink-0 items-center gap-3">
         <p className="flex-1 text-[13px]" role="status">
-          {busy ? 'Okunuyor…' : 'Metni okunacak alanı sürükleyerek seçin. Metin panoya kopyalanır.'}
+          {busy ? 'Okunuyor…' : lens ? 'Çevrilecek alanı sürükleyerek seçin.' : 'Metni okunacak alanı sürükleyerek seçin. Metin panoya kopyalanır.'}
         </p>
         <Button disabled={busy} onClick={() => read(WHOLE)} data-autofocus>
           Tüm sayfayı oku
@@ -186,6 +188,59 @@ function OcrOverlay({ image }: { image: string }) {
         </div>
       </div>
     </div>
+  );
+}
+
+// ───────────────────────────── clean sharing ─────────────────────────────
+
+function ShareDialog({ quote, title, url }: { quote: string; title: string; url: string }) {
+  const [card, setCard] = useState('');
+  useEffect(() => {
+    if (!quote) return;
+    try {
+      setCard(drawCard({ quote, title, url }));
+    } catch {
+      setCard('');
+    }
+  }, [quote, title, url]);
+
+  const save = async () => {
+    try {
+      const path = await bridge.savePng(title, card.split(',')[1] ?? '');
+      if (path) useUI.setState({ toast: 'Alıntı görseli kaydedildi.' });
+    } catch (e) {
+      useUI.setState({ toast: errorText(toCmdError(e).code, toCmdError(e).message) });
+    }
+  };
+
+  return (
+    <Modal
+      title="Temiz paylaş"
+      description="Bağlantıdaki takip ekleri silindi. Her şey bu cihazda hazırlanır."
+      onClose={close}
+      className="max-w-md"
+    >
+      {card ? (
+        <img src={card} alt={`Alıntı: ${quote}`} className="mt-4 max-h-[45vh] w-full border border-line object-contain" />
+      ) : (
+        <p className="mt-4 text-[13px] text-ink-dim">Alıntı görseli için sayfada bir metin seçip yeniden deneyin.</p>
+      )}
+      <p className="mt-3 max-h-16 overflow-y-auto break-all font-mono text-[11px] text-ink-dim" data-testid="share-link">
+        {url}
+      </p>
+      <div className="mt-4 flex flex-wrap justify-end gap-2">
+        <Button variant="quiet" onClick={() => void useUI.getState().copyText(url, 'Bağlantı panoya kopyalandı.')}>
+          Bağlantıyı kopyala
+        </Button>
+        <Button variant="quiet" onClick={() => useUI.getState().openTool({ kind: 'qr', text: url, selection: false })}>
+          QR göster
+        </Button>
+        {card && <Button onClick={() => void save()}>Görseli kaydet</Button>}
+        <Button onClick={close} data-autofocus>
+          Kapat
+        </Button>
+      </div>
+    </Modal>
   );
 }
 
@@ -301,7 +356,9 @@ export default function ToolDialogs({ tool }: { tool: ToolDialog }) {
     case 'qr':
       return <QrDialog text={tool.text} selection={tool.selection} />;
     case 'ocr':
-      return <OcrOverlay image={tool.image} />;
+      return <OcrOverlay image={tool.image} lens={tool.lens} />;
+    case 'share':
+      return <ShareDialog quote={tool.quote} title={tool.title} url={tool.url} />;
     case 'rotate':
       return <RotateDialog />;
     case 'email':

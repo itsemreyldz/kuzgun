@@ -200,6 +200,9 @@ fn browser_args(data_dir: &Path, dpi_port: Option<u16>) -> String {
         // Video calls keep working, but never learn the addresses of the local network.
         args.push_str(" --force-webrtc-ip-handling-policy=default_public_interface_only");
     }
+    // Test builds record from a synthetic microphone, never the real one.
+    #[cfg(feature = "e2e")]
+    args.push_str(" --use-fake-device-for-media-stream");
     // WebView2 ignores WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS once the app sets its own switches,
     // so test builds hand msedgedriver's `--remote-debugging-port` over explicitly.
     #[cfg(feature = "e2e")]
@@ -986,7 +989,11 @@ fn build_main_window(app: &AppHandle, state: &AppState) -> tauri::Result<()> {
     } else if state.portable {
         builder = builder.data_directory(state.data_dir.join("webview"));
     }
-    builder.build()?;
+    let window = builder.build()?;
+    #[cfg(windows)]
+    window.with_webview(|platform| webview2::allow_own_microphone(&platform))?;
+    #[cfg(not(windows))]
+    let _ = window;
     Ok(())
 }
 
@@ -1102,6 +1109,10 @@ macro_rules! app_handlers {
             vault_records::snooze_tab,
             vault_records::snooze_wake_due,
             vault_records::snooze_remove,
+            vault_records::notes_add_page,
+            tools::clean_link,
+            tools::save_png,
+            local_ai::subtitle_file,
             local_ai::local_config_set,
             local_ai::ai_models,
             local_ai::ai_chat,

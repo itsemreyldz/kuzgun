@@ -35,7 +35,7 @@ use webview2_com::{
     CallDevToolsProtocolMethodCompletedHandler, CapturePreviewCompletedHandler, ClearBrowsingDataCompletedHandler,
     ContextMenuRequestedEventHandler, CustomItemSelectedEventHandler, PrintToPdfCompletedHandler,
     ProfileAddBrowserExtensionCompletedHandler, ProfileGetBrowserExtensionsCompletedHandler,
-    DownloadStartingEventHandler, ExecuteScriptCompletedHandler, FocusChangedEventHandler,
+    DownloadStartingEventHandler, ExecuteScriptCompletedHandler, FocusChangedEventHandler, PermissionRequestedEventHandler,
     IsDocumentPlayingAudioChangedEventHandler, IsMutedChangedEventHandler,
     Microsoft::Web::WebView2::Win32::*, NavigationCompletedEventHandler, NewWindowRequestedEventHandler,
     StateChangedEventHandler, WebResourceRequestedEventHandler,
@@ -579,6 +579,29 @@ unsafe fn sound(core: &ICoreWebView2, hooks: &Shared) -> windows_core::Result<()
         &mut token,
     )?;
     core8.add_IsMutedChanged(&IsMutedChangedEventHandler::create(Box::new(move |_, _| report())), &mut token)
+}
+
+/// KUZGUN's own window may use the microphone: it only records after a button
+/// press (voice commands, voice notes). Web pages are not affected.
+pub fn allow_own_microphone(platform: &PlatformWebview) {
+    // SAFETY: called by `with_webview` on the owning thread.
+    let _ = unsafe {
+        platform.controller().CoreWebView2().and_then(|core| {
+            let mut token = 0i64;
+            core.add_PermissionRequested(
+                &PermissionRequestedEventHandler::create(Box::new(|_, args| {
+                    let Some(args) = args else { return Ok(()) };
+                    let mut kind = COREWEBVIEW2_PERMISSION_KIND::default();
+                    args.PermissionKind(&mut kind)?;
+                    if kind == COREWEBVIEW2_PERMISSION_KIND_MICROPHONE {
+                        args.SetState(COREWEBVIEW2_PERMISSION_STATE_ALLOW)?;
+                    }
+                    Ok(())
+                })),
+                &mut token,
+            )
+        })
+    };
 }
 
 /// KUZGUN's own entries in a page's right-click menu: `(label, action)`.

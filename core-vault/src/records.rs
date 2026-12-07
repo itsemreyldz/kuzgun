@@ -32,12 +32,16 @@ pub struct SecureNote {
     pub body: String,
     #[serde(default)]
     pub updated_ms: u64,
+    /// The page the note is about; empty for a free note.
+    #[serde(default)]
+    pub url: String,
 }
 
 impl Drop for SecureNote {
     fn drop(&mut self) {
         self.title.zeroize();
         self.body.zeroize();
+        self.url.zeroize();
     }
 }
 
@@ -52,6 +56,7 @@ pub struct NoteMeta {
     pub id: String,
     pub title: String,
     pub updated_ms: u64,
+    pub url: String,
 }
 
 /// A payment card. No security code field on purpose.
@@ -153,7 +158,7 @@ pub fn list_notes(data: &VaultData) -> Vec<NoteMeta> {
     let mut out: Vec<NoteMeta> = data
         .notes
         .iter()
-        .map(|n| NoteMeta { id: n.id.clone(), title: n.title.clone(), updated_ms: n.updated_ms })
+        .map(|n| NoteMeta { id: n.id.clone(), title: n.title.clone(), updated_ms: n.updated_ms, url: n.url.clone() })
         .collect();
     out.sort_by_key(|n| std::cmp::Reverse(n.updated_ms));
     out
@@ -190,10 +195,22 @@ pub fn save_note(data: &mut VaultData, id: Option<&str>, title: &str, body: &str
                 return Err(Error::InvalidInput("too many notes"));
             }
             let id = random_id()?;
-            data.notes.push(SecureNote { id: id.clone(), title, body: body.to_string(), updated_ms: now_ms });
+            data.notes.push(SecureNote { id: id.clone(), title, body: body.to_string(), updated_ms: now_ms, url: String::new() });
             Ok(id)
         }
     }
+}
+
+/// A new note that belongs to a web page.
+pub fn save_page_note(data: &mut VaultData, url: &str, title: &str, body: &str, now_ms: u64) -> Result<String> {
+    if url.len() > MAX_URL_LEN || !(url.starts_with("http://") || url.starts_with("https://")) {
+        return Err(Error::InvalidInput("not a web page"));
+    }
+    let id = save_note(data, None, title, body, now_ms)?;
+    if let Some(note) = data.notes.iter_mut().find(|n| n.id == id) {
+        note.url = url.to_string();
+    }
+    Ok(id)
 }
 
 pub fn remove_note(data: &mut VaultData, id: &str) {
@@ -284,6 +301,10 @@ mod tests {
         let b = save_note(&mut d, None, "", "İlk satır\nikinci", 20).unwrap();
         assert_eq!(list_notes(&d).iter().map(|n| n.title.as_str()).collect::<Vec<_>>(), ["İlk satır", "A"]);
         save_note(&mut d, Some(&a), "A2", "yeni", 30).unwrap();
+        let page = save_page_note(&mut d, "https://a.example/x", "", "sayfa notu", 5).unwrap();
+        assert_eq!(list_notes(&d).iter().find(|n| n.id == page).unwrap().url, "https://a.example/x");
+        assert!(save_page_note(&mut d, "file:///x", "", "y", 5).is_err());
+        remove_note(&mut d, &page);
         assert_eq!(list_notes(&d)[0].id, a);
         assert_eq!(note(&d, &a).unwrap().body, "yeni");
         remove_note(&mut d, &b);

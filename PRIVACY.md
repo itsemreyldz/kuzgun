@@ -35,6 +35,7 @@ yönlendirdiği** bağlantıların tamamı yazılıdır.
 | Adres yazarken (gizli sekmede asla) | DNS çözücünüz | Yazdığınız alan adı | Ayarlar → Hızlı ön-bağlantı |
 | Adres çubuğuna döviz sorusu yazdığınızda (örn. "450 USD kaç TL") | T.C. Merkez Bankası (`tcmb.gov.tr`, herkese açık günlük kur dosyası) | IP adresiniz ve istek bilgisi; yazdığınız tutar gönderilmez | Döviz sorusu yazmayın |
 | Bir bağlantının ön izlemesini istediğinizde (Alt ile; "Beklerken de ön izle" açıksa imleci tutunca) | Bağlantının gittiği site (yalnız güvenli bağlantılar veya bulunduğunuz site) | IP adresiniz ve istenen sayfa; çerez gönderilmez | Ayarlar → Bağlantı ön izlemesi |
+| Yerel yardımcıyı kullandığınızda (özet, soru, çeviri, sözlük, altyazı, sesli komut) | Sizin çalıştırdığınız model veya ses tanıma sunucusu; yalnız bu bilgisayarda ya da kendi ağınızda olabilir | İlgili sayfa metni, sorunuz, seçtiğiniz dosya veya ses kaydı | Özellikleri kullanmayın; ses sunucusu adresi boşsa ses özellikleri kapalıdır |
 | "Sayfayı Özetle" dediğinizde | Açık sayfanın sitesi | Sayfa yeniden istenir; özet cihazda çıkarılır | Kullanmayın |
 | Açılıştan kısa süre sonra ve 6 saatte bir | GitHub (sürüm ve filtre listesi) | IP adresiniz ve istek bilgisi | Ayarlar → Otomatik güncelleme |
 | Ağ optimizasyonunu açtığınızda | Cloudflare (1.1.1.1), yanıt vermezse Google (8.8.8.8) | Gezdiğiniz alan adları (şifreli DNS sorgusu) | Varsayılan olarak kapalıdır |
@@ -58,6 +59,10 @@ panoyu yalnız siz "Panodan al" dediğinizde okur.
 tutulur; parola, kart, kod ve IBAN alanları alınmaz, KUZGUN kapanınca veya kasa kilitlenince silinir.
 "Ödeme adresi koruması" açıkken bir sayfadan IBAN veya cüzdan adresi kopyaladığınızda pano birkaç
 saniye izlenir. "Temiz PDF kaydet" dosyayı yalnız seçtiğiniz yere yazar.
+
+Mikrofon yalnız siz bir kayıt düğmesine bastığınızda açılır ve kayıt bitince kapanır; web sayfaları
+bu izinden yararlanmaz. Sayfa notları şifreli kasada saklanır. Özet, yanıt ve sohbetler yalnız
+bellekte tutulur ve kasa kilitlenince silinir. Alıntı görseli cihazda çizilir.
 
 ## Parola yöneticisi, pano ve eşitleme
 

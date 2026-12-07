@@ -1,0 +1,332 @@
+// The assistant that runs on the user's own computer: page summary, terms check,
+// two-language reading, questions, captions and voice. Nothing leaves the
+// user's machines.
+
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { activeTab, useUI } from '../store';
+import { bridge } from '../lib/bridge';
+import { parseVoiceCommand } from '../lib/ai';
+import * as session from '../lib/aiSession';
+import { useAi } from '../lib/aiSession';
+import { record, type Recording } from '../lib/recorder';
+import type { LocalConfig, NoteMeta } from '../lib/types';
+import { Button, Drawer, Field, inputClass, Switch } from './ui';
+
+const EMPTY: LocalConfig = { ai_endpoint: 'http://127.0.0.1:11434', ai_model: '', speech_endpoint: '', speech_model: '' };
+
+const heading = 'telemetry mb-1 mt-4 text-ink-dim';
+
+/** Where the model runs; closed once it works. */
+function Servers() {
+  const saved = useUI((s) => s.vault?.data.local);
+  const [config, setConfig] = useState<LocalConfig>(saved ?? EMPTY);
+  const [models, setModels] = useState<string[]>([]);
+  const [status, setStatus] = useState<'checking' | 'ready' | string>('checking');
+  const [open, setOpen] = useState(false);
+
+  const check = async () => {
+    setStatus('checking');
+    try {
+      const found = await bridge.aiModels();
+      setModels(found);
+      setStatus(found.length ? 'ready' : 'Sunucu açık ama yüklü model yok.');
+    } catch (e) {
+      setModels([]);
+      setStatus(session.failed(e));
+    }
+  };
+  useEffect(() => {
+    void check();
+  }, []);
+
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    try {
+      const vault = await bridge.localConfigSet(config);
+      useUI.setState({ vault });
+      setConfig(vault.data.local);
+      await check();
+    } catch (err) {
+      setStatus(session.failed(err));
+    }
+  };
+
+  const set = (patch: Partial<LocalConfig>) => setConfig((c) => ({ ...c, ...patch }));
+
+  return (
+    <section className="border-b border-line pb-3">
+      <div className="flex items-center gap-2">
+        <p role="status" className="flex-1 text-xs text-ink-dim" data-testid="ai-status">
+          {status === 'checking' ? 'Model sunucusu aranıyor…' : status === 'ready' ? `Hazır: ${config.ai_model || models[0]}` : status}
+        </p>
+        <Button variant="quiet" aria-expanded={open} onClick={() => setOpen(!open)}>
+          Sunucu ayarları
+        </Button>
+      </div>
+      {open && (
+        <form onSubmit={(e) => void save(e)} className="mt-2 flex flex-col gap-2">
+          <Field
+            label="Model sunucusu"
+            hint="Ollama veya LM Studio gibi, bu bilgisayarda ya da kendi ağınızda çalışan bir sunucu."
+            value={config.ai_endpoint}
+            onChange={(e) => set({ ai_endpoint: e.target.value })}
+          />
+          <label className="flex flex-col gap-1.5 text-[13px] font-medium">
+            Model
+            <select className={inputClass} value={config.ai_model} onChange={(e) => set({ ai_model: e.target.value })}>
+              <option value="">Sunucudaki ilk model</option>
+              {[...new Set([config.ai_model, ...models])].filter(Boolean).map((m) => (
+                <option key={m} value={m}>
+                  {m}
+                </option>
+              ))}
+            </select>
+          </label>
+          <Field
+            label="Ses tanıma sunucusu"
+            hint="Altyazı ve sesli komut için; bilgisayarınızda çalışan bir Whisper sunucusu. Boşsa bu özellikler kapalıdır."
+            value={config.speech_endpoint}
+            onChange={(e) => set({ speech_endpoint: e.target.value })}
+          />
+          <Field label="Ses tanıma modeli" value={config.speech_model} onChange={(e) => set({ speech_model: e.target.value })} />
+          <Button type="submit">Kaydet ve dene</Button>
+        </form>
+      )}
+    </section>
+  );
+}
+
+/** One button that records until pressed again, then hands over the text. */
+function Dictate({ label, onText }: { label: string; onText: (text: string) => void }) {
+  const [state, setState] = useState<'idle' | 'recording' | 'reading'>('idle');
+  const recording = useRef<Recording | null>(null);
+  const speech = useUI((s) => !!s.vault?.data.local.speech_endpoint);
+  // Closing the panel must release the microphone.
+  useEffect(() => () => recording.current?.cancel(), []);
+
+  const toggle = async () => {
+    if (state === 'idle') {
+      try {
+        recording.current = await record();
+        setState('recording');
+      } catch {
+        useAi.setState({ error: 'Mikrofona ulaşılamadı.' });
+      }
+      return;
+    }
+    const taken = recording.current;
+    recording.current = null;
+    if (!taken) return;
+    setState('reading');
+    try {
+      const { audio, mime } = await taken.stop();
+      onText(await session.heard(audio, mime));
+    } catch (e) {
+      useAi.setState({ error: session.failed(e) });
+    }
+    setState('idle');
+  };
+
+  return (
+    <Button disabled={!speech || state === 'reading'} aria-pressed={state === 'recording'} onClick={() => void toggle()}>
+      {state === 'recording' ? 'Kaydı bitir' : state === 'reading' ? 'Yazıya dökülüyor…' : label}
+    </Button>
+  );
+}
+
+/** Notes tied to the open page, kept in the encrypted vault. */
+function PageNotes({ url, title }: { url: string; title: string }) {
+  const [notes, setNotes] = useState<NoteMeta[]>([]);
+  const [bodies, setBodies] = useState<Record<string, string>>({});
+  const [draft, setDraft] = useState('');
+
+  const load = async () => {
+    const mine = (await bridge.notesList()).filter((n) => n.url === url);
+    const texts = await Promise.all(mine.map(async (n) => [n.id, await bridge.notesGet(n.id)] as const));
+    setNotes(mine);
+    setBodies(Object.fromEntries(texts));
+  };
+  useEffect(() => {
+    void load().catch(() => {});
+  }, [url]);
+
+  const run = async (job: () => Promise<unknown>) => {
+    try {
+      await job();
+      await load();
+    } catch (e) {
+      useAi.setState({ error: session.failed(e) });
+    }
+  };
+
+  return (
+    <section>
+      <h3 className={heading}>BU SAYFANIN NOTLARI</h3>
+      <ul className="space-y-1">
+        {notes.map((n) => (
+          <li key={n.id} className="flex items-start gap-2 rounded-md border border-line p-2 text-[13px]">
+            <p className="min-w-0 flex-1 whitespace-pre-wrap break-words">{bodies[n.id]}</p>
+            <Button variant="quiet" aria-label={`Notu sil: ${n.title}`} onClick={() => void run(() => bridge.notesRemove(n.id))}>
+              Sil
+            </Button>
+          </li>
+        ))}
+      </ul>
+      <textarea
+        aria-label="Sayfa notu"
+        className={`${inputClass} mt-2 min-h-16 py-2`}
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        placeholder="Bu sayfayla ilgili bir not"
+      />
+      <div className="mt-1 flex flex-wrap gap-2">
+        <Dictate label="Sesle yazdır" onText={(text) => setDraft((d) => (d ? `${d}\n${text}` : text))} />
+        <Button
+          disabled={!draft.trim()}
+          onClick={() =>
+            void run(async () => {
+              await bridge.notesAddPage(url, title.slice(0, 100), draft.trim());
+              setDraft('');
+            })
+          }
+        >
+          Notu kaydet
+        </Button>
+      </div>
+    </section>
+  );
+}
+
+export default function AiDrawer() {
+  const tab = useUI(activeTab);
+  const busy = useAi((s) => s.busy);
+  const error = useAi((s) => s.error);
+  const answer = useAi((s) => s.answer);
+  const captionsTab = useAi((s) => s.captionsTab);
+  const chat = useAi((s) => (tab ? s.chats[tab.id] : undefined));
+  const speech = useUI((s) => !!s.vault?.data.local.speech_endpoint);
+  const [asked, setAsked] = useState('');
+  const [translateCaptions, setTranslateCaptions] = useState(true);
+  const [said, setSaid] = useState('');
+  const url = tab?.url && /^https?:/.test(tab.url) && !tab.error ? tab.url : '';
+  const turns = chat && chat.url === url ? chat.turns : [];
+  const idle = !!url && !busy;
+
+  const send = (e: FormEvent) => {
+    e.preventDefault();
+    void session.question(asked);
+    setAsked('');
+  };
+
+  const command = (text: string) => {
+    const parsed = parseVoiceCommand(text);
+    setSaid(parsed ? `Anlaşıldı: “${text}”` : `Komut olarak anlaşılamadı: “${text}”`);
+    if (parsed) session.runCommand(parsed);
+  };
+
+  return (
+    <Drawer title="Yerel yardımcı" onClose={() => useUI.getState().setPanel(null)}>
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+        <Servers />
+
+        <h3 className={heading}>BU SAYFA</h3>
+        <div className="flex flex-wrap gap-2">
+          <Button disabled={!idle} onClick={() => void session.summarize()}>
+            Özetle
+          </Button>
+          <Button disabled={!idle} onClick={() => void session.checkTerms()}>
+            Koşulları tara
+          </Button>
+          <Button disabled={!idle} onClick={() => void session.translatePage()}>
+            İki dilli oku
+          </Button>
+          <Button variant="quiet" disabled={!idle} onClick={() => void session.clearTranslation()}>
+            Çeviriyi kaldır
+          </Button>
+        </div>
+
+        {busy && (
+          <p role="status" className="mt-2 text-xs text-ink-dim">
+            {busy}
+          </p>
+        )}
+        {error && (
+          <p role="alert" className="mt-2 text-[13px] text-danger-ink">
+            {error}
+          </p>
+        )}
+
+        {answer && (
+          <section aria-label={answer.title} className="mt-3 rounded-md border border-line p-3" data-testid="ai-answer">
+            <h3 className="mb-1 text-[13px] font-semibold">{answer.title}</h3>
+            <p className="max-h-60 overflow-y-auto whitespace-pre-wrap text-[13px]">{answer.text}</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Button variant="quiet" onClick={() => void bridge.clipboardWrite(answer.text)}>
+                Kopyala
+              </Button>
+              {answer.title === 'Altyazı' && (
+                <Button variant="quiet" disabled={!!busy} onClick={() => void session.keyMoments(answer.text)}>
+                  Önemli anları çıkar
+                </Button>
+              )}
+              <Button variant="quiet" onClick={() => useAi.setState({ answer: null })}>
+                Kapat
+              </Button>
+            </div>
+          </section>
+        )}
+
+        <h3 className={heading}>SAYFAYA SOR</h3>
+        <ul className="space-y-2" aria-live="polite">
+          {turns.map((t, i) => (
+            <li
+              key={i}
+              data-role={t.role}
+              className={`whitespace-pre-wrap rounded-md p-2 text-[13px] ${t.role === 'user' ? 'bg-raised' : 'border border-line'}`}
+            >
+              {t.text}
+            </li>
+          ))}
+        </ul>
+        <form onSubmit={send} className="mt-2 flex gap-2">
+          <input aria-label="Sayfayla ilgili soru" className={inputClass} value={asked} onChange={(e) => setAsked(e.target.value)} />
+          <Button type="submit" disabled={!idle || !asked.trim()}>
+            Sor
+          </Button>
+        </form>
+
+        <h3 className={heading}>VİDEO VE SES</h3>
+        <Switch
+          label="Canlı altyazı"
+          description="Sayfada oynayan videonun sözlerini altında gösterir."
+          checked={!!captionsTab}
+          disabled={!speech || (!url && !captionsTab)}
+          onChange={(on) => void (on ? session.startCaptions(translateCaptions) : session.stopCaptions())}
+        />
+        <Switch
+          label="Altyazıyı Türkçeye çevir"
+          checked={translateCaptions}
+          disabled={!!captionsTab}
+          onChange={setTranslateCaptions}
+        />
+        <Button disabled={!speech || !!busy} onClick={() => void session.subtitles()}>
+          Dosyadan altyazı çıkar
+        </Button>
+
+        <h3 className={heading}>SESLİ KOMUT</h3>
+        <p className="mb-2 text-xs text-ink-dim">
+          “Hava durumu ara”, “sayfayı özetle”, “yeni sekme”, “sekmeyi kapat”, “geri git” diyebilirsiniz.
+        </p>
+        <Dictate label="Komut söyle" onText={command} />
+        {said && (
+          <p role="status" className="mt-1 text-xs text-ink-dim">
+            {said}
+          </p>
+        )}
+        {!speech && <p className="mt-1 text-xs text-ink-dim">Ses özellikleri için sunucu ayarlarına bir ses tanıma sunucusu ekleyin.</p>}
+
+        {url && tab && <PageNotes url={url} title={tab.title} />}
+      </div>
+    </Drawer>
+  );
+}

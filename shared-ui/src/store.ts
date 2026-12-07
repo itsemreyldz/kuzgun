@@ -29,7 +29,7 @@ import type {
 
 export type Phase = 'booting' | 'native_required' | 'onboarding' | 'locked' | 'unlocked';
 export type SplitOrientation = 'row' | 'col';
-export type Panel = 'bookmarks' | 'history' | 'downloads' | 'settings' | 'passwords' | 'records' | 'sync' | 'extensions' | 'page';
+export type Panel = 'bookmarks' | 'history' | 'downloads' | 'settings' | 'passwords' | 'records' | 'sync' | 'extensions' | 'page' | 'ai';
 
 /** Reading aids that are on inside a tab's page; gone when the page changes. */
 export type PageMode = 'ruler' | 'cinema' | 'contents' | 'radar';
@@ -223,9 +223,11 @@ export interface UIState {
 
   openTool: (tool: ToolDialog | null) => void;
   toggleForceDark: () => Promise<void>;
-  readArea: () => Promise<void>;
+  /** `lens`: translate the marked part instead of copying it. */
+  readArea: (lens?: boolean) => Promise<void>;
   /** Recognise the selected part of the captured page; the text goes to the clipboard. */
   finishRead: (region: Region) => Promise<void>;
+  shareSelection: () => Promise<void>;
   showQr: () => Promise<void>;
   rotateIdentity: () => Promise<void>;
   importBookmarks: (sources: string[]) => Promise<void>;
@@ -942,6 +944,9 @@ export const useUI = create<UIState>((set, get) => {
         case 'swapped':
           set({ toast: 'Bir program kopyaladığınız ödeme adresini değiştirmeye çalıştı. Doğru adres panoya geri kondu; bilgisayarınızı taratın.' });
           break;
+        case 'word':
+          if (get().vault?.data.settings.dictionary) void import('./lib/aiSession').then((ai) => ai.defineWord(ev));
+          break;
         case 'menu':
           void get().hideElement(ev.id);
           break;
@@ -1294,7 +1299,7 @@ export const useUI = create<UIState>((set, get) => {
       }
     },
 
-    async readArea() {
+    async readArea(lens = false) {
       const tab = activeTab(get());
       if (!tab || !isLive(tab) || tab.error) {
         set({ toast: 'Metin okunacak bir sayfa açık değil.' });
@@ -1305,7 +1310,7 @@ export const useUI = create<UIState>((set, get) => {
         // Taken while the page is on screen (a menu may just have closed); the selection window hides it.
         await panes.whenShown();
         const image = await bridge.ocrCapture(tab.id);
-        get().openTool({ kind: 'ocr', image });
+        get().openTool({ kind: 'ocr', image, ...(lens ? { lens: tab.id } : {}) });
       } catch (e) {
         fail(e);
       }
@@ -1320,6 +1325,28 @@ export const useUI = create<UIState>((set, get) => {
         });
       } catch (e) {
         set({ tool: null });
+        fail(e);
+      }
+    },
+
+    async shareSelection() {
+      const tab = activeTab(get());
+      if (!tab?.url || !/^https?:/.test(tab.url)) {
+        set({ toast: 'Paylaşmak için açık bir web sayfası gerekli.' });
+        return;
+      }
+      let quote = '';
+      if (isLive(tab) && !tab.error) {
+        try {
+          quote = (await bridge.paneSelection(tab.id)).trim();
+        } catch {
+          /* nothing selected: share the link alone */
+        }
+      }
+      try {
+        set(closedOverlays);
+        get().openTool({ kind: 'share', quote, title: tab.title, url: await bridge.cleanLink(tab.url) });
+      } catch (e) {
         fail(e);
       }
     },

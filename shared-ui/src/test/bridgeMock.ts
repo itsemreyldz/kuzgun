@@ -212,6 +212,14 @@ export const bridgeModule = {
     snoozeTab: fn(),
     snoozeWakeDue: fn(),
     snoozeRemove: fn(),
+    localConfigSet: fn(),
+    aiModels: fn(),
+    aiChat: fn(),
+    aiTranscribe: fn(),
+    subtitleFile: fn(),
+    notesAddPage: fn(),
+    cleanLink: fn(),
+    savePng: fn(),
   },
 };
 

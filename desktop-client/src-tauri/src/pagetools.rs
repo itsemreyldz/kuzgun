@@ -88,8 +88,7 @@ pub async fn pane_tool(app: AppHandle, state: State<'_, AppState>, id: String, n
 pub async fn pane_save_pdf(app: AppHandle, state: State<'_, AppState>, id: String, name: String) -> CmdResult<Option<String>> {
     state.with_vault(|_| Ok(()))?;
     let wv = page(&app, &id)?;
-    let name: String = name.chars().filter(|c| c.is_alphanumeric() || matches!(c, ' ' | '-' | '_')).take(80).collect();
-    let name = format!("{}.pdf", if name.trim().is_empty() { "sayfa" } else { name.trim() });
+    let name = tools::safe_name(&name, "pdf");
     let Some(path) = tools::pick_save(&app, &name, "PDF", "pdf").await else { return Ok(None) };
     tools::evaluate_quietly(&wv, "window.__kz && window.__kz.cleanPrint(true)", false)?;
     let written = tools::print_pdf(&wv, &path);

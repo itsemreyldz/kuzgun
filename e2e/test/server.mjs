@@ -6,6 +6,9 @@ export const FILE_BODY = 'KUZGUN indirme doğrulaması\n'.repeat(2000);
 
 export async function startSite() {
   const hits = [];
+  // What the stand-in speech server "hears".
+  const speech = { text: 'yeni sekme aç' };
+  const asked = [];
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://x');
     const host = (req.headers.host ?? '').split(':')[0];
@@ -22,7 +25,33 @@ export async function startSite() {
     };
     const port = server.address().port;
 
-    if (url.pathname === '/') {
+    if (url.pathname.startsWith('/v1/')) {
+      // A stand-in for the user's own model server, in the OpenAI wire format.
+      const parts = [];
+      req.on('data', (c) => parts.push(c));
+      req.on('end', () => {
+        const body = Buffer.concat(parts).toString('latin1');
+        asked.push({ path: url.pathname, body: Buffer.concat(parts).toString('utf8'), raw: body });
+        const json = (value) => send('application/json', JSON.stringify(value));
+        if (url.pathname === '/v1/models') return json({ data: [{ id: 'kuzgun-test-modeli' }] });
+        if (url.pathname === '/v1/audio/transcriptions') {
+          if (/name="response_format"\r\n\r\nsrt/.test(body)) {
+            return send('text/plain; charset=utf-8', '1\n00:00:00,000 --> 00:00:01,000\nDeneme altyazısı\n');
+          }
+          return json({ text: speech.text });
+        }
+        const { messages } = JSON.parse(Buffer.concat(parts).toString('utf8'));
+        const system = messages[0].content;
+        const last = messages.at(-1).content;
+        let content = `Yanıt: ${last}`;
+        if (system.includes('Her parçayı Türkçeye çevir')) content = [...last.matchAll(/\[\[(\d+)\]\]/g)].map((m) => `[[${m[1]}]] TR ${m[1]}`).join('\n');
+        else if (system.includes('maddeyle özetle')) content = '- Yerel özet';
+        else if (system.includes('tam 3 satır')) content = '1) Paylaşım\n2) Yenileme\n3) Ücret';
+        else if (system.includes('cümledeki anlamını')) content = 'Sözcüğün anlamı.';
+        else if (system.includes('önemli en çok 8 anı')) content = '0:00 — Başlangıç';
+        return json({ choices: [{ message: { role: 'assistant', content } }] });
+      });
+    } else if (url.pathname === '/') {
       send(
         'text/html; charset=utf-8',
         `<!doctype html><meta charset="utf-8"><title>Kuzgun Test Sayfası</title>
@@ -214,6 +243,8 @@ export async function startSite() {
   return {
     url: `http://127.0.0.1:${port}/`,
     hits,
+    speech,
+    asked,
     count: (path) => hits.filter((h) => h.path === path).length,
     close: () => new Promise((resolve) => (server.closeAllConnections(), server.close(resolve))),
   };

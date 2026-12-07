@@ -106,6 +106,7 @@ export function SettingsDrawer() {
           <Switch label="Yarım yazıları koru" description="Sayfa kapanır veya yenilenirse yazdıklarınız geri gelir; parola ve kart alanları hariç, yalnız bellekte" checked={settings.form_recovery} onChange={(v) => set({ form_recovery: v })} />
           <Switch label="Video hızını hatırla" description="Bir sitede seçtiğiniz oynatma hızını sonraki videolarda da kullanır" checked={settings.video_memory} onChange={(v) => set({ video_memory: v })} />
           <Switch label="Yeni eklenenleri işaretle" description="Sık baktığınız sayfalarda son ziyaretten beri eklenen yazıları sarıya boyar" checked={settings.change_highlight} disabled={!settings.save_history} onChange={(v) => set({ change_highlight: v })} />
+          <Switch label="Çift tıklayınca anlamını göster" description="Sözcüğün anlamını yerel modelinizden alıp yanında gösterir; metin internete gitmez" checked={settings.dictionary} onChange={(v) => set({ dictionary: v })} />
         </div>
 
         <h3 className={heading}>PERFORMANS</h3>

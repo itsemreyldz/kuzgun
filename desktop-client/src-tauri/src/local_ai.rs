@@ -2,7 +2,7 @@
 //! computer or the local network are contacted, and redirects are not followed,
 //! so page text cannot be bounced to the internet.
 
-use crate::{AppState, CmdError, CmdResult, VaultView};
+use crate::{tools, AppState, CmdError, CmdResult, VaultView};
 use base64::Engine as _;
 use core_vault::{
     ai::{self, Message},
@@ -119,6 +119,49 @@ pub async fn ai_transcribe(state: State<'_, AppState>, audio: String, file_name:
     }
     let audio = base64::engine::general_purpose::STANDARD.decode(audio).map_err(|_| CmdError::new("invalid_input", "not a recording"))?;
     blocking(move || transcribe(&config, &audio, &file_name, &mime, &format)).await
+}
+
+#[derive(serde::Serialize)]
+pub struct Subtitles {
+    pub path: String,
+    pub srt: String,
+}
+
+fn media_type(path: &std::path::Path) -> &'static str {
+    match path.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase).as_deref() {
+        Some("mp3") => "audio/mpeg",
+        Some("wav") => "audio/wav",
+        Some("m4a") => "audio/mp4",
+        Some("ogg") => "audio/ogg",
+        Some("mp4") => "video/mp4",
+        Some("mkv") => "video/x-matroska",
+        _ => "video/webm",
+    }
+}
+
+/// Pick a recording or video, have the speech server write timed subtitles and
+/// save them. Nothing, if the user closed a window.
+#[tauri::command]
+pub async fn subtitle_file(app: tauri::AppHandle, state: State<'_, AppState>) -> CmdResult<Option<Subtitles>> {
+    let config = config(&state)?;
+    if config.speech_endpoint.is_empty() {
+        return Err(CmdError::new("speech_unset", "no speech server is set up"));
+    }
+    let kinds = ["mp4", "webm", "mkv", "mp3", "wav", "m4a", "ogg"];
+    let Some(source) = tools::pick_file(&app, "Ses veya video", &kinds).await else { return Ok(None) };
+    let io = |e: std::io::Error| CmdError::new("io", e.to_string());
+    if std::fs::metadata(&source).map_err(io)?.len() > ai::MAX_AUDIO_BYTES as u64 {
+        return Err(CmdError::new("invalid_input", "the file is larger than 100 MB"));
+    }
+    let audio = std::fs::read(&source).map_err(io)?;
+    let file_name = source.file_name().and_then(|n| n.to_str()).unwrap_or("kayit").to_string();
+    let mime = media_type(&source);
+    let srt = blocking(move || transcribe(&config, &audio, &file_name, mime, "srt")).await?;
+    let stem = source.file_stem().and_then(|n| n.to_str()).unwrap_or("altyazi");
+    let name = tools::safe_name(stem, "srt");
+    let Some(target) = tools::pick_save(&app, &name, "Altyazı", "srt").await else { return Ok(None) };
+    std::fs::write(&target, &srt).map_err(io)?;
+    Ok(Some(Subtitles { path: target.display().to_string(), srt }))
 }
 
 #[cfg(test)]

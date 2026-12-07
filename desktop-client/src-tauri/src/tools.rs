@@ -388,7 +388,7 @@ pub async fn ocr_capture(app: AppHandle, state: State<'_, AppState>, id: String)
 
 /// Recognise the selected part, copy it to the clipboard and forget the picture.
 #[tauri::command]
-pub async fn ocr_read(state: State<'_, AppState>, region: ocr::Region) -> CmdResult<String> {
+pub async fn ocr_read(state: State<'_, AppState>, region: ocr::Region, copy: Option<bool>) -> CmdResult<String> {
     let png = state.capture.lock().take().ok_or_else(|| CmdError::new("not_found", "no picture to read"))?;
     let text = tauri::async_runtime::spawn_blocking(move || ocr::read_text(&png, region))
         .await
@@ -397,7 +397,8 @@ pub async fn ocr_read(state: State<'_, AppState>, region: ocr::Region) -> CmdRes
             "no_ocr_language" => CmdError::new("no_ocr_language", e),
             _ => CmdError::new("ocr", e),
         })?;
-    if !text.trim().is_empty() {
+    // The magic lens only translates; it leaves the clipboard alone.
+    if copy.unwrap_or(true) && !text.trim().is_empty() {
         clipboard_set(&text)?;
     }
     Ok(text)
@@ -466,6 +467,41 @@ pub async fn pick_save(app: &AppHandle, name: &str, kind: &str, extension: &str)
     {
         dialog(app, kind).set_file_name(name).add_filter(kind, &[extension]).save_file().await.map(|f| f.path().to_path_buf())
     }
+}
+
+// ───────────────────────────── sharing ─────────────────────────────
+
+const MAX_PNG_BYTES: usize = 40 * 1024 * 1024;
+
+/// The address without its tracking identifiers.
+#[tauri::command]
+pub fn clean_link(url: String) -> String {
+    core_vault::protect::clean_url(&url).unwrap_or(url)
+}
+
+/// Save a picture drawn by the UI; nothing, if the user closed the window.
+#[tauri::command]
+pub async fn save_png(app: AppHandle, name: String, data: String) -> CmdResult<Option<String>> {
+    use base64::Engine;
+    let invalid = || CmdError::new("invalid_input", "not a picture");
+    if data.len() > MAX_PNG_BYTES / 3 * 4 {
+        return Err(invalid());
+    }
+    let bytes = base64::engine::general_purpose::STANDARD.decode(data).map_err(|_| invalid())?;
+    if !bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+        return Err(invalid());
+    }
+    let name = safe_name(&name, "png");
+    let Some(path) = pick_save(&app, &name, "PNG", "png").await else { return Ok(None) };
+    std::fs::write(&path, bytes).map_err(|e| CmdError::new("io", e.to_string()))?;
+    Ok(Some(path.display().to_string()))
+}
+
+/// A file name made of the readable part of `name`.
+pub fn safe_name(name: &str, extension: &str) -> String {
+    let stem: String = name.chars().filter(|c| c.is_alphanumeric() || matches!(c, ' ' | '-' | '_')).take(80).collect();
+    let stem = stem.trim();
+    format!("{}.{extension}", if stem.is_empty() { "kuzgun" } else { stem })
 }
 
 // ───────────────────────────── hardware profile ─────────────────────────────

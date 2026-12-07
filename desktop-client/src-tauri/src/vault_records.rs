@@ -35,6 +35,12 @@ pub async fn notes_save(state: State<'_, AppState>, id: Option<String>, title: S
 }
 
 #[tauri::command]
+pub async fn notes_add_page(state: State<'_, AppState>, url: String, title: String, body: String) -> CmdResult<String> {
+    let body = Zeroizing::new(body);
+    Ok(state.edit(|d| records::save_page_note(d, &url, &title, &body, now_ms()))?.0)
+}
+
+#[tauri::command]
 pub async fn notes_remove(state: State<'_, AppState>, id: String) -> CmdResult<()> {
     state.edit(|d| {
         records::remove_note(d, &id);

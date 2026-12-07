@@ -24,6 +24,7 @@ import type {
   VaultView,
   Verdict,
   HardwareProfile,
+  LocalConfig,
   ImportResult,
   ImportSource,
   PulseStatus,
@@ -140,7 +141,7 @@ export const bridge = {
   paneForceDark: (id: string, on: boolean) => call<'on' | 'off' | 'dark'>('pane_force_dark', { id, on }),
   /** Picture of the page as a data URL; the shell keeps it until read or discarded. */
   ocrCapture: (id: string) => call<string>('ocr_capture', { id }),
-  ocrRead: (region: Region) => call<string>('ocr_read', { region }),
+  ocrRead: (region: Region, copy = true) => call<string>('ocr_read', { region, copy }),
   ocrDiscard: () => call<void>('ocr_discard'),
   identityGet: () => call<HardwareProfile>('identity_get'),
   identityRotate: () => call<HardwareProfile>('identity_rotate'),
@@ -215,6 +216,16 @@ export const bridge = {
   snoozeRemove: (id: string) => call<VaultView>('snooze_remove', { id }),
 
   /** Run one of the in-page tools (see `pagetools.rs` for the list). */
+  localConfigSet: (config: LocalConfig) => call<VaultView>('local_config_set', { config }),
+  aiModels: () => call<string[]>('ai_models'),
+  aiChat: (messages: { role: string; content: string }[]) => call<string>('ai_chat', { messages }),
+  aiTranscribe: (audio: string, fileName: string, mime: string, format: 'json' | 'srt') =>
+    call<string>('ai_transcribe', { audio, fileName, mime, format }),
+  /** Pick a recording or video and save its subtitles; null if the user closed a window. */
+  subtitleFile: () => call<{ path: string; srt: string } | null>('subtitle_file'),
+  notesAddPage: (url: string, title: string, body: string) => call<string>('notes_add_page', { url, title, body }),
+  cleanLink: (url: string) => call<string>('clean_link', { url }),
+  savePng: (name: string, data: string) => call<string | null>('save_png', { name, data }),
   paneTool: <T = unknown>(id: string, name: string, args: unknown[] = []) => call<T>('pane_tool', { id, name, args }),
   paneFormRestore: (id: string, url: string) => call<number>('pane_form_restore', { id, url }),
   /** Answers the file written, or null if the user closed the window. */

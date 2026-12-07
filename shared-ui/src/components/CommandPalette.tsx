@@ -63,6 +63,7 @@ export function paletteItems(): PaletteItem[] {
     cmd(tab.muted ? 'Sekmenin sesini aç' : 'Sekmeyi sessize al', () => s.toggleMute(tab.id));
   }
   cmd('Sayfa araçları (okuma, yazı, video, gizlenen öğeler)', () => s.setPanel('page'));
+  cmd('Yerel yardımcı (özet, çeviri, soru, altyazı, sesli komut)', () => s.setPanel('ai'));
   cmd('Kapatılan sekmeyi geri aç', () => s.reopenTab(), 'Ctrl ⇧ T');
   if (tab?.url) {
     const modes = s.pageModes[tab.id] ?? {};
@@ -79,6 +80,8 @@ export function paletteItems(): PaletteItem[] {
     cmd(tab.dark ? 'Gece modunu kapat' : 'Gece modunu aç', () => void s.toggleForceDark(), 'Alt D');
     cmd('Alandan metin oku (OCR)', () => void s.readArea(), 'Alt S');
     cmd('QR kod ile aktar', () => void s.showQr(), 'Alt Q');
+    cmd('Sihirli mercek (alanı seçip çevir)', () => void s.readArea(true));
+    cmd('Temiz paylaş (alıntı görseli, temiz bağlantı)', () => void s.shareSelection());
   }
   cmd('Yeni Donanım Profili Üret', () => s.openTool({ kind: 'rotate' }));
   cmd('@kuzgun.invalid Geçici E-Posta Üret', () => s.openTool({ kind: 'email' }));
