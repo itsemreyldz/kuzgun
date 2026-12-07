@@ -218,15 +218,13 @@ describe('KUZGUN desktop — native child webviews', function () {
     await until('pages visible again', someVisible);
   });
 
-  it('Summarise opens its panel with the pages hidden', async () => {
-    await expectPagesHiddenWhile(
-      () => tool('Sayfayı özetle'),
-      async () => {
-        await $('section[aria-label="Sayfa özeti"] button').click();
-      },
-      'section[aria-label="Sayfa özeti"]',
-      '09-summary',
-    );
+  it('Summarise opens a side panel and the page stays beside it', async () => {
+    await tool('Sayfayı özetle');
+    await $('section[aria-label="Sayfa özeti"]').waitForDisplayed({ timeout: 8000 });
+    await until('page narrowed beside the panel', besidePanel);
+    await shot('09-summary');
+    await $('[aria-label="Paneli kapat"]').click();
+    await until('pages visible again', someVisible);
   });
 
   it('Ctrl+Shift+X morphs into the decoy: pages gone, fake news/weather on screen', async () => {

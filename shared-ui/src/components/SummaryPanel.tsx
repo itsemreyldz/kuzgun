@@ -1,6 +1,6 @@
 import { useUI } from '../store';
 import { titleFor } from '../lib/url';
-import { CloseIcon, SparkIcon } from './icons';
+import { Drawer } from './ui';
 
 /** Result of "Sayfayı Özetle": extractive summary computed on this device. */
 export function SummaryPanel() {
@@ -9,49 +9,32 @@ export function SummaryPanel() {
 
   if (summary.status === 'idle') return null;
   return (
-        <section
-          aria-label="Sayfa özeti"
-          className="glass kz-pop fixed bottom-9 left-3 z-40 max-h-[60vh] w-[min(460px,calc(100vw-1.5rem))] overflow-y-auto rounded-lg p-4"
-        >
-          <header className="mb-2 flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <h2 className="telemetry flex items-center gap-2 text-accent">
-                <SparkIcon width={16} height={16} /> YEREL ÖZET
-              </h2>
-              <p className="truncate text-sm text-ink-dim">{summary.result?.title ?? titleFor(summary.url)}</p>
-            </div>
-            <button
-              type="button"
-              onClick={close}
-              aria-label="Özeti kapat"
-              className="h-8 w-8 shrink-0 cursor-pointer rounded-md text-ink-dim hover:bg-white/10 hover:text-ink"
-            >
-              <CloseIcon className="mx-auto" />
-            </button>
-          </header>
-
-          <div aria-live="polite">
-            {summary.status === 'loading' && <p className="py-4 text-sm text-ink-dim">Sayfa cihazınızda okunuyor ve özetleniyor…</p>}
-            {summary.status === 'error' && (
-              <p role="alert" className="py-2 text-sm text-danger-ink">
-                {summary.error}
-              </p>
-            )}
-            {summary.status === 'done' && summary.result && (
-              <>
-                {summary.result.sentences.length === 0 ? (
-                  <p className="py-2 text-sm text-ink-dim">Bu sayfada özetlenecek kadar düz metin bulunamadı.</p>
-                ) : (
-                  <ul className="list-disc space-y-2 pl-5 text-sm marker:text-accent">
-                    {summary.result.sentences.map((s) => (
-                      <li key={s}>{s}</li>
-                    ))}
-                  </ul>
-                )}
-                <p className="telemetry mt-3 text-ink-dim">{summary.result.word_count} KELİME • SUNUCU YOK</p>
-              </>
-            )}
-          </div>
-        </section>
+    <Drawer title="Yerel özet" onClose={close}>
+      <section aria-label="Sayfa özeti" className="min-h-0 flex-1 overflow-y-auto p-4">
+        <p className="mb-2 text-sm text-ink-dim">{summary.result?.title ?? titleFor(summary.url)}</p>
+        <div aria-live="polite">
+          {summary.status === 'loading' && <p className="py-4 text-sm text-ink-dim">Sayfa cihazınızda okunuyor ve özetleniyor…</p>}
+          {summary.status === 'error' && (
+            <p role="alert" className="py-2 text-sm text-danger-ink">
+              {summary.error}
+            </p>
+          )}
+          {summary.status === 'done' && summary.result && (
+            <>
+              {summary.result.sentences.length === 0 ? (
+                <p className="py-2 text-sm text-ink-dim">Bu sayfada özetlenecek kadar düz metin bulunamadı.</p>
+              ) : (
+                <ul className="list-disc space-y-2 pl-5 text-sm marker:text-accent">
+                  {summary.result.sentences.map((s) => (
+                    <li key={s}>{s}</li>
+                  ))}
+                </ul>
+              )}
+              <p className="telemetry mt-3 text-ink-dim">{summary.result.word_count} KELİME • SUNUCU YOK</p>
+            </>
+          )}
+        </div>
+      </section>
+    </Drawer>
   );
 }

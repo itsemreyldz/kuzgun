@@ -242,6 +242,9 @@ pub struct SessionTab {
     pub pinned: bool,
     #[serde(default)]
     pub tag: Option<String>,
+    /// Work space the tab belongs to; empty = everyday browsing.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub space: String,
 }
 
 /// Choices that make sense on this computer only; never synced.

@@ -18,6 +18,7 @@ import {
   ForwardIcon,
   GamepadIcon,
   GearIcon,
+  GridIcon,
   GlobeIcon,
   KeyIcon,
   PuzzleIcon,
@@ -41,6 +42,7 @@ import {
   VolumeIcon,
   FolderIcon,
 } from './icons';
+import { GHOST_SPACE, SPACES, spaceOf } from '../lib/spaces';
 
 function WindowControls({ light = false }: { light?: boolean }) {
   const [maxed, setMaxed] = useState(false);
@@ -226,6 +228,50 @@ function MoreButton() {
   );
 }
 
+/** The spaces as menu entries, with how many tabs each one holds. */
+function spaceItems(): MenuItem[] {
+  const s = useUI.getState();
+  return [...SPACES, GHOST_SPACE].map((space) => {
+    const count = space.id === s.space ? s.tabs.length : (s.parked[space.id]?.tabs.length ?? 0);
+    return {
+      label: space.label,
+      hint: count ? `${count} sekme` : undefined,
+      checked: space.id === s.space,
+      separated: space.id === 'ghost',
+      run: () => s.switchSpace(space.id),
+    };
+  });
+}
+
+/** Which space is open, one click from the others. */
+function SpaceSwitcher() {
+  const space = useUI((s) => s.space);
+  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+  const { label, short } = spaceOf(space);
+  return (
+    <div data-tauri-drag-region className="flex shrink-0 items-center border-r border-line px-1">
+      <button
+        type="button"
+        aria-label={`Çalışma alanı: ${label}`}
+        title={`Çalışma alanı: ${label}`}
+        aria-haspopup="menu"
+        aria-expanded={!!at}
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          setAt({ x: r.left, y: r.bottom + 4 });
+        }}
+        className={`flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-1.5 text-[11px] hover:bg-white/[0.08] ${
+          space === 'ghost' ? 'text-danger-ink' : space === 'daily' ? 'text-ink-faint' : 'text-accent'
+        }`}
+      >
+        <GridIcon width={13} height={13} />
+        {space !== 'daily' && <span>{short}</span>}
+      </button>
+      {at && <Menu label="Çalışma alanları" at={at} items={spaceItems()} onClose={() => setAt(null)} />}
+    </div>
+  );
+}
+
 /** The logo opens the quick launcher. */
 function Launcher() {
   const [at, setAt] = useState<{ x: number; y: number } | null>(null);
@@ -235,6 +281,8 @@ function Launcher() {
       { label: 'Ana sayfa', icon: <GlobeIcon width={14} height={14} />, run: () => s.activeTabId && s.goHome(s.activeTabId) },
       { label: 'Yeni sekme', icon: <PlusIcon width={14} height={14} />, hint: 'Ctrl+T', run: () => s.newTab() },
       { label: 'Gizli sekme', icon: <EyeOffIcon width={14} height={14} />, hint: 'Ctrl+Shift+N', run: () => s.newTab({ isPrivate: true }) },
+      { label: 'Gizli Hayalet Pencere', icon: <EyeOffIcon width={14} height={14} />, checked: s.space === 'ghost', run: () => s.switchSpace('ghost') },
+      { label: 'Çalışma alanları', icon: <GridIcon width={14} height={14} />, separated: true, items: spaceItems() },
       { label: 'Kasa ve parolalar', icon: <KeyIcon width={14} height={14} />, separated: true, run: () => s.setPanel('passwords') },
       { label: 'Notlar, kartlar, belgeler', icon: <LockIcon width={14} height={14} />, run: () => s.setPanel('records') },
       { label: 'Araçlar', icon: <SearchIcon width={14} height={14} />, hint: 'Ctrl+K', run: () => s.setPalette(true) },
@@ -295,6 +343,7 @@ export function TopBar() {
     <header className="relative z-50 shrink-0 border-b border-line bg-obsidian">
       <div data-tauri-drag-region className="flex h-9 items-stretch border-b border-line">
         <Launcher />
+        <SpaceSwitcher />
         {!vertical && <TabStrip />}
         <div data-tauri-drag-region className="min-w-8 flex-1" />
         <WindowControls />

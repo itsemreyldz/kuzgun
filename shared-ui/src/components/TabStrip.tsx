@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
-import { useUI, visibleIds } from '../store';
+import { isLive, useUI, visibleIds } from '../store';
+import { bridge } from '../lib/bridge';
 import { useFlip } from '../lib/flip';
 import { groupTabs } from '../lib/groups';
 import { snoozeChoices } from '../lib/snooze';
@@ -57,6 +58,20 @@ export function TabStrip({ vertical = false }: { vertical?: boolean }) {
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
   const [narrow, setNarrow] = useState(false);
+  const [memory, setMemory] = useState<{ id: string; text: string } | null>(null);
+
+  /** Asked only when the pointer rests on a tab; nothing measures in the background. */
+  const measure = (t: Tab) => {
+    if (!isLive(t)) {
+      setMemory({ id: t.id, text: t.asleep ? 'Uyuyor: bellek kullanmıyor' : '' });
+      return;
+    }
+    const show = async () => {
+      const bytes = await bridge.paneMemory(t.id);
+      if (bytes) setMemory({ id: t.id, text: `Bellek: yaklaşık ${Math.max(1, Math.round(bytes / 1_048_576))} MB` });
+    };
+    void show().catch(() => {});
+  };
   const list = useRef<HTMLDivElement>(null);
   const compact = vertical && narrow;
   useFlip(list);
@@ -167,6 +182,7 @@ export function TabStrip({ vertical = false }: { vertical?: boolean }) {
           useUI.getState().setDragTab(null);
         }}
         onContextMenu={(e) => openMenu(e, t.id)}
+        onMouseEnter={() => measure(t)}
         onAuxClick={(e) => e.button === 1 && !t.pinned && closeTab(t.id)}
         className={`kz-tab kz-spot group flex items-stretch border-line ${edge} ${
           vertical ? 'h-8 shrink-0' : iconOnly ? 'w-10 shrink-0' : 'w-48 min-w-24 shrink'
@@ -179,7 +195,7 @@ export function TabStrip({ vertical = false }: { vertical?: boolean }) {
           aria-selected={on}
           aria-label={tabLabel(t)}
           tabIndex={on ? 0 : -1}
-          title={t.title}
+          title={memory?.id === t.id && memory.text ? `${t.title}\n${memory.text}` : t.title}
           onClick={() => selectTab(t.id)}
           className={`flex min-w-0 flex-1 cursor-pointer items-center gap-2 focus-visible:-outline-offset-2 ${
             iconOnly ? 'justify-center' : 'pl-2.5 pr-1'

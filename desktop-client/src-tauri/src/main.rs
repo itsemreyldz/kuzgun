@@ -888,6 +888,18 @@ async fn panes_audible(app: AppHandle, state: State<'_, AppState>) -> CmdResult<
     Ok(panes::audible(&app, &state))
 }
 
+/// Freeze the page of a tab that has been out of sight for a while.
+#[tauri::command]
+async fn pane_suspend(app: AppHandle, id: String) -> bool {
+    panes::suspend(&app, &id)
+}
+
+/// Bytes of memory a tab's page uses, if the engine can tell.
+#[tauri::command]
+async fn pane_memory(app: AppHandle, id: String) -> Option<u64> {
+    panes::memory(&app, &id)
+}
+
 /// Give the keyboard back to the browser UI (after a shortcut from a page).
 #[tauri::command]
 fn shell_focus(app: AppHandle) {
@@ -1146,6 +1158,8 @@ macro_rules! app_handlers {
             net_prefetch,
             panes_sync,
             panes_audible,
+            pane_suspend,
+            pane_memory,
             pane_history,
             shell_focus,
             page_summary,

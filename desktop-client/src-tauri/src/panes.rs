@@ -1017,6 +1017,39 @@ fn hint_memory(wv: &tauri::Webview, low: bool) {
 }
 
 /// Tabs whose page is currently playing sound (they must not be put to sleep).
+/// Freeze the page of a hidden tab; `false` if the engine would not (or there is none).
+pub fn suspend(app: &AppHandle, id: &str) -> bool {
+    let Some(wv) = webview(app, id) else { return false };
+    #[cfg(windows)]
+    {
+        let (tx, rx) = std::sync::mpsc::channel();
+        wv.with_webview(move |platform| crate::webview2::try_suspend(&platform, tx)).is_ok()
+            && rx.recv_timeout(std::time::Duration::from_secs(5)).unwrap_or(false)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = wv;
+        false
+    }
+}
+
+/// Memory the page of a tab uses, in bytes. Tabs of one site may share a process.
+pub fn memory(app: &AppHandle, id: &str) -> Option<u64> {
+    let wv = webview(app, id)?;
+    #[cfg(windows)]
+    {
+        let (tx, rx) = std::sync::mpsc::channel();
+        wv.with_webview(move |platform| crate::webview2::page_process(&platform, tx)).ok()?;
+        let pid = rx.recv_timeout(std::time::Duration::from_secs(3)).ok()?;
+        crate::webview2::process_memory(pid)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = wv;
+        None
+    }
+}
+
 pub fn audible(app: &AppHandle, state: &AppState) -> Vec<String> {
     let ids: Vec<String> = state.panes.entries.lock().keys().cloned().collect();
     ids.into_iter()

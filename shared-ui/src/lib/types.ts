@@ -100,6 +100,8 @@ export interface HistoryEntry {
 }
 
 export interface SessionTab {
+  /** Work space id; absent = everyday browsing. */
+  space?: string;
   url: string;
   title: string;
   pinned: boolean;
@@ -276,6 +278,8 @@ export interface Tab {
   id: string;
   /** The tab whose link opened this one. */
   from?: string;
+  /** The page is frozen by the engine; it wakes when shown. */
+  suspended?: boolean;
   url: string;
   title: string;
   isPrivate: boolean;

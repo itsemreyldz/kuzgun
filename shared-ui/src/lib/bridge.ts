@@ -102,6 +102,10 @@ export const bridge = {
   dockRemove: (url: string) => call<VaultView>('dock_remove', { url }),
   /** Requests blocked in the last seven days. */
   weeklySummary: () => call<number>('weekly_summary'),
+  /** Freeze a hidden tab's page; `false` if the engine would not. */
+  paneSuspend: (id: string) => call<boolean>('pane_suspend', { id }),
+  /** Bytes of memory a tab's page uses. */
+  paneMemory: (id: string) => call<number | null>('pane_memory', { id }),
   updateBookmark: (id: string, title: string, url: string, folder: string) =>
     call<VaultView>('vault_update_bookmark', { id, title, url, folder }),
   removeBookmark: (id: string) => call<VaultView>('vault_remove_bookmark', { id }),

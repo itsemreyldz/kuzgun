@@ -200,6 +200,8 @@ const MAX_NOTE_CHARS: usize = 500;
 const MAX_COVER_LEN: usize = 60_000;
 pub const MAX_DOCK_APPS: usize = 4;
 const KEPT_DAYS: u32 = 14;
+/// Work spaces besides the everyday one.
+const SPACES: [&str; 3] = ["work", "research", "game"];
 
 /// A cover is a small picture carried inside the address itself, so showing it
 /// never asks any server for anything.
@@ -352,6 +354,7 @@ pub fn set_session(data: &mut VaultData, tabs: Vec<SessionTab>) {
         .map(|t| SessionTab {
             title: clip_title(&t.title),
             tag: t.tag.filter(|g| valid_tag(g)),
+            space: if SPACES.contains(&t.space.as_str()) { t.space } else { String::new() },
             ..t
         })
         .collect();
@@ -412,6 +415,21 @@ mod card_tests {
         assert_eq!(data.dock[0].title, "Yeni ad");
         dock_remove(&mut data, "https://0.example/");
         assert_eq!(data.dock.len(), 3);
+    }
+
+    #[test]
+    fn a_saved_tab_remembers_only_a_known_work_space() {
+        let mut data = VaultData::default();
+        let tab = |space: &str| SessionTab {
+            url: "https://a.example/".into(),
+            title: "A".into(),
+            pinned: false,
+            tag: None,
+            space: space.into(),
+        };
+        set_session(&mut data, vec![tab("work"), tab("ghost"), tab("yok"), tab("")]);
+        let kept: Vec<&str> = data.session.iter().map(|t| t.space.as_str()).collect();
+        assert_eq!(kept, ["work", "", "", ""]);
     }
 
     #[test]
@@ -518,6 +536,7 @@ mod tests {
     fn session_keeps_only_web_tabs_and_valid_tags() {
         let mut d = data();
         let tab = |url: &str, tag: Option<&str>| SessionTab {
+            space: String::new(),
             url: url.into(),
             title: "t".repeat(500),
             pinned: true,

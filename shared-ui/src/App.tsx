@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { isLive, nextSleepAt, useUI, visibleIds } from './store';
+import { isLive, nextSleepAt, nextSuspendAt, useUI, visibleIds } from './store';
 import { bridge } from './lib/bridge';
 import { installSpotlight } from './lib/spotlight';
 import { TabStrip } from './components/TabStrip';
@@ -98,10 +98,26 @@ function useMemorySaver() {
   }, [at]);
 }
 
+/** One timer for the next hidden page that is due to be frozen. */
+function useSuspender() {
+  const at = useUI(nextSuspendAt);
+  useEffect(() => {
+    if (at === null) return;
+    const id = window.setTimeout(() => void useUI.getState().suspendIdleTabs(), Math.max(1000, at - Date.now() + 250));
+    return () => window.clearTimeout(id);
+  }, [at]);
+}
+
 /** One timer for the next snoozed tab or countdown, instead of polling. */
 function useDueTimers() {
   const wake = useUI((s) => s.vault?.data.snoozed.reduce<number | null>((min, t) => (min === null ? t.wake_ms : Math.min(min, t.wake_ms)), null) ?? null);
-  const alarm = useUI((s) => s.tabs.reduce<number | null>((min, t) => (t.alarmAt === null ? min : min === null ? t.alarmAt : Math.min(min, t.alarmAt)), null));
+  const alarm = useUI((s) =>
+    // Countdowns keep running in spaces that are not on screen.
+    [...s.tabs, ...Object.values(s.parked).flatMap((p) => p.tabs)].reduce<number | null>(
+      (min, t) => (t.alarmAt === null ? min : min === null ? t.alarmAt : Math.min(min, t.alarmAt)),
+      null,
+    ),
+  );
   useEffect(() => {
     if (wake === null) return;
     // Longer waits than the timer can hold simply re-arm.
@@ -173,7 +189,6 @@ function DropZones() {
 function Overlays() {
   const xray = useUI((s) => s.xray);
   const theme = useUI((s) => s.themeOpen);
-  const summary = useUI((s) => s.summary.status !== 'idle');
   const panel = useUI((s) => s.panel);
   const dragging = useUI((s) => s.dragTab !== null);
   const palette = useUI((s) => s.paletteOpen);
@@ -182,7 +197,6 @@ function Overlays() {
   usePaneSuspend(tool !== null, 'tool');
   usePaneSuspend(xray, 'xray');
   usePaneSuspend(theme, 'theme');
-  usePaneSuspend(summary, 'summary');
   // A side panel does not hide the pages: the page area shrinks beside it.
   usePaneSuspend(dragging, 'drag');
   usePaneSuspend(palette, 'palette');
@@ -193,7 +207,7 @@ function Overlays() {
     <>
       <XRayOverlay />
       {sweeping && <SweepDialog keep={sweeping} />}
-      <SummaryPanel />
+      {panel === 'summary' && <SummaryPanel />}
       <ThemeStudioModal />
       {panel === 'bookmarks' && <BookmarksDrawer />}
       {panel === 'history' && <HistoryDrawer />}
@@ -225,6 +239,7 @@ function Overlays() {
 
 function Browser() {
   useMemorySaver();
+  useSuspender();
   useDueTimers();
   const panel = useUI((s) => s.panel);
   const vertical = useUI((s) => !!s.vault?.data.settings.vertical_tabs);

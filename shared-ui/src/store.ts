@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { bridge, isNativeShell, requestAttention, setNativeTitle, toCmdError } from './lib/bridge';
 import { applyTheme } from './lib/theme';
 import { isDockPane } from './lib/dock';
+import { savedSpace, type Parked, type SpaceId } from './lib/spaces';
 import { panes } from './lib/panes';
 import { OPEN_RING_EVENT } from './lib/radial';
 import { add as addItems, type BasketItem } from './lib/basket';
@@ -31,7 +32,7 @@ import type {
 
 export type Phase = 'booting' | 'native_required' | 'onboarding' | 'locked' | 'unlocked';
 export type SplitOrientation = 'row' | 'col';
-export type Panel = 'bookmarks' | 'history' | 'downloads' | 'settings' | 'passwords' | 'records' | 'sync' | 'extensions' | 'page' | 'ai' | 'media' | 'station' | 'basket' | 'bag' | 'auto';
+export type Panel = 'bookmarks' | 'history' | 'downloads' | 'settings' | 'passwords' | 'records' | 'sync' | 'extensions' | 'page' | 'ai' | 'media' | 'station' | 'basket' | 'bag' | 'auto' | 'summary';
 
 /** Reading aids that are on inside a tab's page; gone when the page changes. */
 export type PageMode = 'ruler' | 'cinema' | 'contents' | 'radar';
@@ -151,6 +152,10 @@ export interface UIState {
   closeTab: (id: string) => void;
   /** Bring back the most recently closed tab (never a private one). */
   reopenTab: () => void;
+  /** The work space on screen; the others wait in `parked` with their pages closed. */
+  space: SpaceId;
+  parked: Parked;
+  switchSpace: (id: SpaceId) => void;
   /** The tab the sweeper keeps, while its dialog is open. */
   sweeping: string | null;
   openSweep: (keep?: string) => void;
@@ -196,6 +201,7 @@ export interface UIState {
   /** Drag and drop in the tab list: place `id` before `target`. */
   moveTab: (id: string, target: string) => void;
   sleepIdleTabs: () => Promise<void>;
+  suspendIdleTabs: () => Promise<void>;
   navigate: (id: string, input: string) => Promise<void>;
   pageAction: (action: 'back' | 'forward' | 'reload') => Promise<void>;
   /** Something happened inside a native page webview. */
@@ -296,6 +302,8 @@ const initial = {
   ghost: false,
   dockOpen: null,
   dockLive: [] as string[],
+  space: 'daily' as SpaceId,
+  parked: {} as Parked,
   ...closedOverlays,
   addressFocus: 0,
   tabs: [] as Tab[],
@@ -330,6 +338,18 @@ export const isLive = (t: Tab): boolean => !!t.url && !t.asleep && t.error?.code
 
 const canSleep = (t: Tab, visible: string[]): boolean => isLive(t) && !t.pinned && !t.isPrivate && !visible.includes(t.id);
 
+/** Hidden this long, a page is frozen (long before it is unloaded). */
+export const SUSPEND_AFTER_MS = 2 * 60_000;
+
+const canSuspend = (t: Tab, visible: string[]): boolean => canSleep(t, visible) && !t.asleep && !t.suspended && !t.playing;
+
+export function nextSuspendAt(s: Pick<UIState, 'tabs' | 'split' | 'activeTabId' | 'vault'>): number | null {
+  if (!s.vault?.data.settings.memory_saver) return null;
+  const visible = visibleIds(s);
+  const due = s.tabs.filter((t) => canSuspend(t, visible)).map((t) => t.lastActive + SUSPEND_AFTER_MS);
+  return due.length ? Math.min(...due) : null;
+}
+
 /** When the next background tab becomes due for sleep, or `null` if none will. */
 export function nextSleepAt(s: Pick<UIState, 'tabs' | 'split' | 'activeTabId' | 'vault'>): number | null {
   const settings = s.vault?.data.settings;
@@ -344,6 +364,15 @@ export function sessionOf(tabs: Tab[]): SessionTab[] {
   return tabs
     .filter((t) => !t.isPrivate && t.url)
     .map((t) => ({ url: t.url, title: t.title, pinned: t.pinned, tag: t.tag }));
+}
+
+/** The session of every work space, each tab marked with where it belongs. */
+export function wholeSession(s: Pick<UIState, 'tabs' | 'space' | 'parked'>): SessionTab[] {
+  const marked = (space: SpaceId, tabs: Tab[]) => sessionOf(tabs).map((t) => (space === 'daily' ? t : { ...t, space }));
+  return [
+    ...marked(s.space, s.tabs),
+    ...Object.entries(s.parked).flatMap(([space, p]) => marked(space as SpaceId, p.tabs)),
+  ];
 }
 
 /** Pinned tabs always sit in front. */
@@ -433,7 +462,7 @@ async function saveSessionNow() {
   sessionTimer = null;
   const s = useUI.getState();
   if (s.phase !== 'unlocked' || s.ghost) return;
-  const tabs = sessionOf(s.tabs);
+  const tabs = wholeSession(s);
   // While the previous session is still on offer, an empty browser must not erase it.
   if (tabs.length === 0 && s.restore) return;
   const key = JSON.stringify(tabs);
@@ -495,14 +524,29 @@ export const useUI = create<UIState>((set, get) => {
     }
   };
 
+  /** Put saved tabs back into their work spaces, asleep until looked at. */
+  const placeSaved = (saved: SessionTab[]): Tab[] => {
+    const made = saved.map(({ space, ...t }) => ({ space: savedSpace({ ...t, space }), tab: withDefaults(makeTab({ ...t, id: newId(), asleep: true })) }));
+    set((s) => {
+      const parked = { ...s.parked };
+      for (const { space, tab } of made) {
+        if (space === s.space) continue;
+        const there = parked[space] ?? { tabs: [], active: null };
+        parked[space] = { ...there, tabs: pinnedFirst([...there.tabs, tab]) };
+      }
+      return { parked, tabs: pinnedFirst([...s.tabs, ...made.filter((m) => m.space === s.space).map((m) => m.tab)]) };
+    });
+    return made.filter((m) => m.space === get().space).map((m) => m.tab);
+  };
+
   /** Fresh browser after unlocking: pinned tabs come back, the rest is offered. */
   const enterBrowser = (vault: VaultView) => {
     applyTheme(vault.data.theme);
     const session = vault.data.session;
     savedSession = JSON.stringify(session);
-    const pinned = session.filter((t) => t.pinned).map((t) => makeTab({ ...t, id: newId(), asleep: true }));
     const offered = session.filter((t) => !t.pinned);
-    set({ vault, phase: 'unlocked', busy: false, restore: offered.length ? offered : null, tabs: pinned.map(withDefaults), activeTabId: null });
+    set({ vault, phase: 'unlocked', busy: false, restore: offered.length ? offered : null, tabs: [], activeTabId: null, space: 'daily', parked: {} });
+    placeSaved(session.filter((t) => t.pinned));
     get().newTab();
     void bridge.gameStatus().then((s) => get().applyPulse(s), () => {});
   };
@@ -623,12 +667,14 @@ export const useUI = create<UIState>((set, get) => {
         mediaPages: {},
         dockOpen: null,
         dockLive: [],
+        space: 'daily',
+        parked: {},
       });
     },
 
     newTab(opts = {}) {
       const id = newId();
-      const tab = withDefaults(makeTab({ id, url: opts.url ?? '', isPrivate: !!opts.isPrivate, tag: opts.tag ?? null }));
+      const tab = withDefaults(makeTab({ id, url: opts.url ?? '', isPrivate: !!opts.isPrivate || get().space === 'ghost', tag: opts.tag ?? null }));
       if (opts.from) tab.from = opts.from;
       set((s) => {
         const tabs = [...s.tabs];
@@ -711,6 +757,28 @@ export const useUI = create<UIState>((set, get) => {
 
     describeBookmark: (id, note, cover) => vaultOp(() => bridge.describeBookmark(id, note, cover)),
 
+    switchSpace(id) {
+      const s = get();
+      if (id === s.space || s.ghost || s.phase !== 'unlocked') return;
+      const parked = { ...s.parked };
+      // Leaving the ghost space closes its tabs; any other space keeps them, unloaded.
+      if (s.space !== 'ghost') {
+        const kept = s.tabs.filter((t) => t.url || t.pinned).map((t) => ({ ...t, asleep: !!t.url, playing: false }));
+        if (kept.length) parked[s.space] = { tabs: kept, active: s.activeTabId };
+        else delete parked[s.space];
+      }
+      const next = parked[id];
+      delete parked[id];
+      for (const t of s.tabs) {
+        clearTimeout(visitTimers.get(t.id));
+        visitTimers.delete(t.id);
+      }
+      set({ ...closedOverlays, space: id, parked, tabs: next?.tabs ?? [], activeTabId: null, split: noSplit, pageModes: {} });
+      const active = next?.tabs.find((t) => t.id === next.active) ?? next?.tabs[0];
+      if (active) get().selectTab(active.id);
+      else get().newTab();
+    },
+
     reopenTab() {
       const last = closed.pop();
       if (!last) {
@@ -776,7 +844,7 @@ export const useUI = create<UIState>((set, get) => {
         split,
         tabs: s.tabs.map((t) => {
           // A page that wakes up is silent until the engine says otherwise.
-          if (entering.includes(t.id)) return { ...t, asleep: false, playing: t.asleep ? false : t.playing, lastActive: now };
+          if (entering.includes(t.id)) return { ...t, asleep: false, suspended: false, playing: t.asleep ? false : t.playing, lastActive: now };
           return leaving.includes(t.id) ? { ...t, lastActive: now } : t;
         }),
       });
@@ -801,6 +869,19 @@ export const useUI = create<UIState>((set, get) => {
       const s = get();
       if (visibleIds(s).includes(id)) return;
       patchTab(id, (t) => (t.url ? { ...t, asleep: true } : t));
+    },
+
+    async suspendIdleTabs() {
+      const s = get();
+      if (!s.vault?.data.settings.memory_saver || s.ghost) return;
+      const visible = visibleIds(s);
+      const downloading = s.downloads.filter((d) => d.state === 'active').map((d) => d.pane);
+      const due = s.tabs.filter((t) => canSuspend(t, visible) && Date.now() - t.lastActive >= SUSPEND_AFTER_MS);
+      for (const t of due) {
+        const frozen = !downloading.includes(t.id) && (await bridge.paneSuspend(t.id).catch(() => false));
+        // Refused: look again after another period instead of at once.
+        patchTab(t.id, (x) => (frozen ? { ...x, suspended: true } : { ...x, lastActive: Date.now() }));
+      }
     },
 
     async sleepIdleTabs() {
@@ -893,8 +974,12 @@ export const useUI = create<UIState>((set, get) => {
     },
 
     fireAlarms() {
-      const due = get().tabs.filter((t) => t.alarmAt !== null && t.alarmAt <= Date.now());
-      for (const t of due) {
+      const ring = (t: Tab) => t.alarmAt !== null && t.alarmAt <= Date.now();
+      const waiting = Object.entries(get().parked).flatMap(([space, p]) => p.tabs.filter(ring).map((t) => ({ space: space as SpaceId, t })));
+      const due = [...get().tabs.filter(ring).map((t) => ({ space: get().space, t })), ...waiting];
+      for (const { space, t } of due) {
+        // A countdown in another space brings that space forward.
+        get().switchSpace(space);
         patchTab(t.id, (x) => ({ ...x, alarmAt: null }));
         get().selectTab(t.id);
         set({ toast: `Süre doldu: ${t.title}` });
@@ -1322,7 +1407,8 @@ export const useUI = create<UIState>((set, get) => {
 
     async summarize() {
       const tab = activeTab(get());
-      set(closedOverlays);
+      // A side panel: the page stays visible beside its summary.
+      set({ ...closedOverlays, panel: 'summary' });
       if (!tab || !tab.url) {
         set({ summary: { status: 'error', url: '', result: null, error: 'Özetlenecek bir sayfa açık değil.' } });
         return;
@@ -1337,7 +1423,7 @@ export const useUI = create<UIState>((set, get) => {
       }
     },
 
-    closeSummary: () => set({ summary: emptySummary }),
+    closeSummary: () => set((s) => ({ summary: emptySummary, panel: s.panel === 'summary' ? null : s.panel })),
 
     async bookmarkCurrent() {
       const tab = activeTab(get());
@@ -1398,7 +1484,7 @@ export const useUI = create<UIState>((set, get) => {
     async clearSession(clearHistory) {
       cancelTimers();
       // Close every page first so nothing is written back after the wipe.
-      set({ ...closedOverlays, tabs: [], activeTabId: null, split: noSplit, summary: emptySummary, restore: null, dockOpen: null, dockLive: [] });
+      set({ ...closedOverlays, tabs: [], activeTabId: null, split: noSplit, summary: emptySummary, restore: null, dockOpen: null, dockLive: [], space: 'daily', parked: {} });
       const ok = await vaultOp(() => bridge.sessionClear(clearHistory), 'Oturum temizlendi: çerezler, önbellek ve indirmeler silindi.');
       savedSession = '';
       set({ events: [], lastSeq: 0, downloads: [] });
@@ -1410,9 +1496,11 @@ export const useUI = create<UIState>((set, get) => {
       const offered = get().restore;
       if (!offered) return;
       const blank = get().tabs.filter((t) => !t.url && !t.pinned && !t.isPrivate).map((t) => t.id);
-      const restored = offered.map((t) => withDefaults(makeTab({ ...t, id: newId(), asleep: true })));
-      set((s) => ({ restore: null, tabs: pinnedFirst([...s.tabs.filter((t) => !blank.includes(t.id)), ...restored]) }));
-      if (restored[0]) get().selectTab(restored[0].id);
+      set((s) => ({ restore: null, tabs: s.tabs.filter((t) => !blank.includes(t.id)) }));
+      const here = placeSaved(offered);
+      if (here[0]) get().selectTab(here[0].id);
+      // Everything saved belonged to other spaces.
+      else if (get().tabs.length === 0) get().newTab();
     },
 
     dismissRestore() {

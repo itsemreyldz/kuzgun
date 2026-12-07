@@ -4,6 +4,7 @@ import { bridge } from '../lib/bridge';
 import { PRESETS } from '../lib/color';
 import { matches } from '../lib/suggest';
 import { TAGS } from '../lib/tags';
+import { GHOST_SPACE, SPACES } from '../lib/spaces';
 import { shortUrl } from '../lib/telemetry';
 import { openUrl } from './BookmarksDrawer';
 import { openRing } from './RadialCommandRing';
@@ -43,8 +44,8 @@ export function paletteItems(): PaletteItem[] {
   if (tab) {
     cmd('Sekmeyi kapat', () => s.closeTab(tab.id), 'Ctrl W');
     cmd(tab.pinned ? 'Sekmenin sabitlemesini kaldır' : 'Sekmeyi sabitle', () => s.togglePin(tab.id));
-    for (const tag of TAGS) cmd(`Çalışma alanı etiketi: ${tag.label}`, () => s.setTag(tab.id, tag.id));
-    if (tab.tag) cmd('Çalışma alanı etiketini kaldır', () => s.setTag(tab.id, null));
+    for (const tag of TAGS) cmd(`Sekme etiketi: ${tag.label}`, () => s.setTag(tab.id, tag.id));
+    if (tab.tag) cmd('Sekme etiketini kaldır', () => s.setTag(tab.id, null));
   }
   if (tab?.url) {
     cmd('Sayfayı yenile', () => void s.pageAction('reload'), 'Ctrl R');
@@ -53,6 +54,9 @@ export function paletteItems(): PaletteItem[] {
     if (!tab.isPrivate) cmd('Bu sayfayı Hızlı Dok’a ekle', () => void s.pinToDock(tab.id));
   }
   cmd('Adres çubuğuna git', () => s.focusAddress(), 'Ctrl L');
+  for (const space of [...SPACES, GHOST_SPACE]) {
+    if (space.id !== s.space) cmd(`Çalışma alanına geç: ${space.label}`, () => s.switchSpace(space.id));
+  }
   cmd(s.split.enabled ? 'Bölünmüş görünümü kapat' : 'Bölünmüş görünüm', () => s.toggleSplit());
   cmd('Yer imlerini aç', () => s.setPanel('bookmarks'), 'Ctrl B');
   cmd('Geçmişi aç', () => s.setPanel('history'), 'Ctrl H');

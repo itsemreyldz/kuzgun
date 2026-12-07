@@ -38,7 +38,8 @@ use webview2_com::{
     DownloadStartingEventHandler, ExecuteScriptCompletedHandler, FocusChangedEventHandler, PermissionRequestedEventHandler,
     IsDocumentPlayingAudioChangedEventHandler, IsMutedChangedEventHandler,
     Microsoft::Web::WebView2::Win32::*, NavigationCompletedEventHandler, NewWindowRequestedEventHandler,
-    StateChangedEventHandler, WebResourceRequestedEventHandler,
+    StateChangedEventHandler, WebResourceRequestedEventHandler, GetProcessExtendedInfosCompletedHandler,
+    TrySuspendCompletedHandler,
 };
 use windows::Win32::{
     System::Com::{IStream, STREAM_SEEK_SET},
@@ -687,6 +688,88 @@ pub fn print_pdf(platform: &PlatformWebview, path: &str, reply: Sender<bool>) {
     };
     if started.is_err() {
         let _ = reply.send(false);
+    }
+}
+
+/// Freeze a hidden page so it stops using the processor and gives memory back.
+/// The engine wakes it the moment it is shown; a visible page is refused.
+pub fn try_suspend(platform: &PlatformWebview, reply: Sender<bool>) {
+    let done = TrySuspendCompletedHandler::create(Box::new(move |result, success| {
+        let _ = reply.send(result.is_ok() && success);
+        Ok(())
+    }));
+    // SAFETY: called by `with_webview` on the owning thread. On failure the sender is
+    // dropped and the waiting command reports "not suspended".
+    let _ = unsafe {
+        platform
+            .controller()
+            .CoreWebView2()
+            .and_then(|core| core.cast::<ICoreWebView2_3>())
+            .and_then(|core| core.TrySuspend(&done))
+    };
+}
+
+/// Send back the id of the process that draws this tab's page.
+pub fn page_process(platform: &PlatformWebview, reply: Sender<u32>) {
+    // SAFETY: called by `with_webview` on the owning thread; the collection and its
+    // items are only used inside the completion callback on that same thread.
+    let _ = unsafe { ask_process(platform, reply) };
+}
+
+unsafe fn ask_process(platform: &PlatformWebview, reply: Sender<u32>) -> windows_core::Result<()> {
+    let core = platform.controller().CoreWebView2()?;
+    let mut frame = 0u32;
+    core.cast::<ICoreWebView2_20>()?.FrameId(&mut frame)?;
+    let environment = core.cast::<ICoreWebView2_2>()?.Environment()?.cast::<ICoreWebView2Environment13>()?;
+    let done = GetProcessExtendedInfosCompletedHandler::create(Box::new(move |_, processes| {
+        let Some(processes) = processes else { return Ok(()) };
+        let mut count = 0u32;
+        processes.Count(&mut count)?;
+        for index in 0..count {
+            let process = processes.GetValueAtIndex(index)?;
+            let info = process.ProcessInfo()?;
+            let mut kind = COREWEBVIEW2_PROCESS_KIND::default();
+            info.Kind(&mut kind)?;
+            // Only renderers draw frames.
+            if kind != COREWEBVIEW2_PROCESS_KIND_RENDERER {
+                continue;
+            }
+            // The iterator points into the list without holding it: the list must
+            // outlive the walk, or the engine reads freed memory and the app dies.
+            let list = process.AssociatedFrameInfos()?;
+            let frames = list.GetIterator()?;
+            let mut more = BOOL::default();
+            frames.HasCurrent(&mut more)?;
+            while more.as_bool() {
+                let mut id = 0u32;
+                frames.GetCurrent()?.cast::<ICoreWebView2FrameInfo2>()?.FrameId(&mut id)?;
+                if id == frame {
+                    let mut pid = 0i32;
+                    info.ProcessId(&mut pid)?;
+                    let _ = reply.send(pid as u32);
+                    return Ok(());
+                }
+                frames.MoveNext(&mut more)?;
+            }
+        }
+        Ok(())
+    }));
+    environment.GetProcessExtendedInfos(&done)
+}
+
+/// Memory a process holds for itself, in bytes.
+pub fn process_memory(pid: u32) -> Option<u64> {
+    use windows::Win32::Foundation::CloseHandle;
+    use windows::Win32::System::ProcessStatus::{K32GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS, PROCESS_MEMORY_COUNTERS_EX};
+    use windows::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
+    // SAFETY: the handle is closed before returning; the counters struct is the size passed.
+    unsafe {
+        let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
+        let mut counters = PROCESS_MEMORY_COUNTERS_EX::default();
+        let size = std::mem::size_of::<PROCESS_MEMORY_COUNTERS_EX>() as u32;
+        let ok = K32GetProcessMemoryInfo(process, (&mut counters as *mut PROCESS_MEMORY_COUNTERS_EX).cast::<PROCESS_MEMORY_COUNTERS>(), size);
+        let _ = CloseHandle(process);
+        ok.as_bool().then_some(counters.PrivateUsage as u64)
     }
 }
 
