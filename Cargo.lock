@@ -835,7 +835,7 @@ dependencies = [
 
 [[package]]
 name = "core-vault"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "argon2",
  "base64 0.23.1",
@@ -2400,7 +2400,7 @@ dependencies = [
 
 [[package]]
 name = "kuzgun-desktop"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "arboard",
  "base64 0.23.1",

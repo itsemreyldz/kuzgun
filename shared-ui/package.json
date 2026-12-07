@@ -1,6 +1,6 @@
 {
   "name": "kuzgun-shared-ui",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "description": "KUZGUN Liquid Obsidian UI (React 19 + TypeScript + Tailwind + Framer Motion)",
