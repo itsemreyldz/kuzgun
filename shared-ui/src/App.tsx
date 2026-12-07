@@ -1,7 +1,7 @@
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { isLive, nextSleepAt, useUI } from './store';
 import { BookmarksDrawer } from './components/BookmarksDrawer';
-import { StatusBar, TopBar } from './components/Chrome';
+import { StatusBar, TitleStrip, TopBar } from './components/Chrome';
 import { ClearSessionDialog } from './components/ClearSessionDialog';
 import { CommandPalette } from './components/CommandPalette';
 import { DownloadsDrawer } from './components/DownloadsDrawer';
@@ -130,6 +130,16 @@ function Browser() {
   );
 }
 
+/** A full screen below the window's own title strip. */
+function Framed({ light = false, children }: { light?: boolean; children: ReactNode }) {
+  return (
+    <div className="flex h-full flex-col">
+      <TitleStrip light={light} />
+      <div className="min-h-0 flex-1">{children}</div>
+    </div>
+  );
+}
+
 export default function App() {
   const phase = useUI((s) => s.phase);
   const ghost = useUI((s) => s.ghost);
@@ -157,21 +167,27 @@ export default function App() {
     <div className={`h-full ${showDecoy ? 'ghost-mode' : ''}`}>
       <div key={showDecoy ? 'decoy' : phase} className="kz-fade h-full">
         {showDecoy ? (
-          <GhostDecoy />
-        ) : phase === 'booting' ? (
-          <div className="flex h-full items-center justify-center">
-            <p className="telemetry text-ink-dim" role="status">
-              KUZGUN BAŞLATILIYOR…
-            </p>
-          </div>
-        ) : phase === 'native_required' ? (
-          <NativeRequired />
-        ) : phase === 'onboarding' ? (
-          <OnboardingWizard />
-        ) : phase === 'locked' ? (
-          <UnlockScreen />
-        ) : (
+          <Framed light>
+            <GhostDecoy />
+          </Framed>
+        ) : phase === 'unlocked' ? (
           <Browser />
+        ) : (
+          <Framed>
+            {phase === 'booting' ? (
+              <div className="flex h-full items-center justify-center">
+                <p className="telemetry text-ink-dim" role="status">
+                  KUZGUN BAŞLATILIYOR…
+                </p>
+              </div>
+            ) : phase === 'native_required' ? (
+              <NativeRequired />
+            ) : phase === 'onboarding' ? (
+              <OnboardingWizard />
+            ) : (
+              <UnlockScreen />
+            )}
+          </Framed>
         )}
       </div>
       {!showDecoy && phase === 'unlocked' && <RadialCommandRing />}

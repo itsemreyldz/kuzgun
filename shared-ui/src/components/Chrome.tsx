@@ -29,7 +29,7 @@ import {
   StarIcon,
 } from './icons';
 
-function WindowControls() {
+function WindowControls({ light = false }: { light?: boolean }) {
   const [maxed, setMaxed] = useState(false);
 
   useEffect(() => {
@@ -44,10 +44,11 @@ function WindowControls() {
     };
   }, []);
 
-  const base = 'grid w-11 cursor-pointer place-items-center text-ink-dim transition-colors duration-150 focus-visible:-outline-offset-2';
+  const base = `grid w-11 cursor-pointer place-items-center transition-colors duration-150 focus-visible:-outline-offset-2 ${light ? 'text-stone-600' : 'text-ink-dim'}`;
+  const hover = light ? 'hover:bg-black/10 hover:text-stone-900' : 'hover:bg-white/10 hover:text-ink';
   return (
     <div className="flex shrink-0 items-stretch" role="group" aria-label="Pencere denetimleri">
-      <button type="button" aria-label="Küçült" title="Küçült" onClick={() => void windowControls.minimize()} className={`${base} hover:bg-white/10 hover:text-ink`}>
+      <button type="button" aria-label="Küçült" title="Küçült" onClick={() => void windowControls.minimize()} className={`${base} ${hover}`}>
         <MinimizeIcon width={15} height={15} />
       </button>
       <button
@@ -55,7 +56,7 @@ function WindowControls() {
         aria-label={maxed ? 'Eski boyuta getir' : 'Büyüt'}
         title={maxed ? 'Eski boyuta getir' : 'Büyüt'}
         onClick={() => void windowControls.toggleMaximize()}
-        className={`${base} hover:bg-white/10 hover:text-ink`}
+        className={`${base} ${hover}`}
       >
         {maxed ? <RestoreIcon width={15} height={15} /> : <MaximizeIcon width={15} height={15} />}
       </button>
@@ -68,6 +69,18 @@ function WindowControls() {
       >
         <CloseIcon width={15} height={15} />
       </button>
+    </div>
+  );
+}
+
+/**
+ * Title strip of the screens without a toolbar (setup, lock, panic screen). The window has no
+ * OS frame, so without it there would be nothing to drag it by or close it with.
+ */
+export function TitleStrip({ light = false }: { light?: boolean }) {
+  return (
+    <div data-tauri-drag-region className={`flex h-9 shrink-0 items-stretch justify-end ${light ? 'bg-white' : ''}`}>
+      <WindowControls light={light} />
     </div>
   );
 }

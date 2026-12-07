@@ -125,6 +125,29 @@ describe('window chrome', () => {
   });
 });
 
+describe('screens without a toolbar', () => {
+  const controls = () => screen.findByRole('group', { name: 'Pencere denetimleri' });
+
+  it.each([
+    ['setup', { vault_exists: false, unlocked: false }, /Başla/],
+    ['lock', { vault_exists: true, unlocked: false }, /Kasayı aç/],
+  ])('the %s screen can be dragged and closed', async (_, state, action) => {
+    b.appInfo.mockResolvedValue({ name: 'KUZGUN', version: '0.1.0', portable: false, data_dir: 'C:/d', target: 'windows-x86_64', ...state });
+    const { container } = render(<App />);
+    await screen.findByRole('button', { name: action }); // past the boot screen
+    await userEvent.setup().click(within(await controls()).getByRole('button', { name: 'Pencereyi kapat' }));
+    expect(wc.close).toHaveBeenCalledTimes(1);
+    expect(container.querySelector('[data-tauri-drag-region]')).not.toBeNull();
+  });
+
+  it('the panic screen keeps ordinary window controls', async () => {
+    await bootApp();
+    await act(() => useUI.getState().setGhost(true));
+    expect(screen.getByTestId('ghost-decoy')).toBeInTheDocument();
+    expect(await controls()).toBeInTheDocument();
+  });
+});
+
 describe('tab strip', () => {
   it('keeps one tab selected and moves with the arrow keys', async () => {
     unlocked([tab('a', 'https://a.example/'), tab('b', 'https://b.example/')]);

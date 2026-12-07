@@ -36,6 +36,7 @@ describe('KUZGUN desktop — native child webviews', function () {
   it('boots to the first-run wizard', async () => {
     await $('main').waitForDisplayed({ timeout: 30000 });
     await $('button=Başla').waitForDisplayed({ timeout: 15000 });
+    assert.ok(await $('[aria-label="Pencereyi kapat"]').isDisplayed(), 'the frameless setup screen can be closed');
     await shot('01-onboarding');
   });
 
@@ -229,6 +230,7 @@ describe('KUZGUN desktop — native child webviews', function () {
     assert.equal((await visiblePanes()).length, 0);
     const title = await session.browser.getTitle();
     assert.ok(!/KUZGUN/i.test(title), `window title must not give the app away: "${title}"`);
+    assert.ok(await $('[aria-label="Pencereyi kapat"]').isDisplayed(), 'the panic screen can be closed like any window');
     const text = await $('[data-testid="ghost-decoy"]').getText();
     assert.ok(text.length > 40, 'decoy has real content');
     await sleep(600);
@@ -448,6 +450,7 @@ describe('KUZGUN desktop — shield, privacy and browser features (local site)',
     await password.waitForDisplayed({ timeout: 10000 });
     await until('all page webviews closed', async () => (await panes()).length === 0);
     assert.deepEqual((await views()).map((x) => x.label), ['main']);
+    assert.ok(await $('[aria-label="Pencereyi kapat"]').isDisplayed(), 'the lock screen can be closed');
 
     await password.setValue(PASSWORD);
     await $('button=Kasayı aç').click();
