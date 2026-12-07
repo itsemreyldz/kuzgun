@@ -7,11 +7,12 @@ import kotlinx.serialization.json.Json
 /** JSON mirror of core-vault's `VaultData` (see core-vault/src/migrator.rs). */
 @Serializable
 data class VaultData(
-    @SerialName("schema_version") val schemaVersion: Int = 3,
+    @SerialName("schema_version") val schemaVersion: Int = 4,
     val settings: Settings = Settings(),
     val theme: Theme = Theme(),
     val bookmarks: List<Bookmark> = emptyList(),
     @SerialName("filter_serial") val filterSerial: Long = 0,
+    @SerialName("hardware_seed") val hardwareSeed: Long = 0,
 )
 
 @Serializable
@@ -25,6 +26,12 @@ data class Settings(
     @SerialName("memory_saver") val memorySaver: Boolean = true,
     @SerialName("sleep_after_minutes") val sleepAfterMinutes: Int = 15,
     val preconnect: Boolean = true,
+    // Desktop features. Mirrored so that saving settings here does not reset them.
+    @SerialName("search_cockpit") val searchCockpit: Boolean = true,
+    @SerialName("cookie_banners") val cookieBanners: Boolean = true,
+    @SerialName("youtube_cleaner") val youtubeCleaner: Boolean = true,
+    @SerialName("game_mode_auto") val gameModeAuto: Boolean = true,
+    @SerialName("dpi_optimize") val dpiOptimize: Boolean = false,
 )
 
 @Serializable

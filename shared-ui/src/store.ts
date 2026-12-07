@@ -3,7 +3,7 @@ import { bridge, isNativeShell, setNativeTitle, toCmdError } from './lib/bridge'
 import { applyTheme } from './lib/theme';
 import { panes } from './lib/panes';
 import { OPEN_RING_EVENT } from './lib/radial';
-import { normalizeInput, titleFor } from './lib/url';
+import { normalizeInput, searchBase, titleFor } from './lib/url';
 import { siteOf } from './lib/site';
 import { DECOY_TITLES, errorText } from './i18n';
 import type {
@@ -13,6 +13,8 @@ import type {
   DownloadItem,
   PageSummary,
   PaneEvent,
+  PulseStatus,
+  Region,
   SessionTab,
   Settings,
   ShieldEvent,
@@ -20,6 +22,7 @@ import type {
   ShortcutAction,
   Tab,
   Theme,
+  ToolDialog,
   VaultData,
   VaultView,
 } from './lib/types';
@@ -54,6 +57,7 @@ export interface SummaryState {
 
 const MAX_EVENTS = 200;
 const NEW_TAB_TITLE = 'Yeni Sekme';
+const RELEASES_URL = 'https://github.com/itsemreyldz/kuzgun/releases/latest';
 let tabCounter = 0;
 const newId = () => `t${Date.now().toString(36)}${(tabCounter++).toString(36)}`;
 
@@ -68,6 +72,7 @@ export function makeTab(over: Partial<Tab> & Pick<Tab, 'id'>): Tab {
     asleep: false,
     lastActive: Date.now(),
     error: null,
+    dark: false,
     ...over,
   };
 }
@@ -87,6 +92,8 @@ export interface UIState {
   paletteOpen: boolean;
   shieldOpen: boolean;
   clearOpen: boolean;
+  tool: ToolDialog | null;
+  pulse: PulseStatus;
   /** Bumped whenever the address bar should take the keyboard. */
   addressFocus: number;
   editingBookmark: string | null;
@@ -160,6 +167,20 @@ export interface UIState {
   restoreSession: () => void;
   dismissRestore: () => void;
 
+  openTool: (tool: ToolDialog | null) => void;
+  toggleForceDark: () => Promise<void>;
+  readArea: () => Promise<void>;
+  /** Recognise the selected part of the captured page; the text goes to the clipboard. */
+  finishRead: (region: Region) => Promise<void>;
+  showQr: () => Promise<void>;
+  rotateIdentity: () => Promise<void>;
+  importBookmarks: (sources: string[]) => Promise<void>;
+  copyText: (text: string, done: string) => Promise<void>;
+  toggleGameMode: () => Promise<void>;
+  applyPulse: (status: PulseStatus) => void;
+  /** Game mode: discard every page that is not on screen. */
+  sleepBackgroundTabs: () => Promise<void>;
+
   checkUpdates: () => Promise<void>;
   installUpdate: () => Promise<void>;
   showToast: (msg: string | null) => void;
@@ -176,7 +197,9 @@ const closedOverlays = {
   shieldOpen: false,
   clearOpen: false,
   editingBookmark: null,
+  tool: null,
 } as const;
+const idlePulse: PulseStatus = { active: false, manual: false, detected: false };
 
 const initial = {
   phase: 'booting' as Phase,
@@ -198,6 +221,7 @@ const initial = {
   summary: emptySummary,
   downloads: [] as DownloadItem[],
   restore: null,
+  pulse: idlePulse,
 };
 
 // ───────────────────────────── selectors ─────────────────────────────
@@ -342,6 +366,7 @@ export const useUI = create<UIState>((set, get) => {
     const offered = session.filter((t) => !t.pinned);
     set({ vault, phase: 'unlocked', busy: false, restore: offered.length ? offered : null, tabs: pinned, activeTabId: null });
     get().newTab();
+    void bridge.gameStatus().then((s) => get().applyPulse(s), () => {});
   };
 
   const subscribe = () => {
@@ -352,6 +377,7 @@ export const useUI = create<UIState>((set, get) => {
     void bridge.onShieldChanged(() => void get().pollShield());
     void bridge.onDownloadsChanged(() => void get().refreshDownloads());
     void bridge.onFiltersUpdated(() => void get().pollShield());
+    void bridge.onGameChanged((s) => get().applyPulse(s));
   };
 
   return {
@@ -381,6 +407,11 @@ export const useUI = create<UIState>((set, get) => {
       try {
         await bridge.vaultCreate(password);
         enterBrowser(await bridge.updateSettings(settings));
+        // First run: offer to bring bookmarks over, only if there are any.
+        void bridge.importSources().then(
+          (found) => found.length > 0 && get().phase === 'unlocked' && get().openTool({ kind: 'import' }),
+          () => {},
+        );
         return true;
       } catch (e) {
         set({ error: toCmdError(e), busy: false });
@@ -527,7 +558,7 @@ export const useUI = create<UIState>((set, get) => {
     },
 
     async navigate(id, input) {
-      const url = normalizeInput(input);
+      const url = normalizeInput(input, searchBase(get().vault?.data.settings.search_cockpit ?? true));
       if (!url) {
         set({ toast: 'Geçerli bir adres veya arama terimi girin.' });
         return;
@@ -678,6 +709,15 @@ export const useUI = create<UIState>((set, get) => {
         case 'palette':
           s.setPalette(!s.paletteOpen);
           break;
+        case 'force_dark':
+          void s.toggleForceDark();
+          break;
+        case 'read_area':
+          void s.readArea();
+          break;
+        case 'qr_code':
+          void s.showQr();
+          break;
       }
     },
 
@@ -801,8 +841,15 @@ export const useUI = create<UIState>((set, get) => {
       const site = siteOf(url);
       if (!site) return;
       if (await vaultOp(() => bridge.shieldSetSite(url, enabled), `${site}: kalkan ${enabled ? 'açıldı' : 'kapatıldı'}.`)) {
-        const tab = activeTab(get());
-        if (tab && siteOf(tab.url) === site) await get().pageAction('reload');
+        // Page scripts are fixed when a page is created, so reopen this site's pages.
+        const ids = get().tabs.filter((t) => isLive(t) && siteOf(t.url) === site).map((t) => t.id);
+        if (ids.length === 0) return;
+        try {
+          await bridge.panesReset(ids);
+          panes.invalidate();
+        } catch (e) {
+          fail(e);
+        }
       }
     },
 
@@ -906,6 +953,142 @@ export const useUI = create<UIState>((set, get) => {
       scheduleSessionSave();
     },
 
+    openTool: (tool) => set(tool ? { ...closedOverlays, tool } : { tool: null }),
+
+    async toggleForceDark() {
+      const tab = activeTab(get());
+      if (!tab?.url || tab.error) {
+        set({ toast: 'Gece modu için açık bir sayfa gerekli.' });
+        return;
+      }
+      const on = !tab.dark;
+      try {
+        const result = await bridge.paneForceDark(tab.id, on);
+        patchTab(tab.id, (t) => ({ ...t, dark: on }));
+        set({
+          toast:
+            result === 'dark'
+              ? 'Bu sayfa zaten koyu; gece modu sonraki sayfalarda uygulanacak.'
+              : `Gece modu ${on ? 'açıldı' : 'kapatıldı'}.`,
+        });
+      } catch (e) {
+        fail(e);
+      }
+    },
+
+    async readArea() {
+      const tab = activeTab(get());
+      if (!tab || !isLive(tab) || tab.error) {
+        set({ toast: 'Metin okunacak bir sayfa açık değil.' });
+        return;
+      }
+      set(closedOverlays);
+      try {
+        // Taken while the page is on screen (a menu may just have closed); the selection window hides it.
+        await panes.whenShown();
+        const image = await bridge.ocrCapture(tab.id);
+        get().openTool({ kind: 'ocr', image });
+      } catch (e) {
+        fail(e);
+      }
+    },
+
+    async finishRead(region) {
+      try {
+        const text = await bridge.ocrRead(region);
+        set({
+          tool: null,
+          toast: text.trim() ? `Metin panoya kopyalandı (${text.length} karakter).` : 'Seçilen alanda metin bulunamadı.',
+        });
+      } catch (e) {
+        set({ tool: null });
+        fail(e);
+      }
+    },
+
+    async showQr() {
+      const tab = activeTab(get());
+      if (!tab?.url) {
+        set({ toast: 'QR kodu için açık bir sayfa gerekli.' });
+        return;
+      }
+      let selected = '';
+      if (isLive(tab) && !tab.error) {
+        try {
+          selected = (await bridge.paneSelection(tab.id)).trim();
+        } catch {
+          /* no selection to read: use the address */
+        }
+      }
+      get().openTool({ kind: 'qr', text: selected || tab.url, selection: !!selected });
+    },
+
+    async rotateIdentity() {
+      set({ tool: null });
+      try {
+        const profile = await bridge.identityRotate();
+        panes.invalidate();
+        set({ toast: `Yeni donanım profili: ${profile.id}. Çerezler ve site verileri silindi.` });
+      } catch (e) {
+        fail(e);
+      }
+    },
+
+    async importBookmarks(sources) {
+      try {
+        const { report, view } = await bridge.importBookmarks(sources);
+        set({
+          vault: view,
+          tool: null,
+          toast: `${report.added} yer imi eklendi (${report.duplicates} zaten vardı, ${report.skipped} atlandı).`,
+        });
+      } catch (e) {
+        fail(e);
+      }
+    },
+
+    async copyText(text, done) {
+      try {
+        await bridge.clipboardWrite(text);
+        set({ toast: done });
+      } catch (e) {
+        fail(e);
+      }
+    },
+
+    async toggleGameMode() {
+      const { pulse } = get();
+      if (pulse.detected && !pulse.manual) {
+        set({ toast: 'Oyun algılandığı için mod açık. Otomatik algılamayı Ayarlar’dan kapatabilirsiniz.' });
+        return;
+      }
+      try {
+        get().applyPulse(await bridge.gameSetManual(!pulse.manual));
+      } catch (e) {
+        fail(e);
+      }
+    },
+
+    applyPulse(status) {
+      const wasActive = get().pulse.active;
+      set({ pulse: status });
+      if (status.active && !wasActive) void get().sleepBackgroundTabs();
+    },
+
+    async sleepBackgroundTabs() {
+      let busy: string[];
+      try {
+        busy = await bridge.panesAudible();
+      } catch {
+        return; // never discard a page we cannot check
+      }
+      const s = get();
+      if (s.phase !== 'unlocked' || s.ghost) return;
+      busy = busy.concat(s.downloads.filter((d) => d.state === 'active').map((d) => d.pane));
+      const keep = new Set([...visibleIds(s), ...busy]);
+      set({ tabs: s.tabs.map((t) => (isLive(t) && !t.isPrivate && !keep.has(t.id) ? { ...t, asleep: true } : t)) });
+    },
+
     async checkUpdates() {
       try {
         const [filters, app] = await Promise.all([bridge.refreshFilters(), bridge.appUpdateCheck()]);
@@ -923,6 +1106,11 @@ export const useUI = create<UIState>((set, get) => {
     },
 
     async installUpdate() {
+      // The installer would put a copy on this PC; a portable user replaces the folder instead.
+      if (get().info?.portable) {
+        get().newTab({ url: RELEASES_URL });
+        return;
+      }
       try {
         await saveSessionNow();
         await bridge.appUpdateInstall();
@@ -938,6 +1126,8 @@ export const useUI = create<UIState>((set, get) => {
 
 useUI.subscribe((s, prev) => {
   if (s.tabs !== prev.tabs && s.phase === 'unlocked' && !s.ghost) scheduleSessionSave();
+  // However the OCR window closes, the picture of the page is dropped.
+  if (prev.tool?.kind === 'ocr' && s.tool !== prev.tool) void bridge.ocrDiscard()?.catch(() => {});
 });
 
 export function resetUIForTests() {

@@ -14,15 +14,19 @@ import {
   EraserIcon,
   EyeIcon,
   ForwardIcon,
+  GamepadIcon,
   GearIcon,
   LockIcon,
   MaximizeIcon,
   MinimizeIcon,
+  MoonIcon,
   MoreIcon,
   PaletteIcon,
+  QrIcon,
   RefreshIcon,
   RestoreIcon,
   RingIcon,
+  ScanIcon,
   SearchIcon,
   SparkIcon,
   SplitIcon,
@@ -122,6 +126,7 @@ function DownloadsButton() {
 function MoreButton() {
   const [at, setAt] = useState<{ x: number; y: number } | null>(null);
   const xray = useUI((s) => s.xray);
+  const dark = useUI((s) => activeTab(s)?.dark ?? false);
 
   const items = (): MenuItem[] => {
     const s = useUI.getState();
@@ -131,6 +136,9 @@ function MoreButton() {
       { label: 'X-Ray aç/kapat', icon: <EyeIcon width={14} height={14} />, checked: xray, separated: true, run: () => s.toggleXray() },
       { label: 'Sayfayı özetle', icon: <SparkIcon width={14} height={14} />, run: () => void s.summarize() },
       { label: 'Komut halkası', icon: <RingIcon width={14} height={14} />, run: () => openRing() },
+      { label: 'Gece modu (bu sekme)', icon: <MoonIcon width={14} height={14} />, hint: 'Alt+D', checked: dark, separated: true, run: () => void s.toggleForceDark() },
+      { label: 'Alandan metin oku', icon: <ScanIcon width={14} height={14} />, hint: 'Alt+S', run: () => void s.readArea() },
+      { label: 'QR ile aktar', icon: <QrIcon width={14} height={14} />, hint: 'Alt+Q', run: () => void s.showQr() },
       { label: 'Ayarlar', icon: <GearIcon width={14} height={14} />, separated: true, run: () => s.setPanel('settings') },
     ];
   };
@@ -166,6 +174,7 @@ export function TopBar() {
   const paletteOpen = useUI((s) => s.paletteOpen);
   const themeOpen = useUI((s) => s.themeOpen);
   const pageAction = useUI((s) => s.pageAction);
+  const gameMode = useUI((s) => s.pulse.active);
   const hasPage = Boolean(tab?.url);
 
   return (
@@ -216,6 +225,9 @@ export function TopBar() {
         >
           <SplitIcon width={16} height={16} />
         </IconButton>
+        <IconButton label="Oyun Modu" pressed={gameMode} onClick={() => void useUI.getState().toggleGameMode()}>
+          <GamepadIcon width={16} height={16} />
+        </IconButton>
         <IconButton label="Tema Stüdyosu" pressed={themeOpen} onClick={() => useUI.getState().setThemeOpen(true)}>
           <PaletteIcon width={16} height={16} />
         </IconButton>
@@ -245,11 +257,19 @@ export function StatusBar() {
   const info = useUI((s) => s.info);
   const tabs = useUI((s) => s.tabs);
   const update = useUI((s) => s.update);
+  const portable = useUI((s) => s.info?.portable ?? false);
+  const gameMode = useUI((s) => s.pulse.active);
   const asleep = tabs.filter((t) => t.asleep && !isLive(t)).length;
   const shieldOn = stats?.enabled !== false;
 
   return (
     <footer className="relative z-30 flex h-[26px] shrink-0 items-center gap-4 overflow-hidden border-t border-line bg-obsidian px-3">
+      {/* First on the left: notices cover the middle of this bar. */}
+      {gameMode && (
+        <span role="status" className="telemetry shrink-0 rounded border border-accent/50 px-1.5 text-accent">
+          GAMER PULSE AKTİF
+        </span>
+      )}
       <Telemetry seed={info?.data_dir ?? 'kuzgun'} blocked={stats?.blocked_total ?? 0} active />
       <span className={`telemetry flex shrink-0 items-center gap-1.5 ${shieldOn ? 'text-ink-dim' : 'text-warn'}`}>
         <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${shieldOn ? 'bg-accent' : 'bg-warn'}`} />
@@ -261,7 +281,7 @@ export function StatusBar() {
       <div className="min-w-0 flex-1" />
       {update && (
         <button type="button" onClick={() => void useUI.getState().installUpdate()} className="telemetry h-5 shrink-0 cursor-pointer rounded bg-accent px-2 font-semibold text-black">
-          v{update.version} HAZIR — YÜKLE
+          {portable ? `v${update.version} YAYINDA — İNDİR` : `v${update.version} HAZIR — YÜKLE`}
         </button>
       )}
       <p className="hidden shrink-0 items-center gap-1.5 text-[11px] text-ink-faint lg:flex" aria-label="Klavye kısayolları">

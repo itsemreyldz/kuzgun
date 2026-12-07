@@ -1,7 +1,7 @@
 // Root hooks: start tauri-driver (which starts msedgedriver), open a WebdriverIO session on a fresh
 // portable copy of the app, and tear everything down afterwards.
 import { execFileSync, spawn } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
 import { join } from 'node:path';
 import { remote } from 'webdriverio';
@@ -14,6 +14,40 @@ const EDGE_DRIVER = join(ROOT, 'drivers', 'msedgedriver.exe');
 const PORT = 4444;
 
 let driver = null;
+
+/** Stand-in for %LOCALAPPDATA%: the test build never reads the real browsers. */
+const IMPORT_ROOT = join(RUN_DIR, 'import-root');
+
+function writeImportFixture() {
+  const profile = join(IMPORT_ROOT, 'Google', 'Chrome', 'User Data', 'Default');
+  mkdirSync(profile, { recursive: true });
+  const url = (name, address) => ({ type: 'url', name, url: address });
+  const bar = {
+    type: 'folder',
+    name: 'Bookmarks bar',
+    children: [
+      url('Aktarılan Bir', 'https://bir.example/'),
+      { type: 'folder', name: 'İş', children: [url('Aktarılan İki', 'https://iki.example/'), url('Ayarlar', 'chrome://settings')] },
+    ],
+  };
+  writeFileSync(join(profile, 'Bookmarks'), JSON.stringify({ roots: { bookmark_bar: bar } }));
+}
+
+/** Launch the app under a fresh WebDriver session (also used to restart it). */
+export async function startApp() {
+  session.browser = await remote({
+    hostname: '127.0.0.1',
+    port: PORT,
+    logLevel: 'warn',
+    connectionRetryCount: 1,
+    capabilities: { 'tauri:options': { application: APP }, 'wdio:enforceWebDriverClassic': true },
+  });
+  // No setWindowSize: msedgedriver emulates the viewport instead of resizing the window, which would
+  // desynchronise CSS pixels from the native webview bounds this suite compares them with.
+  const out = execFileSync('powershell', ['-NoProfile', '-Command', "(Get-Process kuzgun-desktop | Select -First 1).Id"], { encoding: 'utf8' });
+  session.pid = Number(out.trim());
+  if (!session.pid) throw new Error('app process not found');
+}
 
 function killStragglers() {
   for (const name of ['kuzgun-desktop.exe', 'msedgedriver.exe', 'tauri-driver.exe']) {
@@ -41,29 +75,18 @@ export const mochaHooks = {
     rmSync(RUN_DIR, { recursive: true, force: true }); // a brand-new, empty vault every run
     mkdirSync(RUN_DIR, { recursive: true });
     copyFileSync(APP_SRC, APP);
+    writeImportFixture();
 
     // KUZGUN_PORTABLE keeps vault + WebView2 profile next to the copied exe (run/KuzgunData).
     driver = spawn('tauri-driver', ['--native-driver', EDGE_DRIVER], {
       stdio: ['ignore', 'inherit', 'inherit'],
-      env: { ...process.env, KUZGUN_PORTABLE: '1' },
+      env: { ...process.env, KUZGUN_PORTABLE: '1', KUZGUN_E2E_IMPORT_ROOT: IMPORT_ROOT },
       shell: false,
     });
     driver.on('error', (e) => console.error('tauri-driver:', e.message));
     await until('tauri-driver listening', portOpen, { timeout: 30000, interval: 250 });
 
-    session.browser = await remote({
-      hostname: '127.0.0.1',
-      port: PORT,
-      logLevel: 'warn',
-      connectionRetryCount: 1,
-      capabilities: { 'tauri:options': { application: APP }, 'wdio:enforceWebDriverClassic': true },
-    });
-    // No setWindowSize: msedgedriver emulates the viewport instead of resizing the window, which would
-    // desynchronise CSS pixels from the native webview bounds this suite compares them with.
-
-    const out = execFileSync('powershell', ['-NoProfile', '-Command', "(Get-Process kuzgun-desktop | Select -First 1).Id"], { encoding: 'utf8' });
-    session.pid = Number(out.trim());
-    if (!session.pid) throw new Error('app process not found');
+    await startApp();
   },
 
   /** On a failure leave evidence: a screenshot and the real native state. */

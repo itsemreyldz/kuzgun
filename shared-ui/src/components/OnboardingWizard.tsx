@@ -16,6 +16,11 @@ const DEFAULTS: Settings = {
   memory_saver: true,
   sleep_after_minutes: 15,
   preconnect: true,
+  search_cockpit: true,
+  cookie_banners: true,
+  youtube_cleaner: true,
+  game_mode_auto: true,
+  dpi_optimize: false,
 };
 
 const STEPS = ['Hoş geldiniz', 'Gizlilik', 'Ana parola'] as const;

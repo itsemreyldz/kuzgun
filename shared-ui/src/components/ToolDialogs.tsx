@@ -1,0 +1,287 @@
+// Windows of the power tools. Loaded only when one is opened (React.lazy).
+
+import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { useUI } from '../store';
+import { bridge, toCmdError } from '../lib/bridge';
+import { ALIAS_DOMAIN, randomAlias } from '../lib/alias';
+import { errorText } from '../i18n';
+import type { HardwareProfile, ImportSource, QrMatrix, Region, ToolDialog } from '../lib/types';
+import { Button, Modal, useDialogFocus } from './ui';
+
+const close = () => useUI.getState().openTool(null);
+
+// ───────────────────────────── bookmark import ─────────────────────────────
+
+function ImportDialog() {
+  const [found, setFound] = useState<ImportSource[] | null>(null);
+  const [skip, setSkip] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    void bridge.importSources().then(setFound, () => setFound([]));
+  }, []);
+
+  const chosen = (found ?? []).filter((s) => !skip.has(s.id)).map((s) => s.id);
+  const toggle = (id: string) =>
+    setSkip((old) => {
+      const next = new Set(old);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+
+  return (
+    <Modal
+      title="Yer imlerini içe aktar"
+      description="Yalnızca yer imi dosyaları okunur; parola, çerez ve geçmişe dokunulmaz. Her şey şifreli kasanıza yazılır."
+      onClose={close}
+      className="max-w-md"
+    >
+      {found === null ? (
+        <p className="mt-4 text-[13px] text-ink-dim" role="status">
+          Tarayıcılar aranıyor…
+        </p>
+      ) : found.length === 0 ? (
+        <p className="mt-4 text-[13px] text-ink-dim">Bu bilgisayarda Chrome, Edge veya Brave yer imi bulunamadı.</p>
+      ) : (
+        <fieldset className="mt-4 space-y-1">
+          <legend className="sr-only">Aktarılacak tarayıcılar</legend>
+          {found.map((s) => (
+            <label key={s.id} className="flex min-h-9 cursor-pointer items-center gap-2.5 text-[13px]">
+              <input type="checkbox" checked={!skip.has(s.id)} onChange={() => toggle(s.id)} className="h-4 w-4 accent-[var(--kz-accent)]" />
+              <span className="flex-1">{s.name}</span>
+              <span className="telemetry text-ink-faint">{s.bookmarks} yer imi</span>
+            </label>
+          ))}
+        </fieldset>
+      )}
+      <div className="mt-5 flex justify-end gap-2">
+        <Button variant="quiet" onClick={close} data-autofocus>
+          {found && found.length === 0 ? 'Kapat' : 'Şimdi değil'}
+        </Button>
+        {!!found?.length && (
+          <Button
+            variant="primary"
+            disabled={busy || chosen.length === 0}
+            onClick={() => {
+              setBusy(true);
+              void useUI
+                .getState()
+                .importBookmarks(chosen)
+                .finally(() => setBusy(false));
+            }}
+          >
+            İçe aktar
+          </Button>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
+// ───────────────────────────── QR bridge ─────────────────────────────
+
+/** Quiet zone around the symbol, required by scanners. */
+const MARGIN = 4;
+
+export function qrPath(qr: QrMatrix): string {
+  let d = '';
+  qr.rows.forEach((row, y) => {
+    for (let x = 0; x < row.length; x++) if (row[x] === '1') d += `M${x + MARGIN} ${y + MARGIN}h1v1h-1z`;
+  });
+  return d;
+}
+
+function QrDialog({ text, selection }: { text: string; selection: boolean }) {
+  const [qr, setQr] = useState<QrMatrix | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    void bridge.qrCode(text).then(setQr, (e: unknown) => setError(errorText(toCmdError(e).code, 'Bu metin bir QR koduna sığmıyor.')));
+  }, [text]);
+
+  const side = qr ? qr.size + MARGIN * 2 : 0;
+  return (
+    <Modal title="QR ile telefona aktar" description="Kod bu cihazda üretilir; hiçbir yere gönderilmez." onClose={close} className="max-w-sm">
+      <div className="mt-4 flex min-h-[280px] items-center justify-center">
+        {error ? (
+          <p role="alert" className="text-[13px] text-danger-ink">
+            {error}
+          </p>
+        ) : qr ? (
+          // Black on white whatever the theme: phone cameras need the contrast.
+          <svg viewBox={`0 0 ${side} ${side}`} width="280" height="280" role="img" aria-label="QR kodu" shapeRendering="crispEdges">
+            <rect width={side} height={side} fill="white" />
+            <path d={qrPath(qr)} fill="black" />
+          </svg>
+        ) : null}
+      </div>
+      <p className="telemetry mt-3 text-ink-faint">{selection ? 'SEÇİLİ METİN' : 'SAYFA ADRESİ'}</p>
+      <p className="max-h-16 overflow-y-auto break-all font-mono text-[11px] text-ink-dim">{text}</p>
+      <div className="mt-4 flex justify-end gap-2">
+        <Button variant="quiet" onClick={() => void useUI.getState().copyText(text, 'Panoya kopyalandı.')}>
+          Metni kopyala
+        </Button>
+        <Button onClick={close} data-autofocus>
+          Kapat
+        </Button>
+      </div>
+    </Modal>
+  );
+}
+
+// ───────────────────────────── OCR selection ─────────────────────────────
+
+const WHOLE: Region = { x: 0, y: 0, w: 1, h: 1 };
+
+export function regionBetween(a: { x: number; y: number }, b: { x: number; y: number }): Region {
+  return { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) };
+}
+
+function OcrOverlay({ image }: { image: string }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [start, setStart] = useState<{ x: number; y: number } | null>(null);
+  const [region, setRegion] = useState<Region | null>(null);
+  const [busy, setBusy] = useState(false);
+  useDialogFocus(box, close);
+
+  const point = (e: PointerEvent<HTMLElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const clamp = (v: number) => Math.min(1, Math.max(0, v));
+    return { x: clamp((e.clientX - r.left) / (r.width || 1)), y: clamp((e.clientY - r.top) / (r.height || 1)) };
+  };
+  const read = (target: Region) => {
+    setBusy(true);
+    void useUI.getState().finishRead(target);
+  };
+
+  return (
+    <div ref={box} role="dialog" aria-modal="true" aria-label="Metin okunacak alanı seçin" className="kz-fade fixed inset-0 z-[55] flex flex-col bg-black/85 p-4">
+      <div className="mb-3 flex shrink-0 items-center gap-3">
+        <p className="flex-1 text-[13px]" role="status">
+          {busy ? 'Okunuyor…' : 'Metni okunacak alanı sürükleyerek seçin. Metin panoya kopyalanır.'}
+        </p>
+        <Button disabled={busy} onClick={() => read(WHOLE)} data-autofocus>
+          Tüm sayfayı oku
+        </Button>
+        <Button variant="quiet" onClick={close}>
+          Vazgeç
+        </Button>
+      </div>
+      <div className="flex min-h-0 flex-1 items-center justify-center">
+        <div
+          data-testid="ocr-surface"
+          className="relative max-h-full max-w-full cursor-crosshair touch-none select-none"
+          onPointerDown={(e) => {
+            if (busy) return;
+            e.currentTarget.setPointerCapture?.(e.pointerId);
+            setStart(point(e));
+            setRegion(null);
+          }}
+          onPointerMove={(e) => start && setRegion(regionBetween(start, point(e)))}
+          onPointerUp={(e) => {
+            if (!start) return;
+            const picked = regionBetween(start, point(e));
+            setStart(null);
+            setRegion(picked);
+            // A click without a drag is not a selection.
+            if (picked.w > 0.01 && picked.h > 0.01) read(picked);
+          }}
+        >
+          <img src={image} alt="Açık sayfanın görüntüsü" draggable={false} className="block max-h-[calc(100vh-6rem)] max-w-full border border-line" />
+          {region && (
+            <span
+              aria-hidden="true"
+              className="absolute border border-accent bg-accent/15"
+              style={{ left: `${region.x * 100}%`, top: `${region.y * 100}%`, width: `${region.w * 100}%`, height: `${region.h * 100}%` }}
+            />
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ───────────────────────────── hardware profile ─────────────────────────────
+
+function RotateDialog() {
+  const [profile, setProfile] = useState<HardwareProfile | null>(null);
+  const guardOn = useUI((s) => s.vault?.data.settings.fingerprint_guard ?? true);
+
+  useEffect(() => {
+    void bridge.identityGet().then(setProfile, () => {});
+  }, []);
+
+  return (
+    <Modal
+      title="Yeni donanım profili"
+      description="User-Agent markası, işlemci, bellek, ekran, grafik kartı ve canvas gürültüsü birlikte, tutarlı biçimde değişir."
+      onClose={close}
+      className="max-w-md"
+    >
+      {profile && (
+        <p className="mt-3 font-mono text-[11px] text-ink-dim" data-testid="current-profile">
+          ŞİMDİKİ {profile.id}: {profile.brand} • {profile.cores} çekirdek • {profile.memory_gb} GB • {profile.screen_w}×{profile.screen_h}
+        </p>
+      )}
+      <ul className="mt-3 list-disc space-y-1 pl-5 text-[13px] text-ink-dim marker:text-ghost">
+        <li>Eski kimlik izlenemesin diye çerezler, site verileri ve önbellek silinir; sitelerden çıkış yapılır.</li>
+        <li>Açık sayfalar yeniden yüklenir.</li>
+        <li>IP adresiniz değişmez.</li>
+      </ul>
+      {!guardOn && (
+        <p role="alert" className="mt-3 text-[13px] text-warn">
+          Parmak izi koruması kapalı olduğu için profil sayfalara uygulanmaz.
+        </p>
+      )}
+      <div className="mt-5 flex justify-end gap-2">
+        <Button variant="quiet" onClick={close} data-autofocus>
+          Vazgeç
+        </Button>
+        <Button variant="danger" onClick={() => void useUI.getState().rotateIdentity()}>
+          Yeni profil üret
+        </Button>
+      </div>
+    </Modal>
+  );
+}
+
+// ───────────────────────────── address generator ─────────────────────────────
+
+function EmailDialog() {
+  const [address, setAddress] = useState(randomAlias);
+  return (
+    <Modal title="Geçici e-posta adresi" onClose={close} className="max-w-md">
+      <output className="mt-4 block select-all break-all rounded-md border border-line bg-obsidian px-3 py-2 font-mono text-[13px]">{address}</output>
+      <p className="mt-3 text-[13px] text-warn" role="note">
+        Bu adresin gelen kutusu yoktur. KUZGUN sunucusuzdur: buraya gönderilen hiçbir e-postayı okuyamazsınız. Doğrulama kodu,
+        parola sıfırlama veya hesap kurtarma isteyen yerlerde kullanmayın.
+      </p>
+      <p className="mt-2 text-xs text-ink-dim">
+        {ALIAS_DOMAIN} için posta kaydı yoksa iletiler teslim edilmez; varsa alan adının sahibine gider.
+      </p>
+      <div className="mt-5 flex justify-end gap-2">
+        <Button variant="quiet" onClick={() => setAddress(randomAlias())}>
+          Yenisini üret
+        </Button>
+        <Button variant="primary" data-autofocus onClick={() => void useUI.getState().copyText(address, 'Adres panoya kopyalandı.')}>
+          Panoya kopyala
+        </Button>
+      </div>
+    </Modal>
+  );
+}
+
+export default function ToolDialogs({ tool }: { tool: ToolDialog }) {
+  switch (tool.kind) {
+    case 'import':
+      return <ImportDialog />;
+    case 'qr':
+      return <QrDialog text={tool.text} selection={tool.selection} />;
+    case 'ocr':
+      return <OcrOverlay image={tool.image} />;
+    case 'rotate':
+      return <RotateDialog />;
+    case 'email':
+      return <EmailDialog />;
+  }
+}

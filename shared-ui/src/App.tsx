@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, type ReactNode } from 'react';
 import { isLive, nextSleepAt, useUI } from './store';
 import { BookmarksDrawer } from './components/BookmarksDrawer';
 import { StatusBar, TitleStrip, TopBar } from './components/Chrome';
@@ -21,6 +21,7 @@ import { panes, usePaneSuspend } from './lib/panes';
 import { shortcutFor } from './lib/shortcuts';
 
 const TOAST_MS = 4000;
+const ToolDialogs = lazy(() => import('./components/ToolDialogs'));
 
 function NativeRequired() {
   return (
@@ -88,6 +89,8 @@ function Overlays() {
   const panel = useUI((s) => s.panel);
   const palette = useUI((s) => s.paletteOpen);
   const clear = useUI((s) => s.clearOpen);
+  const tool = useUI((s) => s.tool);
+  usePaneSuspend(tool !== null, 'tool');
   usePaneSuspend(xray, 'xray');
   usePaneSuspend(theme, 'theme');
   usePaneSuspend(summary, 'summary');
@@ -106,6 +109,11 @@ function Overlays() {
       {panel === 'settings' && <SettingsDrawer />}
       {palette && <CommandPalette />}
       {clear && <ClearSessionDialog />}
+      {tool && (
+        <Suspense fallback={null}>
+          <ToolDialogs tool={tool} />
+        </Suspense>
+      )}
     </>
   );
 }

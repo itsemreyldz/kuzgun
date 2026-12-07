@@ -70,7 +70,10 @@ export async function shot(name) {
 export async function typeAddress(url) {
   const input = await b().$('#address-bar');
   await input.click();
-  await input.setValue(url);
+  // Not setValue(): its "clear" step never reaches React, which can put the old address back
+  // and leave the new text appended to it. Select and type, as a user would.
+  await b().execute(() => document.querySelector('#address-bar').select());
+  await b().keys([...url]);
   await b().keys('Enter');
 }
 
@@ -86,16 +89,32 @@ export async function placeholderRects() {
 }
 
 /** A trusted key press delivered to one page through the engine's input pipeline. */
-export async function paneKey(label, key, vk, { ctrl = false, shift = false } = {}) {
+export async function paneKey(label, key, vk, { ctrl = false, shift = false, alt = false } = {}) {
   const id = label.replace(/^pane-/, '');
   const r = await b().executeAsync(
     (args, done) => {
       window.__TAURI_INTERNALS__.invoke('e2e_pane_key', args).then(() => done(null), (e) => done(String(e?.message ?? JSON.stringify(e))));
     },
-    { id, key, vk, ctrl, shift },
+    { id, key, vk, ctrl, shift, alt },
   );
   if (r) throw new Error(`e2e_pane_key: ${r}`);
 }
+
+/** Call a shell command from the UI webview. */
+export async function invoke(cmd, args = {}) {
+  const r = await b().executeAsync(
+    (cmd, args, done) => {
+      window.__TAURI_INTERNALS__.invoke(cmd, args).then((value) => done({ value }), (e) => done({ error: String(e?.message ?? JSON.stringify(e)) }));
+    },
+    cmd,
+    args,
+  );
+  if (r.error) throw new Error(`${cmd}: ${r.error}`);
+  return r.value;
+}
+
+/** Evaluate an expression inside a page and return its value. */
+export const paneRead = (label, script) => invoke('e2e_pane_read', { id: label.replace(/^pane-/, ''), script });
 
 /** Pick an entry of the "Diğer araçlar" menu. */
 export async function tool(name) {

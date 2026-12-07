@@ -1,0 +1,170 @@
+//! "Hardware profile": one coherent set of the values websites fingerprint
+//! with. It stays the same until the user rotates it, so a site sees a stable,
+//! ordinary-looking Windows PC rather than values that change on every read.
+//!
+//! Only combinations that exist in the wild are offered, and the browser engine
+//! version is never faked (that would contradict what the engine can do).
+
+use crate::crypto::blake3_hex;
+use crate::shield::FINGERPRINT_GUARD_JS;
+use serde::Serialize;
+use serde_json::json;
+
+/// Placeholder in the guard script that receives the profile.
+const SLOT: &str = "/*__KZ_PROFILE__*/null";
+
+const CORES: [u32; 4] = [4, 8, 12, 16];
+const MEMORY_GB: [u32; 2] = [4, 8];
+const SCREENS: [(u32, u32); 5] = [(1366, 768), (1536, 864), (1600, 900), (1920, 1080), (2560, 1440)];
+const GPUS: [(&str, &str); 4] = [
+    ("Google Inc. (Intel)", "ANGLE (Intel, Intel(R) UHD Graphics 620 Direct3D11 vs_5_0 ps_5_0, D3D11)"),
+    ("Google Inc. (Intel)", "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics Direct3D11 vs_5_0 ps_5_0, D3D11)"),
+    ("Google Inc. (NVIDIA)", "ANGLE (NVIDIA, NVIDIA GeForce GTX 1650 Direct3D11 vs_5_0 ps_5_0, D3D11)"),
+    ("Google Inc. (AMD)", "ANGLE (AMD, AMD Radeon(TM) Graphics Direct3D11 vs_5_0 ps_5_0, D3D11)"),
+];
+const BRANDS: [&str; 2] = ["Google Chrome", "Microsoft Edge"];
+/// Client-hint platform versions of Windows 10 and Windows 11.
+const WINDOWS: [&str; 2] = ["10.0.0", "15.0.0"];
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct HardwareProfile {
+    /// Short label shown to the user.
+    pub id: String,
+    pub seed: u32,
+    pub cores: u32,
+    pub memory_gb: u32,
+    pub screen_w: u32,
+    pub screen_h: u32,
+    pub gpu_vendor: &'static str,
+    pub gpu_renderer: &'static str,
+    pub brand: &'static str,
+    pub platform_version: &'static str,
+}
+
+impl HardwareProfile {
+    pub fn from_seed(seed: u32) -> Self {
+        let digest = blake3_hex(&seed.to_le_bytes());
+        // One byte of the digest per choice.
+        let pick = |i: usize, n: usize| usize::from_str_radix(&digest[i * 2..i * 2 + 2], 16).unwrap_or(0) % n;
+        let screen = SCREENS[pick(2, SCREENS.len())];
+        let gpu = GPUS[pick(3, GPUS.len())];
+        Self {
+            id: digest[24..32].to_ascii_uppercase(),
+            seed,
+            cores: CORES[pick(0, CORES.len())],
+            memory_gb: MEMORY_GB[pick(1, MEMORY_GB.len())],
+            screen_w: screen.0,
+            screen_h: screen.1,
+            gpu_vendor: gpu.0,
+            gpu_renderer: gpu.1,
+            brand: BRANDS[pick(4, BRANDS.len())],
+            platform_version: WINDOWS[pick(5, WINDOWS.len())],
+        }
+    }
+
+    /// The fingerprint guard carrying this profile.
+    pub fn guard_script(&self) -> String {
+        let profile = json!({
+            "seed": self.seed,
+            "cores": self.cores,
+            "memory": self.memory_gb,
+            "screen": [self.screen_w, self.screen_h],
+            "vendor": self.gpu_vendor,
+            "renderer": self.gpu_renderer,
+        });
+        FINGERPRINT_GUARD_JS.replacen(SLOT, &profile.to_string(), 1)
+    }
+
+    /// `User-Agent` header for the engine whose major version is `major`.
+    pub fn user_agent(&self, major: u32) -> String {
+        let edge = if self.brand == "Microsoft Edge" { format!(" Edg/{major}.0.0.0") } else { String::new() };
+        format!(
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) \
+             Chrome/{major}.0.0.0 Safari/537.36{edge}"
+        )
+    }
+
+    /// Parameters of the DevTools `Emulation.setUserAgentOverride` call, which keeps
+    /// the header, `navigator.userAgent` and the client hints telling one story.
+    /// `engine_version` is the real one, e.g. `141.0.3537.57`.
+    pub fn user_agent_override(&self, engine_version: &str) -> Option<String> {
+        let version = engine_version.split_whitespace().next()?;
+        let major: u32 = version.split('.').next()?.parse().ok()?;
+        let brands = |v: &str, grease: &str| {
+            json!([
+                { "brand": "Chromium", "version": v },
+                { "brand": self.brand, "version": v },
+                { "brand": "Not?A_Brand", "version": grease },
+            ])
+        };
+        Some(
+            json!({
+                "userAgent": self.user_agent(major),
+                "platform": "Win32",
+                "userAgentMetadata": {
+                    "brands": brands(&major.to_string(), "24"),
+                    "fullVersionList": brands(version, "24.0.0.0"),
+                    "platform": "Windows",
+                    "platformVersion": self.platform_version,
+                    "architecture": "x86",
+                    "bitness": "64",
+                    "model": "",
+                    "mobile": false,
+                    "wow64": false,
+                },
+            })
+            .to_string(),
+        )
+    }
+}
+
+/// A new non-zero seed (zero means "not chosen yet").
+pub fn random_seed() -> crate::Result<u32> {
+    loop {
+        let seed = u32::from_le_bytes(crate::crypto::random_bytes::<4>()?);
+        if seed != 0 {
+            return Ok(seed);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_seed_always_gives_the_same_ordinary_profile() {
+        let a = HardwareProfile::from_seed(7);
+        assert_eq!(a, HardwareProfile::from_seed(7));
+        assert_eq!(a.id.len(), 8);
+        assert!(CORES.contains(&a.cores) && MEMORY_GB.contains(&a.memory_gb));
+        assert!(SCREENS.contains(&(a.screen_w, a.screen_h)));
+        let distinct: std::collections::HashSet<String> = (1..200).map(|s| HardwareProfile::from_seed(s).id).collect();
+        assert_eq!(distinct.len(), 199);
+        assert_ne!(random_seed().unwrap(), 0);
+    }
+
+    #[test]
+    fn the_guard_script_carries_the_profile() {
+        assert!(FINGERPRINT_GUARD_JS.contains(SLOT), "the placeholder must exist");
+        let p = HardwareProfile::from_seed(42);
+        let js = p.guard_script();
+        assert!(!js.contains(SLOT));
+        assert!(js.contains(p.gpu_renderer) && js.contains("\"seed\":42"));
+    }
+
+    #[test]
+    fn header_and_client_hints_agree_and_keep_the_engine_version() {
+        for seed in 1..40 {
+            let p = HardwareProfile::from_seed(seed);
+            let raw = p.user_agent_override("141.0.3537.57 beta").unwrap();
+            let v: serde_json::Value = serde_json::from_str(&raw).unwrap();
+            let ua = v["userAgent"].as_str().unwrap();
+            assert!(ua.contains("Chrome/141.0.0.0"));
+            assert_eq!(ua.contains("Edg/"), p.brand == "Microsoft Edge");
+            assert_eq!(v["userAgentMetadata"]["brands"][1]["brand"], p.brand);
+            assert_eq!(v["userAgentMetadata"]["fullVersionList"][0]["version"], "141.0.3537.57");
+        }
+        assert!(HardwareProfile::from_seed(1).user_agent_override("").is_none());
+    }
+}

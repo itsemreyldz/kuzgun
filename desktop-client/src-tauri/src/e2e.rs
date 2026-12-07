@@ -114,14 +114,39 @@ pub async fn e2e_pane_eval(app: AppHandle, id: String, script: String) -> CmdRes
     wv.eval(script).map_err(|e| CmdError::internal(e.to_string()))
 }
 
+/// The JSON result of a script run inside a page pane.
+#[tauri::command]
+pub async fn e2e_pane_read(app: AppHandle, id: String, script: String) -> CmdResult<serde_json::Value> {
+    let wv = crate::panes::webview(&app, &id).ok_or_else(|| CmdError::internal(format!("no pane {id}")))?;
+    let (tx, rx) = mpsc::channel();
+    wv.with_webview(move |platform| crate::webview2::evaluate(&platform, &script, tx))
+        .map_err(|e| CmdError::internal(e.to_string()))?;
+    let json = rx.recv_timeout(Duration::from_secs(10)).map_err(|_| CmdError::internal("no answer"))?;
+    serde_json::from_str(&json).map_err(|e| CmdError::internal(e.to_string()))
+}
+
+/// What the app last put on the (in-memory test) clipboard.
+#[tauri::command]
+pub fn e2e_clipboard() -> String {
+    crate::tools::TEST_CLIPBOARD.lock().clone()
+}
+
 /// Deliver a trusted key press to one page pane through the engine's own input
 /// pipeline (never through the operating system, so no other window can receive it).
 #[tauri::command]
-pub async fn e2e_pane_key(app: AppHandle, id: String, key: String, vk: u32, ctrl: bool, shift: bool) -> CmdResult<()> {
+pub async fn e2e_pane_key(
+    app: AppHandle,
+    id: String,
+    key: String,
+    vk: u32,
+    ctrl: bool,
+    shift: bool,
+    alt: Option<bool>,
+) -> CmdResult<()> {
     let wv = app
         .get_webview(&format!("pane-{id}"))
         .ok_or_else(|| CmdError::internal(format!("no pane {id}")))?;
-    let modifiers = if ctrl { 2 } else { 0 } | if shift { 8 } else { 0 };
+    let modifiers = if alt == Some(true) { 1 } else { 0 } | if ctrl { 2 } else { 0 } | if shift { 8 } else { 0 };
     let events: Vec<String> = ["rawKeyDown", "keyUp"]
         .iter()
         .map(|kind| {

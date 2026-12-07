@@ -17,7 +17,7 @@ export const STATS: ShieldStats = {
 export function makeVault(over: Partial<VaultView['data']> = {}): VaultView {
   return {
     data: {
-      schema_version: 3,
+      schema_version: 4,
       settings: {
         auto_update: true,
         shield_enabled: true,
@@ -28,6 +28,11 @@ export function makeVault(over: Partial<VaultView['data']> = {}): VaultView {
         memory_saver: true,
         sleep_after_minutes: 15,
         preconnect: true,
+        search_cockpit: true,
+        cookie_banners: true,
+        youtube_cleaner: true,
+        game_mode_auto: true,
+        dpi_optimize: false,
       },
       theme: { accent: '#10B981', ghost_accent: '#E11D48', glass_opacity: 0.92 },
       bookmarks: [],
@@ -36,6 +41,7 @@ export function makeVault(over: Partial<VaultView['data']> = {}): VaultView {
       session: [],
       shield_exceptions: [],
       filter_serial: 1,
+      hardware_seed: 42,
       ...over,
     },
     generation: 1,
@@ -109,6 +115,23 @@ export const bridgeModule = {
     appUpdateInstall: fn(),
     onUpdateReady: fn(),
     onFiltersUpdated: fn(),
+    importSources: fn(),
+    importBookmarks: fn(),
+    qrCode: fn(),
+    clipboardWrite: fn(),
+    paneSelection: fn(),
+    paneForceDark: fn(),
+    ocrCapture: fn(),
+    ocrRead: fn(),
+    ocrDiscard: fn(),
+    identityGet: fn(),
+    identityRotate: fn(),
+    panesReset: fn(),
+    gameStatus: fn(),
+    gameSetManual: fn(),
+    onGameChanged: fn(),
+    dpiRunning: fn(),
+    appRelaunch: fn(),
   },
 };
 
@@ -139,4 +162,14 @@ export function resetBridgeMock() {
   b.panesAudible!.mockResolvedValue([]);
   b.shellFocus!.mockResolvedValue(undefined);
   b.paneHistory!.mockResolvedValue(undefined);
+  b.importSources!.mockResolvedValue([]);
+  b.clipboardWrite!.mockResolvedValue(undefined);
+  b.paneSelection!.mockResolvedValue('');
+  b.paneForceDark!.mockImplementation(async (_id: string, on: boolean) => (on ? 'on' : 'off'));
+  b.ocrDiscard!.mockResolvedValue(undefined);
+  b.panesReset!.mockResolvedValue(undefined);
+  b.gameStatus!.mockResolvedValue({ active: false, manual: false, detected: false });
+  b.onGameChanged!.mockResolvedValue(() => {});
+  b.identityGet!.mockResolvedValue({ id: 'AB12CD34', cores: 8, memory_gb: 8, screen_w: 1920, screen_h: 1080, gpu_vendor: 'Google Inc. (Intel)', brand: 'Google Chrome' });
+  b.dpiRunning!.mockResolvedValue(false);
 }

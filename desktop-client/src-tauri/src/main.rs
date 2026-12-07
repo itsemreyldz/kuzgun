@@ -30,8 +30,12 @@ use tauri::{AppHandle, Emitter, Manager, State, Url, WebviewWindowBuilder};
 use tauri_plugin_updater::UpdaterExt;
 
 mod downloads;
+mod gamer;
+mod ocr;
 mod panes;
+mod proxy;
 mod shortcuts;
+mod tools;
 #[cfg(windows)]
 mod webview2;
 
@@ -98,6 +102,15 @@ struct AppState {
     /// One set of switches for every webview: WebView2 refuses a second
     /// environment with different options on the same profile.
     browser_args: String,
+    /// Game mode switches, shared with the download throttle.
+    pulse: Arc<gamer::Pulse>,
+    /// Full-screen game detector; exists only while wanted.
+    #[cfg(windows)]
+    watcher: Mutex<Option<gamer::Watcher>>,
+    /// Port of the DoH / fragmentation proxy, if this run uses it.
+    dpi_port: Option<u16>,
+    /// Page picture waiting for its OCR selection (RAM only).
+    capture: Mutex<Option<Vec<u8>>>,
 }
 
 impl AppState {
@@ -121,6 +134,7 @@ impl AppState {
         set_marker(&self.data_dir.join("auto_update.off"), !s.auto_update);
         // Read when the browser engine starts, before the vault is unlocked.
         set_marker(&self.data_dir.join("cookies.allow"), !s.block_third_party_cookies);
+        set_marker(&self.data_dir.join("dpi.on"), s.dpi_optimize);
     }
 
     /// Change the vault and persist it; returns what the change produced.
@@ -141,8 +155,15 @@ fn set_marker(path: &Path, present: bool) {
     }
 }
 
-fn browser_args(data_dir: &Path) -> String {
+fn browser_args(data_dir: &Path, dpi_port: Option<u16>) -> String {
     let mut args = String::from(BASE_BROWSER_ARGS);
+    if let Some(port) = dpi_port {
+        // Only KUZGUN's webviews use the proxy. QUIC (UDP) would bypass it.
+        args.push_str(&format!(" --proxy-server=http://127.0.0.1:{port} --disable-quic"));
+        // Test builds send the local test site through the proxy too.
+        #[cfg(feature = "e2e")]
+        args.push_str(" --proxy-bypass-list=<-loopback>");
+    }
     if !data_dir.join("cookies.allow").exists() {
         args.push(' ');
         args.push_str(BLOCK_3P_COOKIES_ARG);
@@ -282,15 +303,20 @@ fn vault_exists(state: State<'_, AppState>) -> bool {
     Vault::exists(state.vault_dir())
 }
 
-async fn open_vault<F>(state: &AppState, op: F) -> CmdResult<VaultView>
+async fn open_vault<F>(app: &AppHandle, state: &AppState, op: F) -> CmdResult<VaultView>
 where
     F: FnOnce(PathBuf) -> Result<Vault, CoreError> + Send + 'static,
 {
     let dir = state.vault_dir();
     // Argon2id takes a few hundred ms: keep it off the IPC thread.
-    let vault = tauri::async_runtime::spawn_blocking(move || op(dir))
+    let mut vault = tauri::async_runtime::spawn_blocking(move || op(dir))
         .await
         .map_err(CmdError::internal)??;
+    if vault.data().hardware_seed == 0 {
+        vault.data_mut().hardware_seed = core_vault::identity::random_seed()?;
+        vault.save()?;
+    }
+    tools::watch_games(app, state, vault.data().settings.game_mode_auto);
     state.filter_serial.fetch_max(vault.data().filter_serial, Ordering::SeqCst);
     state.mirror_settings(&vault.data().settings);
     state.shield.set_exceptions(vault.data().shield_exceptions.iter().cloned());
@@ -300,21 +326,24 @@ where
 }
 
 #[tauri::command]
-async fn vault_create(state: State<'_, AppState>, password: String) -> CmdResult<VaultView> {
+async fn vault_create(app: AppHandle, state: State<'_, AppState>, password: String) -> CmdResult<VaultView> {
     let pw = SecureBytes::from_string(password);
-    open_vault(&state, move |dir| Vault::create(dir, pw.expose())).await
+    open_vault(&app, &state, move |dir| Vault::create(dir, pw.expose())).await
 }
 
 #[tauri::command]
-async fn vault_unlock(state: State<'_, AppState>, password: String) -> CmdResult<VaultView> {
+async fn vault_unlock(app: AppHandle, state: State<'_, AppState>, password: String) -> CmdResult<VaultView> {
     let pw = SecureBytes::from_string(password);
-    open_vault(&state, move |dir| Vault::unlock(dir, pw.expose())).await
+    open_vault(&app, &state, move |dir| Vault::unlock(dir, pw.expose())).await
 }
 
 #[tauri::command]
-fn vault_lock(state: State<'_, AppState>) {
+fn vault_lock(app: AppHandle, state: State<'_, AppState>) {
     // Dropping the Vault zeroizes and unlocks its key.
     *state.vault.lock() = None;
+    *state.capture.lock() = None;
+    state.pulse.set_manual(false);
+    tools::watch_games(&app, &state, false);
     // The site list is vault data too.
     state.shield.set_exceptions(Vec::new());
 }
@@ -342,13 +371,15 @@ async fn vault_change_password(state: State<'_, AppState>, new_password: String)
 }
 
 #[tauri::command]
-fn vault_update_settings(state: State<'_, AppState>, settings: Settings) -> CmdResult<VaultView> {
+fn vault_update_settings(app: AppHandle, state: State<'_, AppState>, settings: Settings) -> CmdResult<VaultView> {
     let out = state.with_vault(|v| {
         v.data_mut().settings = settings.clone();
         v.save()?;
         Ok(view(v))
     })?;
     state.mirror_settings(&settings);
+    tools::watch_games(&app, &state, settings.game_mode_auto);
+    tools::pulse_changed(&app);
     Ok(out)
 }
 
@@ -663,8 +694,9 @@ fn burn_traces(app: &AppHandle, state: &AppState) {
 #[tauri::command]
 fn ghost_burn(app: AppHandle, state: State<'_, AppState>, lock_vault: bool) {
     burn_traces(&app, &state);
+    *state.capture.lock() = None;
     if lock_vault {
-        vault_lock(state);
+        vault_lock(app, state);
     }
 }
 
@@ -785,6 +817,8 @@ async fn check_app_update(app: &AppHandle, state: &AppState, download: bool) -> 
     let Some(update) = updater.check().await.map_err(update_error)? else {
         return Ok(None);
     };
+    // A portable copy only announces the new version: the package is an installer.
+    let download = download && !state.portable;
     let mut view = AppUpdateView {
         version: update.version.clone(),
         current_version: update.current_version.clone(),
@@ -819,6 +853,9 @@ async fn app_update_check(app: AppHandle, state: State<'_, AppState>) -> CmdResu
 /// Install the downloaded update (downloading it first if needed) and restart.
 #[tauri::command]
 async fn app_update_install(app: AppHandle, state: State<'_, AppState>) -> CmdResult<()> {
+    if state.portable {
+        return Err(CmdError::new("portable", "a portable copy is updated by replacing its folder"));
+    }
     let pending = state.pending_update.lock().take();
     let (update, bytes) = match pending {
         Some(p) => p,
@@ -872,6 +909,9 @@ fn build_main_window(app: &AppHandle, state: &AppState) -> tauri::Result<()> {
     let mut builder = WebviewWindowBuilder::from_config(app, cfg)?
         .background_color(tauri::window::Color(9, 9, 11, 255))
         .additional_browser_args(&state.browser_args)
+        // Hardens the shell's own UI only. Tauri's `freezePrototype` setting would freeze every
+        // website too, which breaks ordinary page code (Google's search ends in a 404).
+        .initialization_script("Object.freeze(Object.prototype);")
         .initialization_script_for_all_frames(shield.fingerprint_guard_script())
         .on_navigation(move |url| navigation_allowed(url, dev, &shield));
     if state.portable {
@@ -930,6 +970,22 @@ macro_rules! app_handlers {
             updater_refresh_filters,
             app_update_check,
             app_update_install,
+            tools::import_sources,
+            tools::import_bookmarks,
+            tools::qr_code,
+            tools::clipboard_write,
+            tools::pane_selection,
+            tools::pane_force_dark,
+            tools::ocr_capture,
+            tools::ocr_read,
+            tools::ocr_discard,
+            tools::identity_get,
+            tools::identity_rotate,
+            tools::panes_reset,
+            tools::game_status,
+            tools::game_set_manual,
+            tools::dpi_running,
+            tools::app_relaunch,
             $($extra)*
         ]
     };
@@ -942,17 +998,26 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
 
 #[cfg(feature = "e2e")]
 fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
-    app_handlers!(e2e::e2e_views, e2e::e2e_pane_eval, e2e::e2e_pane_key,)
+    app_handlers!(e2e::e2e_views, e2e::e2e_pane_eval, e2e::e2e_pane_key, e2e::e2e_pane_read, e2e::e2e_clipboard,)
+}
+
+/// A second launch only brings the running window forward.
+fn single_instance(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
+    // The end-to-end suite runs a second copy, with its own data folder, beside the first.
+    #[cfg(feature = "e2e")]
+    if std::env::var_os("KUZGUN_E2E_SECOND_INSTANCE").is_some() {
+        return builder;
+    }
+    builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+        if let Some(w) = app.get_webview_window("main") {
+            let _ = w.unminimize();
+            let _ = w.set_focus();
+        }
+    }))
 }
 
 fn main() {
-    tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            if let Some(w) = app.get_webview_window("main") {
-                let _ = w.unminimize();
-                let _ = w.set_focus();
-            }
-        }))
+    single_instance(tauri::Builder::default())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .setup(|app| {
@@ -960,9 +1025,19 @@ fn main() {
             std::fs::create_dir_all(&data_dir)?;
             let shield = Arc::new(Shield::with_defaults());
             let serial = load_persisted_filters(&shield, &data_dir);
+            // Off by default: nothing listens unless the user switched it on.
+            let dpi_port = data_dir.join("dpi.on").exists().then(proxy::bind).and_then(Result::ok).map(|(listener, port)| {
+                tauri::async_runtime::spawn(proxy::serve(listener, Arc::new(proxy::DohResolver::new())));
+                port
+            });
             let state = AppState {
                 downloads: Arc::new(Downloads::new(data_dir.join("downloads-cache"))),
-                browser_args: browser_args(&data_dir),
+                browser_args: browser_args(&data_dir, dpi_port),
+                pulse: Arc::default(),
+                #[cfg(windows)]
+                watcher: Mutex::new(None),
+                dpi_port,
+                capture: Mutex::new(None),
                 data_dir,
                 portable,
                 vault: Mutex::new(None),
@@ -1058,10 +1133,13 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("kuzgun-args-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         set_marker(&dir.join("cookies.allow"), false);
-        assert!(browser_args(&dir).contains(BLOCK_3P_COOKIES_ARG));
+        assert!(browser_args(&dir, None).contains(BLOCK_3P_COOKIES_ARG));
         set_marker(&dir.join("cookies.allow"), true);
-        assert!(!browser_args(&dir).contains(BLOCK_3P_COOKIES_ARG));
-        assert!(browser_args(&dir).starts_with(BASE_BROWSER_ARGS));
+        assert!(!browser_args(&dir, None).contains(BLOCK_3P_COOKIES_ARG));
+        assert!(browser_args(&dir, None).starts_with(BASE_BROWSER_ARGS));
+        assert!(!browser_args(&dir, None).contains("proxy"), "no proxy unless switched on");
+        let proxied = browser_args(&dir, Some(5151));
+        assert!(proxied.contains("--proxy-server=http://127.0.0.1:5151") && proxied.contains("--disable-quic"));
         let _ = std::fs::remove_dir_all(dir);
     }
 

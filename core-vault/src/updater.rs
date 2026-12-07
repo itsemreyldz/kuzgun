@@ -21,9 +21,9 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 pub const DEFAULT_MANIFEST_URL: &str =
-    "https://github.com/kuzgun-os/kuzgun/releases/latest/download/latest.json";
+    "https://github.com/itsemreyldz/kuzgun/releases/latest/download/latest.json";
 pub const DEFAULT_SIGNATURE_URL: &str =
-    "https://github.com/kuzgun-os/kuzgun/releases/latest/download/latest.json.sig";
+    "https://github.com/itsemreyldz/kuzgun/releases/latest/download/latest.json.sig";
 
 const MAX_MANIFEST_BYTES: usize = 1024 * 1024;
 const MAX_SIGNATURE_BYTES: usize = 4 * 1024;

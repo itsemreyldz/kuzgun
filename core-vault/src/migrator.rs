@@ -11,6 +11,7 @@
 //!   / ghost-decoy settings.
 //! * v3 – bookmark folders, encrypted history and session, per-site shield
 //!   exceptions, memory-saver / preconnect settings, "Executive Dark" theme.
+//! * v4 – page-cleanup, game-mode and DPI settings, hardware-profile seed.
 
 use crate::crypto::blake3_hex;
 use crate::{Error, Result};
@@ -18,7 +19,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 use std::collections::HashSet;
 
-pub const CURRENT_SCHEMA: u32 = 3;
+pub const CURRENT_SCHEMA: u32 = 4;
 
 /// Factory theme of schema 2; vaults still carrying it move to the new default.
 const V2_THEME: (&str, &str) = ("#00FFB4", "#FF2A5F");
@@ -47,6 +48,16 @@ pub struct Settings {
     pub sleep_after_minutes: u32,
     /// Resolve a typed host before the user presses Enter.
     pub preconnect: bool,
+    /// Search with Google and dress the results as KUZGUN Search (off: DuckDuckGo).
+    pub search_cockpit: bool,
+    /// Reject or hide cookie banners.
+    pub cookie_banners: bool,
+    /// Hide and skip YouTube ads.
+    pub youtube_cleaner: bool,
+    /// Turn game mode on by itself while a full-screen game runs.
+    pub game_mode_auto: bool,
+    /// Route page traffic through the local DoH + TLS-fragmentation proxy.
+    pub dpi_optimize: bool,
 }
 
 impl Default for Settings {
@@ -61,6 +72,11 @@ impl Default for Settings {
             memory_saver: true,
             sleep_after_minutes: 15,
             preconnect: true,
+            search_cockpit: true,
+            cookie_banners: true,
+            youtube_cleaner: true,
+            game_mode_auto: true,
+            dpi_optimize: false,
         }
     }
 }
@@ -141,6 +157,9 @@ pub struct VaultData {
     /// Serial of the filter list currently installed (see updater).
     #[serde(default)]
     pub filter_serial: u64,
+    /// Seed of the current hardware profile (`identity`); 0 until first chosen.
+    #[serde(default)]
+    pub hardware_seed: u32,
 }
 
 impl Default for VaultData {
@@ -155,6 +174,7 @@ impl Default for VaultData {
             session: Vec::new(),
             shield_exceptions: Vec::new(),
             filter_serial: 0,
+            hardware_seed: 0,
         }
     }
 }
@@ -216,7 +236,7 @@ pub struct Migrated {
 type Step = fn(Value) -> Result<Value>;
 
 /// `MIGRATIONS[n]` upgrades schema `n + 1` to `n + 2`.
-const MIGRATIONS: &[Step] = &[v1_to_v2, v2_to_v3];
+const MIGRATIONS: &[Step] = &[v1_to_v2, v2_to_v3, v3_to_v4];
 
 fn obj(v: &mut Value) -> Result<&mut Map<String, Value>> {
     v.as_object_mut()
@@ -288,6 +308,12 @@ fn v2_to_v3(mut v: Value) -> Result<Value> {
     Ok(v)
 }
 
+fn v3_to_v4(mut v: Value) -> Result<Value> {
+    // Every new setting has a serde default.
+    obj(&mut v)?.insert("schema_version".into(), json!(4));
+    Ok(v)
+}
+
 /// Upgrade an arbitrary decoded payload to the current schema.
 pub fn migrate(mut value: Value) -> Result<Migrated> {
     let from = value
@@ -339,7 +365,7 @@ mod tests {
         assert!(m.changed);
         assert_eq!(m.from_version, 1);
         let d = m.data;
-        assert_eq!(d.schema_version, 3);
+        assert_eq!(d.schema_version, CURRENT_SCHEMA);
         assert!(!d.settings.auto_update, "existing settings are preserved");
         assert!(d.settings.shield_enabled);
         assert!(d.settings.block_third_party_cookies);
@@ -384,7 +410,7 @@ mod tests {
 
     #[test]
     fn future_zero_missing_and_malformed_versions_are_rejected() {
-        assert!(matches!(migrate(json!({ "schema_version": 4 })), Err(Error::UnsupportedVersion(4))));
+        assert!(matches!(migrate(json!({ "schema_version": 5 })), Err(Error::UnsupportedVersion(5))));
         assert!(matches!(
             migrate(json!({ "schema_version": 99999999999u64 })),
             Err(Error::UnsupportedVersion(_))
@@ -432,6 +458,18 @@ mod tests {
 
         let custom = json!({ "schema_version": 2, "theme": { "accent": "#4CC9FF", "ghost_accent": "#FF2A5F", "glass_opacity": 0.5 } });
         assert_eq!(migrate(custom).unwrap().data.theme.accent, "#4CC9FF");
+    }
+
+    #[test]
+    fn v3_gains_the_new_switches_with_dpi_off() {
+        let v3 = json!({ "schema_version": 3, "settings": { "preconnect": false }, "history": [] });
+        let m = migrate(v3).unwrap();
+        assert_eq!((m.from_version, m.changed), (3, true));
+        let s = m.data.settings;
+        assert!(!s.preconnect, "existing settings are preserved");
+        assert!(s.search_cockpit && s.cookie_banners && s.youtube_cleaner && s.game_mode_auto);
+        assert!(!s.dpi_optimize, "network optimisation is opt-in");
+        assert_eq!(m.data.hardware_seed, 0);
     }
 
     #[test]

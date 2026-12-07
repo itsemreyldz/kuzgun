@@ -157,6 +157,22 @@ export const MoonIcon = (p: P) => (
     <path d="M19 14.500A8 8 0 019.500 5a8 8 0 109.500 9.500z" />
   </Svg>
 );
+export const GamepadIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M7 8h10a5 5 0 014.8 6.4l-.5 1.8a2.4 2.4 0 01-4.1 1L15 15H9l-2.2 2.2a2.4 2.4 0 01-4.1-1l-.5-1.8A5 5 0 017 8z" />
+    <path d="M8 10.5v3M6.5 12h3M15.5 11h.01M17.5 13h.01" />
+  </Svg>
+);
+export const ScanIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3M8 10h8M8 14h5" />
+  </Svg>
+);
+export const QrIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM18 14h2M14 18v2" />
+  </Svg>
+);
 export const EraserIcon = (p: P) => (
   <Svg {...p}>
     <path d="M4 7h16M9 7V5h6v2M6.500 7l1 12h9l1-12M10 11v5M14 11v5" />

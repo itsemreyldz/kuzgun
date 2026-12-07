@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { evalInPane, paneKey, panes, placeholderRects, ROOT, session, shot, sleep, tabMenu, tabNames, text, tool, typeAddress, until, views, visiblePanes } from './helpers.mjs';
+import { evalInPane, paneKey, panes, paneRead, placeholderRects, ROOT, session, shot, sleep, tabMenu, tabNames, text, tool, typeAddress, until, views, visiblePanes } from './helpers.mjs';
 import { FILE_BODY, startSite } from './server.mjs';
 
 const $ = (sel) => session.browser.$(sel);
@@ -59,6 +59,16 @@ describe('KUZGUN desktop — native child webviews', function () {
     await create.click();
     await $('[data-testid="browser"]').waitForDisplayed({ timeout: 90000 }); // Argon2id 64 MB × 3
     await $('#address-bar').waitForDisplayed({ timeout: 10000 });
+  });
+
+  it('offers to import Chrome bookmarks on first run and writes them into the vault', async () => {
+    const dialog = '[role="dialog"][aria-modal="true"]';
+    await $(dialog).waitForDisplayed({ timeout: 10000 });
+    await until('the fixture is listed', async () => /Chrome\s*2 yer imi/.test(await text(dialog)));
+    await shot('02a-import');
+    await $('button=İçe aktar').click();
+    await until('import reported', async () => /2 yer imi eklendi \(0 zaten vardı, 1 atlandı\)/.test(await text('[aria-live="polite"]')));
+    await $(dialog).waitForExist({ reverse: true, timeout: 5000 });
   });
 
   it('starts with no native page: the start page is HTML', async () => {
@@ -320,6 +330,30 @@ describe('KUZGUN desktop — shield, privacy and browser features (local site)',
     assert.equal(site.count('/pagead/js/adsbygoogle.js'), reached, 'blocked again');
     await session.browser.keys('Escape');
     await until('page visible', local);
+  });
+
+  it('gives web pages an ordinary JavaScript environment (prototypes are not frozen)', async () => {
+    await typeAddress(`${site.url}prototype`);
+    const page = await until('page ran its script', async () => (await visiblePanes()).find((v) => v.url.endsWith('/prototype') && v.title), { timeout: 20000 });
+    assert.equal(page.title, 'kendi-adresi');
+    // The shell's own UI stays hardened.
+    assert.equal(await session.browser.execute(() => Object.isFrozen(Object.prototype)), true);
+    await typeAddress(site.url);
+    await until('back on the test page', async () => (await local())?.title === 'Kuzgun Test Sayfası', { timeout: 20000 });
+  });
+
+  it('refuses shell commands called from a web page', async () => {
+    const page = (await visiblePanes()).find((v) => v.url.startsWith(site.url));
+    await paneRead(
+      page.label,
+      `(window.__ipc = {}, ['vault_snapshot', 'clipboard_write', 'identity_get', 'downloads_list'].forEach((c) =>
+         window.__TAURI_INTERNALS__.invoke(c, { text: 'x' }).then(() => (window.__ipc[c] = 'ALLOWED'), () => (window.__ipc[c] = 'refused'))), true)`,
+    );
+    const answers = await until('every call answered', async () => {
+      const got = await paneRead(page.label, 'window.__ipc');
+      return got && Object.keys(got).length === 4 && got;
+    });
+    assert.deepEqual([...new Set(Object.values(answers))], ['refused'], JSON.stringify(answers));
   });
 
   it('"Geri" on a freshly opened page never lands on a blank page', async () => {

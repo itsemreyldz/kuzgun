@@ -6,25 +6,39 @@
 //! * popups need a user gesture and open as tabs
 //! * downloads go to the zero-trace session cache
 //! * focus, load and network-error notifications for the UI
+//! * hardware profile, forced dark mode, page pictures and the game-mode throttle
 
 use crate::{
     downloads::{DownloadState, Downloads},
+    gamer::{Pulse, Throttle, DOWNLOAD_LIMIT},
     panes::{self, PaneEvent},
     shortcuts::{self, Shortcut},
 };
 use core_vault::{
+    identity::HardwareProfile,
+    page_scripts,
     shield::{Category, Request, ResourceType},
     Shield,
 };
-use std::{cell::Cell, cell::RefCell, collections::HashMap, sync::Arc};
+use std::{
+    cell::Cell,
+    cell::RefCell,
+    collections::HashMap,
+    sync::{mpsc::Sender, Arc},
+    time::{Duration, Instant},
+};
 use tauri::webview::PlatformWebview;
 use webview2_com::{
-    take_pwstr, AcceleratorKeyPressedEventHandler, BytesReceivedChangedEventHandler,
-    CallDevToolsProtocolMethodCompletedHandler, DownloadStartingEventHandler, FocusChangedEventHandler,
+    take_pwstr, AcceleratorKeyPressedEventHandler, AddScriptToExecuteOnDocumentCreatedCompletedHandler,
+    BytesReceivedChangedEventHandler, CallDevToolsProtocolMethodCompletedHandler, CapturePreviewCompletedHandler,
+    DownloadStartingEventHandler, ExecuteScriptCompletedHandler, FocusChangedEventHandler,
     Microsoft::Web::WebView2::Win32::*, NavigationCompletedEventHandler, NewWindowRequestedEventHandler,
     StateChangedEventHandler, WebResourceRequestedEventHandler,
 };
-use windows::Win32::System::Com::IStream;
+use windows::Win32::{
+    System::Com::{IStream, STREAM_SEEK_SET},
+    UI::Shell::SHCreateMemStream,
+};
 use windows_core::{Interface, BOOL, HSTRING, PWSTR};
 
 #[link(name = "user32")]
@@ -37,6 +51,13 @@ pub struct Hooks {
     pub id: String,
     pub shield: Arc<Shield>,
     pub downloads: Arc<Downloads>,
+    /// Hardware profile this page presents.
+    pub identity: Option<HardwareProfile>,
+    /// The tab had forced dark mode on.
+    pub force_dark: bool,
+    pub pulse: Arc<Pulse>,
+    /// Resume a throttled download after a wait.
+    pub resume_later: Box<dyn Fn(u64, Duration) + Send>,
     /// The URL of the page the pane currently shows.
     pub top_url: Box<dyn Fn() -> String + Send>,
     pub emit: Box<dyn Fn(PaneEvent) + Send>,
@@ -50,6 +71,24 @@ pub struct Hooks {
 thread_local! {
     /// Running downloads, kept so they can be cancelled (main thread only).
     static OPERATIONS: RefCell<HashMap<u64, ICoreWebView2DownloadOperation>> = RefCell::new(HashMap::new());
+    /// Rate limiters of the downloads running while game mode is on.
+    static THROTTLES: RefCell<HashMap<u64, Throttle>> = RefCell::new(HashMap::new());
+    /// Pane id → the document-start script keeping it dark.
+    static DARK_SCRIPTS: RefCell<HashMap<String, String>> = RefCell::new(HashMap::new());
+}
+
+pub fn resume_download(id: u64) {
+    if let Some(op) = OPERATIONS.with(|m| m.borrow().get(&id).cloned()) {
+        // SAFETY: the COM object belongs to this (main) thread.
+        let _ = unsafe { op.Resume() };
+    }
+}
+
+/// Game mode ended: nothing stays paused.
+pub fn resume_all_downloads() {
+    THROTTLES.with(|m| m.borrow_mut().clear());
+    let all: Vec<u64> = OPERATIONS.with(|m| m.borrow().keys().copied().collect());
+    all.into_iter().for_each(resume_download);
 }
 
 pub fn cancel_download(id: u64) {
@@ -113,6 +152,7 @@ fn load_error_code(status: COREWEBVIEW2_WEB_ERROR_STATUS) -> Option<&'static str
 pub fn attach_and_load(platform: &PlatformWebview, hooks: Hooks, url: &str) -> windows_core::Result<()> {
     let controller = platform.controller();
     let environment = platform.environment();
+    let environment_version = environment.clone();
     // SAFETY: called by `with_webview` on the thread that owns these objects.
     unsafe {
         let core = controller.CoreWebView2()?;
@@ -122,6 +162,19 @@ pub fn attach_and_load(platform: &PlatformWebview, hooks: Hooks, url: &str) -> w
         popups(&core, &hooks)?;
         downloads(&core, &hooks)?;
         load_state(&core, &hooks)?;
+        if let Some(profile) = &hooks.identity {
+            let version = wide_string(|p| environment_version.BrowserVersionString(p))?;
+            if let Some(params) = profile.user_agent_override(&version) {
+                core.CallDevToolsProtocolMethod(
+                    &HSTRING::from("Emulation.setUserAgentOverride"),
+                    &HSTRING::from(params),
+                    &CallDevToolsProtocolMethodCompletedHandler::create(Box::new(|_, _| Ok(()))),
+                )?;
+            }
+        }
+        if hooks.force_dark {
+            keep_dark(&core, &hooks.id)?;
+        }
         core.Navigate(&HSTRING::from(url))
     }
 }
@@ -249,6 +302,10 @@ unsafe fn downloads(core: &ICoreWebView2, hooks: &Shared) -> windows_core::Resul
                 return args.SetCancel(true);
             };
             args.SetResultFilePath(&HSTRING::from(path.as_os_str()))?;
+            // Count from the first byte: progress events are about half a second apart.
+            if hooks.pulse.active() {
+                THROTTLES.with(|m| m.borrow_mut().insert(id, Throttle::new(Instant::now(), 0)));
+            }
 
             let mut token = 0i64;
             let progress = hooks.clone();
@@ -258,8 +315,23 @@ unsafe fn downloads(core: &ICoreWebView2, hooks: &Shared) -> windows_core::Resul
                     let (mut received, mut total) = (0i64, 0i64);
                     operation.BytesReceived(&mut received)?;
                     operation.TotalBytesToReceive(&mut total)?;
-                    if progress.downloads.progress(id, received.max(0) as u64, total.max(0) as u64) {
+                    let received = received.max(0) as u64;
+                    if progress.downloads.progress(id, received, total.max(0) as u64) {
                         (progress.downloads_changed)();
+                    }
+                    let finished = total > 0 && received >= total as u64;
+                    if progress.pulse.active() && !finished {
+                        let now = Instant::now();
+                        let wait = THROTTLES.with(|m| {
+                            m.borrow_mut()
+                                .entry(id)
+                                .or_insert_with(|| Throttle::new(now, received))
+                                .pause_for(now, received, DOWNLOAD_LIMIT)
+                        });
+                        if let Some(wait) = wait {
+                            operation.Pause()?;
+                            (progress.resume_later)(id, wait);
+                        }
                     }
                     Ok(())
                 })),
@@ -274,9 +346,18 @@ unsafe fn downloads(core: &ICoreWebView2, hooks: &Shared) -> windows_core::Resul
                     operation.State(&mut now)?;
                     let end = match now {
                         COREWEBVIEW2_DOWNLOAD_STATE_COMPLETED => DownloadState::Ready,
-                        COREWEBVIEW2_DOWNLOAD_STATE_INTERRUPTED => DownloadState::Failed,
+                        COREWEBVIEW2_DOWNLOAD_STATE_INTERRUPTED => {
+                            // Our own throttle pausing is not a failure.
+                            let mut reason = COREWEBVIEW2_DOWNLOAD_INTERRUPT_REASON::default();
+                            operation.InterruptReason(&mut reason)?;
+                            if reason == COREWEBVIEW2_DOWNLOAD_INTERRUPT_REASON_USER_PAUSED {
+                                return Ok(());
+                            }
+                            DownloadState::Failed
+                        }
                         _ => return Ok(()),
                     };
+                    THROTTLES.with(|m| m.borrow_mut().remove(&id));
                     OPERATIONS.with(|m| m.borrow_mut().remove(&id));
                     if state.downloads.finish(id, end) {
                         (state.downloads_changed)();
@@ -337,6 +418,98 @@ unsafe fn load_state(core: &ICoreWebView2, hooks: &Shared) -> windows_core::Resu
         })),
         &mut token,
     )
+}
+
+/// Run `script` in the page and send back its result as JSON.
+pub fn evaluate(platform: &PlatformWebview, script: &str, reply: Sender<String>) {
+    let done = ExecuteScriptCompletedHandler::create(Box::new(move |_, json| {
+        let _ = reply.send(json);
+        Ok(())
+    }));
+    // SAFETY: called by `with_webview` on the owning thread. On failure the sender is
+    // dropped and the waiting command reports it.
+    let _ = unsafe {
+        platform.controller().CoreWebView2().and_then(|core| core.ExecuteScript(&HSTRING::from(script), &done))
+    };
+}
+
+/// The engine's auto dark mode: it recolours the page but not its pictures and video.
+unsafe fn engine_dark(core: &ICoreWebView2, on: bool) -> windows_core::Result<()> {
+    core.CallDevToolsProtocolMethod(
+        &HSTRING::from("Emulation.setAutoDarkModeOverride"),
+        &HSTRING::from(if on { r#"{"enabled":true}"# } else { "{}" }),
+        &CallDevToolsProtocolMethodCompletedHandler::create(Box::new(|_, _| Ok(()))),
+    )
+}
+
+/// Register the document-start script that keeps this pane dark across navigations.
+unsafe fn keep_dark(core: &ICoreWebView2, pane: &str) -> windows_core::Result<()> {
+    engine_dark(core, true)?;
+    let key = pane.to_string();
+    let done = AddScriptToExecuteOnDocumentCreatedCompletedHandler::create(Box::new(move |_, script_id| {
+        DARK_SCRIPTS.with(|m| m.borrow_mut().insert(key, script_id));
+        Ok(())
+    }));
+    core.AddScriptToExecuteOnDocumentCreated(&HSTRING::from(page_scripts::force_dark(true)), &done)
+}
+
+/// Switch forced dark mode now and for the pages this pane loads next.
+pub fn set_force_dark(platform: &PlatformWebview, pane: &str, on: bool, reply: Sender<String>) {
+    // SAFETY: called by `with_webview` on the owning thread.
+    let _ = unsafe {
+        platform.controller().CoreWebView2().and_then(|core| {
+            if let Some(old) = DARK_SCRIPTS.with(|m| m.borrow_mut().remove(pane)) {
+                core.RemoveScriptToExecuteOnDocumentCreated(&HSTRING::from(old))?;
+            }
+            if on {
+                keep_dark(&core, pane)?;
+            } else {
+                engine_dark(&core, false)?;
+            }
+            Ok(())
+        })
+    };
+    evaluate(platform, &page_scripts::force_dark(on), reply);
+}
+
+fn read_stream(stream: &IStream) -> windows_core::Result<Vec<u8>> {
+    let mut out = Vec::new();
+    let mut chunk = vec![0u8; 64 * 1024];
+    // SAFETY: `chunk` outlives each call and its length is passed with it.
+    unsafe {
+        stream.Seek(0, STREAM_SEEK_SET, None)?;
+        loop {
+            let mut read = 0u32;
+            stream.Read(chunk.as_mut_ptr().cast(), chunk.len() as u32, Some(&mut read)).ok()?;
+            if read == 0 {
+                return Ok(out);
+            }
+            out.extend_from_slice(&chunk[..read as usize]);
+        }
+    }
+}
+
+/// A PNG of what the page currently shows.
+pub fn capture_png(platform: &PlatformWebview, reply: Sender<Result<Vec<u8>, String>>) {
+    // SAFETY: an empty in-memory stream.
+    let Some(stream) = (unsafe { SHCreateMemStream(None) }) else {
+        let _ = reply.send(Err("no memory stream".into()));
+        return;
+    };
+    let (written, sender) = (stream.clone(), reply.clone());
+    let done = CapturePreviewCompletedHandler::create(Box::new(move |result| {
+        let _ = sender.send(result.and_then(|()| read_stream(&written)).map_err(|e| e.to_string()));
+        Ok(())
+    }));
+    // SAFETY: called by `with_webview` on the owning thread.
+    let started = unsafe {
+        platform.controller().CoreWebView2().and_then(|core| {
+            core.CapturePreview(COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_PNG, &stream, &done)
+        })
+    };
+    if let Err(e) = started {
+        let _ = reply.send(Err(e.to_string()));
+    }
 }
 
 /// Ask WebView2 to trim a hidden page's memory (and restore it when shown).

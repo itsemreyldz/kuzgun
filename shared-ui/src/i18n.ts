@@ -21,6 +21,9 @@ export const ERRORS: Record<string, string> = {
 };
 
 export function errorText(code: string, fallback: string): string {
+  if (code === 'no_ocr_language') {
+    return 'Windows’ta metin tanıma dili yüklü değil (Ayarlar > Zaman ve dil > Dil ve bölge).';
+  }
   return ERRORS[code] ?? fallback;
 }
 

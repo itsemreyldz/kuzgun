@@ -7,25 +7,28 @@ public struct VaultData: Codable, Equatable {
     public var theme: Theme
     public var bookmarks: [Bookmark]
     public var filterSerial: UInt64
+    public var hardwareSeed: UInt32
 
     enum CodingKeys: String, CodingKey {
         case schemaVersion = "schema_version", settings, theme, bookmarks, filterSerial = "filter_serial"
+        case hardwareSeed = "hardware_seed"
     }
 
-    public init(schemaVersion: Int = 3, settings: Settings = Settings(), theme: Theme = Theme(),
-                bookmarks: [Bookmark] = [], filterSerial: UInt64 = 0) {
+    public init(schemaVersion: Int = 4, settings: Settings = Settings(), theme: Theme = Theme(),
+                bookmarks: [Bookmark] = [], filterSerial: UInt64 = 0, hardwareSeed: UInt32 = 0) {
         self.schemaVersion = schemaVersion; self.settings = settings; self.theme = theme
-        self.bookmarks = bookmarks; self.filterSerial = filterSerial
+        self.bookmarks = bookmarks; self.filterSerial = filterSerial; self.hardwareSeed = hardwareSeed
     }
 
     // Forward compatible: unknown keys are ignored, absent sections fall back to defaults.
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        schemaVersion = try c.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 3
+        schemaVersion = try c.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 4
         settings = try c.decodeIfPresent(Settings.self, forKey: .settings) ?? Settings()
         theme = try c.decodeIfPresent(Theme.self, forKey: .theme) ?? Theme()
         bookmarks = try c.decodeIfPresent([Bookmark].self, forKey: .bookmarks) ?? []
         filterSerial = try c.decodeIfPresent(UInt64.self, forKey: .filterSerial) ?? 0
+        hardwareSeed = try c.decodeIfPresent(UInt32.self, forKey: .hardwareSeed) ?? 0
     }
 }
 
@@ -43,6 +46,12 @@ public struct Settings: Codable, Equatable {
     public var memorySaver: Bool
     public var sleepAfterMinutes: Int
     public var preconnect: Bool
+    // Desktop features. Mirrored so that saving settings here does not reset them.
+    public var searchCockpit: Bool
+    public var cookieBanners: Bool
+    public var youtubeCleaner: Bool
+    public var gameModeAuto: Bool
+    public var dpiOptimize: Bool
 
     enum CodingKeys: String, CodingKey {
         case autoUpdate = "auto_update", shieldEnabled = "shield_enabled"
@@ -50,16 +59,22 @@ public struct Settings: Codable, Equatable {
         case fingerprintGuard = "fingerprint_guard", ghostDecoy = "ghost_decoy"
         case saveHistory = "save_history", memorySaver = "memory_saver"
         case sleepAfterMinutes = "sleep_after_minutes", preconnect
+        case searchCockpit = "search_cockpit", cookieBanners = "cookie_banners"
+        case youtubeCleaner = "youtube_cleaner", gameModeAuto = "game_mode_auto", dpiOptimize = "dpi_optimize"
     }
 
     public init(autoUpdate: Bool = true, shieldEnabled: Bool = true, blockThirdPartyCookies: Bool = true,
                 fingerprintGuard: Bool = true, ghostDecoy: DecoyKind = .news, saveHistory: Bool = true,
-                memorySaver: Bool = true, sleepAfterMinutes: Int = 15, preconnect: Bool = true) {
+                memorySaver: Bool = true, sleepAfterMinutes: Int = 15, preconnect: Bool = true,
+                searchCockpit: Bool = true, cookieBanners: Bool = true, youtubeCleaner: Bool = true,
+                gameModeAuto: Bool = true, dpiOptimize: Bool = false) {
         self.autoUpdate = autoUpdate; self.shieldEnabled = shieldEnabled
         self.blockThirdPartyCookies = blockThirdPartyCookies
         self.fingerprintGuard = fingerprintGuard; self.ghostDecoy = ghostDecoy
         self.saveHistory = saveHistory; self.memorySaver = memorySaver
         self.sleepAfterMinutes = sleepAfterMinutes; self.preconnect = preconnect
+        self.searchCockpit = searchCockpit; self.cookieBanners = cookieBanners
+        self.youtubeCleaner = youtubeCleaner; self.gameModeAuto = gameModeAuto; self.dpiOptimize = dpiOptimize
     }
 
     public init(from decoder: Decoder) throws {
@@ -73,6 +88,11 @@ public struct Settings: Codable, Equatable {
         memorySaver = try c.decodeIfPresent(Bool.self, forKey: .memorySaver) ?? true
         sleepAfterMinutes = try c.decodeIfPresent(Int.self, forKey: .sleepAfterMinutes) ?? 15
         preconnect = try c.decodeIfPresent(Bool.self, forKey: .preconnect) ?? true
+        searchCockpit = try c.decodeIfPresent(Bool.self, forKey: .searchCockpit) ?? true
+        cookieBanners = try c.decodeIfPresent(Bool.self, forKey: .cookieBanners) ?? true
+        youtubeCleaner = try c.decodeIfPresent(Bool.self, forKey: .youtubeCleaner) ?? true
+        gameModeAuto = try c.decodeIfPresent(Bool.self, forKey: .gameModeAuto) ?? true
+        dpiOptimize = try c.decodeIfPresent(Bool.self, forKey: .dpiOptimize) ?? false
     }
 }
 

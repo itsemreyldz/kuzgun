@@ -9,7 +9,13 @@ export async function startSite() {
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://x');
     const host = (req.headers.host ?? '').split(':')[0];
-    hits.push({ host, path: url.pathname, cookie: req.headers.cookie ?? '' });
+    hits.push({
+      host,
+      path: url.pathname,
+      cookie: req.headers.cookie ?? '',
+      agent: req.headers['user-agent'] ?? '',
+      connection: req.headers.connection ?? '',
+    });
     const send = (type, body, headers = {}) => {
       res.writeHead(200, { 'content-type': type, 'cache-control': 'no-store', ...headers });
       res.end(body);
@@ -55,6 +61,77 @@ export async function startSite() {
         'content-disposition': 'attachment; filename="kuzgun-rapor.txt"',
         'content-length': Buffer.byteLength(FILE_BODY),
       });
+    } else if (url.pathname === '/prototype') {
+      // Ordinary site code: give your own objects a toString (Google's search page does).
+      send(
+        'text/html; charset=utf-8',
+        `<!doctype html><meta charset="utf-8"><script>
+           function Address() {}
+           Address.prototype.toString = function () { return 'kendi-adresi'; };
+           document.title = String(new Address());
+         </script>`,
+      );
+    } else if (url.pathname === '/light') {
+      send('text/html; charset=utf-8', '<!doctype html><meta charset="utf-8"><title>Açık Renkli Sayfa</title><body style="background:#fff;color:#111"><h1>Açık sayfa</h1><img src="/pixel.svg" width="80" height="80">');
+    } else if (url.pathname === '/pixel.svg') {
+      send('image/svg+xml', '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><rect width="80" height="80" fill="#e11d48"/></svg>');
+    } else if (url.pathname === '/ocr') {
+      send(
+        'text/html; charset=utf-8',
+        '<!doctype html><meta charset="utf-8"><title>Okuma Sayfası</title><body style="background:#fff;margin:0"><p style="font:bold 64px Arial;color:#000;padding:48px;margin:0">KUZGUN READS 2026</p>',
+      );
+    } else if (url.pathname === '/cookies') {
+      send(
+        'text/html; charset=utf-8',
+        `<!doctype html><meta charset="utf-8"><title>Çerez Sayfası</title><p>içerik</p>
+         <div id="onetrust-banner-sdk">Çerez kullanıyoruz
+           <button id="onetrust-accept-btn-handler" onclick="fetch('/accepted')">Kabul et</button>
+           <button id="onetrust-reject-all-handler" onclick="fetch('/rejected')">Reddet</button>
+         </div>`,
+      );
+    } else if (url.pathname === '/watch') {
+      // A stand-in for the YouTube player while an ad is running.
+      send(
+        'text/html; charset=utf-8',
+        `<!doctype html><meta charset="utf-8"><title>Video Sayfası</title>
+         <div class="html5-video-player ad-showing"><video></video>
+           <button class="ytp-skip-ad-button" onclick="fetch('/skipped')">Atla</button></div>
+         <script>
+           const v = document.querySelector('video');
+           let at = 0;
+           Object.defineProperty(v, 'duration', { get: () => 30 });
+           Object.defineProperty(v, 'currentTime', { get: () => at, set: (x) => { at = x; } });
+           setTimeout(() => v.dispatchEvent(new Event('playing')), 500);
+         </script>`,
+      );
+    } else if (url.pathname === '/search') {
+      send(
+        'text/html; charset=utf-8',
+        `<!doctype html><meta charset="utf-8"><title>kuzgun - Arama</title>
+         <div id="tads"><a href="/aclk?sa=l">Sponsorlu sonuç</a></div>
+         <div id="rcnt"><div id="rso">
+           <div><a id="one" href="/url?q=https://example.com/kuzgun%3Futm_source%3Dx%26id%3D7&sa=U" ping="/ping"><h3>Kuzgun hakkında</h3></a><div class="VwiC3b">Kargagiller ailesinden büyük bir kuş.</div></div>
+           <div><a id="two" href="https://example.org/yazi?gclid=1&page=2"><h3>İkinci sonuç</h3></a><div class="VwiC3b">Açıklama metni.</div></div>
+         </div></div>`,
+      );
+    } else if (url.pathname === '/big') {
+      // 24 MB sent at about 8 MB/s: a few seconds at full speed, about twelve when throttled.
+      const chunk = Buffer.alloc(64 * 1024, 0x6b);
+      let left = 384;
+      res.writeHead(200, {
+        'content-type': 'application/octet-stream',
+        'content-disposition': 'attachment; filename="buyuk.bin"',
+        'content-length': chunk.length * left,
+      });
+      const pump = () => {
+        if (res.destroyed) return;
+        // A large backlog means the receiver stopped reading: wait for it.
+        if (res.writableLength > 1024 * 1024) return res.once('drain', pump);
+        for (let i = 0; i < 4 && left > 0; i++, left--) res.write(chunk);
+        if (left === 0) return res.end();
+        setTimeout(pump, 20); // no catching up after a stall: the rate stays capped
+      };
+      pump();
     } else {
       send('application/javascript', '/* ok */');
     }

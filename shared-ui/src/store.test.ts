@@ -518,13 +518,13 @@ describe('bookmarks and per-site shield', () => {
     expect(useUI.getState()).toMatchObject({ panel: 'bookmarks', editingBookmark: 'k' });
   });
 
-  it('switching the shield for a site reloads the page that belongs to it', async () => {
+  it('switching the shield for a site reopens the pages that belong to it', async () => {
     b.shieldSetSite.mockResolvedValue(makeVault({ shield_exceptions: ['a.example'] }));
     useUI.setState({ vault: makeVault(), phase: 'unlocked' });
     const id = useUI.getState().newTab({ url: 'https://www.a.example/x' });
     await useUI.getState().setSiteShield('https://www.a.example/x', false);
     expect(b.shieldSetSite).toHaveBeenCalledWith('https://www.a.example/x', false);
-    expect(b.paneHistory).toHaveBeenCalledWith(id, 'reload');
+    expect(b.panesReset).toHaveBeenCalledWith([id]);
   });
 
   it('only one overlay is open at a time', () => {

@@ -12,13 +12,21 @@
 //! * [`library`] – bookmarks, folders, history, saved session
 //! * [`summarize`] – on-device extractive page summaries
 //! * [`filter_cache`] – offline cache of the last verified filter list
+//! * [`import`]   – bookmark import from Chrome / Edge / Brave
+//! * [`identity`] – coherent, rotatable hardware profile
+//! * [`netguard`] – DNS-over-HTTPS messages, TLS ClientHello fragmentation
+//! * [`page_scripts`] – DOM scripts injected into web pages
 //! * `ffi` (feature `uniffi`) – Kotlin / Swift bindings
 
 pub mod crypto;
 pub mod filter_cache;
+pub mod identity;
+pub mod import;
 pub mod library;
 pub mod memory;
 pub mod migrator;
+pub mod netguard;
+pub mod page_scripts;
 pub mod shield;
 pub mod storage;
 pub mod summarize;

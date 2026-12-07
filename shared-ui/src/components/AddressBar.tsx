@@ -4,7 +4,7 @@ import { bridge } from '../lib/bridge';
 import { usePaneSuspend } from '../lib/panes';
 import { siteOf } from '../lib/site';
 import { suggest, type Suggestion } from '../lib/suggest';
-import { normalizeInput, SEARCH_URL } from '../lib/url';
+import { isSearchUrl, normalizeInput } from '../lib/url';
 import { shortUrl } from '../lib/telemetry';
 import { ShieldPopover } from './ShieldPopover';
 import { ClockIcon, GlobeIcon, ShieldIcon, StarIcon } from './icons';
@@ -20,7 +20,7 @@ export function prefetchTarget(typed: string, best: Suggestion | undefined): str
     return best.url;
   }
   const url = normalizeInput(typed);
-  return url && !url.startsWith(SEARCH_URL) ? url : null;
+  return url && !isSearchUrl(url) ? url : null;
 }
 
 /** Address capsule: shield badge, autocomplete from local data only, bookmark star. */

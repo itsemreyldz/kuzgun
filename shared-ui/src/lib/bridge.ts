@@ -23,6 +23,12 @@ import type {
   Theme,
   VaultView,
   Verdict,
+  HardwareProfile,
+  ImportResult,
+  ImportSource,
+  PulseStatus,
+  QrMatrix,
+  Region,
 } from './types';
 
 /** True when running inside the KUZGUN desktop shell. */
@@ -104,6 +110,31 @@ export const bridge = {
   panesAudible: () => call<string[]>('panes_audible'),
   /** Move the keyboard from a page webview back to the browser UI. */
   shellFocus: () => call<void>('shell_focus'),
+
+  /** Browsers on this PC that have bookmarks (only their bookmark files are read). */
+  importSources: () => call<ImportSource[]>('import_sources'),
+  importBookmarks: (sources: string[]) => call<ImportResult>('import_bookmarks', { sources }),
+  qrCode: (text: string) => call<QrMatrix>('qr_code', { text }),
+  clipboardWrite: (text: string) => call<void>('clipboard_write', { text }),
+  paneSelection: (id: string) => call<string>('pane_selection', { id }),
+  paneForceDark: (id: string, on: boolean) => call<'on' | 'off' | 'dark'>('pane_force_dark', { id, on }),
+  /** Picture of the page as a data URL; the shell keeps it until read or discarded. */
+  ocrCapture: (id: string) => call<string>('ocr_capture', { id }),
+  ocrRead: (region: Region) => call<string>('ocr_read', { region }),
+  ocrDiscard: () => call<void>('ocr_discard'),
+  identityGet: () => call<HardwareProfile>('identity_get'),
+  identityRotate: () => call<HardwareProfile>('identity_rotate'),
+  /** Close native pages (all when `ids` is null); the next sync recreates them. */
+  panesReset: (ids: string[] | null) => call<void>('panes_reset', { ids }),
+
+  gameStatus: () => call<PulseStatus>('game_status'),
+  gameSetManual: (on: boolean) => call<PulseStatus>('game_set_manual', { on }),
+  onGameChanged: (cb: (s: PulseStatus) => void): Promise<UnlistenFn> =>
+    listen<PulseStatus>('kuzgun://game', (e) => cb(e.payload)),
+
+  /** Whether this run sends page traffic through the DoH / fragmentation proxy. */
+  dpiRunning: () => call<boolean>('dpi_running'),
+  appRelaunch: () => call<void>('app_relaunch'),
 
   refreshFilters: () => call<FilterRefresh | null>('updater_refresh_filters'),
   appUpdateCheck: () => call<AppUpdate | null>('app_update_check'),

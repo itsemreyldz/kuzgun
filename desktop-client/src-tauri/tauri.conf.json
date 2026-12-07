@@ -28,7 +28,6 @@
       }
     ],
     "security": {
-      "freezePrototype": true,
       "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
     }
   },
@@ -76,7 +75,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEZBRTAxQ0EwODBBODJDRjkKUldUNUxLaUFvQnpnK2tSalZ4WmVYY1ZISlRibVF6Vkc0em83RG43TGhpK3lEanhIZThTWnBnVTYK",
       "endpoints": [
-        "https://github.com/kuzgun-os/kuzgun/releases/latest/download/latest.json"
+        "https://github.com/itsemreyldz/kuzgun/releases/latest/download/latest.json"
       ],
       "windows": {
         "installMode": "passive"

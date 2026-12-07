@@ -21,18 +21,29 @@ pub enum Shortcut {
     Downloads,
     Palette,
     Ghost,
+    ForceDark,
+    ReadArea,
+    QrCode,
 }
 
 const VK_TAB: u32 = 0x09;
 const VK_F5: u32 = 0x74;
 
 /// Map a Windows virtual-key code plus modifiers to a shortcut. AltGr arrives
-/// as Ctrl+Alt (used to type `@`, `€`, … on Turkish keyboards), so any Alt
-/// disables matching.
+/// as Ctrl+Alt (used to type `@`, `€`, … on Turkish keyboards), so Alt only
+/// matches on its own.
 pub fn from_key(vk: u32, ctrl: bool, shift: bool, alt: bool) -> Option<Shortcut> {
     use Shortcut::*;
     if alt {
-        return None;
+        if ctrl || shift {
+            return None;
+        }
+        return match u8::try_from(vk).ok()? {
+            b'D' => Some(ForceDark),
+            b'S' => Some(ReadArea),
+            b'Q' => Some(QrCode),
+            _ => None,
+        };
     }
     if vk == VK_F5 {
         return (!shift || ctrl).then_some(Reload);
@@ -101,6 +112,15 @@ mod tests {
             assert_eq!(from_key(u32::from(c), true, false, false), None, "{}", c as char);
         }
         assert_eq!(from_key(0x1_0054, true, false, false), None);
+    }
+
+    #[test]
+    fn alt_alone_opens_the_page_tools() {
+        let alt = |c: u8| from_key(u32::from(c), false, false, true);
+        assert_eq!((alt(b'D'), alt(b'S'), alt(b'Q')), (Some(ForceDark), Some(ReadArea), Some(QrCode)));
+        assert_eq!(alt(b'F'), None);
+        assert_eq!(from_key(u32::from(b'D'), false, true, true), None);
+        assert_eq!(from_key(u32::from(b'S'), true, false, true), None);
     }
 
     #[test]

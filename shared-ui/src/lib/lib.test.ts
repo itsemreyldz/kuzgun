@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { clampCenter, pickSegment, ringPositions } from './radial';
-import { hostOf, normalizeInput, SEARCH_URL, titleFor } from './url';
+import { DUCK_SEARCH, GOOGLE_SEARCH, hostOf, isSearchUrl, normalizeInput, searchBase, titleFor } from './url';
 import { MIN_PASSWORD_LENGTH, passwordStrength } from './password';
 import { contrastRatio, isHexColor, PRESETS, readableOn } from './color';
 import { toCmdError } from './bridge';
@@ -46,14 +46,21 @@ describe('address bar input', () => {
   });
 
   it('searches for everything else and never navigates to other schemes', () => {
-    expect(normalizeInput('hello world')).toBe(SEARCH_URL + 'hello%20world');
-    expect(normalizeInput('foo')).toBe(SEARCH_URL + 'foo');
+    expect(normalizeInput('hello world')).toBe(GOOGLE_SEARCH + 'hello%20world');
+    expect(normalizeInput('foo')).toBe(GOOGLE_SEARCH + 'foo');
     for (const evil of ['javascript:alert(1)', 'file:///etc/passwd', 'data:text/html,<b>x</b>', 'mailto:a@b.co']) {
-      expect(normalizeInput(evil)).toBe(SEARCH_URL + encodeURIComponent(evil));
+      expect(normalizeInput(evil)).toBe(GOOGLE_SEARCH + encodeURIComponent(evil));
     }
     expect(normalizeInput('')).toBeNull();
     expect(normalizeInput('   ')).toBeNull();
     expect(normalizeInput('http://')).toBeNull();
+  });
+
+  it('uses DuckDuckGo when KUZGUN Search is switched off', () => {
+    expect(normalizeInput('a b', searchBase(false))).toBe(DUCK_SEARCH + 'a%20b');
+    expect(searchBase(true)).toBe(GOOGLE_SEARCH);
+    expect(isSearchUrl(DUCK_SEARCH + 'x')).toBe(true);
+    expect(isSearchUrl('https://example.com/')).toBe(false);
   });
 
   it('extracts hosts and titles', () => {

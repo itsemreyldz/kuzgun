@@ -12,6 +12,12 @@ export interface Settings {
   memory_saver: boolean;
   sleep_after_minutes: number;
   preconnect: boolean;
+  /** Search with Google, dressed as KUZGUN Search (off: DuckDuckGo). */
+  search_cockpit: boolean;
+  cookie_banners: boolean;
+  youtube_cleaner: boolean;
+  game_mode_auto: boolean;
+  dpi_optimize: boolean;
 }
 
 export interface Theme {
@@ -53,6 +59,7 @@ export interface VaultData {
   session: SessionTab[];
   shield_exceptions: string[];
   filter_serial: number;
+  hardware_seed: number;
 }
 
 export interface VaultView {
@@ -167,7 +174,59 @@ export interface Tab {
   /** When the tab was last on screen (ms). */
   lastActive: number;
   error: TabError | null;
+  /** Forced dark mode is on for this tab. */
+  dark: boolean;
 }
+
+/** Game mode ("Gamer Pulse"): on by the switch, or because a full-screen game runs. */
+export interface PulseStatus {
+  active: boolean;
+  manual: boolean;
+  detected: boolean;
+}
+
+export interface ImportSource {
+  id: 'chrome' | 'edge' | 'brave';
+  name: string;
+  bookmarks: number;
+}
+
+export interface ImportResult {
+  report: { added: number; duplicates: number; skipped: number };
+  view: VaultView;
+}
+
+export interface QrMatrix {
+  size: number;
+  /** One string of 0/1 per row. */
+  rows: string[];
+}
+
+export interface HardwareProfile {
+  id: string;
+  cores: number;
+  memory_gb: number;
+  screen_w: number;
+  screen_h: number;
+  gpu_vendor: string;
+  brand: string;
+}
+
+/** Selected box as fractions (0–1) of a captured page picture. */
+export interface Region {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** The power tool whose window is open. */
+export type ToolDialog =
+  | { kind: 'import' }
+  | { kind: 'qr'; text: string; selection: boolean }
+  | { kind: 'ocr'; image: string }
+  | { kind: 'rotate' }
+  | { kind: 'email' };
 
 export interface PageSummary {
   title: string | null;
@@ -205,7 +264,10 @@ export type ShortcutAction =
   | 'history'
   | 'downloads'
   | 'palette'
-  | 'ghost';
+  | 'ghost'
+  | 'force_dark'
+  | 'read_area'
+  | 'qr_code';
 
 /** Messages from native page webviews (`kuzgun://pane`). */
 export type PaneEvent =

@@ -24,12 +24,17 @@
 
 use crate::{shortcuts::Shortcut, AppState, CmdError, CmdResult};
 use core_vault::{
+    identity::HardwareProfile,
+    page_scripts::{self, PageScriptConfig},
     shield::{Request, ResourceType},
     Shield,
 };
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
-use std::{collections::HashMap, sync::Arc};
+use std::{
+    collections::{HashMap, HashSet},
+    sync::Arc,
+};
 use tauri::{
     webview::WebviewBuilder, AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Url, WebviewUrl,
 };
@@ -420,10 +425,14 @@ const PANE_SCRIPT: &str = r#"
   // before they reach the page; this is the path for the other engines.
   const KEYS = { t: 'new_tab', w: 'close_tab', l: 'focus_address', r: 'reload', d: 'bookmark', b: 'bookmarks', h: 'history', j: 'downloads', k: 'palette' };
   const SHIFT_KEYS = { n: 'new_private_tab', r: 'reload', x: 'ghost' };
+  const ALT_KEYS = { d: 'force_dark', s: 'read_area', q: 'qr_code' };
   addEventListener('keydown', (e) => {
-    if (!e.isTrusted || e.altKey) return;
+    if (!e.isTrusted) return;
     let name = null;
-    if (e.key === 'F5') name = 'reload';
+    if (e.altKey) {
+      if (e.ctrlKey || e.shiftKey || e.metaKey) return;
+      name = ALT_KEYS[String(e.key).toLowerCase()] || null;
+    } else if (e.key === 'F5') name = 'reload';
     else if (!(e.ctrlKey || e.metaKey)) return;
     else if (e.key === 'Tab') name = e.shiftKey ? 'prev_tab' : 'next_tab';
     else name = (e.shiftKey ? SHIFT_KEYS : KEYS)[String(e.key).toLowerCase()] || null;
@@ -467,6 +476,81 @@ pub struct Panes {
     entries: Arc<Mutex<HashMap<String, PaneEntry>>>,
     gate: Mutex<()>,
     last_rect: Mutex<Option<PaneRect>>,
+    /// Tabs with forced dark mode; kept while a tab sleeps.
+    dark: Mutex<HashSet<String>>,
+}
+
+impl Panes {
+    pub fn set_dark(&self, id: &str, on: bool) -> CmdResult<()> {
+        if !valid_id(id) {
+            return Err(CmdError::new("invalid_input", "invalid pane id"));
+        }
+        let mut dark = self.dark.lock();
+        if on {
+            dark.insert(id.to_string());
+        } else {
+            dark.remove(id);
+        }
+        Ok(())
+    }
+}
+
+/// The native webview of tab `id`, if it has one.
+pub fn webview(app: &AppHandle, id: &str) -> Option<tauri::Webview> {
+    app.get_webview(&label(id))
+}
+
+/// What the vault says a new page should be created with.
+#[derive(Default)]
+struct PageSetup {
+    identity: Option<HardwareProfile>,
+    guard_on: bool,
+    scripts: String,
+}
+
+fn page_setup(state: &AppState) -> PageSetup {
+    let vault = state.vault.lock();
+    let Some(data) = vault.as_ref().map(|v| v.data()) else {
+        return PageSetup { guard_on: true, ..Default::default() };
+    };
+    let s = &data.settings;
+    #[allow(unused_mut)]
+    let mut config = PageScriptConfig {
+        cookie_banners: s.cookie_banners,
+        youtube: s.youtube_cleaner,
+        search_cockpit: s.search_cockpit,
+        accent: data.theme.accent.clone(),
+        skip: data.shield_exceptions.clone(),
+        ..Default::default()
+    };
+    // Test builds treat local test pages as the search engine / as YouTube.
+    #[cfg(feature = "e2e")]
+    {
+        config.search_hosts = vec!["127.0.0.1".into()];
+        config.youtube_hosts = vec!["localhost".into()];
+    }
+    PageSetup {
+        identity: (s.fingerprint_guard && data.hardware_seed != 0).then(|| HardwareProfile::from_seed(data.hardware_seed)),
+        guard_on: s.fingerprint_guard,
+        scripts: page_scripts::bundle(&config),
+    }
+}
+
+/// Close the native webviews of `ids` (all if `None`) so the next sync builds them again.
+pub fn reset(app: &AppHandle, state: &AppState, ids: Option<Vec<String>>) -> CmdResult<()> {
+    let panes = &state.panes;
+    let _serial = panes.gate.lock();
+    let ids: Vec<String> = match ids {
+        Some(ids) => ids,
+        None => panes.entries.lock().keys().cloned().collect(),
+    };
+    for id in ids.iter().filter(|id| valid_id(id)) {
+        panes.entries.lock().remove(id);
+        if let Some(wv) = webview(app, id) {
+            wv.close().map_err(CmdError::internal)?;
+        }
+    }
+    Ok(())
 }
 
 fn label(id: &str) -> String {
@@ -546,7 +630,7 @@ fn create_pane(
     let window = app.get_window(MAIN_LABEL).ok_or("main window missing")?;
     let parsed = Url::parse(url).map_err(|e| e.to_string())?;
     let token = new_token()?;
-    let guard_on = state.vault.lock().as_ref().is_none_or(|v| v.data().settings.fingerprint_guard);
+    let setup = page_setup(state);
 
     let nav_app = app.clone();
     let nav_entries = state.panes.entries.clone();
@@ -588,8 +672,14 @@ fn create_pane(
             }
             emit(&title_app, &PaneEvent::Title { id: title_id.clone(), title: clip(&title, MAX_TITLE_CHARS) });
         });
-    if guard_on {
-        builder = builder.initialization_script_for_all_frames(state.shield.fingerprint_guard_script());
+    if setup.guard_on {
+        builder = match &setup.identity {
+            Some(profile) => builder.initialization_script_for_all_frames(profile.guard_script()),
+            None => builder.initialization_script_for_all_frames(state.shield.fingerprint_guard_script()),
+        };
+    }
+    if !setup.scripts.is_empty() {
+        builder = builder.initialization_script(setup.scripts);
     }
     #[cfg(not(windows))]
     {
@@ -616,12 +706,20 @@ fn create_pane(
         wv.hide().map_err(|e| e.to_string())?;
     }
     #[cfg(windows)]
-    install_hooks(app, state, id, url, &wv)?;
+    install_hooks(app, state, id, url, setup.identity, &wv)?;
     Ok(())
 }
 
 #[cfg(windows)]
-fn install_hooks(app: &AppHandle, state: &AppState, id: &str, url: &str, wv: &tauri::Webview) -> Result<(), String> {
+fn install_hooks(
+    app: &AppHandle,
+    state: &AppState,
+    id: &str,
+    url: &str,
+    identity: Option<HardwareProfile>,
+    wv: &tauri::Webview,
+) -> Result<(), String> {
+    let resume_app = app.clone();
     let entries = state.panes.entries.clone();
     let entry_id = id.to_string();
     let event_app = app.clone();
@@ -633,6 +731,16 @@ fn install_hooks(app: &AppHandle, state: &AppState, id: &str, url: &str, wv: &ta
         id: id.to_string(),
         shield: state.shield.clone(),
         downloads: state.downloads.clone(),
+        identity,
+        force_dark: state.panes.dark.lock().contains(id),
+        pulse: state.pulse.clone(),
+        resume_later: Box::new(move |download, wait| {
+            let app = resume_app.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(wait);
+                let _ = app.run_on_main_thread(move || crate::webview2::resume_download(download));
+            });
+        }),
         top_url: Box::new(move || entries.lock().get(&entry_id).map(|e| e.committed.clone()).unwrap_or_default()),
         emit: Box::new(move |event| emit(&event_app, &event)),
         document_kept: Box::new(move |document| {
@@ -885,7 +993,7 @@ mod tests {
     #[test]
     fn page_script_names_every_shortcut_the_shell_accepts() {
         let script = pane_script(TOKEN);
-        for name in ["new_tab", "new_private_tab", "close_tab", "next_tab", "prev_tab", "focus_address", "reload", "bookmark", "bookmarks", "history", "downloads", "palette", "ghost"] {
+        for name in ["new_tab", "new_private_tab", "close_tab", "next_tab", "prev_tab", "focus_address", "reload", "bookmark", "bookmarks", "history", "downloads", "palette", "ghost", "force_dark", "read_area", "qr_code"] {
             assert!(Shortcut::parse(name).is_some() && script.contains(&format!("'{name}'")), "{name}");
         }
         assert!(script.contains("isTrusted"), "pages must not synthesise shortcuts");

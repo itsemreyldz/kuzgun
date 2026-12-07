@@ -6,7 +6,7 @@ Drives the **real desktop app** (WebView2) with WebdriverIO through `tauri-drive
 cd e2e
 npm install
 npm run drivers     # tauri-driver (cargo) + the msedgedriver that matches the installed WebView2 exactly
-npm run all         # build the app with --features custom-protocol,e2e, then run the suite (~1 min)
+npm run all         # build the interface and the app (--features custom-protocol,e2e), then run the suite (~3 min)
 ```
 
 Every run copies the exe to `e2e/run/` and starts it in portable mode (`KUZGUN_PORTABLE=1`), so it always
@@ -43,5 +43,15 @@ page, and `e2e_pane_key` sends a trusted key press through the engine. Release b
 Note that `ExecuteScript` (behind `e2e_pane_eval`) counts as a user gesture. `e2e` builds also pass msedgedriver's `--remote-debugging-port`
 to WebView2 explicitly, because WebView2 ignores the environment variable once the app sets its own
 browser arguments.
+
+## Power tools, search and game mode (`test/tools.e2e.mjs`)
+
+* bookmark import reads only the fixture folder named by `KUZGUN_E2E_IMPORT_ROOT`, and the clipboard
+  is a test buffer, so the suite never touches your browsers or clipboard
+* Alt+D is checked by reading pixels back, Alt+S by recognising a rendered page, Alt+Q by decoding the code
+* game mode is triggered by a real full-screen window (`scripts/fake-game.ps1`); it covers the screen
+  for a few seconds
+* Google never finishes its bot check for a WebDriver-driven browser, so the real result page is
+  checked in a second copy of the app started without WebDriver (`test/standalone.mjs`, needs internet)
 
 Windows only. Do not call `setWindowSize`: msedgedriver emulates the viewport instead of resizing the window.

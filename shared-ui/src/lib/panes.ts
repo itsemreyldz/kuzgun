@@ -91,6 +91,20 @@ export const panes = {
     return rects.get(id);
   },
 
+  /** Wait until nothing covers the pages and the shell has the layout (before taking a picture of one). */
+  async whenShown(): Promise<void> {
+    const pause = () => new Promise<void>((done) => setTimeout(done, 20));
+    for (let i = 0; i < 25 && (suspended.size > 0 || scheduled || inflight); i++) await pause();
+    await pause(); // one more frame for the page to paint
+  },
+
+  /** The shell closed pages on its own: send the layout again so they are recreated. */
+  invalidate(): void {
+    lastSent = '';
+    dirty = true;
+    schedule();
+  },
+
   /** Hide every native page while `reason` is active (an overlay or a drag is on top of the content). */
   suspend(reason: string, on: boolean): void {
     const had = suspended.has(reason);

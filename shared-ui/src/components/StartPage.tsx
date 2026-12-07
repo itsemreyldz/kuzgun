@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, type FormEvent, type ReactNode } from 'react';
 import { useUI } from '../store';
 import { siteOf } from '../lib/site';
 import { shortUrl } from '../lib/telemetry';
@@ -6,7 +6,7 @@ import { titleFor } from '../lib/url';
 import { openUrl } from './BookmarksDrawer';
 import { monogram } from './TabStrip';
 import { Button, Kbd } from './ui';
-import { EyeOffIcon } from './icons';
+import { EyeOffIcon, SearchIcon } from './icons';
 
 const MAX_CARDS = 8;
 
@@ -44,7 +44,35 @@ function Stat({ label, value, children }: { label: string; value: ReactNode; chi
   );
 }
 
-/** New-tab page: session restore, quick access, what the vault holds. */
+/** Search from the page itself. Typed addresses open as they would from the address bar. */
+function SearchBox({ tabId }: { tabId: string }) {
+  const cockpit = useUI((s) => s.vault?.data.settings.search_cockpit ?? true);
+  const name = cockpit ? 'KUZGUN Arama' : 'DuckDuckGo ile ara';
+  const submit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const query = String(new FormData(e.currentTarget).get('q') ?? '').trim();
+    if (query) void useUI.getState().navigate(tabId, query);
+  };
+  return (
+    <form role="search" onSubmit={submit} className="flex w-full gap-2">
+      <div className="relative min-w-0 flex-1">
+        <SearchIcon aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint" />
+        <input
+          type="search"
+          name="q"
+          aria-label={name}
+          placeholder={name}
+          autoComplete="off"
+          spellCheck={false}
+          className="h-10 w-full rounded-lg border border-line-strong bg-surface pl-9 pr-3 text-[13px] placeholder:text-ink-faint"
+        />
+      </div>
+      <Button type="submit">Ara</Button>
+    </form>
+  );
+}
+
+/** New-tab page: search, session restore, quick access, what the vault holds. */
 export function StartPage({ tabId }: { tabId: string }) {
   const tab = useUI((s) => s.tabs.find((t) => t.id === tabId));
   const vault = useUI((s) => s.vault);
@@ -59,6 +87,9 @@ export function StartPage({ tabId }: { tabId: string }) {
         <div className="max-w-md">
           <EyeOffIcon width={28} height={28} className="text-danger-ink" />
           <h1 className="mt-3 text-lg font-semibold">Gizli sekme</h1>
+          <div className="my-4">
+            <SearchBox tabId={tabId} />
+          </div>
           <p className="mt-1 text-[13px] text-ink-dim">
             Bu sekme geçmişe ve oturum kaydına yazılmaz, ön-bağlantı kullanmaz. Çerezleri sekme kapanınca silinir. İnternet
             servis sağlayıcınız ve ziyaret ettiğiniz siteler bağlantınızı yine görebilir.
@@ -74,9 +105,11 @@ export function StartPage({ tabId }: { tabId: string }) {
         <header className="flex items-baseline justify-between gap-3">
           <h1 className="text-lg font-semibold">Yeni sekme</h1>
           <p className="text-xs text-ink-faint">
-            Aramak için adres çubuğuna yazın <Kbd>Ctrl L</Kbd>
+            Adres çubuğu <Kbd>Ctrl L</Kbd>
           </p>
         </header>
+
+        <SearchBox tabId={tabId} />
 
         {vault?.recovered && (
           <p role="status" className="rounded-lg border border-warn/40 bg-warn/10 px-3 py-2 text-[13px] text-warn">

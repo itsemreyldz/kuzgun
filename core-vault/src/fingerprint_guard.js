@@ -12,16 +12,21 @@
     return;
   }
 
-  // ---- session-stable PRNG (mulberry32) so repeated reads stay consistent ----
-  let state = 0x9e3779b9;
-  try {
-    state = crypto.getRandomValues(new Uint32Array(1))[0] || state;
-  } catch (_) { /* keep default seed */ }
-  const rand = () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let t = Math.imul(state ^ (state >>> 15), 1 | state);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  // ---- the hardware profile chosen by the user (null: defaults, per-session noise) ----
+  const PROFILE = /*__KZ_PROFILE__*/null;
+  let seed = PROFILE ? PROFILE.seed >>> 0 : 0x9e3779b9;
+  if (!PROFILE) {
+    try {
+      seed = crypto.getRandomValues(new Uint32Array(1))[0] || seed;
+    } catch (_) { /* keep default seed */ }
+  }
+  // Different per site, so noise cannot link visits across sites.
+  for (const c of String(location.hostname)) seed = Math.imul(seed ^ c.charCodeAt(0), 0x01000193) >>> 0;
+  // The same position always gets the same noise: reading twice gives the same answer.
+  const noise = (i) => {
+    let t = Math.imul((seed + i) | 0, 0x6d2b79f5);
+    t = Math.imul(t ^ (t >>> 15), 0x2c1b3c6d);
+    return ((t ^ (t >>> 13)) >>> 0) / 4294967296;
   };
 
   // ---- reporting (max 50 reports per API per page to avoid event floods) ----
@@ -60,7 +65,7 @@
   const perturb = (img) => {
     const d = img.data;
     for (let i = 0; i < d.length; i += 4 * 97) {
-      d[i] ^= rand() < 0.5 ? 0 : 1; // flip the red LSB on sparse pixels
+      d[i] ^= noise(i) < 0.5 ? 0 : 1; // flip the red LSB on sparse pixels
     }
     return img;
   };
@@ -105,8 +110,8 @@
   for (const name of ['WebGLRenderingContext', 'WebGL2RenderingContext']) {
     const proto = window[name] && window[name].prototype;
     patch(proto, 'getParameter', (orig) => function getParameter(p) {
-      if (p === UNMASKED_VENDOR) { report('webgl.vendor'); return 'Google Inc.'; }
-      if (p === UNMASKED_RENDERER) { report('webgl.renderer'); return 'ANGLE (Generic Renderer)'; }
+      if (p === UNMASKED_VENDOR) { report('webgl.vendor'); return PROFILE ? PROFILE.vendor : 'Google Inc.'; }
+      if (p === UNMASKED_RENDERER) { report('webgl.renderer'); return PROFILE ? PROFILE.renderer : 'ANGLE (Generic Renderer)'; }
       return orig.call(this, p);
     });
   }
@@ -119,7 +124,7 @@
     report('audio.getChannelData');
     if (!noisedBuffers.has(data)) {
       noisedBuffers.add(data);
-      for (let i = 0; i < data.length; i += 100) data[i] += (rand() - 0.5) * 1e-7;
+      for (let i = 0; i < data.length; i += 100) data[i] += (noise(i) - 0.5) * 1e-7;
     }
     return data;
   });
@@ -127,7 +132,7 @@
   patch(anProto, 'getFloatFrequencyData', (orig) => function getFloatFrequencyData(arr) {
     orig.call(this, arr);
     report('audio.getFloatFrequencyData');
-    for (let i = 0; i < arr.length; i += 7) arr[i] += (rand() - 0.5) * 1e-4;
+    for (let i = 0; i < arr.length; i += 7) arr[i] += (noise(i) - 0.5) * 1e-4;
   });
 
   // ---- navigator hardware hints ----
@@ -140,6 +145,20 @@
     nativeSrc.set(getter, origToString.call(desc.get));
     Object.defineProperty(navProto, name, { ...desc, get: getter });
   };
-  spoof('hardwareConcurrency', 4);
-  spoof('deviceMemory', 8);
+  spoof('hardwareConcurrency', PROFILE ? PROFILE.cores : 4);
+  spoof('deviceMemory', PROFILE ? PROFILE.memory : 8);
+
+  // ---- screen: only ever a size the window actually fits on ----
+  const screenProto = PROFILE && window.Screen && Screen.prototype;
+  if (screenProto) {
+    const [w, h] = PROFILE.screen;
+    const fits = () => w >= Math.max(window.innerWidth, window.outerWidth) && h >= Math.max(window.innerHeight, window.outerHeight);
+    for (const [name, value] of [['width', w], ['availWidth', w], ['height', h], ['availHeight', h - 40]]) {
+      const desc = Object.getOwnPropertyDescriptor(screenProto, name);
+      if (!desc || !desc.get) continue;
+      const getter = function () { return fits() ? value : desc.get.call(this); };
+      nativeSrc.set(getter, origToString.call(desc.get));
+      Object.defineProperty(screenProto, name, { ...desc, get: getter });
+    }
+  }
 })();

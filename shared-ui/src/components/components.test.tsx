@@ -93,6 +93,11 @@ describe('OnboardingWizard', () => {
       memory_saver: true,
       sleep_after_minutes: 15,
       preconnect: true,
+      search_cockpit: true,
+      cookie_banners: true,
+      youtube_cleaner: true,
+      game_mode_auto: true,
+      dpi_optimize: false,
     });
     expect(useUI.getState().phase).toBe('unlocked');
   });
@@ -358,6 +363,14 @@ describe('SplitViewManager', () => {
     expect(screen.getByTestId('start-page')).toBeInTheDocument();
   });
 
+  it('searching from the new-tab page goes to KUZGUN Search in that tab', async () => {
+    const user = userEvent.setup();
+    useUI.setState({ tabs: [tab('a')], activeTabId: 'a', stats: STATS, vault: makeVault() });
+    render(<SplitViewManager />);
+    await user.type(screen.getByRole('searchbox', { name: 'KUZGUN Arama' }), 'kara kuzgun{Enter}');
+    await waitFor(() => expect(useUI.getState().tabs[0]?.url).toBe('https://www.google.com/search?udm=14&q=kara%20kuzgun'));
+  });
+
   it('reports its box to the shell and withdraws it when the placeholder goes away', () => {
     const spy = vi
       .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
@@ -587,6 +600,18 @@ describe('App phases', () => {
     b.vaultSnapshot.mockResolvedValue(null);
     render(<App />);
     expect(await screen.findByRole('button', { name: 'Başla' })).toBeInTheDocument();
+  });
+
+  it('a portable copy offers the download page, never the installer', async () => {
+    const user = userEvent.setup();
+    b.appInfo.mockResolvedValue({ name: 'KUZGUN', version: '0.1.0', portable: true, data_dir: 'D:/KuzgunData', target: 'windows-x86_64', vault_exists: true, unlocked: true });
+    b.vaultSnapshot.mockResolvedValue(makeVault());
+    render(<App />);
+    await screen.findByLabelText('Sistem telemetrisi');
+    act(() => useUI.setState({ update: { version: '0.2.0', current_version: '0.1.0', notes: null, date: null, downloaded: false } }));
+    await user.click(screen.getByRole('button', { name: /v0.2.0 YAYINDA/ }));
+    expect(b.appUpdateInstall).not.toHaveBeenCalled();
+    expect(useUI.getState().tabs.map((t) => t.url)).toContain('https://github.com/itsemreyldz/kuzgun/releases/latest');
   });
 
   it('the status bar shows live telemetry', async () => {

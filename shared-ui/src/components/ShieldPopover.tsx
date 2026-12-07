@@ -1,5 +1,6 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { activeTab, useUI } from '../store';
+import { bridge } from '../lib/bridge';
 import { usePaneSuspend } from '../lib/panes';
 import { siteOf } from '../lib/site';
 import { hostOf } from '../lib/url';
@@ -16,6 +17,10 @@ export function ShieldPopover() {
   const box = useRef<HTMLDivElement>(null);
   usePaneSuspend(true, 'shield');
   useDialogFocus(box, () => setOpen(false), false);
+  const [profile, setProfile] = useState('');
+  useEffect(() => {
+    void bridge.identityGet().then((p) => setProfile(p.id), () => {});
+  }, []);
 
   const site = siteOf(tab?.url);
   const settings = vault?.settings;
@@ -43,7 +48,7 @@ export function ShieldPopover() {
         ref={box}
         role="dialog"
         aria-label="Kalkan denetimi"
-        className="glass kz-pop absolute left-0 top-9 z-50 flex max-h-[min(520px,70vh)] w-[340px] flex-col rounded-lg shadow-2xl"
+        className="glass kz-pop absolute left-0 top-9 z-50 flex max-h-[min(640px,80vh)] w-[340px] flex-col rounded-lg shadow-2xl"
       >
         <header className="border-b border-line px-4 py-3">
           <p className="telemetry text-ink-faint">SİTE GİZLİLİĞİ</p>
@@ -77,7 +82,15 @@ export function ShieldPopover() {
                 {settings?.block_third_party_cookies ? 'Engelleniyor' : 'İzinli'}
               </dd>
             </div>
+            <div className="flex justify-between gap-3">
+              <dt className="text-ink-dim">Donanım profili</dt>
+              <dd className="font-mono">{profile}</dd>
+            </div>
           </dl>
+          <div className="flex flex-col gap-1.5 py-2">
+            <Button onClick={() => useUI.getState().openTool({ kind: 'rotate' })}>Yeni Donanım Profili Üret</Button>
+            <Button onClick={() => useUI.getState().openTool({ kind: 'email' })}>@mail.kuzgun.app Geçici E-Posta Üret</Button>
+          </div>
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto border-t border-line px-4 py-2">

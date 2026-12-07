@@ -18,10 +18,13 @@ const PLAIN: Record<string, ShortcutAction> = {
 };
 const SHIFTED: Record<string, ShortcutAction> = { n: 'new_private_tab', r: 'reload', x: 'ghost' };
 
-/** AltGr arrives as Ctrl+Alt (it types `@`, `€` on Turkish keyboards), so Alt disables matching. */
+/** Page tools sit on Alt alone. */
+const ALTERNATE: Record<string, ShortcutAction> = { d: 'force_dark', s: 'read_area', q: 'qr_code' };
+
+/** AltGr arrives as Ctrl+Alt (it types `@`, `€` on Turkish keyboards), so Alt only matches alone. */
 export function shortcutFor(e: KeyLike): ShortcutAction | null {
-  if (e.altKey) return null;
   const mod = e.ctrlKey || e.metaKey;
+  if (e.altKey) return mod || e.shiftKey ? null : (ALTERNATE[e.key.toLowerCase()] ?? null);
   if (e.key === 'F5') return !e.shiftKey || mod ? 'reload' : null;
   if (!mod) return null;
   if (e.key === 'Tab') return e.shiftKey ? 'prev_tab' : 'next_tab';

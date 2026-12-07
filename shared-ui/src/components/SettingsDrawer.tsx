@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react';
 import { useUI } from '../store';
+import { bridge } from '../lib/bridge';
 import type { DecoyKind, Settings } from '../lib/types';
 import { Button, Drawer, inputClass, Switch } from './ui';
 
@@ -7,6 +9,11 @@ const SLEEP_CHOICES = [5, 15, 30, 60, 120];
 export function SettingsDrawer() {
   const settings = useUI((s) => s.vault?.data.settings);
   const info = useUI((s) => s.info);
+  // What this run actually does; the switch takes effect after a restart.
+  const [proxied, setProxied] = useState<boolean | null>(null);
+  useEffect(() => {
+    void bridge.dpiRunning().then(setProxied, () => {});
+  }, []);
   if (!settings) return null;
   const set = (patch: Partial<Settings>) => void useUI.getState().saveSettings({ ...settings, ...patch });
   const minutes = SLEEP_CHOICES.includes(settings.sleep_after_minutes)
@@ -34,6 +41,28 @@ export function SettingsDrawer() {
             onChange={(v) => set({ fingerprint_guard: v })}
           />
           <Switch label="Geçmişi kaydet" checked={settings.save_history} onChange={(v) => set({ save_history: v })} />
+        </div>
+
+        <h3 className={heading}>ARAMA VE SAYFA TEMİZLİĞİ</h3>
+        <div className={group}>
+          <Switch
+            label="KUZGUN Arama"
+            description="Google sonuçlarını reklamsız KUZGUN görünümünde gösterir (kapalıyken DuckDuckGo)"
+            checked={settings.search_cockpit}
+            onChange={(v) => set({ search_cockpit: v })}
+          />
+          <Switch
+            label="Çerez kutularını reddet"
+            description="Onay vermez; reddeder veya gizler"
+            checked={settings.cookie_banners}
+            onChange={(v) => set({ cookie_banners: v })}
+          />
+          <Switch
+            label="YouTube reklamlarını atla"
+            description="Yeni açılan sayfalarda geçerli olur"
+            checked={settings.youtube_cleaner}
+            onChange={(v) => set({ youtube_cleaner: v })}
+          />
         </div>
 
         <h3 className={heading}>PERFORMANS</h3>
@@ -65,10 +94,39 @@ export function SettingsDrawer() {
             checked={settings.preconnect}
             onChange={(v) => set({ preconnect: v })}
           />
+          <Switch
+            label="Oyun Modu: otomatik"
+            description="Tam ekran oyunda sekmeleri uyutur, indirmeleri yavaşlatır"
+            checked={settings.game_mode_auto}
+            onChange={(v) => set({ game_mode_auto: v })}
+          />
+        </div>
+
+        <h3 className={heading}>AĞ</h3>
+        <div className={group}>
+          <Switch
+            label="Ağ Bağlantı Kararlılığı & DPI Optimizasyonu (Encrypted DoH & TLS Fragmentation)"
+            description="Sadece tarayıcı trafiğini optimize eder, oyun pingini etkilemez"
+            checked={settings.dpi_optimize}
+            onChange={(v) => set({ dpi_optimize: v })}
+          />
+          <p className="py-2 text-xs text-ink-dim">
+            Açıkken alan adları Cloudflare (1.1.1.1) veya Google (8.8.8.8) DoH hizmetine sorulur. VPN değildir; IP adresinizi gizlemez.
+          </p>
+          {proxied !== null && proxied !== settings.dpi_optimize && (
+            <div className="flex min-h-11 items-center justify-between gap-3" role="status">
+              <span className="text-xs text-warn">Yeniden başlatınca geçerli olur</span>
+              <Button onClick={() => void bridge.appRelaunch()}>Şimdi yeniden başlat</Button>
+            </div>
+          )}
         </div>
 
         <h3 className={heading}>UYGULAMA</h3>
         <div className={group}>
+          <div className="flex min-h-11 items-center justify-between gap-3 text-[13px] font-medium">
+            Chrome, Edge, Brave yer imleri
+            <Button onClick={() => useUI.getState().openTool({ kind: 'import' })}>İçe aktar</Button>
+          </div>
           <Switch label="Otomatik güncelleme" description="İmzalı sürümler ve filtre listesi" checked={settings.auto_update} onChange={(v) => set({ auto_update: v })} />
           <label className="flex min-h-11 items-center justify-between gap-3 text-[13px] font-medium">
             Panik ekranı kılığı

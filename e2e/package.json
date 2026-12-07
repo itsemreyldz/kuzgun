@@ -6,7 +6,7 @@
   "description": "End-to-end suite: the real KUZGUN desktop app driven through tauri-driver + msedgedriver + WebdriverIO.",
   "scripts": {
     "drivers": "node scripts/install-drivers.mjs",
-    "build:app": "cargo build --manifest-path ../desktop-client/src-tauri/Cargo.toml --features custom-protocol,e2e",
+    "build:app": "npm --prefix ../shared-ui run build && cargo build --manifest-path ../desktop-client/src-tauri/Cargo.toml --features custom-protocol,e2e",
     "test": "mocha",
     "all": "npm run build:app && npm run test"
   },

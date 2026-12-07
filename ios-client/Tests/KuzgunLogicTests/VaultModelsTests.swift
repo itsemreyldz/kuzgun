@@ -44,6 +44,15 @@ final class VaultModelsTests: XCTestCase {
         XCTAssertTrue(t.contains("\"glass_opacity\":0.5"), t)
     }
 
+    func testSavingSettingsKeepsTheDesktopOnlyChoices() throws {
+        let v = try VaultJSON.parse(#"{"schema_version":4,"settings":{"dpi_optimize":true,"search_cockpit":false},"hardware_seed":4000000000}"#)
+        XCTAssertEqual(v.hardwareSeed, 4_000_000_000)
+        let s = try VaultJSON.encode(v.settings)
+        XCTAssertTrue(s.contains("\"dpi_optimize\":true"), s)
+        XCTAssertTrue(s.contains("\"search_cockpit\":false"), s)
+        XCTAssertTrue(s.contains("\"game_mode_auto\":true"), s)
+    }
+
     func testTelemetryMatchesTheWebImplementation() {
         XCTAssertEqual(Telemetry.nodeId("abc"), "20331")
         XCTAssertEqual(Telemetry.nodeId("kuzgun"), "08373")
