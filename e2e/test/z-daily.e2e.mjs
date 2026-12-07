@@ -184,6 +184,32 @@ describe('KUZGUN desktop — address bar answers and the vault', function () {
     await until('capture allowed again', async () => (await invoke('e2e_capture_affinity')) === 0);
   });
 
+  it('repairs a broken site from the shield card by relaxing protection for it only', async () => {
+    await typeAddress(site.url);
+    await onPage('/', 'Kuzgun Test Sayfası');
+    await click('[aria-label="Kalkan denetimi"]');
+    await click('button=Siteyi onar');
+    await until('shield off for this site', async () => /SHIELD OFF/.test(await text('header')), { timeout: 15000 });
+    assert.deepEqual((await invoke('vault_snapshot')).data.shield_exceptions, ['127.0.0.1']);
+    await click('[role="dialog"][aria-label="Kalkan denetimi"] [role="switch"]');
+    await until('shield on again', async () => /SHIELD ON/.test(await text('header')), { timeout: 15000 });
+    await session.browser.keys('Escape');
+  });
+
+  it('reports weak passwords on request', async () => {
+    await click('[aria-label="KUZGUN başlatıcı"]');
+    await click('//div[@role="menu"]//button[.//span[normalize-space()="Kasa ve parolalar"]]');
+    await click('button=Zayıf ve tekrarlanan parolaları denetle');
+    await until('a verdict', async () => /parola yok|zayıf|aynı/.test(await text('aside[role="dialog"] [role="status"]')));
+    await closePanel();
+  });
+
+  it('reads today’s rates from the central bank (needs the internet)', async () => {
+    const rates = await invoke('exchange_rates');
+    assert.ok(rates.lira_per.USD > 1 && rates.lira_per.EUR > 1, JSON.stringify(rates));
+    assert.equal(rates.lira_per.TRY, 1);
+  });
+
   it('opens an innocent vault with the second password', async () => {
     await invoke('decoy_set', { password: DECOY });
     await click('[aria-label="Kasayı kilitle"]');
