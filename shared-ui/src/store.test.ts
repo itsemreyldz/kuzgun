@@ -535,3 +535,20 @@ describe('bookmarks and per-site shield', () => {
     expect(useUI.getState()).toMatchObject({ paletteOpen: false, shieldOpen: true });
   });
 });
+
+describe('entering the current address again', () => {
+  it('reloads the page and keeps its title', async () => {
+    useUI.setState({ phase: 'unlocked', tabs: [makeTab({ id: 'a', url: 'https://a.example/', title: 'Sayfa başlığı' })], activeTabId: 'a' });
+    await useUI.getState().navigate('a', 'https://a.example/');
+    expect(bridge.paneHistory).toHaveBeenCalledWith('a', 'reload');
+    expect(useUI.getState().tabs[0]!.title).toBe('Sayfa başlığı');
+  });
+
+  it('does not ask to reload a page that has no webview yet', async () => {
+    useUI.setState({ phase: 'unlocked', tabs: [makeTab({ id: 'a', url: 'https://a.example/', asleep: true })], activeTabId: 'a' });
+    vi.mocked(bridge.paneHistory).mockClear();
+    await useUI.getState().navigate('a', 'https://a.example/');
+    expect(bridge.paneHistory).not.toHaveBeenCalled();
+    expect(useUI.getState().tabs[0]!.asleep).toBe(false);
+  });
+});

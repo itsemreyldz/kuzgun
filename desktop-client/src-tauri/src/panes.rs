@@ -269,6 +269,15 @@ pub struct PaneEntry {
     pub rect: Option<PaneRect>,
 }
 
+impl PaneEntry {
+    /// The last navigation did not replace the document: forget its address, or the
+    /// next sync would "navigate back" and reload the page under the user.
+    pub fn keep_document(&mut self, document: String) {
+        self.url = document.clone();
+        self.committed = document;
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Op {
     Create { id: String, url: String, private: bool, rect: PaneRect, show: bool },
@@ -618,12 +627,19 @@ fn install_hooks(app: &AppHandle, state: &AppState, id: &str, url: &str, wv: &ta
     let event_app = app.clone();
     let shield_app = app.clone();
     let download_app = app.clone();
+    let kept_entries = state.panes.entries.clone();
+    let kept_id = id.to_string();
     let hooks = crate::webview2::Hooks {
         id: id.to_string(),
         shield: state.shield.clone(),
         downloads: state.downloads.clone(),
         top_url: Box::new(move || entries.lock().get(&entry_id).map(|e| e.committed.clone()).unwrap_or_default()),
         emit: Box::new(move |event| emit(&event_app, &event)),
+        document_kept: Box::new(move |document| {
+            if let Some(e) = kept_entries.lock().get_mut(&kept_id) {
+                e.keep_document(document);
+            }
+        }),
         shield_changed: Box::new(move || crate::shield_changed(&shield_app)),
         downloads_changed: Box::new(move || crate::downloads_changed(&download_app)),
     };
@@ -949,6 +965,16 @@ mod tests {
         live.get_mut("a").unwrap().url = "https://a.example/next".into();
         let echo = [spec("a", "https://a.example/next", Some(rect(0.0)))];
         assert!(plan(&live, &echo, FALLBACK).is_empty());
+    }
+
+    #[test]
+    fn a_navigation_that_became_a_download_does_not_reload_the_page() {
+        // The engine announced "/file", then turned it into a download.
+        let mut live = HashMap::new();
+        live.insert("a".to_string(), entry("https://a.example/file", true, Some(rect(0.0))));
+        live.get_mut("a").unwrap().keep_document("https://a.example/".into());
+        let ui = [spec("a", "https://a.example/", Some(rect(0.0)))];
+        assert!(plan(&live, &ui, FALLBACK).is_empty());
     }
 
     #[test]

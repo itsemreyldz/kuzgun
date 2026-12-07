@@ -545,9 +545,20 @@ export const useUI = create<UIState>((set, get) => {
         fail(e);
         return;
       }
-      patchTab(id, (t) => ({ ...t, url, title: titleFor(url), asleep: false, error: null, lastActive: Date.now() }));
+      // Entering the address the page already shows means "load it again": the shell only
+      // navigates when the address changes, so ask it to reload and keep the title.
+      const before = get().tabs.find((t) => t.id === id);
+      const again = before?.url === url && !before.asleep && before.error?.code !== 'blocked';
+      patchTab(id, (t) => ({ ...t, url, title: again ? t.title : titleFor(url), asleep: false, error: null, lastActive: Date.now() }));
       set((s) => ({ tabs: enforceLiveLimit(s.tabs, visibleIds(s)) }));
       scheduleVisit(id);
+      if (again) {
+        try {
+          await bridge.paneHistory(id, 'reload');
+        } catch (e) {
+          fail(e);
+        }
+      }
     },
 
     async pageAction(action) {

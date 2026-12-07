@@ -40,6 +40,8 @@ pub struct Hooks {
     /// The URL of the page the pane currently shows.
     pub top_url: Box<dyn Fn() -> String + Send>,
     pub emit: Box<dyn Fn(PaneEvent) + Send>,
+    /// A navigation turned out not to replace the document (it became a download).
+    pub document_kept: Box<dyn Fn(String) + Send>,
     /// The shield logged something new.
     pub shield_changed: Box<dyn Fn() + Send>,
     pub downloads_changed: Box<dyn Fn() + Send>,
@@ -287,11 +289,14 @@ unsafe fn downloads(core: &ICoreWebView2, hooks: &Shared) -> windows_core::Resul
             OPERATIONS.with(|m| m.borrow_mut().insert(id, operation));
             (hooks.downloads_changed)();
 
-            // A download is not a page change: keep the address bar on the document.
+            // A download is not a page change: keep the shell and the address bar on the document.
             if let Some(webview) = webview {
                 let document = wide_string(|p| webview.Source(p))?;
                 if panes::is_page_url(&document) {
+                    (hooks.document_kept)(document.clone());
                     (hooks.emit)(PaneEvent::Location { id: hooks.id.clone(), url: document });
+                    let title = wide_string(|p| webview.DocumentTitle(p))?;
+                    (hooks.emit)(PaneEvent::Title { id: hooks.id.clone(), title });
                 }
             }
             Ok(())

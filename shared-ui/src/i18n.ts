@@ -46,5 +46,5 @@ export const STRENGTH_HINT: Record<string, string> = {
   weak: 'Daha uzun veya daha çeşitli bir parola seçin.',
   fair: 'Kabul edilebilir; uzun bir cümle daha güvenlidir.',
   good: 'İyi bir parola.',
-  excellent: 'Mükemmel.',
+  excellent: 'Tahmin edilmesi çok zor.',
 };
