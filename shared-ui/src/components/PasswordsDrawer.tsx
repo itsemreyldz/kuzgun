@@ -5,6 +5,7 @@ import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 
 import { activeTab, useUI } from '../store';
 import { bridge, toCmdError } from '../lib/bridge';
 import { errorText } from '../i18n';
+import { pastSignIn } from '../lib/accounts';
 import type { HealthIssue, CaptureOffer, CredentialInput, CredentialMeta, GeneratorOptions, SecretField } from '../lib/types';
 import { Button, Drawer, Empty, Field, IconButton, inputClass } from './ui';
 import { ClockIcon, EditIcon, EyeIcon, EyeOffIcon, KeyIcon, PlusIcon, TrashIcon, UserIcon } from './icons';
@@ -214,6 +215,23 @@ function ThisSite({ url, tabId, matches, onSaved }: { url: string; tabId: string
     }
   };
 
+  const fillCode = async (id: string) => {
+    try {
+      await bridge.passwordsFillCode(tabId, id);
+      useUI.getState().setPanel(null);
+      say('Doğrulama kodu dolduruldu.');
+    } catch (e) {
+      complain(e);
+    }
+  };
+
+  const [closing, setClosing] = useState<string | null>(null);
+  useEffect(() => {
+    void bridge.accountClosingPage(url).then(setClosing, () => setClosing(null));
+  }, [url]);
+  const history = useUI((s) => s.vault?.data.history);
+  const seen = matches.length ? null : pastSignIn(url, history ?? []);
+
   return (
     <section aria-label="Bu site" className="space-y-2 border-b border-line p-3">
       <h3 className="telemetry text-ink-faint">BU SİTE • {hostOf(webOrigin(url))}</h3>
@@ -223,6 +241,11 @@ function ThisSite({ url, tabId, matches, onSaved }: { url: string; tabId: string
           <Button variant="primary" aria-label={`Doldur: ${m.username || m.title}`} onClick={() => void fill(m.id)}>
             Doldur
           </Button>
+          {m.has_totp && (
+            <Button aria-label={`Doğrulama kodunu doldur: ${m.username || m.title}`} onClick={() => void fillCode(m.id)}>
+              Kodu doldur
+            </Button>
+          )}
         </div>
       ))}
       {offer ? (
@@ -262,6 +285,27 @@ function ThisSite({ url, tabId, matches, onSaved }: { url: string; tabId: string
           Bu sayfadaki girişi kaydet
         </Button>
       )}
+      {seen && (
+        <p className="text-xs text-ink-dim">
+          Bu sitede {new Date(seen).toLocaleDateString('tr-TR')} tarihinde giriş sayfası açmışsınız; kayıtlı bir parola yok.
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button variant="quiet" onClick={() => void useUI.getState().fillPersona()}>
+          Sahte kimlikle doldur
+        </Button>
+        {closing && (
+          <Button
+            variant="quiet"
+            onClick={() => {
+              useUI.getState().setPanel(null);
+              useUI.getState().newTab({ url: closing });
+            }}
+          >
+            Hesabı kapatma veya iptal sayfasını aç
+          </Button>
+        )}
+      </div>
     </section>
   );
 }

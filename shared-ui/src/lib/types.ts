@@ -111,6 +111,7 @@ export interface VaultData {
   snoozed: SnoozedTab[];
   sites: SitePrefs[];
   local: LocalConfig;
+  macros: Macro[];
 }
 
 export interface SnoozedTab {
@@ -304,6 +305,81 @@ export interface ImportResult {
 }
 
 /** A saved login without its secrets. */
+export interface DocumentMeta {
+  id: string;
+  name: string;
+  mime: string;
+  size: number;
+  added_ms: number;
+}
+
+export interface OpenedDocument {
+  name: string;
+  mime: string;
+  /** Base64: the file, or one page of a PDF as a picture. */
+  data: string;
+  pages: number;
+}
+
+export interface HelloStatus {
+  supported: boolean;
+  enabled: boolean;
+}
+
+export interface Macro {
+  name: string;
+  urls: string[];
+  split: boolean;
+  /** `""` leaves the window, `"all"` spans every screen, else a screen number. */
+  screen: string;
+}
+
+export interface SnapshotMeta {
+  id: string;
+  url: string;
+  title: string;
+  saved_ms: number;
+  excerpt: string;
+}
+
+export interface Article {
+  url: string;
+  title: string;
+  saved_ms: number;
+  blocks: { tag: string; text: string }[];
+}
+
+export interface WatchTarget {
+  url: string;
+  title: string;
+  selector: string;
+  value: string;
+}
+
+export interface WatcherInput {
+  url: string;
+  label: string;
+  selector: string;
+  value: string;
+  every_min: number;
+  only_drop: boolean;
+  webhook: string;
+}
+
+export interface Watcher extends WatcherInput {
+  id: string;
+  previous: string;
+  checked_ms: number;
+  changed_ms: number;
+}
+
+export interface WatchChange {
+  label: string;
+  url: string;
+  before: string;
+  after: string;
+}
+
 export interface CredentialMeta {
   id: string;
   title: string;
@@ -471,6 +547,7 @@ export interface PaneSpec {
 
 /** Same names as `Shortcut` in src-tauri/src/shortcuts.rs. */
 export type ShortcutAction =
+  | `macro${1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9}`
   | 'new_tab'
   | 'new_private_tab'
   | 'close_tab'

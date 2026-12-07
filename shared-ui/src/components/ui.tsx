@@ -7,7 +7,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { nodeId } from '../lib/telemetry';
+import { createPortal } from 'react-dom';
 import { usePaneSuspend } from '../lib/panes';
 import { CloseIcon } from './icons';
 
@@ -145,23 +145,20 @@ export const Kbd = ({ children }: { children: ReactNode }) => (
   <kbd className="rounded border border-line bg-white/[0.04] px-1 font-mono text-[10px] text-ink-dim">{children}</kbd>
 );
 
-/** `NODE #00418 • XCHACHA20 ACTIVE • 12 BLOCKED` */
+/** `KASA ŞİFRELİ • 12 İSTEK ENGELLENDİ` */
 export function Telemetry({
-  seed,
   blocked,
   active,
   className = '',
 }: {
-  seed: string;
   blocked: number;
   active: boolean;
   className?: string;
 }) {
   return (
-    <p className={`telemetry whitespace-nowrap text-ink-faint ${className}`} aria-label="Sistem telemetrisi">
-      NODE #{nodeId(seed)} <span aria-hidden="true">•</span> XCHACHA20{' '}
-      <span className={active ? 'text-accent' : 'text-warn'}>{active ? 'ACTIVE' : 'LOCKED'}</span>{' '}
-      <span aria-hidden="true">•</span> <span className="text-ink-dim">{blocked} BLOCKED</span>
+    <p className={`telemetry whitespace-nowrap text-ink-faint ${className}`} aria-label="Durum özeti">
+      <span className={active ? 'text-accent' : 'text-warn'}>{active ? 'KASA ŞİFRELİ' : 'KASA KİLİTLİ'}</span>{' '}
+      <span aria-hidden="true">•</span> <span className="text-ink-dim">{blocked} İSTEK ENGELLENDİ</span>
     </p>
   );
 }
@@ -253,7 +250,8 @@ export function Modal({
   useDialogFocus(box, onClose);
   // Native pages paint above all HTML: they step aside while the dialog is open.
   usePaneSuspend(true, 'modal');
-  return (
+  // Over the whole window, also when opened from inside a side panel.
+  return createPortal(
     <div
       className="kz-fade fixed inset-0 z-[55] flex items-center justify-center bg-black/60 p-4"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
@@ -271,7 +269,8 @@ export function Modal({
         {description && <div className="mt-1 text-[13px] text-ink-dim">{description}</div>}
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

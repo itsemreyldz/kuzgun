@@ -3,7 +3,7 @@
 
 import type { ShortcutAction } from './types';
 
-type KeyLike = Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey'>;
+type KeyLike = Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey'> & { code?: string };
 
 const PLAIN: Record<string, ShortcutAction> = {
   t: 'new_tab',
@@ -24,6 +24,11 @@ const ALTERNATE: Record<string, ShortcutAction> = { d: 'force_dark', s: 'read_ar
 /** AltGr arrives as Ctrl+Alt (it types `@`, `€` on Turkish keyboards), so Alt only matches alone. */
 export function shortcutFor(e: KeyLike): ShortcutAction | null {
   const mod = e.ctrlKey || e.metaKey;
+  if (e.altKey && e.shiftKey && !mod) {
+    // By physical key: Shift turns the digits into symbols that differ per layout.
+    const digit = /^Digit([1-9])$/.exec(e.code ?? '')?.[1];
+    return digit ? (`macro${digit}` as ShortcutAction) : null;
+  }
   if (e.altKey) return mod || e.shiftKey ? null : (ALTERNATE[e.key.toLowerCase()] ?? null);
   if (e.key === 'F5') return !e.shiftKey || mod ? 'reload' : null;
   if (!mod) return null;

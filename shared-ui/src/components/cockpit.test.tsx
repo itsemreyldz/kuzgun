@@ -121,7 +121,7 @@ describe('window chrome', () => {
     useUI.setState({ stats: { ...STATS, blocked_total: 7 } });
     const { container } = render(<StatusBar />);
     expect(container.querySelector('footer')).toHaveClass('h-[26px]');
-    expect(screen.getByLabelText('Sistem telemetrisi')).toHaveTextContent('7 BLOCKED');
+    expect(screen.getByLabelText('Durum özeti')).toHaveTextContent('7 İSTEK ENGELLENDİ');
     expect(screen.getByTestId('tab-count')).toHaveTextContent('2 SEKME • 1 UYUYOR');
     expect(screen.getByLabelText('Klavye kısayolları')).toHaveTextContent('Komutlar');
   });

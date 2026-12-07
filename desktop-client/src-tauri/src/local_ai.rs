@@ -20,6 +20,16 @@ fn agent(timeout: Duration) -> ureq::Agent {
     ureq::Agent::new_with_config(config)
 }
 
+/// Tell the user's own automation about something. Only ever on this computer or
+/// network; the outcome does not matter to the browser.
+pub fn post_json(address: &str, body: &serde_json::Value) {
+    if let Ok(url) = tauri::Url::parse(address) {
+        if core_vault::ai::is_local(&url) {
+            let _ = agent(Duration::from_secs(10)).post(url.as_str()).header("content-type", "application/json").send(body.to_string());
+        }
+    }
+}
+
 fn offline(e: impl ToString) -> CmdError {
     CmdError::new("ai_offline", e.to_string())
 }

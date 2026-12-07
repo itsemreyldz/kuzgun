@@ -627,7 +627,7 @@ describe('App phases', () => {
     b.appInfo.mockResolvedValue({ name: 'KUZGUN', version: '0.1.0', portable: true, data_dir: 'D:/KuzgunData', target: 'windows-x86_64', vault_exists: true, unlocked: true });
     b.vaultSnapshot.mockResolvedValue(makeVault());
     render(<App />);
-    await screen.findByLabelText('Sistem telemetrisi');
+    await screen.findByLabelText('Durum özeti');
     act(() => useUI.setState({ update: { version: '0.2.0', current_version: '0.1.0', notes: null, date: null, downloaded: false } }));
     await user.click(screen.getByRole('button', { name: /v0.2.0 YAYINDA/ }));
     expect(b.appUpdateInstall).not.toHaveBeenCalled();
@@ -639,9 +639,9 @@ describe('App phases', () => {
     b.vaultSnapshot.mockResolvedValue(makeVault());
     b.shieldStats.mockResolvedValue({ ...STATS, blocked_total: 17 });
     render(<App />);
-    const telemetry = await screen.findByLabelText('Sistem telemetrisi');
-    await waitFor(() => expect(telemetry).toHaveTextContent('17 BLOCKED'));
-    expect(telemetry).toHaveTextContent(/NODE #\d{5} • XCHACHA20 ACTIVE/);
+    const telemetry = await screen.findByLabelText('Durum özeti');
+    await waitFor(() => expect(telemetry).toHaveTextContent('17 İSTEK ENGELLENDİ'));
+    expect(telemetry).toHaveTextContent('KASA ŞİFRELİ');
   });
 
   it('locking returns to the unlock screen', async () => {

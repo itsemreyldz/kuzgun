@@ -22,10 +22,10 @@ use std::{
 use tauri::{AppHandle, State, Url};
 
 /// Functions of `window.__kz` the UI may call.
-const TOOLS: [&str; 24] = [
+const TOOLS: [&str; 25] = [
     "applyPrefs", "hideLast", "reader", "paragraphs", "insertTranslations", "clearTranslations", "fingerprints",
     "highlightNew", "toc", "radar", "markSelection", "ruler", "cinema", "warm", "bubble",
-    "closeBubble", "fillIdentity", "media", "control", "captions", "takeAudio", "caption", "facts", "selection",
+    "closeBubble", "fillIdentity", "media", "control", "captions", "takeAudio", "caption", "facts", "selection", "watchTarget",
 ];
 const MAX_ARG_BYTES: usize = 512 * 1024;
 const MAX_FORMS: usize = 50;
@@ -140,6 +140,11 @@ const PREVIEW_HOPS: usize = 3;
 /// from a public one — a page must not make KUZGUN probe the local network.
 fn previewable(target: &Url, page: &Url) -> bool {
     target.origin() == page.origin() || (target.scheme() == "https" && !ai::is_local(target))
+}
+
+/// Whether the shield would stop a page load of `target`.
+pub fn blocked(shield: &Shield, target: &Url) -> bool {
+    shield.check(&Request { url: target.as_str(), source_url: None, resource_type: ResourceType::Document }).is_blocked()
 }
 
 fn fetch_preview(shield: &Shield, target: &str, page: &str) -> CmdResult<(Url, PageSummary)> {

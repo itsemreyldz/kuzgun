@@ -34,6 +34,8 @@ const AiDrawer = lazy(() => import('./components/AiDrawer'));
 const MediaDrawer = lazy(() => import('./components/MediaDrawer'));
 const StationDrawer = lazy(() => import('./components/StationDrawer'));
 const BasketDrawer = lazy(() => import('./components/BasketDrawer'));
+const BagDrawer = lazy(() => import('./components/BagDrawer'));
+const AutomationDrawer = lazy(() => import('./components/AutomationDrawer'));
 
 function NativeRequired() {
   return (
@@ -198,6 +200,8 @@ function Overlays() {
         {panel === 'media' && <MediaDrawer />}
         {panel === 'station' && <StationDrawer />}
         {panel === 'basket' && <BasketDrawer />}
+        {panel === 'bag' && <BagDrawer />}
+        {panel === 'auto' && <AutomationDrawer />}
       </Suspense>
       {palette && <CommandPalette />}
       {clear && <ClearSessionDialog />}

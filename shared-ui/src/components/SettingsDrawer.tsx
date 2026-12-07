@@ -3,6 +3,8 @@ import { useUI } from '../store';
 import { bridge } from '../lib/bridge';
 import type { DecoyKind, Settings } from '../lib/types';
 import { Button, Drawer, inputClass, Switch } from './ui';
+import { HelloSetting } from './HelloSetting';
+import { RecoverySetting } from './RecoverySetting';
 import { DecoyVault, SnoozedList } from './SettingsExtras';
 
 const SLEEP_CHOICES = [5, 15, 30, 60, 120];
@@ -149,8 +151,8 @@ export function SettingsDrawer() {
         <h3 className={heading}>AĞ</h3>
         <div className={group}>
           <Switch
-            label="Ağ Bağlantı Kararlılığı & DPI Optimizasyonu (Encrypted DoH & TLS Fragmentation)"
-            description="Sadece tarayıcı trafiğini optimize eder, oyun pingini etkilemez"
+            label="Bağlantı kararlılığı iyileştirmesi"
+            description="Bazı ağlarda açılmayan sitelere ulaşmayı kolaylaştırır; yalnız tarayıcıyı etkiler, oyunları yavaşlatmaz."
             checked={settings.dpi_optimize}
             onChange={(v) => set({ dpi_optimize: v })}
           />
@@ -163,6 +165,16 @@ export function SettingsDrawer() {
               <Button onClick={() => void bridge.appRelaunch()}>Şimdi yeniden başlat</Button>
             </div>
           )}
+        </div>
+
+        <h3 className={heading}>KASAYI AÇMA</h3>
+        <div className={group}>
+          <HelloSetting />
+        </div>
+
+        <h3 className={heading}>KURTARMA PAKETİ</h3>
+        <div className={group}>
+          <RecoverySetting />
         </div>
 
         <h3 className={heading}>ZORLAMA ALTINDA İKİNCİ PAROLA</h3>

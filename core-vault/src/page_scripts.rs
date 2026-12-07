@@ -14,7 +14,8 @@ pub const COOKIE_CLEANER_JS: &str = include_str!("page_scripts/cookie_cleaner.js
 pub const YOUTUBE_CLEANER_JS: &str = include_str!("page_scripts/youtube_cleaner.js");
 pub const SEARCH_COCKPIT_JS: &str = include_str!("page_scripts/search_cockpit.js");
 pub const FORCE_DARK_JS: &str = include_str!("page_scripts/force_dark.js");
-pub const LOGIN_FILL_JS: &str = include_str!("page_scripts/login_fill.js");
+pub const CODE_FILL_JS: &str = include_str!("page_scripts/code_fill.js");
+const LOGIN_FILL_JS: &str = include_str!("page_scripts/login_fill.js");
 /// Per-tab loudness; installed in every frame, does nothing until asked.
 pub const VOLUME_JS: &str = include_str!("page_scripts/volume.js");
 const TOOLS_JS: &str = include_str!("page_scripts/tools.js");
@@ -62,6 +63,13 @@ pub fn login_fill(origin: &str, username: &str, password: &str) -> String {
     // JSON is a JavaScript literal, so no value can break out of the call.
     let login = serde_json::json!({ "origin": origin, "username": username, "password": password });
     format!("{}({login})", expression(LOGIN_FILL_JS))
+}
+
+/// Write a one-time code into the page, if it still is on `origin`. Evaluates to
+/// `"ok"`, `"no_form"` or `"origin"`.
+pub fn code_fill(origin: &str, code: &str) -> String {
+    let job = serde_json::json!({ "origin": origin, "code": code });
+    format!("{}({job})", expression(CODE_FILL_JS))
 }
 
 /// Evaluates to `{username, password, title}` or `null`.

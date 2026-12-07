@@ -33,6 +33,13 @@ export const ERRORS: Record<string, string> = {
   convert: 'Dönüştürme başarısız oldu. Dosya bozuk veya biçim desteklenmiyor olabilir.',
   bad_pdf: 'Bu dosya okunabilir bir PDF değil.',
   pdf_locked: 'Parola korumalı PDF dosyaları desteklenmiyor.',
+  no_upload_box: 'Bu sayfada dosya yükleme kutusu bulunamadı. Dosyayı sayfaya sürükleyebilirsiniz.',
+  small_picture: 'Bu resim paket için küçük. Daha büyük bir resim seçin.',
+  nothing_to_save: 'Bu sayfada saklanacak bir yazı bulunamadı.',
+  nothing_selected: 'Önce sayfada takip etmek istediğiniz değeri fareyle seçin.',
+  not_watchable: 'Bu değer sayfa ilk yüklendiğinde gelmiyor; bu sitede takip kurulamıyor.',
+  no_code_box: 'Bu sayfada doğrulama kodu kutusu bulunamadı.',
+  hello_refused: 'Windows Hello doğrulaması tamamlanmadı.',
   speech_unset: 'Önce Yerel yardımcı → Sunucu ayarları’na bir ses tanıma sunucusu ekleyin.',
 };
 

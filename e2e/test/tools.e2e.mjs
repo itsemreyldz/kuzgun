@@ -377,7 +377,7 @@ describe('KUZGUN desktop — game mode', function () {
 describe('KUZGUN desktop — network optimisation (opt-in)', function () {
   const flip = async () => {
     await tool('Ayarlar');
-    const toggle = await $('//div[starts-with(normalize-space(), "Ağ Bağlantı Kararlılığı")]/../../button[@role="switch"]');
+    const toggle = await $('//div[starts-with(normalize-space(), "Bağlantı kararlılığı")]/../../button[@role="switch"]');
     await toggle.waitForClickable({ timeout: 5000 });
     await toggle.click();
     await $('button=Şimdi yeniden başlat').waitForDisplayed({ timeout: 5000 });

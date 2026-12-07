@@ -201,6 +201,27 @@ pub async fn passwords_fill(app: AppHandle, state: State<'_, AppState>, pane: St
     }
 }
 
+/// One click writes the current one-time code into the page's code box.
+#[tauri::command]
+pub async fn passwords_fill_code(app: AppHandle, state: State<'_, AppState>, pane: String, id: String) -> CmdResult<()> {
+    let (wv, origin) = page_origin(&app, &pane)?;
+    let script = state.with_vault(|v| {
+        let entry = passwords::find(v.data(), &id)?;
+        if entry.origin != origin {
+            return Err(CmdError::new("origin_mismatch", "this login belongs to another address"));
+        }
+        let secret = entry.totp_secret.as_deref().ok_or_else(|| CmdError::new("not_found", "no one-time code"))?;
+        let code = Zeroizing::new(passwords::totp_code(secret, now_ms() / 1000)?.code);
+        Ok(Zeroizing::new(page_scripts::code_fill(&entry.origin, &code)))
+    })?;
+    let answer: String = serde_json::from_str(&tools::evaluate(&wv, script.to_string())?).unwrap_or_default();
+    match answer.as_str() {
+        "ok" => Ok(()),
+        "origin" => Err(CmdError::new("origin_mismatch", "the page changed")),
+        _ => Err(CmdError::new("no_code_box", "no code box on this page")),
+    }
+}
+
 /// A login read from a page, waiting for the user to confirm. Never leaves Rust.
 pub struct PendingLogin {
     origin: String,

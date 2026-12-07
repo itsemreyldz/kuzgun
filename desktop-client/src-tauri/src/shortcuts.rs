@@ -25,6 +25,15 @@ pub enum Shortcut {
     ForceDark,
     ReadArea,
     QrCode,
+    Macro1,
+    Macro2,
+    Macro3,
+    Macro4,
+    Macro5,
+    Macro6,
+    Macro7,
+    Macro8,
+    Macro9,
 }
 
 const VK_TAB: u32 = 0x09;
@@ -35,6 +44,10 @@ const VK_F5: u32 = 0x74;
 /// matches on its own.
 pub fn from_key(vk: u32, ctrl: bool, shift: bool, alt: bool) -> Option<Shortcut> {
     use Shortcut::*;
+    if alt && shift && !ctrl {
+        const MACROS: [Shortcut; 9] = [Macro1, Macro2, Macro3, Macro4, Macro5, Macro6, Macro7, Macro8, Macro9];
+        return vk.checked_sub(u32::from(b'1')).and_then(|i| MACROS.get(i as usize).copied());
+    }
     if alt {
         if ctrl || shift {
             return None;

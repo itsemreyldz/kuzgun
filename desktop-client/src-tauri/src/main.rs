@@ -29,11 +29,15 @@ use std::{
 use tauri::{AppHandle, Emitter, Manager, State, Url, WebviewWindowBuilder};
 use tauri_plugin_updater::UpdaterExt;
 
+mod backup;
+mod bag;
 mod daily;
+mod documents;
 mod downloads;
 mod extensions;
 mod gamer;
 mod guards;
+mod hello;
 mod local_ai;
 mod media;
 mod station;
@@ -43,9 +47,11 @@ mod pairing;
 mod panes;
 mod passwords;
 mod proxy;
+mod shelf;
 mod shortcuts;
 mod tools;
 mod vault_records;
+mod watcher;
 #[cfg(windows)]
 mod webview2;
 
@@ -105,6 +111,7 @@ struct AppState {
     vault: Mutex<Option<Vault>>,
     /// The open vault is the second, decoy one.
     decoy_session: AtomicBool,
+    watch: watcher::WatchState,
     shield: Arc<Shield>,
     filter_serial: AtomicU64,
     pending_update: Mutex<Option<(tauri_plugin_updater::Update, Vec<u8>)>>,
@@ -360,6 +367,7 @@ where
     state.shield.set_exceptions(vault.data().shield_exceptions.iter().cloned());
     let out = view(&vault);
     *state.vault.lock() = Some(vault);
+    watcher::refresh(app, state);
     Ok(out)
 }
 
@@ -392,6 +400,7 @@ async fn vault_unlock(app: AppHandle, state: State<'_, AppState>, password: Stri
 #[tauri::command]
 fn vault_lock(app: AppHandle, state: State<'_, AppState>) {
     // Dropping the Vault zeroizes and unlocks its key.
+    state.watch.stop();
     *state.vault.lock() = None;
     *state.capture.lock() = None;
     *state.pending_login.lock() = None;
@@ -1041,6 +1050,26 @@ macro_rules! app_handlers {
             download_remove,
             download_save,
             download_reveal,
+            bag::bag_save,
+            bag::bag_list,
+            bag::bag_read,
+            bag::bag_remove,
+            watcher::watch_target,
+            watcher::watchers_list,
+            watcher::watchers_add,
+            watcher::watchers_remove,
+            watcher::watchers_check,
+            watcher::macro_save,
+            watcher::macro_remove,
+            watcher::window_place,
+            watcher::window_screens,
+            backup::recovery_save,
+            backup::recovery_hide,
+            backup::recovery_pick,
+            backup::recovery_restore,
+            shelf::shelf_add,
+            shelf::shelf_upload,
+            shelf::shelf_drag,
             net_prefetch,
             panes_sync,
             panes_audible,
@@ -1114,6 +1143,18 @@ macro_rules! app_handlers {
             vault_records::snooze_wake_due,
             vault_records::snooze_remove,
             vault_records::notes_add_page,
+            vault_records::persona_fill,
+            vault_records::account_closing_page,
+            passwords::passwords_fill_code,
+            hello::hello_status,
+            hello::hello_enable,
+            hello::hello_disable,
+            hello::hello_unlock,
+            documents::documents_list,
+            documents::documents_add,
+            documents::documents_open,
+            documents::documents_export,
+            documents::documents_remove,
             tools::clean_link,
             tools::save_image,
             tools::pane_screenshot,
@@ -1185,6 +1226,7 @@ fn main() {
     single_instance(tauri::Builder::default())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_notification::init())
         .setup(|app| {
             let (data_dir, portable) = resolve_data_dir(app.handle())?;
             std::fs::create_dir_all(&data_dir)?;
@@ -1213,6 +1255,7 @@ fn main() {
                 portable,
                 vault: Mutex::new(None),
                 decoy_session: AtomicBool::new(false),
+                watch: Default::default(),
                 shield,
                 filter_serial: AtomicU64::new(serial),
                 pending_update: Mutex::new(None),

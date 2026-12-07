@@ -3,6 +3,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import captureSource from '../../../core-vault/src/page_scripts/login_capture.js?raw';
+import codeSource from '../../../core-vault/src/page_scripts/code_fill.js?raw';
 import fillSource from '../../../core-vault/src/page_scripts/login_fill.js?raw';
 
 const load = <T>(source: string) => (0, eval)(source) as T;
@@ -20,6 +21,31 @@ const login = (over: Partial<{ origin: string; username: string }> = {}) => ({
 beforeEach(() => {
   document.body.innerHTML = '';
   document.title = 'Giriş';
+});
+
+describe('filling a one-time code', () => {
+  const code = load<(job: { origin: string; code: string }) => string>(codeSource.trim().replace(/;$/, ''));
+  const job = { origin: location.origin, code: '123456' };
+  // jsdom lays nothing out: every field counts as visible.
+  beforeEach(() => {
+    vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
+  });
+
+  it('writes into the code box, or one digit per box', () => {
+    document.body.innerHTML = '<input id="p" name="postcode"><input id="c" name="otp">';
+    expect(code(job)).toBe('ok');
+    expect([input('c').value, input('p').value]).toEqual(['123456', '']);
+    document.body.innerHTML = '<input maxlength="1">'.repeat(6);
+    expect(code(job)).toBe('ok');
+    expect([...document.querySelectorAll('input')].map((i) => i.value).join('')).toBe('123456');
+  });
+
+  it('leaves other pages and other fields alone', () => {
+    document.body.innerHTML = '<input id="c" name="promo_code"><input id="p" type="password" name="code">';
+    expect(code(job)).toBe('no_form');
+    expect(code({ ...job, origin: 'https://elsewhere.example' })).toBe('origin');
+    expect([input('c').value, input('p').value]).toEqual(['', '']);
+  });
 });
 
 describe('filling a login', () => {

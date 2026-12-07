@@ -56,7 +56,7 @@ export function paletteItems(): PaletteItem[] {
   cmd('Geçmişi aç', () => s.setPanel('history'), 'Ctrl H');
   cmd('İndirmeleri aç', () => s.setPanel('downloads'), 'Ctrl J');
   cmd('Parolalar', () => s.setPanel('passwords'));
-  cmd('Notlar ve kartlar', () => s.setPanel('records'));
+  cmd('Notlar, kartlar, belgeler', () => s.setPanel('records'));
   cmd('Hassas bilgileri gizle (metin temizleyici)', () => s.openTool({ kind: 'redact' }));
   if (tab?.url) {
     cmd('Ana sayfaya dön', () => s.goHome(tab.id));
@@ -67,6 +67,9 @@ export function paletteItems(): PaletteItem[] {
   cmd('Medya (çalanlar, kaydet, sesli dinle)', () => s.setPanel('media'));
   cmd('Dosya istasyonu (PDF, görsel, ses dönüştürme)', () => s.setPanel('station'));
   cmd('Sepet (topla ve sürükle)', () => s.setPanel('basket'));
+  cmd('Çevrimdışı çanta (sayfayı sakla, eski kopyaları oku)', () => s.setPanel('bag'));
+  cmd('Takip ve makrolar (fiyat gözcüsü, çoklu sayfa)', () => s.setPanel('auto'));
+  s.vault?.data.macros.forEach((m, i) => cmd(`Makro: ${m.name}`, () => s.runMacro(i), i < 9 ? `Alt ⇧ ${i + 1}` : undefined));
   cmd('Panodaki biçimi temizle', () => void s.plainClipboard());
   cmd('Kapatılan sekmeyi geri aç', () => s.reopenTab(), 'Ctrl ⇧ T');
   if (tab?.url) {
@@ -85,6 +88,7 @@ export function paletteItems(): PaletteItem[] {
     cmd('Alandan metin oku (OCR)', () => void s.readArea(), 'Alt S');
     cmd('QR kod ile aktar', () => void s.showQr(), 'Alt Q');
     cmd('Sihirli mercek (alanı seçip çevir)', () => void s.readArea(true));
+    cmd('Sahte kimlikle formu doldur', () => void s.fillPersona());
     cmd('Temiz paylaş (alıntı görseli, temiz bağlantı)', () => void s.shareSelection());
     cmd('Ekran görüntüsü: görünen alan', () => void s.screenshot(false));
     cmd('Ekran görüntüsü: tüm sayfa', () => void s.screenshot(true));

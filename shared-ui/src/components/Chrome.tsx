@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { activeTab, isLive, useUI } from '../store';
-import { windowControls } from '../lib/bridge';
+import { bridge, windowControls } from '../lib/bridge';
+import { pastSignIn } from '../lib/accounts';
 import { AddressBar } from './AddressBar';
 import { Menu, type MenuItem } from './Menu';
 import { openRing } from './RadialCommandRing';
@@ -113,6 +114,37 @@ function MediaButton() {
 }
 
 /** Downloads button with a count and overall progress while files are arriving. */
+/** Shown only on a site where something says you already have an account. */
+function AccountButton() {
+  const url = useUI((s) => activeTab(s)?.url ?? '');
+  const history = useUI((s) => s.vault?.data.history);
+  const panel = useUI((s) => s.panel);
+  const [saved, setSaved] = useState(0);
+
+  useEffect(() => {
+    let current = true;
+    setSaved(0);
+    if (url.startsWith('http')) {
+      void bridge.passwordsForUrl(url).then(
+        (m) => current && setSaved(m.length),
+        () => {},
+      );
+    }
+    return () => {
+      current = false;
+    };
+    // The passwords panel may have added or removed one.
+  }, [url, panel]);
+
+  if (!saved && !pastSignIn(url, history ?? [])) return null;
+  const label = saved ? 'Bu sitede kayıtlı hesabınız var' : 'Bu sitede daha önce giriş sayfası açmışsınız';
+  return (
+    <IconButton label={label} onClick={() => useUI.getState().setPanel('passwords')}>
+      <LockIcon width={14} height={14} className={saved ? 'text-accent' : 'text-ink-faint'} />
+    </IconButton>
+  );
+}
+
 function DownloadsButton() {
   const downloads = useUI((s) => s.downloads);
   const panel = useUI((s) => s.panel);
@@ -162,6 +194,8 @@ function MoreButton() {
       { label: 'Yerel yardımcı', icon: <SparkIcon width={14} height={14} />, run: () => s.setPanel('ai') },
       { label: 'Medya ve sesli dinle', icon: <VolumeIcon width={14} height={14} />, run: () => s.setPanel('media') },
       { label: 'Sepet', icon: <FolderIcon width={14} height={14} />, run: () => s.setPanel('basket') },
+      { label: 'Çevrimdışı çanta', icon: <FolderIcon width={14} height={14} />, run: () => s.setPanel('bag') },
+      { label: 'Takip ve makrolar', icon: <FolderIcon width={14} height={14} />, run: () => s.setPanel('auto') },
       { label: 'Dosya istasyonu', icon: <PuzzleIcon width={14} height={14} />, run: () => s.setPanel('station') },
       { label: 'Ekran görüntüsü', icon: <ScanIcon width={14} height={14} />, run: () => void s.screenshot(false) },
       { label: 'Komut halkası', icon: <RingIcon width={14} height={14} />, run: () => openRing() },
@@ -202,7 +236,7 @@ function Launcher() {
       { label: 'Yeni sekme', icon: <PlusIcon width={14} height={14} />, hint: 'Ctrl+T', run: () => s.newTab() },
       { label: 'Gizli sekme', icon: <EyeOffIcon width={14} height={14} />, hint: 'Ctrl+Shift+N', run: () => s.newTab({ isPrivate: true }) },
       { label: 'Kasa ve parolalar', icon: <KeyIcon width={14} height={14} />, separated: true, run: () => s.setPanel('passwords') },
-      { label: 'Notlar ve kartlar', icon: <LockIcon width={14} height={14} />, run: () => s.setPanel('records') },
+      { label: 'Notlar, kartlar, belgeler', icon: <LockIcon width={14} height={14} />, run: () => s.setPanel('records') },
       { label: 'Araçlar', icon: <SearchIcon width={14} height={14} />, hint: 'Ctrl+K', run: () => s.setPalette(true) },
       { label: 'Ayarlar', icon: <GearIcon width={14} height={14} />, separated: true, run: () => s.setPanel('settings') },
     ];
@@ -283,6 +317,7 @@ export function TopBar() {
 
         {statusHidden && <UpdateButton />}
 
+        <AccountButton />
         <MediaButton />
         <DownloadsButton />
         <IconButton
@@ -355,7 +390,7 @@ export function StatusBar() {
           GAMER PULSE AKTİF
         </span>
       )}
-      <Telemetry seed={info?.data_dir ?? 'kuzgun'} blocked={stats?.blocked_total ?? 0} active />
+      <Telemetry blocked={stats?.blocked_total ?? 0} active />
       <span className={`telemetry flex shrink-0 items-center gap-1.5 ${shieldOn ? 'text-ink-dim' : 'text-warn'}`}>
         <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${shieldOn ? 'bg-accent' : 'bg-warn'}`} />
         {shieldOn ? 'KALKAN AKTİF' : 'KALKAN KAPALI'}

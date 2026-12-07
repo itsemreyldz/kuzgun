@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { useUI } from '../store';
+import { RestorePackage } from './RestorePackage';
 import { passwordStrength } from '../lib/password';
 import { errorText, STRENGTH_HINT, STRENGTH_LABEL, TAGLINE, TAGLINE_EN } from '../i18n';
 import type { DecoyKind, Settings } from '../lib/types';
@@ -102,8 +103,8 @@ export function OnboardingWizard() {
                   <li className="flex gap-3">
                     <LockIcon className="mt-0.5 shrink-0 text-accent" />
                     <span>
-                      <strong className="text-ink">Her şey cihazınızda.</strong> Kasanız Argon2id ve
-                      XChaCha20-Poly1305 ile şifrelenir; sunucu, hesap veya telemetri yoktur.
+                      <strong className="text-ink">Her şey cihazınızda.</strong> Kasanız güçlü şifrelemeyle
+                      yalnız bu bilgisayarda saklanır; sunucu, hesap veya veri toplama yoktur.
                     </span>
                   </li>
                   <li className="flex gap-3">
@@ -122,6 +123,7 @@ export function OnboardingWizard() {
                     </span>
                   </li>
                 </ul>
+                <RestorePackage />
               </section>
             )}
 
@@ -243,7 +245,7 @@ export function OnboardingWizard() {
                   </p>
                 )}
                 <Button type="submit" variant="primary" className="mt-6 w-full" disabled={!canCreate}>
-                  {busy ? 'Kasa oluşturuluyor… (Argon2id · 64 MB)' : 'Kasayı oluştur'}
+                  {busy ? 'Kasa oluşturuluyor…' : 'Kasayı oluştur'}
                 </Button>
               </form>
             )}

@@ -88,6 +88,21 @@ export default function ShotEditor({ image, name }: { image: string; name: strin
         <Button variant="quiet" onClick={() => void copy()}>
           Panoya kopyala
         </Button>
+        <Button
+          variant="quiet"
+          onClick={() =>
+            void bridge.shelfAdd(`${name}.png`, data().split(',')[1] ?? '').then(
+              () => {
+                toast('Görüntü indirme rafında; istediğiniz yükleme kutusuna sürükleyin.');
+                close();
+                useUI.getState().setPanel('downloads');
+              },
+              () => toast('Görüntü rafa konulamadı.'),
+            )
+          }
+        >
+          Rafa koy
+        </Button>
         <Button onClick={() => void save()} data-autofocus>
           Kaydet
         </Button>

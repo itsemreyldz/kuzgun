@@ -21,7 +21,10 @@
 //! * [`protect`]  – tracking identifiers, imitation addresses, deceptive files
 //! * `ffi` (feature `uniffi`) – Kotlin / Swift bindings
 
+pub mod accounts;
 pub mod ai;
+pub mod automation;
+pub mod blobs;
 pub mod crypto;
 pub mod filter_cache;
 pub mod identity;
@@ -32,9 +35,12 @@ pub mod migrator;
 pub mod netguard;
 pub mod page_scripts;
 pub mod passwords;
+pub mod persona;
 pub mod protect;
+pub mod quick_unlock;
 pub mod rates;
 pub mod records;
+pub mod recovery;
 pub mod shield;
 pub mod sites;
 pub mod storage;
@@ -244,6 +250,16 @@ impl Vault {
             vault.save()?; // heal the damaged / stale slot right away
         }
         Ok(vault)
+    }
+
+    /// The folder this vault lives in.
+    pub fn dir(&self) -> &std::path::Path {
+        self.store.dir()
+    }
+
+    /// Whether `password` is the one this vault was opened with.
+    pub fn matches(&self, password: &[u8]) -> Result<bool> {
+        Ok(crypto::derive_key(password, &self.salt)?.ct_eq(&self.key))
     }
 
     pub fn data(&self) -> &VaultData {

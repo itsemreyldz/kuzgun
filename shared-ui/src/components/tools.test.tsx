@@ -272,7 +272,7 @@ describe('bookmark import', () => {
 });
 
 describe('settings', () => {
-  const DPI = 'Ağ Bağlantı Kararlılığı & DPI Optimizasyonu (Encrypted DoH & TLS Fragmentation)';
+  const DPI = 'Bağlantı kararlılığı iyileştirmesi';
 
   it('keeps network optimisation off, explains it and offers the restart it needs', async () => {
     unlocked([tab('a')]);
@@ -281,7 +281,7 @@ describe('settings', () => {
     const toggle = screen.getByRole('switch', { name: DPI });
     expect(toggle).not.toBeChecked();
     const panel = screen.getByRole('dialog', { name: 'Ayarlar' });
-    expect(panel).toHaveTextContent('Sadece tarayıcı trafiğini optimize eder, oyun pingini etkilemez');
+    expect(panel).toHaveTextContent('yalnız tarayıcıyı etkiler, oyunları yavaşlatmaz');
     expect(within(panel).queryByRole('button', { name: 'Şimdi yeniden başlat' })).toBeNull();
 
     const user = userEvent.setup();

@@ -1,11 +1,13 @@
-import { useUI } from '../store';
+import { activeTab, useUI } from '../store';
+import { bridge, toCmdError } from '../lib/bridge';
+import { errorText } from '../i18n';
 import type { DownloadItem, DownloadState } from '../lib/types';
 import { Button, Drawer, Empty } from './ui';
 import { DownloadIcon } from './icons';
 
 const STATE_LABEL: Record<DownloadState, string> = {
   active: 'İNDİRİLİYOR',
-  ready: 'GEÇİCİ ÖNBELLEKTE',
+  ready: 'GEÇİCİ (KAPANINCA SİLİNİR)',
   saved: 'KAYDEDİLDİ',
   failed: 'BAŞARISIZ',
   cancelled: 'İPTAL EDİLDİ',
@@ -25,9 +27,29 @@ export function formatBytes(n: number): string {
 
 function Row({ d }: { d: DownloadItem }) {
   const act = useUI((s) => s.downloadAction);
+  const page = useUI((s) => (activeTab(s)?.url?.startsWith('http') ? activeTab(s)!.id : null));
   const percent = d.total > 0 ? Math.floor((d.received / d.total) * 100) : null;
+  const usable = d.state === 'ready' || d.state === 'saved';
+  const upload = async () => {
+    try {
+      await bridge.shelfUpload(page!, d.id);
+      useUI.getState().showToast(`${d.file_name} sayfanın yükleme kutusuna verildi.`);
+    } catch (e) {
+      const err = toCmdError(e);
+      useUI.getState().showToast(errorText(err.code, err.message));
+    }
+  };
   return (
-    <li className="rounded-md border border-line bg-obsidian p-2.5">
+    <li
+      className={`rounded-md border border-line bg-obsidian p-2.5 ${usable ? 'cursor-grab' : ''}`}
+      draggable={usable}
+      title={usable ? 'Bir sitenin yükleme kutusuna sürükleyip bırakabilirsiniz' : undefined}
+      onDragStart={(e) => {
+        // The system drag carries the real file; the web one would carry text.
+        e.preventDefault();
+        void bridge.shelfDrag(d.id);
+      }}
+    >
       <p className="truncate text-[13px] font-medium" title={d.file_name}>
         {d.file_name}
       </p>
@@ -67,6 +89,11 @@ function Row({ d }: { d: DownloadItem }) {
           </Button>
         )}
         {d.state === 'saved' && <Button onClick={() => void act(d.id, 'reveal')}>Klasörde göster</Button>}
+        {usable && page && (
+          <Button variant="quiet" aria-label={`${d.file_name} dosyasını sayfaya yükle`} onClick={() => void upload()}>
+            Sayfaya yükle
+          </Button>
+        )}
       </div>
     </li>
   );
@@ -91,7 +118,7 @@ export function DownloadsDrawer() {
         )}
       </div>
       <p className="border-t border-line p-3 text-xs text-ink-dim">
-        “Kaydet” demediğiniz dosyalar ve bu liste; “Oturumu Temizle” ile, uygulama kapanırken ve açılırken silinir.
+        Bir dosyayı sitenin yükleme kutusuna sürükleyebilirsiniz. “Kaydet” demediğiniz dosyalar ve bu liste; “Oturumu Temizle” ile, uygulama kapanırken ve açılırken silinir.
       </p>
     </Drawer>
   );

@@ -9,6 +9,8 @@ export async function startSite() {
   // What the stand-in speech server "hears".
   const speech = { text: 'yeni sekme aç' };
   const asked = [];
+  // The price a watched shop page shows; tests change it.
+  const shop = { price: '1.299,90 TL' };
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://x');
     const host = (req.headers.host ?? '').split(':')[0];
@@ -70,6 +72,20 @@ export async function startSite() {
         'text/html; charset=utf-8',
         `<!doctype html><meta charset="utf-8"><title>Giriş Sayfası</title>
          <form onsubmit="return false"><input id="u" name="username"><input id="p" type="password"></form>`,
+      );
+    } else if (url.pathname === '/kasa') {
+      send(
+        'text/html; charset=utf-8',
+        '<!doctype html><meta charset="utf-8"><title>Üyelik Sayfası</title>' +
+          '<form onsubmit="return false"><input id="ad" name="ad" placeholder="Adınız"><input id="soyad" name="soyad" placeholder="Soyadınız">' +
+          '<input id="eposta" type="email" name="eposta"><input id="kod" autocomplete="one-time-code"><input id="dosya" type="file"></form>',
+      );
+    } else if (url.pathname === '/fiyat') {
+      send(
+        'text/html; charset=utf-8',
+        '<!doctype html><meta charset="utf-8"><title>Mağaza Sayfası</title><h1>Kulaklık</h1><div id="urun"><span id="fiyat">' +
+          shop.price +
+          '</span></div>',
       );
     } else if (url.pathname === '/second') {
       send('text/html; charset=utf-8', '<!doctype html><meta charset="utf-8"><title>İkinci Sayfa</title><p>ikinci</p>');
@@ -244,6 +260,7 @@ export async function startSite() {
     url: `http://127.0.0.1:${port}/`,
     hits,
     speech,
+    shop,
     asked,
     count: (path) => hits.filter((h) => h.path === path).length,
     close: () => new Promise((resolve) => (server.closeAllConnections(), server.close(resolve))),

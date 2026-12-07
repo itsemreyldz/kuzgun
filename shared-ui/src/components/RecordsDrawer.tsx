@@ -1,4 +1,4 @@
-// Secure notes and payment cards. Loaded only when opened (React.lazy). A note's
+// Secure notes, payment cards and documents. Loaded only when opened (React.lazy). A note's
 // text is fetched for that note alone; a card number never reaches the interface.
 
 import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
@@ -8,6 +8,7 @@ import { errorText } from '../i18n';
 import type { CardInput, CardMeta, NoteMeta } from '../lib/types';
 import { Button, Drawer, Field, IconButton, inputClass } from './ui';
 import { EditIcon, TrashIcon } from './icons';
+import { Documents } from './Documents';
 
 const say = (message: string) => useUI.getState().showToast(message);
 const complain = (e: unknown) => {
@@ -166,7 +167,7 @@ export default function RecordsDrawer() {
   };
 
   return (
-    <Drawer title="Notlar ve kartlar" onClose={() => useUI.getState().setPanel(null)}>
+    <Drawer title="Notlar, kartlar, belgeler" onClose={() => useUI.getState().setPanel(null)}>
       {note ? (
         <NoteForm draft={note} onDone={done} />
       ) : addingCard ? (
@@ -214,6 +215,8 @@ export default function RecordsDrawer() {
           <div className="px-4 pt-2">
             <Button onClick={() => setAddingCard(true)}>Yeni kart</Button>
           </div>
+
+          <Documents />
         </div>
       )}
     </Drawer>

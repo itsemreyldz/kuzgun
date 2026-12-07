@@ -30,7 +30,7 @@ import type {
 
 export type Phase = 'booting' | 'native_required' | 'onboarding' | 'locked' | 'unlocked';
 export type SplitOrientation = 'row' | 'col';
-export type Panel = 'bookmarks' | 'history' | 'downloads' | 'settings' | 'passwords' | 'records' | 'sync' | 'extensions' | 'page' | 'ai' | 'media' | 'station' | 'basket';
+export type Panel = 'bookmarks' | 'history' | 'downloads' | 'settings' | 'passwords' | 'records' | 'sync' | 'extensions' | 'page' | 'ai' | 'media' | 'station' | 'basket' | 'bag' | 'auto';
 
 /** Reading aids that are on inside a tab's page; gone when the page changes. */
 export type PageMode = 'ruler' | 'cinema' | 'contents' | 'radar';
@@ -141,6 +141,9 @@ export interface UIState {
   boot: () => Promise<void>;
   createVault: (password: string, settings: Settings) => Promise<boolean>;
   unlock: (password: string) => Promise<boolean>;
+  unlockWithDevice: () => Promise<void>;
+  restoreVault: (path: string, password: string) => Promise<void>;
+  fillPersona: () => Promise<void>;
   lock: () => Promise<void>;
 
   newTab: (opts?: { isPrivate?: boolean; url?: string; after?: string; tag?: string | null }) => string;
@@ -200,6 +203,7 @@ export interface UIState {
   saveSettings: (settings: Settings) => Promise<boolean>;
   setSplit: (patch: Partial<SplitState>) => void;
   toggleSplit: () => void;
+  runMacro: (index: number) => void;
   pollShield: () => Promise<void>;
   setSiteShield: (url: string, enabled: boolean) => Promise<void>;
   summarize: () => Promise<void>;
@@ -493,6 +497,7 @@ export const useUI = create<UIState>((set, get) => {
     void bridge.onShieldChanged(() => void get().pollShield());
     void bridge.onDownloadsChanged(() => void get().refreshDownloads());
     void bridge.onFiltersUpdated(() => void get().pollShield());
+    void bridge.onWatch((c) => get().showToast(`${c.label}: ${c.before} → ${c.after}`));
     void bridge.onGameChanged((s) => get().applyPulse(s));
     void bridge.onOpenUrl((url) => {
       if (get().phase === 'unlocked' && !get().ghost) get().newTab({ url });
@@ -546,6 +551,36 @@ export const useUI = create<UIState>((set, get) => {
       } catch (e) {
         set({ error: toCmdError(e), busy: false });
         return false;
+      }
+    },
+
+    async unlockWithDevice() {
+      set({ busy: true, error: null });
+      try {
+        enterBrowser(await bridge.helloUnlock());
+      } catch (e) {
+        set({ error: toCmdError(e), busy: false });
+      }
+    },
+
+    async restoreVault(path, password) {
+      set({ busy: true, error: null });
+      try {
+        enterBrowser(await bridge.recoveryRestore(path, password));
+      } catch (e) {
+        set({ error: toCmdError(e), busy: false });
+      }
+    },
+
+    async fillPersona() {
+      const tab = activeTab(get());
+      if (!tab?.url) return get().showToast('Önce formun bulunduğu sayfayı açın.');
+      try {
+        const filled = await bridge.personaFill(tab.id);
+        get().showToast(filled ? `Sahte kimlik dolduruldu (${filled} alan). Bu siteye hep aynı kişi görünürsünüz.` : 'Bu sayfada doldurulacak boş bir alan bulunamadı.');
+      } catch (e) {
+        const err = toCmdError(e);
+        get().showToast(errorText(err.code, err.message));
       }
     },
 
@@ -998,6 +1033,7 @@ export const useUI = create<UIState>((set, get) => {
       if (s.phase !== 'unlocked') return;
       if (action === 'ghost') return void s.toggleGhost();
       if (s.ghost) return;
+      if (action.startsWith('macro')) return s.runMacro(Number(action.slice(5)) - 1);
       const toggle = (panel: Panel) => s.setPanel(s.panel === panel ? null : panel);
       switch (action) {
         case 'new_tab':
@@ -1146,6 +1182,18 @@ export const useUI = create<UIState>((set, get) => {
         next.ratio = Math.min(SPLIT_MAX, Math.max(SPLIT_MIN, next.ratio));
         return { split: next };
       });
+    },
+
+    runMacro(index) {
+      const macro = get().vault?.data.macros[index];
+      if (!macro) return;
+      set({ panel: null, split: { ...get().split, enabled: false, left: null, right: null } });
+      const ids = macro.urls.map((url) => get().newTab({ url }));
+      get().selectTab(ids[0]!);
+      if (macro.split && ids[1]) {
+        set((s) => ({ split: { ...s.split, enabled: true, left: ids[0]!, right: ids[1]!, orientation: 'row' }, activeTabId: ids[0]! }));
+      }
+      void bridge.windowPlace(macro.screen).catch(() => get().showToast('Pencere o ekrana taşınamadı.'));
     },
 
     toggleSplit() {

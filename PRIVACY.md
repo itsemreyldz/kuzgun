@@ -22,6 +22,10 @@ yönlendirdiği** bağlantıların tamamı yazılıdır.
 | Site tercihleriniz (gizlediğiniz öğeler, yazı boyutu, video hızı) ve son baktığınız en çok 60 sayfanın paragraf parmak izleri | Kasa dosyası | Aynı şifreleme. Parmak izleri metnin kendisi değildir; geçmişi silince onlar da silinir. |
 | Yüklediğiniz eklentiler ve onların depoladıkları | Uygulama veri klasörü ve WebView2 profili | Windows kullanıcı hesabınız. Kasa ile **şifrelenmez**. |
 | Çerezler, site verileri, önbellek | WebView2 profil klasörü | Windows kullanıcı hesabınız. Kasa ile **şifrelenmez**. "Oturumu Temizle" siler. |
+| Belge kasasına eklediğiniz dosyalar ve çantaya kaydettiğiniz sayfalar | Kasa klasöründe ayrı şifreli dosyalar | Her dosyanın kendi anahtarı vardır ve anahtar kasada durur. |
+| Açarsanız Windows Hello ile açma kaydı | Kasa klasörü | Ana parolanız, yalnız Windows doğrulamanızla üretilebilen bir anahtarla şifreli. Ayarlardan kapatınca silinir. |
+| Aldığınız kurtarma paketi (dosya veya resim) | Seçtiğiniz yer | Paket parolasıyla şifreli. KUZGUN silmez. |
+| Takip ettiğiniz değerler değiştiğinde yazılan satırlar | Uygulama veri klasörü (`watch-events.jsonl`) | **Şifrelenmez**: kendi araçlarınız okuyabilsin diye. Takip adı, adres ve değer içerir. |
 | Kaydetmediğiniz indirmeler | Oturum önbelleği | Oturum temizlenince silinir. |
 | İndirip "Kaydet" dediğiniz dosyalar | Seçtiğiniz yer | KUZGUN artık yönetmez. |
 | Güncel engelleme listesi | Uygulama veri klasörü | İmzası doğrulanmış genel liste; kişisel veri içermez. |
@@ -37,6 +41,8 @@ yönlendirdiği** bağlantıların tamamı yazılıdır.
 | Bir bağlantının ön izlemesini istediğinizde (Alt ile; "Beklerken de ön izle" açıksa imleci tutunca) | Bağlantının gittiği site (yalnız güvenli bağlantılar veya bulunduğunuz site) | IP adresiniz ve istenen sayfa; çerez gönderilmez | Ayarlar → Bağlantı ön izlemesi |
 | Yerel yardımcıyı kullandığınızda (özet, soru, çeviri, sözlük, altyazı, sesli komut) | Sizin çalıştırdığınız model veya ses tanıma sunucusu; yalnız bu bilgisayarda ya da kendi ağınızda olabilir | İlgili sayfa metni, sorunuz, seçtiğiniz dosya veya ses kaydı | Özellikleri kullanmayın; ses sunucusu adresi boşsa ses özellikleri kapalıdır |
 | Medya panelinden bir dosyayı kaydettiğinizde | Dosyanın bulunduğu site (kayıtlı oturum çerezleriniz gönderilmez) | IP adresiniz, istenen dosya ve bulunduğunuz sayfanın adresi | Kaydetmeyin |
+| Bir değeri takibe aldığınızda (seçtiğiniz sıklıkta, yalnız KUZGUN açık ve kasa kilitsizken) | Takip ettiğiniz sayfanın sitesi | IP adresiniz ve istenen sayfa; çerez gönderilmez | Takibi silin |
+| Takibe kendi otomasyon adresinizi yazdıysanız | Yalnız bu bilgisayar veya yerel ağınızdaki o adres | Takip adı, sayfa adresi, eski ve yeni değer | Adresi boş bırakın |
 | "Sayfayı Özetle" dediğinizde | Açık sayfanın sitesi | Sayfa yeniden istenir; özet cihazda çıkarılır | Kullanmayın |
 | Açılıştan kısa süre sonra ve 6 saatte bir | GitHub (sürüm ve filtre listesi) | IP adresiniz ve istek bilgisi | Ayarlar → Otomatik güncelleme |
 | Ağ optimizasyonunu açtığınızda | Cloudflare (1.1.1.1), yanıt vermezse Google (8.8.8.8) | Gezdiğiniz alan adları (şifreli DNS sorgusu) | Varsayılan olarak kapalıdır |
@@ -68,6 +74,10 @@ bellekte tutulur ve kasa kilitlenince silinir. Alıntı görseli cihazda çizili
 PDF birleştirme/ayırma, görsel dönüştürme, ekran görüntüsü ve sesli okuma tamamen cihazda yapılır
 (sesli okuma yalnız Windows'a yüklü sesleri kullanır). Ses ve video dönüştürme, bilgisayarınızdaki
 ffmpeg programını çalıştırır. Sepet yalnız bellektedir.
+
+Belge görüntüleme bellekte yapılır; diske okunur bir kopya yalnız "Kopya" dediğinizde yazılır. Sahte
+kimlik cihazda üretilir ve yalnız siz istediğinizde forma yazılır. Hesap kapatma adresleri cihazdaki
+sabit bir listeden gelir. Değişiklik bildirimi Windows bildirim merkezinde görünür.
 
 ## Parola yöneticisi, pano ve eşitleme
 

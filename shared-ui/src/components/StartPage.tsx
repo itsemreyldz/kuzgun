@@ -199,8 +199,8 @@ export function StartPage({ tabId }: { tabId: string }) {
             </Stat>
           </div>
           <p className="mt-2 text-xs text-ink-faint">
-            Kasa XChaCha20-Poly1305 ile bu cihazda şifreli; anahtar Argon2id ile türetilir
-            {vault?.key_locked ? ' ve belleği diske takas edilmeye karşı kilitlidir.' : '.'} Sunucu veya hesap yoktur.
+            Kasanız bu cihazda şifreli durur
+            {vault?.key_locked ? ' ve anahtarı diske hiç yazılmaz.' : '.'} Sunucu veya hesap yoktur.
           </p>
         </section>
       </div>

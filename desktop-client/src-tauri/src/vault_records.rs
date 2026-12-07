@@ -2,11 +2,13 @@
 //! snoozed tabs. As with passwords, a secret leaves the core only for the one
 //! entry the user asked about.
 
-use crate::{now_ms, panes, tools, AppState, CmdError, CmdResult, VaultView};
+use crate::{now_ms, pagetools, panes, tools, AppState, CmdError, CmdResult, VaultView};
 use core_vault::{
+    accounts,
     migrator::SnoozedTab,
     page_scripts,
     passwords::{self, HealthIssue},
+    persona,
     records::{self, CardInput, CardMeta, NoteMeta},
 };
 use serde::Serialize;
@@ -16,6 +18,29 @@ use zeroize::Zeroizing;
 #[tauri::command]
 pub async fn passwords_health(state: State<'_, AppState>) -> CmdResult<Vec<HealthIssue>> {
     state.with_vault(|v| Ok(passwords::health(v.data())))
+}
+
+/// Fill a sign-up form with a made-up person that stays the same for this site.
+/// Answers how many boxes were filled.
+#[tauri::command]
+pub async fn persona_fill(app: AppHandle, state: State<'_, AppState>, pane: String) -> CmdResult<u64> {
+    let wv = panes::webview(&app, &pane).ok_or_else(|| CmdError::new("not_found", "the page is not open"))?;
+    let url = wv.url().map_err(CmdError::internal)?;
+    let origin = passwords::origin_of(url.as_str()).ok_or_else(|| CmdError::new("not_found", "not a web page"))?;
+    let (seed, _) = state.edit(|d| {
+        if d.persona_seed == 0 {
+            d.persona_seed = core_vault::identity::random_seed()?;
+        }
+        Ok(d.persona_seed)
+    })?;
+    let who = serde_json::to_value(persona::persona(seed, &origin)).map_err(CmdError::internal)?;
+    Ok(pagetools::call(&wv, "fillIdentity", &[who])?.as_u64().unwrap_or(0))
+}
+
+/// The account closing page of a well-known service, from a list on this device.
+#[tauri::command]
+pub fn account_closing_page(url: String) -> Option<&'static str> {
+    accounts::closing_page(&url)
 }
 
 #[tauri::command]

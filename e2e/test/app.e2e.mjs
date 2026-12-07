@@ -292,14 +292,14 @@ describe('KUZGUN desktop — shield, privacy and browser features (local site)',
   });
 
   it('blocks a tracking request before it reaches the network', async () => {
-    const before = await text('[aria-label="Sistem telemetrisi"]');
+    const before = await text('[aria-label="Durum özeti"]');
     await $('[aria-label="Yeni sekme"]').click();
     await typeAddress(site.url);
     await until('local page loaded', async () => (await local())?.title === 'Kuzgun Test Sayfası', { timeout: 30000, interval: 300 });
     await until('allowed script requested', () => site.count('/ok.js') > 0);
     await sleep(1000);
     assert.equal(site.count('/pagead/js/adsbygoogle.js'), 0, 'the blocked script must never reach the server');
-    await until('status bar counter moved', async () => (await text('[aria-label="Sistem telemetrisi"]')) !== before);
+    await until('status bar counter moved', async () => (await text('[aria-label="Durum özeti"]')) !== before);
   });
 
   it('does not send third-party cookies', async () => {
@@ -442,7 +442,7 @@ describe('KUZGUN desktop — shield, privacy and browser features (local site)',
 
     await $('[aria-label^="İndirmeler"]').click();
     const drawer = 'aside[role="dialog"]';
-    await until('download finished', async () => /GEÇİCİ ÖNBELLEKTE/i.test(await text(drawer)), { timeout: 15000 });
+    await until('download finished', async () => /GEÇİCİ \(KAPANINCA SİLİNİR\)/i.test(await text(drawer)), { timeout: 15000 });
     const saved = join(ROOT, 'run', 'KuzgunData', 'Downloads', 'kuzgun-rapor.txt');
     assert.equal(existsSync(saved), false, 'nothing is written to the download folder on its own');
     await shot('15-downloads');

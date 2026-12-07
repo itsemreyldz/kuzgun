@@ -117,6 +117,16 @@
     return best || root();
   };
   const blocks = () => [...article().querySelectorAll(BLOCKS)].filter((el) => !el.closest(SKIP) && !own.has(el) && clean(el.textContent).length > 1);
+  // The element holding the selected (or right-clicked) value, to watch it.
+  const watchTarget = () => {
+    const chosen = getSelection();
+    let el = chosen && chosen.rangeCount && String(chosen).trim() ? chosen.getRangeAt(0).commonAncestorContainer : pointed;
+    if (el && el.nodeType !== 1) el = el.parentElement;
+    if (!el || el === doc.body || el === doc.documentElement) return null;
+    const selector = selectorFor(el);
+    return selector ? { selector, text: clean(el.textContent).slice(0, 200) } : null;
+  };
+
   const reader = () => {
     const out = [];
     let size = 0;
@@ -694,7 +704,7 @@
   const api = Object.freeze({
     applyPrefs, hideLast, reader, paragraphs, insertTranslations, clearTranslations, fingerprints, highlightNew,
     toc, radar, markSelection, ruler, cinema, warm, cleanPrint, bubble, closeBubble,
-    restoreForm, fillIdentity, media, control, captions, takeAudio, caption, facts,
+    restoreForm, fillIdentity, media, control, captions, takeAudio, caption, facts, watchTarget,
     selection: () => String(getSelection()).slice(0, 5000),
   });
   Object.defineProperty(window, '__kz', { value: api });

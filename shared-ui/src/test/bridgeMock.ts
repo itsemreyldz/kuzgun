@@ -64,6 +64,7 @@ export function makeVault(over: Partial<VaultView['data']> = {}): VaultView {
       hardware_seed: 42,
       snoozed: [],
       sites: [],
+      macros: [],
       local: { ai_endpoint: 'http://127.0.0.1:11434', ai_model: '', speech_endpoint: '', speech_model: 'whisper-1', ffmpeg: '' },
       ...over,
     },
@@ -165,6 +166,36 @@ export const bridgeModule = {
     appRelaunch: fn(),
     passwordsList: fn(),
     passwordsForUrl: fn(),
+    passwordsFillCode: fn(),
+    personaFill: fn(),
+    accountClosingPage: fn(),
+    helloStatus: fn(),
+    helloEnable: fn(),
+    helloDisable: fn(),
+    helloUnlock: fn(),
+    recoverySave: fn(),
+    recoveryHide: fn(),
+    recoveryPick: fn(),
+    recoveryRestore: fn(),
+    bagSave: fn(),
+    bagList: fn(),
+    bagRead: fn(),
+    bagRemove: fn(),
+    watchTarget: fn(),
+    watchersList: fn(),
+    watchersAdd: fn(),
+    watchersRemove: fn(),
+    watchersCheck: fn(),
+    onWatch: fn(),
+    macroSave: fn(),
+    macroRemove: fn(),
+    windowPlace: fn(),
+    windowScreens: fn(),
+    documentsList: fn(),
+    documentsAdd: fn(),
+    documentsOpen: fn(),
+    documentsExport: fn(),
+    documentsRemove: fn(),
     passwordsAdd: fn(),
     passwordsUpdate: fn(),
     passwordsRemove: fn(),
@@ -220,6 +251,9 @@ export const bridgeModule = {
     notesAddPage: fn(),
     cleanLink: fn(),
     saveImage: fn(),
+    shelfAdd: fn(),
+    shelfUpload: fn(),
+    shelfDrag: fn(),
     paneScreenshot: fn(),
     mediaStreams: fn(),
     mediaDownload: fn(),
@@ -272,6 +306,31 @@ export function resetBridgeMock() {
   b.syncHostStop!.mockResolvedValue(undefined);
   b.passwordsList!.mockResolvedValue([]);
   b.passwordsForUrl!.mockResolvedValue([]);
+  b.passwordsFillCode!.mockResolvedValue(undefined);
+  b.personaFill!.mockResolvedValue(3);
+  b.accountClosingPage!.mockResolvedValue(null);
+  b.helloStatus!.mockResolvedValue({ supported: false, enabled: false });
+  b.helloEnable!.mockResolvedValue(undefined);
+  b.helloDisable!.mockResolvedValue(undefined);
+  b.documentsList!.mockResolvedValue([]);
+  b.bagList!.mockResolvedValue([]);
+  b.bagSave!.mockResolvedValue(undefined);
+  b.bagRemove!.mockResolvedValue(undefined);
+  b.watchersList!.mockResolvedValue([]);
+  b.watchersAdd!.mockResolvedValue(undefined);
+  b.watchersRemove!.mockResolvedValue(undefined);
+  b.onWatch!.mockResolvedValue(() => {});
+  b.windowPlace!.mockResolvedValue(undefined);
+  b.windowScreens!.mockResolvedValue(1);
+  b.recoverySave!.mockResolvedValue(null);
+  b.recoveryHide!.mockResolvedValue(null);
+  b.recoveryPick!.mockResolvedValue(null);
+  b.documentsAdd!.mockResolvedValue('d1');
+  b.documentsExport!.mockResolvedValue(null);
+  b.documentsRemove!.mockResolvedValue(undefined);
+  b.shelfAdd!.mockResolvedValue(1);
+  b.shelfUpload!.mockResolvedValue(undefined);
+  b.shelfDrag!.mockResolvedValue(undefined);
   b.passwordsCaptureDiscard!.mockResolvedValue(undefined);
   b.extensionsDiscard!.mockResolvedValue(undefined);
   b.identityGet!.mockResolvedValue({ id: 'AB12CD34', cores: 8, memory_gb: 8, screen_w: 1920, screen_h: 1080, gpu_vendor: 'Google Inc. (Intel)', brand: 'Google Chrome' });

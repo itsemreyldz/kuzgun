@@ -174,7 +174,7 @@ describe('KUZGUN desktop — address bar answers and the vault', function () {
     const page = await onPage('/odeme', 'Ödeme Sayfası');
     assert.equal(await invoke('e2e_capture_affinity'), 0);
     await click('[aria-label="KUZGUN başlatıcı"]');
-    await click('//div[@role="menu"]//button[.//span[normalize-space()="Notlar ve kartlar"]]');
+    await click('//div[@role="menu"]//button[.//span[normalize-space()="Notlar, kartlar, belgeler"]]');
     await until('window excluded from capture', async () => (await invoke('e2e_capture_affinity')) === 0x11);
     await click('button=Doldur');
     await until('form filled', async () => (await paneRead(page.label, `document.getElementById('number').value`)) === '4111111111111111');

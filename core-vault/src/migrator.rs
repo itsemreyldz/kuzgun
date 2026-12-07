@@ -20,7 +20,8 @@
 
 use crate::crypto::blake3_hex;
 use crate::passwords::Credential;
-use crate::records::{Card, SecureNote};
+use crate::automation::{Macro, Watcher};
+use crate::records::{Card, Document, SecureNote, Snapshot};
 use crate::sites::SitePrefs;
 use crate::{Error, Result};
 use serde::{Deserialize, Serialize};
@@ -352,6 +353,20 @@ pub struct VaultData {
     /// What often visited pages showed last time. Never part of [`VaultData::public_view`].
     #[serde(default)]
     pub seen: Vec<SeenPage>,
+    /// Never part of [`VaultData::public_view`] (holds file keys).
+    #[serde(default)]
+    pub documents: Vec<Document>,
+    /// Seed of the made-up identities; 0 until first used.
+    #[serde(default)]
+    pub persona_seed: u32,
+    /// Saved articles. Never part of [`VaultData::public_view`] (holds file keys).
+    #[serde(default)]
+    pub snapshots: Vec<Snapshot>,
+    /// Never part of [`VaultData::public_view`] (read through its own command).
+    #[serde(default)]
+    pub watchers: Vec<Watcher>,
+    #[serde(default)]
+    pub macros: Vec<Macro>,
 }
 
 /// Fingerprints of a page's paragraphs, to mark what was added since.
@@ -385,6 +400,11 @@ impl Default for VaultData {
             sites: Vec::new(),
             local: LocalConfig::default(),
             seen: Vec::new(),
+            documents: Vec::new(),
+            persona_seed: 0,
+            snapshots: Vec::new(),
+            watchers: Vec::new(),
+            macros: Vec::new(),
         }
     }
 }
@@ -458,6 +478,11 @@ impl VaultData {
             sites: self.sites.clone(),
             local: self.local.clone(),
             seen: Vec::new(),
+            documents: Vec::new(),
+            persona_seed: 0,
+            snapshots: Vec::new(),
+            watchers: Vec::new(),
+            macros: self.macros.clone(),
         }
     }
 }

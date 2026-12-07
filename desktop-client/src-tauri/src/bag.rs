@@ -1,0 +1,82 @@
+//! The offline bag: articles saved without adverts, each copy encrypted. Saving a
+//! page again keeps the older copy, so earlier versions stay readable.
+
+use crate::{now_ms, pagetools, panes, AppState, CmdError, CmdResult};
+use core_vault::{
+    blobs,
+    records::{self, SnapshotMeta},
+};
+use serde::{Deserialize, Serialize};
+use tauri::{AppHandle, State};
+
+#[derive(Serialize, Deserialize)]
+pub struct Block {
+    tag: String,
+    text: String,
+}
+
+#[derive(Serialize)]
+pub struct Article {
+    url: String,
+    title: String,
+    saved_ms: u64,
+    blocks: Vec<Block>,
+}
+
+#[derive(Deserialize)]
+struct Read {
+    title: String,
+    blocks: Vec<Block>,
+}
+
+#[tauri::command]
+pub async fn bag_save(app: AppHandle, state: State<'_, AppState>, pane: String) -> CmdResult<()> {
+    let dir = state.with_vault(|v| Ok(v.dir().join("blobs")))?;
+    let wv = panes::webview(&app, &pane).ok_or_else(|| CmdError::new("not_found", "the page is not open"))?;
+    // The address comes from the engine, never from the page.
+    let url = wv.url().map_err(CmdError::internal)?;
+    if !matches!(url.scheme(), "http" | "https") {
+        return Err(CmdError::new("not_found", "not a web page"));
+    }
+    let read: Read = serde_json::from_value(pagetools::call(&wv, "reader", &[])?)
+        .map_err(|_| CmdError::new("nothing_to_save", "no readable text"))?;
+    let excerpt = read.blocks.iter().find(|b| b.tag == "p").or(read.blocks.first()).map(|b| b.text.clone()).unwrap_or_default();
+    if excerpt.trim().is_empty() {
+        return Err(CmdError::new("nothing_to_save", "no readable text"));
+    }
+    let blob = blobs::seal(&dir, &serde_json::to_vec(&read.blocks).map_err(CmdError::internal)?)?;
+    let id = blob.id.clone();
+    let (dropped, _) = state
+        .edit(|d| records::add_snapshot(d, url.as_str(), &read.title, &excerpt, blob, now_ms()))
+        .inspect_err(|_| blobs::remove(&dir, &id))?;
+    for old in dropped {
+        blobs::remove(&dir, &old);
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn bag_list(state: State<'_, AppState>) -> CmdResult<Vec<SnapshotMeta>> {
+    state.with_vault(|v| Ok(records::list_snapshots(v.data())))
+}
+
+#[tauri::command]
+pub async fn bag_read(state: State<'_, AppState>, id: String) -> CmdResult<Article> {
+    state.with_vault(|v| {
+        let copy = records::snapshot(v.data(), &id)?;
+        let bytes = blobs::open(&v.dir().join("blobs"), &copy.blob)?;
+        let blocks = serde_json::from_slice(&bytes).map_err(CmdError::internal)?;
+        Ok(Article { url: copy.url.clone(), title: copy.title.clone(), saved_ms: copy.saved_ms, blocks })
+    })
+}
+
+#[tauri::command]
+pub async fn bag_remove(state: State<'_, AppState>, id: String) -> CmdResult<()> {
+    let dir = state.with_vault(|v| Ok(v.dir().join("blobs")))?;
+    state.edit(|d| {
+        records::remove_snapshot(d, &id);
+        Ok(())
+    })?;
+    blobs::remove(&dir, &id);
+    Ok(())
+}

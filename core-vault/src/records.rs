@@ -7,6 +7,7 @@
 
 use crate::migrator::{SnoozedTab, VaultData};
 use crate::{crypto, Error, Result};
+use crate::blobs::BlobRef;
 use serde::{Deserialize, Serialize};
 use std::fmt;
 use zeroize::Zeroize;
@@ -57,6 +58,122 @@ pub struct NoteMeta {
     pub title: String,
     pub updated_ms: u64,
     pub url: String,
+}
+
+/// A file kept in the vault; its contents are a separate encrypted blob.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Document {
+    pub name: String,
+    #[serde(default)]
+    pub mime: String,
+    #[serde(default)]
+    pub size: u64,
+    #[serde(default)]
+    pub added_ms: u64,
+    pub blob: BlobRef,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct DocumentMeta {
+    pub id: String,
+    pub name: String,
+    pub mime: String,
+    pub size: u64,
+    pub added_ms: u64,
+}
+
+const MAX_DOCUMENTS: usize = 500;
+
+pub fn add_document(data: &mut VaultData, name: &str, mime: &str, size: u64, blob: BlobRef, now_ms: u64) -> Result<String> {
+    if data.documents.len() >= MAX_DOCUMENTS {
+        return Err(Error::InvalidInput("too many documents"));
+    }
+    // A name is shown and offered as a file name, never used as a path.
+    let name: String = name.chars().filter(|c| !c.is_control()).take(200).collect();
+    let mime: String = mime.chars().filter(|c| c.is_ascii_graphic()).take(100).collect();
+    if name.trim().is_empty() {
+        return Err(Error::InvalidInput("the file has no name"));
+    }
+    let id = blob.id.clone();
+    data.documents.push(Document { name, mime, size, added_ms: now_ms, blob });
+    Ok(id)
+}
+
+/// Newest first.
+pub fn list_documents(data: &VaultData) -> Vec<DocumentMeta> {
+    let mut out: Vec<DocumentMeta> = data
+        .documents
+        .iter()
+        .map(|d| DocumentMeta { id: d.blob.id.clone(), name: d.name.clone(), mime: d.mime.clone(), size: d.size, added_ms: d.added_ms })
+        .collect();
+    out.sort_by_key(|d| std::cmp::Reverse(d.added_ms));
+    out
+}
+
+pub fn document<'a>(data: &'a VaultData, id: &str) -> Result<&'a Document> {
+    data.documents.iter().find(|d| d.blob.id == id).ok_or(Error::InvalidInput("document not found"))
+}
+
+pub fn remove_document(data: &mut VaultData, id: &str) {
+    data.documents.retain(|d| d.blob.id != id);
+}
+
+/// An article kept for reading offline. Several of the same address are the
+/// page's history.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Snapshot {
+    pub url: String,
+    pub title: String,
+    pub saved_ms: u64,
+    #[serde(default)]
+    pub excerpt: String,
+    pub blob: BlobRef,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct SnapshotMeta {
+    pub id: String,
+    pub url: String,
+    pub title: String,
+    pub saved_ms: u64,
+    pub excerpt: String,
+}
+
+const MAX_SNAPSHOTS: usize = 500;
+const MAX_PER_PAGE: usize = 20;
+
+/// Returns the blobs of the copies that made room, to be deleted.
+pub fn add_snapshot(data: &mut VaultData, url: &str, title: &str, excerpt: &str, blob: BlobRef, now_ms: u64) -> Result<Vec<String>> {
+    if data.snapshots.len() >= MAX_SNAPSHOTS {
+        return Err(Error::InvalidInput("the bag is full"));
+    }
+    let short = |text: &str, max: usize| text.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(max).collect::<String>();
+    data.snapshots.push(Snapshot { url: url.into(), title: short(title, 200), saved_ms: now_ms, excerpt: short(excerpt, 200), blob });
+    let mut dropped = Vec::new();
+    while data.snapshots.iter().filter(|s| s.url == url).count() > MAX_PER_PAGE {
+        let Some(oldest) = data.snapshots.iter().position(|s| s.url == url) else { break };
+        dropped.push(data.snapshots.remove(oldest).blob.id.clone());
+    }
+    Ok(dropped)
+}
+
+/// Newest first.
+pub fn list_snapshots(data: &VaultData) -> Vec<SnapshotMeta> {
+    let mut out: Vec<SnapshotMeta> = data
+        .snapshots
+        .iter()
+        .map(|s| SnapshotMeta { id: s.blob.id.clone(), url: s.url.clone(), title: s.title.clone(), saved_ms: s.saved_ms, excerpt: s.excerpt.clone() })
+        .collect();
+    out.sort_by_key(|s| std::cmp::Reverse(s.saved_ms));
+    out
+}
+
+pub fn snapshot<'a>(data: &'a VaultData, id: &str) -> Result<&'a Snapshot> {
+    data.snapshots.iter().find(|s| s.blob.id == id).ok_or(Error::InvalidInput("copy not found"))
+}
+
+pub fn remove_snapshot(data: &mut VaultData, id: &str) {
+    data.snapshots.retain(|s| s.blob.id != id);
 }
 
 /// A payment card. No security code field on purpose.
