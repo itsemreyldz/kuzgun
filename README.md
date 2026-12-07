@@ -1,32 +1,98 @@
+<div align="center">
+
 # KUZGUN
 
 **İz Bırakma. Görünmez Kal.** · *Zero Trace. Pure Speed.*
 
+[![Son sürüm / Latest release](https://img.shields.io/github/v/release/itsemreyldz/kuzgun?label=release&color=10B981&style=flat-square)](https://github.com/itsemreyldz/kuzgun/releases/latest)
+[![AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-10B981?style=flat-square)](LICENSE)
+![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-111419?style=flat-square)
+![Rust](https://img.shields.io/badge/Rust-111419?style=flat-square&logo=rust&logoColor=white)
+![Tauri v2](https://img.shields.io/badge/Tauri_v2-111419?style=flat-square&logo=tauri&logoColor=white)
+
+### [Web sitesi · Website](https://kuzgun.itsemreyldz.workers.dev)
+
+**İndir · Download (v0.1.1)**<br>
+[Kurulum · Installer (.exe)](https://github.com/itsemreyldz/kuzgun/releases/download/v0.1.1/KUZGUN_0.1.1_x64-setup.exe) ·
+[MSI](https://github.com/itsemreyldz/kuzgun/releases/download/v0.1.1/KUZGUN_0.1.1_x64_tr-TR.msi) ·
+[Taşınabilir · Portable (.zip)](https://github.com/itsemreyldz/kuzgun/releases/download/v0.1.1/KUZGUN-portable-0.1.1.zip) ·
+[Tüm sürümler · All releases](https://github.com/itsemreyldz/kuzgun/releases)
+
+**[ [Türkçe](#türkçe) | [English](#english) ]**
+
+<img src="docs/media/ana-ekran.png" alt="KUZGUN yeni sekme ekranı · KUZGUN new tab screen" width="900">
+
+</div>
+
+---
+
+## Türkçe
+
 KUZGUN, Windows için **yerel öncelikli, sunucusuz ve telemetrisiz** bir masaüstü tarayıcısıdır.
 Hesap açmazsınız; yer imleriniz, geçmişiniz ve ayarlarınız cihazınızdaki şifreli kasada durur.
+Güncellemeler ve filtre listesi GitHub Releases üzerindeki imzalı statik dosyalardan gelir;
+arada bir KUZGUN sunucusu yoktur.
 
-[![Son sürüm](https://img.shields.io/github/v/release/itsemreyldz/kuzgun?label=son%20s%C3%BCr%C3%BCm&color=10B981&style=flat-square)](https://github.com/itsemreyldz/kuzgun/releases/latest)
-[![Lisans: AGPL-3.0](https://img.shields.io/badge/lisans-AGPL--3.0-10B981?style=flat-square)](LICENSE)
+### Ekran görüntüleri
 
-![KUZGUN yeni sekme ekranı](website/assets/cockpit.png)
+Aşağıdaki görsellerin tümü çalışan uygulamadan, boş bir deneme kasasıyla alınmıştır.
 
-## İndirme ve kurulum
+**Şifreli kasa ve araçlar:** kasayı açma, komut paleti, geçici adres, Kalkan kartı, araç menüsü
 
-Tüm dosyalar [**GitHub Releases**](https://github.com/itsemreyldz/kuzgun/releases/latest) sayfasındadır:
+![Şifreli kasa ve araç çekmeceleri](docs/media/kasa-ve-araclar.webp)
 
-| Dosya | Kime göre |
-|---|---|
-| `KUZGUN_<sürüm>_x64-setup.exe` | Çoğu kullanıcı: kurulum programı |
-| `KUZGUN_<sürüm>_x64_tr-TR.msi` | Windows Installer paketi isteyenler |
-| `KUZGUN-portable-<sürüm>.zip` | Kurulumsuz kullanım: tüm veri uygulamanın kendi klasöründe kalır |
+**Gamer Pulse oyun modu:** araç çubuğundan açılıp kapatılır, durum çubuğunda rozet görünür
 
-* **Doğrulama:** indirdiğiniz dosyanın özetini `SHA256SUMS.txt` ile karşılaştırın:
-  `Get-FileHash .\dosya -Algorithm SHA256`
-* **SmartScreen:** dosyalar henüz bir Windows kod imzalama sertifikasıyla imzalı değildir. Uyarı
-  çıkarsa önce özeti doğrulayın, ardından **Ek bilgi → Yine de çalıştır** deyin.
-* **Gereksinim:** 64 bit Windows 10/11 ve Microsoft Edge WebView2 çalışma zamanı.
+![Gamer Pulse oyun modunun açılıp kapanması](docs/media/gamer-pulse.webp)
 
-## Mimari
+![GAMER PULSE AKTİF rozeti, yakın plan](docs/media/gamer-pulse-rozet.png)
+
+**Gezinme:** KUZGUN içinde açılmış tanıtım sitesi
+
+![KUZGUN'da açık bir web sayfası](docs/media/web-sayfasi.png)
+
+<table>
+<tr>
+<td width="50%"><img src="docs/media/sifreli-kasa.png" alt="Kilitli kasa ekranı"><br><sub>Kilitli kasa</sub></td>
+<td width="50%"><img src="docs/media/komut-paleti.png" alt="Komut paleti"><br><sub>Komut paleti (Ctrl+K)</sub></td>
+</tr>
+<tr>
+<td><img src="docs/media/kalkan-karti.png" alt="Kalkan kartı"><br><sub>Kalkan kartı ve donanım profili</sub></td>
+<td><img src="docs/media/arac-menusu.png" alt="Araç menüsü"><br><sub>Araç menüsü</sub></td>
+</tr>
+<tr>
+<td><img src="docs/media/gecici-adres.png" alt="Geçici e-posta adresi penceresi"><br><sub>Geçici adres üretici (gelen kutusu yoktur)</sub></td>
+<td><img src="docs/media/gamer-pulse.png" alt="Oyun modu açıkken yeni sekme"><br><sub>Oyun modu açık</sub></td>
+</tr>
+</table>
+
+### Öne çıkan özellikler
+
+**Kalkan ve DOM kalkanı**
+
+* Bilinen izleyici ve reklam istekleri ağa çıkmadan engellenir; üçüncü taraf çerezleri kapalıdır.
+* Parmak izi koruması ve yenilenebilir **donanım profili** (User-Agent, Canvas, WebGL, ekran).
+* Çerez onay kutuları reddedilir veya gizlenir; YouTube video reklamları atlanır.
+* **KUZGUN Arama:** Google sonuçları cihazınızda temizlenir (reklam ve izleme parametreleri) ve
+  KUZGUN görünümüyle gösterilir.
+
+**Gamer Pulse**
+
+Tam ekran bir oyun algılandığında (veya araç çubuğundan açtığınızda) arka plan sekmeleri uyutulur,
+indirmeler kısılır ve **GAMER PULSE AKTİF** rozeti görünür. Algılama olay tabanlıdır.
+
+**Yerleşik güç araçları**
+
+* Chrome, Edge ve Brave **yer imi aktarma**
+* **Gece modu**, Windows OCR ile **sayfadan metin okuma**, cihazda üretilen **QR köprüsü**
+* Geçici e-posta adresi üretici: adresler ayrılmış `@kuzgun.invalid` uzantısındadır, **gelen
+  kutusu yoktur** ve gönderilen ileti kimseye ulaşmaz
+* İsteğe bağlı **şifreli DNS (DoH) ve TLS parçalama**: varsayılan kapalı, yalnız tarayıcı
+  trafiğine uygulanır, VPN değildir
+* Bölünmüş görünüm, X-Ray engelleme izleyicisi, yerel sayfa özeti, komut paleti, sağ tuşu basılı
+  tutunca açılan komut halkası ve **panik ekranı**
+
+### Mimari
 
 | Katman | Teknoloji |
 |---|---|
@@ -37,38 +103,25 @@ Tüm dosyalar [**GitHub Releases**](https://github.com/itsemreyldz/kuzgun/releas
 * **Şifreli kasa:** Argon2id (64 MB, 3 tur, 4 şerit) ile türetilen anahtar, **XChaCha20-Poly1305**
   ile şifreleme, atomik A/B yazımı. Ana parola kurtarılamaz.
 * **Sayfa ile kabuk ayrımı:** web sayfalarından gelen kabuk komutları reddedilir.
-* **Sunucu yok:** güncellemeler ve filtre listesi GitHub Releases üzerindeki Ed25519 imzalı
-  statik dosyalardan gelir.
+* **Sunucu yok:** güncellemeler ve filtre listesi Ed25519 imzalıdır.
 * **Sıfır telemetri:** uygulama kendisi hakkında hiçbir yere veri göndermez. Tarayıcının kurduğu
   bağlantıların tamamı [PRIVACY.md](PRIVACY.md) dosyasında listelenir.
 
-## Öne çıkan özellikler
+### Kurulum seçenekleri
 
-### Kalkan ve DOM kalkanı
+| Paket | Dosya | Kime göre |
+|---|---|---|
+| Kurulum sihirbazı | `KUZGUN_<sürüm>_x64-setup.exe` | Çoğu kullanıcı |
+| Kurumsal paket | `KUZGUN_<sürüm>_x64_tr-TR.msi` | Windows Installer ile dağıtım yapanlar |
+| Taşınabilir | `KUZGUN-portable-<sürüm>.zip` | Kurulumsuz kullanım: veri uygulamanın klasöründe kalır |
 
-* Bilinen izleyici ve reklam istekleri ağa çıkmadan engellenir; üçüncü taraf çerezleri kapalıdır.
-* Parmak izi koruması ve yenilenebilir **donanım profili** (User-Agent, Canvas, WebGL, ekran).
-* Çerez onay kutuları reddedilir veya gizlenir; YouTube video reklamları atlanır.
-* **KUZGUN Arama:** Google sonuçları cihazınızda temizlenir (reklam ve izleme parametreleri) ve
-  KUZGUN görünümüyle gösterilir.
+* **Doğrulama:** indirdiğiniz dosyanın özetini `SHA256SUMS.txt` ile karşılaştırın:
+  `Get-FileHash .\dosya -Algorithm SHA256`
+* **SmartScreen:** dosyalar henüz bir Windows kod imzalama sertifikasıyla imzalı değildir. Uyarı
+  çıkarsa önce özeti doğrulayın, ardından **Ek bilgi → Yine de çalıştır** deyin.
+* **Gereksinim:** 64 bit Windows 10/11 ve Microsoft Edge WebView2 çalışma zamanı.
 
-### Gamer Pulse oyun modu
-
-Tam ekran bir oyun algılandığında (veya araç çubuğundan açtığınızda) arka plan sekmeleri uyutulur,
-indirmeler kısılır ve durum çubuğunda **GAMER PULSE AKTİF** rozeti görünür. Algılama olay tabanlıdır.
-
-### Yerleşik güç araçları
-
-* Chrome, Edge ve Brave **yer imi aktarma**
-* **Gece modu** (Alt+D), Windows OCR ile **sayfadan metin okuma** (Alt+S), cihazda üretilen
-  **QR köprüsü** (Alt+Q)
-* Geçici e-posta adresi üretici (adreslerin **gelen kutusu yoktur**)
-* İsteğe bağlı **şifreli DNS (DoH) ve TLS parçalama**: varsayılan kapalı, yalnız tarayıcı
-  trafiğine uygulanır, VPN değildir
-* Bölünmüş görünüm, X-Ray engelleme izleyicisi, yerel sayfa özeti, komut paleti, sağ tuşu basılı
-  tutunca açılan komut halkası ve **panik ekranı**
-
-## Klavye kısayolları
+### Klavye kısayolları
 
 | Kısayol | İşlev |
 |---|---|
@@ -88,14 +141,14 @@ indirmeler kısılır ve durum çubuğunda **GAMER PULSE AKTİF** rozeti görün
 | `Alt+Q` | QR kod |
 | `Ctrl+Shift+X` | Panik ekranı |
 
-## Bilinmesi gerekenler
+### Bilinmesi gerekenler
 
 * Şimdilik yalnızca **Windows**. Android ve iOS klasörleri iskelet aşamasındadır.
 * Eklenti desteği, cihazlar arası eşitleme ve parola yöneticisi **yoktur**.
 * Parmak izi koruması izlenmeyi zorlaştırır ama **anonimlik sağlamaz**; IP adresiniz gizlenmez.
 * Videonun içine gömülü sponsor bölümleri atlanmaz.
 
-## Kaynaktan derleme
+### Kaynaktan derleme
 
 Rust (stable), Node.js 22+ ve Windows gerekir.
 
@@ -106,7 +159,7 @@ cd desktop-client
 npm run build -- --no-bundle     # target/release/kuzgun-desktop.exe
 ```
 
-Kurulum paketleri (`npm run build`) güncelleme imza anahtarı ister.
+Kurulum paketleri (`npm run build`) güncelleme imza anahtarı ister. Testler:
 
 ```bash
 cargo test --workspace
@@ -114,8 +167,161 @@ cd shared-ui && npm run typecheck && npm test
 cd e2e && npm install && npm run drivers && npm run all   # gerçek WebView2 penceresi
 ```
 
-## Lisans ve belgeler
+### Lisans
 
 KUZGUN, **GNU Affero Genel Kamu Lisansı v3.0 (AGPL-3.0-only)** ile dağıtılan özgür yazılımdır.
 Ayrıntılar: [LICENSE](LICENSE) · [Gizlilik](PRIVACY.md) · [Kullanım şartları](TERMS.md) ·
 [Güvenlik açığı bildirme](SECURITY.md)
+
+---
+
+## English
+
+KUZGUN is a **local-first, serverless, telemetry-free** desktop browser for Windows. There is no
+account; your bookmarks, history and settings stay in an encrypted vault on your device. Updates
+and the filter list are signed static files on GitHub Releases, with no KUZGUN server in between.
+
+The interface is in Turkish, and the screenshots show it as it is.
+
+### Screenshots
+
+All images below come from the running app, with an empty throw-away vault.
+
+**Encrypted vault and tools:** unlocking, command palette, throw-away address, Shield card, tool menu
+
+![Encrypted vault and tool drawers](docs/media/kasa-ve-araclar.webp)
+
+**Gamer Pulse game mode:** switched from the toolbar, with a badge in the status bar
+
+![Gamer Pulse switching on and off](docs/media/gamer-pulse.webp)
+
+![Close-up of the "GAMER PULSE AKTİF" (active) badge](docs/media/gamer-pulse-rozet.png)
+
+**Browsing:** the project website open in KUZGUN
+
+![A web page open in KUZGUN](docs/media/web-sayfasi.png)
+
+<table>
+<tr>
+<td width="50%"><img src="docs/media/sifreli-kasa.png" alt="Locked vault screen"><br><sub>Locked vault</sub></td>
+<td width="50%"><img src="docs/media/komut-paleti.png" alt="Command palette"><br><sub>Command palette (Ctrl+K)</sub></td>
+</tr>
+<tr>
+<td><img src="docs/media/kalkan-karti.png" alt="Shield card"><br><sub>Shield card and hardware profile</sub></td>
+<td><img src="docs/media/arac-menusu.png" alt="Tool menu"><br><sub>Tool menu</sub></td>
+</tr>
+<tr>
+<td><img src="docs/media/gecici-adres.png" alt="Throw-away e-mail address dialog"><br><sub>Throw-away address generator (it has no inbox)</sub></td>
+<td><img src="docs/media/gamer-pulse.png" alt="New tab with game mode on"><br><sub>Game mode on</sub></td>
+</tr>
+</table>
+
+### Features
+
+**Shield and DOM shield**
+
+* Known tracker and ad requests are blocked before they reach the network; third-party cookies are off.
+* Fingerprinting protection and a **hardware profile** you can renew (User-Agent, Canvas, WebGL, screen).
+* Cookie consent banners are rejected or hidden; YouTube video ads are skipped.
+* **KUZGUN Search:** Google results are cleaned on your device (ads and tracking parameters) and
+  shown in the KUZGUN style.
+
+**Gamer Pulse**
+
+When a full-screen game is detected (or when you switch it on from the toolbar), background tabs are
+put to sleep, downloads are slowed down and a **GAMER PULSE AKTİF** badge appears. Detection is
+event-based.
+
+**Built-in power tools**
+
+* **Bookmark import** from Chrome, Edge and Brave
+* **Night mode**, **reading text from a page** with Windows OCR, and a **QR bridge** generated on
+  the device
+* Throw-away e-mail address generator: addresses use the reserved `@kuzgun.invalid` domain, **have
+  no inbox**, and mail sent to them reaches nobody
+* Optional **encrypted DNS (DoH) and TLS fragmentation**: off by default, applies to the browser's
+  traffic only, and is not a VPN
+* Split view, X-Ray blocking monitor, on-device page summary, command palette, a command ring on
+  holding the right mouse button, and a **panic screen**
+
+### Architecture
+
+| Layer | Technology |
+|---|---|
+| Core (`core-vault`) | Rust: cryptography, vault, filter engine, signed updates |
+| Shell (`desktop-client`) | Tauri v2; every tab is its own **WebView2** view |
+| Interface (`shared-ui`) | React 19, TypeScript, Tailwind CSS 4 |
+
+* **Encrypted vault:** key derived with Argon2id (64 MB, 3 iterations, 4 lanes), encryption with
+  **XChaCha20-Poly1305**, atomic A/B writes. The master password cannot be recovered.
+* **Pages are separated from the shell:** shell commands coming from web pages are refused.
+* **No server:** updates and the filter list are signed with Ed25519.
+* **Zero telemetry:** the app sends no data about itself anywhere. Every connection the browser
+  makes is listed in [PRIVACY.md](PRIVACY.md) (in Turkish).
+
+### Installation options
+
+| Package | File | For |
+|---|---|---|
+| Setup wizard | `KUZGUN_<version>_x64-setup.exe` | Most people |
+| Enterprise package | `KUZGUN_<version>_x64_tr-TR.msi` | Deployment with Windows Installer |
+| Portable | `KUZGUN-portable-<version>.zip` | No installation: data stays in the app's own folder |
+
+* **Verify:** compare the digest of your download with `SHA256SUMS.txt`:
+  `Get-FileHash .\file -Algorithm SHA256`
+* **SmartScreen:** the files are not yet signed with a Windows code-signing certificate. If you get
+  the warning, check the digest first, then choose **More info → Run anyway**.
+* **Requirements:** 64-bit Windows 10/11 and the Microsoft Edge WebView2 runtime.
+
+### Keyboard shortcuts
+
+| Shortcut | Action |
+|---|---|
+| `Ctrl+T` | New tab |
+| `Ctrl+Shift+N` | New private tab |
+| `Ctrl+W` | Close tab |
+| `Ctrl+Tab` / `Ctrl+Shift+Tab` | Next / previous tab |
+| `Ctrl+L` | Address bar |
+| `Ctrl+R` or `F5` | Reload |
+| `Ctrl+K` | Command palette |
+| `Ctrl+D` | Add bookmark |
+| `Ctrl+B` | Bookmarks |
+| `Ctrl+H` | History |
+| `Ctrl+J` | Downloads |
+| `Alt+D` | Night mode |
+| `Alt+S` | Read text from the page (OCR) |
+| `Alt+Q` | QR code |
+| `Ctrl+Shift+X` | Panic screen |
+
+### Good to know
+
+* **Windows only** for now. The Android and iOS folders are skeletons.
+* There is **no** extension support, device sync or password manager.
+* Fingerprinting protection makes tracking harder but **does not make you anonymous**; your IP
+  address is not hidden.
+* Sponsor segments embedded in a video are not skipped.
+
+### Building from source
+
+You need Rust (stable), Node.js 22+ and Windows.
+
+```bash
+npm --prefix shared-ui ci
+npm --prefix desktop-client ci
+cd desktop-client
+npm run build -- --no-bundle     # target/release/kuzgun-desktop.exe
+```
+
+Installer packages (`npm run build`) require the update signing key. Tests:
+
+```bash
+cargo test --workspace
+cd shared-ui && npm run typecheck && npm test
+cd e2e && npm install && npm run drivers && npm run all   # a real WebView2 window
+```
+
+### License
+
+KUZGUN is free software distributed under the **GNU Affero General Public License v3.0
+(AGPL-3.0-only)**. Details: [LICENSE](LICENSE) · [Privacy](PRIVACY.md) · [Terms](TERMS.md) ·
+[Reporting a vulnerability](SECURITY.md) (privacy and terms are in Turkish)

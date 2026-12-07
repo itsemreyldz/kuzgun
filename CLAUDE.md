@@ -86,7 +86,10 @@ node --test "website/test/*.test.mjs"
 
 Yayın paketi: `desktop-client` içinde `npm run build` (NSIS + MSI), ardından `npm run portable`.
 Yayımlama: sürümü `tauri.conf.json` ve `Cargo.toml`'da artır, main'e `v<sürüm>` etiketi at
-(gerekli GitHub gizli değişkenleri iş akışının başında yazılıdır).
+(gerekli GitHub gizli değişkenleri iş akışının başında yazılıdır). `README.md`'deki doğrudan indirme
+bağlantıları sürüm numarası içerir; her sürümde güncellenir.
+Site `wrangler.jsonc` ile Cloudflare Workers'ta statik varlık olarak yayımlanır
+(<https://kuzgun.itsemreyldz.workers.dev>); yayımlanmayacak dosyalar `website/.assetsignore`'dadır.
 İmza anahtarları depoya asla girmez ve çıktıya yazdırılmaz.
 
 `PRIVACY.md` / `TERMS.md` değişince `node website/tools/build-legal.mjs` çalıştır. Yeni bir ağ

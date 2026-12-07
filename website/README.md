@@ -5,6 +5,10 @@ tipi yoktur. Tüm yollar görelidir; alan adının kökünde de alt klasörde de
 
 ## Yayımlama
 
+**Cloudflare Workers (statik varlıklar):** kökteki `wrangler.jsonc` bu klasörü yayımlar
+(`npx wrangler deploy` veya Cloudflare panelinden depoyu bağlayın). Yayımlanmayacak dosyalar
+`.assetsignore` içindedir.
+
 **Cloudflare Pages:** depoyu bağlayın; "Build command" boş, "Build output directory" `website`.
 
 **GitHub Pages:** Pages kaynağını "GitHub Actions" yapın ve `website/` klasörünü
