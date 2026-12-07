@@ -130,7 +130,19 @@ jobs:
         run: |
           set -euo pipefail
           (cd release && sha256sum -- *.exe *.msi *.zip latest.json filters.txt > SHA256SUMS.txt)
+          # The three files people actually want go first; the rest of the asset list is for tools.
+          version=${GITHUB_REF_NAME#v}
+          base="https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME"
+          row() {
+            [ -f "release/$2" ] || { echo "::error::download link without a file: $2" >&2; exit 1; }
+            printf '| %s | [%s](%s/%s) |\n' "$1" "$2" "$base" "$2"
+          }
           {
+            printf '## İndir\n\n| Paket | Dosya |\n|---|---|\n'
+            row 'Windows Kurulum Sihirbazı (.exe)' "KUZGUN_${version}_x64-setup.exe"
+            row 'Windows Kurumsal Paket (.msi)' "KUZGUN_${version}_x64_tr-TR.msi"
+            row 'Taşınabilir Sürüm (.zip)' "KUZGUN-portable-${version}.zip"
+            printf '\n<sub>Otomatik güncelleyici imzaları (.sig), latest.json ve SHA256SUMS dosyaları aşağıdaki teknik varlıklar listesinde doğrulama amacıyla yer almaktadır.</sub>\n\n'
             cat notes.md
             printf '\n## SHA-256\n\n```\n'
             cat release/SHA256SUMS.txt
