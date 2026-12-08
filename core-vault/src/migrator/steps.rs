@@ -14,7 +14,7 @@ pub struct Migrated {
 pub(super) type Step = fn(Value) -> Result<Value>;
 
 /// `MIGRATIONS[n]` upgrades schema `n + 1` to `n + 2`.
-pub(super) const MIGRATIONS: &[Step] = &[v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6];
+pub(super) const MIGRATIONS: &[Step] = &[v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6, v6_to_v7];
 
 pub(super) fn obj(v: &mut Value) -> Result<&mut Map<String, Value>> {
     v.as_object_mut()
@@ -118,6 +118,12 @@ pub(super) fn v4_to_v5(mut v: Value) -> Result<Value> {
 pub(super) fn v5_to_v6(mut v: Value) -> Result<Value> {
     // Every new field has a serde default.
     obj(&mut v)?.insert("schema_version".into(), json!(6));
+    Ok(v)
+}
+
+pub(super) fn v6_to_v7(mut v: Value) -> Result<Value> {
+    // Every new field has a serde default.
+    obj(&mut v)?.insert("schema_version".into(), json!(7));
     Ok(v)
 }
 

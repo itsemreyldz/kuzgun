@@ -147,7 +147,7 @@ const part: Dictionary = {
   "düşük kontrast": "низкий контраст",
   "GEÇERSİZ": "НЕВЕРНО",
   "Değişiklikler anında önizlenir; kaydedene kadar kasaya yazılmaz.": "Изменения видны сразу; в хранилище пишутся только после сохранения.",
-  "Görünüm": "Внешний вид",
+  "Görünüm": "Вид",
   "Hazır renkler": "Готовые цвета",
   "Vurgu (Kalkan, hız)": "Акцент (Щит, скорость)",
   "Tehlike / panik": "Опасность / паника",

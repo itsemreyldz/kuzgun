@@ -51,7 +51,7 @@ import { GHOST_SPACE, SPACES, spaceOf } from '../lib/spaces';
 
 function WindowControls({ light = false }: { light?: boolean }) {
   const [maxed, setMaxed] = useState(false);
-  const unlocked = useUI((s) => s.phase === 'unlocked');
+  const unlocked = useUI((s) => s.phase === 'unlocked' && !s.welcome);
 
   useEffect(() => {
     let alive = true;

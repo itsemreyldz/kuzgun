@@ -109,7 +109,6 @@ const part: Dictionary = {
   "Her zaman üstte: kapalı": "Always on top: off",
   "Tam pencereye dön": "Back to full window",
   "Hoş geldiniz": "Welcome",
-  "Görünüm ve gizlilik": "Appearance and privacy",
   "Ana parola": "Master password",
   "KUZGUN OS • KURULUM": "KUZGUN OS • SETUP",
   "Kurulum adımları": "Setup steps",

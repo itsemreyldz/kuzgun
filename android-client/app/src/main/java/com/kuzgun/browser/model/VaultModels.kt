@@ -7,7 +7,7 @@ import kotlinx.serialization.json.Json
 /** JSON mirror of core-vault's `VaultData` (see core-vault/src/migrator.rs). */
 @Serializable
 data class VaultData(
-    @SerialName("schema_version") val schemaVersion: Int = 6,
+    @SerialName("schema_version") val schemaVersion: Int = 7,
     val settings: Settings = Settings(),
     val theme: Theme = Theme(),
     val bookmarks: List<Bookmark> = emptyList(),
@@ -55,6 +55,8 @@ data class Settings(
     @SerialName("change_highlight") val changeHighlight: Boolean = true,
     @SerialName("sunset_at") val sunsetAt: String = "",
     @SerialName("parcel_card") val parcelCard: Boolean = false,
+    @SerialName("restore_session") val restoreSession: Boolean = false,
+    @SerialName("home_hidden") val homeHidden: List<String> = emptyList(),
 )
 
 @Serializable

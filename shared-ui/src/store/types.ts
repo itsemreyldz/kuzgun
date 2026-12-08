@@ -105,7 +105,12 @@ export interface UIState {
   restore: SessionTab[] | null;
 
   boot: () => Promise<void>;
-  createVault: (password: string, settings: Settings, preset?: ThemePreset) => Promise<boolean>;
+  createVault: (password: string, settings: Settings, preset?: ThemePreset, hello?: boolean) => Promise<boolean>;
+  /** The last step of the first run is on screen: the vault is open, the browser not yet shown. */
+  welcome: boolean;
+  /** Something the first run could not do, said on its last step. */
+  welcomeNote: string | null;
+  finishWelcome: () => void;
   unlock: (password: string) => Promise<boolean>;
   unlockWithDevice: () => Promise<void>;
   restoreVault: (path: string, password: string) => Promise<void>;

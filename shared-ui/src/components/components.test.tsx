@@ -8,7 +8,8 @@ import { makeVault, resetBridgeMock, STATS } from '../test/bridgeMock';
 import type { ShieldEvent } from '../lib/types';
 import { HOLD_MS_MOUSE, openRing, RadialCommandRing } from './RadialCommandRing';
 import { XRayOverlay } from './XRayOverlay';
-import { OnboardingWizard } from './OnboardingWizard';
+import { OnboardingWizard } from '../features/onboarding/OnboardingWizard';
+import { TitleStrip } from './Chrome';
 import { UnlockScreen } from './UnlockScreen';
 
 vi.mock('../lib/bridge', async () => (await import('../test/bridgeMock')).bridgeModule);
@@ -39,10 +40,11 @@ describe('OnboardingWizard', () => {
   async function toPasswordStep(user: ReturnType<typeof userEvent.setup>) {
     await user.click(screen.getByRole('button', { name: 'Başla' }));
     await user.click(await screen.findByRole('button', { name: 'Devam' }));
+    await user.click(await screen.findByRole('button', { name: 'Devam' }));
     await screen.findByRole('button', { name: 'Kasayı oluştur' });
   }
 
-  it('walks the three steps and only allows creation with a strong, confirmed, acknowledged password', async () => {
+  it('walks to the password step and only allows creation with a strong, confirmed, acknowledged password', async () => {
     const view = makeVault();
     b.vaultCreate.mockResolvedValue(view);
     b.updateSettings.mockResolvedValue(view);
@@ -55,6 +57,9 @@ describe('OnboardingWizard', () => {
     // step 2: pick the weather decoy and turn third-party-cookie blocking off
     await user.click(await screen.findByLabelText('Hava durumu'));
     await user.click(screen.getByRole('switch', { name: 'Üçüncü taraf çerezleri engelle' }));
+    await user.click(screen.getByRole('button', { name: 'Devam' }));
+    // step 3: tabs down the side
+    await user.click(await screen.findByRole('radio', { name: 'Solda dikey' }));
     await user.click(screen.getByRole('button', { name: 'Devam' }));
 
     const create = await screen.findByRole('button', { name: 'Kasayı oluştur' });
@@ -97,7 +102,7 @@ describe('OnboardingWizard', () => {
       lookalike_warning: true,
       public_wifi_shield: true,
       capture_guard: true,
-      vertical_tabs: false,
+      vertical_tabs: true,
       group_tabs: false,
       auto_duck: true,
       link_hints: true,
@@ -114,8 +119,53 @@ describe('OnboardingWizard', () => {
       sunset_at: '',
       parcel_card: false,
       change_highlight: true,
+      restore_session: false,
+      home_hidden: [],
     });
     expect(useUI.getState().phase).toBe('unlocked');
+    expect(b.helloEnable).not.toHaveBeenCalled();
+  });
+
+  it('shows what each privacy level will do before it is chosen for good', async () => {
+    const user = userEvent.setup();
+    render(<OnboardingWizard />);
+    await user.click(screen.getByRole('button', { name: 'Başla' }));
+    const preview = await screen.findByLabelText('Bu seçimle olacaklar');
+    expect(preview).toHaveTextContent('Gezinme geçmişiŞifreli kasada tutulur');
+    expect(preview).toHaveTextContent('AramalarKUZGUN Arama (Google)');
+    await user.click(screen.getByRole('radio', { name: /^Hayalet/ }));
+    expect(preview).toHaveTextContent('Gezinme geçmişiHiç kaydedilmez');
+    expect(preview).toHaveTextContent('AramalarDuckDuckGo');
+  });
+
+  it('sets up Windows Hello when this computer has it, then ends on the import step', async () => {
+    const view = makeVault();
+    b.vaultCreate.mockResolvedValue(view);
+    b.updateSettings.mockResolvedValue(view);
+    b.helloStatus.mockResolvedValue({ supported: true, enabled: false });
+    b.helloEnable.mockRejectedValue({ code: 'internal', message: 'iptal' });
+    b.importSources.mockResolvedValue([{ id: 'chrome', name: 'Chrome', bookmarks: 2, tabs: 0 }]);
+    const user = userEvent.setup();
+    render(<OnboardingWizard />);
+    await toPasswordStep(user);
+    await user.type(screen.getByLabelText('Ana parola'), STRONG);
+    await user.type(screen.getByLabelText('Parolayı doğrulayın'), STRONG);
+    await user.click(await screen.findByRole('checkbox', { name: /Windows Hello/ }));
+    await user.click(screen.getByLabelText(/kurtarılamayacağını anlıyorum/));
+    await user.click(screen.getByRole('button', { name: 'Kasayı oluştur' }));
+
+    expect(await screen.findByRole('checkbox', { name: /Chrome/ })).toBeChecked();
+    expect(b.helloEnable).toHaveBeenCalledWith(STRONG);
+    // The vault exists even though Hello did not work, and the step says so.
+    expect(screen.getByRole('alert')).toHaveTextContent('Windows Hello açılamadı');
+    expect(useUI.getState().welcome).toBe(true);
+    expect(useUI.getState().tool).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Geri' })).toBeNull();
+    // There is no browser to shrink yet.
+    const frame = render(<TitleStrip />);
+    expect(frame.queryByRole('button', { name: 'Mini mod' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'KUZGUN’u başlat' }));
+    expect(useUI.getState().welcome).toBe(false);
   });
 
   it('keeps auto-update on by default', async () => {

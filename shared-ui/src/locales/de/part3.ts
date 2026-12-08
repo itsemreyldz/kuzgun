@@ -147,7 +147,7 @@ const part: Dictionary = {
   "düşük kontrast": "wenig Kontrast",
   "GEÇERSİZ": "UNGÜLTIG",
   "Değişiklikler anında önizlenir; kaydedene kadar kasaya yazılmaz.": "Änderungen sind sofort sichtbar; gespeichert wird erst auf Ihren Befehl.",
-  "Görünüm": "Aussehen",
+  "Görünüm": "Darstellung",
   "Hazır renkler": "Fertige Farben",
   "Vurgu (Kalkan, hız)": "Akzent (Schild, Tempo)",
   "Tehlike / panik": "Gefahr / Panik",

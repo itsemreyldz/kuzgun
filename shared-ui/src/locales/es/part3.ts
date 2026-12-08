@@ -147,7 +147,7 @@ const part: Dictionary = {
   "düşük kontrast": "poco contraste",
   "GEÇERSİZ": "NO VÁLIDO",
   "Değişiklikler anında önizlenir; kaydedene kadar kasaya yazılmaz.": "Los cambios se ven al instante; no se escriben hasta guardar.",
-  "Görünüm": "Aspecto",
+  "Görünüm": "Apariencia",
   "Hazır renkler": "Colores predefinidos",
   "Vurgu (Kalkan, hız)": "Acento (Escudo, velocidad)",
   "Tehlike / panik": "Peligro / pánico",

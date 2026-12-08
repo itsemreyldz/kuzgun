@@ -89,7 +89,7 @@ fn migrated_output_round_trips_through_bytes() {
 
 #[test]
 fn future_zero_missing_and_malformed_versions_are_rejected() {
-    assert!(matches!(migrate(json!({ "schema_version": 7 })), Err(Error::UnsupportedVersion(7))));
+    assert!(matches!(migrate(json!({ "schema_version": 8 })), Err(Error::UnsupportedVersion(8))));
     assert!(matches!(
         migrate(json!({ "schema_version": 99999999999u64 })),
         Err(Error::UnsupportedVersion(_))
@@ -165,6 +165,15 @@ fn v4_gains_an_empty_password_list_and_change_times() {
     assert!(!d.settings.extensions_enabled, "extensions are opt-in");
     assert_eq!(d.settings_updated_ms, 1, "changed settings outrank factory ones");
     assert_eq!(d.theme_updated_ms, 0, "an untouched theme does not");
+}
+
+#[test]
+fn a_1_0_vault_keeps_asking_about_the_last_session_and_shows_every_module() {
+    let v6 = json!({ "schema_version": 6, "settings": { "vertical_tabs": true } });
+    let m = migrate(v6).unwrap();
+    assert!(m.changed, "so that a backup is taken before the first save");
+    assert!(m.data.settings.vertical_tabs, "existing settings are preserved");
+    assert!(!m.data.settings.restore_session && m.data.settings.home_hidden.is_empty());
 }
 
 #[test]

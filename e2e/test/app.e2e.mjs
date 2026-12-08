@@ -40,15 +40,20 @@ describe('KUZGUN desktop — native child webviews', function () {
     await shot('01-onboarding');
   });
 
-  it('creates the vault with a strong password and lands in the browser', async () => {
+  it('walks the privacy and layout steps and creates the vault', async () => {
     await $('button=Başla').click();
     await $('button=Devam').waitForClickable({ timeout: 5000 });
-    // Theme and privacy level are picked by clicking their cards.
+    // The privacy level is picked by clicking its card; the list below follows.
+    await $('//label[.//span[normalize-space()="Hayalet"]]').click();
+    await until('the preview follows the level', async () => /Hiç kaydedilmez/.test(await text('dl')));
+    await $('//label[.//span[normalize-space()="Dengeli"]]').click();
+    await shot('01b-onboarding-privacy');
+    await $('button=Devam').click();
+
     await $('//label[normalize-space()="Zümrüt Gölge"]').click();
     assert.equal(await $('html').getAttribute('data-theme'), 'emerald');
     await $('//label[normalize-space()="Kuzgun Gece"]').click();
-    await $('//label[.//span[normalize-space()="Dengeli"]]').click();
-    await shot('01b-onboarding-privacy');
+    await shot('01c-onboarding-look');
     await $('button=Devam').click();
 
     const pw = await $('//label[normalize-space()="Ana parola"]/../input');
@@ -56,25 +61,24 @@ describe('KUZGUN desktop — native child webviews', function () {
     await pw.waitForDisplayed({ timeout: 5000 });
     await pw.setValue(PASSWORD);
     await pw2.setValue(PASSWORD);
-    const ack = (await $$('form input[type="checkbox"]'))[1];
-    await ack.click();
+    await $('[data-testid="no-recovery"]').click();
 
     const create = await $('button=Kasayı oluştur');
     await create.waitForEnabled({ timeout: 5000 });
     await shot('02-wizard-password');
     await create.click();
-    await $('[data-testid="browser"]').waitForDisplayed({ timeout: 90000 }); // Argon2id 64 MB × 3
-    await $('#address-bar').waitForDisplayed({ timeout: 10000 });
+    await $('button=KUZGUN’u başlat').waitForDisplayed({ timeout: 90000 }); // Argon2id 64 MB × 3
+    assert.ok(await $('[aria-label="Pencereyi kapat"]').isDisplayed(), 'the last step can be closed too');
   });
 
-  it('offers to import Chrome bookmarks on first run and writes them into the vault', async () => {
-    const dialog = '[role="dialog"][aria-modal="true"]';
-    await $(dialog).waitForDisplayed({ timeout: 10000 });
-    await until('the fixture is listed', async () => /Chrome\s*2 yer imi/.test(await text(dialog)));
+  it('brings Chrome bookmarks over on the last step, then starts the browser', async () => {
+    await until('the fixture is listed', async () => /Chrome\s*2 yer imi/.test(await text('main')));
     await shot('02a-import');
     await $('button=İçe aktar').click();
     await until('import reported', async () => /2 yer imi eklendi \(0 zaten vardı, 1 atlandı\)/.test(await text('[aria-live="polite"]')));
-    await $(dialog).waitForExist({ reverse: true, timeout: 5000 });
+    await $('button=KUZGUN’u başlat').click();
+    await $('[data-testid="browser"]').waitForDisplayed({ timeout: 10000 });
+    await $('#address-bar').waitForDisplayed({ timeout: 10000 });
   });
 
   it('starts with no native page: the start page is HTML', async () => {

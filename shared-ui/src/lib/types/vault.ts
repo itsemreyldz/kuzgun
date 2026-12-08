@@ -45,6 +45,10 @@ export interface Settings {
   webrtc_guard: boolean;
   auto_dark: boolean;
   change_highlight: boolean;
+  /** Reopen the last session's tabs by itself instead of offering them. */
+  restore_session: boolean;
+  /** New-tab page modules the user has put away. */
+  home_hidden: string[];
   /** "HH:MM" when the evening look begins; empty = off. */
   sunset_at: string;
   /** Recognise a copied parcel number on the start page. */

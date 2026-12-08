@@ -9,7 +9,7 @@ import { buildSpecs } from '../lib/panes';
 import { LEVELS, levelOf, withLevel } from '../lib/privacyLevel';
 import { companyOf } from '../lib/companies';
 import { ShieldPopover } from './ShieldPopover';
-import { OnboardingWizard } from './OnboardingWizard';
+import { OnboardingWizard } from '../features/onboarding/OnboardingWizard';
 import { makeVault, resetBridgeMock, STATS } from '../test/bridgeMock';
 import { paletteItems } from './CommandPalette';
 import { TabSwitcher } from './TabSwitcher';
@@ -319,16 +319,18 @@ describe('first run and the shield card', () => {
     useUI.setState({ createVault, phase: 'onboarding' });
     render(<OnboardingWizard />);
     fireEvent.click(screen.getByRole('button', { name: 'Başla' }));
+    fireEvent.click(screen.getByRole('radio', { name: /^Hayalet/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Devam' }));
     fireEvent.click(screen.getByRole('radio', { name: 'Saf OLED Siyah' }));
     expect(document.documentElement.dataset.theme).toBe('oled');
-    fireEvent.click(screen.getByRole('radio', { name: /^Hayalet/ }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Son sekmeleri geri aç' }));
     fireEvent.click(screen.getByRole('button', { name: 'Devam' }));
     const pw = 'Zq7!mTr-4Vx#Lw9pRb2';
     fireEvent.change(screen.getByLabelText('Ana parola'), { target: { value: pw } });
     fireEvent.change(screen.getByLabelText('Parolayı doğrulayın'), { target: { value: pw } });
     fireEvent.click(screen.getByLabelText(/kurtarılamayacağını anlıyorum/));
     await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Kasayı oluştur' })));
-    expect(createVault).toHaveBeenCalledWith(pw, expect.objectContaining({ save_history: false, search_cockpit: false }), 'oled');
+    expect(createVault).toHaveBeenCalledWith(pw, expect.objectContaining({ save_history: false, search_cockpit: false, restore_session: true }), 'oled', false);
   });
 
   it('names the companies it stopped', () => {

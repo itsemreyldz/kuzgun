@@ -85,6 +85,7 @@ export const SECTIONS: Section[] = [
       toggle('show_status_bar', mark('Alt durum çubuğu'), mark('Kapatınca sayfa pencerenin altına kadar uzar')),
       toggle('vertical_tabs', mark('Dikey sekmeler'), mark('Sekmeleri solda alt alta gösterir')),
       toggle('group_tabs', mark('Aynı siteyi grupla'), mark('Aynı sitenin sekmeleri renkli bir başlık altında toplanır')),
+      toggle('restore_session', mark('Son sekmeleri geri aç'), mark('Kapalıyken yeni sekmede “Neredeydim?” kartıyla sorulur')),
       toggle('auto_dark', mark('Siteleri koyu aç'), mark('Açık renkli sayfaları koyulaştırır · yeni sayfalarda')),
       {
         kind: 'select',

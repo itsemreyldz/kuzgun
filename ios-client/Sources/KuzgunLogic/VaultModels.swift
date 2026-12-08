@@ -14,7 +14,7 @@ public struct VaultData: Codable, Equatable {
         case hardwareSeed = "hardware_seed"
     }
 
-    public init(schemaVersion: Int = 6, settings: Settings = Settings(), theme: Theme = Theme(),
+    public init(schemaVersion: Int = 7, settings: Settings = Settings(), theme: Theme = Theme(),
                 bookmarks: [Bookmark] = [], filterSerial: UInt64 = 0, hardwareSeed: UInt32 = 0) {
         self.schemaVersion = schemaVersion; self.settings = settings; self.theme = theme
         self.bookmarks = bookmarks; self.filterSerial = filterSerial; self.hardwareSeed = hardwareSeed
@@ -23,7 +23,7 @@ public struct VaultData: Codable, Equatable {
     // Forward compatible: unknown keys are ignored, absent sections fall back to defaults.
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        schemaVersion = try c.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 6
+        schemaVersion = try c.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 7
         settings = try c.decodeIfPresent(Settings.self, forKey: .settings) ?? Settings()
         theme = try c.decodeIfPresent(Theme.self, forKey: .theme) ?? Theme()
         bookmarks = try c.decodeIfPresent([Bookmark].self, forKey: .bookmarks) ?? []
@@ -75,6 +75,8 @@ public struct Settings: Codable, Equatable {
     public var changeHighlight: Bool
     public var sunsetAt: String
     public var parcelCard: Bool
+    public var restoreSession: Bool
+    public var homeHidden: [String]
 
     enum CodingKeys: String, CodingKey {
         case autoUpdate = "auto_update", shieldEnabled = "shield_enabled"
@@ -103,6 +105,7 @@ public struct Settings: Codable, Equatable {
         case changeHighlight = "change_highlight"
         case sunsetAt = "sunset_at"
         case parcelCard = "parcel_card"
+        case restoreSession = "restore_session", homeHidden = "home_hidden"
     }
 
     public init(autoUpdate: Bool = true, shieldEnabled: Bool = true, blockThirdPartyCookies: Bool = true,
@@ -126,7 +129,9 @@ public struct Settings: Codable, Equatable {
                 autoDark: Bool = false,
                 changeHighlight: Bool = true,
                 sunsetAt: String = "",
-                parcelCard: Bool = false) {
+                parcelCard: Bool = false,
+                restoreSession: Bool = false,
+                homeHidden: [String] = []) {
         self.autoUpdate = autoUpdate; self.shieldEnabled = shieldEnabled
         self.blockThirdPartyCookies = blockThirdPartyCookies
         self.fingerprintGuard = fingerprintGuard; self.ghostDecoy = ghostDecoy
@@ -153,6 +158,7 @@ public struct Settings: Codable, Equatable {
         self.changeHighlight = changeHighlight
         self.sunsetAt = sunsetAt
         self.parcelCard = parcelCard
+        self.restoreSession = restoreSession; self.homeHidden = homeHidden
     }
 
     public init(from decoder: Decoder) throws {
@@ -194,6 +200,8 @@ public struct Settings: Codable, Equatable {
         changeHighlight = try c.decodeIfPresent(Bool.self, forKey: .changeHighlight) ?? true
         sunsetAt = try c.decodeIfPresent(String.self, forKey: .sunsetAt) ?? ""
         parcelCard = try c.decodeIfPresent(Bool.self, forKey: .parcelCard) ?? false
+        restoreSession = try c.decodeIfPresent(Bool.self, forKey: .restoreSession) ?? false
+        homeHidden = try c.decodeIfPresent([String].self, forKey: .homeHidden) ?? []
     }
 }
 

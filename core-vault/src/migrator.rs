@@ -31,7 +31,7 @@ use std::collections::HashSet;
 mod steps;
 pub use steps::{Migrated, migrate, migrate_bytes};
 
-pub const CURRENT_SCHEMA: u32 = 6;
+pub const CURRENT_SCHEMA: u32 = 7;
 
 /// Factory theme of schema 2; vaults still carrying it move to the new default.
 const V2_THEME: (&str, &str) = ("#00FFB4", "#FF2A5F");
@@ -116,6 +116,10 @@ pub struct Settings {
     pub sunset_at: String,
     /// Look for a parcel number on the clipboard while the start page is open.
     pub parcel_card: bool,
+    /// Reopen the last session's tabs by itself instead of offering them.
+    pub restore_session: bool,
+    /// New-tab page modules the user has put away.
+    pub home_hidden: Vec<String>,
 }
 
 impl Default for Settings {
@@ -158,6 +162,8 @@ impl Default for Settings {
             change_highlight: true,
             sunset_at: String::new(),
             parcel_card: false,
+            restore_session: false,
+            home_hidden: Vec::new(),
         }
     }
 }

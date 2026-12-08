@@ -34,18 +34,20 @@ export function sessionSlice(ctx: Context) {
       }
     },
 
-    async createVault(password, settings, preset) {
+    async createVault(password, settings, preset, hello) {
       set({ busy: true, error: null });
       try {
         await bridge.vaultCreate(password);
         let view = await bridge.updateSettings(settings);
         if (preset && preset !== view.data.theme.preset) view = await bridge.updateTheme({ ...view.data.theme, preset });
+        let welcomeNote: string | null = null;
+        if (hello) {
+          await bridge.helloEnable(password).catch(() => {
+            welcomeNote = tx('Windows Hello açılamadı; Ayarlar’dan yeniden deneyebilirsiniz.');
+          });
+        }
+        set({ welcome: true, welcomeNote });
         enterBrowser(view);
-        // First run: offer to bring bookmarks over, only if there are any.
-        void bridge.importSources().then(
-          (found) => found.length > 0 && get().phase === 'unlocked' && get().openTool({ kind: 'import' }),
-          () => {},
-        );
         return true;
       } catch (e) {
         set({ error: toCmdError(e), busy: false });
@@ -94,6 +96,10 @@ export function sessionSlice(ctx: Context) {
       }
     },
 
+    finishWelcome() {
+      set({ welcome: false, welcomeNote: null });
+    },
+
     async lock() {
       await saveSessionNow();
       cancelTimers();
@@ -104,6 +110,7 @@ export function sessionSlice(ctx: Context) {
         ...closedOverlays,
         vault: null,
         phase: 'locked',
+        welcome: false,
         tabs: [],
         activeTabId: null,
         split: noSplit,

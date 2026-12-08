@@ -412,6 +412,15 @@ describe('start and error pages', () => {
     expect(useUI.getState().tabs.map((t) => t.title)).toEqual(['Eski sayfa']);
   });
 
+  it('reopens the previous session by itself when asked to', async () => {
+    await bootApp({
+      settings: { ...makeVault().data.settings, restore_session: true },
+      session: [{ url: 'https://old.example/', title: 'Eski sayfa', pinned: false, tag: null }],
+    });
+    expect(useUI.getState().tabs.map((t) => t.title)).toEqual(['Eski sayfa']);
+    expect(useUI.getState().restore).toBeNull();
+  });
+
   it('explains a load error in Turkish and retries', async () => {
     const user = await bootApp();
     act(() => useUI.setState({ tabs: [tab('a', 'https://yok.example/')], activeTabId: 'a' }));

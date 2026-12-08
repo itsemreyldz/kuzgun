@@ -17,7 +17,7 @@ export const STATS: ShieldStats = {
 export function makeVault(over: Partial<VaultView['data']> = {}): VaultView {
   return {
     data: {
-      schema_version: 6,
+      schema_version: 7,
       settings: {
         auto_update: true,
         shield_enabled: true,
@@ -56,6 +56,8 @@ export function makeVault(over: Partial<VaultView['data']> = {}): VaultView {
         sunset_at: '',
         parcel_card: false,
         change_highlight: true,
+        restore_session: false,
+        home_hidden: [],
       },
       theme: { preset: 'onyx', accent: '#10B981', ghost_accent: '#E11D48', glass_opacity: 0.92 },
       bookmarks: [],

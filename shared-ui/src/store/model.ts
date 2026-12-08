@@ -81,6 +81,8 @@ export const initial = {
   summary: emptySummary,
   downloads: [] as DownloadItem[],
   restore: null,
+  welcome: false,
+  welcomeNote: null,
   pulse: idlePulse,
   pageModes: {} as Record<string, PageModes>,
   basket: [] as BasketItem[],

@@ -243,19 +243,6 @@ describe('bookmark import', () => {
     { id: 'edge' as const, name: 'Edge', bookmarks: 3, tabs: 0 },
   ];
 
-  it('is offered after creating a vault only when there is something to import', async () => {
-    const view = makeVault();
-    b.vaultCreate.mockResolvedValue(view);
-    b.updateSettings.mockResolvedValue(view);
-    await s().createVault('correct horse battery', view.data.settings);
-    expect(s().tool).toBeNull();
-
-    resetUIForTests();
-    b.importSources.mockResolvedValue(sources);
-    await s().createVault('correct horse battery', view.data.settings);
-    await waitFor(() => expect(s().tool).toEqual({ kind: 'import' }));
-  });
-
   it('imports only the ticked browsers and reports the result', async () => {
     unlocked([tab('a')]);
     b.importSources.mockResolvedValue(sources);

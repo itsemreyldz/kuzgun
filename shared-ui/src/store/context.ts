@@ -80,6 +80,7 @@ export function makeContext(set: Set, get: Get) {
     set({ vault, phase: 'unlocked', busy: false, restore: offered.length ? offered : null, tabs: [], activeTabId: null, space: 'daily', parked: {} });
     placeSaved(session.filter((t) => t.pinned));
     get().newTab();
+    if (vault.data.settings.restore_session) get().restoreSession();
     void bridge.gameStatus().then((s) => get().applyPulse(s), () => {});
   };
 

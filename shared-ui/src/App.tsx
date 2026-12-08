@@ -11,7 +11,7 @@ import { CommandPalette } from './components/CommandPalette';
 import { DownloadsDrawer } from './components/DownloadsDrawer';
 import { GhostDecoy } from './components/GhostDecoy';
 import { HistoryDrawer } from './components/HistoryDrawer';
-import { OnboardingWizard } from './components/OnboardingWizard';
+
 import { RadialCommandRing } from './components/RadialCommandRing';
 import { SplitViewManager } from './components/SplitViewManager';
 import { Dock } from './components/Dock';
@@ -32,6 +32,7 @@ import { shortcutFor } from './lib/shortcuts';
 
 const TOAST_MS = 4000;
 const ToolDialogs = lazy(() => import('./components/ToolDialogs'));
+const OnboardingWizard = lazy(() => import('./features/onboarding/OnboardingWizard').then((m) => ({ default: m.OnboardingWizard })));
 const PasswordsDrawer = lazy(() => import('./components/PasswordsDrawer'));
 const RecordsDrawer = lazy(() => import('./components/RecordsDrawer'));
 const SyncDrawer = lazy(() => import('./components/SyncDrawer'));
@@ -322,6 +323,7 @@ function Framed({ light = false, children }: { light?: boolean; children: ReactN
 
 export default function App() {
   const phase = useUI((s) => s.phase);
+  const welcome = useUI((s) => s.welcome);
   const ghost = useUI((s) => s.ghost);
   const toast = useUI((s) => s.toast);
   const showToast = useUI((s) => s.showToast);
@@ -370,7 +372,7 @@ export default function App() {
           <Framed light>
             <GhostDecoy />
           </Framed>
-        ) : phase === 'unlocked' ? (
+        ) : phase === 'unlocked' && !welcome ? (
           <Browser />
         ) : (
           <Framed>
@@ -382,16 +384,18 @@ export default function App() {
               </div>
             ) : phase === 'native_required' ? (
               <NativeRequired />
-            ) : phase === 'onboarding' ? (
-              <OnboardingWizard />
+            ) : phase === 'onboarding' || welcome ? (
+              <Suspense fallback={null}>
+                <OnboardingWizard />
+              </Suspense>
             ) : (
               <UnlockScreen />
             )}
           </Framed>
         )}
       </div>
-      {!showDecoy && phase === 'unlocked' && <RadialCommandRing />}
-      {!showDecoy && phase === 'unlocked' && mini && <MiniBar />}
+      {!showDecoy && phase === 'unlocked' && !welcome && <RadialCommandRing />}
+      {!showDecoy && phase === 'unlocked' && !welcome && mini && <MiniBar />}
       {!showDecoy && <Toast message={toast} onClose={() => showToast(null)} />}
     </div>
   );

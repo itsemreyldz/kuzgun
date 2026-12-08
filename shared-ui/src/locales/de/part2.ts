@@ -109,7 +109,6 @@ const part: Dictionary = {
   "Her zaman üstte: kapalı": "Immer im Vordergrund: aus",
   "Tam pencereye dön": "Zurück zum großen Fenster",
   "Hoş geldiniz": "Willkommen",
-  "Görünüm ve gizlilik": "Aussehen und Datenschutz",
   "Ana parola": "Hauptpasswort",
   "KUZGUN OS • KURULUM": "KUZGUN OS • EINRICHTUNG",
   "Kurulum adımları": "Einrichtungsschritte",
