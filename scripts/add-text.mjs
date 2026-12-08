@@ -39,7 +39,8 @@ LANGS.forEach((lang, i) => {
       register(folder, `part${parts.length}`);
     }
     const close = lines.findIndex((l) => l.replace('\r', '') === '};');
-    if (lines[close - 1] && /[^,{]\r?$/.test(lines[close - 1])) lines[close - 1] = lines[close - 1].replace(/(\r?)$/, ',$1');
+    const before = lines[close - 1]?.replace(/\r$/, '') ?? '';
+    if (before && !/[,{]$/.test(before)) lines[close - 1] = lines[close - 1].replace(/(\r?)$/, ',$1');
     const added = [...left].slice(0, Math.max(1, PER_FILE - lines.length));
     for (const [key] of added) left.delete(key);
     lines.splice(close, 0, ...added.map(([key, value]) => `  ${key}: ${value},${eol}`));

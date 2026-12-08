@@ -435,7 +435,7 @@ const part: Dictionary = {
   "Oyun algılandığı için mod açık. Otomatik algılamayı Ayarlar’dan kapatabilirsiniz.": "El modo está activo porque se detectó un juego. Puede desactivar la detección en Ajustes.",
   "Yeni sürüm: {0}": "Nueva versión: {0}",
   "Filtre listesi güncellendi ({0} kural).": "Lista de filtros actualizada ({0} reglas).",
-  "KUZGUN güncel.": "KUZGUN está actualizado.",,
+  "KUZGUN güncel.": "KUZGUN está actualizado.",
   "KUZGUN ARAMA": "BÚSQUEDA KUZGUN",
 };
 
