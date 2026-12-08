@@ -87,7 +87,18 @@ node --test "website/test/*.test.mjs" "scripts/test/*.test.mjs"
   vekil modelle sınandı); köprü iki ayrı makinede denenmedi (karşı taraf aynı bilgisayarda bir test programı);
   gerçek Windows panosundan gönderme elle denenmedi. Köprü tek cihazla ve yalnız yerel ağda çalışır; aynı panoyu
   iki taraf birden değiştirirse son kaydeden kalır, silinen pano karşıda silinmez. Telefondaki ekranı Faz 18’dedir.
-- [ ] Faz 11 — 10 yerleşik eklenti, sekme bazlı ağ tüneli
+- [x] Faz 11 — kapalı gelen 10 yerleşik eklenti (fiyat radarı, piyasa/portföy, derin odak, akış okuyucu,
+  tasarımcı aracı, sızıntı denetimi, kaynakça, tuzak avcısı, sekme tüneli, bilgi kartları) (pencere testleri:
+  zn-tunnel 5/5, zo-addons 6/6).
+  **Bulunan eski hata:** 1.0'dan beri geçirilen `--force-webrtc-ip-handling-policy` anahtarını motor yok
+  sayıyor; "Görüşmelerde ağ adresini gizle" ayarı **yayımlanmış 1.0.x'te işlemiyor** (izinsiz sitelere motor
+  yine `.local` takma adı verir; kamera/mikrofon izni verilen site yerel ağ adresini görebilir). Burada
+  `--webrtc-ip-handling-policy` ile düzeltildi ve gerçek motorda sınandı. 1.0.2 yaması kullanıcı kararıdır.
+  Sınırlar: tünel Tor'u içermez (kullanıcı çalıştırır), parola isteyen vekil desteklenmez, uygulamanın kendi
+  istekleri tünellenmez, gerçek bir Tor veya uzak vekille denenmedi (yerel sahte SOCKS5 ile sınandı), yerel
+  DNS sızıntısı ayrıca paket izlemeyle ölçülmedi. Yahoo hisse ucu resmi değildir, bir gün kapanabilir. Piyasa
+  ve sızıntı kaynakları pencere testinde çağrılmaz (2026-12-09'da bir kez elle doğrulandı). Fiyat radarı
+  karar vermek için 7 ayrı gün kayıt ister.
 - [ ] Faz 12 — eklenti SDK ve mağaza, Alt+Space, Shamir kurtarma
 - [ ] Faz 13 — dönen yedekler, `.kuzgun-vault`
 - [ ] Faz 14 — sekme uyutma, `kuzgun://health`

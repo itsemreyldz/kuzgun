@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { tx } from '../../lib/lang';
 import { Button, Modal } from '../../components/ui';
 import { useUI } from '../../store';
+import { complain } from './AddonsDrawer';
 import { measure, toHex, toHsl, type Point } from './designMath';
 
 type Colour = [number, number, number];
@@ -15,17 +16,31 @@ export default function PictureTool({ png, pageWidth, onClose }: { png: string; 
   const [points, setPoints] = useState<Point[]>([]);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
 
+  const pixels = useRef<Uint8ClampedArray | null>(null);
+
   useEffect(() => {
-    const picture = new Image();
-    picture.onload = () => {
+    let current = true;
+    // The picture carries the monitor’s colour profile. Decoding it straight to sRGB
+    // bytes gives the page’s own colours; a canvas would round them its own way.
+    const decode = async () => {
+      const data = Uint8Array.from(atob(png), (c) => c.charCodeAt(0));
+      const { image } = await new ImageDecoder({ data, type: 'image/png' }).decode();
+      const [w, h] = [image.codedWidth, image.codedHeight];
+      const buffer = new Uint8ClampedArray(w * h * 4);
+      await image.copyTo(buffer, { format: 'RGBA', colorSpace: 'srgb' });
+      image.close();
       const box = canvas.current;
-      if (!box) return;
-      box.width = picture.naturalWidth;
-      box.height = picture.naturalHeight;
-      box.getContext('2d')?.drawImage(picture, 0, 0);
-      setSize({ w: picture.naturalWidth, h: picture.naturalHeight });
+      if (!current || !box) return;
+      box.width = w;
+      box.height = h;
+      box.getContext('2d')?.putImageData(new ImageData(buffer, w, h), 0, 0);
+      pixels.current = buffer;
+      setSize({ w, h });
     };
-    picture.src = `data:image/png;base64,${png}`;
+    void decode().catch(complain);
+    return () => {
+      current = false;
+    };
   }, [png]);
 
   const pick = (e: MouseEvent<HTMLCanvasElement>) => {
@@ -33,8 +48,9 @@ export default function PictureTool({ png, pageWidth, onClose }: { png: string; 
     const bounds = box.getBoundingClientRect();
     const at = { x: Math.floor(((e.clientX - bounds.left) * box.width) / bounds.width), y: Math.floor(((e.clientY - bounds.top) * box.height) / bounds.height) };
     if (mode === 'ruler') return setPoints((old) => (old.length === 1 ? [old[0]!, at] : [at]));
-    const data = box.getContext('2d')?.getImageData(at.x, at.y, 1, 1).data;
-    if (data) setColour([data[0]!, data[1]!, data[2]!]);
+    const from = (at.y * box.width + at.x) * 4;
+    const data = pixels.current?.subarray(from, from + 3);
+    if (data?.length === 3) setColour([data[0]!, data[1]!, data[2]!]);
   };
 
   const scale = size && pageWidth > 0 ? size.w / pageWidth : 1;

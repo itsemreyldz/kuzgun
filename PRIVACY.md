@@ -15,7 +15,7 @@ yönlendirdiği** bağlantıların tamamı yazılıdır.
 
 | Veri | Nerede | Koruma |
 |---|---|---|
-| Yer imleri (notları ve kart kapaklarıyla), geçmiş, oturum, ertelenen sekmeler, Hızlı Dok listesi, ana sayfaya sabitlediğiniz siteler ve haber akışı adresleri, günlük engelleme sayıları, ayarlar, site istisnaları, kapanışta silinecek ve engellediğiniz adres listeleri, takma e-posta için verdiğiniz adres, siteler için yazdığınız CSS ve JavaScript, çalışma tuvali panoları (notlar, alıntılar, tablolar, adresler), kaydettiğiniz iş akışları, araştırma konuları ve son 30 raporu, donanım profili tohumu | Kasa dosyası | Argon2id + XChaCha20-Poly1305. Ana parola kurtarılamaz. |
+| Yer imleri (notları ve kart kapaklarıyla), geçmiş, oturum, ertelenen sekmeler, Hızlı Dok listesi, ana sayfaya sabitlediğiniz siteler ve haber akışı adresleri, günlük engelleme sayıları, ayarlar, site istisnaları, kapanışta silinecek ve engellediğiniz adres listeleri, takma e-posta için verdiğiniz adres, siteler için yazdığınız CSS ve JavaScript, çalışma tuvali panoları (notlar, alıntılar, tablolar, adresler), kaydettiğiniz iş akışları, araştırma konuları ve son 30 raporu, yerleşik eklentilerin kayıtları (ürün fiyatları, kaynakça, bilgi kartları, odakta kapatılan siteler, okunan akış adresleri, portföyünüz, tünel adresleri), donanım profili tohumu | Kasa dosyası | Argon2id + XChaCha20-Poly1305. Ana parola kurtarılamaz. |
 | Kaydettiğiniz parolalar, kullanıcı adları, doğrulama anahtarları, şifreli notlar, ödeme kartları (güvenlik kodu saklanmaz), KUZGUN’da oluşturduğunuz passkey’ler ve kanıt dosyalarını imzalayan anahtar | Kasa dosyası | Aynı şifreleme. Kasa kilitliyken okunamaz. |
 | Kurarsanız ikinci (yanıltma) parolanın kasası | Ayrı bir kasa klasörü | Aynı şifreleme. Diski inceleyen biri ikinci bir kasa olduğunu görebilir. |
 | Dışa aktardığınız `.kuzgun-sync` dosyası | Seçtiğiniz yer | Tek seferlik kodla XChaCha20-Poly1305. Dosyayı KUZGUN silmez. |
@@ -30,6 +30,7 @@ yönlendirdiği** bağlantıların tamamı yazılıdır.
 | İş, Kişisel ve Alışveriş konteynerlerinin ve geçici sekmelerin çerez ve site verileri | Uygulama veri klasöründe konteyner başına ayrı profil | Windows kullanıcı hesabınız. Kasa ile **şifrelenmez**. "Oturumu Temizle" siler; geçici sekmeninki sekme kapanınca silinir. |
 | Tanımlarsanız USB anahtarının birim seri numarası ve adı | Uygulama veri klasörü (`usbkey.json`) | **Şifrelenmez**: kasa kilitliyken de tanınması gerekir. Anahtarı kaldırınca silinir. Belleğe hiçbir şey yazılmaz. |
 | Seçtiğiniz arayüz dili | Uygulama veri klasörü (`language.txt`) | **Şifrelenmez**: kilit ekranı da o dilde açılsın diye. Yalnız dil kodunu içerir. |
+| Tünelli sekmelerin çerez ve site verileri | Uygulama veri klasöründe vekil başına ayrı, geçici profil | Windows kullanıcı hesabınız. Kasa ile **şifrelenmez**. KUZGUN’un sonraki açılışında ve "Oturumu Temizle" ile silinir. |
 | Kaydetmediğiniz indirmeler | Oturum önbelleği | Oturum temizlenince silinir. |
 | İndirip "Kaydet" dediğiniz dosyalar | Seçtiğiniz yer | KUZGUN artık yönetmez. |
 | Stüdyoda kaydettikleriniz: PDF kopyaları, CSV ve JSON tabloları, ekran kayıtları, kanıt dosyaları | Seçtiğiniz yer | **Şifrelenmez**. Kanıt dosyasında sayfanın kendisi ve görüntüsü bulunur. Kaydedilmeyen ekran kaydı yalnız bellektedir; kasa kilitlenince atılır. |
@@ -65,6 +66,10 @@ yönlendirdiği** bağlantıların tamamı yazılıdır.
 | Model merkezinde "İndir" dediğinizde | `huggingface.co` (model) ve `github.com` (çalıştıran program) ile bunların indirme sunucuları | IP adresiniz ve istenen dosya | Kullanmayın |
 | "Köprü kodu oluştur" dediğinizde (kod en çok 5 dakika bekler; bağlantı siz kapatana veya kasayı kilitleyene kadar sürer) | Yerel ağınızdaki, kodu bilen tek cihaz | Uçtan uca şifreli: açarsanız kopyaladığınız yazılar, paylaştığınız tuval panoları, özet metinleri | Köprüyü kapatın veya kasayı kilitleyin |
 | "Köprüye bağlan" dediğinizde | Girdiğiniz yerel ağ adresi | IP adresiniz ve aynı uçtan uca şifreli veri | Kullanmayın |
+| "Piyasa ve portföy" eklentisini açtığınızda ve "Yenile" dediğinizde; şerit açıksa pencere görünürken 5 dakikada bir | T.C. Merkez Bankası (`tcmb.gov.tr`), `api.gold-api.com`, `api.coingecko.com`, hisse eklediyseniz `query1.finance.yahoo.com` (resmi olmayan uç) | IP adresiniz; CoinGecko ve Yahoo listenizdeki simgeleri görür. Miktar ve maliyet gönderilmez | Eklenti varsayılan olarak kapalıdır |
+| "Sızıntı denetimi"nde "Kayıtlı parolaları denetle" dediğinizde | `api.pwnedpasswords.com` (Have I Been Pwned) | IP adresiniz ve her parolanın SHA-1 özetinin yalnız ilk 5 karakteri; parola, kullanıcı adı ve site gönderilmez | Kullanmayın |
+| Akış okuyucuda akış eklerken veya "Yenile" dediğinizde | Eklediğiniz akışın sitesi | IP adresiniz ve istenen akış dosyası; çerez gönderilmez | Akışı kaldırın |
+| Bir sekmeyi veya çalışma alanını tünele bağladığınızda | Yazdığınız vekil sunucu (veya sizin çalıştırdığınız Tor) | O sekmelerin bütün sayfa trafiği; siteler sizin yerinize vekilin adresini görür | Tüneli kaldırın; eklenti varsayılan olarak kapalıdır |
 | Eklenti desteğini açıp eklenti yüklediğinizde | Eklentinin bağlandığı sunucular | Eklentinin gönderdikleri | Varsayılan olarak kapalıdır |
 
 Güncelleme dosyaları Ed25519 imzasıyla doğrulanır; imzasız veya değiştirilmiş dosya uygulanmaz.
@@ -95,6 +100,15 @@ ffmpeg programını çalıştırır. Sepet yalnız bellektedir.
 Belge görüntüleme bellekte yapılır; diske okunur bir kopya yalnız "Kopya" dediğinizde yazılır. Sahte
 kimlik cihazda üretilir ve yalnız siz istediğinizde forma yazılır. Hesap kapatma adresleri cihazdaki
 sabit bir listeden gelir. Değişiklik bildirimi Windows bildirim merkezinde görünür.
+
+Yerleşik eklentiler kapalı gelir ve açılmadıkça çalışmaz. Fiyat radarı, kaynakça, tuzak avcısı, bilgi
+kartları ve tasarımcı aracı açık sayfayı cihazda okur; fiyat radarı gizli sekmede ve geçmiş kapalıyken
+kayıt tutmaz. Derin odak, ortam sesini cihazda üretir.
+
+Tünelli bir sekmenin sayfa trafiği ya vekilden geçer ya hiç çıkmaz; ad çözümü vekilde yapılır ve WebRTC
+UDP bağlantısı kurmaz. KUZGUN o sekme için kendisi bir şey istemez (bağlantı ön izlemesi, medya kaydetme,
+parçalı indirme, değer takibi ve yerel hafıza kapalıdır). Uygulamanın kendi istekleri (güncelleme, akışlar,
+piyasa, sızıntı denetimi) tünelden geçmez.
 
 Sayfa ajanı ve iş akışları açık sayfaları cihazda okur; parola ve kart kutularını görmez. Bir öğeye basmadan
 veya bir kutuya yazmadan (ajan, bir adres açmadan da) önce sizden onay ister. Araştırma raporu hazır olunca
