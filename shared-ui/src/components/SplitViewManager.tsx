@@ -5,6 +5,7 @@ import { panes } from '../lib/panes';
 import { tagOf } from '../lib/tags';
 import type { Tab } from '../lib/types';
 import { ErrorPage } from './ErrorPage';
+import { ModuleBoundary } from './ModuleBoundary';
 import { StartPage } from './StartPage';
 
 const SettingsPage = lazy(() => import('../features/settings/SettingsPage'));
@@ -45,9 +46,11 @@ function Page({ tab }: { tab: Tab }) {
   if (tab.error) return <ErrorPage tab={tab} />;
   if (tab.view === 'settings') {
     return (
-      <Suspense fallback={null}>
-        <SettingsPage />
-      </Suspense>
+      <ModuleBoundary>
+        <Suspense fallback={null}>
+          <SettingsPage />
+        </Suspense>
+      </ModuleBoundary>
     );
   }
   return tab.url ? <NativePane id={tab.id} /> : <StartPage tabId={tab.id} />;

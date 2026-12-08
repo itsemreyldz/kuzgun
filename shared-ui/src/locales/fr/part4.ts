@@ -91,6 +91,9 @@ const part: Dictionary = {
   "Oyun modu açık": "Mode jeu activé",
   "Süren işler: {0}": "En cours : {0}",
   "Süren işler": "En cours",
+  "Bu bölüm beklenmedik biçimde durdu. KUZGUN çalışmaya devam ediyor.": "Cette partie s’est arrêtée. KUZGUN continue de fonctionner.",
+  "Modülü Yeniden Başlat": "Redémarrer cette partie",
+  "Modül durdu": "Partie arrêtée",
 };
 
 export default part;

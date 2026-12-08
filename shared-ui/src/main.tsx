@@ -1,12 +1,28 @@
-import { StrictMode } from 'react';
+import { StrictMode, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
+import { TitleStrip } from './components/Chrome';
+import { ModuleBoundary } from './components/ModuleBoundary';
+import { usePaneSuspend } from './lib/panes';
 import './index.css';
+
+/** The last line of defence: a frameless window must still be movable and closable. */
+function CrashFrame({ children }: { children: ReactNode }) {
+  usePaneSuspend(true, 'crash');
+  return (
+    <div className="flex h-full flex-col">
+      <TitleStrip />
+      <div className="grid min-h-0 flex-1 place-items-center p-4">{children}</div>
+    </div>
+  );
+}
 
 const root = document.getElementById('root');
 if (!root) throw new Error('#root missing');
 createRoot(root).render(
   <StrictMode>
-    <App />
+    <ModuleBoundary frame={(card) => <CrashFrame>{card}</CrashFrame>}>
+      <App />
+    </ModuleBoundary>
   </StrictMode>,
 );

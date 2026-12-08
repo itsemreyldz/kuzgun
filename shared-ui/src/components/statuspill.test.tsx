@@ -6,6 +6,7 @@ import { makeTab, resetUIForTests, useUI } from '../store';
 import { resetBridgeMock } from '../test/bridgeMock';
 import type { DownloadItem } from '../lib/types';
 import { StatusPill } from './StatusPill';
+import { ModuleBoundary } from './ModuleBoundary';
 
 vi.mock('../lib/bridge', async () => (await import('../test/bridgeMock')).bridgeModule);
 
@@ -24,6 +25,32 @@ beforeEach(() => {
   resetBridgeMock();
   resetUIForTests();
   useAi.setState({ busy: null, captionsTab: null });
+});
+
+describe('module boundary', () => {
+  it('replaces a broken module with a card that starts it again', async () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+    let broken = true;
+    function Fragile() {
+      if (broken) throw new Error('boom');
+      return <p>çalışıyor</p>;
+    }
+    const user = userEvent.setup();
+    render(
+      <>
+        <p>kabuk</p>
+        <ModuleBoundary>
+          <Fragile />
+        </ModuleBoundary>
+      </>,
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent('Bu bölüm beklenmedik biçimde durdu');
+    expect(screen.getByText('kabuk')).toBeInTheDocument();
+    broken = false;
+    await user.click(screen.getByRole('button', { name: 'Modülü Yeniden Başlat' }));
+    expect(screen.getByText('çalışıyor')).toBeInTheDocument();
+    quiet.mockRestore();
+  });
 });
 
 describe('tray menu', () => {

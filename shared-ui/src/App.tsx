@@ -25,7 +25,8 @@ import { SummaryPanel } from './components/SummaryPanel';
 import { ThemeStudioModal } from './components/ThemeStudioModal';
 import { UnlockScreen } from './components/UnlockScreen';
 import { XRayOverlay } from './components/XRayOverlay';
-import { Toast } from './components/ui';
+import { Drawer, Modal, Toast } from './components/ui';
+import { ModuleBoundary } from './components/ModuleBoundary';
 import { TAGLINE } from './i18n';
 import { panes, usePaneSuspend } from './lib/panes';
 import { shortcutFor } from './lib/shortcuts';
@@ -245,8 +246,16 @@ function Overlays() {
       <XRayOverlay />
       {sweeping && <SweepDialog keep={sweeping} />}
       <TabSwitcher />
-      {panel === 'summary' && <SummaryPanel />}
       <ThemeStudioModal />
+      <ModuleBoundary
+        key={panel ?? 'none'}
+        frame={(card) => (
+          <Drawer title={tx('Modül durdu')} onClose={() => useUI.getState().setPanel(null)}>
+            {card}
+          </Drawer>
+        )}
+      >
+      {panel === 'summary' && <SummaryPanel />}
       {panel === 'bookmarks' && <BookmarksDrawer />}
       {panel === 'history' && <HistoryDrawer />}
       {panel === 'downloads' && <DownloadsDrawer />}
@@ -264,12 +273,21 @@ function Overlays() {
         {panel === 'bag' && <BagDrawer />}
         {panel === 'auto' && <AutomationDrawer />}
       </Suspense>
+      </ModuleBoundary>
       {palette && <CommandPalette />}
       {clear && <ClearSessionDialog />}
       {tool && (
-        <Suspense fallback={null}>
-          <ToolDialogs tool={tool} />
-        </Suspense>
+        <ModuleBoundary
+          frame={(card) => (
+            <Modal title={tx('Modül durdu')} onClose={() => useUI.getState().openTool(null)}>
+              {card}
+            </Modal>
+          )}
+        >
+          <Suspense fallback={null}>
+            <ToolDialogs tool={tool} />
+          </Suspense>
+        </ModuleBoundary>
       )}
     </>
   );
@@ -385,9 +403,11 @@ export default function App() {
             ) : phase === 'native_required' ? (
               <NativeRequired />
             ) : phase === 'onboarding' || welcome ? (
-              <Suspense fallback={null}>
-                <OnboardingWizard />
-              </Suspense>
+              <ModuleBoundary>
+                <Suspense fallback={null}>
+                  <OnboardingWizard />
+                </Suspense>
+              </ModuleBoundary>
             ) : (
               <UnlockScreen />
             )}
