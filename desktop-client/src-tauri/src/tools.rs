@@ -125,6 +125,9 @@ pub async fn clipboard_write(app: AppHandle, text: String) -> CmdResult<()> {
     }
     clipboard_set(&text)?;
     crate::pagetools::own_copy(&app, &text);
+    // The test build's clipboard is in memory: nothing announces a copy to it.
+    #[cfg(feature = "e2e")]
+    crate::mesh::copied();
     Ok(())
 }
 

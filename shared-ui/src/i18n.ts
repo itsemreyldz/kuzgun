@@ -121,6 +121,15 @@ export const ERRORS: Record<string, string> = {
   get hello_refused() {
     return tx('Windows Hello doğrulaması tamamlanmadı.');
   },
+  get mesh_refused() {
+    return tx('Diğer cihaz özet işlerini kabul etmiyor.');
+  },
+  get mesh_busy() {
+    return tx('Diğer cihaz başka bir özetle uğraşıyor.');
+  },
+  get mesh_failed() {
+    return tx('Diğer cihaz özeti hazırlayamadı.');
+  },
   get checksum() {
     return tx('İndirilen dosya beklenen dosya değil; silindi. Yeniden deneyin.');
   },

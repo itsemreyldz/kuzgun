@@ -156,7 +156,9 @@ pub async fn boards_list(state: State<'_, AppState>) -> CmdResult<Vec<Board>> {
 
 #[tauri::command]
 pub async fn board_save(state: State<'_, AppState>, board: Board) -> CmdResult<()> {
+    let id = board.id.clone();
     state.edit(|d| boards::save(d, board, now_ms()))?;
+    crate::mesh::board_saved(&state, &id);
     Ok(())
 }
 

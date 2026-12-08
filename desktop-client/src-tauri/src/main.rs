@@ -53,6 +53,7 @@ mod pagetools;
 mod pairing;
 mod containers;
 mod home;
+mod mesh;
 mod mini;
 mod model_hub;
 mod nearby;

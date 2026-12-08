@@ -43,6 +43,18 @@ function useBoards() {
     return flush;
   }, [flush]);
 
+  useEffect(() => {
+    const unlisten = bridge.onMesh((e) => {
+      if (e.kind !== 'board') return;
+      void bridge.boardsList().then((all) => {
+        setBoards(all);
+        // An edit of ours that is still waiting to be saved goes first.
+        setBoard((current) => (pending.current ? current : (all.find((b) => b.id === (current?.id ?? e.id)) ?? current)));
+      }, report);
+    });
+    return () => void unlisten.then((stop) => stop());
+  }, []);
+
   const change = useCallback(
     (edit: (current: Board) => Board) =>
       setBoard((current) => {

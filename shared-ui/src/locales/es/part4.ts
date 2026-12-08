@@ -430,6 +430,20 @@ const part: Dictionary = {
   "Dosyalar huggingface.co ve github.com’dan iner, SHA-256 ile doğrulanır; model yalnız burada çalışır.": "Los archivos vienen de huggingface.co y github.com, verificados con SHA-256; el modelo corre aquí.",
   "Model merkezi": "Centro de modelos",
   "İndirilen dosya beklenen dosya değil; silindi. Yeniden deneyin.": "El archivo descargado no era el esperado y se eliminó. Inténtelo de nuevo.",
+  "Köprü kapandı.": "El puente se cerró.",
+  "Diğer cihazın panosu geldi.": "Llegó el portapapeles del otro equipo.",
+  "Diğer cihaz bağlı.": "El otro dispositivo está conectado.",
+  "Panoyu eşle": "Compartir portapapeles",
+  "Kopyaladığınız karşıya gider; gelen panonuza yazılır. Gizli işaretli kopyalar gitmez.": "Lo copiado pasa al otro y viceversa. Las copias marcadas como secretas no salen.",
+  "Gelen özet işlerini yap": "Hacer los resúmenes recibidos",
+  "Diğer cihazın metni bu bilgisayardaki modelle özetlenir.": "El texto del otro equipo se resume con el modelo de este.",
+  "Ortak tuval panosu": "Tablero compartido",
+  "Bir tuval panosunu paylaş": "Compartir un tablero",
+  "{0} (paylaşılıyor)": "{0} (compartido)",
+  "Karşı cihazda özetlenecek metin": "Texto a resumir en el otro equipo",
+  "Özet bekleniyor…": "Esperando el resumen…",
+  "Karşı cihazda özetlet": "Resumir en el otro equipo",
+  "Köprüyü kapat": "Cerrar el puente",
 };
 
 export default part;

@@ -4,37 +4,12 @@
 import { tx } from '../lib/lang';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useUI } from '../store';
-import { bridge, toCmdError } from '../lib/bridge';
-import { errorText } from '../i18n';
+import { bridge } from '../lib/bridge';
+import { problem } from './syncProblem';
 import type { ExportedPackage, SyncEvent, SyncOffer, SyncReport } from '../lib/types';
 import { Button, Drawer, Field } from './ui';
 import { QrImage } from './QrImage';
-
-const PROBLEMS: Record<string, string> = {
-  get sync_unreachable() {
-    return tx('Cihaza ulaşılamadı. İki cihaz aynı ağda mı, güvenlik duvarı izin veriyor mu?');
-  },
-  get sync_refused() {
-    return tx('Diğer cihaz kodu kabul etmedi veya bağlantı kesildi.');
-  },
-  get wrong_code() {
-    return tx('Kod bu paketi açmıyor.');
-  },
-  get invalid_input() {
-    return tx('Bağlantıyı ve kodu kontrol edin. Yalnız kendi ağınızdaki cihazlarla eşleşilir.');
-  },
-  get corrupted() {
-    return tx('Bu bir KUZGUN eşitleme paketi değil veya dosya bozuk.');
-  },
-  get unsupported_version() {
-    return tx('Veri daha yeni bir KUZGUN sürümünden geliyor; önce bu cihazı güncelleyin.');
-  },
-};
-
-const problem = (e: unknown) => {
-  const err = toCmdError(e);
-  return PROBLEMS[err.code] ?? errorText(err.code, err.message);
-};
+import Bridge from '../features/mesh/Bridge';
 
 export function describeReport(r: SyncReport): string {
   const counts: [number, string][] = [
@@ -203,6 +178,8 @@ export default function SyncDrawer() {
             </Button>
           )}
         </section>
+
+        <Bridge />
 
         <form className="space-y-2.5" onSubmit={connect}>
           <h3 className={heading}>{tx('AYNI AĞDA • DİĞER CİHAZA BAĞLAN')}</h3>

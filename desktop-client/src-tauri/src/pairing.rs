@@ -70,7 +70,7 @@ fn lan_address() -> IpAddr {
     route().ok().filter(|ip| sync::is_local_address(*ip)).unwrap_or(IpAddr::V4(Ipv4Addr::LOCALHOST))
 }
 
-fn listen() -> std::io::Result<(TcpListener, SocketAddr)> {
+pub(crate) fn listen() -> std::io::Result<(TcpListener, SocketAddr)> {
     // Test builds stay on this machine, so no firewall prompt appears.
     let (bind, shown) = if cfg!(feature = "e2e") {
         (Ipv4Addr::LOCALHOST, IpAddr::V4(Ipv4Addr::LOCALHOST))

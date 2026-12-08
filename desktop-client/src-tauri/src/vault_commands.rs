@@ -113,6 +113,7 @@ pub(crate) fn vault_lock(app: AppHandle, state: State<'_, AppState>) {
     state.copied.wipe();
     pairing::stop_host(&state);
     crate::model_hub::stop();
+    crate::mesh::stop();
     phone::stop();
     extensions::close_popup(&app);
     state.pulse.set_manual(false);

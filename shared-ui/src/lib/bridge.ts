@@ -104,6 +104,13 @@ export interface HubStatus {
   running: string | null;
 }
 
+export interface MeshStatus {
+  state: 'off' | 'waiting' | 'connected';
+  clip: boolean;
+  tasks: boolean;
+  shared: string[];
+}
+
 async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
   try {
     return await invoke<T>(cmd, args);
@@ -422,6 +429,14 @@ export const bridge = {
   hubStart: (id: string) => call<HubStatus>('hub_start', { id }),
   hubStop: () => call<HubStatus>('hub_stop'),
   onHub: (cb: (p: { id: string; done: number; total: number }) => void): Promise<UnlistenFn> => listen<{ id: string; done: number; total: number }>('kuzgun://hub', (e) => cb(e.payload)),
+  meshHost: () => call<Omit<SyncOffer, 'name'>>('mesh_host'),
+  meshJoin: (target: string, code: string) => call<MeshStatus>('mesh_join', { target, code }),
+  meshStatus: () => call<MeshStatus>('mesh_status'),
+  meshStop: () => call<MeshStatus>('mesh_stop'),
+  meshOptions: (clip: boolean, tasks: boolean) => call<MeshStatus>('mesh_options', { clip, tasks }),
+  meshShare: (id: string) => call<MeshStatus>('mesh_share', { id }),
+  meshSummarize: (text: string) => call<string>('mesh_summarize', { text }),
+  onMesh: (cb: (e: { kind: 'connected' | 'closed' | 'board' | 'clip'; id: string }) => void): Promise<UnlistenFn> => listen<{ kind: 'connected' | 'closed' | 'board' | 'clip'; id: string }>('kuzgun://mesh', (e) => cb(e.payload)),
   researchList: () => call<{ topics: Topic[]; reports: Report[] }>('research_list'),
   researchSave: (topic: Topic) => call<void>('research_save', { topic }),
   researchRemove: (id: string) => call<void>('research_remove', { id }),

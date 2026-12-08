@@ -430,6 +430,20 @@ const part: Dictionary = {
   "Dosyalar huggingface.co ve github.com’dan iner, SHA-256 ile doğrulanır; model yalnız burada çalışır.": "Файлы с huggingface.co и github.com проверяются по SHA-256; модель работает только здесь.",
   "Model merkezi": "Центр моделей",
   "İndirilen dosya beklenen dosya değil; silindi. Yeniden deneyin.": "Скачан не тот файл, он удалён. Повторите попытку.",
+  "Köprü kapandı.": "Мост закрыт.",
+  "Diğer cihazın panosu geldi.": "Получен буфер другого устройства.",
+  "Diğer cihaz bağlı.": "Другое устройство подключено.",
+  "Panoyu eşle": "Общий буфер обмена",
+  "Kopyaladığınız karşıya gider; gelen panonuza yazılır. Gizli işaretli kopyalar gitmez.": "Скопированное уходит на другое устройство, и наоборот. Секретные копии не уходят.",
+  "Gelen özet işlerini yap": "Выполнять входящие запросы",
+  "Diğer cihazın metni bu bilgisayardaki modelle özetlenir.": "Текст другого устройства обрабатывает модель этого компьютера.",
+  "Ortak tuval panosu": "Общая доска",
+  "Bir tuval panosunu paylaş": "Поделиться доской",
+  "{0} (paylaşılıyor)": "{0} (общая)",
+  "Karşı cihazda özetlenecek metin": "Текст для другого устройства",
+  "Özet bekleniyor…": "Ожидание результата…",
+  "Karşı cihazda özetlet": "Обработать на другом устройстве",
+  "Köprüyü kapat": "Закрыть мост",
 };
 
 export default part;

@@ -40,6 +40,7 @@ pub mod import;
 pub mod lang;
 pub mod library;
 pub mod memory;
+pub mod mesh;
 pub mod models;
 pub mod migrator;
 pub mod netguard;

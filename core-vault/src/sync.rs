@@ -413,13 +413,21 @@ pub fn is_local_address(ip: IpAddr) -> bool {
 
 /// What the QR code and "copy link" carry.
 pub fn pairing_link(address: SocketAddr, code: &str) -> String {
-    format!("{LINK_SCHEME}{address}#{code}")
+    link(LINK_SCHEME, address, code)
+}
+
+pub(crate) fn link(scheme: &str, address: SocketAddr, code: &str) -> String {
+    format!("{scheme}{address}#{code}")
 }
 
 /// A pairing link, or an `ip:port` plus a separately typed code.
 pub fn parse_target(target: &str, code: &str) -> Result<(SocketAddr, Zeroizing<String>)> {
+    parse_link(LINK_SCHEME, target, code)
+}
+
+pub(crate) fn parse_link(scheme: &str, target: &str, code: &str) -> Result<(SocketAddr, Zeroizing<String>)> {
     let target = target.trim();
-    let (address, code) = match target.strip_prefix(LINK_SCHEME) {
+    let (address, code) = match target.strip_prefix(scheme) {
         Some(rest) => rest.split_once('#').ok_or(Error::InvalidInput("incomplete pairing link"))?,
         None => (target, code),
     };
@@ -434,7 +442,7 @@ pub fn parse_target(target: &str, code: &str) -> Result<(SocketAddr, Zeroizing<S
 /// hybrid exchange: X25519 (classical) and ML-KEM-768 (quantum resistant), so
 /// recorded traffic stays closed unless both are broken. The hash of everything
 /// said in the open binds the keys to this very conversation.
-fn session_keys(code: &str, x25519: &[u8; 32], kem: &[u8], hello: &[u8], reply: &[u8]) -> Result<(SecureKey, SecureKey)> {
+fn session_keys(context: &str, code: &str, x25519: &[u8; 32], kem: &[u8], hello: &[u8], reply: &[u8]) -> Result<(SecureKey, SecureKey)> {
     let code = normalize_code(code)?;
     let mut input = Zeroizing::new(Vec::with_capacity(CODE_LEN + 96));
     input.extend_from_slice(code.as_bytes());
@@ -443,21 +451,21 @@ fn session_keys(code: &str, x25519: &[u8; 32], kem: &[u8], hello: &[u8], reply: 
     let mut transcript = blake3::Hasher::new();
     transcript.update(hello).update(reply);
     input.extend_from_slice(transcript.finalize().as_bytes());
-    let key = |context: &str| {
-        let bytes = Zeroizing::new(blake3::derive_key(context, &input));
+    let key = |direction: &str| {
+        let bytes = Zeroizing::new(blake3::derive_key(&format!("{context} {direction}"), &input));
         SecureKey::from_slice(bytes.as_slice())
     };
-    Ok((key("KUZGUN sync v2 client to host")?, key("KUZGUN sync v2 host to client")?))
+    Ok((key("client to host")?, key("host to client")?))
 }
 
-fn send(stream: &mut impl Write, key: &SecureKey, label: &[u8], plain: &[u8]) -> Result<()> {
+pub(crate) fn send(stream: &mut impl Write, key: &SecureKey, label: &[u8], plain: &[u8]) -> Result<()> {
     let sealed = crypto::encrypt(key, plain, label)?;
     stream.write_all(&(sealed.len() as u32).to_be_bytes())?;
     stream.write_all(&sealed)?;
     Ok(stream.flush()?)
 }
 
-fn receive(stream: &mut impl Read, key: &SecureKey, label: &[u8], limit: usize) -> Result<Zeroizing<Vec<u8>>> {
+pub(crate) fn receive(stream: &mut impl Read, key: &SecureKey, label: &[u8], limit: usize) -> Result<Zeroizing<Vec<u8>>> {
     let mut length = [0u8; 4];
     stream.read_exact(&mut length)?;
     let length = u32::from_be_bytes(length) as usize;
@@ -471,15 +479,25 @@ fn receive(stream: &mut impl Read, key: &SecureKey, label: &[u8], limit: usize) 
 
 const BAD_EXCHANGE: Error = Error::Corrupted("the key exchange did not match");
 
-/// Client side: prove the code, send `mine`, receive the host's vault.
-pub fn request<S: Read + Write>(stream: &mut S, code: &str, mine: &Snapshot) -> Result<Snapshot> {
+/// What tells one protocol's connections from another's: the first bytes on the
+/// wire and the context its keys are derived in.
+pub(crate) struct Wire {
+    pub magic: &'static [u8; 4],
+    pub context: &'static str,
+}
+
+const SYNC: Wire = Wire { magic: WIRE_MAGIC, context: "KUZGUN sync v2" };
+
+/// Client side of the exchange: `(to the host, from the host)`, once the host has
+/// shown it knows the code.
+pub(crate) fn greet<S: Read + Write>(stream: &mut S, wire: &Wire, code: &str) -> Result<(SecureKey, SecureKey)> {
     let secret = StaticSecret::from(random_bytes::<32>()?);
     let kem = DecapsulationKey768::from_seed(random_bytes::<64>()?.into());
     // nonce || X25519 public key || ML-KEM public key
     let mut hello = random_bytes::<32>()?.to_vec();
     hello.extend_from_slice(PublicKey::from(&secret).as_bytes());
     hello.extend_from_slice(&kem.encapsulation_key().to_bytes());
-    stream.write_all(WIRE_MAGIC)?;
+    stream.write_all(wire.magic)?;
     stream.write_all(&hello)?;
     stream.flush()?;
     // nonce || X25519 public key || ML-KEM ciphertext
@@ -488,24 +506,18 @@ pub fn request<S: Read + Write>(stream: &mut S, code: &str, mine: &Snapshot) -> 
     let theirs: [u8; 32] = reply[32..64].try_into().map_err(|_| BAD_EXCHANGE)?;
     let shared = secret.diffie_hellman(&PublicKey::from(theirs));
     let sealed = Zeroizing::new(kem.decapsulate_slice(&reply[64..]).map_err(|_| BAD_EXCHANGE)?);
-    let (up, down) = session_keys(code, shared.as_bytes(), sealed.as_slice(), &hello, &reply)?;
+    let (up, down) = session_keys(wire.context, code, shared.as_bytes(), sealed.as_slice(), &hello, &reply)?;
     send(stream, &up, b"hello", b"KUZGUN")?;
     receive(stream, &down, b"ready", MAX_HELLO)?;
-    send(stream, &up, b"snapshot", &encode(mine)?)?;
-    decode(&receive(stream, &down, b"snapshot", MAX_MESSAGE)?)
+    Ok((up, down))
 }
 
-/// Host side. `apply` runs only for a peer that proved the code; it merges and
-/// returns the vault to send back. [`Error::Decrypt`] means a wrong code.
-pub fn serve<S: Read + Write>(
-    stream: &mut S,
-    code: &str,
-    apply: impl FnOnce(Snapshot) -> Result<(Snapshot, SyncReport)>,
-) -> Result<SyncReport> {
+/// Host side. [`Error::Decrypt`] means a wrong code.
+pub(crate) fn welcome<S: Read + Write>(stream: &mut S, wire: &Wire, code: &str) -> Result<(SecureKey, SecureKey)> {
     let mut magic = [0u8; 4];
     stream.read_exact(&mut magic)?;
-    if &magic != WIRE_MAGIC {
-        return Err(Error::Corrupted("not a KUZGUN sync client"));
+    if &magic != wire.magic {
+        return Err(Error::Corrupted("not the expected KUZGUN client"));
     }
     let mut hello = vec![0u8; 64 + KEM_KEY_BYTES];
     stream.read_exact(&mut hello)?;
@@ -520,9 +532,27 @@ pub fn serve<S: Read + Write>(
     stream.write_all(&reply)?;
     stream.flush()?;
     let shared = secret.diffie_hellman(&PublicKey::from(theirs));
-    let (up, down) = session_keys(code, shared.as_bytes(), kem.as_slice(), &hello, &reply)?;
+    let (up, down) = session_keys(wire.context, code, shared.as_bytes(), kem.as_slice(), &hello, &reply)?;
     receive(stream, &up, b"hello", MAX_HELLO)?;
     send(stream, &down, b"ready", b"KUZGUN")?;
+    Ok((up, down))
+}
+
+/// Client side: prove the code, send `mine`, receive the host's vault.
+pub fn request<S: Read + Write>(stream: &mut S, code: &str, mine: &Snapshot) -> Result<Snapshot> {
+    let (up, down) = greet(stream, &SYNC, code)?;
+    send(stream, &up, b"snapshot", &encode(mine)?)?;
+    decode(&receive(stream, &down, b"snapshot", MAX_MESSAGE)?)
+}
+
+/// Host side. `apply` runs only for a peer that proved the code; it merges and
+/// returns the vault to send back. [`Error::Decrypt`] means a wrong code.
+pub fn serve<S: Read + Write>(
+    stream: &mut S,
+    code: &str,
+    apply: impl FnOnce(Snapshot) -> Result<(Snapshot, SyncReport)>,
+) -> Result<SyncReport> {
+    let (up, down) = welcome(stream, &SYNC, code)?;
     let incoming = decode(&receive(stream, &up, b"snapshot", MAX_MESSAGE)?)?;
     let (reply, report) = apply(incoming)?;
     send(stream, &down, b"snapshot", &encode(&reply)?)?;

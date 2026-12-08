@@ -242,6 +242,14 @@ export const bridgeModule = {
     hubStart: fn(),
     hubStop: fn(),
     onHub: fn(),
+    meshHost: fn(),
+    meshJoin: fn(),
+    meshStatus: fn(),
+    meshStop: fn(),
+    meshOptions: fn(),
+    meshShare: fn(),
+    meshSummarize: fn(),
+    onMesh: fn(),
     researchList: fn(),
     researchSave: fn(),
     researchRemove: fn(),
@@ -420,6 +428,10 @@ export function resetBridgeMock() {
   b.phoneStop!.mockResolvedValue(undefined);
   b.networkOpen!.mockResolvedValue(false);
   b.onSync!.mockResolvedValue(() => {});
+  b.onMesh!.mockResolvedValue(() => {});
+  b.boardsList!.mockResolvedValue([]);
+  b.meshStatus!.mockResolvedValue({ state: 'off', clip: false, tasks: true, shared: [] });
+  b.meshStop!.mockResolvedValue({ state: 'off', clip: false, tasks: true, shared: [] });
   b.syncHostStop!.mockResolvedValue(undefined);
   b.passwordsList!.mockResolvedValue([]);
   b.passwordsForUrl!.mockResolvedValue([]);

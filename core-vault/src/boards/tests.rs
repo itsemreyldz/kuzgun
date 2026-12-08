@@ -57,3 +57,18 @@ fn what_does_not_fit_is_trimmed_or_refused() {
     }
     assert!(save(&mut data, Board { id: "one-more".into(), ..board(&[], &[]) }, 1).is_err());
 }
+
+#[test]
+fn a_board_from_the_other_device_wins_only_when_newer() {
+    let mut data = VaultData::default();
+    let mut board: Board = serde_json::from_value(serde_json::json!({ "id": "p1", "name": "Plan", "cards": [], "links": [], "updated_ms": 50 })).unwrap();
+    assert!(receive(&mut data, board.clone(), 100).unwrap());
+    board.name = "Eski".into();
+    assert!(!receive(&mut data, board.clone(), 100).unwrap(), "same age changes nothing");
+    board.name = "Yeni".into();
+    board.updated_ms = u64::MAX;
+    assert!(receive(&mut data, board.clone(), 100).unwrap());
+    assert_eq!((data.boards[0].name.as_str(), data.boards[0].updated_ms), ("Yeni", 100), "a clock ahead is held to ours");
+    board.name = " ".into();
+    assert!(receive(&mut data, board, 200).is_err());
+}

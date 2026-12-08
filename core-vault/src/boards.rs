@@ -115,6 +115,20 @@ pub fn save(data: &mut VaultData, board: Board, now_ms: u64) -> Result<()> {
     Ok(())
 }
 
+/// A board from the user's other device: held to the same rules, and taken only
+/// if it is newer than the one here. Whether anything changed.
+pub fn receive(data: &mut VaultData, board: Board, now_ms: u64) -> Result<bool> {
+    let mut board = checked(board)?;
+    board.updated_ms = board.updated_ms.min(now_ms);
+    match data.boards.iter().position(|b| b.id == board.id) {
+        Some(at) if data.boards[at].updated_ms >= board.updated_ms => return Ok(false),
+        Some(at) => data.boards[at] = board,
+        None if data.boards.len() < MAX_BOARDS => data.boards.push(board),
+        None => return Err(Error::InvalidInput("too many boards")),
+    }
+    Ok(true)
+}
+
 pub fn remove(data: &mut VaultData, id: &str) {
     data.boards.retain(|b| b.id != id);
 }
