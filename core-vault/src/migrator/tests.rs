@@ -1,0 +1,210 @@
+use super::*;
+
+/// The mobile clients save the whole of `Settings` and `Theme`: a key they do not
+/// know would silently go back to its default.
+#[test]
+fn the_mobile_models_mirror_every_setting() {
+    let android = include_str!("../../../android-client/app/src/main/java/com/kuzgun/browser/model/VaultModels.kt");
+    let ios = include_str!("../../../ios-client/Sources/KuzgunLogic/VaultModels.swift");
+    let settings = serde_json::to_value(Settings::default()).unwrap();
+    let theme = serde_json::to_value(Theme::default()).unwrap();
+    for key in settings.as_object().unwrap().keys().chain(theme.as_object().unwrap().keys()) {
+        let camel = key.split('_').enumerate().fold(String::new(), |mut out, (i, word)| {
+            let mut chars = word.chars();
+            match chars.next() {
+                Some(first) if i > 0 => out.extend(first.to_uppercase().chain(chars)),
+                _ => out.push_str(word),
+            }
+            out
+        });
+        assert!(android.contains(&format!("val {camel}:")), "Android lacks {key}");
+        assert!(ios.contains(&format!("var {camel}:")), "iOS lacks {key}");
+    }
+}
+
+fn v1() -> Value {
+    json!({
+        "schema_version": 1,
+        "settings": { "auto_update": false, "shield_enabled": true },
+        "theme_accent": "#112233",
+        "bookmarks": [
+            { "title": "Örnek Site", "url": "https://ornek.com.tr/" },
+            { "title": "Örnek Site", "url": "https://ornek.com.tr/" },
+            { "title": "no url" },
+            { "title": "B", "url": "https://b.example/" }
+        ],
+        "filter_serial": 9
+    })
+}
+
+#[test]
+fn v1_is_upgraded_field_by_field() {
+    let m = migrate(v1()).unwrap();
+    assert!(m.changed);
+    assert_eq!(m.from_version, 1);
+    let d = m.data;
+    assert_eq!(d.schema_version, CURRENT_SCHEMA);
+    assert!(!d.settings.auto_update, "existing settings are preserved");
+    assert!(d.settings.shield_enabled);
+    assert!(d.settings.block_third_party_cookies);
+    assert!(d.settings.fingerprint_guard);
+    assert_eq!(d.settings.ghost_decoy, DecoyKind::News);
+    assert_eq!(d.theme.accent, "#112233");
+    assert_eq!(d.theme.ghost_accent, "#E11D48", "a customised accent survives; the alert colour follows the factory default");
+    assert_eq!(d.filter_serial, 9);
+    assert_eq!(d.bookmarks.len(), 3, "entry without url dropped");
+    assert_eq!(d.bookmarks[0].title, "Örnek Site");
+    assert_ne!(d.bookmarks[0].id, d.bookmarks[1].id, "duplicate content gets unique ids");
+    assert_eq!(d.bookmarks[0].id.len(), 16);
+}
+
+#[test]
+fn migration_is_deterministic() {
+    assert_eq!(migrate(v1()).unwrap(), migrate(v1()).unwrap());
+}
+
+#[test]
+fn minimal_v1_payload_gets_defaults() {
+    let m = migrate(json!({ "schema_version": 1 })).unwrap();
+    assert_eq!(m.data, VaultData::default());
+}
+
+#[test]
+fn current_schema_passes_through_unchanged() {
+    let data = VaultData::default();
+    let m = migrate_bytes(&data.to_bytes().unwrap()).unwrap();
+    assert!(!m.changed);
+    assert_eq!(m.from_version, CURRENT_SCHEMA);
+    assert_eq!(m.data, data);
+}
+
+#[test]
+fn migrated_output_round_trips_through_bytes() {
+    let d = migrate(v1()).unwrap().data;
+    let again = migrate_bytes(&d.to_bytes().unwrap()).unwrap();
+    assert!(!again.changed);
+    assert_eq!(again.data, d);
+}
+
+#[test]
+fn future_zero_missing_and_malformed_versions_are_rejected() {
+    assert!(matches!(migrate(json!({ "schema_version": 7 })), Err(Error::UnsupportedVersion(7))));
+    assert!(matches!(
+        migrate(json!({ "schema_version": 99999999999u64 })),
+        Err(Error::UnsupportedVersion(_))
+    ));
+    for bad in [
+        json!({ "schema_version": 0 }),
+        json!({}),
+        json!({ "schema_version": "2" }),
+        json!({ "schema_version": -1 }),
+        json!([1, 2, 3]),
+        json!(null),
+        json!("text"),
+    ] {
+        assert!(matches!(migrate(bad.clone()), Err(Error::Migration(_))), "{bad}");
+    }
+    assert!(migrate_bytes(b"not json").is_err());
+    assert!(migrate_bytes(b"").is_err());
+}
+
+#[test]
+fn wrongly_typed_fields_fail_cleanly_instead_of_panicking() {
+    let r = migrate(json!({ "schema_version": 2, "bookmarks": "oops" }));
+    assert!(matches!(r, Err(Error::Migration(_))));
+    let r = migrate(json!({ "schema_version": 1, "bookmarks": 5, "settings": [1] }));
+    assert!(r.is_ok(), "v1 junk is normalised away: {r:?}");
+}
+
+#[test]
+fn v2_gains_library_fields_and_the_new_factory_theme() {
+    let v2 = json!({
+        "schema_version": 2,
+        "settings": { "auto_update": false },
+        "theme": { "accent": "#00ffb4", "ghost_accent": "#FF2A5F", "glass_opacity": 0.72 },
+        "bookmarks": [{ "id": "a", "title": "A", "url": "https://a.example/", "created_ms": 4 }]
+    });
+    let m = migrate(v2).unwrap();
+    assert_eq!((m.from_version, m.changed), (2, true));
+    let d = m.data;
+    assert_eq!(d.theme, Theme::default());
+    assert_eq!(d.bookmarks[0].folder, "");
+    assert!(d.history.is_empty() && d.session.is_empty() && d.folders.is_empty() && d.shield_exceptions.is_empty());
+    assert!(!d.settings.auto_update);
+    assert!(d.settings.save_history && d.settings.memory_saver && d.settings.preconnect);
+    assert_eq!(d.settings.sleep_after_minutes, 15);
+
+    let custom = json!({ "schema_version": 2, "theme": { "accent": "#4CC9FF", "ghost_accent": "#FF2A5F", "glass_opacity": 0.5 } });
+    assert_eq!(migrate(custom).unwrap().data.theme.accent, "#4CC9FF");
+}
+
+#[test]
+fn v3_gains_the_new_switches_with_dpi_off() {
+    let v3 = json!({ "schema_version": 3, "settings": { "preconnect": false }, "history": [] });
+    let m = migrate(v3).unwrap();
+    assert_eq!((m.from_version, m.changed), (3, true));
+    let s = m.data.settings;
+    assert!(!s.preconnect, "existing settings are preserved");
+    assert!(s.search_cockpit && s.cookie_banners && s.youtube_cleaner && s.game_mode_auto);
+    assert!(!s.dpi_optimize, "network optimisation is opt-in");
+    assert_eq!(m.data.hardware_seed, 0);
+}
+
+#[test]
+fn v4_gains_an_empty_password_list_and_change_times() {
+    let v4 = json!({
+        "schema_version": 4,
+        "settings": { "preconnect": false },
+        "theme": serde_json::to_value(Theme::default()).unwrap(),
+        "bookmarks": [{ "id": "a", "title": "A", "url": "https://a.example/", "created_ms": 40 }]
+    });
+    let d = migrate(v4).unwrap().data;
+    assert!(d.passwords.is_empty() && d.sync_marks.is_empty());
+    assert_eq!(d.bookmarks[0].updated_ms, 40);
+    assert!(!d.settings.extensions_enabled, "extensions are opt-in");
+    assert_eq!(d.settings_updated_ms, 1, "changed settings outrank factory ones");
+    assert_eq!(d.theme_updated_ms, 0, "an untouched theme does not");
+}
+
+#[test]
+fn v5_gains_the_new_switches_without_touching_the_rest() {
+    let v5 = json!({
+        "schema_version": 5,
+        "settings": { "preconnect": false },
+        "theme": { "accent": "#4CC9FF", "ghost_accent": "#E11D48", "glass_opacity": 0.5 }
+    });
+    let d = migrate(v5).unwrap().data;
+    let s = d.settings;
+    assert!(!s.preconnect, "existing settings are preserved");
+    assert!(s.show_status_bar && s.strip_tracking && s.lookalike_warning && s.capture_guard);
+    assert!(!s.vertical_tabs && !s.group_tabs && s.auto_duck);
+    assert_eq!((d.theme.preset, d.theme.accent.as_str()), (ThemePreset::Onyx, "#4CC9FF"));
+    assert!(d.snoozed.is_empty() && d.notes.is_empty() && d.cards.is_empty());
+}
+
+#[test]
+fn the_public_view_has_no_notes_or_cards() {
+    let mut d = VaultData::default();
+    let (mut note, mut card) = (SecureNote::default(), Card::default());
+    (note.body, card.number) = ("HUNTER-NOTE".into(), "HUNTER-CARD".into());
+    d.notes.push(note);
+    d.cards.push(card);
+    assert!(!serde_json::to_string(&d.public_view()).unwrap().contains("HUNTER"));
+}
+
+#[test]
+fn the_public_view_has_no_saved_logins() {
+    let mut d = VaultData::default();
+    let mut login = Credential::default();
+    (login.password, login.username) = ("HUNTER-PASS".into(), "HUNTER-USER".into());
+    d.passwords.push(login);
+    d.sync_marks.push(SyncMark { kind: MarkKind::Password, key: "k".into(), at: 1, deleted: true });
+    let view = d.public_view();
+    assert!(view.passwords.is_empty() && view.sync_marks.is_empty());
+    assert!(!serde_json::to_string(&view).unwrap().contains("HUNTER"));
+}
+
+#[test]
+fn migration_table_covers_every_step() {
+    assert_eq!(MIGRATIONS.len() as u32, CURRENT_SCHEMA - 1);
+}
