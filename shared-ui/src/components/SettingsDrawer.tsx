@@ -82,6 +82,7 @@ export function SettingsDrawer() {
             checked={settings.fingerprint_guard}
             onChange={(v) => set({ fingerprint_guard: v })}
           />
+          <Switch label="Kargo numarasını tanı" description="Ana sayfa açıkken panodaki metne bakar, kargo takip numarası varsa kart gösterir; hiçbir yere göndermez" checked={settings.parcel_card} onChange={(v) => set({ parcel_card: v })} />
           <Switch label="Ödeme adresi koruması" description="Kopyaladığınız IBAN veya cüzdan adresi başka bir programca değiştirilirse geri koyar" checked={settings.clipboard_guard} onChange={(v) => set({ clipboard_guard: v })} />
           <Switch label="Görüşmelerde ağ adresini gizle" description="Görüntülü görüşme siteleri ev ağınızdaki adresleri öğrenemez; yeniden başlatınca geçerli olur" checked={settings.webrtc_guard} onChange={(v) => set({ webrtc_guard: v })} />
           <Switch label="Takip kodlarını temizle" description="Bağlantılardaki sizi izleyen ekleri açmadan önce siler" checked={settings.strip_tracking} onChange={(v) => set({ strip_tracking: v })} />

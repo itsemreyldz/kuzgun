@@ -53,6 +53,7 @@ export function makeVault(over: Partial<VaultView['data']> = {}): VaultView {
         webrtc_guard: true,
         auto_dark: false,
         sunset_at: '',
+        parcel_card: false,
         change_highlight: true,
       },
       theme: { preset: 'onyx', accent: '#10B981', ghost_accent: '#E11D48', glass_opacity: 0.92 },

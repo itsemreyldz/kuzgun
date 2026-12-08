@@ -93,6 +93,21 @@ describe('KUZGUN desktop — work spaces and background pages', function () {
     await until('engine unmuted', async () => !(await invoke('e2e_pane_muted', { id: id(reading) })));
   });
 
+  it('recognises a copied parcel number on the start page once asked to', async () => {
+    const settings = (await invoke('vault_snapshot')).data.settings;
+    await invoke('clipboard_write', { text: 'Aras Kargo takip no: 1234567890123' });
+    await click('[aria-label="Yeni sekme"]');
+    assert.equal(await $('[aria-label="Kargo takibi"]').then((el) => el.isExisting()), false, 'off by default');
+    assert.equal(settings.parcel_card, false);
+    await palette('Ayarlar');
+    await click('//div[normalize-space()="Kargo numarasını tanı"]/../following-sibling::button');
+    await click('[aria-label="Paneli kapat"]');
+    const card = await $('[aria-label="Kargo takibi"]');
+    await card.waitForDisplayed({ timeout: 8000 });
+    assert.match(await card.getText(), /1234567890123[\s\S]*Aras Kargo sayfasını aç/);
+    await shot('kargo-karti');
+  });
+
   it('gives each work space its own tabs and unloads the ones left behind', async () => {
     await click(`[data-tab="${id(daily)}"]`);
     await onPage(`${site.url}second`);

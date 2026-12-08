@@ -42,6 +42,8 @@ export interface Settings {
   change_highlight: boolean;
   /** "HH:MM" when the evening look begins; empty = off. */
   sunset_at: string;
+  /** Recognise a copied parcel number on the start page. */
+  parcel_card: boolean;
 }
 
 /** What the user chose for one site. */

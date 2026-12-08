@@ -118,6 +118,7 @@ describe('OnboardingWizard', () => {
       webrtc_guard: true,
       auto_dark: false,
       sunset_at: '',
+      parcel_card: false,
       change_highlight: true,
     });
     expect(useUI.getState().phase).toBe('unlocked');

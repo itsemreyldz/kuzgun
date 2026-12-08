@@ -42,6 +42,7 @@ const DEFAULTS: Settings = {
   webrtc_guard: true,
   auto_dark: false,
   sunset_at: '',
+  parcel_card: false,
   change_highlight: true,
 };
 

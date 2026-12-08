@@ -2,6 +2,8 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { hiddenIds, makeTab, resetUIForTests, useUI, wholeSession } from '../store';
 import { sunsetState } from '../lib/ambient';
+import { findParcel } from '../lib/parcel';
+import { ParcelCard } from './ParcelCard';
 import { makeVault, resetBridgeMock, STATS } from '../test/bridgeMock';
 import { paletteItems } from './CommandPalette';
 import { TabSwitcher } from './TabSwitcher';
@@ -205,5 +207,37 @@ describe('ambient modes and the digital sunset', () => {
     expect(at(21).next).toEqual(new Date(2026, 0, 6, 6, 0));
     expect(sunsetState('', new Date())).toBeNull();
     expect(sunsetState('03:00', new Date())).toBeNull();
+  });
+});
+
+describe('the parcel card', () => {
+  it('takes distinctive numbers, and plain digits only when the text speaks of a parcel', () => {
+    expect(findParcel('1z999aa10123456784')?.carriers.map((c) => c.name)).toEqual(['UPS']);
+    expect(findParcel('RR123456789TR')?.carriers[0]!.name).toBe('PTT Kargo');
+    const aras = findParcel('Aras Kargo takip no: 1234567890123')!;
+    expect([aras.number, aras.carriers.map((c) => c.name)]).toEqual(['1234567890123', ['Aras Kargo']]);
+    expect(findParcel('Gönderiniz yola çıktı, kod 123456789012')!.carriers.length).toBeGreaterThan(1);
+    // Phone, identity and account numbers on their own are left alone.
+    for (const text of ['905321234567', '12345678901', 'TR330006100519786457841326', 'telefonum +905321234567', '']) {
+      expect(findParcel(text)).toBeNull();
+    }
+  });
+
+  it('reads the clipboard only when switched on, and opens the carrier page', async () => {
+    unlocked([tab('a')]);
+    vi.mocked(bridge).clipboardRead.mockResolvedValue('RR123456789TR');
+    const off = render(<ParcelCard tabId="a" />);
+    expect(bridge.clipboardRead).not.toHaveBeenCalled();
+    off.unmount();
+
+    const vault = makeVault();
+    useUI.setState({ vault: { ...vault, data: { ...vault.data, settings: { ...vault.data.settings, parcel_card: true } } } });
+    const navigate = vi.fn(async () => {});
+    useUI.setState({ navigate });
+    render(<ParcelCard tabId="a" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'PTT Kargo sayfasını aç' }));
+    expect(navigate).toHaveBeenCalledWith('a', 'https://www.ptt.gov.tr/');
+    fireEvent.click(screen.getByRole('button', { name: 'Gizle' }));
+    expect(screen.queryByRole('region', { name: 'Kargo takibi' })).toBeNull();
   });
 });

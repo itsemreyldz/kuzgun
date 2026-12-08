@@ -1,3 +1,4 @@
+import { ParcelCard } from './ParcelCard';
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { useUI } from '../store';
 import { bridge } from '../lib/bridge';
@@ -172,6 +173,8 @@ export function StartPage({ tabId }: { tabId: string }) {
             </Button>
           </section>
         )}
+
+        <ParcelCard tabId={tabId} />
 
         <section aria-labelledby="quick-h">
           <h2 id="quick-h" className="telemetry mb-2 text-ink-faint">

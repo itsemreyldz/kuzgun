@@ -109,6 +109,8 @@ pub struct Settings {
     pub change_highlight: bool,
     /// "HH:MM" when the evening look begins; empty = no digital sunset.
     pub sunset_at: String,
+    /// Look for a parcel number on the clipboard while the start page is open.
+    pub parcel_card: bool,
 }
 
 impl Default for Settings {
@@ -149,6 +151,7 @@ impl Default for Settings {
             auto_dark: false,
             change_highlight: true,
             sunset_at: String::new(),
+            parcel_card: false,
         }
     }
 }
