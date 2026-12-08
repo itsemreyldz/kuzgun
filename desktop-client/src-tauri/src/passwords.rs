@@ -15,7 +15,7 @@ use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use std::{sync::Arc, time::Duration};
 use tauri::{AppHandle, State};
-use zeroize::Zeroizing;
+use zeroize::{Zeroize, Zeroizing};
 
 /// How long a copied secret stays on the clipboard.
 const CLIPBOARD_SECONDS: u32 = 30;
@@ -115,6 +115,15 @@ pub struct Revealed {
     password: String,
     totp_secret: Option<String>,
     notes: String,
+}
+
+/// The copy made for the interface is wiped once it has been sent.
+impl Drop for Revealed {
+    fn drop(&mut self) {
+        self.password.zeroize();
+        self.totp_secret.zeroize();
+        self.notes.zeroize();
+    }
 }
 
 /// The secrets of one entry, for showing or editing it.

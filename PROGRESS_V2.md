@@ -134,7 +134,13 @@ node --test "website/test/*.test.mjs" "scripts/test/*.test.mjs"
   serbest dinleme, ekran okuyucu için adsız denetim testi. Pencere testi zt-keys 3/3.
   Sınırlar: eller serbest gerçek mikrofon ve ses sunucusuyla denenmedi; Narrator ile elle gezilmedi; sentetik
   testler Ctrl+Tab geçişini ve AltGr’yi gerçek klavyeyle denemez; kip değişikliği yeni açılan sayfalarda geçerli.
-- [ ] Faz 17 — biyometrik kilit (cihaz PIN'i yok), zeroize
+- [ ] Faz 17 — Windows ve iOS yapıldı: hızlı açılış yalnız biyometriyle (Windows’ta önce parmak izi okuyucu, sonra
+  Hello anahtarı; sensörsüz bilgisayarda 1.0’dan kalan PIN’li kayıt ilk parola girişinde silinir). Kasa anahtarları ve
+  yazılan parolalar zaten `zeroize` ile siliniyordu; gösterilen kaydın kopyası da eklendi.
+  Sınırlar: bu bilgisayarda parmak izi okuyucu yok, gerçek parmakla **hiç denenmedi** (iki dokunuş istenmesi beklenir);
+  yalnız yüz tanıması olan bilgisayarda hızlı açılış yoktur; PIN yasağı KUZGUN’un içinde uygulanır, anahtarın kendisi
+  Windows PIN’iyle de imza atabilir; arayüzdeki JavaScript dizgeleri bellekten silinemez; iOS kodu derlenmedi.
+  **Android BiometricPrompt + Keystore henüz yok** (derleme araçları kurulunca, Faz 19 ile).
 - [ ] Faz 18 — Android arayüzü ve süper güçler
 - [ ] Faz 19 — imzalı Android APK hattı
 - [ ] Faz 20 — tanıtım videoları, site, README, final doğrulama

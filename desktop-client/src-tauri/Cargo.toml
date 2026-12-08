@@ -66,6 +66,7 @@ windows = { version = "0.62", features = [
     "Security_Credentials",
     "Security_Cryptography",
     "Storage_Streams",
+    "Win32_Devices_BiometricFramework",
     "Win32_Graphics_Dxgi",
     "Win32_Graphics_Gdi",
     "Win32_Security",

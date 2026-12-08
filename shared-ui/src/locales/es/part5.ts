@@ -289,6 +289,18 @@ const part: Dictionary = {
   "Çizgiler ve yazılar daha belirgin olur": "Líneas y textos se ven más",
   "Önceki sekme": "Pestaña anterior",
   "İleri git": "Adelante",
+  "Parmak iziyle aç": "Abrir con huella",
+  "Parmak izinizi okuyucuya dokundurun…": "Toque el lector de huellas…",
+  "Parmak iziyle açma kurulamadı; Ayarlar’dan yeniden deneyebilirsiniz.": "No se pudo configurar la apertura con huella; puede reintentarlo en Ajustes.",
+  "Parmak izi doğrulanmadı. Ana parolanızı kullanın.": "No se confirmó la huella. Use su contraseña maestra.",
+  "Parmak izi okuyucu bulunamadı. Hızlı açılış yalnız parmak iziyle çalışır; Windows PIN’i kabul edilmez.": "No se encontró un lector de huellas. La apertura rápida solo funciona con huella; no se acepta el PIN de Windows.",
+  "Kasa artık parmak izinizle de açılabilir.": "La bóveda ya se puede abrir también con su huella.",
+  "Parmak iziyle açmayı etkinleştir": "Activar la apertura con huella",
+  "Kasayı parmak izimle de aç": "Abrir la bóveda también con mi huella",
+  "Windows PIN’i kabul edilmez; ana parola yine geçerlidir": "No se acepta el PIN de Windows; la contraseña maestra sigue valiendo",
+  "Parmak izi istendiğinde okuyucuya dokunun.": "Toque el lector cuando se pida la huella.",
+  "Parmak iziyle açma": "Apertura con huella",
+  "Önce parmak iziniz, sonra Windows Hello onayı istenir; PIN tek başına yetmez. Hep asıl kasa açılır.": "Primero la huella y luego Windows Hello; el PIN solo no basta. Siempre abre la bóveda principal.",
 };
 
 export default part;

@@ -43,7 +43,7 @@ export function sessionSlice(ctx: Context) {
         let welcomeNote: string | null = null;
         if (hello) {
           await bridge.helloEnable(password).catch(() => {
-            welcomeNote = tx('Windows Hello açılamadı; Ayarlar’dan yeniden deneyebilirsiniz.');
+            welcomeNote = tx('Parmak iziyle açma kurulamadı; Ayarlar’dan yeniden deneyebilirsiniz.');
           });
         }
         set({ welcome: true, welcomeNote });
@@ -67,11 +67,12 @@ export function sessionSlice(ctx: Context) {
     },
 
     async unlockWithDevice() {
-      set({ busy: true, error: null });
+      set({ error: null });
       try {
         enterBrowser(await bridge.helloUnlock());
       } catch (e) {
-        set({ error: toCmdError(e), busy: false });
+        // The password was used meanwhile: its answer is the one to show.
+        if (get().phase === 'locked' && !get().busy) set({ error: toCmdError(e) });
       }
     },
 

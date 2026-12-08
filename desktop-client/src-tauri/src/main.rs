@@ -45,6 +45,9 @@ mod governor;
 mod guards;
 mod health;
 mod hello;
+#[cfg(windows)]
+#[cfg_attr(feature = "e2e", allow(dead_code))]
+mod biometric;
 mod launcher;
 mod local_ai;
 mod local_files;

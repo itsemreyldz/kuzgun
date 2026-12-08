@@ -81,8 +81,8 @@ export function VaultStep({ create }: { create: (password: string, hello: boolea
           <label className="flex cursor-pointer items-start gap-2 text-sm">
             <input type="checkbox" checked={hello} onChange={(e) => setHello(e.target.checked)} className={`mt-1 ${box}`} />
             <span>
-              {tx('Kasayı Windows Hello ile de aç')}
-              <span className="block text-xs text-ink-dim">{tx('Parmak izi, yüz veya Windows PIN’i; ana parola yine geçerlidir')}</span>
+              {tx('Kasayı parmak izimle de aç')}
+              <span className="block text-xs text-ink-dim">{tx('Windows PIN’i kabul edilmez; ana parola yine geçerlidir')}</span>
             </span>
           </label>
         )}
@@ -91,6 +91,11 @@ export function VaultStep({ create }: { create: (password: string, hello: boolea
           {tx('Parolamı kaybedersem verilerimin kurtarılamayacağını anlıyorum.')}
         </label>
       </div>
+      {busy && hello && (
+        <p role="status" className="text-xs text-ink-dim">
+          {tx('Parmak izi istendiğinde okuyucuya dokunun.')}
+        </p>
+      )}
       {error && (
         <p role="alert" className="mt-4 text-sm text-danger-ink">
           {errorText(error.code, error.message)}

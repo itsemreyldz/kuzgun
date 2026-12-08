@@ -176,7 +176,7 @@ export const SECTIONS: Section[] = [
     id: 'vault',
     title: mark('Kasa'),
     rows: [
-      { kind: 'custom', id: 'hello', label: mark('Windows Hello ile açma'), render: () => <HelloSetting /> },
+      { kind: 'custom', id: 'hello', label: mark('Parmak iziyle açma'), render: () => <HelloSetting /> },
       { kind: 'custom', id: 'recovery', label: mark('Kurtarma paketi'), render: () => <RecoverySetting /> },
       { kind: 'custom', id: 'shares', label: mark('Parola kurtarma parçaları'), render: () => <SharesSetting /> },
       { kind: 'custom', id: 'decoy', label: mark('Zorlama altında ikinci parola'), render: () => <DecoyVault /> },

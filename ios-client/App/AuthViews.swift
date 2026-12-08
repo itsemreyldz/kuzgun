@@ -102,6 +102,8 @@ struct UnlockView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.kz) private var kz
     @State private var pw = ""
+    @State private var stored = false
+    @State private var remember = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -111,7 +113,20 @@ struct UnlockView: View {
             Button(action: submit) { Text(model.busy ? "Açılıyor… (Argon2id)" : "Kasayı aç") }
                 .buttonStyle(PrimaryButtonStyle())
                 .disabled(pw.isEmpty || model.busy)
+            if stored {
+                Button("Face ID veya Touch ID ile aç") { model.unlockWithBiometrics() }
+                    .disabled(model.busy).frame(minHeight: 44)
+                Button("Biyometriyle açmayı kapat") {
+                    Biometrics.forget()
+                    stored = false
+                }
+                .font(.footnote).foregroundStyle(Kz.inkDim).frame(minHeight: 44)
+            } else if Biometrics.available {
+                Toggle("Bundan sonra Face ID veya Touch ID ile aç", isOn: $remember)
+                    .tint(kz.accent).foregroundStyle(Kz.ink).frame(minHeight: 48)
+            }
         }
+        .onAppear { stored = Biometrics.enabled }
         .padding(24)
         .glass()
         .padding(16)
@@ -122,7 +137,7 @@ struct UnlockView: View {
         guard !pw.isEmpty, !model.busy else { return }
         let p = pw
         pw = ""
-        model.unlock(password: p)
+        model.unlock(password: p, remember: remember)
     }
 }
 

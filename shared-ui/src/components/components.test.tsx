@@ -159,14 +159,14 @@ describe('OnboardingWizard', () => {
     await toPasswordStep(user);
     await user.type(screen.getByLabelText('Ana parola'), STRONG);
     await user.type(screen.getByLabelText('Parolayı doğrulayın'), STRONG);
-    await user.click(await screen.findByRole('checkbox', { name: /Windows Hello/ }));
+    await user.click(await screen.findByRole('checkbox', { name: /parmak izimle/ }));
     await user.click(screen.getByLabelText(/kurtarılamayacağını anlıyorum/));
     await user.click(screen.getByRole('button', { name: 'Kasayı oluştur' }));
 
     expect(await screen.findByRole('checkbox', { name: /Chrome/ })).toBeChecked();
     expect(b.helloEnable).toHaveBeenCalledWith(STRONG);
     // The vault exists even though Hello did not work, and the step says so.
-    expect(screen.getByRole('alert')).toHaveTextContent('Windows Hello açılamadı');
+    expect(screen.getByRole('alert')).toHaveTextContent('Parmak iziyle açma kurulamadı');
     expect(useUI.getState().welcome).toBe(true);
     expect(useUI.getState().tool).toBeNull();
     expect(screen.queryByRole('button', { name: 'Geri' })).toBeNull();

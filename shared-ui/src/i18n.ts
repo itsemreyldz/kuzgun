@@ -143,7 +143,7 @@ export const ERRORS: Record<string, string> = {
     return tx('Bu sayfada doğrulama kodu kutusu bulunamadı.');
   },
   get hello_refused() {
-    return tx('Windows Hello doğrulaması tamamlanmadı.');
+    return tx('Parmak izi doğrulanmadı. Ana parolanızı kullanın.');
   },
   get mesh_refused() {
     return tx('Diğer cihaz özet işlerini kabul etmiyor.');

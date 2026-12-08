@@ -80,35 +80,61 @@ describe('document vault', () => {
   });
 });
 
-describe('Windows Hello', () => {
+describe('fingerprint unlock', () => {
   it('asks for the master password before turning on', async () => {
     unlocked([tab('a')]);
     b.helloStatus.mockResolvedValue({ supported: true, enabled: false });
     render(<HelloSetting />);
-    await userEvent.click(await screen.findByRole('switch', { name: 'Parmak izi, yüz veya PIN ile aç' }));
+    await userEvent.click(await screen.findByRole('switch', { name: 'Parmak iziyle aç' }));
     expect(b.helloEnable).not.toHaveBeenCalled();
     await userEvent.type(screen.getByLabelText('Onay için ana parolanız'), 'gizli parola');
-    await userEvent.click(screen.getByRole('button', { name: "Windows Hello'yu aç" }));
+    await userEvent.click(screen.getByRole('button', { name: "Parmak iziyle açmayı etkinleştir" }));
     expect(b.helloEnable).toHaveBeenCalledWith('gizli parola');
-    await waitFor(() => expect(screen.getByRole('switch', { name: 'Parmak izi, yüz veya PIN ile aç' })).toBeChecked());
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Parmak iziyle aç' })).toBeChecked());
   });
 
   it('explains what to do when the computer has no such sign-in', async () => {
     unlocked([tab('a')]);
     render(<HelloSetting />);
-    expect(await screen.findByText(/Windows Hello kurulu değil/)).toBeInTheDocument();
+    expect(await screen.findByText(/Parmak izi okuyucu bulunamadı/)).toBeInTheDocument();
+  });
+
+  it('can still be turned off after the reader is gone', async () => {
+    unlocked([tab('a')]);
+    b.helloStatus.mockResolvedValue({ supported: false, enabled: true });
+    render(<HelloSetting />);
+    await userEvent.click(await screen.findByRole('switch', { name: 'Parmak iziyle aç' }));
+    expect(b.helloDisable).toHaveBeenCalled();
+  });
+
+  it('keeps the password usable while the reader waits, and drops its late answer', async () => {
+    b.helloStatus.mockResolvedValue({ supported: true, enabled: true });
+    let refuse = (_: unknown) => {};
+    b.helloUnlock.mockReturnValue(new Promise((_, reject) => (refuse = reject)));
+    b.vaultUnlock.mockResolvedValue(makeVault());
+    useUI.setState({ phase: 'locked' });
+    render(<UnlockScreen />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Parmak iziyle aç' }));
+    expect(screen.getByRole('status')).toHaveTextContent('Parmak izinizi okuyucuya dokundurun');
+
+    await userEvent.type(screen.getByLabelText('Ana parola'), 'gizli parola');
+    await userEvent.click(screen.getByRole('button', { name: 'Kasayı aç' }));
+    await waitFor(() => expect(ui().phase).toBe('unlocked'));
+    refuse({ code: 'hello_refused', message: '' });
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+    expect(ui().error).toBeNull();
   });
 
   it('offers it on the lock screen only when it was turned on', async () => {
     const first = render(<UnlockScreen />);
     await waitFor(() => expect(b.helloStatus).toHaveBeenCalled());
-    expect(screen.queryByRole('button', { name: 'Windows Hello ile aç' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Parmak iziyle aç' })).toBeNull();
     first.unmount();
 
     b.helloStatus.mockResolvedValue({ supported: true, enabled: true });
     b.helloUnlock.mockResolvedValue(makeVault());
     render(<UnlockScreen />);
-    await userEvent.click(await screen.findByRole('button', { name: 'Windows Hello ile aç' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Parmak iziyle aç' }));
     await waitFor(() => expect(ui().phase).toBe('unlocked'));
   });
 });

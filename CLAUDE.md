@@ -156,6 +156,8 @@ QuickJS ve wasmi), `sdk.rs` (paket ve mağaza komutları), `launcher.rs` (Alt+Sp
 * `spotlight` penceresi yalnız `spotlight_*` komutlarını çağırabilir; yeni bir komut bu önekle ancak o pencereye
   verilmek isteniyorsa adlandırılır. Parola o pencereye gitmez.
 * Ana pencere `get_window` ile aranır: içinde sayfa webview’ları varken `get_webview_window("main")` boş döner.
+* Hızlı açılış yalnız biyometriyledir: Windows Hello PIN kabul ettiği ve kapatılamadığı için önce parmak izi
+  okuyucu sorulur (`biometric.rs`), eşleşen hesap oturumdaki hesap olmalıdır; parola girilince bekleyen istek düşer.
 * Parolanın başka biçimde kopyasını tutan her dosya `shares::forget_password_copies` içinde silinir.
 * İz silen her değişiklik (geçmiş, oturum) `AppState::erase` ile yazılır: `edit` kullanılırsa eski anlık görüntüler
   silineni saklar.

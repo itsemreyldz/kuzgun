@@ -289,6 +289,18 @@ const part: Dictionary = {
   "Çizgiler ve yazılar daha belirgin olur": "Линии и текст становятся заметнее",
   "Önceki sekme": "Предыдущая вкладка",
   "İleri git": "Вперёд",
+  "Parmak iziyle aç": "Открыть отпечатком пальца",
+  "Parmak izinizi okuyucuya dokundurun…": "Приложите палец к сканеру…",
+  "Parmak iziyle açma kurulamadı; Ayarlar’dan yeniden deneyebilirsiniz.": "Не удалось настроить вход по отпечатку; попробуйте снова в настройках.",
+  "Parmak izi doğrulanmadı. Ana parolanızı kullanın.": "Отпечаток не подтверждён. Введите главный пароль.",
+  "Parmak izi okuyucu bulunamadı. Hızlı açılış yalnız parmak iziyle çalışır; Windows PIN’i kabul edilmez.": "Сканер отпечатков не найден. Быстрый вход работает только по отпечатку; PIN-код Windows не принимается.",
+  "Kasa artık parmak izinizle de açılabilir.": "Теперь хранилище можно открыть и отпечатком пальца.",
+  "Parmak iziyle açmayı etkinleştir": "Включить вход по отпечатку",
+  "Kasayı parmak izimle de aç": "Открывать хранилище и моим отпечатком",
+  "Windows PIN’i kabul edilmez; ana parola yine geçerlidir": "PIN-код Windows не принимается; главный пароль по-прежнему действует",
+  "Parmak izi istendiğinde okuyucuya dokunun.": "Приложите палец к сканеру, когда потребуется отпечаток.",
+  "Parmak iziyle açma": "Вход по отпечатку",
+  "Önce parmak iziniz, sonra Windows Hello onayı istenir; PIN tek başına yetmez. Hep asıl kasa açılır.": "Сначала отпечаток, затем Windows Hello; одного PIN-кода мало. Всегда открывает основное хранилище.",
 };
 
 export default part;

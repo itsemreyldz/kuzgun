@@ -82,6 +82,8 @@ pub(crate) async fn vault_create(app: AppHandle, state: State<'_, AppState>, pas
 #[tauri::command]
 pub(crate) async fn vault_unlock(app: AppHandle, state: State<'_, AppState>, password: String) -> CmdResult<VaultView> {
     let pw = SecureBytes::from_string(password);
+    // A waiting fingerprint request must not answer after the password has.
+    crate::hello::superseded();
     let decoy = state.decoy_dir();
     let used_decoy = Arc::new(AtomicBool::new(false));
     let flag = used_decoy.clone();
@@ -95,6 +97,10 @@ pub(crate) async fn vault_unlock(app: AppHandle, state: State<'_, AppState>, pas
     })
     .await?;
     state.decoy_session.store(used_decoy.load(Ordering::SeqCst), Ordering::SeqCst);
+    if !used_decoy.load(Ordering::SeqCst) {
+        let dir = state.vault_dir();
+        tauri::async_runtime::spawn_blocking(move || crate::hello::forget_unusable(&dir)).await.map_err(CmdError::internal)?;
+    }
     // Only now is it known which profiles this vault may touch.
     shred::wipe_all(&app, &state).await;
     Ok(out)

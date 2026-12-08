@@ -1,4 +1,5 @@
-// "Windows Hello ile aç": the master password is asked once to turn it on.
+// "Parmak iziyle aç": the master password is asked once to turn it on. A Windows
+// PIN is never enough.
 
 import { tx } from '../lib/lang';
 import { useEffect, useState, type FormEvent } from 'react';
@@ -13,6 +14,7 @@ export function HelloSetting() {
   const [asking, setAsking] = useState(false);
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [waiting, setWaiting] = useState(false);
   const say = useUI((s) => s.showToast);
 
   useEffect(() => {
@@ -20,10 +22,11 @@ export function HelloSetting() {
   }, []);
 
   if (!status) return null;
-  if (!status.supported) {
+  // One that was turned on can still be turned off after its reader is gone.
+  if (!status.supported && !status.enabled) {
     return (
       <p className="py-2 text-xs text-ink-dim">
-        {tx('Windows Hello kurulu değil. Windows ayarlarından PIN, parmak izi veya yüz eklerseniz kasayı onunla açabilirsiniz.')}
+        {tx('Parmak izi okuyucu bulunamadı. Hızlı açılış yalnız parmak iziyle çalışır; Windows PIN’i kabul edilmez.')}
       </p>
     );
   }
@@ -43,31 +46,39 @@ export function HelloSetting() {
 
   const enable = async (e: FormEvent) => {
     e.preventDefault();
+    setWaiting(true);
     try {
       await bridge.helloEnable(password);
       setStatus({ ...status, enabled: true });
       setAsking(false);
       setPassword('');
-      say(tx('Kasa artık Windows Hello ile de açılabilir.'));
+      say(tx('Kasa artık parmak izinizle de açılabilir.'));
     } catch (err) {
       complain(err);
+    } finally {
+      setWaiting(false);
     }
   };
 
   return (
     <>
       <Switch
-        label={tx('Parmak izi, yüz veya PIN ile aç')}
-        description={tx('Kasayı ana parola yazmadan, Windows\'un kendi doğrulamasıyla açar. Bu yolla her zaman asıl kasa açılır.')}
+        label={tx('Parmak iziyle aç')}
+        description={tx('Önce parmak iziniz, sonra Windows Hello onayı istenir; PIN tek başına yetmez. Hep asıl kasa açılır.')}
         checked={status.enabled || asking}
         onChange={toggle}
       />
       {asking && (
         <form onSubmit={enable} className="flex flex-col gap-2 py-2">
           <Field label={tx('Onay için ana parolanız')} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} error={error} />
-          <Button type="submit" variant="primary" disabled={!password}>
-            {tx('Windows Hello\'yu aç')}
+          <Button type="submit" variant="primary" disabled={!password || waiting}>
+            {tx('Parmak iziyle açmayı etkinleştir')}
           </Button>
+          {waiting && (
+            <p role="status" className="text-xs text-ink-dim">
+              {tx('Parmak izinizi okuyucuya dokundurun…')}
+            </p>
+          )}
         </form>
       )}
     </>

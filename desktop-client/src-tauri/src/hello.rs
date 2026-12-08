@@ -1,16 +1,40 @@
-//! "Parmak izi veya yüzle aç": Windows Hello unlocks the vault. Off until the user
-//! turns it on, and it only ever opens the vault that stored it.
+//! "Parmak iziyle aç": after a finger on the sensor (`biometric.rs`), the Windows
+//! Hello key unlocks the vault; a PIN alone never does. Off until the user turns it
+//! on, and it only ever opens the vault that stored it.
 
 use crate::{open_vault, AppState, CmdError, CmdResult, VaultView};
 use core_vault::{memory::SecureBytes, quick_unlock, Error as CoreError, Vault};
 use serde::Serialize;
-use std::{fs, path::PathBuf, sync::atomic::Ordering};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    sync::atomic::{AtomicU64, Ordering},
+};
 use tauri::{AppHandle, State};
 use zeroize::Zeroizing;
 
+/// Counts the other ways of opening, so a late finger cannot undo their choice.
+static OTHER_WAY: AtomicU64 = AtomicU64::new(0);
+
+/// The password (or the recovery parts) is being used: drop a waiting request.
+pub fn superseded() {
+    OTHER_WAY.fetch_add(1, Ordering::SeqCst);
+    #[cfg(windows)]
+    crate::biometric::cancel();
+}
+
+/// A copy of the master password that only a PIN could open is removed: such a
+/// copy may be left from 1.0, which accepted the PIN.
+pub fn forget_unusable(dir: &Path) {
+    let file = dir.join(quick_unlock::FILE);
+    if file.exists() && device::no_sensor() {
+        let _ = fs::remove_file(file);
+    }
+}
+
 #[derive(Serialize)]
 pub struct HelloStatus {
-    /// This computer has a PIN, fingerprint or face sign-in set up.
+    /// This computer has a fingerprint reader and Windows Hello.
     supported: bool,
     enabled: bool,
 }
@@ -34,13 +58,22 @@ mod device {
 
     const NAME: &str = "KUZGUN";
 
-    pub fn supported() -> bool {
-        KeyCredentialManager::IsSupportedAsync().and_then(|op| op.join()).unwrap_or(false)
+    /// Only a definite "none": a failed query removes nothing.
+    pub fn no_sensor() -> bool {
+        crate::biometric::sensors() == Some(0)
     }
 
-    /// Ask the user to prove who they are and sign `challenge`. `create` sets up
+    pub fn supported() -> bool {
+        crate::biometric::sensor_present() && KeyCredentialManager::IsSupportedAsync().and_then(|op| op.join()).unwrap_or(false)
+    }
+
+    /// Ask for a finger, then have the Hello key sign `challenge`. `create` sets up
     /// the key on first use.
     pub fn sign(challenge: &[u8], create: bool) -> Option<Zeroizing<Vec<u8>>> {
+        // Hello alone would accept the PIN.
+        if !crate::biometric::confirm() {
+            return None;
+        }
         let name = HSTRING::from(NAME);
         let mut found = KeyCredentialManager::OpenAsync(&name).ok()?.join().ok()?;
         if found.Status().ok()? == KeyCredentialStatus::NotFound && create {
@@ -72,6 +105,10 @@ mod device {
         true
     }
 
+    pub fn no_sensor() -> bool {
+        false
+    }
+
     pub fn sign(challenge: &[u8], _create: bool) -> Option<Zeroizing<Vec<u8>>> {
         Some(Zeroizing::new(challenge.iter().cycle().take(64).copied().collect()))
     }
@@ -85,13 +122,17 @@ mod device {
         false
     }
 
+    pub fn no_sensor() -> bool {
+        false
+    }
+
     pub fn sign(_challenge: &[u8], _create: bool) -> Option<Zeroizing<Vec<u8>>> {
         None
     }
 }
 
 fn refused() -> CmdError {
-    CmdError::new("hello_refused", "Windows Hello did not confirm")
+    CmdError::new("hello_refused", "the fingerprint was not confirmed")
 }
 
 async fn sign(challenge: [u8; quick_unlock::CHALLENGE_LEN], create: bool) -> CmdResult<Zeroizing<Vec<u8>>> {
@@ -135,7 +176,12 @@ pub async fn hello_disable(state: State<'_, AppState>) -> CmdResult<()> {
 pub async fn hello_unlock(app: AppHandle, state: State<'_, AppState>) -> CmdResult<VaultView> {
     let path = state.vault_dir().join(quick_unlock::FILE);
     let stored = fs::read(&path).map_err(|_| CmdError::new("not_found", "quick unlock is off"))?;
+    let before = OTHER_WAY.load(Ordering::SeqCst);
     let signature = sign(quick_unlock::challenge_of(&stored)?, false).await?;
+    // Opened another way while the sensor waited (perhaps the second vault): leave it.
+    if OTHER_WAY.load(Ordering::SeqCst) != before || state.vault.lock().is_some() {
+        return Err(refused());
+    }
     // A changed key (new PIN reset, other computer) can never open it again.
     let password = quick_unlock::unwrap(&signature, &stored).inspect_err(|_| {
         let _ = fs::remove_file(&path);

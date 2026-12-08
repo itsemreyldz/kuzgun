@@ -289,6 +289,18 @@ const part: Dictionary = {
   "Çizgiler ve yazılar daha belirgin olur": "Les traits et le texte ressortent davantage",
   "Önceki sekme": "Onglet précédent",
   "İleri git": "Avancer",
+  "Parmak iziyle aç": "Ouvrir avec l’empreinte",
+  "Parmak izinizi okuyucuya dokundurun…": "Touchez le lecteur d’empreintes…",
+  "Parmak iziyle açma kurulamadı; Ayarlar’dan yeniden deneyebilirsiniz.": "L’ouverture par empreinte n’a pas pu être configurée ; réessayez dans les Réglages.",
+  "Parmak izi doğrulanmadı. Ana parolanızı kullanın.": "L’empreinte n’a pas été confirmée. Utilisez votre mot de passe principal.",
+  "Parmak izi okuyucu bulunamadı. Hızlı açılış yalnız parmak iziyle çalışır; Windows PIN’i kabul edilmez.": "Aucun lecteur d’empreintes trouvé. L’ouverture rapide ne fonctionne qu’avec une empreinte ; le code PIN Windows n’est pas accepté.",
+  "Kasa artık parmak izinizle de açılabilir.": "Le coffre peut désormais aussi s’ouvrir avec votre empreinte.",
+  "Parmak iziyle açmayı etkinleştir": "Activer l’ouverture par empreinte",
+  "Kasayı parmak izimle de aç": "Ouvrir aussi le coffre avec mon empreinte",
+  "Windows PIN’i kabul edilmez; ana parola yine geçerlidir": "Le code PIN Windows n’est pas accepté ; le mot de passe principal reste valable",
+  "Parmak izi istendiğinde okuyucuya dokunun.": "Touchez le lecteur lorsque l’empreinte est demandée.",
+  "Parmak iziyle açma": "Ouverture par empreinte",
+  "Önce parmak iziniz, sonra Windows Hello onayı istenir; PIN tek başına yetmez. Hep asıl kasa açılır.": "D’abord l’empreinte, puis Windows Hello ; le PIN seul ne suffit pas. Ouvre toujours le coffre principal.",
 };
 
 export default part;

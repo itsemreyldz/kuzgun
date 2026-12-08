@@ -289,6 +289,18 @@ const part: Dictionary = {
   "Çizgiler ve yazılar daha belirgin olur": "Linien und Schrift treten deutlicher hervor",
   "Önceki sekme": "Vorheriger Tab",
   "İleri git": "Vorwärts",
+  "Parmak iziyle aç": "Mit Fingerabdruck öffnen",
+  "Parmak izinizi okuyucuya dokundurun…": "Berühren Sie den Fingerabdruckleser…",
+  "Parmak iziyle açma kurulamadı; Ayarlar’dan yeniden deneyebilirsiniz.": "Das Öffnen per Fingerabdruck konnte nicht eingerichtet werden; versuchen Sie es in den Einstellungen erneut.",
+  "Parmak izi doğrulanmadı. Ana parolanızı kullanın.": "Der Fingerabdruck wurde nicht bestätigt. Nutzen Sie Ihr Hauptpasswort.",
+  "Parmak izi okuyucu bulunamadı. Hızlı açılış yalnız parmak iziyle çalışır; Windows PIN’i kabul edilmez.": "Kein Fingerabdruckleser gefunden. Das schnelle Öffnen funktioniert nur per Fingerabdruck; die Windows-PIN wird nicht akzeptiert.",
+  "Kasa artık parmak izinizle de açılabilir.": "Der Tresor lässt sich jetzt auch per Fingerabdruck öffnen.",
+  "Parmak iziyle açmayı etkinleştir": "Öffnen per Fingerabdruck aktivieren",
+  "Kasayı parmak izimle de aç": "Tresor auch mit meinem Fingerabdruck öffnen",
+  "Windows PIN’i kabul edilmez; ana parola yine geçerlidir": "Die Windows-PIN wird nicht akzeptiert; das Hauptpasswort gilt weiterhin",
+  "Parmak izi istendiğinde okuyucuya dokunun.": "Berühren Sie den Leser, sobald der Fingerabdruck verlangt wird.",
+  "Parmak iziyle açma": "Öffnen per Fingerabdruck",
+  "Önce parmak iziniz, sonra Windows Hello onayı istenir; PIN tek başına yetmez. Hep asıl kasa açılır.": "Erst Fingerabdruck, dann Windows Hello; eine PIN allein genügt nicht. Öffnet immer den Haupttresor.",
 };
 
 export default part;

@@ -47,5 +47,6 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLName: com.kuzgun.browser
             CFBundleURLSchemes: [kuzgun]
-        # No permission prompts exist on purpose: camera, microphone, location and motion are always denied.
+        NSFaceIDUsageDescription: Kasayı ana parola yazmadan, yüzünüzle açmak için.
+        # Web pages get no permission prompts: camera, microphone, location and motion are always denied.
         # App Transport Security is left at its default (HTTPS only).

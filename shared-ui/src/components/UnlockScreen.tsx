@@ -15,6 +15,7 @@ export function UnlockScreen() {
   const error = useUI((s) => s.error);
   const [pw, setPw] = useState('');
   const [device, setDevice] = useState(false);
+  const [waiting, setWaiting] = useState(false);
   const [parts, setParts] = useState<SharesStatus | null>(null);
   const [recovering, setRecovering] = useState(false);
 
@@ -25,6 +26,13 @@ export function UnlockScreen() {
     );
     void bridge.sharesStatus().then(setParts, () => setParts(null));
   }, []);
+
+  // Windows shows nothing while the reader waits, and the password stays usable.
+  async function touch() {
+    setWaiting(true);
+    await useUI.getState().unlockWithDevice();
+    setWaiting(false);
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -63,9 +71,14 @@ export function UnlockScreen() {
             {busy ? tx('Açılıyor…') : tx('Kasayı aç')}
           </Button>
           {device && (
-            <Button disabled={busy} onClick={() => void useUI.getState().unlockWithDevice()}>
-              {tx('Windows Hello ile aç')}
+            <Button disabled={busy || waiting} onClick={() => void touch()}>
+              {tx('Parmak iziyle aç')}
             </Button>
+          )}
+          {waiting && (
+            <p role="status" className="text-xs text-ink-dim">
+              {tx('Parmak izinizi okuyucuya dokundurun…')}
+            </p>
           )}
           {parts && (
             <button type="button" className="text-xs text-ink-dim underline hover:text-ink" onClick={() => (useUI.setState({ error: null }), setRecovering(true))}>

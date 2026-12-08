@@ -128,7 +128,7 @@ indirmeler kısılır ve **GAMER PULSE AKTİF** rozeti görünür. Algılama ola
 * **Koruma:** takip eklerini silme, taklit adres uyarısı, çift uzantılı dosyaları engelleme, parola
   ekranlarını ekran görüntüsünden gizleme, parolasız Wi-Fi'de ek önlem, USB bellekle fiziksel anahtar.
 * **Kasa:** şifreli notlar ve belgeler, ödeme kartı doldurma (güvenlik kodu saklanmaz), parola analizi,
-  yanıltma kasası, Windows Hello, kurtarma paketi.
+  yanıltma kasası, parmak iziyle açma, kurtarma paketi.
 * **Medya:** resim içinde resim, video ve ses indirme, sesli okuma, sinema modu, görsel dönüştürücü, PDF
   ve medya istasyonu.
 * **Yerel yardımcı:** kendi bilgisayarınızdaki model sunucusuyla (Ollama, LM Studio vb.) özet, soru-cevap,
@@ -196,7 +196,7 @@ indirmeler kısılır ve **GAMER PULSE AKTİF** rozeti görünür. Algılama ola
 * Yerel yardımcı, altyazı ve sesli komut için sunucuyu **siz** kurarsınız; KUZGUN model içermez. HLS
   yayınları ve MP3/FLAC dönüştürme için kendi `ffmpeg` programınız gerekir.
 * QR ile telefona gönderme yerel ağda **şifresizdir**; güvenmediğiniz ağda kullanmayın.
-* Windows Hello penceresi, USB bellek anahtarı, açık Wi-Fi algılama, iki bilgisayar arasında cihaz bulma,
+* Parmak iziyle açma, USB bellek anahtarı, açık Wi-Fi algılama, iki bilgisayar arasında cihaz bulma,
   gerçek `ffmpeg` ve gerçek bir telefonla aktarım yalnız yerine geçen düzeneklerle sınandı; gerçek
   donanımda denenmedi.
 * Eklentiler için **mağaza ve otomatik güncelleme yoktur**, arşiv imzaları doğrulanmaz ve her Chrome
@@ -341,7 +341,7 @@ event-based.
   blocked, password screens hidden from screenshots, extra care on password-less Wi-Fi, a USB stick as a
   physical key.
 * **Vault:** encrypted notes and documents, payment card filling (no security code stored), password
-  check, a decoy vault, Windows Hello, a recovery package.
+  check, a decoy vault, fingerprint unlock, a recovery package.
 * **Media:** picture-in-picture, video and audio download, read aloud, cinema mode, image converter, a PDF
   and media station.
 * **Local assistant:** with a model server on your own computer (Ollama, LM Studio and the like):
@@ -410,7 +410,7 @@ event-based.
   streams and MP3/FLAC conversion need your own `ffmpeg`.
 * Sending to a phone by QR code is **not encrypted** on the local network; do not use it on a network you
   do not trust.
-* The Windows Hello prompt, the USB key, open Wi-Fi detection, device discovery between two computers,
+* Fingerprint unlock, the USB key, open Wi-Fi detection, device discovery between two computers,
   a real `ffmpeg` and a transfer to a real phone were tested against stand-ins only, not on real hardware.
 * Extensions have **no store and no automatic updates**, archive signatures are not verified, and not
   every Chrome extension feature works. An extension you give access to a site can also read the

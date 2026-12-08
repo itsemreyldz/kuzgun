@@ -207,18 +207,18 @@ describe('KUZGUN desktop — vault and data', function () {
 
   it('unlocks with the device sign-in after it is turned on', async () => {
     await tool('Ayarlar');
-    await click('//div[normalize-space()="Parmak izi, yüz veya PIN ile aç"]/../../button[@role="switch"]');
+    await click('//div[normalize-space()="Parmak iziyle aç"]/../../button[@role="switch"]');
     await (await $(byLabel('Onay için ana parolanız'))).setValue(PASSWORD);
-    await click("button=Windows Hello'yu aç");
+    await click("button=Parmak iziyle açmayı etkinleştir");
     await until('turned on', async () => (await invoke('hello_status')).enabled, { timeout: 30000 });
     await closeSettings();
     await click('[aria-label="Kasayı kilitle"]');
-    await click('button=Windows Hello ile aç');
+    await click('button=Parmak iziyle aç');
     await $('[data-testid="browser"]').waitForDisplayed({ timeout: 90000 });
     assert.ok((await invoke('passwords_list', { query: 'Üyelik' })).length >= 1);
     await invoke('hello_disable');
     await click('[aria-label="Kasayı kilitle"]');
-    assert.equal(await (await $('button=Windows Hello ile aç')).isExisting(), false);
+    assert.equal(await (await $('button=Parmak iziyle aç')).isExisting(), false);
     await unlock(PASSWORD);
     await sleep(300);
   });

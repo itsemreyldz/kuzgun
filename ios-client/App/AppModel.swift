@@ -92,8 +92,27 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func unlock(password: String) {
-        runVault { [core] in try core.unlock(password: password) }
+    func unlock(password: String, remember: Bool = false) {
+        runVault { [core] in
+            let snapshot = try core.unlock(password: password)
+            if remember { Biometrics.keep(password) }
+            return snapshot
+        }
+    }
+
+    func unlockWithBiometrics() {
+        Task {
+            guard let password = await Biometrics.password() else { return }
+            runVault { [core] in
+                do {
+                    return try core.unlock(password: password)
+                } catch {
+                    // A stored password that no longer opens the vault is useless.
+                    Biometrics.forget()
+                    throw error
+                }
+            }
+        }
     }
 
     /// Argon2id takes a moment: run it off the main actor.

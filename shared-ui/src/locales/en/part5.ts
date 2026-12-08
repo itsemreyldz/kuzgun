@@ -289,6 +289,18 @@ const part: Dictionary = {
   "Çizgiler ve yazılar daha belirgin olur": "Lines and text stand out more",
   "Önceki sekme": "Previous tab",
   "İleri git": "Go forward",
+  "Parmak iziyle aç": "Unlock with fingerprint",
+  "Parmak izinizi okuyucuya dokundurun…": "Touch the fingerprint reader…",
+  "Parmak iziyle açma kurulamadı; Ayarlar’dan yeniden deneyebilirsiniz.": "Fingerprint unlock could not be set up; you can try again in Settings.",
+  "Parmak izi doğrulanmadı. Ana parolanızı kullanın.": "The fingerprint was not confirmed. Use your master password.",
+  "Parmak izi okuyucu bulunamadı. Hızlı açılış yalnız parmak iziyle çalışır; Windows PIN’i kabul edilmez.": "No fingerprint reader found. Quick unlock works with a fingerprint only; the Windows PIN is not accepted.",
+  "Kasa artık parmak izinizle de açılabilir.": "The vault can now also be opened with your fingerprint.",
+  "Parmak iziyle açmayı etkinleştir": "Turn on fingerprint unlock",
+  "Kasayı parmak izimle de aç": "Also open the vault with my fingerprint",
+  "Windows PIN’i kabul edilmez; ana parola yine geçerlidir": "The Windows PIN is not accepted; the master password still works",
+  "Parmak izi istendiğinde okuyucuya dokunun.": "Touch the reader when your fingerprint is asked.",
+  "Parmak iziyle açma": "Fingerprint unlock",
+  "Önce parmak iziniz, sonra Windows Hello onayı istenir; PIN tek başına yetmez. Hep asıl kasa açılır.": "Your fingerprint is asked first, then Windows Hello; a PIN alone is not enough. Always opens the main vault.",
 };
 
 export default part;

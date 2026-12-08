@@ -64,6 +64,7 @@ fn explain(error: CoreError) -> CmdError {
 #[tauri::command]
 pub async fn shares_recover(app: AppHandle, state: State<'_, AppState>, parts: Vec<String>, new_password: String) -> CmdResult<VaultView> {
     let new_password = SecureBytes::from_string(new_password);
+    crate::hello::superseded();
     if new_password.expose().is_empty() || parts.len() > usize::from(shares::MAX_SHARES) {
         return Err(CmdError::new("invalid_input", "unusable input"));
     }
