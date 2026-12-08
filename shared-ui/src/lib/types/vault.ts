@@ -53,6 +53,7 @@ export interface Settings {
   download_limit_kbps: number;
   /** Offer to open an address found on the clipboard. */
   clipboard_links: boolean;
+  recall: boolean;
   /** "HH:MM" when the evening look begins; empty = off. */
   sunset_at: string;
   /** Recognise a copied parcel number on the start page. */
@@ -76,6 +77,7 @@ export interface SitePrefs {
 export interface LocalConfig {
   ai_endpoint: string;
   ai_model: string;
+  ai_embed_model: string;
   speech_endpoint: string;
   speech_model: string;
   /** Set only by picking the program in a file window. */

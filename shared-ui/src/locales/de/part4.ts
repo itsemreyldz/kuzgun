@@ -190,6 +190,8 @@ const part: Dictionary = {
   "Passkey bekleme süresi doldu.": "Die Wartezeit für den Passkey ist abgelaufen.",
   "Passkey yalnız güvenli (https) ve adı olan bir sitede kullanılabilir.": "Passkeys funktionieren nur auf einer sicheren (https) Website mit Namen.",
   "Sayfa değişti; passkey beklemesi bitti.": "Die Seite hat gewechselt; das Warten auf den Passkey ist beendet.",
+  "Yerel hafıza": "Lokales Gedächtnis",
+  "Okuduğunuz sayfaların yazısını şifreli saklar; sonra içinde geçenle ararsınız. Gizli sekmeler girmez": "Speichert den Text gelesener Seiten verschlüsselt, damit Sie nach dem Inhalt suchen können. Private Tabs bleiben außen vor",
 };
 
 export default part;

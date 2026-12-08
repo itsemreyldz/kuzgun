@@ -17,6 +17,7 @@
 //! * v6 – theme presets, shell layout and protection switches, snoozed tabs,
 //!   secure notes and payment cards, site preferences, remembered page content
 //!   and the settings that belong to this computer only.
+//! * v10 – local page memory: its switch, its key and the model that ranks it.
 
 use crate::crypto::blake3_hex;
 use crate::passwords::Credential;
@@ -34,7 +35,7 @@ mod steps;
 pub use settings::*;
 pub use steps::{Migrated, migrate, migrate_bytes};
 
-pub const CURRENT_SCHEMA: u32 = 9;
+pub const CURRENT_SCHEMA: u32 = 10;
 
 /// Factory theme of schema 2; vaults still carrying it move to the new default.
 const V2_THEME: (&str, &str) = ("#00FFB4", "#FF2A5F");
@@ -109,6 +110,8 @@ pub struct LocalConfig {
     /// OpenAI-compatible model server run by the user.
     pub ai_endpoint: String,
     pub ai_model: String,
+    /// Model that turns page text into vectors; empty ranks by words only.
+    pub ai_embed_model: String,
     /// OpenAI-compatible speech-to-text server run by the user.
     pub speech_endpoint: String,
     pub speech_model: String,
@@ -121,6 +124,7 @@ impl Default for LocalConfig {
         Self {
             ai_endpoint: crate::ai::DEFAULT_ENDPOINT.into(),
             ai_model: String::new(),
+            ai_embed_model: String::new(),
             speech_endpoint: String::new(),
             speech_model: "whisper-1".into(),
             ffmpeg: String::new(),
@@ -137,7 +141,7 @@ impl LocalConfig {
                 crate::ai::check_endpoint(endpoint)?;
             }
         }
-        for name in [&mut self.ai_model, &mut self.speech_model] {
+        for name in [&mut self.ai_model, &mut self.ai_embed_model, &mut self.speech_model] {
             *name = name.trim().chars().filter(|c| !c.is_control()).take(200).collect();
         }
         Ok(self)
@@ -268,6 +272,9 @@ pub struct VaultData {
     /// Never part of [`VaultData::public_view`] (private keys).
     #[serde(default)]
     pub passkeys: Vec<Passkey>,
+    /// Opens the files of the local page memory; empty until it is first used.
+    #[serde(default)]
+    pub recall_key: String,
 }
 
 /// Fingerprints of a page's paragraphs, to mark what was added since.
@@ -314,6 +321,7 @@ impl Default for VaultData {
             blocked_hosts: Vec::new(),
             alias_address: String::new(),
             passkeys: Vec::new(),
+            recall_key: String::new(),
         }
     }
 }
@@ -409,6 +417,7 @@ impl VaultData {
             blocked_hosts: self.blocked_hosts.clone(),
             alias_address: self.alias_address.clone(),
             passkeys: Vec::new(),
+            recall_key: String::new(),
         }
     }
 }

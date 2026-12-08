@@ -90,6 +90,8 @@ pub struct Settings {
     pub download_limit_kbps: u32,
     /// Offer to open a web address found on the clipboard when the window gets the focus.
     pub clipboard_links: bool,
+    /// Keep the text of pages read, to find them again by what they said.
+    pub recall: bool,
 }
 
 impl Default for Settings {
@@ -136,6 +138,7 @@ impl Default for Settings {
             home_hidden: Vec::new(),
             download_limit_kbps: 0,
             clipboard_links: true,
+            recall: false,
         }
     }
 }

@@ -15,7 +15,7 @@ import { Button, Drawer, Field, inputClass, Switch } from './ui';
 import { AnswerCard } from '../features/panel/AnswerCard';
 import { Skeleton } from '../features/panel/parts';
 
-const EMPTY: LocalConfig = { ai_endpoint: 'http://127.0.0.1:11434', ai_model: '', speech_endpoint: '', speech_model: '', ffmpeg: '' };
+const EMPTY: LocalConfig = { ai_endpoint: 'http://127.0.0.1:11434', ai_model: '', ai_embed_model: '', speech_endpoint: '', speech_model: '', ffmpeg: '' };
 
 const heading = 'telemetry mb-1 mt-4 text-ink-dim';
 

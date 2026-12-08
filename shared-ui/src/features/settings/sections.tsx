@@ -125,6 +125,7 @@ export const SECTIONS: Section[] = [
       toggle('public_wifi_shield', mark('Parolasız Wi-Fi koruması'), mark('Herkese açık ağda şifresiz sayfaları açmadan önce sorar')),
       toggle('capture_guard', mark('Ekran görüntüsünden gizle'), mark('Kasa veya gizli sekme açıkken pencere kayıtlarda siyah görünür')),
       toggle('save_history', mark('Geçmişi kaydet')),
+      toggle('recall', mark('Yerel hafıza'), mark('Okuduğunuz sayfaların yazısını şifreli saklar; sonra içinde geçenle ararsınız. Gizli sekmeler girmez'), (s) => !s.save_history),
     ],
   },
   {

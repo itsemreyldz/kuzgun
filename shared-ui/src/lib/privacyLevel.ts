@@ -46,7 +46,7 @@ const STRICT = { ...BALANCED, search_cockpit: false, preconnect: false, link_pre
 const PATCH: Record<PrivacyLevel, Partial<Settings>> = {
   balanced: BALANCED,
   strict: STRICT,
-  ghost: { ...STRICT, save_history: false, form_recovery: false, video_memory: false },
+  ghost: { ...STRICT, save_history: false, form_recovery: false, video_memory: false, recall: false },
 };
 
 export const withLevel = (settings: Settings, level: PrivacyLevel): Settings => ({ ...settings, ...PATCH[level] });

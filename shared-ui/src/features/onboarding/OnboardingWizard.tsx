@@ -52,6 +52,7 @@ const DEFAULTS: Settings = {
   home_hidden: [],
   download_limit_kbps: 0,
   clipboard_links: true,
+  recall: false,
 };
 
 const STEPS = [mark('Hoş geldiniz'), mark('Gizlilik'), mark('Görünüm'), mark('Ana parola'), mark('Aktar ve başla')] as const;
