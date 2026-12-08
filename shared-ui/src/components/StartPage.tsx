@@ -6,7 +6,8 @@ import { useUI } from '../store';
 import { sessionLine } from '../lib/digest';
 import { shortUrl } from '../lib/telemetry';
 import { NewsCard, PrivacyToday, QuickAccess, QuickNote, Stat } from './HomeCards';
-import { Button, Kbd } from './ui';
+import { Button } from './ui';
+import { Lockup } from '../features/brand/Brand';
 import { EyeOffIcon, SearchIcon } from './icons';
 
 export { quickLinks, type QuickLink } from './HomeCards';
@@ -28,7 +29,7 @@ function SearchBox({ tabId }: { tabId: string }) {
           type="search"
           name="q"
           aria-label={name}
-          placeholder={name}
+          placeholder={tx('Ara veya adres gir')}
           autoComplete="off"
           spellCheck={false}
           className="h-10 w-full rounded-lg border border-line-strong bg-surface pl-9 pr-3 text-[13px] placeholder:text-ink-faint"
@@ -46,6 +47,7 @@ export function StartPage({ tabId }: { tabId: string }) {
   const stats = useUI((s) => s.stats);
   const restore = useUI((s) => s.restore);
   const data = vault?.data;
+  const turkish = useUI((s) => s.lang === 'tr');
 
   if (tab?.isPrivate) {
     return (
@@ -68,11 +70,9 @@ export function StartPage({ tabId }: { tabId: string }) {
   return (
     <div className="h-full overflow-y-auto bg-obsidian px-6 py-8" data-testid="start-page">
       <div className="mx-auto flex max-w-3xl flex-col gap-7">
-        <header className="flex items-baseline justify-between gap-3">
-          <h1 className="text-lg font-semibold">{tx('Yeni sekme')}</h1>
-          <p className="text-xs text-ink-faint">
-            {tx('Adres çubuğu')}{' '}<Kbd>{'Ctrl L'}</Kbd>
-          </p>
+        <header className="flex justify-center pt-2">
+          <h1 className="sr-only">{tx('Yeni sekme')}</h1>
+          <Lockup search={data?.settings.search_cockpit ?? true} turkish={turkish} />
         </header>
 
         <SearchBox tabId={tabId} />

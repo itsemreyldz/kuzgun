@@ -2,6 +2,7 @@ import { tx } from '../lib/lang';
 import { useEffect, useState, type FormEvent } from 'react';
 import { bridge } from '../lib/bridge';
 import { useUI } from '../store';
+import { Emblem, Wordmark } from '../features/brand/Brand';
 import { errorText, TAGLINE } from '../i18n';
 import { Button, Field, Telemetry } from './ui';
 
@@ -30,8 +31,12 @@ export function UnlockScreen() {
   return (
     <main className="flex h-full flex-col items-center justify-center gap-6 bg-obsidian p-4">
       <div className="w-full max-w-sm rounded-lg border border-line bg-surface p-6">
-        <img src="/kuzgun-icon.svg" alt="" width={40} height={40} className="mb-4" />
-        <h1 className="text-lg font-semibold tracking-[0.18em]">{tx('KUZGUN')}</h1>
+        <div className="mb-4">
+          <Emblem size={44} />
+        </div>
+        <h1 aria-label="KUZGUN" className="mb-1">
+          <Wordmark height={18} />
+        </h1>
         <p className="mb-5 text-sm text-ink-dim">{tx(TAGLINE)}</p>
         <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
           <Field

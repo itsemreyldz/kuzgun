@@ -109,13 +109,43 @@
     if (css) node.setAttribute('style', css);
     return node;
   };
+  // The KUZGUN Search emblem and name. Built node by node: Google forbids markup from strings.
+  const logo = () => {
+    const shape = (parent, name, attrs) => {
+      const node = document.createElementNS('http://www.w3.org/2000/svg', name);
+      for (const key of Object.keys(attrs)) node.setAttribute(key, attrs[key]);
+      parent.appendChild(node);
+      return node;
+    };
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 140 48');
+    svg.setAttribute('width', '88');
+    svg.setAttribute('height', '30');
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', 'KUZGUN ARAMA');
+    svg.setAttribute('style', 'flex:none');
+    shape(svg, 'path', { d: 'M42 24A18 18 0 1 1 24 6A18 18 0 0 1 42 24ZM37 37L45 45', fill: 'none', stroke: accent, 'stroke-width': '3', 'stroke-linecap': 'square' });
+    const bird = shape(svg, 'g', { transform: 'translate(10.5 10) scale(0.54)' });
+    shape(bird, 'path', { d: 'M5 44L12 23L22 9L31 7L37 12L34 19L30 23L33 33L25 44L24 31L15 44ZM29 11L32 14L29 17L26 14Z', fill: '#E4E4E7', 'fill-rule': 'evenodd' });
+    shape(bird, 'path', { d: 'M37 12L47 21L33 19.5Z', fill: accent });
+    const letters = {
+      K: 'M1 0V14M9 0.5L2 7L9 13.5',
+      U: 'M1 0V10L4 13H6L9 10V0',
+      Z: 'M0.5 1H9L1 13H9.5',
+      G: 'M9 2.5L7.5 1H3.5L1 3.5V10.5L3.5 13H6.5L9 10.5V7.5H5',
+      N: 'M1 14V1.5L9 12.5V0',
+    };
+    const word = shape(svg, 'g', { transform: 'translate(58 17)', fill: 'none', stroke: '#E4E4E7', 'stroke-width': '2' });
+    [...'KUZGUN'].forEach((c, i) => shape(word, 'path', { d: letters[c], transform: 'translate(' + i * 13 + ' 0)' }));
+    return svg;
+  };
   let header = null;
   const buildHeader = () => {
     header = el('div', '', 'position:fixed;inset:0 0 auto 0;z-index:2147483647;');
     header.id = 'kuzgun-search';
     const root = header.attachShadow({ mode: 'open' });
     const bar = el('div', '', `display:flex;align-items:center;gap:14px;height:60px;padding:0 20px;background:#0D0E12;border-bottom:1px solid rgba(255,255,255,.08);font:13px 'Segoe UI',system-ui,sans-serif;color:#E4E4E7`);
-    bar.appendChild(el('strong', 'KUZGUN ARAMA', 'letter-spacing:.18em;font-size:11px;white-space:nowrap'));
+    bar.appendChild(logo());
     const form = el('form', '', 'flex:1;max-width:560px;margin:0');
     form.action = '/search';
     form.method = 'get';

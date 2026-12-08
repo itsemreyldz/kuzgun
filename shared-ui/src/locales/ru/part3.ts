@@ -435,7 +435,8 @@ const part: Dictionary = {
   "Oyun algılandığı için mod açık. Otomatik algılamayı Ayarlar’dan kapatabilirsiniz.": "Режим включён: обнаружена игра. Автоопределение отключается в настройках.",
   "Yeni sürüm: {0}": "Новая версия: {0}",
   "Filtre listesi güncellendi ({0} kural).": "Список фильтров обновлён (правил: {0}).",
-  "KUZGUN güncel.": "У вас последняя версия KUZGUN.",
+  "KUZGUN güncel.": "У вас последняя версия KUZGUN.",,
+  "KUZGUN ARAMA": "ПОИСК KUZGUN",
 };
 
 export default part;
