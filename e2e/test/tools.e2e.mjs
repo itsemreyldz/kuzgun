@@ -6,7 +6,8 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { restart } from './hooks.mjs';
 import { invoke, paneKey, panes, paneRead, ROOT, session, shot, sleep, tabNames, text, tool, typeAddress, until, visiblePanes, closeSettings } from './helpers.mjs';
-import { startSite } from './server.mjs';
+import { createHash } from 'node:crypto';
+import { RANGED_BODY, startSite } from './server.mjs';
 import { startStandalone } from './standalone.mjs';
 
 const $ = (sel) => session.browser.$(sel);
@@ -289,6 +290,48 @@ describe('KUZGUN desktop — power tools', function () {
     await until('copied', async () => (await invoke('e2e_clipboard')) === address);
     await shot('26-email');
     await session.browser.keys('Escape');
+  });
+});
+
+describe('KUZGUN desktop — download centre', function () {
+  const named = async (start) => (await invoke('downloads_list')).filter((d) => d.file_name.startsWith(start));
+
+  /** Ask the page for `path` and wait for the download it starts to leave "active". */
+  async function fetchFile(path, start) {
+    const had = new Set((await named(start)).map((d) => d.id));
+    await $('[aria-label="Yeni sekme"]').click();
+    const page = await open('/second', 'İkinci Sayfa');
+    await paneRead(page.label, `(location.href = '${path}', true)`);
+    return until('the download stops moving', async () => (await named(start)).find((d) => !had.has(d.id) && d.state !== 'active'), { timeout: 90000, interval: 200 });
+  }
+
+  it('goes on from where a broken connection stopped, and the file is whole', async () => {
+    let item = await fetchFile('/ranged?cut', 'parcali');
+    if (item.state === 'interrupted') {
+      await invoke('download_resume', { id: item.id });
+      item = await until('finished after resuming', async () => (await named('parcali')).find((d) => d.id === item.id && d.state === 'ready'), { timeout: 90000, interval: 300 });
+    }
+    assert.deepEqual((await named('parcali')).map((d) => d.state), ['ready'], 'the engine picking it up again is not a second download');
+    assert.equal(item.state, 'ready');
+    assert.ok(site.hits.some((h) => h.path === '/ranged' && h.range), 'it asked only for what was missing');
+    assert.equal(await invoke('download_hash', { id: item.id }), createHash('sha256').update(RANGED_BODY).digest('hex'));
+    await invoke('download_remove', { id: item.id });
+  });
+
+  it('holds the speed limit chosen in the download panel', async () => {
+    const limit = async (value) => {
+      await $('[aria-label^="İndirmeler"]').click();
+      await $('aside[role="dialog"] select').selectByAttribute('value', value);
+      await $('[aria-label="Paneli kapat"]').click();
+    };
+    await limit('2048');
+    const start = Date.now();
+    const item = await fetchFile('/big', 'buyuk');
+    const seconds = (Date.now() - start) / 1000;
+    await limit('0');
+    assert.equal(item.state, 'ready');
+    assert.ok(seconds > 9, `24 MB at 2 MB/s took only ${seconds.toFixed(1)} s`);
+    await invoke('download_remove', { id: item.id });
   });
 });
 

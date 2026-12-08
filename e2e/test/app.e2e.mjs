@@ -377,7 +377,7 @@ describe('KUZGUN desktop — shield, privacy and browser features (local site)',
 
   it('gives web pages an ordinary JavaScript environment (prototypes are not frozen)', async () => {
     await typeAddress(`${site.url}prototype`);
-    const page = await until('page ran its script', async () => (await visiblePanes()).find((v) => v.url.endsWith('/prototype') && v.title), { timeout: 20000 });
+    const page = await until('page ran its script', async () => (await visiblePanes()).find((v) => v.url.endsWith('/prototype') && v.title && v.title !== 'Kuzgun Test Sayfası'), { timeout: 20000 });
     assert.equal(page.title, 'kendi-adresi');
     // The shell's own UI stays hardened.
     assert.equal(await session.browser.execute(() => Object.isFrozen(Object.prototype)), true);

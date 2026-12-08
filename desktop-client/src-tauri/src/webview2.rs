@@ -87,6 +87,8 @@ pub struct Hooks {
 thread_local! {
     /// Running downloads, kept so they can be cancelled (main thread only).
     static OPERATIONS: RefCell<HashMap<u64, ICoreWebView2DownloadOperation>> = RefCell::new(HashMap::new());
+    /// Replaced download objects, held until their download ends.
+    static RETIRED: RefCell<Vec<(u64, ICoreWebView2DownloadOperation)>> = const { RefCell::new(Vec::new()) };
     /// Rate limiters of the downloads running while game mode is on.
     static THROTTLES: RefCell<HashMap<u64, Throttle>> = RefCell::new(HashMap::new());
     /// Pane id → the document-start script keeping it dark.

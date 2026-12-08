@@ -44,6 +44,9 @@ pub struct DownloadItem {
     pub state: DownloadState,
     #[serde(skip)]
     pub path: PathBuf,
+    /// The full address, kept in memory only and never sent to the interface.
+    #[serde(skip)]
+    source: String,
 }
 
 /// A file name that is safe on every desktop file system. Server-provided names
@@ -163,6 +166,28 @@ impl Downloads {
         inner.items.iter().filter(|i| i.state == DownloadState::Interrupted).map(|i| i.id).collect()
     }
 
+    /// Remember the address a download comes from, to know it again.
+    pub fn set_source(&self, id: u64, url: &str) {
+        if let Some(item) = self.inner.lock().items.iter_mut().find(|i| i.id == id) {
+            item.source = url.to_string();
+        }
+    }
+
+    /// When the engine picks a broken download up by itself it announces it as a
+    /// new one that already has bytes. That is the running download it continues.
+    pub fn continuation(&self, pane: &str, url: &str, received: u64) -> Option<(u64, PathBuf)> {
+        if received == 0 {
+            return None;
+        }
+        let mut inner = self.inner.lock();
+        let item = inner
+            .items
+            .iter_mut()
+            .find(|i| running(i.state) && i.pane == pane && i.source == url && received >= i.received)?;
+        item.state = DownloadState::Active;
+        Some((item.id, item.path.clone()))
+    }
+
     /// Register a download and return its id and the cache path to write to.
     pub fn begin(&self, pane: &str, suggested: &str, host: &str, total: u64) -> io::Result<(u64, PathBuf)> {
         fs::create_dir_all(&self.cache_dir)?;
@@ -180,6 +205,7 @@ impl Downloads {
             total,
             state: DownloadState::Active,
             path: path.clone(),
+            source: String::new(),
         });
         if inner.items.len() > MAX_ITEMS {
             if let Some(i) = inner.items.iter().position(|i| !running(i.state)) {

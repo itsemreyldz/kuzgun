@@ -123,3 +123,25 @@ fn the_hash_is_sha_256_of_the_file() {
     assert!(sha256_of(&root.join("yok")).is_err());
     let _ = fs::remove_dir_all(root);
 }
+
+#[test]
+fn a_resumption_the_engine_announces_again_is_the_same_download() {
+    let root = scratch("again");
+    let d = Downloads::new(root.join("cache"));
+    let url = "https://x.example/film";
+    let (id, path) = d.begin("t1", "film.bin", "x.example", 10).unwrap();
+    d.set_source(id, url);
+    d.progress(id, 4, 10);
+    assert_eq!(d.continuation("t1", url, 4), Some((id, path.clone())));
+    // A second, fresh download of the same address is one of its own.
+    assert_eq!(d.continuation("t1", url, 0), None);
+    assert_eq!(d.continuation("t1", url, 2), None);
+    assert_eq!(d.continuation("t2", url, 4), None);
+    assert_eq!(d.continuation("t1", "https://x.example/other", 4), None);
+    assert!(d.interrupt(id));
+    assert_eq!(d.continuation("t1", url, 4), Some((id, path)));
+    assert_eq!(d.get(id).unwrap().state, DownloadState::Active);
+    d.finish(id, DownloadState::Ready);
+    assert_eq!(d.continuation("t1", url, 10), None);
+    let _ = fs::remove_dir_all(root);
+}

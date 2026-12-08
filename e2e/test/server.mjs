@@ -290,6 +290,8 @@ export async function startSite() {
         const next = Math.min(at + 128 * 1024, to + 1);
         res.write(RANGED_BODY.subarray(at, next));
         at = next;
+        // `?cut`: the first, whole request loses its connection a quarter of the way.
+        if (url.searchParams.has('cut') && !asked && at > RANGED_BODY.length / 4) return setTimeout(() => res.destroy(), 200);
         if (at > to) return res.end();
         setTimeout(pump, 60);
       };

@@ -334,7 +334,7 @@ export function tabsSlice(ctx: Context) {
       } catch {
         return; // never discard a page we cannot check
       }
-      busy = busy.concat(get().downloads.filter((d) => d.state === 'active').map((d) => d.pane));
+      busy = busy.concat(get().downloads.filter((d) => d.state === 'active' || d.state === 'interrupted').map((d) => d.pane));
       const ids = due(get()).map((t) => t.id);
       set((now) => ({
         tabs: now.tabs.map((t) => {

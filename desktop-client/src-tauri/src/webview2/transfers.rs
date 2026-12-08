@@ -24,12 +24,20 @@ pub(super) unsafe fn downloads(core: &ICoreWebView2, hooks: &Shared) -> windows_
                 return keep_document(webview, &hooks);
             }
             let uri = wide_string(|p| operation.Uri(p))?;
-            let mut total = 0i64;
+            let (mut total, mut already) = (0i64, 0i64);
             operation.TotalBytesToReceive(&mut total)?;
+            operation.BytesReceived(&mut already)?;
             let host = tauri::Url::parse(&uri).ok().and_then(|u| u.host_str().map(String::from)).unwrap_or_default();
 
-            let Ok((id, path)) = hooks.downloads.begin(&hooks.id, &suggested, &host, total.max(0) as u64) else {
-                return args.SetCancel(true);
+            let (id, path) = match hooks.downloads.continuation(&hooks.id, &uri, already.max(0) as u64) {
+                Some(same) => same,
+                None => {
+                    let Ok(new) = hooks.downloads.begin(&hooks.id, &suggested, &host, total.max(0) as u64) else {
+                        return args.SetCancel(true);
+                    };
+                    hooks.downloads.set_source(new.0, &uri);
+                    new
+                }
             };
             args.SetResultFilePath(&HSTRING::from(path.as_os_str()))?;
             // Count from the first byte: progress events are about half a second apart.
@@ -102,6 +110,7 @@ pub(super) unsafe fn downloads(core: &ICoreWebView2, hooks: &Shared) -> windows_
                     };
                     THROTTLES.with(|m| m.borrow_mut().remove(&id));
                     OPERATIONS.with(|m| m.borrow_mut().remove(&id));
+                    RETIRED.with(|r| r.borrow_mut().retain(|(of, _)| *of != id));
                     if state.downloads.finish(id, end) {
                         (state.downloads_changed)();
                     }
@@ -110,7 +119,11 @@ pub(super) unsafe fn downloads(core: &ICoreWebView2, hooks: &Shared) -> windows_
                 &mut token,
             )?;
 
-            OPERATIONS.with(|m| m.borrow_mut().insert(id, operation));
+            // Releasing the object of a download the engine picked up again silences
+            // the one that replaces it, so the old one is held until the end.
+            if let Some(old) = OPERATIONS.with(|m| m.borrow_mut().insert(id, operation)) {
+                RETIRED.with(|r| r.borrow_mut().push((id, old)));
+            }
             (hooks.downloads_changed)();
 
             keep_document(webview, &hooks)
