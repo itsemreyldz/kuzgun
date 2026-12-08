@@ -37,6 +37,7 @@ import { shortcutFor } from './lib/shortcuts';
 const TOAST_MS = 4000;
 const ToolDialogs = lazy(() => import('./components/ToolDialogs'));
 const OnboardingWizard = lazy(() => import('./features/onboarding/OnboardingWizard').then((m) => ({ default: m.OnboardingWizard })));
+const MarketStrip = lazy(() => import('./features/addons/MarketStrip'));
 const PasswordsDrawer = lazy(() => import('./components/PasswordsDrawer'));
 const RecordsDrawer = lazy(() => import('./components/RecordsDrawer'));
 const SyncDrawer = lazy(() => import('./components/SyncDrawer'));
@@ -317,6 +318,7 @@ function Browser() {
   const bridged = useMesh((s) => s.state === 'connected');
   const showStatus = useUI((s) => s.vault?.data.settings.show_status_bar !== false) || recording || bridged;
   const noticeOnly = useUI((s) => !showStatus && !!s.toast);
+  const market = useUI((s) => !!s.vault?.data.addons?.strip && s.vault.data.addons.on.includes('market'));
   useEffect(() => {
     // First fill; after that the shell pushes changes (nothing polls while idle).
     void useUI.getState().pollShield();
@@ -337,6 +339,11 @@ function Browser() {
           <DropZones />
         </main>
       </div>
+      {market && (
+        <Suspense fallback={<div className="h-6 shrink-0" />}>
+          <MarketStrip />
+        </Suspense>
+      )}
       {showStatus && <StatusBar />}
       {/* Notices need a strip of their own: native pages would cover them. */}
       {noticeOnly && <div className="h-[26px] shrink-0" />}

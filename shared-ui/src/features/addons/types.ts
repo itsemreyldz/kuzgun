@@ -41,6 +41,37 @@ export interface PriceLook {
   tracked: Tracked;
 }
 
+export type Asset = 'fx' | 'gold' | 'crypto' | 'stock';
+
+export interface Holding {
+  asset: Asset;
+  symbol: string;
+  amount: number;
+  cost: number;
+}
+
+export interface Quote {
+  asset: Asset;
+  symbol: string;
+  lira: number;
+  change: number | null;
+}
+
+export interface MarketData {
+  date: string;
+  quotes: Quote[];
+  worth: number;
+  paid: number;
+  worth_of_paid: number;
+  failed: string[];
+}
+
+export interface LeakReport {
+  checked: number;
+  unchecked: number;
+  found: { id: string; title: string; username: string; seen: number }[];
+}
+
 export interface Addons {
   on: string[];
   sources: Source[];
@@ -48,4 +79,6 @@ export interface Addons {
   prices: Tracked[];
   blocked: string[];
   read: string[];
+  holdings: Holding[];
+  strip: boolean;
 }

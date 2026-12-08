@@ -103,3 +103,39 @@ fn a_listed_site_closes_its_subdomains_and_nothing_that_only_looks_like_it() {
         assert!(!blocks(list, url), "{url}");
     }
 }
+
+#[test]
+fn only_five_characters_of_a_password_hash_are_sent() {
+    // SHA-1("password") is 5BAA6 1E4C9B93F3F0682250B6CF8331B7EE68FD8.
+    let (prefix, suffix) = range_of("password");
+    assert_eq!((prefix.as_str(), suffix.as_str()), ("5BAA6", "1E4C9B93F3F0682250B6CF8331B7EE68FD8"));
+    let answer = "0000000000000000000000000000000000A:0\r\n1e4c9b93f3f0682250b6cf8331b7ee68fd8:52256179\r\n";
+    assert_eq!(count_in(answer, &suffix), 52_256_179);
+    assert_eq!(count_in(answer, "FFFF"), 0);
+}
+
+#[test]
+fn holdings_are_checked_and_valued_in_lira() {
+    let mut data = VaultData::default();
+    let held = |asset, symbol: &str, amount, cost| Holding { asset, symbol: symbol.into(), amount, cost };
+    set_holdings(&mut data, vec![held(Asset::Fx, "usd", 100.0, 3000.0), held(Asset::Crypto, "BTC", 0.5, 0.0), held(Asset::Gold, "gram", 2.0, 0.0), held(Asset::Stock, "thyao.is", 1.0, 0.0)]).unwrap();
+    let symbols: Vec<&str> = data.addons.holdings.iter().map(|h| h.symbol.as_str()).collect();
+    assert_eq!(symbols, ["USD", "bitcoin", "XAU", "THYAO.IS"]);
+    for bad in [held(Asset::Fx, "dolar", 1.0, 0.0), held(Asset::Stock, "a/../b", 1.0, 0.0), held(Asset::Crypto, "x&y", 1.0, 0.0), held(Asset::Fx, "EUR", -1.0, 0.0), held(Asset::Fx, "EUR", f64::NAN, 0.0)] {
+        assert!(set_holdings(&mut data, vec![bad.clone()]).is_err(), "{bad:?}");
+    }
+    let quotes = [Quote { asset: Asset::Fx, symbol: "USD".into(), lira: 40.0, change: None }, Quote { asset: Asset::Gold, symbol: "XAU".into(), lira: 5000.0, change: None }];
+    assert_eq!(totals(&data.addons.holdings, &quotes), (14_000.0, 3000.0, 4000.0));
+}
+
+#[test]
+fn reads_the_public_price_answers() {
+    let rates = crate::rates::Rates { date: String::new(), lira_per: [("TRY".to_string(), 1.0), ("USD".to_string(), 40.0), ("GBP".to_string(), 50.0)].into() };
+    assert_eq!(parse_coin(r#"{"bitcoin":{"try":2400000,"try_24h_change":-0.5}}"#, "bitcoin"), Some((2_400_000.0, Some(-0.5))));
+    assert_eq!(parse_coin("{}", "bitcoin"), None);
+    assert_eq!(parse_gold(r#"{"price":3110.34768}"#, &rates).map(f64::round), Some(4000.0));
+    let stock = |currency: &str| format!(r#"{{"chart":{{"result":[{{"meta":{{"currency":"{currency}","regularMarketPrice":200,"chartPreviousClose":160}}}}]}}}}"#);
+    assert_eq!(parse_stock(&stock("TRY"), &rates), Some((200.0, Some(25.0))));
+    assert_eq!(parse_stock(&stock("GBp"), &rates).map(|(lira, _)| lira), Some(100.0));
+    assert_eq!(parse_stock(&stock("XXX"), &rates), None);
+}

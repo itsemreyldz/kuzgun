@@ -6,14 +6,18 @@ use crate::{Error, Result};
 use serde::{Deserialize, Serialize};
 
 mod focus;
+mod leaks;
+mod market;
 mod prices;
 mod study;
 pub use focus::*;
+pub use leaks::*;
+pub use market::*;
 pub use prices::*;
 pub use study::*;
 
 /// Every built-in add-on that exists.
-pub const IDS: [&str; 7] = ["prices", "focus", "feeds", "design", "cite", "traps", "cards"];
+pub const IDS: [&str; 9] = ["prices", "market", "focus", "feeds", "design", "leaks", "cite", "traps", "cards"];
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Addons {
@@ -32,6 +36,11 @@ pub struct Addons {
     /// Feed items already opened, oldest first.
     #[serde(default)]
     pub read: Vec<String>,
+    #[serde(default)]
+    pub holdings: Vec<Holding>,
+    /// Show the market strip under the pages.
+    #[serde(default)]
+    pub strip: bool,
 }
 
 pub fn is_on(data: &VaultData, id: &str) -> bool {

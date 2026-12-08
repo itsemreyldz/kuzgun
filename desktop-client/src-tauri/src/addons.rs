@@ -2,9 +2,11 @@
 //! whether it is switched on.
 
 use crate::{now_ms, tools, AppState, CmdError, CmdResult};
-use core_vault::addons::{self, Addons, Flashcard, Source};
+use core_vault::addons::{self, Addons, Flashcard, Holding, Source};
 use core_vault::{automation, protect};
 use std::time::{Duration, Instant};
+
+mod online;
 use tauri::{AppHandle, State};
 
 #[tauri::command]
@@ -27,6 +29,36 @@ pub async fn addon_read(app: AppHandle, state: State<'_, AppState>, tab: String,
     state.with_vault(|v| Ok(addons::require(v.data(), &id)?))?;
     let script = addons::page_script(&id).ok_or_else(|| CmdError::new("not_found", "this add-on reads no pages"))?;
     tools::evaluate_quietly(&tools::page(&app, &tab)?, script, false)
+}
+
+#[tauri::command]
+pub async fn addon_holdings_set(state: State<'_, AppState>, holdings: Vec<Holding>, strip: bool) -> CmdResult<Addons> {
+    state.edit(|d| {
+        addons::require(d, "market")?;
+        addons::set_holdings(d, holdings)?;
+        d.addons.strip = strip;
+        Ok(())
+    })?;
+    addons_get(state).await
+}
+
+#[tauri::command]
+pub async fn addon_market(state: State<'_, AppState>) -> CmdResult<online::Market> {
+    let holdings = state.with_vault(|v| {
+        addons::require(v.data(), "market")?;
+        Ok(v.data().addons.holdings.clone())
+    })?;
+    tauri::async_runtime::spawn_blocking(move || online::market(&holdings)).await.map_err(CmdError::internal)?
+}
+
+#[tauri::command]
+pub async fn addon_leaks(state: State<'_, AppState>) -> CmdResult<online::Leaks> {
+    // Only hashes leave the vault, and of them only five characters leave the device.
+    let queries = state.with_vault(|v| {
+        addons::require(v.data(), "leaks")?;
+        Ok(addons::leak_queries(v.data()))
+    })?;
+    tauri::async_runtime::spawn_blocking(move || online::leaks(addons::RANGE_URL, true, queries)).await.map_err(CmdError::internal)?
 }
 
 #[tauri::command]

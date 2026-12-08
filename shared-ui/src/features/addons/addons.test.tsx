@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AddonsDrawer from './AddonsDrawer';
 import Prices from './Prices';
 import Feeds from './Feeds';
+import Leaks from './Leaks';
+import Market from './Market';
 import { measure, toHex, toHsl } from './designMath';
 import designScript from '../../../../core-vault/src/addons/design.js?raw';
 import { resetFocusForTests, startFocus, useFocus } from './focusSession';
@@ -23,7 +25,7 @@ import { makeVault, resetBridgeMock } from '../../test/bridgeMock';
 vi.mock('../../lib/bridge', async () => (await import('../../test/bridgeMock')).bridgeModule);
 
 const b = vi.mocked(bridge);
-const none = { on: [] as string[], sources: [], cards: [], prices: [], blocked: [], read: [] };
+const none = { on: [] as string[], sources: [], cards: [], prices: [], blocked: [], read: [], holdings: [], strip: false };
 
 beforeEach(() => {
   resetBridgeMock();
@@ -209,6 +211,33 @@ describe('feeds and design', () => {
     expect(found.colors.map((c: { key: string }) => c.key)).toContain('rgb(1, 2, 3)');
     expect(found.colors.map((c: { key: string }) => c.key)).not.toContain('rgb(255, 0, 0)');
     document.body.innerHTML = '';
+  });
+});
+
+describe('market and leaks', () => {
+  const quotes = [{ asset: 'fx' as const, symbol: 'USD', lira: 40, change: null }, { asset: 'crypto' as const, symbol: 'bitcoin', lira: 2_400_000, change: -1.5 }];
+
+  it('values what is held and adds with a comma decimal', async () => {
+    const user = userEvent.setup();
+    useAddons.setState({ data: { ...none, holdings: [{ asset: 'fx', symbol: 'USD', amount: 100, cost: 3000 }] } });
+    b.addonMarket.mockResolvedValue({ date: '12/08/2026', quotes, worth: 4000, paid: 3000, worth_of_paid: 4000, failed: ['XAU'] });
+    b.addonHoldingsSet.mockResolvedValue(none);
+    render(<Market />);
+    expect(await screen.findByTestId('portfolio')).toHaveTextContent('+33.33%');
+    expect(screen.getByText(/Okunamayan: XAU/)).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Simge (USD, BTC, THYAO.IS)'), 'eur');
+    await user.type(screen.getByLabelText('Miktar (yalnız izlemek için boş)'), '2,5');
+    await user.click(screen.getByRole('button', { name: 'Ekle' }));
+    expect(b.addonHoldingsSet.mock.calls[0]![0].at(-1)).toEqual({ asset: 'fx', symbol: 'eur', amount: 2.5, cost: 0 });
+  });
+
+  it('says which passwords were seen, never showing one', async () => {
+    const user = userEvent.setup();
+    b.passwordsHealth.mockResolvedValue([]);
+    b.addonLeaks.mockResolvedValue({ checked: 3, unchecked: 0, found: [{ id: '1', title: 'Site', username: 'ada', seen: 7 }] });
+    render(<Leaks />);
+    await user.click(screen.getByRole('button', { name: 'Kayıtlı parolaları denetle' }));
+    expect(await screen.findByRole('list', { name: 'Sızmış parolalar' })).toHaveTextContent('7 kez');
   });
 });
 
