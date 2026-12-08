@@ -67,6 +67,7 @@ where
     let out = view(&vault);
     *state.vault.lock() = Some(vault);
     watcher::refresh(app, state);
+    research::refresh(app, state);
     Ok(out)
 }
 
@@ -103,7 +104,10 @@ pub(crate) fn vault_lock(app: AppHandle, state: State<'_, AppState>) {
     // Dropping the Vault zeroizes and unlocks its key.
     state.keep_blocked_count();
     state.watch.stop();
+    state.research.stop();
     *state.vault.lock() = None;
+    // It says "off" while locked: nothing about the reports shows.
+    tray::relabel(&app);
     *state.capture.lock() = None;
     *state.pending_login.lock() = None;
     state.copied.wipe();

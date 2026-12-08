@@ -82,6 +82,10 @@ export function makeContext(set: Set, get: Get) {
     get().newTab();
     if (vault.data.settings.restore_session) get().restoreSession();
     void bridge.gameStatus().then((s) => get().applyPulse(s), () => {});
+    // A report written while the user was away is put in front of them.
+    void bridge.researchList().then((desk) => {
+      if (desk?.reports.some((r) => r.unread)) get().setPanel('agent');
+    }, () => {});
   };
 
   const subscribe = () => {
@@ -94,6 +98,7 @@ export function makeContext(set: Set, get: Get) {
     void bridge.onFiltersUpdated(() => void get().pollShield());
     void bridge.onWatch((c) => get().showToast(`${c.label}: ${c.before} → ${c.after}`));
     void bridge.onGameChanged((s) => get().applyPulse(s));
+    void bridge.onResearch((name) => get().showToast(tx('Yeni araştırma raporu: {0}', name)));
     void bridge.onNetwork((open) => set({ openWifi: open }));
     void bridge.onTray((action) => get().fromTray(action));
     void bridge.onOpened(() => void get().openHanded());

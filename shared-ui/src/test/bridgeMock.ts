@@ -223,6 +223,16 @@ export const bridgeModule = {
     sitePrefsSet: fn(),
     focusReady: fn(),
     agentPage: fn(),
+    researchList: fn(),
+    researchSave: fn(),
+    researchRemove: fn(),
+    researchRun: fn(),
+    researchSeen: fn(),
+    researchReportRemove: fn(),
+    onResearch: fn(),
+    workflowsList: fn(),
+    workflowSave: fn(),
+    workflowRemove: fn(),
     boardsList: fn(),
     boardSave: fn(),
     boardRemove: fn(),
@@ -377,6 +387,7 @@ export function resetBridgeMock() {
   b.panesReset!.mockResolvedValue(undefined);
   b.gameStatus!.mockResolvedValue({ active: false, manual: false, detected: false });
   b.onGameChanged!.mockResolvedValue(() => {});
+  b.onResearch!.mockResolvedValue(() => {});
   b.onOpenUrl!.mockResolvedValue(() => {});
   b.onNetwork!.mockResolvedValue(() => {});
   b.onTray!.mockResolvedValue(() => {});
@@ -403,6 +414,9 @@ export function resetBridgeMock() {
   b.bagList!.mockResolvedValue([]);
   b.bagSave!.mockResolvedValue(undefined);
   b.bagRemove!.mockResolvedValue(undefined);
+  b.researchList!.mockResolvedValue({ topics: [], reports: [] });
+  b.researchSeen!.mockResolvedValue(undefined);
+  b.workflowsList!.mockResolvedValue([]);
   b.watchersList!.mockResolvedValue([]);
   b.watchersAdd!.mockResolvedValue(undefined);
   b.watchersRemove!.mockResolvedValue(undefined);

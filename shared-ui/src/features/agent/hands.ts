@@ -23,18 +23,22 @@ export function readableTabs(): AgentTab[] {
     .map((t) => ({ id: t.id, title: t.title, url: t.url }));
 }
 
-/** Open `url` in a new tab and wait until its page has loaded (or give up waiting). */
-export async function openAndWait(url: string): Promise<AgentTab> {
-  const id = useUI.getState().newTab({ url });
+type Loaded = { title: string; url: string; ready: boolean };
+
+/** Wait until the tab's page has loaded, or give up waiting. */
+export async function settle(id: string): Promise<Loaded | null> {
   const until = Date.now() + LOAD_LIMIT_MS;
-  let title = url;
   while (Date.now() < until) {
     await new Promise((done) => setTimeout(done, WAIT_MS));
-    const page = await lookInto<{ title: string; url: string; ready: boolean }>(id, 'read').catch(() => null);
-    if (page?.ready && page.url !== 'about:blank') {
-      title = page.title || url;
-      break;
-    }
+    const page = await lookInto<Loaded>(id, 'read').catch(() => null);
+    if (page?.ready && page.url !== 'about:blank') return page;
   }
-  return { id, title, url };
+  return null;
+}
+
+/** Open `url` in a new tab and wait until its page has loaded. */
+export async function openAndWait(url: string): Promise<AgentTab> {
+  const id = useUI.getState().newTab({ url });
+  const page = await settle(id);
+  return { id, title: page?.title || url, url };
 }

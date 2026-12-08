@@ -20,6 +20,8 @@ export interface Control {
   path: string;
   kind: 'link' | 'button' | 'field' | 'choice' | 'select';
   label: string;
+  /** The host of the page it was listed on; the page refuses if that changed. */
+  site: string;
   href?: string;
 }
 
@@ -135,14 +137,6 @@ const rules = () =>
 
 const listing = (tabs: AgentTab[]) => tabs.map((t, i) => `${i + 1}. ${t.title} — ${t.url}`).join('\n');
 
-const host = (url: string) => {
-  try {
-    return new URL(url).host;
-  } catch {
-    return url;
-  }
-};
-
 /** The rules, the task and as much of the latest exchange as a local model takes. */
 function fitted(messages: Message[]): Message[] {
   const [system, task, ...rest] = messages;
@@ -178,7 +172,6 @@ export async function runAgent(job: string, open: AgentTab[], hands: Hands): Pro
 
     const tab = tabs[action.tab - 1];
     if (!tab) return tx('Böyle bir sekme yok.');
-    const site = host(tab.url);
     if (action.do === 'read') {
       hands.step(tx('Okudu: {0}', tab.title));
       const page = await hands.page<{ title: string; text: string }>(tab.id, 'read');
@@ -201,7 +194,7 @@ export async function runAgent(job: string, open: AgentTab[], hands: Hands): Pro
     const allowed = await hands.approve({
       kind: action.do,
       label: target.label,
-      site,
+      site: target.site,
       ...(filling ? { value: action.value } : {}),
       ...(target.href && !filling ? { url: target.href } : {}),
     });

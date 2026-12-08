@@ -41,7 +41,7 @@ fn read(mut response: ureq::http::Response<ureq::Body>) -> CmdResult<String> {
     response.body_mut().with_config().limit(MAX_REPLY_BYTES).read_to_string().map_err(offline)
 }
 
-fn models(endpoint: &str) -> CmdResult<Vec<String>> {
+pub(crate) fn models(endpoint: &str) -> CmdResult<Vec<String>> {
     let url = ai::api_url(endpoint, "models")?;
     Ok(ai::parse_models(&read(agent(LIST_TIMEOUT).get(&url).call().map_err(offline)?)?)?)
 }
@@ -54,7 +54,7 @@ pub fn embed(config: &LocalConfig, text: &str) -> CmdResult<Vec<f32>> {
     Ok(ai::parse_embedding(&read(response)?)?)
 }
 
-fn chat(config: &LocalConfig, messages: &[Message]) -> CmdResult<String> {
+pub(crate) fn chat(config: &LocalConfig, messages: &[Message]) -> CmdResult<String> {
     // With no model chosen, use the first one the server offers.
     let model = if config.ai_model.is_empty() {
         models(&config.ai_endpoint)?.into_iter().next().ok_or_else(|| CmdError::new("ai_no_model", "no model is installed"))?

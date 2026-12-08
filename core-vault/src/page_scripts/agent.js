@@ -59,7 +59,7 @@
 
   const describe = (el) => {
     const kind = kindOf(el);
-    const found = { path: pathOf(el), kind, label: labelOf(el) };
+    const found = { path: pathOf(el), kind, label: labelOf(el), site: location.host };
     if (kind === 'link') found.href = el.href;
     return found;
   };
@@ -112,7 +112,7 @@
   } catch {
     el = null;
   }
-  if (!el || secret(el) || kindOf(el) !== args.kind || labelOf(el) !== args.label || (args.kind === 'link' && el.href !== args.href)) return 'changed';
+  if (location.host !== args.site || !el || secret(el) || kindOf(el) !== args.kind || labelOf(el) !== args.label || (args.kind === 'link' && el.href !== args.href)) return 'changed';
 
   if (op === 'click') {
     el.click();

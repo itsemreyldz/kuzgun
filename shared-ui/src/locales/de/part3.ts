@@ -307,7 +307,7 @@ const part: Dictionary = {
   "Aşağıda zaman damgalı bir altyazı var. En önemli en çok 8 anı, her satıra \"dakika:saniye — not\" biçiminde Türkçe yaz.": "Unten steht ein Untertitel mit Zeitmarken. Nenne höchstens 8 wichtigste Momente, je Zeile als \"Minute:Sekunde — Notiz\", auf Deutsch.",
   "{0} Her parçayı Türkçeye çevir. Her çevirinin başına parçanın işaretini ([[1]], [[2]], …) aynen koy. ": "{0} Übersetze jeden Teil ins Deutsche. Setze die Markierung ([[1]], [[2]], …) unverändert vor jede Übersetzung. ",
   "Açıklama ekleme; metin zaten Türkçeyse olduğu gibi yaz.": "Keine Erklärungen; ist der Text schon Deutsch, gib ihn unverändert aus.",
-  "Açık bir web sayfası yok.": "Es ist keine Webseite offen.",
+  "Açık bir web sayfası yok.": "Keine Webseite geöffnet.",
   "Sayfa özetleniyor…": "Seite wird zusammengefasst…",
   "Özet": "Zusammenfassung",
   "Koşullar taranıyor…": "Bedingungen werden geprüft…",

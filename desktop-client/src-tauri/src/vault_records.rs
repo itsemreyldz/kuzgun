@@ -11,6 +11,7 @@ use core_vault::{
     passwords::{self, HealthIssue},
     persona,
     records::{self, CardInput, CardMeta, NoteMeta},
+    workflows::{self, Workflow},
 };
 use serde::Serialize;
 use tauri::{AppHandle, State};
@@ -163,6 +164,28 @@ pub async fn board_save(state: State<'_, AppState>, board: Board) -> CmdResult<(
 pub async fn board_remove(state: State<'_, AppState>, id: String) -> CmdResult<()> {
     state.edit(|d| {
         boards::remove(d, &id);
+        Ok(())
+    })?;
+    Ok(())
+}
+
+// ───────────────────────────── workflows ─────────────────────────────
+
+#[tauri::command]
+pub async fn workflows_list(state: State<'_, AppState>) -> CmdResult<Vec<Workflow>> {
+    state.with_vault(|v| Ok(v.data().workflows.clone()))
+}
+
+#[tauri::command]
+pub async fn workflow_save(state: State<'_, AppState>, flow: Workflow) -> CmdResult<()> {
+    state.edit(|d| workflows::save(d, flow))?;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn workflow_remove(state: State<'_, AppState>, id: String) -> CmdResult<()> {
+    state.edit(|d| {
+        workflows::remove(d, &id);
         Ok(())
     })?;
     Ok(())

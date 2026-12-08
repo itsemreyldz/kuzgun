@@ -58,6 +58,7 @@ mod moving;
 mod panes;
 mod passkeys;
 mod recall;
+mod research;
 mod passwords;
 mod phone;
 mod proxy;
@@ -141,6 +142,7 @@ struct AppState {
     /// The open vault is the second, decoy one.
     decoy_session: AtomicBool,
     watch: watcher::WatchState,
+    research: research::ResearchState,
     /// Blocked requests already written to the vault's daily totals.
     counted: std::sync::atomic::AtomicU64,
     /// Desktop notifications are held back (ambient mode or digital sunset).
@@ -441,6 +443,7 @@ fn main() {
                 vault: Mutex::new(None),
                 decoy_session: AtomicBool::new(false),
                 watch: Default::default(),
+                research: Default::default(),
                 counted: Default::default(),
                 quiet_notices: Default::default(),
                 shield,

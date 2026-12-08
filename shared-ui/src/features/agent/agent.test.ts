@@ -5,7 +5,7 @@ import script from '../../../../core-vault/src/page_scripts/agent.js?raw';
 import { type Approval, type Control, type Hands, parseAction, runAgent, type Table } from './agent';
 
 const TAB = { id: 't1', title: 'Mağaza', url: 'https://magaza.example/urun' };
-const BUY: Control = { path: '#al', kind: 'button', label: 'Satın al' };
+const BUY: Control = { path: '#al', kind: 'button', label: 'Satın al', site: 'magaza.example' };
 
 function hands(replies: string[], allow: boolean) {
   const asked: Approval[] = [];
@@ -89,8 +89,10 @@ describe('the script in the page', () => {
     doc.getElementById('al')!.textContent = 'Ödemeyi onayla';
     expect(run('click', found[0]!)).toBe('changed');
     expect(pressed).toHaveBeenCalledTimes(1);
+    // Listed on another site (the tab moved since): not filled.
+    expect(run('fill', { ...found[2]!, site: 'b.example', value: 'Ada' })).toBe('changed');
     // A secret field cannot be reached by naming it either.
-    expect(run('fill', { path: 'input[type=password]', kind: 'field', label: 'Parola', value: 'x' })).toBe('changed');
+    expect(run('fill', { path: 'input[type=password]', kind: 'field', label: 'Parola', site: 'a.example', value: 'x' })).toBe('changed');
   });
 
   it('reads tables and picked elements', () => {

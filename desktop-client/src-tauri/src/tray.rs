@@ -11,6 +11,12 @@ use tauri::{AppHandle, Emitter, Manager};
 const EVT_TRAY: &str = "kuzgun://tray";
 pub(crate) const ID: &str = "kuzgun";
 
+/// The researcher's state, shown (not clickable) above "quit".
+pub(crate) const RESEARCH_OFF: &str = "Gece araştırmacısı: kapalı";
+pub(crate) const RESEARCH_WAITING: &str = "Gece araştırmacısı: bekliyor";
+pub(crate) const RESEARCH_WORKING: &str = "Gece araştırmacısı: çalışıyor";
+pub(crate) const RESEARCH_REPORT: &str = "Gece araştırmacısı: yeni rapor var";
+
 /// Menu entries: id and Turkish text, which is the key of the shell's dictionary.
 const ENTRIES: [(&str, &str); 5] = [
     ("show", "KUZGUN’u göster"),
@@ -23,6 +29,10 @@ const ENTRIES: [(&str, &str); 5] = [
 fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let menu = Menu::new(app)?;
     for (id, text) in ENTRIES {
+        if id == "quit" {
+            let status = app.try_state::<crate::AppState>().map_or(RESEARCH_OFF, |s| crate::research::status(&s));
+            menu.append(&MenuItem::with_id(app, "research", lang::tr(status), false, None::<&str>)?)?;
+        }
         menu.append(&MenuItem::with_id(app, id, lang::tr(text), true, None::<&str>)?)?;
     }
     Ok(menu)
@@ -83,7 +93,7 @@ mod tests {
 
     #[test]
     fn every_entry_is_translated_into_every_language() {
-        for (_, text) in ENTRIES {
+        for text in ENTRIES.map(|(_, text)| text).into_iter().chain([RESEARCH_OFF, RESEARCH_WAITING, RESEARCH_WORKING, RESEARCH_REPORT]) {
             for code in lang::CODES.into_iter().skip(1) {
                 assert_ne!(lang::translate(code, text), text, "{code}: {text}");
             }
