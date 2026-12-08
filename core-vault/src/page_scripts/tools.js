@@ -61,6 +61,8 @@
     if (prefs.font_scale) css += 'body { zoom: ' + Number(prefs.font_scale) / 100 + '; }';
     if (fonts[prefs.font]) css += 'body, body p, body li, body td, body h1, body h2, body h3, body a, body span { font-family: ' + fonts[prefs.font] + ' !important; }';
     style('fonts', css);
+    // The user's own sheet for this site, as written.
+    style('own', prefs.css || '');
   };
 
   const selectorFor = (el) => {

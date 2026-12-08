@@ -71,6 +71,12 @@ export interface SitePrefs {
   /** Percent; 0 leaves the player alone. */
   video_speed: number;
   video_quality: string;
+  /** Hide feeds and recommendations on sites with a ready rule. */
+  focus: boolean;
+  dark: boolean;
+  /** The user's own style sheet and script for the site. */
+  css: string;
+  js: string;
 }
 
 /** Settings that belong to this computer and are never synced. */

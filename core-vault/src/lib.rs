@@ -25,6 +25,7 @@ pub mod accounts;
 pub mod ai;
 pub mod automation;
 pub mod blobs;
+pub mod boards;
 pub mod browser_move;
 pub mod compare;
 pub mod crypto;
@@ -460,9 +461,9 @@ mod vault_tests {
     #[test]
     fn newer_schema_is_refused_and_left_untouched() {
         let d = tempdir().unwrap();
-        write_raw_vault(d.path(), b"pw", r#"{"schema_version":11}"#);
+        write_raw_vault(d.path(), b"pw", r#"{"schema_version":12}"#);
         let before = std::fs::read(d.path().join(SLOT_A_FILE)).unwrap();
-        assert!(matches!(Vault::unlock(d.path(), b"pw"), Err(Error::UnsupportedVersion(11))));
+        assert!(matches!(Vault::unlock(d.path(), b"pw"), Err(Error::UnsupportedVersion(12))));
         assert_eq!(std::fs::read(d.path().join(SLOT_A_FILE)).unwrap(), before);
     }
 

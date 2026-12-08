@@ -7,7 +7,7 @@ import { OPEN_RING_EVENT } from '../../lib/radial';
 import { titleFor } from '../../lib/url';
 import { type UIState } from '../types';
 import { HELD_BACK, publicNetwork } from '../model';
-import { dressPage, scheduleVisit } from '../effects';
+import { dressPage, needsDressing, scheduleVisit } from '../effects';
 import { type Context } from '../context';
 
 export function paneEventsSlice(ctx: Context) {
@@ -76,7 +76,7 @@ export function paneEventsSlice(ctx: Context) {
           forgetModes(ev.id);
           settle(ev.id);
           // The shell applies the saved light; a mode or the sunset may ask for more.
-          if (get().ambient !== 'home' || get().sunset) dressPage(ev.id);
+          if (needsDressing(ev.id)) dressPage(ev.id);
           break;
         case 'gesture':
           if (ev.gesture === 'close') {

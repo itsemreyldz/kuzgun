@@ -381,6 +381,7 @@ export const bridge = {
   linkPreview: (id: string, url: string, x: number, y: number) => call<void>('link_preview', { id, url, x, y }),
   sitePrefs: (url: string) => call<SitePrefs>('site_prefs', { url }),
   sitePrefsSet: (url: string, prefs: SitePrefs) => call<VaultView>('site_prefs_set', { url, prefs }),
+  focusReady: (url: string) => call<boolean>('focus_ready', { url }),
 
   refreshFilters: () => call<FilterRefresh | null>('updater_refresh_filters'),
   appUpdateCheck: () => call<AppUpdate | null>('app_update_check'),

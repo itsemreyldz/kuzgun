@@ -14,7 +14,7 @@ vi.mock('../lib/bridge', async () => (await import('../test/bridgeMock')).bridge
 const b = vi.mocked(bridge);
 const ui = () => useUI.getState();
 const tab = (id: string, over: Partial<Tab> = {}) => makeTab({ id, url: `https://${id}.example/`, title: id, ...over });
-const prefs = (over: Partial<SitePrefs> = {}): SitePrefs => ({ host: 'a.example', hidden: [], font_scale: 0, font: '', video_speed: 0, video_quality: '', ...over });
+const prefs = (over: Partial<SitePrefs> = {}): SitePrefs => ({ host: 'a.example', hidden: [], font_scale: 0, font: '', video_speed: 0, video_quality: '', focus: false, dark: false, css: '', js: '', ...over });
 
 function unlocked(tabs: Tab[], data: Partial<VaultData> = {}) {
   useUI.setState({ vault: makeVault(data), phase: 'unlocked', tabs, activeTabId: tabs[0]!.id, stats: STATS });
@@ -25,6 +25,7 @@ beforeEach(() => {
   resetUIForTests();
   b.sitePrefs.mockResolvedValue(prefs());
   b.sitePrefsSet.mockResolvedValue(makeVault());
+  b.focusReady.mockResolvedValue(false);
 });
 
 describe('closed tabs', () => {
@@ -115,5 +116,30 @@ describe('page tools panel', () => {
     unlocked([tab('p', { isPrivate: true })]);
     render(<PageToolsDrawer />);
     expect(screen.getByText('Gizli sekmede site tercihleri kaydedilmez.')).toBeInTheDocument();
+  });
+});
+
+describe('rule studio', () => {
+  it('saves the own rules of a site and says when there is no focus rule', async () => {
+    unlocked([tab('a')]);
+    render(<PageToolsDrawer />);
+    expect(await screen.findByText('Bu site için hazır odak kuralı yok')).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'Sade odak' })).toBeDisabled();
+    const save = screen.getByRole('button', { name: 'Kuralları kaydet' });
+    expect(save).toBeDisabled();
+    await userEvent.type(screen.getByLabelText('Kendi CSS’iniz'), 'h1 {{ color: red }');
+    await userEvent.type(screen.getByLabelText('Kendi JavaScript’iniz'), 'document.title = 1');
+    await userEvent.click(save);
+    expect(b.sitePrefsSet).toHaveBeenCalledWith('https://a.example/', prefs({ css: 'h1 { color: red }', js: 'document.title = 1' }));
+  });
+
+  it('darkens the open pages of a site asked to stay dark, and only those', async () => {
+    unlocked([tab('a'), tab('b')]);
+    b.paneForceDark.mockResolvedValue('on');
+    act(() => useUI.setState({ vault: makeVault({ sites: [prefs({ dark: true })] }) }));
+    expect(b.paneForceDark.mock.calls).toEqual([['a', true]]);
+    act(() => useUI.setState({ vault: makeVault({ sites: [] }) }));
+    expect(b.paneForceDark).toHaveBeenLastCalledWith('a', false);
+    expect(ui().tabs.map((t) => !!t.dark)).toEqual([false, false]);
   });
 });

@@ -8,6 +8,8 @@ use serde::{Deserialize, Serialize};
 const MAX_SITES: usize = 500;
 const MAX_HIDDEN: usize = 100;
 const MAX_SELECTOR_CHARS: usize = 400;
+/// The longest style sheet or script the user can attach to a site.
+const MAX_RULE_CHARS: usize = 20_000;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -23,11 +25,18 @@ pub struct SitePrefs {
     pub video_speed: u16,
     /// Preferred video quality (a player label such as "hd1080"); "" = automatic.
     pub video_quality: String,
+    /// Hide feeds and recommendations (sites with a ready rule).
+    pub focus: bool,
+    /// Always draw the site dark.
+    pub dark: bool,
+    /// The user's own style sheet and script for this site.
+    pub css: String,
+    pub js: String,
 }
 
 impl SitePrefs {
     fn is_empty(&self) -> bool {
-        self.hidden.is_empty() && self.font_scale == 0 && self.font.is_empty() && self.video_speed == 0 && self.video_quality.is_empty()
+        self.hidden.is_empty() && self.font_scale == 0 && self.font.is_empty() && self.video_speed == 0 && self.video_quality.is_empty() && !self.focus && !self.dark && self.css.is_empty() && self.js.is_empty()
     }
 }
 
@@ -39,6 +48,55 @@ pub fn host_key(url: &str) -> Option<String> {
     }
     let host = url.host_str()?.to_ascii_lowercase();
     Some(host.strip_prefix("www.").map(str::to_string).unwrap_or(host))
+}
+
+/// Feeds, recommendations and trend boxes, by site: what "plain focus" hides.
+const FOCUS: &[(&str, &[&str])] = &[
+    (
+        "youtube.com",
+        &[
+            r#"ytd-browse[page-subtype="home"] #contents"#,
+            "#related",
+            "ytd-rich-shelf-renderer[is-shorts]",
+            "ytd-reel-shelf-renderer",
+            ".ytp-endscreen-content",
+            ".ytp-ce-element",
+        ],
+    ),
+    ("x.com", &[r#"[data-testid="sidebarColumn"]"#, r#"[data-testid="UserCell"]"#]),
+    ("twitter.com", &[r#"[data-testid="sidebarColumn"]"#, r#"[data-testid="UserCell"]"#]),
+    ("reddit.com", &["#right-sidebar-container", r#"faceplate-tracker[source="recommendation"]"#, "shreddit-gallery-carousel"]),
+    ("facebook.com", &[r#"[role="feed"]"#, r#"[role="complementary"]"#]),
+    ("linkedin.com", &[".scaffold-finite-scroll", ".scaffold-layout__aside"]),
+];
+
+/// The ready focus rule of a site, empty when there is none.
+pub fn focus_selectors(host: &str) -> &'static [&'static str] {
+    FOCUS
+        .iter()
+        .find(|(site, _)| host == *site || host.strip_suffix(site).is_some_and(|rest| rest.ends_with('.')))
+        .map_or(&[], |(_, selectors)| selectors)
+}
+
+/// What a page of the site is given: the focus rule joins the hidden elements, and the
+/// user's script stays in the shell (it runs once the page has loaded).
+pub fn for_page(mut prefs: SitePrefs, focus_as: &str) -> SitePrefs {
+    if prefs.focus {
+        prefs.hidden.extend(focus_selectors(focus_as).iter().map(|s| s.to_string()));
+    }
+    prefs.js.clear();
+    prefs
+}
+
+/// The user's script, wrapped so that it only runs on the site it was written for.
+pub fn script(prefs: &SitePrefs) -> Option<String> {
+    if prefs.js.is_empty() {
+        return None;
+    }
+    let host = serde_json::to_string(&prefs.host).ok()?;
+    Some(format!("(() => {{ if (location.hostname.replace(/^www./, '').toLowerCase() !== {host}) return;
+{}
+}})();", prefs.js))
 }
 
 pub fn prefs(data: &VaultData, host: &str) -> SitePrefs {
@@ -73,6 +131,15 @@ pub fn update(data: &mut VaultData, url: &str, change: impl FnOnce(&mut SitePref
     if next.video_quality.len() > 16 || !next.video_quality.bytes().all(|b| b.is_ascii_alphanumeric()) {
         next.video_quality.clear();
     }
+    if next.css.chars().count() > MAX_RULE_CHARS || next.js.chars().count() > MAX_RULE_CHARS {
+        return Err(Error::InvalidInput("the rule is too long"));
+    }
+    if next.css.trim().is_empty() {
+        next.css.clear();
+    }
+    if next.js.trim().is_empty() {
+        next.js.clear();
+    }
     data.sites.retain(|s| s.host != host);
     if !next.is_empty() {
         data.sites.insert(0, next.clone());
@@ -84,6 +151,43 @@ pub fn update(data: &mut VaultData, url: &str, change: impl FnOnce(&mut SitePref
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_page_gets_the_focus_rule_but_never_the_script_in_its_settings() {
+        let stored = SitePrefs { host: "m.youtube.com".into(), hidden: vec!["#mine".into()], focus: true, js: "alert(1)".into(), ..Default::default() };
+        let seen = for_page(stored.clone(), &stored.host);
+        assert_eq!(seen.hidden[0], "#mine");
+        assert!(seen.hidden.iter().any(|s| s == "#related"));
+        assert!(seen.js.is_empty());
+        assert!(focus_selectors("notyoutube.com").is_empty());
+        assert!(focus_selectors("youtube.com.evil.example").is_empty());
+        assert!(FOCUS.iter().all(|(_, all)| all.iter().all(|s| safe_selector(s))));
+        assert_eq!(for_page(SitePrefs { focus: false, ..stored.clone() }, "youtube.com").hidden, ["#mine"]);
+        let run = script(&stored).unwrap();
+        assert!(run.contains("\"m.youtube.com\") return;") && run.contains("
+alert(1)
+"));
+        assert!(script(&SitePrefs::default()).is_none());
+    }
+
+    #[test]
+    fn own_rules_are_kept_until_emptied_and_never_cut_silently() {
+        let mut data = VaultData::default();
+        let url = "https://a.example/";
+        let saved = update(&mut data, url, |p| {
+            (p.focus, p.dark) = (true, true);
+            p.css = "body { color: red }".into();
+            p.js = "  
+ ".into();
+        })
+        .unwrap();
+        assert!(saved.js.is_empty(), "blank is nothing");
+        assert_eq!(prefs(&data, "a.example"), saved);
+        assert!(update(&mut data, url, |p| p.js = "x".repeat(MAX_RULE_CHARS + 1)).is_err());
+        assert_eq!(prefs(&data, "a.example"), saved, "a refused change leaves the rest");
+        update(&mut data, url, |p| *p = SitePrefs::default()).unwrap();
+        assert!(data.sites.is_empty());
+    }
 
     #[test]
     fn preferences_are_per_site_validated_and_removed_when_empty() {

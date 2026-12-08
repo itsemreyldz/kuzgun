@@ -151,6 +151,8 @@ export async function startSite() {
           '<form onsubmit="return false"><input id="ad" name="ad" placeholder="Adınız"><input id="soyad" name="soyad" placeholder="Soyadınız">' +
           '<input id="eposta" type="email" name="eposta"><input id="kod" autocomplete="one-time-code"><input id="dosya" type="file"></form>',
       );
+    } else if (url.pathname === '/akis') {
+      send('text/html; charset=utf-8', '<!doctype html><meta charset="utf-8"><title>Akış sayfası</title><body style="background:#fff;color:#111"><h1 id="own">Başlık</h1><div id="related">Önerilen videolar</div>');
     } else if (url.pathname === '/belge.pdf') {
       send('application/pdf', pdfOf(Array(14).fill('Turk kahvesi cezvede agir ateste pisirilir ve telvesiyle sunulur.')));
     } else if (url.pathname.startsWith('/yazi')) {

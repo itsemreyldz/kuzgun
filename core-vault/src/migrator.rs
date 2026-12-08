@@ -18,11 +18,13 @@
 //!   secure notes and payment cards, site preferences, remembered page content
 //!   and the settings that belong to this computer only.
 //! * v10 – local page memory: its switch, its key and the model that ranks it.
+//! * v11 – project boards; per-site focus, dark and the user's own CSS / JS.
 
 use crate::crypto::blake3_hex;
 use crate::passwords::Credential;
 use crate::privacy::{BlockedHost, Passkey};
 use crate::automation::{Macro, Watcher};
+use crate::boards::Board;
 use crate::records::{Card, Document, SecureNote, Snapshot};
 use crate::sites::SitePrefs;
 use crate::{Error, Result};
@@ -35,7 +37,7 @@ mod steps;
 pub use settings::*;
 pub use steps::{Migrated, migrate, migrate_bytes};
 
-pub const CURRENT_SCHEMA: u32 = 10;
+pub const CURRENT_SCHEMA: u32 = 11;
 
 /// Factory theme of schema 2; vaults still carrying it move to the new default.
 const V2_THEME: (&str, &str) = ("#00FFB4", "#FF2A5F");
@@ -275,6 +277,8 @@ pub struct VaultData {
     /// Opens the files of the local page memory; empty until it is first used.
     #[serde(default)]
     pub recall_key: String,
+    #[serde(default)]
+    pub boards: Vec<Board>,
 }
 
 /// Fingerprints of a page's paragraphs, to mark what was added since.
@@ -322,6 +326,7 @@ impl Default for VaultData {
             alias_address: String::new(),
             passkeys: Vec::new(),
             recall_key: String::new(),
+            boards: Vec::new(),
         }
     }
 }
@@ -418,6 +423,7 @@ impl VaultData {
             alias_address: self.alias_address.clone(),
             passkeys: Vec::new(),
             recall_key: String::new(),
+            boards: Vec::new(),
         }
     }
 }

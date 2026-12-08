@@ -219,6 +219,7 @@ macro_rules! app_handlers {
             pagetools::pane_form_restore,
             pagetools::site_prefs,
             pagetools::site_prefs_set,
+            pagetools::focus_ready,
             pagetools::link_preview,
             pagetools::page_changes,
             pagetools::pane_save_pdf,

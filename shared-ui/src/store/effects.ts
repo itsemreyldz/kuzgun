@@ -5,6 +5,7 @@ import { type Tab, type VaultData, type VaultView } from '../lib/types';
 import { DUCK_FACTOR, VISIT_DELAY_MS, SESSION_DELAY_MS, type UIState } from './types';
 import { visibleIds, isLive, wholeSession } from './model';
 import { memo } from './memo';
+import { hostKey } from '../lib/site';
 import { useUI } from './index';
 
 // ───────────────────────────── ambient modes ─────────────────────────────
@@ -22,16 +23,38 @@ export const darkened = new Set<string>();
 export type Look = Pick<UIState, 'ambient' | 'sunset' | 'vault'>;
 export const warmthNow = (s: Look) => warmthFor(s.vault?.data.settings.warm_filter ?? 0, s.ambient, s.sunset);
 
-/** Give one page the current light (and, at night, the dark). */
+/** Sites the user asked to keep dark, as one comparable line. */
+export const darkSites = (vault: VaultView | null | undefined) =>
+  (vault?.data.sites ?? []).filter((p) => p.dark).map((p) => p.host).join(' ');
+
+const wantsDark = (s: Pick<UIState, 'ambient' | 'vault'>, url: string) =>
+  s.ambient === 'night' || (!!url && darkSites(s.vault).split(' ').includes(hostKey(url)));
+
+/** Whether a page may need more (or less) than what the shell gave it on load. */
+export function needsDressing(id: string): boolean {
+  const s = useUI.getState();
+  const url = s.tabs.find((t) => t.id === id)?.url ?? '';
+  return s.ambient !== 'home' || s.sunset || darkened.has(id) || wantsDark(s, url);
+}
+
+function setDark(id: string, dark: boolean) {
+  void bridge.paneForceDark(id, dark)?.catch(() => {});
+  useUI.setState((now) => ({ tabs: now.tabs.map((x) => (x.id === id ? { ...x, dark } : x)) }));
+}
+
+/** Give one page the current light, and the dark when the night or its site asks for it. */
 export function dressPage(id: string) {
   const s = useUI.getState();
   const t = s.tabs.find((x) => x.id === id);
-  if (!t?.url || t.error) return;
+  if (!t) return;
+  const dark = wantsDark(s, t.url);
+  // Only what was darkened here is turned back; a tab the user darkened stays.
+  if (!dark && darkened.delete(id) && t.dark) setDark(id, false);
+  if (!t.url || t.error) return;
   if (!t.asleep) void bridge.paneTool(id, 'warm', [warmthNow(s)])?.catch(() => {});
-  if (s.ambient === 'night' && !t.dark) {
+  if (dark && !t.dark) {
     darkened.add(id);
-    void bridge.paneForceDark(id, true)?.catch(() => {});
-    useUI.setState((now) => ({ tabs: now.tabs.map((x) => (x.id === id ? { ...x, dark: true } : x)) }));
+    setDark(id, true);
   }
 }
 
@@ -39,14 +62,6 @@ export function dressPage(id: string) {
 export function applyAmbient() {
   const s = useUI.getState();
   void bridge.noticesQuiet(s.ambient !== 'home' || s.sunset)?.catch(() => {});
-  if (s.ambient !== 'night') {
-    for (const id of darkened) {
-      if (!s.tabs.some((t) => t.id === id)) continue;
-      void bridge.paneForceDark(id, false)?.catch(() => {});
-      useUI.setState((now) => ({ tabs: now.tabs.map((x) => (x.id === id ? { ...x, dark: false } : x)) }));
-    }
-    darkened.clear();
-  }
   for (const t of s.tabs) dressPage(t.id);
   syncAudio();
 }

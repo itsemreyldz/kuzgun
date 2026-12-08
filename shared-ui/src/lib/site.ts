@@ -29,3 +29,8 @@ export function siteOf(url: string | null | undefined): string {
     return '';
   }
 }
+
+/** The key a page's own preferences are stored under (core-vault sites.rs host_key). */
+export function hostKey(url: string): string {
+  return siteOf(url) ? new URL(url).hostname.replace(/^www./, '') : '';
+}

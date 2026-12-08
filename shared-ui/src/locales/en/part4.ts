@@ -209,6 +209,17 @@ const part: Dictionary = {
   "Kopya ile şimdiki sayfa": "Saved copy and the page now",
   "{0} kopyasını şimdiki sayfayla karşılaştır": "Compare the {0} copy with the page now",
   "Karşılaştırmak için önce bu sayfayı açın.": "Open this page first to compare.",
+  "KURAL STÜDYOSU": "RULE STUDIO",
+  "Sade odak": "Plain focus",
+  "Akışı, önerileri ve gündem kutularını gizler": "Hides the feed, recommendations and trend boxes",
+  "Bu site için hazır odak kuralı yok": "There is no ready focus rule for this site",
+  "Her zaman koyu": "Always dark",
+  "Site her açılışta koyu çizilir": "The site is drawn dark every time",
+  "Kendi CSS’iniz": "Your own CSS",
+  "Kendi JavaScript’iniz": "Your own JavaScript",
+  "Bu kod sitenin yetkisiyle çalışır: yazdığınız parolaları da görebilir. Ne yaptığını bilmediğiniz kodu yapıştırmayın.": "This code runs with the site’s powers: it can see passwords you type. Do not paste code you do not understand.",
+  "Sayfa her yüklendiğinde bir kez çalışır; değişiklik sayfayı yenileyince görünür.": "It runs once each time the page loads; reload the page to see a change.",
+  "Kuralları kaydet": "Save rules",
 };
 
 export default part;

@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { bridge } from '../lib/bridge';
 import { type UIState } from './types';
 import { emptySummary, noSplit, initial } from './model';
-import { darkened, dressPage, applyAmbient, sentAudio, syncAudio, cancelTimers, scheduleSessionSave, noteVisited } from './effects';
+import { darkened, darkSites, dressPage, applyAmbient, sentAudio, syncAudio, cancelTimers, scheduleSessionSave, noteVisited } from './effects';
 import { makeContext } from './context';
 import { sessionSlice } from './slices/session';
 import { tabsSlice } from './slices/tabs';
@@ -40,6 +40,8 @@ useUI.subscribe((s, prev) => {
     // A frozen page missed the change; give it the light as it wakes.
     for (const t of s.tabs) if (!t.suspended && prev.tabs.find((p) => p.id === t.id)?.suspended) dressPage(t.id);
   }
+  // A site was asked to stay dark, or no longer: its open pages follow.
+  if (s.vault !== prev.vault && darkSites(s.vault) !== darkSites(prev.vault)) for (const t of s.tabs) dressPage(t.id);
   // Anything that needs the full window brings it back.
   if (s.mini && (s.phase !== 'unlocked' || s.ghost || s.panel || s.paletteOpen || s.tool || s.activeTabId !== prev.activeTabId)) s.setMini(false);
   // However the OCR window closes, the picture of the page is dropped.

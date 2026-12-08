@@ -31,11 +31,32 @@ const MAX_ARG_BYTES: usize = 512 * 1024;
 const MAX_FORMS: usize = 50;
 const MAX_FORM_FIELDS: usize = 40;
 
+fn focus_as(host: &str) -> &str {
+    // Test builds treat a local test page as a site that has a focus rule.
+    if cfg!(feature = "e2e") && host == "localhost" {
+        "youtube.com"
+    } else {
+        host
+    }
+}
+
+/// The preferences as a page of the site receives them.
+fn page_view(prefs: SitePrefs) -> SitePrefs {
+    let host = prefs.host.clone();
+    sites::for_page(prefs, focus_as(&host))
+}
+
+/// Whether "plain focus" has a rule for the site of this address.
+#[tauri::command]
+pub async fn focus_ready(url: String) -> bool {
+    sites::host_key(&url).is_some_and(|host| !sites::focus_selectors(focus_as(&host)).is_empty())
+}
+
 /// What the vault says the tools of a new page should do.
 pub fn config(data: &VaultData, private: bool) -> ToolsConfig {
     let s = &data.settings;
     ToolsConfig {
-        sites: data.sites.iter().map(|p| (p.host.clone(), p.clone())).collect(),
+        sites: data.sites.iter().map(|p| (p.host.clone(), page_view(p.clone()))).collect(),
         accent: data.theme.accent.clone(),
         hints: s.link_hints,
         gestures: s.mouse_gestures,
@@ -115,10 +136,15 @@ pub fn refresh(state: &AppState, wv: &tauri::Webview, url: &str) {
     let Ok((prefs, warm)) = state.with_vault(|v| Ok((sites::prefs(v.data(), &host), v.data().settings.warm_filter))) else {
         return;
     };
-    for (name, arg) in [("applyPrefs", serde_json::to_value(prefs)), ("warm", Ok(Value::from(warm)))] {
+    let own = sites::script(&prefs);
+    for (name, arg) in [("applyPrefs", serde_json::to_value(page_view(prefs))), ("warm", Ok(Value::from(warm)))] {
         if let Some(script) = arg.ok().and_then(|arg| call_script(name, &[arg]).ok()) {
             tools::run_quietly(wv, script);
         }
+    }
+    // Runs with the page's own powers, as if the site had shipped it.
+    if let Some(script) = own {
+        tools::run_quietly(wv, script);
     }
 }
 
@@ -287,7 +313,7 @@ pub async fn site_prefs(state: State<'_, AppState>, url: String) -> CmdResult<Si
 #[tauri::command]
 pub async fn site_prefs_set(app: AppHandle, state: State<'_, AppState>, url: String, prefs: SitePrefs) -> CmdResult<VaultView> {
     let (saved, view) = state.edit(|d| sites::update(d, &url, |p| *p = prefs))?;
-    let args = [serde_json::to_value(&saved).map_err(CmdError::internal)?];
+    let args = [serde_json::to_value(page_view(saved.clone())).map_err(CmdError::internal)?];
     for (id, page_url) in state.panes.pages() {
         if sites::host_key(&page_url).as_deref() == Some(saved.host.as_str()) {
             if let Some(wv) = panes::webview(&app, &id) {

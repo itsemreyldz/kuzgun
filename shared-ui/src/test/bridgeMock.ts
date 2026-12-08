@@ -221,6 +221,7 @@ export const bridgeModule = {
     linkPreview: vi.fn(async (..._a: unknown[]) => {}),
     sitePrefs: fn(),
     sitePrefsSet: fn(),
+    focusReady: fn(),
     ocrCapture: fn(),
     ocrRead: fn(),
     ocrDiscard: fn(),

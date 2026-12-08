@@ -8,6 +8,7 @@ import { activeTab, useUI } from '../store';
 import { bridge, toCmdError } from '../lib/bridge';
 import type { SitePrefs } from '../lib/types';
 import { Button, Drawer, inputClass, Switch } from './ui';
+import RuleStudio from '../features/rules/RuleStudio';
 
 const FONT_SIZES = [
   [0, mark('Sitenin kendi boyutu')],
@@ -151,6 +152,8 @@ export default function PageToolsDrawer() {
                     {select(tx('Video hızı'), prefs.video_speed, SPEEDS, (v) => void save({ video_speed: Number(v) }))}
                     {select(tx('Video kalitesi (YouTube)'), prefs.video_quality, QUALITIES, (v) => void save({ video_quality: v }))}
                   </div>
+
+                  <RuleStudio url={url} prefs={prefs} save={save} />
 
                   <h3 className={heading}>{tx('GİZLENEN ÖĞELER')}</h3>
                   {prefs.hidden.length === 0 ? (
