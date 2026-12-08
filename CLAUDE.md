@@ -70,6 +70,8 @@ Kasa şeması değişince Android ve iOS modelleri de güncellenir; yoksa mobild
   kullanıcı hareketi sayılır.
 * Arayüzün CSP’si `data:` adresine bile `fetch` yaptırmaz.
 * Sayfanın geç gelen "yüklendi" olayı, sonraki adresi durduran uyarıyı silmez.
+* Ayar değişikliği kaydı beklemeden ekranda görünür (`saveSettings`); yoksa sıradaki değişiklik öncekini geri alır.
+* Açılır menü en küçük pencereden uzun olabilir: sığmayan kısmı kaydırılır.
 * Mobil istemciler `Settings` ve `Theme`’i bütün olarak yazar: yeni ayar iki modele de eklenir (testi var).
 * Tauri'nin `freezePrototype` ayarı **açılmaz**: tüm web sitelerini de dondurur (Google araması 404
   verir). Dondurma yalnız ana pencerenin başlangıç betiğindedir.

@@ -12,10 +12,10 @@
 
 ### [Web sitesi · Website](https://kuzgun.itsemreyldz.workers.dev)
 
-**İndir · Download (v1.0.0)**<br>
-[Kurulum · Installer (.exe)](https://github.com/itsemreyldz/kuzgun/releases/download/v1.0.0/KUZGUN_1.0.0_x64-setup.exe) ·
-[MSI](https://github.com/itsemreyldz/kuzgun/releases/download/v1.0.0/KUZGUN_1.0.0_x64_tr-TR.msi) ·
-[Taşınabilir · Portable (.zip)](https://github.com/itsemreyldz/kuzgun/releases/download/v1.0.0/KUZGUN-portable-1.0.0.zip) ·
+**İndir · Download (v1.0.1)**<br>
+[Kurulum · Installer (.exe)](https://github.com/itsemreyldz/kuzgun/releases/download/v1.0.1/KUZGUN_1.0.1_x64-setup.exe) ·
+[MSI](https://github.com/itsemreyldz/kuzgun/releases/download/v1.0.1/KUZGUN_1.0.1_x64_tr-TR.msi) ·
+[Taşınabilir · Portable (.zip)](https://github.com/itsemreyldz/kuzgun/releases/download/v1.0.1/KUZGUN-portable-1.0.1.zip) ·
 [Tüm sürümler · All releases](https://github.com/itsemreyldz/kuzgun/releases)
 
 **[ [Türkçe](#türkçe) | [English](#english) ]**

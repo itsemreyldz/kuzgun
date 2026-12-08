@@ -120,7 +120,25 @@ describe('KUZGUN desktop — window layout', function () {
     });
     await shot('42-no-status-bar');
     await tool('Ayarlar');
-    await toggleSetting('Alt durum çubuğu');
+    await $('aside button[role="switch"]').waitForExist({ timeout: 5000 });
+    // Back on, with a second change made before the first one is saved: neither may undo the other.
+    await session.browser.executeAsync((done) => {
+      const flip = (label) =>
+        document.evaluate(`//aside//div[normalize-space(text())="${label}"]/../../button[@role="switch"]`, document, null, 9, null).singleNodeValue.click();
+      flip('Alt durum çubuğu');
+      queueMicrotask(() =>
+        queueMicrotask(() => {
+          flip('Aynı siteyi grupla');
+          done();
+        }),
+      );
+    });
+    await until('both saved', async () => {
+      const { settings } = (await invoke('vault_snapshot')).data;
+      return settings.show_status_bar && settings.group_tabs;
+    });
+    await until('the bar is back', () => session.browser.execute(() => !!document.querySelector('[data-testid="browser"] > footer')));
+    await toggleSetting('Aynı siteyi grupla');
     await closePanel();
   });
 

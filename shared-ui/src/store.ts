@@ -622,6 +622,9 @@ export const useUI = create<UIState>((set, get) => {
     }
   };
 
+  /** Counts settings changes, to tell an answer that has been overtaken. */
+  let settingsTurn = 0;
+
   /** Closed tabs of this session, newest last; memory only. */
   let closed: ClosedTab[] = [];
   /** A tab starts in the dark when every page does. */
@@ -1564,8 +1567,19 @@ export const useUI = create<UIState>((set, get) => {
     },
 
     async saveSettings(settings) {
-      const warmth = get().vault?.data.settings.warm_filter;
-      const ok = await vaultOp(() => bridge.updateSettings(settings));
+      const before = get().vault?.data.settings;
+      const warmth = before?.warm_filter;
+      const turn = ++settingsTurn;
+      const show = (next: Settings) => set((s) => (s.vault ? { vault: { ...s.vault, data: { ...s.vault.data, settings: next } } } : {}));
+      // Shown at once: callers build the next change on what is on screen, so it cannot undo this one.
+      show(settings);
+      const ok = await vaultOp(async () => {
+        const view = await bridge.updateSettings(settings);
+        // An older answer must not put back what a newer change has replaced.
+        const newer = turn !== settingsTurn ? get().vault?.data.settings : undefined;
+        return newer ? { ...view, data: { ...view.data, settings: newer } } : view;
+      });
+      if (!ok && before && turn === settingsTurn) show(before);
       if (ok) void get().pollShield();
       if (ok && settings.warm_filter !== warmth) {
         // The light changes at once, also on pages that are already open.

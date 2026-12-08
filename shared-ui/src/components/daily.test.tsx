@@ -187,3 +187,36 @@ describe('screen capture protection', () => {
     expect(b.windowCaptureGuard).toHaveBeenLastCalledWith(true);
   });
 });
+
+import { SettingsDrawer } from './SettingsDrawer';
+
+describe('changing settings', () => {
+  const bar = () => screen.getByRole('switch', { name: 'Alt durum çubuğu' });
+  const rail = () => screen.getByRole('switch', { name: 'Dikey sekmeler' });
+  const saved = () => ui().vault!.data.settings;
+
+  it('keeps the first change when a second one is made before it is saved', async () => {
+    unlocked([tab('a')]);
+    const answers: (() => void)[] = [];
+    b.updateSettings.mockImplementation((settings) => new Promise((done) => answers.push(() => done(makeVault({ settings })))));
+    render(<SettingsDrawer />);
+    const user = userEvent.setup();
+    await user.click(bar());
+    await user.click(rail());
+    expect(b.updateSettings).toHaveBeenLastCalledWith(expect.objectContaining({ show_status_bar: false, vertical_tabs: true }));
+    // The answer to the older change arrives last on screen: it must not take the newer one back.
+    await act(async () => answers[0]!());
+    expect(saved()).toMatchObject({ show_status_bar: false, vertical_tabs: true });
+    await act(async () => answers[1]!());
+    expect(saved()).toMatchObject({ show_status_bar: false, vertical_tabs: true });
+  });
+
+  it('puts the switch back when the change cannot be saved', async () => {
+    unlocked([tab('a')]);
+    b.updateSettings.mockRejectedValue({ code: 'io', message: 'disk dolu' });
+    render(<SettingsDrawer />);
+    await userEvent.setup().click(bar());
+    expect(bar()).toHaveAttribute('aria-checked', 'true');
+    expect(saved().show_status_bar).toBe(true);
+  });
+});
