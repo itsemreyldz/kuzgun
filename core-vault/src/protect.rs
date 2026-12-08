@@ -68,7 +68,7 @@ const KNOWN: [&str; 44] = [
 pub struct Lookalike {
     /// The host as it reads on screen.
     pub shown: String,
-    /// The well-known site it passes itself off as; `None` when it only mixes alphabets.
+    /// The well-known site it passes itself off as; `None` when only the alphabet gives it away.
     pub imitates: Option<&'static str>,
 }
 
@@ -83,6 +83,10 @@ fn looks_like(c: char) -> char {
         'ԝ' => 'w', 'х' => 'x', 'у' => 'y',
         // Greek
         'α' => 'a', 'ι' => 'i', 'κ' => 'k', 'ν' => 'v', 'ο' => 'o', 'ρ' => 'p', 'τ' => 't', 'υ' => 'u', 'χ' => 'x',
+        // Armenian
+        'օ' => 'o', 'ո' => 'n', 'ս' => 'u', 'հ' => 'h', 'ց' => 'g', 'զ' => 'q', 'յ' => 'j',
+        // Latin letters with a dot below or a stroke
+        'ḅ' => 'b', 'ḍ' => 'd', 'ḥ' => 'h', 'ḳ' => 'k', 'ḷ' | 'ł' => 'l', 'ṃ' => 'm', 'ṇ' => 'n', 'ṛ' => 'r', 'ṣ' => 's', 'ṭ' => 't',
         // Latin look-alikes and accents
         'ɑ' => 'a', 'ɡ' => 'g', 'ı' => 'i',
         'à' | 'á' | 'â' | 'ã' | 'ä' | 'å' | 'ạ' => 'a',
@@ -101,9 +105,22 @@ fn skeleton(domain: &str) -> String {
 
 fn mixes_alphabets(label: &str) -> bool {
     let latin = label.chars().any(|c| c.is_ascii_alphabetic());
-    // Greek and Cyrillic blocks.
-    let other = label.chars().any(|c| matches!(c, '\u{0370}'..='\u{03FF}' | '\u{0400}'..='\u{052F}'));
+    // Greek, Cyrillic and Armenian blocks.
+    let other = label.chars().any(|c| matches!(c, '\u{0370}'..='\u{058F}'));
     latin && other
+}
+
+/// A name written wholly in Cyrillic letters that each read as a Latin one,
+/// under an ending in Latin letters: nothing on screen says it is not Latin.
+/// (Under ".рф" or another Cyrillic ending the reader expects Cyrillic.)
+fn passes_for_latin(shown: &str) -> bool {
+    let mut labels: Vec<&str> = shown.split('.').collect();
+    let Some(ending) = labels.pop() else { return false };
+    ending.is_ascii()
+        && labels.iter().any(|label| {
+            let mut letters = label.chars().filter(|c| c.is_alphabetic()).peekable();
+            letters.peek().is_some() && letters.all(|c| matches!(c, '\u{0400}'..='\u{052F}') && looks_like(c).is_ascii())
+        })
 }
 
 /// Whether the address of `url` passes itself off as another site.
@@ -129,7 +146,7 @@ pub fn lookalike(url: &str) -> Option<Lookalike> {
     if let Some(known) = KNOWN.iter().find(|k| reads == **k && shown_site != **k) {
         return found(Some(*known));
     }
-    if shown.split('.').any(mixes_alphabets) {
+    if shown.split('.').any(mixes_alphabets) || passes_for_latin(&shown) {
         return found(None);
     }
     None
@@ -247,6 +264,22 @@ mod tests {
         let mixed = lookalike("https://exаmple.org/").expect("one Cyrillic letter in a Latin word");
         assert_eq!(mixed.imitates, None);
         assert_eq!(mixed.shown, "exаmple.org");
+    }
+
+    #[test]
+    fn whole_script_and_rarer_look_alikes_are_recognised() {
+        let imitated = |u: &str| lookalike(u).and_then(|l| l.imitates);
+        assert_eq!(imitated("https://ρττ.gov.tr/"), Some("ptt.gov.tr"), "all Greek");
+        assert_eq!(imitated("https://gօօgle.com/"), Some("google.com"), "Armenian");
+        assert_eq!(imitated("https://appḷe.com/"), Some("apple.com"), "a dot below");
+        assert_eq!(imitated("https://paypał.com/"), Some("paypal.com"), "a stroke");
+        // Not on the list, but nothing in the name says it is not Latin.
+        for spoof in ["https://сосо.com/", "https://www.расе.org/"] {
+            assert_eq!(lookalike(spoof).expect(spoof).imitates, None);
+        }
+        for ok in ["https://почта.com/", "https://мама.рф/", "https://сосо.рф/", "https://ζωή.gr/", "https://łódź.pl/"] {
+            assert_eq!(lookalike(ok), None, "{ok}");
+        }
     }
 
     #[test]
