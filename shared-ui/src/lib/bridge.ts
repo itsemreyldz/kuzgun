@@ -104,7 +104,7 @@ export interface HubStatus {
   running: string | null;
 }
 
-import type { Addons, Flashcard, Source } from '../features/addons/types';
+import type { Addons, Flashcard, PriceLook, Source } from '../features/addons/types';
 
 export interface MeshStatus {
   state: 'off' | 'waiting' | 'connected';
@@ -434,6 +434,8 @@ export const bridge = {
   addonsGet: () => call<Addons>('addons_get'),
   addonsSet: (id: string, on: boolean) => call<Addons>('addons_set', { id, on }),
   addonRead: (tab: string, id: string) => call<unknown>('addon_read', { tab, id }),
+  addonPriceLook: (tab: string) => call<PriceLook | null>('addon_price_look', { tab }),
+  addonPriceRemove: (url: string) => call<Addons>('addon_price_remove', { url }),
   addonSourceSave: (source: Source) => call<Addons>('addon_source_save', { source }),
   addonSourceRemove: (url: string) => call<Addons>('addon_source_remove', { url }),
   addonCardsAdd: (cards: Flashcard[]) => call<Addons>('addon_cards_add', { cards }),

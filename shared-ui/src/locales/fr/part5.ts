@@ -47,6 +47,20 @@ const part: Dictionary = {
   "DESTE • {0}": "PAQUET • {0}",
   "Deste": "Paquet",
   "CSV olarak kaydet": "Enregistrer en CSV",
+  "Bu indirim göründüğü gibi olmayabilir. Ayrıntı: Yerleşik eklentiler.": "Cette remise est peut-être trompeuse. Voir les modules intégrés.",
+  "Henüz {0} günlük kayıt var; indirim için en az 7 gün gerekir.": "{0} jours enregistrés ; il en faut au moins 7.",
+  "Sayfa bir indirim iddia etmiyor.": "La page n’annonce aucune remise.",
+  "Üstü çizili fiyat, {0} günlük kayıtta hiç istenmedi. En yüksek: {1}.": "Le prix barré n’a jamais été demandé en {0} jours. Max : {1}.",
+  "Son 30 günde daha ucuzdu: {0}.": "Moins cher ces 30 derniers jours : {0}.",
+  "Kayıtlara göre gerçek bir indirim.": "D’après l’historique, une vraie remise.",
+  "Fiyat çizgisi": "Courbe du prix",
+  "EN DÜŞÜK {0} • EN YÜKSEK {1}": "MIN {0} • MAX {1}",
+  "Bu sayfa fiyatını bildiren bir ürün sayfası değil ya da geçmiş kaydı kapalı.": "Pas une page produit avec prix, ou l’historique est désactivé.",
+  "Yalnız sizin baktığınız günlerin fiyatları kayıtlıdır. Geçmişi silince bunlar da silinir.": "Seuls vos jours de visite sont gardés. Effacer l’historique les supprime.",
+  "İzlenen ürünler": "Produits suivis",
+  "Fiyat radarı": "Radar des prix",
+  "Gezdiğiniz ürünlerin fiyatını kaydeder, sahte indirimi söyler.": "Note les prix et dénonce les fausses remises.",
+  "Gizli sekmede fiyat kaydedilmez.": "Rien n’est noté en onglet privé.",
 };
 
 export default part;

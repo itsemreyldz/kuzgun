@@ -47,6 +47,20 @@ const part: Dictionary = {
   "DESTE • {0}": "DECK • {0}",
   "Deste": "Deck",
   "CSV olarak kaydet": "Save as CSV",
+  "Bu indirim göründüğü gibi olmayabilir. Ayrıntı: Yerleşik eklentiler.": "This discount may not be what it looks like. See Built-in add-ons.",
+  "Henüz {0} günlük kayıt var; indirim için en az 7 gün gerekir.": "{0} days recorded so far; judging a discount takes at least 7.",
+  "Sayfa bir indirim iddia etmiyor.": "The page claims no discount.",
+  "Üstü çizili fiyat, {0} günlük kayıtta hiç istenmedi. En yüksek: {1}.": "The crossed-out price was never asked in {0} days. Highest: {1}.",
+  "Son 30 günde daha ucuzdu: {0}.": "It was cheaper in the last 30 days: {0}.",
+  "Kayıtlara göre gerçek bir indirim.": "By the record, a real discount.",
+  "Fiyat çizgisi": "Price line",
+  "EN DÜŞÜK {0} • EN YÜKSEK {1}": "LOWEST {0} • HIGHEST {1}",
+  "Bu sayfa fiyatını bildiren bir ürün sayfası değil ya da geçmiş kaydı kapalı.": "Not a product page that states its price, or history is off.",
+  "Yalnız sizin baktığınız günlerin fiyatları kayıtlıdır. Geçmişi silince bunlar da silinir.": "Only prices from days you looked are kept. Clearing history removes them.",
+  "İzlenen ürünler": "Watched products",
+  "Fiyat radarı": "Price radar",
+  "Gezdiğiniz ürünlerin fiyatını kaydeder, sahte indirimi söyler.": "Records prices of products you view and calls out fake discounts.",
+  "Gizli sekmede fiyat kaydedilmez.": "Prices are not recorded in private tabs.",
 };
 
 export default part;

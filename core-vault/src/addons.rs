@@ -5,11 +5,13 @@ use crate::migrator::VaultData;
 use crate::{Error, Result};
 use serde::{Deserialize, Serialize};
 
+mod prices;
 mod study;
+pub use prices::*;
 pub use study::*;
 
 /// Every built-in add-on that exists.
-pub const IDS: [&str; 3] = ["cite", "traps", "cards"];
+pub const IDS: [&str; 4] = ["prices", "cite", "traps", "cards"];
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Addons {
@@ -20,6 +22,8 @@ pub struct Addons {
     pub sources: Vec<Source>,
     #[serde(default)]
     pub cards: Vec<Flashcard>,
+    #[serde(default)]
+    pub prices: Vec<Tracked>,
 }
 
 pub fn is_on(data: &VaultData, id: &str) -> bool {
@@ -49,6 +53,7 @@ pub fn set_on(data: &mut VaultData, id: &str, on: bool) -> Result<()> {
 /// What a page add-on runs in the page to read it; `None` for the others.
 pub fn page_script(id: &str) -> Option<&'static str> {
     match id {
+        "prices" => Some(include_str!("addons/prices.js")),
         "cite" => Some(include_str!("addons/cite.js")),
         "traps" => Some(include_str!("addons/traps.js")),
         "cards" => Some(include_str!("addons/text.js")),

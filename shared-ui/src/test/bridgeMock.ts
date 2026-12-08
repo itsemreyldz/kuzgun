@@ -245,6 +245,8 @@ export const bridgeModule = {
     addonsGet: fn(),
     addonsSet: fn(),
     addonRead: fn(),
+    addonPriceLook: fn(),
+    addonPriceRemove: fn(),
     addonSourceSave: fn(),
     addonSourceRemove: fn(),
     addonCardsAdd: fn(),

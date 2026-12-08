@@ -149,6 +149,8 @@ export interface VaultData {
   sites: SitePrefs[];
   local: LocalConfig;
   macros: Macro[];
+  /** Only which built-in add-ons are on; their data stays behind commands. */
+  addons?: { on: string[] };
   dock: DockApp[];
   pins?: PinnedSite[];
   feeds?: PinnedSite[];

@@ -47,6 +47,20 @@ const part: Dictionary = {
   "DESTE • {0}": "STAPEL • {0}",
   "Deste": "Stapel",
   "CSV olarak kaydet": "Als CSV speichern",
+  "Bu indirim göründüğü gibi olmayabilir. Ayrıntı: Yerleşik eklentiler.": "Dieser Rabatt trügt womöglich. Siehe integrierte Erweiterungen.",
+  "Henüz {0} günlük kayıt var; indirim için en az 7 gün gerekir.": "Erst {0} Tage erfasst; für ein Urteil braucht es 7.",
+  "Sayfa bir indirim iddia etmiyor.": "Die Seite behauptet keinen Rabatt.",
+  "Üstü çizili fiyat, {0} günlük kayıtta hiç istenmedi. En yüksek: {1}.": "Der Streichpreis galt in {0} Tagen nie. Höchster: {1}.",
+  "Son 30 günde daha ucuzdu: {0}.": "In den letzten 30 Tagen war es günstiger: {0}.",
+  "Kayıtlara göre gerçek bir indirim.": "Laut Aufzeichnung ein echter Rabatt.",
+  "Fiyat çizgisi": "Preisverlauf",
+  "EN DÜŞÜK {0} • EN YÜKSEK {1}": "TIEF {0} • HOCH {1}",
+  "Bu sayfa fiyatını bildiren bir ürün sayfası değil ya da geçmiş kaydı kapalı.": "Keine Produktseite mit Preisangabe, oder der Verlauf ist aus.",
+  "Yalnız sizin baktığınız günlerin fiyatları kayıtlıdır. Geçmişi silince bunlar da silinir.": "Nur Preise Ihrer Besuchstage. Mit dem Verlauf werden sie gelöscht.",
+  "İzlenen ürünler": "Beobachtete Produkte",
+  "Fiyat radarı": "Preisradar",
+  "Gezdiğiniz ürünlerin fiyatını kaydeder, sahte indirimi söyler.": "Merkt sich Preise und entlarvt Scheinrabatte.",
+  "Gizli sekmede fiyat kaydedilmez.": "In privaten Tabs wird nichts erfasst.",
 };
 
 export default part;

@@ -275,6 +275,7 @@ pub(crate) async fn history_clear(state: State<'_, AppState>) -> CmdResult<Vault
         .edit(|d| {
             d.history.clear();
             d.seen.clear();
+            d.addons.prices.clear();
             Ok(())
         })?
         .1)

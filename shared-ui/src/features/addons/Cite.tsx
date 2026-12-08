@@ -19,7 +19,7 @@ const copy = (text: string) => void useUI.getState().copyText(text, tx('Panoya k
 
 export default function Cite() {
   const tab = useWebTab();
-  const sources = useAddons((s) => s.data?.sources ?? []);
+  const sources = useAddons((s) => s.data?.sources) ?? [];
   const [source, setSource] = useState<Source | null>(null);
   const [style, setStyle] = useState<Style>('APA');
 

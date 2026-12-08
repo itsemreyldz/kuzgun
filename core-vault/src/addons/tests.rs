@@ -43,3 +43,39 @@ fn a_script_exists_only_for_page_add_ons() {
     }
     assert!(page_script("nope").is_none());
 }
+
+fn seen(data: &mut VaultData, day: u32, price: f64, claimed: f64) -> Verdict {
+    judge(&observe(data, "https://a.example/urun#x", "Kulaklık", "TRY", price, claimed, day).unwrap())
+}
+
+#[test]
+fn says_nothing_before_it_has_watched_long_enough() {
+    let mut data = VaultData::default();
+    assert_eq!(seen(&mut data, 100, 900.0, 1500.0), Verdict::Learning { days: 0 });
+    assert_eq!(seen(&mut data, 106, 900.0, 1500.0), Verdict::Learning { days: 6 });
+}
+
+#[test]
+fn tells_an_invented_old_price_from_a_real_discount() {
+    let mut data = VaultData::default();
+    seen(&mut data, 100, 1000.0, 0.0);
+    assert_eq!(seen(&mut data, 110, 900.0, 1500.0), Verdict::Inflated { highest: 1000.0, days: 10 });
+    assert_eq!(seen(&mut data, 111, 950.0, 1000.0), Verdict::NotLowest { lowest: 900.0 });
+    assert_eq!(seen(&mut data, 112, 850.0, 1000.0), Verdict::Real);
+    assert_eq!(seen(&mut data, 113, 1000.0, 0.0), Verdict::NoClaim);
+    assert_eq!(data.addons.prices.len(), 1);
+}
+
+#[test]
+fn a_day_keeps_its_lowest_price_and_a_new_currency_starts_over() {
+    let mut data = VaultData::default();
+    seen(&mut data, 100, 100.0, 0.0);
+    seen(&mut data, 100, 120.0, 0.0);
+    seen(&mut data, 99, 5.0, 0.0);
+    assert_eq!(data.addons.prices[0].seen, [Observation { day: 100, price: 100.0, claimed: 0.0 }]);
+    let other = observe(&mut data, "https://a.example/urun", "Kulaklık", "EUR", 3.0, 0.0, 101).unwrap();
+    assert_eq!(other.seen.len(), 1);
+    assert!(observe(&mut data, "https://a.example/y", "x", "TRY", f64::NAN, 0.0, 1).is_none());
+    forget(&mut data, "https://a.example/urun#baska");
+    assert!(data.addons.prices.is_empty());
+}

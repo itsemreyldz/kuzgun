@@ -47,6 +47,20 @@ const part: Dictionary = {
   "DESTE • {0}": "КОЛОДА • {0}",
   "Deste": "Колода",
   "CSV olarak kaydet": "Сохранить как CSV",
+  "Bu indirim göründüğü gibi olmayabilir. Ayrıntı: Yerleşik eklentiler.": "Скидка может быть не тем, чем кажется. См. встроенные дополнения.",
+  "Henüz {0} günlük kayıt var; indirim için en az 7 gün gerekir.": "Пока дней в записи: {0}; для вывода нужно хотя бы 7.",
+  "Sayfa bir indirim iddia etmiyor.": "Страница не заявляет скидку.",
+  "Üstü çizili fiyat, {0} günlük kayıtta hiç istenmedi. En yüksek: {1}.": "Зачёркнутой цены за {0} дн. не было. Максимум: {1}.",
+  "Son 30 günde daha ucuzdu: {0}.": "За 30 дней было дешевле: {0}.",
+  "Kayıtlara göre gerçek bir indirim.": "По записям — настоящая скидка.",
+  "Fiyat çizgisi": "График цены",
+  "EN DÜŞÜK {0} • EN YÜKSEK {1}": "МИН {0} • МАКС {1}",
+  "Bu sayfa fiyatını bildiren bir ürün sayfası değil ya da geçmiş kaydı kapalı.": "Это не страница товара с ценой, или история отключена.",
+  "Yalnız sizin baktığınız günlerin fiyatları kayıtlıdır. Geçmişi silince bunlar da silinir.": "Хранятся только цены за дни просмотра. Очистка истории их удаляет.",
+  "İzlenen ürünler": "Отслеживаемые товары",
+  "Fiyat radarı": "Радар цен",
+  "Gezdiğiniz ürünlerin fiyatını kaydeder, sahte indirimi söyler.": "Запоминает цены и выявляет ложные скидки.",
+  "Gizli sekmede fiyat kaydedilmez.": "В приватной вкладке цены не записываются.",
 };
 
 export default part;

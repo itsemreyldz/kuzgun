@@ -17,7 +17,7 @@ interface PageText {
 
 export default function Cards() {
   const tab = useWebTab();
-  const deck = useAddons((s) => s.data?.cards ?? []);
+  const deck = useAddons((s) => s.data?.cards) ?? [];
   const [drafts, setDrafts] = useState<Draft[] | null>(null);
   const [url, setUrl] = useState('');
   const [busy, setBusy] = useState(false);

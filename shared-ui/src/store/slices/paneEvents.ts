@@ -77,6 +77,8 @@ export function paneEventsSlice(ctx: Context) {
           settle(ev.id);
           // The shell applies the saved light; a mode or the sunset may ask for more.
           if (needsDressing(ev.id)) dressPage(ev.id);
+          // Loaded only for those who switched the price radar on.
+          if (get().vault?.data.addons?.on.includes('prices')) void import('../../features/addons/priceLook').then((m) => m.lookAtPrice(ev.id));
           break;
         case 'gesture':
           if (ev.gesture === 'close') {

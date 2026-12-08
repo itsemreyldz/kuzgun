@@ -2,6 +2,9 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AddonsDrawer from './AddonsDrawer';
+import Prices from './Prices';
+import { lookAtPrice } from './priceLook';
+import pricesScript from '../../../../core-vault/src/addons/prices.js?raw';
 import citeScript from '../../../../core-vault/src/addons/cite.js?raw';
 import trapsScript from '../../../../core-vault/src/addons/traps.js?raw';
 import { cardsFrom, parseCards, toCsv } from './flash';
@@ -9,13 +12,13 @@ import { format, parseName } from './citeFormat';
 import { resetAddonsForTests, useAddons } from './state';
 import type { Source } from './types';
 import { bridge } from '../../lib/bridge';
-import { resetUIForTests } from '../../store';
+import { resetUIForTests, useUI } from '../../store';
 import { resetBridgeMock } from '../../test/bridgeMock';
 
 vi.mock('../../lib/bridge', async () => (await import('../../test/bridgeMock')).bridgeModule);
 
 const b = vi.mocked(bridge);
-const none = { on: [] as string[], sources: [], cards: [] };
+const none = { on: [] as string[], sources: [], cards: [], prices: [] };
 
 beforeEach(() => {
   resetBridgeMock();
@@ -97,6 +100,38 @@ ${source}
     document.head.innerHTML = `<title>Sekme</title><meta name="citation_title" content="Asıl başlık"><meta name="citation_author" content="Yılmaz, Ayşe">
       <meta name="citation_publication_date" content="2025/3/5"><meta name="citation_doi" content="doi:10.1000/xyz">`;
     expect(run(citeScript)).toMatchObject({ title: 'Asıl başlık', authors: ['Yılmaz, Ayşe'], published: '2025-03-05', doi: '10.1000/xyz' });
+    document.head.innerHTML = '';
+    document.body.innerHTML = '';
+  });
+});
+
+describe('price radar', () => {
+  const found = { verdict: { kind: 'inflated' as const, highest: 1000, days: 10 }, tracked: { url: 'https://magaza.example/u', name: 'Kulaklık', currency: 'TRY', seen: [{ day: 1, price: 900, claimed: 1500 }] } };
+
+  it('looks once after a load, never for a private tab, and warns', async () => {
+    vi.useFakeTimers();
+    b.addonPriceLook.mockResolvedValue(found);
+    useUI.setState({ tabs: [{ id: 'a', url: 'https://magaza.example/u', isPrivate: false }, { id: 'g', url: 'https://magaza.example/u', isPrivate: true }] as never });
+    lookAtPrice('a');
+    lookAtPrice('a');
+    lookAtPrice('g');
+    await vi.advanceTimersByTimeAsync(2500);
+    expect(b.addonPriceLook.mock.calls).toEqual([['a']]);
+    expect(useUI.getState().toast).toContain('göründüğü gibi olmayabilir');
+    vi.useRealTimers();
+  });
+
+  it('never records a private tab from the panel either', async () => {
+    useUI.setState({ tabs: [{ id: 'g', url: 'https://magaza.example/u', isPrivate: true }] as never, activeTabId: 'g' });
+    render(<Prices />);
+    expect(await screen.findByText('Gizli sekmede fiyat kaydedilmez.')).toBeInTheDocument();
+    expect(b.addonPriceLook).not.toHaveBeenCalled();
+  });
+
+  it('reads the shop page in the shape the shell expects', () => {
+    document.head.innerHTML = '<script type="application/ld+json">{"@type":"Product","name":"Kulaklık","offers":{"price":"899.90","priceCurrency":"TRY"}}</script>';
+    document.body.innerHTML = '<del>1.499,00 TL</del>';
+    expect(new Function(`return (\n${pricesScript}\n)`)()).toMatchObject({ title: 'Kulaklık', price: '899.90', currency: 'TRY', claimed: '1.499,00 TL' });
     document.head.innerHTML = '';
     document.body.innerHTML = '';
   });

@@ -1,8 +1,9 @@
 //! The built-in add-ons in the shell. Every command that acts for one asks first
 //! whether it is switched on.
 
-use crate::{tools, AppState, CmdError, CmdResult};
+use crate::{now_ms, tools, AppState, CmdError, CmdResult};
 use core_vault::addons::{self, Addons, Flashcard, Source};
+use core_vault::{automation, protect};
 use tauri::{AppHandle, State};
 
 #[tauri::command]
@@ -22,6 +23,38 @@ pub async fn addon_read(app: AppHandle, state: State<'_, AppState>, tab: String,
     state.with_vault(|v| Ok(addons::require(v.data(), &id)?))?;
     let script = addons::page_script(&id).ok_or_else(|| CmdError::new("not_found", "this add-on reads no pages"))?;
     tools::evaluate_quietly(&tools::page(&app, &tab)?, script, false)
+}
+
+#[derive(serde::Serialize)]
+pub struct PriceLook {
+    verdict: addons::Verdict,
+    tracked: addons::Tracked,
+}
+
+/// Note what the product page of tab `tab` asks today; `None` when it is no product page.
+#[tauri::command]
+pub async fn addon_price_look(app: AppHandle, state: State<'_, AppState>, tab: String) -> CmdResult<Option<PriceLook>> {
+    // A price history is a history.
+    if !state.with_vault(|v| Ok(v.data().settings.save_history))? {
+        return Ok(None);
+    }
+    let page = addon_read(app, state.clone(), tab, "prices".into()).await?;
+    let text = |key: &str| page[key].as_str().unwrap_or_default().to_string();
+    let Some(price) = automation::price(&text("price")) else { return Ok(None) };
+    let claimed = automation::price(&text("claimed")).unwrap_or(0.0);
+    let url = protect::clean_url(&text("url")).unwrap_or_else(|| text("url"));
+    let day = (now_ms() / 86_400_000) as u32;
+    let (tracked, _) = state.edit(|d| Ok(addons::observe(d, &url, &text("title"), &text("currency"), price, claimed, day)))?;
+    Ok(tracked.map(|tracked| PriceLook { verdict: addons::judge(&tracked), tracked }))
+}
+
+#[tauri::command]
+pub async fn addon_price_remove(state: State<'_, AppState>, url: String) -> CmdResult<Addons> {
+    state.edit(|d| {
+        addons::forget(d, &url);
+        Ok(())
+    })?;
+    addons_get(state).await
 }
 
 #[tauri::command]

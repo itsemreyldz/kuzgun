@@ -7,7 +7,11 @@ import type { Addons } from './types';
 
 export const useAddons = create<{ data: Addons | null; open: string | null }>(() => ({ data: null, open: null }));
 
-export const keep = (data: Addons) => useAddons.setState({ data });
+/** Which add-ons are on also travels in the vault view: page events ask it. */
+export const keep = (data: Addons) => {
+  useAddons.setState({ data });
+  useUI.setState((s) => (s.vault ? { vault: { ...s.vault, data: { ...s.vault.data, addons: { on: data.on } } } } : {}));
+};
 
 export const loadAddons = () => bridge.addonsGet().then(keep);
 

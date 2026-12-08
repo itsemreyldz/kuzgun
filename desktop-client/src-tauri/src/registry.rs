@@ -231,6 +231,8 @@ macro_rules! app_handlers {
             addons::addons_get,
             addons::addons_set,
             addons::addon_read,
+            addons::addon_price_look,
+            addons::addon_price_remove,
             addons::addon_source_save,
             addons::addon_source_remove,
             addons::addon_cards_add,

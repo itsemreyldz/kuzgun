@@ -21,8 +21,29 @@ export interface Flashcard {
   url: string;
 }
 
+export interface Tracked {
+  url: string;
+  name: string;
+  currency: string;
+  /** Oldest first, one a day. */
+  seen: { day: number; price: number; claimed: number }[];
+}
+
+export type Verdict =
+  | { kind: 'learning'; days: number }
+  | { kind: 'no_claim' }
+  | { kind: 'inflated'; highest: number; days: number }
+  | { kind: 'not_lowest'; lowest: number }
+  | { kind: 'real' };
+
+export interface PriceLook {
+  verdict: Verdict;
+  tracked: Tracked;
+}
+
 export interface Addons {
   on: string[];
   sources: Source[];
   cards: Flashcard[];
+  prices: Tracked[];
 }

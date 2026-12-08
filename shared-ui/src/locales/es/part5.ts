@@ -47,6 +47,20 @@ const part: Dictionary = {
   "DESTE • {0}": "MAZO • {0}",
   "Deste": "Mazo",
   "CSV olarak kaydet": "Guardar como CSV",
+  "Bu indirim göründüğü gibi olmayabilir. Ayrıntı: Yerleşik eklentiler.": "Este descuento puede no ser lo que parece. Vea los complementos.",
+  "Henüz {0} günlük kayıt var; indirim için en az 7 gün gerekir.": "Hay {0} días registrados; se necesitan al menos 7.",
+  "Sayfa bir indirim iddia etmiyor.": "La página no anuncia descuento.",
+  "Üstü çizili fiyat, {0} günlük kayıtta hiç istenmedi. En yüksek: {1}.": "El precio tachado no se pidió en {0} días. Máximo: {1}.",
+  "Son 30 günde daha ucuzdu: {0}.": "En los últimos 30 días fue más barato: {0}.",
+  "Kayıtlara göre gerçek bir indirim.": "Según el registro, un descuento real.",
+  "Fiyat çizgisi": "Línea de precio",
+  "EN DÜŞÜK {0} • EN YÜKSEK {1}": "MÍNIMO {0} • MÁXIMO {1}",
+  "Bu sayfa fiyatını bildiren bir ürün sayfası değil ya da geçmiş kaydı kapalı.": "No es una página de producto con precio, o el historial está apagado.",
+  "Yalnız sizin baktığınız günlerin fiyatları kayıtlıdır. Geçmişi silince bunlar da silinir.": "Solo se guardan los días que miró. Borrar el historial los elimina.",
+  "İzlenen ürünler": "Productos seguidos",
+  "Fiyat radarı": "Radar de precios",
+  "Gezdiğiniz ürünlerin fiyatını kaydeder, sahte indirimi söyler.": "Registra precios y delata descuentos falsos.",
+  "Gizli sekmede fiyat kaydedilmez.": "En pestañas privadas no se registran precios.",
 };
 
 export default part;
