@@ -1,6 +1,7 @@
 // Saved logins. Loaded only when opened (React.lazy). Secrets are fetched for
 // one entry at a time, and only to edit it; copying happens inside the shell.
 
+import { AliasSection } from '../features/passwords/AliasSection';
 import { tx, mark, locale } from '../lib/lang';
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { activeTab, useUI } from '../store';
@@ -290,6 +291,7 @@ function ThisSite({ url, tabId, matches, onSaved }: { url: string; tabId: string
           {tx('Bu sitede {0} tarihinde giriş sayfası açmışsınız; kayıtlı bir parola yok.', new Date(seen).toLocaleDateString(locale()))}
         </p>
       )}
+      <AliasSection />
       <div className="flex flex-wrap gap-2">
         <Button variant="quiet" onClick={() => void useUI.getState().fillPersona()}>
           {tx('Sahte kimlikle doldur')}

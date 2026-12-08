@@ -94,6 +94,12 @@ export async function startSite() {
         `<!doctype html><meta charset="utf-8"><title>Giriş Sayfası</title>
          <form onsubmit="return false"><input id="u" name="username"><input id="p" type="password"></form>`,
       );
+    } else if (url.pathname === '/kayit') {
+      send(
+        'text/html; charset=utf-8',
+        `<!doctype html><meta charset="utf-8"><title>Kayıt Sayfası</title>
+         <form onsubmit="return false"><input id="e" type="email"><input id="p" type="password" maxlength="16"><input id="r" type="password"></form>`,
+      );
     } else if (url.pathname === '/kasa') {
       send(
         'text/html; charset=utf-8',

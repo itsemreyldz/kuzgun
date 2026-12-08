@@ -174,6 +174,8 @@ export const bridgeModule = {
     siteShred: fn(),
     wallRequests: fn(),
     wallBlock: fn(),
+    aliasAddressSet: fn(),
+    aliasFill: fn(),
     onShieldChanged: fn(),
     panesAudible: fn(),
     shellFocus: fn(),

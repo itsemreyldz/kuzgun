@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import captureSource from '../../../core-vault/src/page_scripts/login_capture.js?raw';
 import codeSource from '../../../core-vault/src/page_scripts/code_fill.js?raw';
 import fillSource from '../../../core-vault/src/page_scripts/login_fill.js?raw';
+import signupSource from '../../../core-vault/src/page_scripts/signup_fill.js?raw';
 
 const load = <T>(source: string) => (0, eval)(source) as T;
 const fill = load<(login: { origin: string; username: string; password: string }) => string>(fillSource);
@@ -102,5 +103,37 @@ describe('reading a login to save', () => {
   it('returns nothing without a typed password', () => {
     document.body.innerHTML = '<input value="ada"><input type="password">';
     expect(capture()).toBeNull();
+  });
+});
+
+describe('filling a sign-up form with an alias', () => {
+  const signup = load<(job: { origin: string; address: string; password: string }) => unknown>(signupSource.trim().replace(/;$/, ''));
+  const job = { origin: location.origin, address: 'ada+shop-k7@posta.example', password: 'Uzun-Parola-9' };
+  const values = (...ids: string[]) => ids.map((id) => input(id).value);
+
+  it('only looks when no address is given, and tells the shortest password length allowed', () => {
+    document.body.innerHTML = '<form><input id="e" type="email"><input id="p" type="password" maxlength="16"><input id="r" type="password" maxlength="18"></form>';
+    expect(signup({ ...job, address: '', password: '' })).toBe(16);
+    expect(values('e', 'p', 'r')).toEqual(['', '', '']);
+    document.body.innerHTML = '<form><input name="eposta" id="e"></form>';
+    expect(signup({ ...job, address: '', password: '' })).toBe(0);
+  });
+
+  it('fills the address boxes and every new-password box of that form, nothing else', () => {
+    document.body.innerHTML = '<form><input id="n" name="name"><input id="e" type="email"><input id="e2" name="email_confirm"><input id="p" type="password"><input id="r" type="password"></form><form><input id="o" type="email"></form>';
+    expect(signup(job)).toBe('ok');
+    expect(values('n', 'e', 'e2', 'p', 'r', 'o')).toEqual(['', job.address, job.address, job.password, job.password, '']);
+    document.body.innerHTML = '<input id="e" type="email">';
+    expect(signup(job)).toBe('mail_only');
+  });
+
+  it('stays out of a current-password box, another origin and a form without an address box', () => {
+    document.body.innerHTML = '<form><input id="e" type="email"><input id="p" type="password" autocomplete="current-password"></form>';
+    expect(signup(job)).toBe('mail_only');
+    expect(input('p').value).toBe('');
+    expect(signup({ ...job, origin: 'https://other.example' })).toBe('origin');
+    document.body.innerHTML = '<input id="p" type="password">';
+    expect(signup(job)).toBe('no_form');
+    expect(input('p').value).toBe('');
   });
 });

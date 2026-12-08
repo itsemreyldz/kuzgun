@@ -175,7 +175,7 @@ pub fn passwords_generate(options: GeneratorOptions) -> CmdResult<String> {
 // ───────────────────────────── the open page ─────────────────────────────
 
 /// The origin the engine says the tab is on (never what the page claims).
-fn page_origin(app: &AppHandle, pane: &str) -> CmdResult<(tauri::Webview, String)> {
+pub(crate) fn page_origin(app: &AppHandle, pane: &str) -> CmdResult<(tauri::Webview, String)> {
     let wv = panes::webview(app, pane).ok_or_else(|| CmdError::new("not_found", "the page is not open"))?;
     let url = wv.url().map_err(CmdError::internal)?;
     let origin = passwords::origin_of(url.as_str()).ok_or_else(|| CmdError::new("not_found", "not a web page"))?;

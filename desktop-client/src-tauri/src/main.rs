@@ -29,6 +29,7 @@ use std::{
 use tauri::{AppHandle, Emitter, Manager, State, Url, WebviewWindowBuilder};
 use tauri_plugin_updater::UpdaterExt;
 
+mod alias;
 mod backup;
 mod bag;
 mod daily;

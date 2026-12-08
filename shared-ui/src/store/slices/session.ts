@@ -96,6 +96,23 @@ export function sessionSlice(ctx: Context) {
       }
     },
 
+    async fillAlias() {
+      const tab = activeTab(get());
+      if (!tab?.url) return get().showToast(tx('Önce formun bulunduğu sayfayı açın.'));
+      try {
+        const done = await bridge.aliasFill(tab.id);
+        const kept = done.with_password ? tx('{0} dolduruldu ve kasaya kaydedildi.', done.address) : tx('{0} dolduruldu. Parola kasada bekliyor; sonraki adımda “Doldur” ile yazın.', done.address);
+        get().showToast(done.deliverable ? kept : `${kept} ${tx('Bu adrese e-posta gelmez.')}`);
+      } catch (e) {
+        const err = toCmdError(e);
+        get().showToast(err.code === 'no_form' ? tx('Bu sayfada e-posta kutusu olan bir kayıt formu bulunamadı.') : errorText(err.code, err.message));
+      }
+    },
+
+    async setAliasAddress(address) {
+      await ctx.vaultOp(() => bridge.aliasAddressSet(address), tx('Takma adres e-postası kaydedildi.'));
+    },
+
     async openHanded() {
       // Behind the lock or the panic screen they wait in the shell.
       if (get().phase !== 'unlocked' || get().ghost) return;

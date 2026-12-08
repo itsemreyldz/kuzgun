@@ -170,6 +170,15 @@ const part: Dictionary = {
   "Engelle": "Bloquer",
   "{0} bu sitede engellendi.": "{0} est bloqué sur ce site.",
   "{0} için engel kaldırıldı.": "{0} est de nouveau autorisé.",
+  "Takma adresler için e-postanız": "Votre adresse e-mail pour les alias",
+  "Takma adres “adınız+site” biçiminde üretilir. Sağlayıcınız artı işaretli adresleri kabul etmelidir.": "L’alias prend la forme « nom+site ». Votre fournisseur doit accepter les adresses avec un signe plus.",
+  "Boş bırakırsanız @kuzgun.invalid kullanılır: o adrese e-posta gelmez.": "Si vous le laissez vide, @kuzgun.invalid est utilisé : aucun e-mail n’arrive à cette adresse.",
+  "Kayıt formunu takma kimlikle doldur": "Remplir l’inscription avec un alias",
+  "{0} dolduruldu ve kasaya kaydedildi.": "{0} a été saisi et enregistré dans le coffre.",
+  "{0} dolduruldu. Parola kasada bekliyor; sonraki adımda “Doldur” ile yazın.": "{0} a été saisi. Le mot de passe attend dans le coffre ; saisissez-le avec « Remplir » à l’étape suivante.",
+  "Bu adrese e-posta gelmez.": "Aucun e-mail n’arrive à cette adresse.",
+  "Bu sayfada e-posta kutusu olan bir kayıt formu bulunamadı.": "Aucun formulaire d’inscription avec un champ e-mail sur cette page.",
+  "Takma adres e-postası kaydedildi.": "L’adresse des alias est enregistrée.",
 };
 
 export default part;

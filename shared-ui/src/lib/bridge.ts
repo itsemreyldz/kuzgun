@@ -191,6 +191,8 @@ export const bridge = {
   shieldSetSite: (url: string, enabled: boolean) => call<VaultView>('shield_set_site', { url, enabled }),
   wallRequests: (tab: string) => call<WallRow[]>('wall_requests', { tab }),
   wallBlock: (url: string, host: string, on: boolean) => call<VaultView>('wall_block', { url, host, on }),
+  aliasAddressSet: (address: string) => call<VaultView>('alias_address_set', { address }),
+  aliasFill: (pane: string) => call<{ address: string; deliverable: boolean; with_password: boolean }>('alias_fill', { pane }),
   siteShredSet: (url: string, on: boolean) => call<VaultView>('site_shred_set', { url, on }),
   siteShred: (tab: string, visited: string[], open: string[], container: string) => call<void>('site_shred', { tab, visited, open, container }),
   onShieldChanged: (cb: () => void): Promise<UnlistenFn> => listen('kuzgun://shield', () => cb()),

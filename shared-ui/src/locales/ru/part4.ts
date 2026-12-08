@@ -170,6 +170,15 @@ const part: Dictionary = {
   "Engelle": "Блокировать",
   "{0} bu sitede engellendi.": "{0} заблокирован на этом сайте.",
   "{0} için engel kaldırıldı.": "{0} снова разрешён.",
+  "Takma adresler için e-postanız": "Ваш адрес почты для псевдонимов",
+  "Takma adres “adınız+site” biçiminde üretilir. Sağlayıcınız artı işaretli adresleri kabul etmelidir.": "Псевдоним имеет вид «имя+сайт». Ваш почтовый сервис должен принимать адреса со знаком плюс.",
+  "Boş bırakırsanız @kuzgun.invalid kullanılır: o adrese e-posta gelmez.": "Если оставить пустым, используется @kuzgun.invalid: письма на такой адрес не приходят.",
+  "Kayıt formunu takma kimlikle doldur": "Заполнить форму регистрации псевдонимом",
+  "{0} dolduruldu ve kasaya kaydedildi.": "{0} вписан и сохранён в хранилище.",
+  "{0} dolduruldu. Parola kasada bekliyor; sonraki adımda “Doldur” ile yazın.": "{0} вписан. Пароль ждёт в хранилище; на следующем шаге вставьте его кнопкой «Заполнить».",
+  "Bu adrese e-posta gelmez.": "Письма на этот адрес не приходят.",
+  "Bu sayfada e-posta kutusu olan bir kayıt formu bulunamadı.": "На этой странице нет формы регистрации с полем почты.",
+  "Takma adres e-postası kaydedildi.": "Адрес для псевдонимов сохранён.",
 };
 
 export default part;

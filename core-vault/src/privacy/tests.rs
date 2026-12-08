@@ -109,6 +109,9 @@ fn an_alias_is_the_users_own_address_with_a_tag() {
     assert_eq!(alias("deniz+eski@posta.example", "a-b.example", "x1").as_deref(), Some("deniz+ab-x1@posta.example"));
     let long = alias(&format!("{}@posta.example", "a".repeat(60)), "averyveryverylongname.example", "k7q2").unwrap();
     assert!(long.split('@').next().unwrap().len() <= 64, "{long}");
+    let tags = [random_tag().unwrap(), random_tag().unwrap()];
+    assert!(tags.iter().all(|t| t.len() == 6 && t.chars().all(|c| c.is_ascii_lowercase() || ('2'..='9').contains(&c))), "{tags:?}");
+    assert_ne!(tags[0], tags[1]);
     for bad in ["", "deniz", "@posta.example", "deniz@posta", "de niz@posta.example", "a@b@c.example"] {
         assert_eq!(alias(bad, "shop.example", "x"), None, "{bad:?}");
     }

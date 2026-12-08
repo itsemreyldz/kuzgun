@@ -1,7 +1,7 @@
 // Faz 5 on the real engine: noise, wiping on close, the request wall, aliases, passkeys.
 import assert from 'node:assert/strict';
 import { restart, unlock } from './hooks.mjs';
-import { paneRead, session, shot, tabMenu, typeAddress, until, visiblePanes } from './helpers.mjs';
+import { invoke, paneRead, session, shot, tabMenu, typeAddress, until, visiblePanes } from './helpers.mjs';
 import { startSite } from './server.mjs';
 import { setTimeout as sleep } from 'node:timers/promises';
 
@@ -144,5 +144,30 @@ describe('KUZGUN desktop — privacy armour', function () {
     await onPage(first());
     await paneRead(page.label, `(setTimeout(() => (location.href = '${other()}'), 50), true)`);
     await onPage(other());
+  });
+  it('fills a sign-up form with an alias of the address and keeps both in the vault', async () => {
+    const url = `${site.url}kayit`;
+    const page = await openTab(url);
+    await $('[aria-label="Parolalar"]').click();
+    const field = await $('//aside//label[normalize-space()="Takma adresler için e-postanız"]/../input');
+    await field.waitForClickable({ timeout: 8000 });
+    await field.click();
+    await session.browser.keys([...'ada@posta.example', 'Enter']);
+    await until('address kept', async () => /artı işaretli/.test(await $('//aside').getText()), { timeout: 8000 });
+    await $('//aside//button[normalize-space()="Kayıt formunu takma kimlikle doldur"]').click();
+
+    const typed = await until('form filled', async () => {
+      const values = await paneRead(page.label, '[...document.querySelectorAll("input")].map((i) => i.value)');
+      return values[0] && values;
+    }, { timeout: 10000 });
+    assert.match(typed[0], /^ada\+127-[a-x2-9]{6}@posta\.example$/);
+    assert.equal(typed[1].length, 16, 'the form allows no more');
+    assert.equal(typed[2], typed[1], 'repeated in the second box');
+
+    const entry = (await invoke('passwords_list', { query: '' })).find((e) => e.username === typed[0]);
+    assert.equal(entry.origin, new URL(url).origin);
+    assert.equal((await invoke('passwords_reveal', { id: entry.id })).password, typed[1], 'the vault holds what was typed');
+    await shot('takma-kimlik');
+    await $('[aria-label="Parolalar"]').click();
   });
 });

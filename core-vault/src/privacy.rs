@@ -183,6 +183,13 @@ fn address(text: &str) -> Option<(&str, &str)> {
     fine.then_some((local, domain))
 }
 
+/// Six characters to tell one alias from another; nothing is derived from them.
+pub fn random_tag() -> Result<String> {
+    // 32 symbols, so every byte maps to one without favouring any.
+    const SYMBOLS: &[u8; 32] = b"abcdefghijklmnopqrstuvwx23456789";
+    Ok(crate::crypto::random_bytes::<6>()?.iter().map(|b| SYMBOLS[usize::from(b % 32)] as char).collect())
+}
+
 /// `name+site-random@domain`: mail still reaches the user, and shows who passed it on.
 pub fn alias(own: &str, site: &str, random: &str) -> Option<String> {
     let (local, domain) = address(own)?;

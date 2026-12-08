@@ -105,6 +105,7 @@ export function paletteItems(): PaletteItem[] {
   cmd(tx('Karşılaştırma tahtası'), () => s.openTool({ kind: 'compare' }));
     cmd(tx('Sihirli mercek (alanı seçip çevir)'), () => void s.readArea(true));
     cmd(tx('Sahte kimlikle formu doldur'), () => void s.fillPersona());
+    cmd(tx('Kayıt formunu takma kimlikle doldur'), () => void s.fillAlias());
     cmd(tx('Temiz paylaş (alıntı görseli, temiz bağlantı)'), () => void s.shareSelection());
     cmd(tx('Ekran görüntüsü: görünen alan'), () => void s.screenshot(false));
     cmd(tx('Ekran görüntüsü: tüm sayfa'), () => void s.screenshot(true));

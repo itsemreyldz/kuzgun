@@ -48,6 +48,8 @@ macro_rules! app_handlers {
             shred::site_shred_set,
             wall::wall_requests,
             wall::wall_block,
+            alias::alias_address_set,
+            alias::alias_fill,
             shield_fingerprint_script,
             ghost_burn,
             downloads_list,

@@ -16,6 +16,7 @@ pub const SEARCH_COCKPIT_JS: &str = include_str!("page_scripts/search_cockpit.js
 pub const FORCE_DARK_JS: &str = include_str!("page_scripts/force_dark.js");
 pub const CODE_FILL_JS: &str = include_str!("page_scripts/code_fill.js");
 const LOGIN_FILL_JS: &str = include_str!("page_scripts/login_fill.js");
+const SIGNUP_FILL_JS: &str = include_str!("page_scripts/signup_fill.js");
 /// Per-tab loudness; installed in every frame, does nothing until asked.
 pub const VOLUME_JS: &str = include_str!("page_scripts/volume.js");
 pub const PAGE_FILES_JS: &str = include_str!("page_scripts/page_files.js");
@@ -64,6 +65,14 @@ pub fn login_fill(origin: &str, username: &str, password: &str) -> String {
     // JSON is a JavaScript literal, so no value can break out of the call.
     let login = serde_json::json!({ "origin": origin, "username": username, "password": password });
     format!("{}({login})", expression(LOGIN_FILL_JS))
+}
+
+/// Fill a sign-up form with an alias, if the page still is on `origin`. With an
+/// empty `address` it only looks. Evaluates to the password length limit (looking),
+/// `"ok"`, `"mail_only"`, `"no_form"` or `"origin"`.
+pub fn signup_fill(origin: &str, address: &str, password: &str) -> String {
+    let job = serde_json::json!({ "origin": origin, "address": address, "password": password });
+    format!("{}({job})", expression(SIGNUP_FILL_JS))
 }
 
 /// Write a one-time code into the page, if it still is on `origin`. Evaluates to

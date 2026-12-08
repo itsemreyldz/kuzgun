@@ -123,6 +123,9 @@ export interface UIState {
   unlockWithDevice: () => Promise<void>;
   restoreVault: (path: string, password: string) => Promise<void>;
   fillPersona: () => Promise<void>;
+  /** Fill the sign-up form on screen with an alias and a new password. */
+  fillAlias: () => Promise<void>;
+  setAliasAddress: (address: string) => Promise<void>;
   lock: () => Promise<void>;
 
   newTab: (opts?: { isPrivate?: boolean; url?: string; after?: string; tag?: string | null; from?: string; container?: ContainerId; view?: Tab['view'] }) => string;
