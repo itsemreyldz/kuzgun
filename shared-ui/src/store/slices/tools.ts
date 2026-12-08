@@ -255,6 +255,13 @@ export function toolsSlice(ctx: Context) {
       set({ tabs: s.tabs.map((t) => (isLive(t) && !t.isPrivate && !keep.has(t.id) ? { ...t, asleep: true } : t)) });
     },
 
+    async easeMemory() {
+      const asleep = () => get().tabs.filter((t) => t.asleep).length;
+      const before = asleep();
+      await get().sleepBackgroundTabs();
+      if (asleep() > before) set({ toast: tx('Bellek azaldı: arka plan sekmeleri uyutuldu.') });
+    },
+
     async checkUpdates() {
       try {
         const [filters, app] = await Promise.all([bridge.refreshFilters(), bridge.appUpdateCheck()]);

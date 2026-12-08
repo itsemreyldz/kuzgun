@@ -94,6 +94,14 @@ describe('work spaces', () => {
     expect([ui().space, ui().activeTabId, ui().tabs[0]!.alarmAt]).toEqual(['daily', 'a', null]);
   });
 
+  it('offers the previous session from the palette only while there is one', () => {
+    unlocked([tab('a')]);
+    const titles = () => paletteItems().map((i) => i.title);
+    expect(titles()).not.toContain('Oturumu Geri Yükle');
+    act(() => useUI.setState({ restore: [{ url: 'https://eski.example/', title: 'Eski', pinned: false, tag: null }] }));
+    expect(titles()).toContain('Oturumu Geri Yükle');
+  });
+
   it('close with the vault and are reachable from the palette', async () => {
     unlocked([tab('a')]);
     const names = paletteItems().map((i) => i.title);

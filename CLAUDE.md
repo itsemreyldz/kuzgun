@@ -65,7 +65,7 @@ Kasa şeması değişince Android ve iOS modelleri de güncellenir; yoksa mobild
   korumaları), `daily.rs` (sekme sesi, ekran görüntüsü koruması, kur, yanıltma kasası),
   `vault_records.rs` (not, kart, erteleme komutları), `moving.rs`, `home.rs`, `network.rs` (açık Wi-Fi),
   `usbkey.rs`, `nearby.rs` (yerel ağda cihaz bulma), `mini.rs`, `containers.rs`, `phone.rs` (QR ile tek
-  seferlik dosya sunucusu), `tray.rs` (sistem tepsisi).
+  seferlik dosya sunucusu), `tray.rs` (sistem tepsisi), `governor.rs` (düşük bellek bildirimi).
 * Sayfa betikleri webview oluşturulurken sabitlenir: ayar değişikliği yeni açılan sayfalarda geçerlidir.
 
 ### Bozulmaması gerekenler (her biri gerçek bir hatadan)

@@ -280,6 +280,8 @@ export interface UIState {
   applyPulse: (status: PulseStatus) => void;
   /** Game mode: discard every page that is not on screen. */
   sleepBackgroundTabs: () => Promise<void>;
+  /** Windows is short of memory: let go of what is not on screen, and say so. */
+  easeMemory: () => Promise<void>;
 
   checkUpdates: () => Promise<void>;
   installUpdate: () => Promise<void>;

@@ -249,14 +249,15 @@ describe('KUZGUN desktop — native child webviews', function () {
   });
 
   it('Alt+R pressed in a page opens the reading view over it, and closing gives the page back', async () => {
-    const [page] = await visiblePanes();
-    await paneKey(page.label, 'r', 0x52, { alt: true });
+    // The split view of the earlier test is still on: only the front half is covered.
+    const before = await visiblePanes();
+    await paneKey(before[0].label, 'r', 0x52, { alt: true });
     await $('[data-testid="reader"] article').waitForDisplayed({ timeout: 15000 });
-    await until('the page is hidden behind it', async () => (await visiblePanes()).length === 0);
+    await until('the front page is hidden behind it', async () => (await visiblePanes()).length === before.length - 1);
     assert.ok((await text('[data-testid="reader"] article')).trim().length > 20, 'the page text is there');
     await shot('09b-reader');
     await $('[aria-label="Okuma görünümünü kapat"]').click();
-    await until('pages visible again', someVisible);
+    await until('the page is back', async () => (await visiblePanes()).length === before.length);
   });
 
   it('resting on a tab shows its card over a picture of the page', async () => {
@@ -535,6 +536,16 @@ describe('KUZGUN desktop — shield, privacy and browser features (local site)',
     await $('button=Devam et').waitForDisplayed({ timeout: 5000 });
     await $('button=Devam et').click();
     await until('restored tab loads', someVisible, { timeout: 60000, interval: 500 });
+  });
+
+  it('low memory puts background tabs to sleep and frees their pages', async () => {
+    await typeAddress(site.url);
+    await until('a page in front', someVisible, { timeout: 30000 });
+    await invoke('e2e_tray', { id: 'new-tab' });
+    await typeAddress(`${site.url}prototype`);
+    await until('two pages alive', async () => (await panes()).length >= 2, { timeout: 30000 });
+    await invoke('e2e_pressure');
+    await until('only the page on screen is left', async () => (await panes()).length === 1);
   });
 
   it('locking closes every page; unlocking offers the previous session', async () => {

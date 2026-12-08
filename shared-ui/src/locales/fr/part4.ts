@@ -118,6 +118,8 @@ const part: Dictionary = {
   "Bu sayfanın metni okunamadı.": "Impossible de lire le texte de cette page.",
   "Sayfa okunuyor…": "Lecture de la page…",
   "Gizli sekme: önizleme tutulmaz": "Onglet privé : pas d’aperçu",
+  "Bellek azaldı: arka plan sekmeleri uyutuldu.": "Mémoire faible : les onglets en arrière-plan ont été mis en veille.",
+  "Oturumu Geri Yükle": "Restaurer la session",
 };
 
 export default part;

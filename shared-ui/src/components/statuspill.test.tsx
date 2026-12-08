@@ -2,6 +2,7 @@ import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAi } from '../lib/aiState';
+import { bridge } from '../lib/bridge';
 import { makeTab, resetUIForTests, useUI } from '../store';
 import { resetBridgeMock } from '../test/bridgeMock';
 import type { DownloadItem } from '../lib/types';
@@ -50,6 +51,20 @@ describe('module boundary', () => {
     await user.click(screen.getByRole('button', { name: 'Modülü Yeniden Başlat' }));
     expect(screen.getByText('çalışıyor')).toBeInTheDocument();
     quiet.mockRestore();
+  });
+});
+
+describe('low memory', () => {
+  it('puts what is not on screen to sleep, keeps what plays, and says so once', async () => {
+    vi.mocked(bridge).panesAudible.mockResolvedValue(['b']);
+    const tabs = ['a', 'b', 'c'].map((id) => makeTab({ id, url: `https://${id}.example/` }));
+    useUI.setState({ phase: 'unlocked', tabs, activeTabId: 'a' });
+    await useUI.getState().easeMemory();
+    expect(useUI.getState().tabs.map((t) => t.asleep)).toEqual([false, false, true]);
+    expect(useUI.getState().toast).toBe('Bellek azaldı: arka plan sekmeleri uyutuldu.');
+    useUI.setState({ toast: null });
+    await useUI.getState().easeMemory();
+    expect(useUI.getState().toast).toBeNull();
   });
 });
 

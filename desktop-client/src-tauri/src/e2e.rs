@@ -274,3 +274,9 @@ pub fn e2e_tray(app: AppHandle, id: String) -> CmdResult<()> {
     crate::tray::act(&app, &id);
     Ok(())
 }
+
+/// Windows cannot be made to run out of memory in a test: say that it has.
+#[tauri::command]
+pub fn e2e_pressure(app: AppHandle) {
+    crate::governor::tell(&app);
+}

@@ -24,7 +24,9 @@ node --test "website/test/*.test.mjs" "scripts/test/*.test.mjs"
 - [x] Faz 2 — kurulum teması, 5 adımlı tanıtım, kinetik arayüz, durum kapsülü, sistem tepsisi (pencere testleri
   144/144; NSIS ve MSI yeni görsellerle derlendi, kurulum ekranları elle açılıp bakılmadı; Hello’nun PIN’siz
   olması Faz 17’de)
-- [ ] Faz 3 — okuma modu, bölünmüş ekran, çalışma alanları, kaynak yöneticisi
+- [x] Faz 3 — okuma modu, bölünmüş ekran, çalışma alanları, kaynak yöneticisi (pencere testleri 147/147; düşük
+  bellek bildirimi testte taklit edildi, CPU eşiği izlenmez; sesli okuma ve model çevirisi gerçek ses/modelle
+  değil taklitleriyle sınandı; izleyici ve indekslemenin dondurulması Faz 6’da bu olaya bağlanacak)
 - [ ] Faz 4 — indirme yöneticisi, medya yakalayıcı, pano kapsülü, dosya ilişkileri
 - [ ] Faz 5 — parmak izi gürültüsü, kapanışta silme, takma kimlik/passkey, istek duvarı
 - [ ] Faz 6 — yerel anlamsal hafıza, sayfa değişiklik dedektifi

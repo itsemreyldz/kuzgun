@@ -36,6 +36,7 @@ mod documents;
 mod downloads;
 mod extensions;
 mod gamer;
+mod governor;
 mod guards;
 mod hello;
 mod local_ai;
@@ -443,6 +444,7 @@ fn main() {
                 eprintln!("no tray icon: {e}");
             }
             network::start(app.handle());
+            governor::start(app.handle());
             usbkey::start(app.handle());
             spawn_background_updates(app.handle().clone());
             Ok(())
