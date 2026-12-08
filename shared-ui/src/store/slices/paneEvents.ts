@@ -1,0 +1,135 @@
+// What the native pages report back.
+import { tx } from '../../lib/lang';
+import { bridge } from '../../lib/bridge';
+import { isDockPane } from '../../lib/dock';
+import { panes } from '../../lib/panes';
+import { OPEN_RING_EVENT } from '../../lib/radial';
+import { titleFor } from '../../lib/url';
+import { type UIState } from '../types';
+import { HELD_BACK, publicNetwork } from '../model';
+import { dressPage, scheduleVisit } from '../effects';
+import { type Context } from '../context';
+
+export function paneEventsSlice(ctx: Context) {
+  const { set, get, patchTab, fail, forgetModes, settle } = ctx;
+  return {
+    applyPaneEvent(ev) {
+      if (get().ghost && ev.kind !== 'ghost') return;
+      switch (ev.kind) {
+        case 'location':
+          // The page moved on its own (link, redirect, script): follow it without re-navigating.
+          patchTab(ev.id, (t) => (t.url === ev.url ? t : { ...t, url: ev.url, title: titleFor(ev.url), error: null }));
+          forgetModes(ev.id);
+          scheduleVisit(ev.id);
+          break;
+        case 'title': {
+          const title = ev.title.trim();
+          if (!title) break;
+          patchTab(ev.id, (t) => (t.title === title ? t : { ...t, title }));
+          scheduleVisit(ev.id);
+          break;
+        }
+        case 'blocked':
+          set({ toast: tx('Kalkan engelledi: {0}', titleFor(ev.url)) });
+          patchTab(ev.id, (t) =>
+            ev.current
+              ? { ...t, url: ev.current, title: titleFor(ev.current) }
+              : { ...t, url: ev.url, title: titleFor(ev.url), error: { code: 'blocked', url: ev.url } },
+          );
+          break;
+        case 'ring': {
+          // Page coordinates → window coordinates, then open the ring there.
+          const r = panes.rectOf(ev.id);
+          window.dispatchEvent(new CustomEvent(OPEN_RING_EVENT, { detail: { x: (r?.x ?? 0) + ev.x, y: (r?.y ?? 0) + ev.y } }));
+          break;
+        }
+        case 'ghost':
+          void get().toggleGhost();
+          break;
+        case 'focus': {
+          const { split, activeTabId } = get();
+          if (split.enabled && ev.id !== activeTabId && (ev.id === split.left || ev.id === split.right)) get().selectTab(ev.id);
+          break;
+        }
+        case 'shortcut':
+          void bridge.shellFocus().catch(() => {});
+          // Ctrl+W inside a pinned app closes its pane, not the tab behind it.
+          if (ev.action === 'close_tab' && isDockPane(ev.id)) get().closeDock();
+          else if (ev.action === 'next_tab' || ev.action === 'prev_tab') get().openSwitcher(ev.action === 'next_tab' ? 1 : -1, true);
+          else get().runShortcut(ev.action);
+          break;
+        case 'open_tab': {
+          const opener = get().tabs.find((t) => t.id === ev.id);
+          // A link stays in its opener's container (a temporary one gets its own, still apart).
+          if (opener) get().newTab({ url: ev.url, isPrivate: opener.isPrivate, after: opener.id, tag: opener.tag, from: opener.id, container: opener.container });
+          else if (isDockPane(ev.id)) get().newTab({ url: ev.url });
+          break;
+        }
+        case 'loaded':
+          // A finished load disproves a load error, never a warning: the page that was
+          // typed away from can finish after the next address was already stopped.
+          patchTab(ev.id, (t) => (t.error && !HELD_BACK.includes(t.error.code) ? { ...t, error: null } : t));
+          forgetModes(ev.id);
+          settle(ev.id);
+          // The shell applies the saved light; a mode or the sunset may ask for more.
+          if (get().ambient !== 'home' || get().sunset) dressPage(ev.id);
+          break;
+        case 'gesture':
+          if (ev.gesture === 'close') {
+            if (isDockPane(ev.id)) get().closeDock();
+            else get().closeTab(ev.id);
+          }
+          else void bridge.paneHistory(ev.id, ev.gesture).catch(fail);
+          break;
+        case 'peek':
+          // Nothing is fetched ahead of a click on a network anyone can listen to.
+          if (publicNetwork(get())) break;
+          // Many links have nothing to preview; that is not worth a message.
+          void bridge.linkPreview(ev.id, ev.url, ev.x, ev.y).catch(() => {});
+          break;
+        case 'swapped':
+          set({ toast: tx('Bir program kopyaladığınız ödeme adresini değiştirmeye çalıştı. Doğru adres panoya geri kondu; bilgisayarınızı taratın.') });
+          break;
+        case 'word':
+          if (get().vault?.data.settings.dictionary) void import('../../lib/aiSession').then((ai) => ai.defineWord(ev));
+          break;
+        case 'menu':
+          if (ev.action === 'basket') {
+            get().addToBasket([ev.value]);
+            set({ toast: tx('Sepete eklendi.') });
+          } else {
+            void get().hideElement(ev.id);
+          }
+          break;
+        case 'media':
+          set((s) => {
+            const known = s.mediaPages[ev.id] ?? [];
+            return known.includes(ev.url) ? {} : { mediaPages: { ...s.mediaPages, [ev.id]: [...known, ev.url].slice(-20) } };
+          });
+          break;
+        case 'load_error':
+          patchTab(ev.id, (t) => ({ ...t, error: { code: ev.code, url: ev.url } }));
+          break;
+        case 'lookalike':
+          patchTab(ev.id, (t) => ({
+            ...t,
+            url: ev.url,
+            title: titleFor(ev.url),
+            error: { code: 'lookalike', url: ev.url, shown: ev.shown, imitates: ev.imitates },
+          }));
+          break;
+        case 'insecure':
+          patchTab(ev.id, (t) => ({ ...t, url: ev.url, title: titleFor(ev.url), error: { code: 'insecure', url: ev.url } }));
+          break;
+        case 'audio':
+          // Only KUZGUN mutes a page, so the engine's `muted` just echoes an order of
+          // ours (a tab's own choice, or a silent mode) and is not taken as a choice.
+          patchTab(ev.id, (t) => (t.playing === ev.playing ? t : { ...t, playing: ev.playing }));
+          break;
+        case 'refused':
+          set({ toast: tx('Tehlikeli dosya engellendi: "{0}" belge gibi görünen bir program.', ev.file_name) });
+          break;
+      }
+    },
+  } satisfies Partial<UIState>;
+}

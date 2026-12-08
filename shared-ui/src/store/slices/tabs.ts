@@ -1,0 +1,417 @@
+// Opening, closing, ordering, sleeping and snoozing tabs.
+import { tx, locale } from '../../lib/lang';
+import { bridge, requestAttention } from '../../lib/bridge';
+import { type SpaceId } from '../../lib/spaces';
+import { thumbs } from '../../lib/thumbs';
+import { isDistracting } from '../../lib/ambient';
+import { titleFor } from '../../lib/url';
+import { type Tab } from '../../lib/types';
+import { MODE_TOOL, MODE_MISSING, MAX_CLOSED_TABS, type UIState } from '../types';
+import { newTabTitle, newId, makeTab, noSplit, closedOverlays, visibleIds, activeTab, canSleep, SUSPEND_AFTER_MS, canSuspend, pinnedFirst, enforceLiveLimit } from '../model';
+import { hiddenIds, visitTimers, scheduleVisit } from '../effects';
+import { type Context } from '../context';
+import { memo } from '../memo';
+
+export function tabsSlice(ctx: Context) {
+  const { set, get, patchTab, fail, vaultOp, withDefaults, forgetModes } = ctx;
+  return {
+    newTab(opts = {}) {
+      const id = newId();
+      // A temporary tab is also private: no history, not saved, nothing offered later.
+      const isPrivate = !!opts.isPrivate || opts.container === 'temp' || get().space === 'ghost';
+      const tab = withDefaults(makeTab({ id, url: opts.url ?? '', isPrivate, tag: opts.tag ?? null }));
+      if (opts.from) tab.from = opts.from;
+      if (opts.container) tab.container = opts.container;
+      set((s) => {
+        const tabs = [...s.tabs];
+        const after = opts.after ? tabs.findIndex((t) => t.id === opts.after) : -1;
+        tabs.splice(after >= 0 ? after + 1 : tabs.length, 0, tab);
+        return { tabs: pinnedFirst(tabs) };
+      });
+      get().selectTab(id);
+      set((s) => ({ tabs: enforceLiveLimit(s.tabs, visibleIds(s)) }));
+      if (!tab.url) get().focusAddress();
+      else scheduleVisit(id);
+      return id;
+    },
+
+    closeTab(id) {
+      clearTimeout(visitTimers.get(id));
+      visitTimers.delete(id);
+      const before = get();
+      const index = before.tabs.findIndex((t) => t.id === id);
+      if (index < 0) return;
+      const gone = before.tabs[index]!;
+      if (gone.url && !gone.isPrivate) {
+        memo.closed = [...memo.closed, { url: gone.url, tag: gone.tag, container: gone.container, after: before.tabs[index - 1]?.id }].slice(-MAX_CLOSED_TABS);
+      }
+      forgetModes(id);
+      thumbs.forget(id);
+      const tabs = before.tabs.filter((t) => t.id !== id);
+      const inSplit = before.split.enabled && (before.split.left === id || before.split.right === id);
+      const partner = before.split.left === id ? before.split.right : before.split.left;
+      set({ tabs, split: inSplit ? { ...before.split, enabled: false, left: null, right: null } : before.split });
+      if (before.activeTabId === id) {
+        const next = (inSplit ? tabs.find((t) => t.id === partner) : undefined) ?? tabs[Math.min(index, tabs.length - 1)];
+        set({ activeTabId: null });
+        if (next) get().selectTab(next.id);
+      }
+      if (get().tabs.length === 0) get().newTab();
+    },
+
+    openSweep(keep) {
+      const id = keep ?? get().activeTabId;
+      if (!id || !get().tabs.find((t) => t.id === id)?.url) {
+        set({ toast: tx('Süpürge için önce ana sekmenizde bir sayfa açın.') });
+        return;
+      }
+      set({ ...closedOverlays, sweeping: id });
+    },
+
+    closeSweep: () => set({ sweeping: null }),
+
+    runSweep(ids) {
+      const keep = get().sweeping;
+      set({ sweeping: null });
+      if (keep) get().selectTab(keep);
+      for (const id of ids) get().closeTab(id);
+      set({ toast: tx('{0} sekme süpürüldü.', ids.length) });
+    },
+
+    openDock(url) {
+      set((s) => ({
+        dockOpen: s.dockOpen === url ? null : url,
+        dockLive: s.dockLive.includes(url) ? s.dockLive : [...s.dockLive, url],
+      }));
+    },
+
+    closeDock: () => set({ dockOpen: null }),
+
+    async pinToDock(tabId) {
+      const tab = get().tabs.find((t) => t.id === tabId);
+      if (!tab?.url || tab.isPrivate) return;
+      if ((get().vault?.data.dock.length ?? 0) >= 4 && !get().vault?.data.dock.some((a) => a.url === tab.url)) {
+        set({ toast: tx('Hızlı Dok dolu: en çok dört uygulama. Birini sağ tıklayıp çıkarın.') });
+        return;
+      }
+      await vaultOp(() => bridge.dockAdd(tab.title, tab.url), tx('Hızlı Dok’a sabitlendi.'));
+    },
+
+    async unpinDock(url) {
+      set((s) => ({ dockOpen: s.dockOpen === url ? null : s.dockOpen, dockLive: s.dockLive.filter((u) => u !== url) }));
+      await vaultOp(() => bridge.dockRemove(url));
+    },
+
+    describeBookmark: (id, note, cover) => vaultOp(() => bridge.describeBookmark(id, note, cover)),
+
+    setMini(on) {
+      if (on === get().mini) return;
+      set(on ? { ...closedOverlays, mini: true } : { mini: false });
+      void bridge.miniMode(on, get().miniOnTop)?.catch(() => set({ mini: false }));
+    },
+
+    setMiniOnTop(on) {
+      set({ miniOnTop: on });
+      if (get().mini) void bridge.miniMode(true, on)?.catch(() => {});
+    },
+
+    async mediaToggle(id, play) {
+      try {
+        const found = (await bridge.paneTool<{ i: number; paused: boolean }[]>(id, 'media')) ?? [];
+        // Pause what is playing; resume the first thing that is not.
+        for (const m of play ? found.filter((x) => x.paused).slice(0, 1) : found.filter((x) => !x.paused)) {
+          await bridge.paneTool(id, 'control', [m.i, play ? 'play' : 'pause']);
+        }
+      } catch (e) {
+        fail(e);
+      }
+    },
+
+    setAmbient(mode) {
+      if (mode === get().ambient) return;
+      set({ ambient: mode, revealed: false });
+      const s = get();
+      // The tab in front is never hidden, so step off a distracting one.
+      const front = activeTab(s);
+      if (mode !== 'home' && front && isDistracting(front.url)) {
+        const calm = [...s.tabs].filter((t) => !isDistracting(t.url)).sort((a, b) => b.lastActive - a.lastActive)[0];
+        if (calm) s.selectTab(calm.id);
+        else s.newTab();
+      }
+    },
+
+    setSunset(on) {
+      if (on !== get().sunset) set({ sunset: on });
+    },
+
+    toggleRevealed: () => set((s) => ({ revealed: !s.revealed })),
+
+    openSwitcher(step, fromPage = false) {
+      const { tabs, activeTabId, switcher, ghost } = get();
+      if (switcher) return get().moveSwitcher(step);
+      const hidden = hiddenIds(get());
+      const ids = tabs.map((t) => t.id).filter((id) => !hidden.includes(id));
+      if (ghost || ids.length < 2) return;
+      const here = Math.max(0, ids.indexOf(activeTabId ?? ''));
+      set({ ...closedOverlays, switcher: { ids, index: (here + step + ids.length) % ids.length, fromPage } });
+    },
+
+    moveSwitcher(step) {
+      set((s) => {
+        if (!s.switcher) return {};
+        const n = s.switcher.ids.length;
+        return { switcher: { ...s.switcher, index: (((s.switcher.index + step) % n) + n) % n } };
+      });
+    },
+
+    commitSwitcher(id) {
+      const { switcher } = get();
+      if (!switcher) return;
+      set({ switcher: null });
+      get().selectTab(id ?? switcher.ids[switcher.index]!);
+    },
+
+    cancelSwitcher: () => set({ switcher: null }),
+
+    switchSpace(id) {
+      const s = get();
+      if (id === s.space || s.ghost || s.phase !== 'unlocked') return;
+      const parked = { ...s.parked };
+      // Leaving the ghost space closes its tabs; any other space keeps them, unloaded.
+      if (s.space !== 'ghost') {
+        const kept = s.tabs.filter((t) => t.url || t.pinned).map((t) => ({ ...t, asleep: !!t.url, playing: false }));
+        if (kept.length) parked[s.space] = { tabs: kept, active: s.activeTabId };
+        else delete parked[s.space];
+      }
+      const next = parked[id];
+      delete parked[id];
+      for (const t of s.tabs) {
+        clearTimeout(visitTimers.get(t.id));
+        visitTimers.delete(t.id);
+      }
+      set({ ...closedOverlays, space: id, parked, tabs: next?.tabs ?? [], activeTabId: null, split: noSplit, pageModes: {} });
+      const active = next?.tabs.find((t) => t.id === next.active) ?? next?.tabs[0];
+      if (active) get().selectTab(active.id);
+      else get().newTab();
+    },
+
+    reopenTab() {
+      const last = memo.closed.pop();
+      if (!last) {
+        set({ toast: tx('Geri açılacak bir sekme yok.') });
+        return;
+      }
+      get().newTab({ url: last.url, tag: last.tag, after: last.after, container: last.container });
+    },
+
+    async setPageMode(mode, on, term) {
+      const tab = activeTab(get());
+      if (!tab?.url || tab.error) return;
+      try {
+        const found = await bridge.paneTool<boolean | number>(tab.id, MODE_TOOL[mode], mode === 'radar' ? [on, term ?? ''] : [on]);
+        if (on && !found) set({ toast: MODE_MISSING[mode] });
+        set((s) => ({ pageModes: { ...s.pageModes, [tab.id]: { ...s.pageModes[tab.id], [mode]: on && !!found } } }));
+      } catch (e) {
+        fail(e);
+      }
+    },
+
+    async hideElement(id) {
+      const tab = get().tabs.find((t) => t.id === id);
+      if (!tab?.url) return;
+      try {
+        const selector = await bridge.paneTool<string>(id, 'hideLast');
+        if (!selector) {
+          set({ toast: tx('Bu öğe gizlenemiyor.') });
+          return;
+        }
+        // A private tab leaves no trace in the vault.
+        if (tab.isPrivate) {
+          set({ toast: tx('Öğe gizlendi. Gizli sekmede kalıcı olarak kaydedilmez.') });
+          return;
+        }
+        const prefs = await bridge.sitePrefs(tab.url);
+        const vault = await bridge.sitePrefsSet(tab.url, { ...prefs, hidden: [...prefs.hidden, selector] });
+        set({ vault, toast: tx('Öğe bu sitede artık görünmeyecek. Sayfa araçlarından geri getirebilirsiniz.') });
+      } catch (e) {
+        fail(e);
+      }
+    },
+
+    closeOtherTabs(id) {
+      for (const t of get().tabs) if (t.id !== id && !t.pinned) get().closeTab(t.id);
+      get().selectTab(id);
+    },
+
+    selectTab(id) {
+      const s = get();
+      if (!s.tabs.some((t) => t.id === id)) return;
+      const split = { ...s.split };
+      if (split.enabled && split.left !== id && split.right !== id) {
+        // The chosen tab takes the place of the focused side.
+        if (s.activeTabId === split.right) split.right = id;
+        else split.left = id;
+      }
+      const now = Date.now();
+      const leaving = visibleIds(s);
+      const entering = visibleIds({ split, activeTabId: id });
+      set({
+        activeTabId: id,
+        split,
+        tabs: s.tabs.map((t) => {
+          // A page that wakes up is silent until the engine says otherwise.
+          if (entering.includes(t.id)) return { ...t, asleep: false, suspended: false, playing: t.asleep ? false : t.playing, lastActive: now };
+          return leaving.includes(t.id) ? { ...t, lastActive: now } : t;
+        }),
+      });
+    },
+
+    cycleTab(step) {
+      const { tabs, activeTabId } = get();
+      const i = tabs.findIndex((t) => t.id === activeTabId);
+      const next = tabs[(i + step + tabs.length) % tabs.length];
+      if (next) get().selectTab(next.id);
+    },
+
+    togglePin(id) {
+      set((s) => ({ tabs: pinnedFirst(s.tabs.map((t) => (t.id === id ? { ...t, pinned: !t.pinned } : t))) }));
+    },
+
+    setTag(id, tag) {
+      patchTab(id, (t) => ({ ...t, tag }));
+    },
+
+    sleepTab(id) {
+      const s = get();
+      if (visibleIds(s).includes(id)) return;
+      patchTab(id, (t) => (t.url ? { ...t, asleep: true } : t));
+    },
+
+    async suspendIdleTabs() {
+      const s = get();
+      if (!s.vault?.data.settings.memory_saver || s.ghost) return;
+      const visible = visibleIds(s);
+      const downloading = s.downloads.filter((d) => d.state === 'active').map((d) => d.pane);
+      const due = s.tabs.filter((t) => canSuspend(t, visible) && Date.now() - t.lastActive >= SUSPEND_AFTER_MS);
+      for (const t of due) {
+        const frozen = !downloading.includes(t.id) && (await bridge.paneSuspend(t.id).catch(() => false));
+        // Refused: look again after another period instead of at once.
+        patchTab(t.id, (x) => (frozen ? { ...x, suspended: true } : { ...x, lastActive: Date.now() }));
+      }
+    },
+
+    async sleepIdleTabs() {
+      const s = get();
+      const settings = s.vault?.data.settings;
+      if (!settings?.memory_saver || s.ghost) return;
+      const limit = settings.sleep_after_minutes * 60_000;
+      const due = (state: UIState) => {
+        const visible = visibleIds(state);
+        return state.tabs.filter((t) => canSleep(t, visible) && Date.now() - t.lastActive >= limit);
+      };
+      if (due(s).length === 0) return;
+      let busy: string[] = [];
+      try {
+        busy = await bridge.panesAudible();
+      } catch {
+        return; // never discard a page we cannot check
+      }
+      busy = busy.concat(get().downloads.filter((d) => d.state === 'active').map((d) => d.pane));
+      const ids = due(get()).map((t) => t.id);
+      set((now) => ({
+        tabs: now.tabs.map((t) => {
+          if (!ids.includes(t.id)) return t;
+          // Playing or downloading counts as use: look again after another period.
+          return busy.includes(t.id) ? { ...t, lastActive: Date.now() } : { ...t, asleep: true };
+        }),
+      }));
+    },
+
+    goHome(id) {
+      clearTimeout(visitTimers.get(id));
+      visitTimers.delete(id);
+      patchTab(id, (t) => ({ ...t, url: '', title: newTabTitle(), error: null, asleep: false, playing: false, dark: false }));
+    },
+
+    toggleMute(id) {
+      patchTab(id, (t) => ({ ...t, muted: !t.muted }));
+    },
+
+    setVolume(id, volume) {
+      const next = Math.round(Math.min(100, Math.max(0, volume)));
+      patchTab(id, (t) => ({ ...t, volume: next, muted: next === 0 ? t.muted : false }));
+    },
+
+    async proceedLookalike(id) {
+      const error = get().tabs.find((t) => t.id === id)?.error;
+      if (error?.code !== 'lookalike') return;
+      try {
+        await bridge.lookalikeAllow(error.url);
+        patchTab(id, (t) => ({ ...t, url: error.url, title: titleFor(error.url), error: null }));
+      } catch (e) {
+        fail(e);
+      }
+    },
+
+    async proceedInsecure(id) {
+      const error = get().tabs.find((t) => t.id === id)?.error;
+      if (error?.code !== 'insecure') return;
+      try {
+        await bridge.insecureAllow(error.url);
+        patchTab(id, (t) => ({ ...t, url: error.url, title: titleFor(error.url), error: null }));
+      } catch (e) {
+        fail(e);
+      }
+    },
+
+    async snooze(id, wakeMs) {
+      const tab = get().tabs.find((t) => t.id === id);
+      if (!tab?.url || tab.isPrivate) {
+        set({ toast: tx('Gizli veya boş sekme ertelenemez.') });
+        return;
+      }
+      const when = new Date(wakeMs).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+      if (await vaultOp(() => bridge.snoozeTab(tab.url, tab.title, wakeMs), tx('Sekme ertelendi: {0} tarihinde açılacak.', when))) {
+        get().closeTab(id);
+      }
+    },
+
+    async wakeSnoozed() {
+      if (get().phase !== 'unlocked' || get().ghost) return;
+      try {
+        const { tabs, view } = await bridge.snoozeWakeDue();
+        set({ vault: view });
+        for (const t of tabs) {
+          const woken = withDefaults(makeTab({ id: newId(), url: t.url, title: t.title || titleFor(t.url), asleep: true }));
+          set((s) => ({ tabs: pinnedFirst([...s.tabs, woken]) }));
+        }
+        if (tabs.length) set({ toast: tabs.length === 1 ? tx('Ertelenen sekme geri geldi: {0}', tabs[0]!.title) : tx('{0} ertelenen sekme geri geldi.', tabs.length) });
+      } catch (e) {
+        fail(e);
+      }
+    },
+
+    async cancelSnooze(id) {
+      await vaultOp(() => bridge.snoozeRemove(id));
+    },
+
+    setAlarm(id, minutes) {
+      patchTab(id, (t) => ({ ...t, alarmAt: minutes === null ? null : Date.now() + minutes * 60_000 }));
+      if (minutes !== null) set({ toast: tx('Geri sayım başladı: {0} dakika.', minutes) });
+    },
+
+    fireAlarms() {
+      const ring = (t: Tab) => t.alarmAt !== null && t.alarmAt <= Date.now();
+      const waiting = Object.entries(get().parked).flatMap(([space, p]) => p.tabs.filter(ring).map((t) => ({ space: space as SpaceId, t })));
+      const due = [...get().tabs.filter(ring).map((t) => ({ space: get().space, t })), ...waiting];
+      for (const { space, t } of due) {
+        // A countdown in another space brings that space forward.
+        get().switchSpace(space);
+        patchTab(t.id, (x) => ({ ...x, alarmAt: null }));
+        get().selectTab(t.id);
+        set({ toast: tx('Süre doldu: {0}', t.title) });
+      }
+      if (due.length) void requestAttention();
+    },
+  } satisfies Partial<UIState>;
+}

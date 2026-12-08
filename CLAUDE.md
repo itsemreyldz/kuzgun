@@ -27,8 +27,13 @@ Slogan: *"İz Bırakma. Görünmez Kal."* / *"Zero Trace. Pure Speed."*
 | `shared-ui/` | React 19 + TypeScript + Tailwind 4 + zustand arayüzü |
 | `e2e/` | Gerçek WebView2 penceresini süren WebdriverIO testleri |
 | `website/` | Bağımsız statik tanıtım sitesi (derleme yok, uzaktan kaynak yok) |
+| `scripts/` | `audit.mjs` (commit öncesi tarama), `doctor.mjs` (ortam denetimi) |
 | `.github/workflows/release.yml` | `v*` etiketiyle derle, imzala, GitHub Releases'a yükle |
 | `android-client/`, `ios-client/` | UniFFI iskeletleri (bu makinede derlenemez) |
+
+**Dosya sınırı:** hiçbir `.rs`/`.ts`/`.tsx` dosyası 600 satırı aşmaz (`scripts/audit.mjs` zorlar). Rust testleri
+modülün yanındaki `<modül>/tests.rs` dosyasındadır; arayüz deposu `shared-ui/src/store/` altında dilimlidir,
+sözlükler `locales/<dil>/part*.ts` parçalarıdır. 2.0 çalışmasının durumu `PROGRESS_V2.md`'dedir.
 
 ### core-vault
 `memory` (zeroize + VirtualLock/mlock), `crypto` (Argon2id 64 MB/3/4, XChaCha20-Poly1305, BLAKE3),
@@ -113,7 +118,8 @@ cargo test --workspace                     # Rust birim testleri
 cargo clippy --workspace --all-targets
 cd shared-ui && npm run typecheck && npm test
 cd e2e && npm run all                      # gerçek WebView2 penceresi (bazı testler internet ister)
-node --test "website/test/*.test.mjs"
+node --test "website/test/*.test.mjs" "scripts/test/*.test.mjs"
+node scripts/audit.mjs                     # her commit öncesi
 ```
 
 Yayın paketi: `desktop-client` içinde `npm run build` (NSIS + MSI), ardından `npm run portable`.

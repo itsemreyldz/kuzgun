@@ -1,0 +1,142 @@
+// Page lighting, tab sound and the delayed writes of history and session.
+import { bridge } from '../lib/bridge';
+import { isDistracting, VOLUME_FACTOR, warmthFor } from '../lib/ambient';
+import { type VaultData, type VaultView } from '../lib/types';
+import { DUCK_FACTOR, VISIT_DELAY_MS, SESSION_DELAY_MS, type UIState } from './types';
+import { visibleIds, isLive, wholeSession } from './model';
+import { memo } from './memo';
+import { useUI } from './index';
+
+// ───────────────────────────── ambient modes ─────────────────────────────
+
+/** Tabs an ambient mode keeps out of the strip: distracting ones not on screen. */
+export function hiddenIds(s: Pick<UIState, 'ambient' | 'revealed' | 'tabs' | 'split' | 'activeTabId'>): string[] {
+  if (s.ambient === 'home' || s.revealed) return [];
+  const shown = visibleIds(s);
+  return s.tabs.filter((t) => !shown.includes(t.id) && isDistracting(t.url)).map((t) => t.id);
+}
+
+/** Tabs night mode itself turned dark, to be turned back. */
+export const darkened = new Set<string>();
+
+export type Look = Pick<UIState, 'ambient' | 'sunset' | 'vault'>;
+export const warmthNow = (s: Look) => warmthFor(s.vault?.data.settings.warm_filter ?? 0, s.ambient, s.sunset);
+
+/** Give one page the current light (and, at night, the dark). */
+export function dressPage(id: string) {
+  const s = useUI.getState();
+  const t = s.tabs.find((x) => x.id === id);
+  if (!t?.url || t.error) return;
+  if (!t.asleep) void bridge.paneTool(id, 'warm', [warmthNow(s)])?.catch(() => {});
+  if (s.ambient === 'night' && !t.dark) {
+    darkened.add(id);
+    void bridge.paneForceDark(id, true)?.catch(() => {});
+    useUI.setState((now) => ({ tabs: now.tabs.map((x) => (x.id === id ? { ...x, dark: true } : x)) }));
+  }
+}
+
+/** Apply a change of mode or of sunset to everything that is open. */
+export function applyAmbient() {
+  const s = useUI.getState();
+  void bridge.noticesQuiet(s.ambient !== 'home' || s.sunset)?.catch(() => {});
+  if (s.ambient !== 'night') {
+    for (const id of darkened) {
+      if (!s.tabs.some((t) => t.id === id)) continue;
+      void bridge.paneForceDark(id, false)?.catch(() => {});
+      useUI.setState((now) => ({ tabs: now.tabs.map((x) => (x.id === id ? { ...x, dark: false } : x)) }));
+    }
+    darkened.clear();
+  }
+  for (const t of s.tabs) dressPage(t.id);
+  syncAudio();
+}
+
+// ───────────────────────────── sound ─────────────────────────────
+
+/** Playing tabs, oldest first: the newest one keeps its volume. */
+/** What the shell was last told per tab (`muted:volume`). */
+export const sentAudio = new Map<string, string>();
+
+/** Push each page's mute and loudness to the shell when they differ from what it has. */
+export function syncAudio() {
+  const s = useUI.getState();
+  const duck = !!s.vault?.data.settings.auto_duck;
+  const audible = s.tabs.filter((t) => isLive(t) && t.playing && !t.muted).map((t) => t.id);
+  memo.playOrder = [...memo.playOrder.filter((id) => audible.includes(id)), ...audible.filter((id) => !memo.playOrder.includes(id))];
+  const newest = memo.playOrder[memo.playOrder.length - 1];
+  for (const t of s.tabs) {
+    if (!isLive(t)) continue;
+    const ducked = duck && t.id !== newest && memo.playOrder.includes(t.id);
+    const factor = VOLUME_FACTOR[s.ambient];
+    const own = ducked ? t.volume * DUCK_FACTOR : t.volume;
+    // A silent mode mutes and leaves the level alone.
+    const muted = t.muted || factor === 0;
+    const volume = Math.round(factor === 0 ? own : own * factor);
+    const key = `${muted}:${volume}`;
+    if ((sentAudio.get(t.id) ?? 'false:100') === key) continue;
+    sentAudio.set(t.id, key);
+    void bridge.paneSetAudio(t.id, muted, volume).catch(() => sentAudio.delete(t.id));
+  }
+}
+
+// ───────────────────────────── debounced persistence ─────────────────────────────
+
+export const visitTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+export function cancelTimers() {
+  for (const t of visitTimers.values()) clearTimeout(t);
+  visitTimers.clear();
+  if (memo.sessionTimer) clearTimeout(memo.sessionTimer);
+  memo.sessionTimer = null;
+}
+
+export const patchData = (vault: VaultView | null, patch: Partial<VaultData>): VaultView | null =>
+  vault && { ...vault, data: { ...vault.data, ...patch } };
+
+/** Record a page in the encrypted history once its title has settled. */
+export function scheduleVisit(id: string) {
+  clearTimeout(visitTimers.get(id));
+  visitTimers.set(
+    id,
+    setTimeout(async () => {
+      visitTimers.delete(id);
+      const s = useUI.getState();
+      const tab = s.tabs.find((t) => t.id === id);
+      if (!tab?.url || tab.isPrivate || tab.error || s.ghost || !s.vault?.data.settings.save_history) return;
+      try {
+        const entry = await bridge.historyRecord(tab.url, tab.title);
+        if (!entry) return;
+        useUI.setState((now) => ({
+          vault: patchData(now.vault, {
+            history: [entry, ...(now.vault?.data.history ?? []).filter((h) => h.url !== entry.url)],
+          }),
+        }));
+      } catch {
+        /* history is best-effort */
+      }
+    }, VISIT_DELAY_MS),
+  );
+}
+
+export async function saveSessionNow() {
+  if (memo.sessionTimer) clearTimeout(memo.sessionTimer);
+  memo.sessionTimer = null;
+  const s = useUI.getState();
+  if (s.phase !== 'unlocked' || s.ghost) return;
+  const tabs = wholeSession(s);
+  // While the previous session is still on offer, an empty browser must not erase it.
+  if (tabs.length === 0 && s.restore) return;
+  const key = JSON.stringify(tabs);
+  if (key === memo.savedSession) return;
+  memo.savedSession = key;
+  try {
+    await bridge.sessionSave(tabs);
+  } catch {
+    memo.savedSession = '';
+  }
+}
+
+export function scheduleSessionSave() {
+  if (memo.sessionTimer) clearTimeout(memo.sessionTimer);
+  memo.sessionTimer = setTimeout(() => void saveSessionNow(), SESSION_DELAY_MS);
+}

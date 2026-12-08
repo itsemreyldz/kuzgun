@@ -1,0 +1,204 @@
+// What the vault holds and what the shell says about it.
+import type { PinnedSite, Macro } from './runtime';
+
+import type { ContainerId } from '../containers';
+// Mirrors the serde types exposed by desktop-client/src-tauri (and core-vault).
+
+export type DecoyKind = 'news' | 'weather';
+
+export interface Settings {
+  auto_update: boolean;
+  shield_enabled: boolean;
+  block_third_party_cookies: boolean;
+  fingerprint_guard: boolean;
+  ghost_decoy: DecoyKind;
+  save_history: boolean;
+  memory_saver: boolean;
+  sleep_after_minutes: number;
+  preconnect: boolean;
+  /** Search with Google, dressed as KUZGUN Search (off: DuckDuckGo). */
+  search_cockpit: boolean;
+  cookie_banners: boolean;
+  youtube_cleaner: boolean;
+  game_mode_auto: boolean;
+  dpi_optimize: boolean;
+  /** Load the user's browser extensions (takes effect after a restart). */
+  extensions_enabled: boolean;
+  show_status_bar: boolean;
+  strip_tracking: boolean;
+  lookalike_warning: boolean;
+  public_wifi_shield: boolean;
+  capture_guard: boolean;
+  vertical_tabs: boolean;
+  group_tabs: boolean;
+  auto_duck: boolean;
+  link_hints: boolean;
+  mouse_gestures: boolean;
+  link_preview: boolean;
+  link_preview_hover: boolean;
+  form_recovery: boolean;
+  video_memory: boolean;
+  clipboard_guard: boolean;
+  dictionary: boolean;
+  /** Warm light over pages, in percent (0 = off). */
+  warm_filter: number;
+  webrtc_guard: boolean;
+  auto_dark: boolean;
+  change_highlight: boolean;
+  /** "HH:MM" when the evening look begins; empty = off. */
+  sunset_at: string;
+  /** Recognise a copied parcel number on the start page. */
+  parcel_card: boolean;
+}
+
+/** What the user chose for one site. */
+export interface SitePrefs {
+  host: string;
+  /** CSS selectors kept hidden. */
+  hidden: string[];
+  /** Percent; 0 leaves the page alone. */
+  font_scale: number;
+  font: '' | 'serif' | 'sans' | 'mono';
+  /** Percent; 0 leaves the player alone. */
+  video_speed: number;
+  video_quality: string;
+}
+
+/** Settings that belong to this computer and are never synced. */
+export interface LocalConfig {
+  ai_endpoint: string;
+  ai_model: string;
+  speech_endpoint: string;
+  speech_model: string;
+  /** Set only by picking the program in a file window. */
+  ffmpeg: string;
+}
+
+export type ThemePreset = 'onyx' | 'frost' | 'emerald' | 'oled';
+
+export interface Theme {
+  preset: ThemePreset;
+  accent: string;
+  ghost_accent: string;
+  glass_opacity: number;
+}
+
+export interface Bookmark {
+  id: string;
+  title: string;
+  url: string;
+  created_ms: number;
+  /** '' = top level */
+  folder: string;
+  note?: string;
+  /** A small `data:image/…` picture for the card view. */
+  cover?: string;
+}
+
+/** A web app pinned to the left edge. */
+export interface DockApp {
+  url: string;
+  title: string;
+}
+
+export interface HistoryEntry {
+  url: string;
+  title: string;
+  last_visit_ms: number;
+  visits: number;
+}
+
+export interface SessionTab {
+  /** Work space id; absent = everyday browsing. */
+  space?: string;
+  container?: ContainerId;
+  url: string;
+  title: string;
+  pinned: boolean;
+  tag: string | null;
+}
+
+export interface VaultData {
+  schema_version: number;
+  settings: Settings;
+  theme: Theme;
+  bookmarks: Bookmark[];
+  folders: string[];
+  history: HistoryEntry[];
+  session: SessionTab[];
+  shield_exceptions: string[];
+  filter_serial: number;
+  hardware_seed: number;
+  snoozed: SnoozedTab[];
+  sites: SitePrefs[];
+  local: LocalConfig;
+  macros: Macro[];
+  dock: DockApp[];
+  pins?: PinnedSite[];
+  feeds?: PinnedSite[];
+}
+
+export interface SnoozedTab {
+  id: string;
+  url: string;
+  title: string;
+  wake_ms: number;
+}
+
+export interface NoteMeta {
+  id: string;
+  title: string;
+  updated_ms: number;
+  /** The page the note belongs to; empty for a free note. */
+  url: string;
+}
+
+export interface CardMeta {
+  id: string;
+  label: string;
+  holder: string;
+  brand: string;
+  last4: string;
+  exp_month: number;
+  exp_year: number;
+}
+
+export interface CardInput {
+  label: string;
+  holder: string;
+  number: string;
+  exp_month: number;
+  exp_year: number;
+}
+
+export interface HealthIssue {
+  id: string;
+  title: string;
+  username: string;
+  weak: boolean;
+  reused_with: number;
+}
+
+export interface Rates {
+  date: string;
+  lira_per: Record<string, number>;
+}
+
+export interface VaultView {
+  data: VaultData;
+  generation: number;
+  recovered: boolean;
+  migrated_from: number | null;
+  key_locked: boolean;
+}
+
+export interface AppInfo {
+  name: string;
+  version: string;
+  portable: boolean;
+  data_dir: string;
+  target: string;
+  vault_exists: boolean;
+  unlocked: boolean;
+  lang: string;
+}

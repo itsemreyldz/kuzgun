@@ -1,0 +1,277 @@
+// Shapes of the interface state.
+import { tx, type Lang } from '../lib/lang';
+import { type Parked, type SpaceId } from '../lib/spaces';
+import { type ContainerId } from '../lib/containers';
+import { type Ambient } from '../lib/ambient';
+import { type BasketItem } from '../lib/basket';
+import { type News, type PinnedSite, type AppInfo, type AppUpdate, type CmdError, type DownloadItem, type PageSummary, type PaneEvent, type PulseStatus, type Region, type SessionTab, type Settings, type ShieldEvent, type ShieldStats, type ShortcutAction, type Tab, type Theme, type ThemePreset, type ToolDialog, type VaultView } from '../lib/types';
+
+export type Phase = 'booting' | 'native_required' | 'onboarding' | 'locked' | 'unlocked';
+export type SplitOrientation = 'row' | 'col';
+export type Panel = 'bookmarks' | 'history' | 'downloads' | 'settings' | 'passwords' | 'records' | 'sync' | 'extensions' | 'page' | 'ai' | 'media' | 'station' | 'basket' | 'bag' | 'auto' | 'summary';
+
+/** Reading aids that are on inside a tab's page; gone when the page changes. */
+export type PageMode = 'ruler' | 'cinema' | 'contents' | 'radar';
+export type PageModes = Partial<Record<PageMode, boolean>>;
+export const MODE_TOOL: Record<PageMode, string> = { ruler: 'ruler', cinema: 'cinema', contents: 'toc', radar: 'radar' };
+export const MODE_MISSING: Record<PageMode, string> = {
+  get ruler() {
+    return tx('Okuma perdesi bu sayfada açılamadı.');
+  },
+  get cinema() {
+    return tx('Bu sayfada görünen bir video yok.');
+  },
+  get contents() {
+    return tx('Bu sayfada başlık bulunamadı.');
+  },
+  get radar() {
+    return tx('Bu sayfada işaretlenecek başlık veya eşleşme yok.');
+  },
+};
+export const MAX_CLOSED_TABS = 25;
+
+export interface ClosedTab {
+  url: string;
+  tag: string | null;
+  container?: ContainerId;
+  /** Id of the tab it sat after. */
+  after: string | undefined;
+}
+
+/** Share of its chosen volume a playing tab keeps while a newer one plays. */
+export const DUCK_FACTOR = 0.2;
+
+export interface SplitState {
+  enabled: boolean;
+  /** Tab ids shown first / second while split; one of them is the active tab. */
+  left: string | null;
+  right: string | null;
+  /** share of the first pane */
+  ratio: number;
+  orientation: SplitOrientation;
+}
+
+export const SPLIT_MIN = 0.3;
+export const SPLIT_MAX = 0.7;
+/** Native page webviews kept alive at once; older ones are put to sleep. */
+export const MAX_LIVE_PAGES = 24;
+export const VISIT_DELAY_MS = 1200;
+export const SESSION_DELAY_MS = 800;
+
+export interface SummaryState {
+  status: 'idle' | 'loading' | 'done' | 'error';
+  url: string;
+  result: PageSummary | null;
+  error: string | null;
+}
+
+export const MAX_EVENTS = 200;
+
+export interface UIState {
+  phase: Phase;
+  info: AppInfo | null;
+  /** Interface language. */
+  lang: Lang;
+  setLanguage: (lang: Lang) => Promise<void>;
+  vault: VaultView | null;
+  error: CmdError | null;
+  busy: boolean;
+  toast: string | null;
+
+  ghost: boolean;
+  xray: boolean;
+  themeOpen: boolean;
+  panel: Panel | null;
+  paletteOpen: boolean;
+  shieldOpen: boolean;
+  clearOpen: boolean;
+  tool: ToolDialog | null;
+  pulse: PulseStatus;
+  /** Bumped whenever the address bar should take the keyboard. */
+  addressFocus: number;
+  editingBookmark: string | null;
+
+  tabs: Tab[];
+  activeTabId: string | null;
+  split: SplitState;
+
+  stats: ShieldStats | null;
+  events: ShieldEvent[];
+  lastSeq: number;
+  update: AppUpdate | null;
+  summary: SummaryState;
+  downloads: DownloadItem[];
+  /** Tabs from the previous session, offered until restored or dismissed. */
+  restore: SessionTab[] | null;
+
+  boot: () => Promise<void>;
+  createVault: (password: string, settings: Settings, preset?: ThemePreset) => Promise<boolean>;
+  unlock: (password: string) => Promise<boolean>;
+  unlockWithDevice: () => Promise<void>;
+  restoreVault: (path: string, password: string) => Promise<void>;
+  fillPersona: () => Promise<void>;
+  lock: () => Promise<void>;
+
+  newTab: (opts?: { isPrivate?: boolean; url?: string; after?: string; tag?: string | null; from?: string; container?: ContainerId }) => string;
+  closeTab: (id: string) => void;
+  /** Bring back the most recently closed tab (never a private one). */
+  reopenTab: () => void;
+  /** The window is the small corner strip. */
+  mini: boolean;
+  miniOnTop: boolean;
+  setMini: (on: boolean) => void;
+  setMiniOnTop: (on: boolean) => void;
+  /** Play or pause what a tab has on it. */
+  mediaToggle: (id: string, play: boolean) => Promise<void>;
+  /** Ambient mode of this session. */
+  ambient: Ambient;
+  setAmbient: (mode: Ambient) => void;
+  /** The evening look is on. */
+  sunset: boolean;
+  setSunset: (on: boolean) => void;
+  /** Show the tabs a mode hid. */
+  revealed: boolean;
+  toggleRevealed: () => void;
+  /** The Ctrl+Tab choice in progress. */
+  switcher: { ids: string[]; index: number; fromPage: boolean } | null;
+  openSwitcher: (step: number, fromPage?: boolean) => void;
+  moveSwitcher: (step: number) => void;
+  commitSwitcher: (id?: string) => void;
+  cancelSwitcher: () => void;
+  /** The work space on screen; the others wait in `parked` with their pages closed. */
+  space: SpaceId;
+  parked: Parked;
+  switchSpace: (id: SpaceId) => void;
+  /** The tab the sweeper keeps, while its dialog is open. */
+  sweeping: string | null;
+  openSweep: (keep?: string) => void;
+  closeSweep: () => void;
+  runSweep: (ids: string[]) => void;
+  /** Address of the pinned app shown in the side pane. */
+  dockOpen: string | null;
+  /** Pinned apps whose page exists in this session. */
+  dockLive: string[];
+  openDock: (url: string) => void;
+  closeDock: () => void;
+  pinToDock: (tabId: string) => Promise<void>;
+  unpinDock: (url: string) => Promise<void>;
+  describeBookmark: (id: string, note: string, cover: string) => Promise<boolean>;
+  pageModes: Record<string, PageModes>;
+  setPageMode: (mode: PageMode, on: boolean, term?: string) => Promise<void>;
+  /** Keep the right-clicked element of a page hidden. */
+  hideElement: (id: string) => Promise<void>;
+  closeOtherTabs: (id: string) => void;
+  selectTab: (id: string) => void;
+  cycleTab: (step: 1 | -1) => void;
+  togglePin: (id: string) => void;
+  setTag: (id: string, tag: string | null) => void;
+  sleepTab: (id: string) => void;
+  /** Close the page and show the start page in this tab. */
+  goHome: (id: string) => void;
+  toggleMute: (id: string) => void;
+  setVolume: (id: string, volume: number) => void;
+  /** Visit an address despite the imitation warning. */
+  proceedLookalike: (id: string) => Promise<void>;
+  /** Put a tab away until `wakeMs`. */
+  snooze: (id: string, wakeMs: number) => Promise<void>;
+  wakeSnoozed: () => Promise<void>;
+  cancelSnooze: (id: string) => Promise<void>;
+  /** Start (minutes) or stop (null) a tab's countdown. */
+  setAlarm: (id: string, minutes: number | null) => void;
+  fireAlarms: () => void;
+  /** Show tab `id` on one side of a split view. */
+  splitWith: (id: string, side: 'left' | 'right') => void;
+  /** The tab being dragged; drop zones appear over the page area while set. */
+  dragTab: string | null;
+  setDragTab: (id: string | null) => void;
+  /** Drag and drop in the tab list: place `id` before `target`. */
+  moveTab: (id: string, target: string) => void;
+  sleepIdleTabs: () => Promise<void>;
+  suspendIdleTabs: () => Promise<void>;
+  navigate: (id: string, input: string) => Promise<void>;
+  pageAction: (action: 'back' | 'forward' | 'reload') => Promise<void>;
+  /** Something happened inside a native page webview. */
+  applyPaneEvent: (ev: PaneEvent) => void;
+  runShortcut: (action: ShortcutAction) => void;
+  focusAddress: () => void;
+
+  toggleXray: () => void;
+  setXray: (on: boolean) => void;
+  setGhost: (on: boolean) => Promise<void>;
+  toggleGhost: () => Promise<void>;
+  /** The shell changed the vault (device sync): show it. */
+  adoptVault: (view: VaultView) => void;
+  setThemeOpen: (open: boolean) => void;
+  setPanel: (panel: Panel | null) => void;
+  setPalette: (open: boolean) => void;
+  setShieldOpen: (open: boolean) => void;
+  setClearOpen: (open: boolean) => void;
+  saveTheme: (theme: Theme) => Promise<boolean>;
+  saveSettings: (settings: Settings) => Promise<boolean>;
+  setSplit: (patch: Partial<SplitState>) => void;
+  toggleSplit: () => void;
+  runMacro: (index: number) => void;
+  pollShield: () => Promise<void>;
+  setSiteShield: (url: string, enabled: boolean) => Promise<void>;
+  summarize: () => Promise<void>;
+  closeSummary: () => void;
+
+  bookmarkCurrent: () => Promise<void>;
+  addBookmark: (title: string, url: string, folder?: string) => Promise<boolean>;
+  updateBookmark: (id: string, title: string, url: string, folder: string) => Promise<boolean>;
+  removeBookmark: (id: string) => Promise<void>;
+  createFolder: (name: string) => Promise<boolean>;
+  renameFolder: (from: string, to: string) => Promise<boolean>;
+  removeFolder: (name: string) => Promise<void>;
+  setEditingBookmark: (id: string | null) => void;
+  removeHistory: (url: string) => Promise<void>;
+  clearHistory: () => Promise<void>;
+
+  refreshDownloads: () => Promise<void>;
+  downloadAction: (id: number, action: 'cancel' | 'save' | 'remove' | 'reveal') => Promise<void>;
+  clearSession: (clearHistory: boolean) => Promise<void>;
+  restoreSession: () => void;
+  dismissRestore: () => void;
+
+  openTool: (tool: ToolDialog | null) => void;
+  toggleForceDark: () => Promise<void>;
+  /** `lens`: translate the marked part instead of copying it. */
+  readArea: (lens?: boolean) => Promise<void>;
+  /** Recognise the selected part of the captured page; the text goes to the clipboard. */
+  finishRead: (region: Region) => Promise<void>;
+  shareSelection: () => Promise<void>;
+  screenshot: (full: boolean) => Promise<void>;
+  /** Rewrite the clipboard as plain text, dropping fonts and colours. */
+  plainClipboard: () => Promise<void>;
+  basket: BasketItem[];
+  addToBasket: (values: string[]) => void;
+  /** Addresses of each tab that played something savable. */
+  mediaPages: Record<string, string[]>;
+  showQr: () => Promise<void>;
+  rotateIdentity: () => Promise<void>;
+  importBookmarks: (sources: string[]) => Promise<void>;
+  /** Add tabs brought from another browser, not yet loaded. */
+  addAsleep: (pages: { url: string; title: string }[]) => void;
+  /** Write the open tabs into the vault now (before they are sent to another device). */
+  flushSession: () => Promise<void>;
+  /** The network in use has no password. */
+  openWifi: boolean;
+  /** Open an unencrypted page held back on an open network. */
+  proceedInsecure: (id: string) => Promise<void>;
+  /** Headlines fetched this session; never written to disk. */
+  news: News | null;
+  setPins: (pins: PinnedSite[]) => Promise<boolean>;
+  addFeed: (url: string) => Promise<boolean>;
+  removeFeed: (url: string) => Promise<boolean>;
+  loadNews: () => Promise<void>;
+  copyText: (text: string, done: string) => Promise<void>;
+  toggleGameMode: () => Promise<void>;
+  applyPulse: (status: PulseStatus) => void;
+  /** Game mode: discard every page that is not on screen. */
+  sleepBackgroundTabs: () => Promise<void>;
+
+  checkUpdates: () => Promise<void>;
+  installUpdate: () => Promise<void>;
+  showToast: (msg: string | null) => void;
+  clearError: () => void;
+}
