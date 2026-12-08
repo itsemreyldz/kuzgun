@@ -81,16 +81,17 @@ export function AddressBar() {
   const focusRequest = useUI((s) => s.addressFocus);
 
   const input = useRef<HTMLInputElement>(null);
-  const [value, setValue] = useState(tab?.url ?? '');
+  const address = tab?.view ? `kuzgun://${tab.view}` : (tab?.url ?? '');
+  const [value, setValue] = useState(address);
   const [editing, setEditing] = useState(false);
   const [index, setIndex] = useState(-1);
   const warmed = useRef(new Set<string>());
 
   useEffect(() => {
-    setValue(tab?.url ?? '');
+    setValue(address);
     setEditing(false);
     setIndex(-1);
-  }, [tab?.id, tab?.url]);
+  }, [tab?.id, address]);
 
   useEffect(() => {
     if (!focusRequest) return;
@@ -152,7 +153,7 @@ export function AddressBar() {
       if (editing) {
         setEditing(false);
         setIndex(-1);
-        setValue(tab?.url ?? '');
+        setValue(address);
         requestAnimationFrame(() => input.current?.select());
       }
     } else return;

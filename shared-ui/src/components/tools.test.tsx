@@ -11,7 +11,7 @@ import { makeVault, resetBridgeMock, STATS } from '../test/bridgeMock';
 import type { Tab, VaultData } from '../lib/types';
 import { StatusBar, TopBar } from './Chrome';
 import { paletteItems } from './CommandPalette';
-import { SettingsDrawer } from './SettingsDrawer';
+import SettingsPage from '../features/settings/SettingsPage';
 import { ShieldPopover } from './ShieldPopover';
 import ToolDialogs, { qrPath, regionBetween } from './ToolDialogs';
 
@@ -295,10 +295,10 @@ describe('settings', () => {
   it('keeps network optimisation off, explains it and offers the restart it needs', async () => {
     unlocked([tab('a')]);
     b.updateSettings.mockImplementation(async (settings) => makeVault({ settings }));
-    render(<SettingsDrawer />);
+    render(<SettingsPage />);
     const toggle = screen.getByRole('switch', { name: DPI });
     expect(toggle).not.toBeChecked();
-    const panel = screen.getByRole('dialog', { name: 'Ayarlar' });
+    const panel = screen.getByRole('region', { name: 'Ayarlar' });
     expect(panel).toHaveTextContent('yalnız tarayıcıyı etkiler, oyunları yavaşlatmaz');
     expect(within(panel).queryByRole('button', { name: 'Şimdi yeniden başlat' })).toBeNull();
 

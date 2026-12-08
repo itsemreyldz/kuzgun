@@ -95,6 +95,8 @@ export interface Tab {
   suspended?: boolean;
   /** Account container or temporary profile (see `lib/containers`). */
   container?: ContainerId;
+  /** One of KUZGUN's own pages (`kuzgun://…`) instead of a site; `url` stays empty. */
+  view?: 'settings';
   url: string;
   title: string;
   isPrivate: boolean;

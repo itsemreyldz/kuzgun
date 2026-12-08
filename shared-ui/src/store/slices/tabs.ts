@@ -22,6 +22,10 @@ export function tabsSlice(ctx: Context) {
       const tab = withDefaults(makeTab({ id, url: opts.url ?? '', isPrivate, tag: opts.tag ?? null }));
       if (opts.from) tab.from = opts.from;
       if (opts.container) tab.container = opts.container;
+      if (opts.view) {
+        tab.view = opts.view;
+        tab.title = tx('Ayarlar');
+      }
       set((s) => {
         const tabs = [...s.tabs];
         const after = opts.after ? tabs.findIndex((t) => t.id === opts.after) : -1;
@@ -30,9 +34,21 @@ export function tabsSlice(ctx: Context) {
       });
       get().selectTab(id);
       set((s) => ({ tabs: enforceLiveLimit(s.tabs, visibleIds(s)) }));
-      if (!tab.url) get().focusAddress();
-      else scheduleVisit(id);
+      if (tab.url) scheduleVisit(id);
+      else if (!tab.view) get().focusAddress();
       return id;
+    },
+
+    openSettings() {
+      set({ ...closedOverlays });
+      const open = get().tabs.find((t) => t.view === 'settings');
+      if (open) return get().selectTab(open.id);
+      const here = activeTab(get());
+      if (here && !here.url && !here.pinned && !here.isPrivate) {
+        patchTab(here.id, (t) => ({ ...t, view: 'settings', title: tx('Ayarlar') }));
+        return;
+      }
+      get().newTab({ view: 'settings' });
     },
 
     closeTab(id) {
@@ -330,7 +346,7 @@ export function tabsSlice(ctx: Context) {
     goHome(id) {
       clearTimeout(visitTimers.get(id));
       visitTimers.delete(id);
-      patchTab(id, (t) => ({ ...t, url: '', title: newTabTitle(), error: null, asleep: false, playing: false, dark: false }));
+      patchTab(id, (t) => ({ ...t, url: '', view: undefined, title: newTabTitle(), error: null, asleep: false, playing: false, dark: false }));
     },
 
     toggleMute(id) {

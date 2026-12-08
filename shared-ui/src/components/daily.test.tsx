@@ -188,7 +188,7 @@ describe('screen capture protection', () => {
   });
 });
 
-import { SettingsDrawer } from './SettingsDrawer';
+import SettingsPage from '../features/settings/SettingsPage';
 
 describe('changing settings', () => {
   const bar = () => screen.getByRole('switch', { name: 'Alt durum çubuğu' });
@@ -199,7 +199,7 @@ describe('changing settings', () => {
     unlocked([tab('a')]);
     const answers: (() => void)[] = [];
     b.updateSettings.mockImplementation((settings) => new Promise((done) => answers.push(() => done(makeVault({ settings })))));
-    render(<SettingsDrawer />);
+    render(<SettingsPage />);
     const user = userEvent.setup();
     await user.click(bar());
     await user.click(rail());
@@ -214,7 +214,7 @@ describe('changing settings', () => {
   it('puts the switch back when the change cannot be saved', async () => {
     unlocked([tab('a')]);
     b.updateSettings.mockRejectedValue({ code: 'io', message: 'disk dolu' });
-    render(<SettingsDrawer />);
+    render(<SettingsPage />);
     await userEvent.setup().click(bar());
     expect(bar()).toHaveAttribute('aria-checked', 'true');
     expect(saved().show_status_bar).toBe(true);

@@ -1,11 +1,13 @@
 import { tx } from '../lib/lang';
-import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { SPLIT_MAX, SPLIT_MIN, useUI } from '../store';
 import { panes } from '../lib/panes';
 import { tagOf } from '../lib/tags';
 import type { Tab } from '../lib/types';
 import { ErrorPage } from './ErrorPage';
 import { StartPage } from './StartPage';
+
+const SettingsPage = lazy(() => import('../features/settings/SettingsPage'));
 import { CloseIcon } from './icons';
 
 const STEP = 0.02;
@@ -41,6 +43,13 @@ export function NativePane({ id }: { id: string }) {
 
 function Page({ tab }: { tab: Tab }) {
   if (tab.error) return <ErrorPage tab={tab} />;
+  if (tab.view === 'settings') {
+    return (
+      <Suspense fallback={null}>
+        <SettingsPage />
+      </Suspense>
+    );
+  }
   return tab.url ? <NativePane id={tab.id} /> : <StartPage tabId={tab.id} />;
 }
 

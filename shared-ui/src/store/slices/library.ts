@@ -60,7 +60,7 @@ export function librarySlice(ctx: Context) {
     async setLanguage(lang) {
       await loadLanguage(lang);
       // Empty tabs carry a translated title.
-      set((s) => ({ lang, tabs: s.tabs.map((t) => (t.url ? t : { ...t, title: newTabTitle() })) }));
+      set((s) => ({ lang, tabs: s.tabs.map((t) => (t.url ? t : { ...t, title: t.view ? tx('Ayarlar') : newTabTitle() })) }));
       await bridge.langSet(lang).catch(fail);
     },
 

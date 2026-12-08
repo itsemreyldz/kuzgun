@@ -91,7 +91,7 @@ export function TabSwitcher() {
                   </span>
                 )}
                 <span className="block truncate px-2 pt-1 text-xs">{tab.title}</span>
-                <span className="block truncate px-2 pb-1.5 font-mono text-[10px] text-ink-faint">{tab.url ? shortUrl(tab.url) : tx('yeni sekme')}</span>
+                <span className="block truncate px-2 pb-1.5 font-mono text-[10px] text-ink-faint">{tab.view ? `kuzgun://${tab.view}` : tab.url ? shortUrl(tab.url) : tx('yeni sekme')}</span>
               </button>
             </li>
           );

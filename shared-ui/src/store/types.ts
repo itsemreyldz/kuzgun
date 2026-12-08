@@ -8,7 +8,7 @@ import { type News, type PinnedSite, type AppInfo, type AppUpdate, type CmdError
 
 export type Phase = 'booting' | 'native_required' | 'onboarding' | 'locked' | 'unlocked';
 export type SplitOrientation = 'row' | 'col';
-export type Panel = 'bookmarks' | 'history' | 'downloads' | 'settings' | 'passwords' | 'records' | 'sync' | 'extensions' | 'page' | 'ai' | 'media' | 'station' | 'basket' | 'bag' | 'auto' | 'summary';
+export type Panel = 'bookmarks' | 'history' | 'downloads' | 'passwords' | 'records' | 'sync' | 'extensions' | 'page' | 'ai' | 'media' | 'station' | 'basket' | 'bag' | 'auto' | 'summary';
 
 /** Reading aids that are on inside a tab's page; gone when the page changes. */
 export type PageMode = 'ruler' | 'cinema' | 'contents' | 'radar';
@@ -112,7 +112,9 @@ export interface UIState {
   fillPersona: () => Promise<void>;
   lock: () => Promise<void>;
 
-  newTab: (opts?: { isPrivate?: boolean; url?: string; after?: string; tag?: string | null; from?: string; container?: ContainerId }) => string;
+  newTab: (opts?: { isPrivate?: boolean; url?: string; after?: string; tag?: string | null; from?: string; container?: ContainerId; view?: Tab['view'] }) => string;
+  /** Show `kuzgun://settings`: the tab that already has it, or this blank one, or a new one. */
+  openSettings: () => void;
   closeTab: (id: string) => void;
   /** Bring back the most recently closed tab (never a private one). */
   reopenTab: () => void;

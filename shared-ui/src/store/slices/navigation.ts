@@ -49,6 +49,7 @@ export function navigationSlice(ctx: Context) {
     },
 
     async navigate(id, input) {
+      if (/^kuzgun:\/\/settings\/?$/i.test(input.trim())) return get().openSettings();
       const url = normalizeInput(input, searchBase(get().vault?.data.settings.search_cockpit ?? true));
       if (!url) {
         set({ toast: tx('Geçerli bir adres veya arama terimi girin.') });
@@ -71,7 +72,7 @@ export function navigationSlice(ctx: Context) {
       // navigates when the address changes, so ask it to reload and keep the title.
       const before = get().tabs.find((t) => t.id === id);
       const again = before?.url === url && isLive(before);
-      patchTab(id, (t) => ({ ...t, url, title: again ? t.title : titleFor(url), asleep: false, error: null, lastActive: Date.now() }));
+      patchTab(id, (t) => ({ ...t, url, view: undefined, title: again ? t.title : titleFor(url), asleep: false, error: null, lastActive: Date.now() }));
       set((s) => ({ tabs: enforceLiveLimit(s.tabs, visibleIds(s)) }));
       scheduleVisit(id);
       if (again) {

@@ -377,8 +377,8 @@ describe('drawers', () => {
   it('settings: writes changes to the vault and warns about the cookie restart', async () => {
     b.updateSettings.mockResolvedValue(makeVault());
     const user = await bootApp();
-    act(() => useUI.getState().setPanel('settings'));
-    const drawer = screen.getByRole('dialog', { name: 'Ayarlar' });
+    act(() => useUI.getState().openSettings());
+    const drawer = await screen.findByRole('region', { name: 'Ayarlar' });
     expect(drawer).toHaveTextContent('yeniden başlatıldığında');
     await user.click(within(drawer).getByRole('switch', { name: 'Sekme uyutma' }));
     expect(b.updateSettings).toHaveBeenCalledWith(expect.objectContaining({ memory_saver: false }));

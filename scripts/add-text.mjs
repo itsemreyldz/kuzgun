@@ -1,5 +1,6 @@
 // `node scripts/add-text.mjs <file.json>` — adds new interface texts to the five dictionaries.
-// The file is { "Türkçe metin": ["en", "de", "ru", "es", "fr"], … }. Existing keys are updated.
+// The file is { "Türkçe metin": ["en", "de", "ru", "es", "fr"], … }. Existing keys are updated;
+// a value of null removes a text that is no longer used.
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -9,18 +10,20 @@ const dir = (lang) => fileURLToPath(new URL(`../shared-ui/src/locales/${lang}/`,
 
 const input = JSON.parse(readFileSync(process.argv[2], 'utf8'));
 for (const [key, values] of Object.entries(input)) {
-  if (!Array.isArray(values) || values.length !== LANGS.length || values.some((v) => !v)) throw new Error(`five translations needed: ${key}`);
+  if (values !== null && (!Array.isArray(values) || values.length !== LANGS.length || values.some((v) => !v))) throw new Error(`five translations needed: ${key}`);
 }
+const removed = new Set(Object.keys(input).filter((k) => input[k] === null).map((k) => JSON.stringify(k)));
 
 LANGS.forEach((lang, i) => {
   const folder = dir(lang);
   mkdirSync(folder, { recursive: true });
   const parts = readdirSync(folder).filter((f) => /^part\d+\.ts$/.test(f)).sort((a, b) => parseInt(a.slice(4)) - parseInt(b.slice(4)));
-  const left = new Map(Object.entries(input).map(([key, values]) => [JSON.stringify(key), JSON.stringify(values[i])]));
+  const left = new Map(Object.entries(input).filter(([, values]) => values).map(([key, values]) => [JSON.stringify(key), JSON.stringify(values[i])]));
   // Keys that already exist are rewritten where they are.
   for (const part of parts) {
     const text = readFileSync(folder + part, 'utf8');
-    const next = text.replace(/^( {2})("(?:\\.|[^"\\])*"): (.*?),?(\r?)$/gm, (line, indent, key, _value, cr) => {
+    const kept = text.split('\n').filter((l) => !removed.has(/^ {2}("(?:\\.|[^"\\])*"): /.exec(l)?.[1])).join('\n');
+    const next = kept.replace(/^( {2})("(?:\\.|[^"\\])*"): (.*?),?(\r?)$/gm, (line, indent, key, _value, cr) => {
       if (!left.has(key)) return line;
       const value = left.get(key);
       left.delete(key);

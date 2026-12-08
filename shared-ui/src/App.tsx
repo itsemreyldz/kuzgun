@@ -13,7 +13,6 @@ import { GhostDecoy } from './components/GhostDecoy';
 import { HistoryDrawer } from './components/HistoryDrawer';
 import { OnboardingWizard } from './components/OnboardingWizard';
 import { RadialCommandRing } from './components/RadialCommandRing';
-import { SettingsDrawer } from './components/SettingsDrawer';
 import { SplitViewManager } from './components/SplitViewManager';
 import { Dock } from './components/Dock';
 import { SweepDialog } from './components/SweepDialog';
@@ -250,7 +249,7 @@ function Overlays() {
       {panel === 'bookmarks' && <BookmarksDrawer />}
       {panel === 'history' && <HistoryDrawer />}
       {panel === 'downloads' && <DownloadsDrawer />}
-      {panel === 'settings' && <SettingsDrawer />}
+
       <Suspense fallback={null}>
         {panel === 'passwords' && <PasswordsDrawer />}
         {panel === 'records' && <RecordsDrawer />}

@@ -437,6 +437,13 @@ const part: Dictionary = {
   "KUZGUN güncel.": "KUZGUN está actualizado.",
   "KUZGUN ARAMA": "BÚSQUEDA KUZGUN",
   "Bu sayfada özetlenecek yeterli metin veya altyazı bulunamadı.": "En esta página no hay texto ni subtítulos suficientes para resumir.",
+  "Ayar bölümleri": "Secciones de ajustes",
+  "Ayarlarda ara": "Buscar en ajustes",
+  "Aramanızla eşleşen ayar yok.": "Ningún ajuste coincide con su búsqueda.",
+  "Açık renkli sayfaları koyulaştırır · yeni sayfalarda": "Oscurece páginas claras · páginas nuevas",
+  "Sabah 06:00’ya kadar sıcak ton; uyarılar sessizce birikir": "Tonos cálidos hasta las 06:00; los avisos esperan en silencio",
+  "Gizlilik": "Privacidad",
+  "Panodaki kargo takip numarasını ana sayfada gösterir": "Muestra en la pestaña nueva un número de envío del portapapeles",
 };
 
 export default part;

@@ -28,7 +28,7 @@ export function toolsSlice(ctx: Context) {
     restoreSession() {
       const offered = get().restore;
       if (!offered) return;
-      const blank = get().tabs.filter((t) => !t.url && !t.pinned && !t.isPrivate).map((t) => t.id);
+      const blank = get().tabs.filter((t) => !t.url && !t.view && !t.pinned && !t.isPrivate).map((t) => t.id);
       set((s) => ({ restore: null, tabs: s.tabs.filter((t) => !blank.includes(t.id)) }));
       const here = placeSaved(offered);
       if (here[0]) get().selectTab(here[0].id);

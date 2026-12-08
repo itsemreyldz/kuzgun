@@ -10,7 +10,7 @@ import fr from '../locales/fr';
 import ru from '../locales/ru';
 import { makeTab, resetUIForTests, useUI } from '../store';
 import { makeVault, resetBridgeMock } from '../test/bridgeMock';
-import { SettingsDrawer } from './SettingsDrawer';
+import SettingsPage from '../features/settings/SettingsPage';
 
 vi.mock('../lib/bridge', async () => (await import('../test/bridgeMock')).bridgeModule);
 
@@ -59,7 +59,7 @@ describe('switching', () => {
   });
 
   it('changes at once, renames empty tabs and is remembered', async () => {
-    const view = render(<SettingsDrawer />);
+    const view = render(<SettingsPage />);
     await userEvent.setup().selectOptions(screen.getByTestId('language'), 'de');
     await waitFor(() => expect(useUI.getState().lang).toBe('de'));
     expect(bridge.langSet).toHaveBeenCalledWith('de');
@@ -67,7 +67,7 @@ describe('switching', () => {
     expect(document.documentElement.lang).toBe('de');
     // The app remounts its screens on a change of language.
     view.unmount();
-    render(<SettingsDrawer />);
+    render(<SettingsPage />);
     expect(screen.getByText('Design und Farben', { exact: false })).toBeDefined();
     expect(screen.queryByText('Tema ve renkler')).toBeNull();
     expect(tx('{0} SEKME', 3)).toBe(de['{0} SEKME']!.replace('{0}', '3'));

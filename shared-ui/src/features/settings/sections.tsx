@@ -1,0 +1,202 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import { HelloSetting } from '../../components/HelloSetting';
+import { LanguageSelect } from '../../components/LanguageSelect';
+import { RecoverySetting } from '../../components/RecoverySetting';
+import { DecoyVault, SnoozedList } from '../../components/SettingsExtras';
+import { UsbKey } from '../../components/UsbKey';
+import { Button } from '../../components/ui';
+import { bridge } from '../../lib/bridge';
+import { mark, tx } from '../../lib/lang';
+import type { Settings } from '../../lib/types';
+import { useUI } from '../../store';
+
+type Key<T> = { [K in keyof Settings]: Settings[K] extends T ? K : never }[keyof Settings];
+
+/** One line of the settings page. `label` and `hint` are also what the search reads. */
+export type Row =
+  | { kind: 'switch'; key: Key<boolean>; label: string; hint?: string; off?: (s: Settings) => boolean }
+  | { kind: 'select'; key: Key<string | number>; label: string; hint?: string; options: (s: Settings) => [string | number, string][]; off?: (s: Settings) => boolean }
+  | { kind: 'custom'; id: string; label: string; hint?: string; render: (s: Settings) => ReactNode };
+
+export interface Section {
+  id: string;
+  title: string;
+  note?: string;
+  rows: Row[];
+}
+
+const toggle = (key: Key<boolean>, label: string, hint?: string, off?: (s: Settings) => boolean): Row => ({ kind: 'switch', key, label, hint, off });
+
+const action = (id: string, label: string, button: string, run: () => void): Row => ({
+  kind: 'custom',
+  id,
+  label,
+  render: () => (
+    <div className="flex min-h-11 items-center justify-between gap-3 text-[13px] font-medium">
+      {tx(label)}
+      <Button onClick={run}>{tx(button)}</Button>
+    </div>
+  ),
+});
+
+const SLEEP_CHOICES = [5, 15, 30, 60, 120];
+
+/** The network note, and the restart the switch needs when this run does not match it. */
+function ProxyNote({ wanted }: { wanted: boolean }) {
+  const [running, setRunning] = useState<boolean | null>(null);
+  useEffect(() => {
+    void bridge.dpiRunning().then(setRunning, () => {});
+  }, []);
+  return (
+    <>
+      <p className="py-2 text-xs leading-relaxed text-ink-dim">
+        {tx('Açıkken site adresleri Cloudflare (1.1.1.1) veya Google (8.8.8.8) hizmetine şifreli olarak sorulur. VPN değildir; IP adresinizi gizlemez.')}
+      </p>
+      {running !== null && running !== wanted && (
+        <div className="flex min-h-11 items-center justify-between gap-3" role="status">
+          <span className="text-xs text-warn">{tx('Yeniden başlatınca geçerli olur')}</span>
+          <Button onClick={() => void bridge.appRelaunch()}>{tx('Şimdi yeniden başlat')}</Button>
+        </div>
+      )}
+    </>
+  );
+}
+
+function Version() {
+  const info = useUI((s) => s.info);
+  return (
+    <div className="flex min-h-11 items-center justify-between gap-3">
+      <span className="telemetry text-ink-faint">
+        v{info?.version}
+        {info?.portable ? ' • PORTABLE' : ''}
+      </span>
+      <Button onClick={() => void useUI.getState().checkUpdates()}>{tx('Güncellemeleri denetle')}</Button>
+    </div>
+  );
+}
+
+export const SECTIONS: Section[] = [
+  {
+    id: 'look',
+    title: mark('Görünüm'),
+    rows: [
+      { kind: 'custom', id: 'language', label: mark('Dil'), render: () => <LanguageSelect /> },
+      action('theme', mark('Tema ve renkler'), mark('Temayı seç'), () => useUI.getState().setThemeOpen(true)),
+      toggle('show_status_bar', mark('Alt durum çubuğu'), mark('Kapatınca sayfa pencerenin altına kadar uzar')),
+      toggle('vertical_tabs', mark('Dikey sekmeler'), mark('Sekmeleri solda alt alta gösterir')),
+      toggle('group_tabs', mark('Aynı siteyi grupla'), mark('Aynı sitenin sekmeleri renkli bir başlık altında toplanır')),
+      toggle('auto_dark', mark('Siteleri koyu aç'), mark('Açık renkli sayfaları koyulaştırır · yeni sayfalarda')),
+      {
+        kind: 'select',
+        key: 'warm_filter',
+        label: mark('Göz dinlendirme'),
+        hint: mark('Sayfalardaki mavi ışığı azaltır'),
+        options: () => [
+          [0, tx('Kapalı')],
+          [12, tx('Hafif')],
+          [22, tx('Orta')],
+          [35, tx('Güçlü')],
+        ],
+      },
+      {
+        kind: 'select',
+        key: 'sunset_at',
+        label: mark('Dijital gün batımı'),
+        hint: mark('Sabah 06:00’ya kadar sıcak ton; uyarılar sessizce birikir'),
+        options: () => [['', tx('Kapalı')], ...['18:00', '19:00', '20:00', '21:00', '22:00', '23:00'].map((t): [string, string] => [t, t])],
+      },
+      toggle('auto_duck', mark('Sesleri sırayla duyur'), mark('Yeni bir sekme ses çıkarınca diğerleri kısılır')),
+    ],
+  },
+  {
+    id: 'privacy',
+    title: mark('Gizlilik'),
+    rows: [
+      toggle('shield_enabled', mark('Kalkan'), mark('Reklam ve izleyici engelleme')),
+      toggle('block_third_party_cookies', mark('Üçüncü taraf çerezleri engelle'), mark('Değişiklik KUZGUN yeniden başlatıldığında geçerli olur')),
+      toggle('fingerprint_guard', mark('Parmak izi koruması'), mark('Yeni açılan sayfalarda geçerli olur')),
+      toggle('parcel_card', mark('Kargo numarasını tanı'), mark('Panodaki kargo takip numarasını ana sayfada gösterir')),
+      toggle('clipboard_guard', mark('Ödeme adresi koruması'), mark('Kopyaladığınız IBAN veya cüzdan adresi değiştirilirse geri koyar')),
+      toggle('webrtc_guard', mark('Görüşmelerde ağ adresini gizle'), mark('Siteler ev ağınızdaki adresi göremez · yeniden başlatınca')),
+      toggle('strip_tracking', mark('Takip kodlarını temizle'), mark('Bağlantılardaki sizi izleyen ekleri açmadan önce siler')),
+      toggle('lookalike_warning', mark('Taklit adres uyarısı'), mark('Tanıdık bir siteyi taklit eden adresleri açmadan önce sorar')),
+      toggle('public_wifi_shield', mark('Parolasız Wi-Fi koruması'), mark('Herkese açık ağda şifresiz sayfaları açmadan önce sorar')),
+      toggle('capture_guard', mark('Ekran görüntüsünden gizle'), mark('Kasa veya gizli sekme açıkken pencere kayıtlarda siyah görünür')),
+      toggle('save_history', mark('Geçmişi kaydet')),
+    ],
+  },
+  {
+    id: 'search',
+    title: mark('Arama ve temizlik'),
+    rows: [
+      toggle('search_cockpit', mark('KUZGUN Arama'), mark('Google sonuçlarını reklamsız KUZGUN görünümünde gösterir (kapalıyken DuckDuckGo)')),
+      toggle('cookie_banners', mark('Çerez kutularını reddet'), mark('Onay vermez; reddeder veya gizler')),
+      toggle('youtube_cleaner', mark('YouTube reklamlarını atla'), mark('Yeni açılan sayfalarda geçerli olur')),
+    ],
+  },
+  {
+    id: 'browsing',
+    title: mark('Gezinme'),
+    note: mark('Yeni açılan sayfalarda geçerli olur.'),
+    rows: [
+      toggle('link_hints', mark('Klavyeyle bağlantı seçme'), mark('Sayfada "f" tuşuna basınca her bağlantının üstünde bir harf belirir')),
+      toggle('mouse_gestures', mark('Fare hareketleri'), mark('Sağ tuşu basılı sürükleyin: sola geri, sağa ileri, aşağı-sağa sekmeyi kapatır')),
+      toggle('link_preview', mark('Bağlantı ön izlemesi'), mark('Alt tuşuyla bir bağlantının üzerine gelince nereye gittiğini gösterir')),
+      toggle('link_preview_hover', mark('Beklerken de ön izle'), mark('Alt tuşu olmadan, imleci bağlantıda tutmak yeter'), (s) => !s.link_preview),
+      toggle('form_recovery', mark('Yarım yazıları koru'), mark('Yenilenen sayfada yazınız geri gelir; parola ve kart hariç')),
+      toggle('video_memory', mark('Video hızını hatırla'), mark('Bir sitede seçtiğiniz oynatma hızını sonraki videolarda da kullanır')),
+      toggle('change_highlight', mark('Yeni eklenenleri işaretle'), mark('Sık baktığınız sayfalarda son ziyaretten beri eklenen yazıları sarıya boyar'), (s) => !s.save_history),
+      toggle('dictionary', mark('Çift tıklayınca anlamını göster'), mark('Sözcüğün anlamını yerel modelinizden alır; metin internete gitmez')),
+    ],
+  },
+  {
+    id: 'speed',
+    title: mark('Performans'),
+    rows: [
+      toggle('memory_saver', mark('Sekme uyutma'), mark('Pasif sekmelerin belleğini boşaltır; seçince yeniden yüklenir')),
+      {
+        kind: 'select',
+        key: 'sleep_after_minutes',
+        label: mark('Uyutma süresi'),
+        off: (s) => !s.memory_saver,
+        options: (s) =>
+          (SLEEP_CHOICES.includes(s.sleep_after_minutes) ? SLEEP_CHOICES : [...SLEEP_CHOICES, s.sleep_after_minutes].sort((a, b) => a - b)).map((m) => [m, tx('{0} dakika', m)]),
+      },
+      toggle('preconnect', mark('Hızlı ön-bağlantı'), mark('Adres yazarken alan adını önceden çözer (gizli sekmede asla)')),
+      toggle('game_mode_auto', mark('Oyun Modu: otomatik'), mark('Tam ekran oyunda sekmeleri uyutur, indirmeleri yavaşlatır')),
+    ],
+  },
+  {
+    id: 'network',
+    title: mark('Ağ'),
+    rows: [
+      toggle('dpi_optimize', mark('Bağlantı kararlılığı iyileştirmesi'), mark('Bazı ağlarda açılmayan sitelere ulaşmayı kolaylaştırır; yalnız tarayıcıyı etkiler, oyunları yavaşlatmaz.')),
+      { kind: 'custom', id: 'proxy', label: mark('Bağlantı kararlılığı iyileştirmesi'), render: (s) => <ProxyNote wanted={s.dpi_optimize} /> },
+    ],
+  },
+  {
+    id: 'vault',
+    title: mark('Kasa'),
+    rows: [
+      { kind: 'custom', id: 'hello', label: mark('Windows Hello ile açma'), render: () => <HelloSetting /> },
+      { kind: 'custom', id: 'recovery', label: mark('Kurtarma paketi'), render: () => <RecoverySetting /> },
+      { kind: 'custom', id: 'decoy', label: mark('Zorlama altında ikinci parola'), render: () => <DecoyVault /> },
+      { kind: 'custom', id: 'usb', label: mark('USB anahtarı'), render: () => <UsbKey /> },
+    ],
+  },
+  {
+    id: 'snoozed',
+    title: mark('Ertelenen sekmeler'),
+    rows: [{ kind: 'custom', id: 'snoozed', label: mark('Ertelenen sekmeler'), render: () => <SnoozedList /> }],
+  },
+  {
+    id: 'app',
+    title: mark('Uygulama'),
+    rows: [
+      action('import', mark('Başka tarayıcıdan geçiş'), mark('İçe aktar'), () => useUI.getState().openTool({ kind: 'import' })),
+      toggle('auto_update', mark('Otomatik güncelleme'), mark('İmzalı sürümler ve filtre listesi')),
+      { kind: 'select', key: 'ghost_decoy', label: mark('Panik ekranı kılığı'), options: () => [['news', tx('Haber tarayıcısı')], ['weather', tx('Hava durumu')]] },
+      { kind: 'custom', id: 'version', label: mark('Güncellemeleri denetle'), render: () => <Version /> },
+    ],
+  },
+];

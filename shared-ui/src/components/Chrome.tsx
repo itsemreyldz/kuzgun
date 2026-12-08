@@ -217,7 +217,7 @@ function MoreButton() {
       { label: tx('QR ile aktar'), icon: <QrIcon width={14} height={14} />, hint: 'Alt+Q', run: () => void s.showQr() },
       { label: tx('Cihaz Eşitleme'), icon: <SyncIcon width={14} height={14} />, separated: true, run: () => s.setPanel('sync') },
       { label: tx('Eklentiler'), icon: <PuzzleIcon width={14} height={14} />, run: () => s.setPanel('extensions') },
-      { label: tx('Ayarlar'), icon: <GearIcon width={14} height={14} />, run: () => s.setPanel('settings') },
+      { label: tx('Ayarlar'), icon: <GearIcon width={14} height={14} />, run: () => s.openSettings() },
     ];
   };
 
@@ -340,7 +340,7 @@ function Launcher() {
       { label: tx('Kasa ve parolalar'), icon: <KeyIcon width={14} height={14} />, separated: true, run: () => s.setPanel('passwords') },
       { label: tx('Notlar, kartlar, belgeler'), icon: <LockIcon width={14} height={14} />, run: () => s.setPanel('records') },
       { label: tx('Araçlar'), icon: <SearchIcon width={14} height={14} />, hint: 'Ctrl+K', run: () => s.setPalette(true) },
-      { label: tx('Ayarlar'), icon: <GearIcon width={14} height={14} />, separated: true, run: () => s.setPanel('settings') },
+      { label: tx('Ayarlar'), icon: <GearIcon width={14} height={14} />, separated: true, run: () => s.openSettings() },
     ];
   };
   return (
