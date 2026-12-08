@@ -106,6 +106,17 @@ const part: Dictionary = {
   "Yerel model yok: sayfadaki en ilgili cümleler (cihaz içi arama).": "Kein lokales Modell: die passendsten Sätze der Seite (Suche auf dem Gerät).",
   "Sayfada bu soruyla ilgili cümle bulunamadı.": "Kein Satz der Seite passt zu dieser Frage.",
   "Yanıt hazırlanıyor…": "Antwort wird vorbereitet…",
+  "Okuma görünümü": "Leseansicht",
+  "Okuma görünümünü kapat": "Leseansicht schließen",
+  "Okuma ayarları": "Leseeinstellungen",
+  "Koyu": "Dunkel",
+  "Sepya": "Sepia",
+  "Aydınlık": "Hell",
+  "Yazıyı küçült": "Schrift verkleinern",
+  "Yazıyı büyüt": "Schrift vergrößern",
+  "Yaklaşık {0} dk okuma": "Etwa {0} Min. Lesezeit",
+  "Bu sayfanın metni okunamadı.": "Der Text dieser Seite konnte nicht gelesen werden.",
+  "Sayfa okunuyor…": "Seite wird gelesen…",
 };
 
 export default part;

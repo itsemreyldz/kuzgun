@@ -51,9 +51,11 @@ export function speak(title: string, blocks: string[]): boolean {
   const run = ++current;
   const { rate, voice } = useReadAloud.getState();
   const chosen = localVoices().find((v) => v.name === voice) ?? localVoices()[0];
+  // Left to itself the engine may pick a voice that sends the text to a server.
+  if (!chosen) return false;
   parts.forEach((text, i) => {
     const utterance = new SpeechSynthesisUtterance(text);
-    if (chosen) utterance.voice = chosen;
+    utterance.voice = chosen;
     utterance.rate = rate;
     if (i === parts.length - 1) {
       utterance.onend = () => {

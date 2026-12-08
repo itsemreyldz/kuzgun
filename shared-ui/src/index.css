@@ -270,3 +270,17 @@ body {
   -webkit-user-select: none;
   user-select: none;
 }
+
+/* The reading view's papers: the only light surfaces in the app, chosen by the reader. */
+.kz-reader[data-paper='dark'] {
+  background: var(--kz-bg);
+  color: var(--color-ink);
+}
+.kz-reader[data-paper='sepia'] {
+  background: #f4ecd8;
+  color: #433422;
+}
+.kz-reader[data-paper='light'] {
+  background: #fafafa;
+  color: #18181b;
+}

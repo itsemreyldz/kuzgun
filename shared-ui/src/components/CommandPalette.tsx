@@ -114,6 +114,7 @@ export function paletteItems(): PaletteItem[] {
   cmd(tx('Başka tarayıcıdan geçiş (yer imi, sekme, parola)'), () => s.openTool({ kind: 'import' }));
   cmd(s.pulse.manual ? tx('Oyun Modunu kapat') : tx('Oyun Modunu aç'), () => void s.toggleGameMode());
   cmd(tx('Sayfayı özetle'), () => void s.summarize());
+  cmd(tx('Okuma görünümü'), () => s.toggleReading());
   cmd(tx('Komut halkası'), () => openRing());
   cmd(tx('Tema Stüdyosu'), () => s.setThemeOpen(true));
   cmd(tx('Geçmişi temizle'), () => void s.clearHistory());

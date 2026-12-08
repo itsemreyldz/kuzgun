@@ -111,6 +111,8 @@ export interface UIState {
   /** Something the first run could not do, said on its last step. */
   welcomeNote: string | null;
   finishWelcome: () => void;
+  /** Put the reading view over the page of this tab (the front one), or take it away. */
+  toggleReading: (id?: string) => void;
   /** An entry of the tray menu. */
   fromTray: (action: string) => void;
   unlock: (password: string) => Promise<boolean>;

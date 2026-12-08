@@ -106,7 +106,7 @@ fn popups_need_a_gesture_and_obey_the_shield() {
 #[test]
 fn page_script_names_every_shortcut_the_shell_accepts() {
     let script = pane_script(TOKEN, &ToolsConfig::default());
-    for name in ["new_tab", "new_private_tab", "close_tab", "next_tab", "prev_tab", "focus_address", "reload", "bookmark", "bookmarks", "history", "downloads", "palette", "ghost", "force_dark", "read_area", "qr_code"] {
+    for name in ["new_tab", "new_private_tab", "close_tab", "next_tab", "prev_tab", "focus_address", "reload", "bookmark", "bookmarks", "history", "downloads", "palette", "ghost", "force_dark", "read_area", "qr_code", "reading"] {
         assert!(Shortcut::parse(name).is_some() && script.contains(&format!("'{name}'")), "{name}");
     }
     assert!(script.contains("isTrusted"), "pages must not synthesise shortcuts");

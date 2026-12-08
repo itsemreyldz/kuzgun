@@ -18,7 +18,7 @@ export function paneEventsSlice(ctx: Context) {
       switch (ev.kind) {
         case 'location':
           // The page moved on its own (link, redirect, script): follow it without re-navigating.
-          patchTab(ev.id, (t) => (t.url === ev.url ? t : { ...t, url: ev.url, title: titleFor(ev.url), error: null }));
+          patchTab(ev.id, (t) => (t.url === ev.url ? t : { ...t, url: ev.url, title: titleFor(ev.url), reading: false, error: null }));
           forgetModes(ev.id);
           scheduleVisit(ev.id);
           break;

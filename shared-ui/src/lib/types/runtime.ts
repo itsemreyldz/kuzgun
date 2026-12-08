@@ -97,6 +97,8 @@ export interface Tab {
   container?: ContainerId;
   /** One of KUZGUN's own pages (`kuzgun://…`) instead of a site; `url` stays empty. */
   view?: 'settings';
+  /** The reading view stands where the page was. */
+  reading?: boolean;
   url: string;
   title: string;
   isPrivate: boolean;

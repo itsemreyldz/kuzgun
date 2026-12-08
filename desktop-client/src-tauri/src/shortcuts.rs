@@ -25,6 +25,7 @@ pub enum Shortcut {
     ForceDark,
     ReadArea,
     QrCode,
+    Reading,
     Macro1,
     Macro2,
     Macro3,
@@ -56,6 +57,7 @@ pub fn from_key(vk: u32, ctrl: bool, shift: bool, alt: bool) -> Option<Shortcut>
             b'D' => Some(ForceDark),
             b'S' => Some(ReadArea),
             b'Q' => Some(QrCode),
+            b'R' => Some(Reading),
             _ => None,
         };
     }
@@ -133,6 +135,7 @@ mod tests {
     fn alt_alone_opens_the_page_tools() {
         let alt = |c: u8| from_key(u32::from(c), false, false, true);
         assert_eq!((alt(b'D'), alt(b'S'), alt(b'Q')), (Some(ForceDark), Some(ReadArea), Some(QrCode)));
+        assert_eq!(alt(b'R'), Some(Reading));
         assert_eq!(alt(b'F'), None);
         assert_eq!(from_key(u32::from(b'D'), false, true, true), None);
         assert_eq!(from_key(u32::from(b'S'), true, false, true), None);

@@ -197,6 +197,7 @@ export type ShortcutAction =
   | 'palette'
   | 'ghost'
   | 'force_dark'
+  | 'reading'
   | 'read_area'
   | 'qr_code'
   | 'reopen_tab';

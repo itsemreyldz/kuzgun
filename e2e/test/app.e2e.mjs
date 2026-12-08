@@ -248,6 +248,17 @@ describe('KUZGUN desktop — native child webviews', function () {
     await until('pages visible again', someVisible);
   });
 
+  it('Alt+R pressed in a page opens the reading view over it, and closing gives the page back', async () => {
+    const [page] = await visiblePanes();
+    await paneKey(page.label, 'r', 0x52, { alt: true });
+    await $('[data-testid="reader"] article').waitForDisplayed({ timeout: 15000 });
+    await until('the page is hidden behind it', async () => (await visiblePanes()).length === 0);
+    assert.ok((await text('[data-testid="reader"] article')).trim().length > 20, 'the page text is there');
+    await shot('09b-reader');
+    await $('[aria-label="Okuma görünümünü kapat"]').click();
+    await until('pages visible again', someVisible);
+  });
+
   it('Ctrl+Shift+X morphs into the decoy: pages gone, fake news/weather on screen', async () => {
     await $('body').click({ x: 5, y: 5 }).catch(() => {});
     const t0 = Date.now();

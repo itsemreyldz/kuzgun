@@ -9,6 +9,7 @@ import { ModuleBoundary } from './ModuleBoundary';
 import { StartPage } from './StartPage';
 
 const SettingsPage = lazy(() => import('../features/settings/SettingsPage'));
+const ReaderView = lazy(() => import('../features/reader/ReaderView'));
 import { CloseIcon } from './icons';
 
 const STEP = 0.02;
@@ -49,6 +50,15 @@ function Page({ tab }: { tab: Tab }) {
       <ModuleBoundary>
         <Suspense fallback={null}>
           <SettingsPage />
+        </Suspense>
+      </ModuleBoundary>
+    );
+  }
+  if (tab.reading && tab.url) {
+    return (
+      <ModuleBoundary>
+        <Suspense fallback={null}>
+          <ReaderView tab={tab} />
         </Suspense>
       </ModuleBoundary>
     );

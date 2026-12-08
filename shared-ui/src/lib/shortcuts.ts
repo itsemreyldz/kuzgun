@@ -19,7 +19,7 @@ const PLAIN: Record<string, ShortcutAction> = {
 const SHIFTED: Record<string, ShortcutAction> = { n: 'new_private_tab', r: 'reload', t: 'reopen_tab', x: 'ghost' };
 
 /** Page tools sit on Alt alone. */
-const ALTERNATE: Record<string, ShortcutAction> = { d: 'force_dark', s: 'read_area', q: 'qr_code' };
+const ALTERNATE: Record<string, ShortcutAction> = { d: 'force_dark', s: 'read_area', q: 'qr_code', r: 'reading' };
 
 /** AltGr arrives as Ctrl+Alt (it types `@`, `€` on Turkish keyboards), so Alt only matches alone. */
 export function shortcutFor(e: KeyLike): ShortcutAction | null {

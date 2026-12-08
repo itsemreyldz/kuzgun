@@ -72,7 +72,7 @@ export function navigationSlice(ctx: Context) {
       // navigates when the address changes, so ask it to reload and keep the title.
       const before = get().tabs.find((t) => t.id === id);
       const again = before?.url === url && isLive(before);
-      patchTab(id, (t) => ({ ...t, url, view: undefined, title: again ? t.title : titleFor(url), asleep: false, error: null, lastActive: Date.now() }));
+      patchTab(id, (t) => ({ ...t, url, view: undefined, reading: false, title: again ? t.title : titleFor(url), asleep: false, error: null, lastActive: Date.now() }));
       set((s) => ({ tabs: enforceLiveLimit(s.tabs, visibleIds(s)) }));
       scheduleVisit(id);
       if (again) {
@@ -82,6 +82,14 @@ export function navigationSlice(ctx: Context) {
           fail(e);
         }
       }
+    },
+
+    toggleReading(id) {
+      const tab = get().tabs.find((t) => t.id === (id ?? get().activeTabId));
+      if (!tab) return;
+      if (!tab.reading && (!/^https?:/.test(tab.url) || tab.error)) return set({ toast: tx('Açık bir web sayfası yok.') });
+      set(closedOverlays);
+      patchTab(tab.id, (t) => ({ ...t, reading: !t.reading, asleep: false, lastActive: Date.now() }));
     },
 
     async pageAction(action) {
@@ -155,6 +163,9 @@ export function navigationSlice(ctx: Context) {
           break;
         case 'qr_code':
           void s.showQr();
+          break;
+        case 'reading':
+          s.toggleReading();
           break;
         case 'reopen_tab':
           set(closedOverlays);
