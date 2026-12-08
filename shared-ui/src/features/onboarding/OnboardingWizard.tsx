@@ -25,6 +25,7 @@ const DEFAULTS: Settings = {
   youtube_cleaner: true,
   game_mode_auto: true,
   launcher: false,
+  beta_channel: false,
   dpi_optimize: false,
   extensions_enabled: false,
   show_status_bar: true,

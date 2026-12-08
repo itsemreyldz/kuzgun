@@ -1,5 +1,5 @@
 // The status capsule of the toolbar. It exists only while something is going on:
-// a download, work by the local assistant, captions, game mode, a countdown or a
+// a download, a waiting update, work by the local assistant, captions, game mode, a countdown or a
 // page making sound. Clicking it lists them all, each with a way to get to it.
 
 import { useState } from 'react';
@@ -15,10 +15,12 @@ interface Sources {
   pulse: PulseStatus;
   busy: string | null;
   captions: boolean;
+  /** The version waiting to be installed. */
+  update?: string;
 }
 
 /** One line per thing in progress, the most pressing first. */
-export function activities({ downloads, tabs, pulse, busy, captions }: Sources): MenuItem[] {
+export function activities({ downloads, tabs, pulse, busy, captions, update }: Sources): MenuItem[] {
   const ui = () => useUI.getState();
   const out: MenuItem[] = [];
   const active = downloads.filter((d) => d.state === 'active');
@@ -28,6 +30,7 @@ export function activities({ downloads, tabs, pulse, busy, captions }: Sources):
     const what = active.length === 1 ? active[0]!.file_name : tx('{0} indirme', active.length);
     out.push({ label: percent === null ? tx('İniyor • {0}', what) : tx('İniyor %{0} • {1}', percent, what), run: () => ui().setPanel('downloads') });
   }
+  if (update) out.push({ label: tx('Yeni Güncelleme Hazır (v{0})', update), run: () => useUI.setState({ updateHiddenUntil: 0 }) });
   if (busy) out.push({ label: busy, run: () => ui().setPanel('ai') });
   if (captions) out.push({ label: tx('Canlı altyazı açık'), run: () => ui().setPanel('ai') });
   for (const tab of tabs) {
@@ -48,10 +51,11 @@ export function StatusPill() {
   const downloads = useUI((s) => s.downloads);
   const tabs = useUI((s) => s.tabs);
   const pulse = useUI((s) => s.pulse);
+  const update = useUI((s) => s.update?.version);
   const busy = useAi((s) => s.busy);
   const captions = useAi((s) => !!s.captionsTab);
 
-  const items = activities({ downloads, tabs, pulse, busy, captions });
+  const items = activities({ downloads, tabs, pulse, busy, captions, update });
   if (items.length === 0) return null;
 
   return (

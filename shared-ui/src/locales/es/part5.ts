@@ -248,6 +248,16 @@ const part: Dictionary = {
   "Raporu göster": "Ver el informe",
   "Rapor kaydedildi: {0}": "Informe guardado: {0}",
   "Sistem Durumu": "Estado del sistema",
+  "Güncelleme indiriliyor": "Descargando la actualización",
+  "Yeni Güncelleme Hazır (v{0})": "Nueva actualización lista (v{0})",
+  "İndirme sayfasını aç": "Abrir la página de descarga",
+  "Şimdi Güncelle ve Yeniden Başlat": "Actualizar ahora y reiniciar",
+  "Sonra Hatırlat": "Recordar más tarde",
+  "Güncelleme kanalı": "Canal de actualizaciones",
+  "Önceki sürüme dön (v{0})": "Volver a la v{0}",
+  "Kasa güncellemeden önceki haline döner; sonradan eklediğiniz kayıtlar yeni sürümün yedeğinde kalır.": "La bóveda vuelve a como estaba antes; lo añadido después queda en la copia de la versión nueva.",
+  "O sürümün imzalı kurulumu indirilip kurulur. Kasanız aynen kalır.": "Se descarga e instala el instalador firmado de esa versión. La bóveda no cambia.",
+  "Dön ve yeniden başlat": "Volver y reiniciar",
 };
 
 export default part;

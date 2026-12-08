@@ -44,12 +44,13 @@ pub fn read(path: &Path) -> Option<Vec<u8>> {
     storage::unframe(&fs::read(path).ok()?).map(|(_, sealed)| sealed)
 }
 
-/// Remove every older copy of the vault: snapshots and the pre-migration one.
+/// Remove every older copy of the vault: snapshots, the pre-migration and rollback ones.
 pub fn forget(vault_dir: &Path) {
     let _ = fs::remove_dir_all(vault_dir.join(DIR));
     let Ok(entries) = fs::read_dir(vault_dir) else { return };
     for entry in entries.flatten() {
-        if entry.file_name().to_string_lossy().starts_with(PRE_MIGRATION) {
+        let name = entry.file_name();
+        if name.to_string_lossy().starts_with(PRE_MIGRATION) || name == crate::rollback::BEFORE {
             let _ = fs::remove_file(entry.path());
         }
     }

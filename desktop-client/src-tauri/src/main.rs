@@ -105,6 +105,9 @@ const FIRST_CHECK_DELAY: Duration = Duration::from_secs(20);
 const CHECK_INTERVAL: Duration = Duration::from_secs(6 * 60 * 60);
 const EVT_UPDATE_READY: &str = "kuzgun://update-ready";
 const EVT_UPDATE_PROGRESS: &str = "kuzgun://update-progress";
+const BETA_MARKER: &str = "beta.on";
+/// Which version ran before this one (`core_vault::rollback`).
+const VERSIONS_FILE: &str = "versions.json";
 const EVT_FILTERS_UPDATED: &str = "kuzgun://filters-updated";
 const EVT_SHIELD: &str = "kuzgun://shield";
 const EVT_DOWNLOADS: &str = "kuzgun://downloads";
@@ -215,6 +218,7 @@ impl AppState {
         self.panes.guards.set(s.strip_tracking, s.lookalike_warning);
         self.panes.guards.set_public_shield(s.public_wifi_shield);
         set_marker(&self.data_dir.join("auto_update.off"), !s.auto_update);
+        set_marker(&self.data_dir.join(BETA_MARKER), s.beta_channel);
         // Read when the browser engine starts, before the vault is unlocked.
         set_marker(&self.data_dir.join("cookies.allow"), !s.block_third_party_cookies);
         set_marker(&self.data_dir.join("dpi.on"), s.dpi_optimize);
@@ -439,6 +443,7 @@ fn main() {
             let (data_dir, portable) = resolve_data_dir(app.handle())?;
             std::fs::create_dir_all(&data_dir)?;
             health::watch_for_crashes(data_dir.clone());
+            updates::note_version(&data_dir);
             containers::tidy_at_start(&data_dir);
             if let Ok(code) = std::fs::read_to_string(data_dir.join(LANGUAGE_FILE)) {
                 core_vault::lang::set(code.trim());
@@ -498,17 +503,20 @@ fn main() {
                 extensions::close_popup(app);
                 launcher::close(app);
             }
-            // Unsaved downloads and copied secrets do not outlive the session.
-            tauri::RunEvent::Exit => {
-                if let Some(state) = app.try_state::<AppState>() {
-                    state.keep_blocked_count();
-                    state.copied.wipe();
-                    model_hub::stop();
-                    state.downloads.wipe();
-                }
-            }
+            tauri::RunEvent::Exit => leaving(app),
             _ => {}
         });
+}
+
+/// Unsaved downloads and copied secrets do not outlive the session. Installing an update
+/// ends the process without an exit event, so the updater calls this too.
+fn leaving(app: &AppHandle) {
+    if let Some(state) = app.try_state::<AppState>() {
+        state.keep_blocked_count();
+        state.copied.wipe();
+        model_hub::stop();
+        state.downloads.wipe();
+    }
 }
 
 #[cfg(test)]

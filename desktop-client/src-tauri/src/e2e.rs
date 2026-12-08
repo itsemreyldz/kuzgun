@@ -275,6 +275,13 @@ pub fn e2e_tray(app: AppHandle, id: String) -> CmdResult<()> {
     Ok(())
 }
 
+/// No test can publish a signed release: say that one is waiting.
+#[tauri::command]
+pub fn e2e_update(app: AppHandle, version: String, notes: String) -> CmdResult<()> {
+    let waiting = serde_json::json!({ "version": version, "current_version": env!("CARGO_PKG_VERSION"), "notes": notes, "date": null, "downloaded": true });
+    tauri::Emitter::emit(&app, crate::EVT_UPDATE_READY, waiting).map_err(CmdError::internal)
+}
+
 /// Windows cannot be made to run out of memory in a test: say that it has.
 #[tauri::command]
 pub fn e2e_pressure(app: AppHandle) {

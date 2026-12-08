@@ -83,6 +83,8 @@ export const initial = {
   events: [] as ShieldEvent[],
   lastSeq: 0,
   update: null,
+  updateProgress: null,
+  updateHiddenUntil: 0,
   summary: emptySummary,
   downloads: [] as DownloadItem[],
   restore: null,

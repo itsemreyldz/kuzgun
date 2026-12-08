@@ -91,7 +91,8 @@ export function makeContext(set: Set, get: Get) {
   const subscribe = () => {
     if (memo.listening) return;
     memo.listening = true;
-    void bridge.onUpdateReady((u) => set({ update: u }));
+    void bridge.onUpdateReady((u) => set({ update: u, updateProgress: null }));
+    void bridge.onUpdateProgress((received, total) => set({ updateProgress: total !== null && received >= total ? null : { received, total } }));
     void bridge.onPaneEvent((e) => get().applyPaneEvent(e));
     void bridge.onShieldChanged(() => void get().pollShield());
     void bridge.onDownloadsChanged(() => void get().refreshDownloads());

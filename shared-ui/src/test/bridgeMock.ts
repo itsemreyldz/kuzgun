@@ -33,6 +33,7 @@ export function makeVault(over: Partial<VaultView['data']> = {}): VaultView {
         youtube_cleaner: true,
         game_mode_auto: true,
         launcher: false,
+        beta_channel: false,
         dpi_optimize: false,
         extensions_enabled: false,
         show_status_bar: true,
@@ -206,6 +207,9 @@ export const bridgeModule = {
     appUpdateCheck: fn(),
     appUpdateInstall: fn(),
     onUpdateReady: fn(),
+    onUpdateProgress: fn(),
+    appPreviousVersion: fn(),
+    appRollback: fn(),
     onFiltersUpdated: fn(),
     importSources: fn(),
     importBookmarks: fn(),
@@ -437,6 +441,9 @@ export function resetBridgeMock() {
   b.onPaneEvent!.mockResolvedValue(() => {});
   b.vaultLock!.mockResolvedValue(undefined);
   b.onUpdateReady!.mockResolvedValue(() => {});
+  b.onUpdateProgress!.mockResolvedValue(() => {});
+  b.appPreviousVersion!.mockResolvedValue(null);
+  b.appRollback!.mockResolvedValue(undefined);
   b.onFiltersUpdated!.mockResolvedValue(() => {});
   b.onShieldChanged!.mockResolvedValue(() => {});
   b.onDownloadsChanged!.mockResolvedValue(() => {});

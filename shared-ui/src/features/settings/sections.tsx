@@ -11,6 +11,7 @@ import { bridge } from '../../lib/bridge';
 import { mark, tx } from '../../lib/lang';
 import type { Settings } from '../../lib/types';
 import { useUI } from '../../store';
+import { UpdateSettings } from '../updates/UpdateSettings';
 
 type Key<T> = { [K in keyof Settings]: Settings[K] extends T ? K : never }[keyof Settings];
 
@@ -61,19 +62,6 @@ function ProxyNote({ wanted }: { wanted: boolean }) {
         </div>
       )}
     </>
-  );
-}
-
-function Version() {
-  const info = useUI((s) => s.info);
-  return (
-    <div className="flex min-h-11 items-center justify-between gap-3">
-      <span className="telemetry text-ink-faint">
-        v{info?.version}
-        {info?.portable ? ' • PORTABLE' : ''}
-      </span>
-      <Button onClick={() => void useUI.getState().checkUpdates()}>{tx('Güncellemeleri denetle')}</Button>
-    </div>
   );
 }
 
@@ -203,7 +191,7 @@ export const SECTIONS: Section[] = [
       action('import', mark('Başka tarayıcıdan geçiş'), mark('İçe aktar'), () => useUI.getState().openTool({ kind: 'import' })),
       toggle('auto_update', mark('Otomatik güncelleme'), mark('İmzalı sürümler ve filtre listesi')),
       { kind: 'select', key: 'ghost_decoy', label: mark('Panik ekranı kılığı'), options: () => [['news', tx('Haber tarayıcısı')], ['weather', tx('Hava durumu')]] },
-      { kind: 'custom', id: 'version', label: mark('Güncellemeleri denetle'), render: () => <Version /> },
+      { kind: 'custom', id: 'version', label: mark('Güncellemeleri denetle'), render: () => <UpdateSettings /> },
     ],
   },
 ];

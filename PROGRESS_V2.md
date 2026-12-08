@@ -122,7 +122,13 @@ node --test "website/test/*.test.mjs" "scripts/test/*.test.mjs"
   durdurulunca kasa yeniden açılana kadar durur; DNS vekili yeniden başlatmadan kapanmaz; `crash.txt` yalnız
   Rust paniklerini yakalar; temizleme kural tabanlıdır, o yüzden rapor önce gösterilir; model motoru süreci gerçek
   bir modelle ölçülmedi.
-- [ ] Faz 15 — güncelleme kartı, kanallar
+- [ ] Faz 15 — masaüstü tamam, Android kısmı bekliyor: güncelleme kartı (not özeti, "Sonra Hatırlat" 24 saat), durum
+  kapsülü, sistem bildirimi, Ayarlar’da denetle/Stable–Beta/indirme çubuğu, imzalı kurulumla önceki sürüme dönüş.
+  Pencere testi zs-updates 2/2. Android’de APK indirip kurma akışı Faz 18–19 ile yapılacak.
+  Bulunan eski hata (1.0.x yayında): güncelleme kurulurken çıkış temizliği çalışmıyor, kopyalanan parola panoda
+  kalıyor; 2.0’da düzeltildi.
+  Sınırlar: gerçek imzalı indirme, kurulum ve geri dönüş denenemedi (yayımlanmış bir 2.0 sürümü gerekir); sistem
+  bildirimi testte görülmedi; Beta dosyası ve iş akışındaki değişiklik ilk etiketle çalışacak.
 - [ ] Faz 16 — erişilebilirlik, klavye kipi, ses komutları
 - [ ] Faz 17 — biyometrik kilit (cihaz PIN'i yok), zeroize
 - [ ] Faz 18 — Android arayüzü ve süper güçler

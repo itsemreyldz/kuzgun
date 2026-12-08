@@ -52,6 +52,7 @@ public struct Settings: Codable, Equatable {
     public var youtubeCleaner: Bool
     public var gameModeAuto: Bool
     public var launcher: Bool
+    public var betaChannel: Bool
     public var dpiOptimize: Bool
     public var extensionsEnabled: Bool
     public var showStatusBar: Bool
@@ -89,7 +90,7 @@ public struct Settings: Codable, Equatable {
         case saveHistory = "save_history", memorySaver = "memory_saver"
         case sleepAfterMinutes = "sleep_after_minutes", preconnect
         case searchCockpit = "search_cockpit", cookieBanners = "cookie_banners"
-        case youtubeCleaner = "youtube_cleaner", gameModeAuto = "game_mode_auto", launcher, dpiOptimize = "dpi_optimize"
+        case youtubeCleaner = "youtube_cleaner", gameModeAuto = "game_mode_auto", launcher, betaChannel = "beta_channel", dpiOptimize = "dpi_optimize"
         case extensionsEnabled = "extensions_enabled"
         case showStatusBar = "show_status_bar", stripTracking = "strip_tracking"
         case lookalikeWarning = "lookalike_warning", captureGuard = "capture_guard"
@@ -117,7 +118,7 @@ public struct Settings: Codable, Equatable {
                 fingerprintGuard: Bool = true, ghostDecoy: DecoyKind = .news, saveHistory: Bool = true,
                 memorySaver: Bool = true, sleepAfterMinutes: Int = 15, preconnect: Bool = true,
                 searchCockpit: Bool = true, cookieBanners: Bool = true, youtubeCleaner: Bool = true,
-                gameModeAuto: Bool = true, launcher: Bool = false, dpiOptimize: Bool = false, extensionsEnabled: Bool = false,
+                gameModeAuto: Bool = true, launcher: Bool = false, betaChannel: Bool = false, dpiOptimize: Bool = false, extensionsEnabled: Bool = false,
                 showStatusBar: Bool = true, stripTracking: Bool = true, lookalikeWarning: Bool = true,
                 captureGuard: Bool = true, verticalTabs: Bool = false, groupTabs: Bool = false, autoDuck: Bool = true,
                 publicWifiShield: Bool = true,
@@ -145,7 +146,7 @@ public struct Settings: Codable, Equatable {
         self.saveHistory = saveHistory; self.memorySaver = memorySaver
         self.sleepAfterMinutes = sleepAfterMinutes; self.preconnect = preconnect
         self.searchCockpit = searchCockpit; self.cookieBanners = cookieBanners
-        self.youtubeCleaner = youtubeCleaner; self.gameModeAuto = gameModeAuto; self.launcher = launcher; self.dpiOptimize = dpiOptimize
+        self.youtubeCleaner = youtubeCleaner; self.gameModeAuto = gameModeAuto; self.launcher = launcher; self.betaChannel = betaChannel; self.dpiOptimize = dpiOptimize
         self.extensionsEnabled = extensionsEnabled
         self.showStatusBar = showStatusBar; self.stripTracking = stripTracking
         self.lookalikeWarning = lookalikeWarning; self.captureGuard = captureGuard
@@ -186,6 +187,7 @@ public struct Settings: Codable, Equatable {
         youtubeCleaner = try c.decodeIfPresent(Bool.self, forKey: .youtubeCleaner) ?? true
         gameModeAuto = try c.decodeIfPresent(Bool.self, forKey: .gameModeAuto) ?? true
         launcher = try c.decodeIfPresent(Bool.self, forKey: .launcher) ?? false
+        betaChannel = try c.decodeIfPresent(Bool.self, forKey: .betaChannel) ?? false
         dpiOptimize = try c.decodeIfPresent(Bool.self, forKey: .dpiOptimize) ?? false
         extensionsEnabled = try c.decodeIfPresent(Bool.self, forKey: .extensionsEnabled) ?? false
         showStatusBar = try c.decodeIfPresent(Bool.self, forKey: .showStatusBar) ?? true

@@ -43,7 +43,8 @@ struct Release {
     date: String,
     notes: String,
     nsis: Package,
-    msi: Package,
+    /// Pre-releases have none: MSI versions must be numbers only.
+    msi: Option<Package>,
     filters: Vec<u8>,
     filter_serial: u64,
 }
@@ -66,11 +67,13 @@ impl Release {
     /// `windows-x86_64-<bundle>` first, so an MSI install stays an MSI install.
     fn manifest(&self) -> Manifest {
         let version = self.tag.trim_start_matches('v').to_string();
-        let platforms = BTreeMap::from([
+        let mut platforms = BTreeMap::from([
             ("windows-x86_64".to_string(), self.asset(&self.nsis)),
             ("windows-x86_64-nsis".to_string(), self.asset(&self.nsis)),
-            ("windows-x86_64-msi".to_string(), self.asset(&self.msi)),
         ]);
+        if let Some(msi) = &self.msi {
+            platforms.insert("windows-x86_64-msi".to_string(), self.asset(msi));
+        }
         Manifest {
             notes: self.notes.trim().to_string(),
             pub_date: self.date.clone(),
@@ -124,7 +127,7 @@ fn publish(args: &[String]) -> Result<(), String> {
         date: get("--date")?.to_string(),
         notes: String::from_utf8_lossy(&read(get("--notes-file")?)?).into_owned(),
         nsis: package(get("--nsis")?)?,
-        msi: package(get("--msi")?)?,
+        msi: get("--msi").ok().map(package).transpose()?,
         filters: read(get("--filters")?)?,
         filter_serial: get("--filter-serial")?.parse().map_err(|_| "--filter-serial must be a number")?,
     };
@@ -179,10 +182,18 @@ mod tests {
             date: "2026-01-31T12:00:00Z".into(),
             notes: "Yenilikler\n".into(),
             nsis: package("KUZGUN_0.2.0_x64-setup.exe", b"nsis"),
-            msi: package("KUZGUN_0.2.0_x64_tr-TR.msi", b"msi-package"),
+            msi: Some(package("KUZGUN_0.2.0_x64_tr-TR.msi", b"msi-package")),
             filters: b"||tracker.example^\n".to_vec(),
             filter_serial: 7,
         }
+    }
+
+    #[test]
+    fn a_pre_release_is_published_without_an_msi() {
+        let beta = Release { tag: "v0.3.0-beta.1".into(), msi: None, ..release() };
+        let manifest = beta.manifest();
+        assert_eq!(manifest.version, "0.3.0-beta.1");
+        assert!(!manifest.platforms.contains_key("windows-x86_64-msi") && manifest.platforms.contains_key("windows-x86_64"));
     }
 
     #[test]

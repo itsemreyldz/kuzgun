@@ -18,7 +18,7 @@
 </header>
 <main id="content" class="document">
 <h1>Gizlilik Politikası — KUZGUN</h1>
-<p>Son güncelleme: 8 Aralık 2026</p>
+<p>Son güncelleme: 9 Aralık 2026</p>
 <h2>Kısaca</h2>
 <p>KUZGUN'un sunucusu yoktur. Uygulama telemetri, kullanım istatistiği, çökme raporu, reklam kimliği veya benzeri hiçbir veriyi geliştiricilerine ya da üçüncü bir kişiye göndermez. Hesap açılmaz.</p>
 <p>Bir tarayıcı yine de ağa bağlanır. Aşağıda KUZGUN'un <strong>kendi kurduğu veya sizin adınıza yönlendirdiği</strong> bağlantıların tamamı yazılıdır.</p>
@@ -40,6 +40,7 @@
 <tr><td>Kasanın son 5 sağlam anlık görüntüsü (<code>backups/</code>; en sık 12 saatte bir)</td><td>Kasa klasörü</td><td>Kasa gibi şifreli. İki kasa kopyası da okunamazsa en yenisinden açılır. Geçmişi veya oturumu temizleyince ve parola değişince eskileri silinir. Sildiğiniz yer imi, parola veya not eski görüntülerde bir süre durabilir.</td></tr>
 <tr><td>Program beklenmedik biçimde durursa kodun neresinde durduğu (<code>crash.txt</code>: dosya adı ve satır)</td><td>Veri klasörü</td><td>Kişisel veri içermez; yalnız sizin aldığınız hata raporuna eklenir.</td></tr>
 <tr><td>Sistem Durumu’ndan kaydettiğiniz hata raporu (sürüm, sistem, ayar anahtarları, temizlenmiş hata satırları)</td><td>Seçtiğiniz yer</td><td>Düz metin; kaydetmeden önce tamamını görürsünüz. Adres, yol, e-posta ve tırnak içi metin çıkarılır. KUZGUN göndermez.</td></tr>
+<tr><td>&quot;Önceki sürüme dön&quot; dediğinizde kasanın o andaki hali (<code>vault_before_rollback.bin</code>)</td><td>Kasa klasörü</td><td>Kasa gibi şifreli. Geçmişi temizleyince ve parola değişince silinir.</td></tr>
 <tr><td>Aldığınız <code>.kuzgun-vault</code> dosyası veya resim paketi</td><td>Seçtiğiniz yer</td><td>Paket parolasıyla şifreli. Dosya geçmişi, açık sekmeleri, belgeleri ve yerel hafızayı da taşır. KUZGUN silmez.</td></tr>
 <tr><td>Takip ettiğiniz değerler değiştiğinde yazılan satırlar</td><td>Uygulama veri klasörü (<code>watch-events.jsonl</code>)</td><td><strong>Şifrelenmez</strong>: kendi araçlarınız okuyabilsin diye. Takip adı, adres ve değer içerir.</td></tr>
 <tr><td>İş, Kişisel ve Alışveriş konteynerlerinin ve geçici sekmelerin çerez ve site verileri</td><td>Uygulama veri klasöründe konteyner başına ayrı profil</td><td>Windows kullanıcı hesabınız. Kasa ile <strong>şifrelenmez</strong>. &quot;Oturumu Temizle&quot; siler; geçici sekmeninki sekme kapanınca silinir.</td></tr>
@@ -73,7 +74,8 @@
 <tr><td>Ana sayfada &quot;Haberleri getir&quot; dediğinizde veya akış eklerken</td><td>Eklediğiniz haber akışının sitesi</td><td>IP adresiniz ve istenen akış dosyası; çerez gönderilmez</td><td>Akışı kaldırın veya düğmeye basmayın</td></tr>
 <tr><td>&quot;Telefon köprüsü&quot;nde bir dosya veya metin hazırladığınızda</td><td>Yerel ağınızda QR adresini açan cihaz</td><td>Seçtiğiniz dosya veya metin, <strong>şifresiz</strong> (HTTP). Rastgele adresli tek indirmedir ve en çok 5 dakika açıktır</td><td>Paneli kapatın</td></tr>
 <tr><td>&quot;Sayfayı Özetle&quot; dediğinizde</td><td>Açık sayfanın sitesi</td><td>Açık sayfa ekranda olduğu gibi okunur; video sayfasında altyazı dosyası siteden istenir. Uyuyan sekmede sayfa yeniden istenir. Özet cihazda çıkarılır</td><td>Kullanmayın</td></tr>
-<tr><td>Açılıştan kısa süre sonra ve 6 saatte bir</td><td>GitHub (sürüm ve filtre listesi)</td><td>IP adresiniz ve istek bilgisi</td><td>Ayarlar → Otomatik güncelleme</td></tr>
+<tr><td>Açılıştan kısa süre sonra ve 6 saatte bir</td><td>GitHub (sürüm ve filtre listesi; Beta kanalını seçtiyseniz önce beta sürüm dosyası)</td><td>IP adresiniz ve istek bilgisi</td><td>Ayarlar → Otomatik güncelleme</td></tr>
+<tr><td>&quot;Önceki sürüme dön&quot;ü onayladığınızda</td><td>GitHub (o sürümün imzalı kurulum dosyası)</td><td>IP adresiniz ve istenen dosya</td><td>Kullanmayın</td></tr>
 <tr><td>Ağ optimizasyonunu açtığınızda</td><td>Cloudflare (1.1.1.1), yanıt vermezse Google (8.8.8.8)</td><td>Gezdiğiniz alan adları (şifreli DNS sorgusu)</td><td>Varsayılan olarak kapalıdır</td></tr>
 <tr><td>&quot;Eşleştirme kodu oluştur&quot; dediğinizde (en çok 5 dakika)</td><td>Aynı yerel ağdaki cihazlar</td><td>Bu bilgisayarın bir bağlantı noktasını dinlediği; veri yalnız kodu bilen cihaza, şifreli gider</td><td>İptal edin veya paneli kapatın</td></tr>
 <tr><td>Eşleştirme kodu açıkken</td><td>Yerel ağınızdaki herkes (mDNS duyurusu)</td><td>Rastgele bir KUZGUN adı, yerel IP adresiniz ve kapı numarası; bilgisayar adınız gönderilmez</td><td>Paneli kapatın</td></tr>

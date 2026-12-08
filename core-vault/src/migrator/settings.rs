@@ -36,6 +36,8 @@ pub struct Settings {
     pub game_mode_auto: bool,
     /// Alt+Space opens the quick launcher from anywhere (off: it is the Windows window menu).
     pub launcher: bool,
+    /// Offer pre-release versions too.
+    pub beta_channel: bool,
     /// Route page traffic through the local DoH + TLS-fragmentation proxy.
     pub dpi_optimize: bool,
     /// Load the extensions the user installed (takes effect after a restart).
@@ -113,6 +115,7 @@ impl Default for Settings {
             youtube_cleaner: true,
             game_mode_auto: true,
             launcher: false,
+            beta_channel: false,
             dpi_optimize: false,
             extensions_enabled: false,
             show_status_bar: true,

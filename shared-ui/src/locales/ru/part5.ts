@@ -248,6 +248,16 @@ const part: Dictionary = {
   "Raporu göster": "Показать отчёт",
   "Rapor kaydedildi: {0}": "Отчёт сохранён: {0}",
   "Sistem Durumu": "Состояние системы",
+  "Güncelleme indiriliyor": "Загрузка обновления",
+  "Yeni Güncelleme Hazır (v{0})": "Доступно обновление (v{0})",
+  "İndirme sayfasını aç": "Открыть страницу загрузки",
+  "Şimdi Güncelle ve Yeniden Başlat": "Обновить и перезапустить",
+  "Sonra Hatırlat": "Напомнить позже",
+  "Güncelleme kanalı": "Канал обновлений",
+  "Önceki sürüme dön (v{0})": "Вернуться к v{0}",
+  "Kasa güncellemeden önceki haline döner; sonradan eklediğiniz kayıtlar yeni sürümün yedeğinde kalır.": "Хранилище вернётся к состоянию до обновления; новые записи останутся в копии новой версии.",
+  "O sürümün imzalı kurulumu indirilip kurulur. Kasanız aynen kalır.": "Будет загружен подписанный установщик той версии. Хранилище не меняется.",
+  "Dön ve yeniden başlat": "Вернуться и перезапустить",
 };
 
 export default part;

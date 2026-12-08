@@ -1,6 +1,6 @@
 # Gizlilik Politikası — KUZGUN
 
-Son güncelleme: 8 Aralık 2026
+Son güncelleme: 9 Aralık 2026
 
 ## Kısaca
 
@@ -29,6 +29,7 @@ yönlendirdiği** bağlantıların tamamı yazılıdır.
 | Kasanın son 5 sağlam anlık görüntüsü (`backups/`; en sık 12 saatte bir) | Kasa klasörü | Kasa gibi şifreli. İki kasa kopyası da okunamazsa en yenisinden açılır. Geçmişi veya oturumu temizleyince ve parola değişince eskileri silinir. Sildiğiniz yer imi, parola veya not eski görüntülerde bir süre durabilir. |
 | Program beklenmedik biçimde durursa kodun neresinde durduğu (`crash.txt`: dosya adı ve satır) | Veri klasörü | Kişisel veri içermez; yalnız sizin aldığınız hata raporuna eklenir. |
 | Sistem Durumu’ndan kaydettiğiniz hata raporu (sürüm, sistem, ayar anahtarları, temizlenmiş hata satırları) | Seçtiğiniz yer | Düz metin; kaydetmeden önce tamamını görürsünüz. Adres, yol, e-posta ve tırnak içi metin çıkarılır. KUZGUN göndermez. |
+| "Önceki sürüme dön" dediğinizde kasanın o andaki hali (`vault_before_rollback.bin`) | Kasa klasörü | Kasa gibi şifreli. Geçmişi temizleyince ve parola değişince silinir. |
 | Aldığınız `.kuzgun-vault` dosyası veya resim paketi | Seçtiğiniz yer | Paket parolasıyla şifreli. Dosya geçmişi, açık sekmeleri, belgeleri ve yerel hafızayı da taşır. KUZGUN silmez. |
 | Takip ettiğiniz değerler değiştiğinde yazılan satırlar | Uygulama veri klasörü (`watch-events.jsonl`) | **Şifrelenmez**: kendi araçlarınız okuyabilsin diye. Takip adı, adres ve değer içerir. |
 | İş, Kişisel ve Alışveriş konteynerlerinin ve geçici sekmelerin çerez ve site verileri | Uygulama veri klasöründe konteyner başına ayrı profil | Windows kullanıcı hesabınız. Kasa ile **şifrelenmez**. "Oturumu Temizle" siler; geçici sekmeninki sekme kapanınca silinir. |
@@ -61,7 +62,8 @@ yönlendirdiği** bağlantıların tamamı yazılıdır.
 | Ana sayfada "Haberleri getir" dediğinizde veya akış eklerken | Eklediğiniz haber akışının sitesi | IP adresiniz ve istenen akış dosyası; çerez gönderilmez | Akışı kaldırın veya düğmeye basmayın |
 | "Telefon köprüsü"nde bir dosya veya metin hazırladığınızda | Yerel ağınızda QR adresini açan cihaz | Seçtiğiniz dosya veya metin, **şifresiz** (HTTP). Rastgele adresli tek indirmedir ve en çok 5 dakika açıktır | Paneli kapatın |
 | "Sayfayı Özetle" dediğinizde | Açık sayfanın sitesi | Açık sayfa ekranda olduğu gibi okunur; video sayfasında altyazı dosyası siteden istenir. Uyuyan sekmede sayfa yeniden istenir. Özet cihazda çıkarılır | Kullanmayın |
-| Açılıştan kısa süre sonra ve 6 saatte bir | GitHub (sürüm ve filtre listesi) | IP adresiniz ve istek bilgisi | Ayarlar → Otomatik güncelleme |
+| Açılıştan kısa süre sonra ve 6 saatte bir | GitHub (sürüm ve filtre listesi; Beta kanalını seçtiyseniz önce beta sürüm dosyası) | IP adresiniz ve istek bilgisi | Ayarlar → Otomatik güncelleme |
+| "Önceki sürüme dön"ü onayladığınızda | GitHub (o sürümün imzalı kurulum dosyası) | IP adresiniz ve istenen dosya | Kullanmayın |
 | Ağ optimizasyonunu açtığınızda | Cloudflare (1.1.1.1), yanıt vermezse Google (8.8.8.8) | Gezdiğiniz alan adları (şifreli DNS sorgusu) | Varsayılan olarak kapalıdır |
 | "Eşleştirme kodu oluştur" dediğinizde (en çok 5 dakika) | Aynı yerel ağdaki cihazlar | Bu bilgisayarın bir bağlantı noktasını dinlediği; veri yalnız kodu bilen cihaza, şifreli gider | İptal edin veya paneli kapatın |
 | Eşleştirme kodu açıkken | Yerel ağınızdaki herkes (mDNS duyurusu) | Rastgele bir KUZGUN adı, yerel IP adresiniz ve kapı numarası; bilgisayar adınız gönderilmez | Paneli kapatın |

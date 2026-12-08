@@ -102,6 +102,10 @@ export interface UIState {
   events: ShieldEvent[];
   lastSeq: number;
   update: AppUpdate | null;
+  /** The running download of an update, in bytes. */
+  updateProgress: { received: number; total: number | null } | null;
+  /** "Remind me later": the card stays away until then. */
+  updateHiddenUntil: number;
   summary: SummaryState;
   downloads: DownloadItem[];
   /** Tabs from the previous session, offered until restored or dismissed. */
@@ -307,6 +311,8 @@ export interface UIState {
 
   checkUpdates: () => Promise<void>;
   installUpdate: () => Promise<void>;
+  /** Put the version that ran before back; the app restarts itself. */
+  rollback: () => Promise<void>;
   showToast: (msg: string | null) => void;
   clearError: () => void;
 }

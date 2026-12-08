@@ -292,6 +292,17 @@ export function toolsSlice(ctx: Context) {
       }
     },
 
+    async rollback() {
+      try {
+        await saveSessionNow();
+        await bridge.appRollback();
+      } catch (e) {
+        fail(e);
+        // The shell locks the vault before it swaps it: follow if it got that far.
+        if (!(await bridge.vaultSnapshot().catch(() => null))) await get().lock();
+      }
+    },
+
     showToast: (msg) => set({ toast: msg }),
     clearError: () => set({ error: null }),
   } satisfies Partial<UIState>;

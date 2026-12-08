@@ -30,6 +30,7 @@ pub mod blobs;
 pub mod boards;
 pub mod redact;
 pub mod report;
+pub mod rollback;
 pub mod research;
 pub mod workflows;
 pub mod browser_move;
@@ -514,6 +515,16 @@ mod vault_tests {
         let again = Vault::unlock(d.path(), b"pw").unwrap();
         assert!(again.migrated_from().is_none(), "already current on disk");
         assert_eq!(again.data().bookmarks[0].url, "https://a.example/");
+    }
+
+    #[test]
+    fn going_back_hands_the_older_program_the_vault_it_last_saw() {
+        let d = tempdir().unwrap();
+        let sealed = write_raw_vault(d.path(), b"pw", r#"{"schema_version":6}"#);
+        drop(Vault::unlock(d.path(), b"pw").unwrap());
+        assert!(rollback::prepare(d.path(), 6, CURRENT_SCHEMA).unwrap());
+        // Byte for byte what the older program saved, in the newest slot.
+        assert_eq!(VaultStore::open(d.path()).unwrap().load().unwrap().unwrap().payload, sealed);
     }
 
     #[test]

@@ -248,6 +248,16 @@ const part: Dictionary = {
   "Raporu göster": "Show the report",
   "Rapor kaydedildi: {0}": "Report saved: {0}",
   "Sistem Durumu": "System Health",
+  "Güncelleme indiriliyor": "Downloading the update",
+  "Yeni Güncelleme Hazır (v{0})": "New update ready (v{0})",
+  "İndirme sayfasını aç": "Open the download page",
+  "Şimdi Güncelle ve Yeniden Başlat": "Update now and restart",
+  "Sonra Hatırlat": "Remind me later",
+  "Güncelleme kanalı": "Update channel",
+  "Önceki sürüme dön (v{0})": "Go back to v{0}",
+  "Kasa güncellemeden önceki haline döner; sonradan eklediğiniz kayıtlar yeni sürümün yedeğinde kalır.": "The vault returns to how it was before the update; later entries stay in the newer version’s copy.",
+  "O sürümün imzalı kurulumu indirilip kurulur. Kasanız aynen kalır.": "That version’s signed installer is downloaded and run. Your vault stays as it is.",
+  "Dön ve yeniden başlat": "Go back and restart",
 };
 
 export default part;

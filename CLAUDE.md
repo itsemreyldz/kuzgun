@@ -53,7 +53,8 @@ e-posta, telefon ve adres bulma), `proof` (sayfa kanıtının bildirimi, imzası
 modeller ve donanıma göre öneri), `mesh` (iki cihaz arası açık kalan şifreli köprünün protokolü), `addons`
 (kapalı gelen yerleşik eklentiler: fiyat, odak, kaynakça, sızıntı, piyasa, tünel; sayfa betikleri `addons/*.js`),
 `sdk` (üçüncü taraf araç/tema paketleri ve mağaza listesi; örnekler `store/`, dizin `node scripts/store-index.mjs`),
-`report` (kişisel veri çıkarılan hata raporu), `shares` (Shamir parçalarıyla parola kurtarma), `launcher` (hızlı çubuğun kasa araması).
+`report` (kişisel veri çıkarılan hata raporu), `shares` (Shamir parçalarıyla parola kurtarma), `launcher` (hızlı çubuğun kasa araması), `rollback` (önceki sürüme
+dönerken kasayı o sürümün okuyabileceği hale getirme).
 
 Kasa şeması değişince Android ve iOS modelleri de güncellenir; yoksa mobilde kaydetmek yeni ayarları siler.
 
@@ -102,6 +103,10 @@ QuickJS ve wasmi), `sdk.rs` (paket ve mağaza komutları), `launcher.rs` (Alt+Sp
 * Google, WebDriver altında bot denetimini bitirmez; gerçek sonuç sayfası `e2e/test/standalone.mjs`
   ile denetlenir. Bir E2E testi beklenmeyen durumda **atlanmaz, başarısız olur**.
 * Taşınabilir sürüm güncelleme paketini indirmez ve kurmaz; yalnız yeni sürümü bildirir.
+* Windows’ta kurulum süreci çıkış olayı olmadan bitirir: güncelleyici hep `updates::builder` ile kurulur ki çıkış
+  temizliği (`leaving`: pano, geçici indirmeler) kurulumdan önce çalışsın.
+* Geri alma önce imzalı kurulumu indirir, sonra kasayı kilitler ve eski biçimli kopyayı yerine koyar; kurulum
+  başlamazsa geri alır. Eski biçimli kopya yoksa geri alma sunulmaz.
 * Parolalar kasa görünümüne ve FFI'ye çıkmaz (`public_view`). IPC yalnız `main` webview'ından kabul
   edilir. Parola için sayfa → kabuk mesajı eklenmez: doldurma ve okuma kullanıcının isteğiyle yapılır.
 * Eklentiler açıkken arayüz **ayrı bir profil klasöründe** çalışır. msedgedriver tüm webview'ları tek
@@ -186,7 +191,8 @@ node scripts/audit.mjs                     # her commit öncesi
 ```
 
 Yayın paketi: `desktop-client` içinde `npm run build` (NSIS + MSI), ardından `npm run portable`.
-Yayımlama: sürümü `tauri.conf.json` ve `Cargo.toml`'da artır, main'e `v<sürüm>` etiketi at
+Yayımlama: sürümü `tauri.conf.json` ve `Cargo.toml`'da artır, main'e `v<sürüm>` etiketi at; `-` içeren sürüm
+(`2.1.0-beta.1`) ön sürümdür (MSI'sız) ve Beta kanalı `beta` adlı sürümdeki `latest.json`'ı okur
 (gerekli GitHub gizli değişkenleri iş akışının başında yazılıdır). `README.md`'deki doğrudan indirme
 bağlantıları sürüm numarası içerir; her sürümde güncellenir.
 Site `wrangler.jsonc` ile Cloudflare Workers'ta statik varlık olarak yayımlanır

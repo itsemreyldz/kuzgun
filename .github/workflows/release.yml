@@ -103,7 +103,10 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         working-directory: desktop-client
         run: |
-          npm run build -- --bundles nsis,msi --config "$(cygpath -m "$RUNNER_TEMP")/signing.conf.json"
+          # A version such as 2.1.0-beta.1 is a pre-release; MSI cannot carry such a version.
+          bundles=nsis,msi
+          case "$GITHUB_REF_NAME" in *-*) bundles=nsis ;; esac
+          npm run build -- --bundles "$bundles" --config "$(cygpath -m "$RUNNER_TEMP")/signing.conf.json"
           npm run portable
 
       - name: Sign the update manifest
@@ -115,21 +118,22 @@ jobs:
           git tag -l --format='%(contents)' "$GITHUB_REF_NAME" > notes.md
           [ -s notes.md ] || echo "KUZGUN $GITHUB_REF_NAME" > notes.md
           nsis=$(ls target/release/bundle/nsis/KUZGUN_"$version"_*-setup.exe)
-          msi=$(ls target/release/bundle/msi/KUZGUN_"$version"_*.msi)
+          msi=$(ls target/release/bundle/msi/KUZGUN_"$version"_*.msi 2>/dev/null || true)
           cargo run --locked -p core-vault --example release_tool -- publish \
             --tag "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
             --date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --notes-file notes.md \
-            --nsis "$nsis" --msi "$msi" \
+            --nsis "$nsis" ${msi:+--msi "$msi"} \
             --filters core-vault/src/default_filters.txt \
             --filter-serial "$(git log -1 --format=%ct -- core-vault/src/default_filters.txt)" \
             --out release
-          cp "$nsis" "$nsis.sig" "$msi" "$msi.sig" release/
+          cp "$nsis" "$nsis.sig" release/
+          if [ -n "$msi" ]; then cp "$msi" "$msi.sig" release/; fi
           cp desktop-client/dist/KUZGUN-portable-"$version".zip release/
 
       - name: Checksums and release notes
         run: |
           set -euo pipefail
-          (cd release && sha256sum -- *.exe *.msi *.zip latest.json filters.txt > SHA256SUMS.txt)
+          (cd release && shopt -s nullglob && sha256sum -- *.exe *.msi *.zip latest.json filters.txt > SHA256SUMS.txt)
           # The three files people actually want go first; the rest of the asset list is for tools.
           version=${GITHUB_REF_NAME#v}
           base="https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME"
@@ -140,7 +144,7 @@ jobs:
           {
             printf '## İndir\n\n| Paket | Dosya |\n|---|---|\n'
             row 'Windows Kurulum Sihirbazı (.exe)' "KUZGUN_${version}_x64-setup.exe"
-            row 'Windows Kurumsal Paket (.msi)' "KUZGUN_${version}_x64_tr-TR.msi"
+            case "$version" in *-*) ;; *) row 'Windows Kurumsal Paket (.msi)' "KUZGUN_${version}_x64_tr-TR.msi" ;; esac
             row 'Taşınabilir Sürüm (.zip)' "KUZGUN-portable-${version}.zip"
             printf '\n<sub>Otomatik güncelleyici imzaları (.sig), latest.json ve SHA256SUMS dosyaları aşağıdaki teknik varlıklar listesinde doğrulama amacıyla yer almaktadır.</sub>\n\n'
             cat notes.md
@@ -152,4 +156,12 @@ jobs:
       - name: Publish the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" release/* --verify-tag --title "KUZGUN $GITHUB_REF_NAME" --notes-file body.md
+        run: |
+          set -euo pipefail
+          kind=--latest
+          case "$GITHUB_REF_NAME" in *-*) kind=--prerelease ;; esac
+          gh release create "$GITHUB_REF_NAME" release/* "$kind" --verify-tag --title "KUZGUN $GITHUB_REF_NAME" --notes-file body.md
+          # The beta channel reads one fixed place: keep it at the newest release of either kind.
+          gh release view beta >/dev/null 2>&1 ||
+            gh release create beta --prerelease --title "Beta channel" --notes "Holds latest.json of the newest version for the beta channel." --target "$GITHUB_SHA"
+          gh release upload beta release/latest.json --clobber

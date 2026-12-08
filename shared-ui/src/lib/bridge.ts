@@ -503,6 +503,10 @@ export const bridge = {
 
   onUpdateReady: (cb: (u: AppUpdate) => void): Promise<UnlistenFn> =>
     listen<AppUpdate>('kuzgun://update-ready', (e) => cb(e.payload)),
+  onUpdateProgress: (cb: (received: number, total: number | null) => void): Promise<UnlistenFn> =>
+    listen<[number, number | null]>('kuzgun://update-progress', (e) => cb(e.payload[0], e.payload[1])),
+  appPreviousVersion: () => call<{ version: string; restores_vault: boolean } | null>('app_previous_version'),
+  appRollback: () => call<void>('app_rollback'),
   onFiltersUpdated: (cb: (f: FilterRefresh) => void): Promise<UnlistenFn> =>
     listen<FilterRefresh>('kuzgun://filters-updated', (e) => cb(e.payload)),
 };

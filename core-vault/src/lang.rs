@@ -69,6 +69,7 @@ const TABLE: &[(&str, [&str; 5])] = &[
     ("Bu öğeyi kalıcı gizle", ["Hide this item for good", "Dieses Element dauerhaft ausblenden", "Скрыть этот элемент навсегда", "Ocultar este elemento para siempre", "Masquer cet élément définitivement"]),
     ("Sepete ekle", ["Add to basket", "In den Korb legen", "В корзину", "Añadir a la cesta", "Ajouter au panier"]),
     ("KUZGUN eklentisi", ["KUZGUN extension", "KUZGUN-Erweiterung", "расширение KUZGUN", "extensión de KUZGUN", "extension KUZGUN"]),
+    ("Yeni güncelleme hazır", ["A new update is ready", "Neues Update bereit", "Доступно обновление", "Nueva actualización lista", "Nouvelle mise à jour prête"]),
     ("KUZGUN kurtarma paketi", ["KUZGUN recovery package", "KUZGUN-Wiederherstellungspaket", "Пакет восстановления KUZGUN", "Paquete de recuperación de KUZGUN", "Paquet de secours KUZGUN"]),
     ("Kurtarma paketi", ["Recovery package", "Wiederherstellungspaket", "Пакет восстановления", "Paquete de recuperación", "Paquet de secours"]),
     ("Dosya", ["File", "Datei", "Файл", "Archivo", "Fichier"]),
