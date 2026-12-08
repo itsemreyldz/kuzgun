@@ -76,6 +76,8 @@ export interface DownloadItem {
   /** 0 = unknown size */
   total: number;
   state: DownloadState;
+  /** Connections of a download KUZGUN fetches itself; 0 for the engine's. */
+  parts?: number;
 }
 
 /** Why a tab shows an error screen instead of its page. */

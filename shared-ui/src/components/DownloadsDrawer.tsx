@@ -63,6 +63,40 @@ function Hash({ hash }: { hash: string }) {
   );
 }
 
+/** From this size on, several connections are worth offering. */
+const SPLITTABLE = 8 * 1024 * 1024;
+
+function FromAddress() {
+  const [url, setUrl] = useState('');
+  const [busy, setBusy] = useState(false);
+  const start = async () => {
+    if (!url.trim() || busy) return;
+    setBusy(true);
+    try {
+      await bridge.downloadUrl(url.trim());
+      setUrl('');
+      await useUI.getState().refreshDownloads();
+    } catch (e) {
+      say(e);
+    }
+    setBusy(false);
+  };
+  return (
+    <form
+      className='flex gap-2 border-t border-line px-3 py-2'
+      onSubmit={(e) => {
+        e.preventDefault();
+        void start();
+      }}
+    >
+      <input aria-label={tx('Bağlantıdan indir')} placeholder={tx('Bağlantıdan indir')} className={inputClass} value={url} onChange={(e) => setUrl(e.target.value)} />
+      <Button type='submit' disabled={busy || !url.trim()}>
+        {tx('İndir')}
+      </Button>
+    </form>
+  );
+}
+
 const LIMITS = [0, 256, 1024, 2048, 5120, 10240];
 
 function SpeedLimit() {
@@ -120,6 +154,7 @@ function Row({ d }: { d: DownloadItem }) {
         <span className={d.state === 'failed' ? 'text-danger-ink' : d.state === 'ready' ? 'text-warn' : ''}>{STATE_LABEL[d.state]}</span> •{' '}
         {running ? `${formatBytes(d.received)}${d.total ? ` / ${formatBytes(d.total)}` : ''}` : formatBytes(d.total || d.received)}
         {d.host ? ` • ${d.host}` : ''}
+        {(d.parts ?? 0) > 1 ? ` • ${tx('{0} bağlantı', d.parts)}` : ''}
       </p>
       {running && (
         <div className="mt-2 flex items-center gap-2">
@@ -145,6 +180,11 @@ function Row({ d }: { d: DownloadItem }) {
         ) : (
           <Button variant="quiet" onClick={() => void act(d.id, 'remove')}>
             {d.state === 'ready' ? tx('Sil') : tx('Listeden kaldır')}
+          </Button>
+        )}
+        {d.state === 'active' && d.pane && !d.parts && d.total >= SPLITTABLE && (
+          <Button variant='quiet' onClick={() => void bridge.downloadSplit(d.id).then(() => useUI.getState().refreshDownloads(), say)}>
+            {tx('Parçalı indir')}
           </Button>
         )}
         {d.state === 'interrupted' && (
@@ -211,6 +251,7 @@ export function DownloadsDrawer() {
           </ul>
         )}
       </div>
+      <FromAddress />
       <SpeedLimit />
       <p className="border-t border-line p-3 text-xs text-ink-dim">
         {tx('Dosyayı yükleme kutusuna sürükleyebilirsiniz. Kaydetmedikleriniz ve bu liste, temizlikte ve kapanışta silinir.')}

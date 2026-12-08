@@ -18,6 +18,7 @@ const file = (id: number, file_name: string, over: Partial<DownloadItem> = {}): 
   received: 10,
   total: 10,
   state: 'ready',
+  parts: 0,
   ...over,
 });
 
@@ -77,6 +78,42 @@ describe('download centre', () => {
     await user.clear(expected);
     await user.type(expected, 'abc123');
     expect(screen.getByText('Eşleşmiyor: dosya beklenenden farklı.')).toBeInTheDocument();
+  });
+
+  it("downloads an address the user pastes", async () => {
+    vi.mocked(bridge).downloadUrl.mockResolvedValue(5);
+    const user = userEvent.setup();
+    show();
+    const field = screen.getByRole("textbox", { name: "Bağlantıdan indir" });
+    await user.type(field, "  https://a.example/film.mp4  {Enter}");
+    expect(bridge.downloadUrl).toHaveBeenCalledWith("https://a.example/film.mp4");
+    expect(field).toHaveValue("");
+  });
+
+  it("keeps the address and says why when it cannot be downloaded", async () => {
+    vi.mocked(bridge).downloadUrl.mockRejectedValue({ code: "blocked", message: "no" });
+    const user = userEvent.setup();
+    show();
+    const field = screen.getByRole("textbox", { name: "Bağlantıdan indir" });
+    await user.type(field, "https://ads.example/x{Enter}");
+    expect(useUI.getState().toast).toBe("Bu adres Kalkan tarafından engellendi.");
+    expect(field).toHaveValue("https://ads.example/x");
+  });
+
+  it("offers to fetch a large page download in pieces, and shows how many connections one uses", async () => {
+    const big = 64 * 1024 * 1024;
+    const running = [
+      file(1, "iso.iso", { state: "active", total: big }),
+      file(2, "kucuk.zip", { state: "active", total: 1024 }),
+      file(3, "bizim.bin", { state: "active", total: big, parts: 4, pane: "" }),
+    ];
+    vi.mocked(bridge).downloadsList.mockResolvedValue(running);
+    vi.mocked(bridge).downloadSplit.mockResolvedValue(9);
+    const user = userEvent.setup();
+    show(...running);
+    expect(screen.getByText(/4 bağlantı/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Parçalı indir" }));
+    expect(bridge.downloadSplit).toHaveBeenCalledWith(1);
   });
 
   it('keeps the speed limit in the settings', async () => {

@@ -190,7 +190,7 @@ pub async fn convert_media(app: AppHandle, state: State<'_, AppState>, format: S
 
 /// A page may offer files of its own site, or of public ones — never make
 /// KUZGUN reach into the local network on its behalf.
-fn reachable(shield: &Shield, target: &Url, page: &Url) -> bool {
+pub(crate) fn reachable(shield: &Shield, target: &Url, page: &Url) -> bool {
     let request = Request { url: target.as_str(), source_url: Some(page.as_str()), resource_type: ResourceType::Media };
     matches!(target.scheme(), "http" | "https")
         && (target.origin() == page.origin() || !ai::is_local(target))

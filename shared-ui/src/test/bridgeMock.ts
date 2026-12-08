@@ -157,6 +157,8 @@ export const bridgeModule = {
     downloadCancel: fn(),
     downloadResume: fn(),
     downloadHash: fn(),
+    downloadUrl: fn(),
+    downloadSplit: fn(),
     downloadRemove: fn(),
     downloadSave: fn(),
     downloadReveal: fn(),

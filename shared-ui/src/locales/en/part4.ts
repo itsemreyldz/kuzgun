@@ -135,6 +135,11 @@ const part: Dictionary = {
   "Arşiv": "Archives",
   "Program": "Programs",
   "Diğer": "Other",
+  "Bağlantıdan indir": "Download from a link",
+  "{0} bağlantı": "{0} connections",
+  "Parçalı indir": "Download in parts",
+  "Sunucu bu dosyayı parçalı vermiyor; indirme eskisi gibi sürüyor.": "The server does not serve this file in parts; the download goes on as before.",
+  "Dosya adı gerçek türünü gizliyor; indirilmedi.": "The file name hides what it is; it was not downloaded.",
 };
 
 export default part;

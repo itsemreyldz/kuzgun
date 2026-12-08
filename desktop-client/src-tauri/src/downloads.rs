@@ -5,14 +5,20 @@
 //! are wiped on start, on exit and by "Oturumu Temizle". Files the user saved
 //! are theirs and are never touched again. The list lives only in RAM.
 
+pub mod segmented;
+
 use parking_lot::Mutex;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::{
     fs, io,
     path::{Path, PathBuf},
-    sync::atomic::{AtomicU64, Ordering},
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        Arc,
+    },
 };
+use segmented::Job;
 
 const MAX_ITEMS: usize = 200;
 const MAX_NAME_CHARS: usize = 150;
@@ -31,7 +37,7 @@ pub enum DownloadState {
     Cancelled,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Clone, Serialize)]
 pub struct DownloadItem {
     pub id: u64,
     pub pane: String,
@@ -47,6 +53,18 @@ pub struct DownloadItem {
     /// The full address, kept in memory only and never sent to the interface.
     #[serde(skip)]
     source: String,
+    /// Connections of a download KUZGUN fetches itself; 0 for the engine's.
+    pub parts: u8,
+    #[serde(skip)]
+    job: Option<Arc<Job>>,
+}
+
+impl DownloadItem {
+    fn stop(&self) {
+        if let Some(job) = &self.job {
+            job.stop();
+        }
+    }
 }
 
 /// A file name that is safe on every desktop file system. Server-provided names
@@ -166,6 +184,27 @@ impl Downloads {
         inner.items.iter().filter(|i| i.state == DownloadState::Interrupted).map(|i| i.id).collect()
     }
 
+    /// Register a download KUZGUN fetches itself.
+    pub fn begin_own(&self, name: &str, host: &str, job: Arc<Job>) -> io::Result<(u64, PathBuf)> {
+        let (id, path) = self.begin("", name, host, job.total())?;
+        if let Some(item) = self.inner.lock().items.iter_mut().find(|i| i.id == id) {
+            item.parts = job.connections();
+            item.job = Some(job);
+        }
+        Ok((id, path))
+    }
+
+    pub fn job(&self, id: u64) -> Option<(Arc<Job>, PathBuf)> {
+        self.inner.lock().items.iter().find(|i| i.id == id).and_then(|i| Some((i.job.clone()?, i.path.clone())))
+    }
+
+    /// Address and size of a running download that a page started.
+    pub fn page_source(&self, id: u64) -> Option<(String, u64)> {
+        let inner = self.inner.lock();
+        let item = inner.items.iter().find(|i| i.id == id && running(i.state) && i.job.is_none() && !i.source.is_empty())?;
+        Some((item.source.clone(), item.total))
+    }
+
     /// Remember the address a download comes from, to know it again.
     pub fn set_source(&self, id: u64, url: &str) {
         if let Some(item) = self.inner.lock().items.iter_mut().find(|i| i.id == id) {
@@ -206,6 +245,8 @@ impl Downloads {
             state: DownloadState::Active,
             path: path.clone(),
             source: String::new(),
+            parts: 0,
+            job: None,
         });
         if inner.items.len() > MAX_ITEMS {
             if let Some(i) = inner.items.iter().position(|i| !running(i.state)) {
@@ -243,6 +284,7 @@ impl Downloads {
             }
             item.received = item.total;
         } else {
+            item.stop();
             self.delete_cached(item);
         }
         true
@@ -281,13 +323,14 @@ impl Downloads {
         let mut inner = self.inner.lock();
         if let Some(i) = inner.items.iter().position(|i| i.id == id) {
             let item = inner.items.remove(i);
+            item.stop();
             self.delete_cached(&item);
         }
     }
 
     /// Drop the whole list and the session cache.
     pub fn wipe(&self) {
-        self.inner.lock().items.clear();
+        self.inner.lock().items.drain(..).for_each(|i| i.stop());
         let _ = fs::remove_dir_all(&self.cache_dir);
     }
 

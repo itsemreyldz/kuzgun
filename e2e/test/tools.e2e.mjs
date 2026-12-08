@@ -318,6 +318,30 @@ describe('KUZGUN desktop — download centre', function () {
     await invoke('download_remove', { id: item.id });
   });
 
+  it('fetches a pasted link over several connections and the file is whole', async () => {
+    const before = site.hits.filter((h) => h.path === '/ranged').length;
+    const id = await invoke('download_url', { url: `${site.url}ranged` });
+    const item = await until('our own download is ready', async () => (await named('parcali')).find((d) => d.id === id && d.state === 'ready'), { timeout: 60000, interval: 300 });
+    assert.equal(item.parts, 4);
+    const asked = site.hits.filter((h) => h.path === '/ranged').slice(before);
+    assert.ok(asked.filter((h) => h.range.startsWith('bytes=')).length >= 5, 'the probe and the pieces');
+    assert.ok(asked.every((h) => !h.cookie), 'no cookies are sent');
+    assert.equal(await invoke('download_hash', { id }), createHash('sha256').update(RANGED_BODY).digest('hex'));
+    await invoke('download_remove', { id });
+  });
+
+  it('takes over a running page download and fetches it in pieces', async () => {
+    await $('[aria-label="Yeni sekme"]').click();
+    const page = await open('/second', 'İkinci Sayfa');
+    await paneRead(page.label, `(location.href = '/ranged', true)`);
+    const running = await until('the page download runs', async () => (await named('parcali')).find((d) => d.state === 'active' && d.total > 0), { timeout: 30000, interval: 100 });
+    const id = await invoke('download_split', { id: running.id });
+    const item = await until('finished in pieces', async () => (await named('parcali')).find((d) => d.id === id && d.state === 'ready'), { timeout: 60000, interval: 300 });
+    assert.deepEqual((await named('parcali')).map((d) => d.id), [item.id], 'the original is gone');
+    assert.equal(await invoke('download_hash', { id }), createHash('sha256').update(RANGED_BODY).digest('hex'));
+    await invoke('download_remove', { id });
+  });
+
   it('holds the speed limit chosen in the download panel', async () => {
     const limit = async (value) => {
       await $('[aria-label^="İndirmeler"]').click();

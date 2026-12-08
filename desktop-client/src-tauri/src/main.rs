@@ -35,6 +35,7 @@ mod daily;
 mod documents;
 mod downloads;
 mod extensions;
+mod fetching;
 mod gamer;
 mod governor;
 mod guards;

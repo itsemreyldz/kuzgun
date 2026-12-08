@@ -135,6 +135,11 @@ const part: Dictionary = {
   "Arşiv": "Archives",
   "Program": "Programmes",
   "Diğer": "Autres",
+  "Bağlantıdan indir": "Télécharger depuis un lien",
+  "{0} bağlantı": "{0} connexions",
+  "Parçalı indir": "Télécharger en parties",
+  "Sunucu bu dosyayı parçalı vermiyor; indirme eskisi gibi sürüyor.": "Le serveur ne fournit pas ce fichier en parties ; le téléchargement continue comme avant.",
+  "Dosya adı gerçek türünü gizliyor; indirilmedi.": "Le nom du fichier masque son type ; il n’a pas été téléchargé.",
 };
 
 export default part;

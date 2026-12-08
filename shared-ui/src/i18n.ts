@@ -40,6 +40,12 @@ export const ERRORS: Record<string, string> = {
   get locked() {
     return tx('Kasa kilitli.');
   },
+  get no_ranges() {
+    return tx('Sunucu bu dosyayı parçalı vermiyor; indirme eskisi gibi sürüyor.');
+  },
+  get deceptive_name() {
+    return tx('Dosya adı gerçek türünü gizliyor; indirilmedi.');
+  },
   get blocked() {
     return tx('Bu adres Kalkan tarafından engellendi.');
   },

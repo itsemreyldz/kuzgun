@@ -17,7 +17,7 @@ pub(crate) fn downloads_list(state: State<'_, AppState>) -> Vec<DownloadItem> {
     state.downloads.list()
 }
 
-pub(super) fn stop_download(app: &AppHandle, state: &AppState, id: u64) {
+pub(crate) fn stop_download(app: &AppHandle, state: &AppState, id: u64) {
     if state.downloads.finish(id, DownloadState::Cancelled) {
         #[cfg(windows)]
         let _ = app.run_on_main_thread(move || webview2::cancel_download(id));
@@ -27,8 +27,10 @@ pub(super) fn stop_download(app: &AppHandle, state: &AppState, id: u64) {
 
 fn resume_download(app: &AppHandle, state: &AppState, id: u64) {
     if state.downloads.resume(id) {
-        #[cfg(windows)]
-        let _ = app.run_on_main_thread(move || webview2::resume_download(id));
+        if !crate::fetching::go_on(app, state, id) {
+            #[cfg(windows)]
+            let _ = app.run_on_main_thread(move || webview2::resume_download(id));
+        }
         downloads_changed(app);
     }
 }

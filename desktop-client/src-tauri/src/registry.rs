@@ -50,6 +50,8 @@ macro_rules! app_handlers {
             download_cancel,
             download_resume,
             download_hash,
+            fetching::download_url,
+            fetching::download_split,
             download_remove,
             download_save,
             download_reveal,
