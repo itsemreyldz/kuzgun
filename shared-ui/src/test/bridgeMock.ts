@@ -118,6 +118,7 @@ export const bridgeModule = {
     paneMemory: fn(),
     controlHeld: fn(),
     noticesQuiet: fn(),
+    miniMode: fn(),
     createFolder: fn(),
     renameFolder: fn(),
     removeFolder: fn(),

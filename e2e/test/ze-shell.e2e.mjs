@@ -1,7 +1,7 @@
 // Work spaces, the ghost window, frozen background pages and the memory hint on
 // the real app. Runs after the other suites: the vault exists and is unlocked.
 import assert from 'node:assert/strict';
-import { invoke, paneKey, paneRead, panes, session, shot, sleep, tabNames, typeAddress, until, visiblePanes } from './helpers.mjs';
+import { invoke, paneKey, paneRead, panes, session, shot, sleep, tabNames, typeAddress, until, views, visiblePanes } from './helpers.mjs';
 import { startSite } from './server.mjs';
 
 const $ = (sel) => session.browser.$(sel);
@@ -106,6 +106,20 @@ describe('KUZGUN desktop — work spaces and background pages', function () {
     await card.waitForDisplayed({ timeout: 8000 });
     assert.match(await card.getText(), /1234567890123[\s\S]*Aras Kargo sayfasını aç/);
     await shot('kargo-karti');
+  });
+
+  it('shrinks to a corner strip and returns to the same size', async () => {
+    const shell = async () => (await views()).find((v) => v.label === 'main');
+    const before = await shell();
+    await click('[aria-label="Mini mod"]');
+    await until('a small window', async () => (await shell()).h < 200 && (await shell()).w < 800);
+    await until('pages hidden', async () => (await visiblePanes()).length === 0);
+    await shot('mini-mod');
+    await click('[aria-label="Tam pencereye dön"]');
+    await until('the same size again', async () => {
+      const now = await shell();
+      return now.w === before.w && now.h === before.h;
+    });
   });
 
   it('gives each work space its own tabs and unloads the ones left behind', async () => {

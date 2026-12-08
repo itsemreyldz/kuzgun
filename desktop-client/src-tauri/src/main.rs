@@ -44,6 +44,7 @@ mod station;
 mod ocr;
 mod pagetools;
 mod pairing;
+mod mini;
 mod panes;
 mod passwords;
 mod proxy;
@@ -1185,6 +1186,7 @@ macro_rules! app_handlers {
             pane_suspend,
             pane_memory,
             control_held,
+            mini::mini_mode,
             notices_quiet,
             pane_history,
             shell_focus,

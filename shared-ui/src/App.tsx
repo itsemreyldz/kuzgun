@@ -18,6 +18,7 @@ import { Dock } from './components/Dock';
 import { SweepDialog } from './components/SweepDialog';
 import { TabSwitcher } from './components/TabSwitcher';
 import { thumbs } from './lib/thumbs';
+import { MiniBar } from './components/MiniBar';
 import { sunsetState } from './lib/ambient';
 import { dockPaneId } from './lib/dock';
 import { SummaryPanel } from './components/SummaryPanel';
@@ -357,6 +358,7 @@ export default function App() {
     return () => window.clearTimeout(id);
   }, [toast, showToast]);
 
+  const mini = useUI((s) => s.mini);
   // The panic screen only disguises an unlocked browser; other phases keep their own screens.
   const showDecoy = ghost && phase === 'unlocked';
 
@@ -388,6 +390,7 @@ export default function App() {
         )}
       </div>
       {!showDecoy && phase === 'unlocked' && <RadialCommandRing />}
+      {!showDecoy && phase === 'unlocked' && mini && <MiniBar />}
       {!showDecoy && <Toast message={toast} onClose={() => showToast(null)} />}
     </div>
   );

@@ -154,6 +154,13 @@ export interface UIState {
   closeTab: (id: string) => void;
   /** Bring back the most recently closed tab (never a private one). */
   reopenTab: () => void;
+  /** The window is the small corner strip. */
+  mini: boolean;
+  miniOnTop: boolean;
+  setMini: (on: boolean) => void;
+  setMiniOnTop: (on: boolean) => void;
+  /** Play or pause what a tab has on it. */
+  mediaToggle: (id: string, play: boolean) => Promise<void>;
   /** Ambient mode of this session. */
   ambient: Ambient;
   setAmbient: (mode: Ambient) => void;
@@ -320,6 +327,8 @@ const initial = {
   dockOpen: null,
   dockLive: [] as string[],
   switcher: null,
+  mini: false,
+  miniOnTop: true,
   ambient: 'home' as Ambient,
   sunset: false,
   revealed: false,
@@ -831,6 +840,29 @@ export const useUI = create<UIState>((set, get) => {
     },
 
     describeBookmark: (id, note, cover) => vaultOp(() => bridge.describeBookmark(id, note, cover)),
+
+    setMini(on) {
+      if (on === get().mini) return;
+      set(on ? { ...closedOverlays, mini: true } : { mini: false });
+      void bridge.miniMode(on, get().miniOnTop)?.catch(() => set({ mini: false }));
+    },
+
+    setMiniOnTop(on) {
+      set({ miniOnTop: on });
+      if (get().mini) void bridge.miniMode(true, on)?.catch(() => {});
+    },
+
+    async mediaToggle(id, play) {
+      try {
+        const found = (await bridge.paneTool<{ i: number; paused: boolean }[]>(id, 'media')) ?? [];
+        // Pause what is playing; resume the first thing that is not.
+        for (const m of play ? found.filter((x) => x.paused).slice(0, 1) : found.filter((x) => !x.paused)) {
+          await bridge.paneTool(id, 'control', [m.i, play ? 'play' : 'pause']);
+        }
+      } catch (e) {
+        fail(e);
+      }
+    },
 
     setAmbient(mode) {
       if (mode === get().ambient) return;
@@ -1874,6 +1906,8 @@ useUI.subscribe((s, prev) => {
     // A frozen page missed the change; give it the light as it wakes.
     for (const t of s.tabs) if (!t.suspended && prev.tabs.find((p) => p.id === t.id)?.suspended) dressPage(t.id);
   }
+  // Anything that needs the full window brings it back.
+  if (s.mini && (s.phase !== 'unlocked' || s.ghost || s.panel || s.paletteOpen || s.tool || s.activeTabId !== prev.activeTabId)) s.setMini(false);
   // However the OCR window closes, the picture of the page is dropped.
   if (prev.tool?.kind === 'ocr' && s.tool !== prev.tool) void bridge.ocrDiscard()?.catch(() => {});
 });

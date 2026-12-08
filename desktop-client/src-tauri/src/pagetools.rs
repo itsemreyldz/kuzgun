@@ -67,8 +67,8 @@ fn call_script(name: &str, args: &[Value]) -> CmdResult<String> {
 }
 
 pub fn call(wv: &tauri::Webview, name: &str, args: &[Value]) -> CmdResult<Value> {
-    // Picture-in-picture is only granted to something the user did, which this is.
-    let gesture = name == "control" && args.get(1).and_then(Value::as_str) == Some("pip");
+    // Picture-in-picture and playback are granted to something the user did, which this is.
+    let gesture = name == "control" && matches!(args.get(1).and_then(Value::as_str), Some("pip" | "play"));
     tools::evaluate_quietly(wv, &call_script(name, args)?, gesture)
 }
 

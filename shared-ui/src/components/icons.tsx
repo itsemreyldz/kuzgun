@@ -155,6 +155,12 @@ export const SearchIcon = (p: P) => (
     <path d="M20 20l-4.200-4.200" />
   </Svg>
 );
+export const PipIcon = (p: P) => (
+  <Svg {...p}>
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <rect x="12" y="12" width="7" height="5" rx="1" />
+  </Svg>
+);
 export const PinIcon = (p: P) => (
   <Svg {...p}>
     <path d="M9 4h6l-1 6 3 3H7l3-3-1-6zM12 13v7" />

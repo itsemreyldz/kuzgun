@@ -30,6 +30,7 @@ import {
   MoonIcon,
   MoreIcon,
   PaletteIcon,
+  PipIcon,
   PlusIcon,
   QrIcon,
   RefreshIcon,
@@ -47,6 +48,7 @@ import { GHOST_SPACE, SPACES, spaceOf } from '../lib/spaces';
 
 function WindowControls({ light = false }: { light?: boolean }) {
   const [maxed, setMaxed] = useState(false);
+  const unlocked = useUI((s) => s.phase === 'unlocked');
 
   useEffect(() => {
     let alive = true;
@@ -64,6 +66,11 @@ function WindowControls({ light = false }: { light?: boolean }) {
   const hover = light ? 'hover:bg-black/10 hover:text-stone-900' : 'hover:bg-white/10 hover:text-ink';
   return (
     <div className="flex shrink-0 items-stretch" role="group" aria-label="Pencere denetimleri">
+      {!light && unlocked && (
+        <button type="button" aria-label="Mini mod" title="Mini mod: köşede küçük şerit" onClick={() => useUI.getState().setMini(true)} className={`${base} ${hover}`}>
+          <PipIcon width={15} height={15} />
+        </button>
+      )}
       <button type="button" aria-label="Küçült" title="Küçült" onClick={() => void windowControls.minimize()} className={`${base} ${hover}`}>
         <MinimizeIcon width={15} height={15} />
       </button>
@@ -325,6 +332,7 @@ function Launcher() {
       { label: 'Gizli Hayalet Pencere', icon: <EyeOffIcon width={14} height={14} />, checked: s.space === 'ghost', run: () => s.switchSpace('ghost') },
       { label: 'Çalışma alanları', icon: <GridIcon width={14} height={14} />, separated: true, items: spaceItems() },
       { label: 'Ortam modu', icon: <MoonIcon width={14} height={14} />, items: ambientItems() },
+      { label: 'Mini mod', icon: <PipIcon width={14} height={14} />, run: () => s.setMini(true) },
       { label: 'Kasa ve parolalar', icon: <KeyIcon width={14} height={14} />, separated: true, run: () => s.setPanel('passwords') },
       { label: 'Notlar, kartlar, belgeler', icon: <LockIcon width={14} height={14} />, run: () => s.setPanel('records') },
       { label: 'Araçlar', icon: <SearchIcon width={14} height={14} />, hint: 'Ctrl+K', run: () => s.setPalette(true) },

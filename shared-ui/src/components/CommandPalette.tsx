@@ -58,6 +58,7 @@ export function paletteItems(): PaletteItem[] {
   for (const space of [...SPACES, GHOST_SPACE]) {
     if (space.id !== s.space) cmd(`Çalışma alanına geç: ${space.label}`, () => s.switchSpace(space.id));
   }
+  cmd('Mini mod', () => s.setMini(true));
   for (const mode of AMBIENTS) {
     if (mode.id !== s.ambient) cmd(`Ortam modu: ${mode.label}`, () => s.setAmbient(mode.id));
   }

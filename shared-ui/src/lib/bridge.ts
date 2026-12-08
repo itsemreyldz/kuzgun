@@ -110,6 +110,8 @@ export const bridge = {
   controlHeld: () => call<boolean>('control_held'),
   /** Hold back desktop notifications. */
   noticesQuiet: (on: boolean) => call<void>('notices_quiet', { on }),
+  /** Shrink the window to the corner strip, or bring it back. */
+  miniMode: (on: boolean, onTop: boolean) => call<void>('mini_mode', { on, onTop }),
   updateBookmark: (id: string, title: string, url: string, folder: string) =>
     call<VaultView>('vault_update_bookmark', { id, title, url, folder }),
   removeBookmark: (id: string) => call<VaultView>('vault_remove_bookmark', { id }),

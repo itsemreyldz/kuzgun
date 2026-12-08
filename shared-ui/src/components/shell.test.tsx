@@ -4,6 +4,7 @@ import { hiddenIds, makeTab, resetUIForTests, useUI, wholeSession } from '../sto
 import { sunsetState } from '../lib/ambient';
 import { findParcel } from '../lib/parcel';
 import { ParcelCard } from './ParcelCard';
+import { MiniBar } from './MiniBar';
 import { makeVault, resetBridgeMock, STATS } from '../test/bridgeMock';
 import { paletteItems } from './CommandPalette';
 import { TabSwitcher } from './TabSwitcher';
@@ -239,5 +240,31 @@ describe('the parcel card', () => {
     expect(navigate).toHaveBeenCalledWith('a', 'https://www.ptt.gov.tr/');
     fireEvent.click(screen.getByRole('button', { name: 'Gizle' }));
     expect(screen.queryByRole('region', { name: 'Kargo takibi' })).toBeNull();
+  });
+});
+
+describe('mini mode', () => {
+  it('shrinks the window, controls what is playing and comes back', async () => {
+    unlocked([tab('a'), tab('m', { playing: true })]);
+    vi.mocked(bridge).paneTool.mockImplementation((async (_id: string, name: string) => (name === 'media' ? [{ i: 0, paused: false }] : true)) as never);
+    act(() => ui().setMini(true));
+    expect(bridge.miniMode).toHaveBeenLastCalledWith(true, true);
+    render(<MiniBar />);
+    expect(screen.getByRole('toolbar', { name: 'Mini mod' })).toHaveTextContent('m');
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Duraklat' })));
+    expect(bridge.paneTool).toHaveBeenCalledWith('m', 'control', [0, 'pause']);
+    expect(screen.getByRole('button', { name: 'Oynat' })).toBeInTheDocument();
+    act(() => void fireEvent.click(screen.getByRole('button', { name: 'Her zaman üstte: açık' })));
+    expect(bridge.miniMode).toHaveBeenLastCalledWith(true, false);
+    act(() => void fireEvent.click(screen.getByRole('button', { name: 'Tam pencereye dön' })));
+    expect([ui().mini, vi.mocked(bridge).miniMode.mock.lastCall![0]]).toEqual([false, false]);
+  });
+
+  it('gives the full window back when something needs it', async () => {
+    unlocked([tab('a')]);
+    act(() => ui().setMini(true));
+    await act(() => ui().lock());
+    expect(ui().mini).toBe(false);
+    expect(bridge.miniMode).toHaveBeenLastCalledWith(false, true);
   });
 });
