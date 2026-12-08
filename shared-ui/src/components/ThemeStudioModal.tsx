@@ -6,7 +6,7 @@ import type { Theme, ThemePreset } from '../lib/types';
 import { Button, Modal } from './ui';
 
 /** The four looks: name, background and surface swatch. */
-const LOOKS: [ThemePreset, string, string, string][] = [
+export const THEMES: [ThemePreset, string, string, string][] = [
   ['onyx', 'Kuzgun Gece', '#09090B', '#15161C'],
   ['frost', 'Buzlu Kristal', '#0B1018', '#1B2636'],
   ['emerald', 'Zümrüt Gölge', '#050B08', '#11201A'],
@@ -101,7 +101,7 @@ export function ThemeStudioModal() {
               <fieldset className="mb-4">
                 <legend className="mb-2 text-sm font-medium">Görünüm</legend>
                 <div className="grid grid-cols-2 gap-2">
-                  {LOOKS.map(([preset, name, bg, raised]) => (
+                  {THEMES.map(([preset, name, bg, raised]) => (
                     <button
                       key={preset}
                       type="button"

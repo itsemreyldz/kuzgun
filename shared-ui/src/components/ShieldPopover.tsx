@@ -3,6 +3,7 @@ import { activeTab, useUI } from '../store';
 import { bridge } from '../lib/bridge';
 import { usePaneSuspend } from '../lib/panes';
 import { siteOf } from '../lib/site';
+import { companyOf } from '../lib/companies';
 import { hostOf } from '../lib/url';
 import { CATEGORY_LABEL } from '../i18n';
 import { Button, Switch, useDialogFocus } from './ui';
@@ -41,6 +42,8 @@ export function ShieldPopover() {
     return [...seen.values()];
   }, [events, site]);
 
+  const companies = [...new Set(blocked.map((b) => companyOf(b.host)).filter((c): c is string => !!c))];
+
   return (
     <>
       <div className="fixed inset-0 z-40" aria-hidden="true" onMouseDown={() => setOpen(false)} />
@@ -54,6 +57,16 @@ export function ShieldPopover() {
           <p className="telemetry text-ink-faint">SİTE GİZLİLİĞİ</p>
           <p className="truncate text-sm font-semibold">{site || 'Açık bir web sayfası yok'}</p>
         </header>
+
+        <p role="status" aria-label="Gizlilik Kalkanı Durumu" className={`border-b border-line px-4 py-2 text-xs ${globalOn && !excepted ? 'text-accent' : 'text-warn'}`}>
+          {!globalOn
+            ? 'Kalkan kapalı: izleyiciler engellenmiyor.'
+            : excepted
+              ? 'Bu sitede koruma gevşetildi.'
+              : companies.length
+                ? `Korunuyorsunuz. Sizi izlemeye çalışanlar: ${companies.slice(0, 4).join(', ')}${companies.length > 4 ? ` ve ${companies.length - 4} şirket daha` : ''}.`
+                : 'Korunuyorsunuz.'}
+        </p>
 
         <div className="divide-y divide-line px-4">
           <Switch
@@ -103,8 +116,9 @@ export function ShieldPopover() {
             <ul aria-label="Engellenen izleyiciler">
               {blocked.map((b) => (
                 <li key={b.host} className="flex items-center gap-2 py-1 text-xs">
-                  <span className="min-w-0 flex-1 truncate font-mono" title={b.host}>
-                    {b.host}
+                  <span className="min-w-0 flex-1 truncate" title={b.host}>
+                    {companyOf(b.host) && <span className="mr-1.5 font-medium">{companyOf(b.host)}</span>}
+                    <span className="font-mono text-ink-dim">{b.host}</span>
                   </span>
                   <span className="telemetry text-ink-faint">{CATEGORY_LABEL[b.kind]}</span>
                   <span className="w-8 text-right font-mono text-ink-dim">×{b.count}</span>

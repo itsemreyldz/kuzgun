@@ -28,6 +28,7 @@ import type {
   ShortcutAction,
   Tab,
   Theme,
+  ThemePreset,
   ToolDialog,
   VaultData,
   VaultView,
@@ -145,7 +146,7 @@ export interface UIState {
   restore: SessionTab[] | null;
 
   boot: () => Promise<void>;
-  createVault: (password: string, settings: Settings) => Promise<boolean>;
+  createVault: (password: string, settings: Settings, preset?: ThemePreset) => Promise<boolean>;
   unlock: (password: string) => Promise<boolean>;
   unlockWithDevice: () => Promise<void>;
   restoreVault: (path: string, password: string) => Promise<void>;
@@ -668,11 +669,13 @@ export const useUI = create<UIState>((set, get) => {
       }
     },
 
-    async createVault(password, settings) {
+    async createVault(password, settings, preset) {
       set({ busy: true, error: null });
       try {
         await bridge.vaultCreate(password);
-        enterBrowser(await bridge.updateSettings(settings));
+        let view = await bridge.updateSettings(settings);
+        if (preset && preset !== view.data.theme.preset) view = await bridge.updateTheme({ ...view.data.theme, preset });
+        enterBrowser(view);
         // First run: offer to bring bookmarks over, only if there are any.
         void bridge.importSources().then(
           (found) => found.length > 0 && get().phase === 'unlocked' && get().openTool({ kind: 'import' }),

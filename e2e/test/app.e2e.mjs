@@ -43,6 +43,12 @@ describe('KUZGUN desktop — native child webviews', function () {
   it('creates the vault with a strong password and lands in the browser', async () => {
     await $('button=Başla').click();
     await $('button=Devam').waitForClickable({ timeout: 5000 });
+    // Theme and privacy level are picked by clicking their cards.
+    await $('//label[normalize-space()="Zümrüt Gölge"]').click();
+    assert.equal(await $('html').getAttribute('data-theme'), 'emerald');
+    await $('//label[normalize-space()="Kuzgun Gece"]').click();
+    await $('//label[.//span[normalize-space()="Dengeli"]]').click();
+    await shot('01b-onboarding-privacy');
     await $('button=Devam').click();
 
     const pw = await $('//label[normalize-space()="Ana parola"]/../input');
@@ -313,6 +319,7 @@ describe('KUZGUN desktop — shield, privacy and browser features (local site)',
     const card = '[role="dialog"][aria-label="Kalkan denetimi"]';
     await $(card).waitForDisplayed({ timeout: 5000 });
     assert.match(await text(card), /127\.0\.0\.1/);
+    assert.match(await text(card), /Korunuyorsunuz/);
     await shot('11-shield-card');
 
     await $(`${card} [role="switch"]`).click(); // first switch: this site

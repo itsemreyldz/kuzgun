@@ -3,7 +3,9 @@ import { useUI } from '../store';
 import { RestorePackage } from './RestorePackage';
 import { passwordStrength } from '../lib/password';
 import { errorText, STRENGTH_HINT, STRENGTH_LABEL, TAGLINE, TAGLINE_EN } from '../i18n';
-import type { DecoyKind, Settings } from '../lib/types';
+import type { DecoyKind, Settings, ThemePreset } from '../lib/types';
+import { LEVELS, levelOf, withLevel } from '../lib/privacyLevel';
+import { THEMES } from './ThemeStudioModal';
 import { Button, Field, Switch } from './ui';
 import { EraserIcon, EyeIcon, LockIcon, ShieldIcon } from './icons';
 
@@ -46,7 +48,9 @@ const DEFAULTS: Settings = {
   change_highlight: true,
 };
 
-const STEPS = ['Hoş geldiniz', 'Gizlilik', 'Ana parola'] as const;
+const STEPS = ['Hoş geldiniz', 'Görünüm ve gizlilik', 'Ana parola'] as const;
+
+const chip = (on: boolean) => `cursor-pointer rounded-md border px-3 py-2 text-sm ${on ? 'border-accent bg-accent/10' : 'border-line hover:bg-white/5'}`;
 
 export function OnboardingWizard() {
   const createVault = useUI((s) => s.createVault);
@@ -55,6 +59,7 @@ export function OnboardingWizard() {
 
   const [step, setStep] = useState(0);
   const [settings, setSettings] = useState<Settings>(DEFAULTS);
+  const [preset, setPreset] = useState<ThemePreset>('onyx');
   const [pw, setPw] = useState('');
   const [pw2, setPw2] = useState('');
   const [show, setShow] = useState(false);
@@ -69,7 +74,7 @@ export function OnboardingWizard() {
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!canCreate) return;
-    const ok = await createVault(pw, settings);
+    const ok = await createVault(pw, settings, preset);
     if (!ok) setPw2('');
   }
 
@@ -132,9 +137,44 @@ export function OnboardingWizard() {
             {step === 1 && (
               <section aria-labelledby="ob-h1">
                 <h2 id="ob-h1" className="mb-2 text-xl font-semibold">
-                  Gizlilik varsayılanları
+                  Görünüm ve gizlilik
                 </h2>
                 <p className="mb-3 text-sm text-ink-dim">Dilediğiniz zaman Ayarlar’dan değiştirebilirsiniz.</p>
+                <fieldset>
+                  <legend className="mb-2 text-sm font-medium">Tema</legend>
+                  <div className="grid grid-cols-2 gap-2">
+                    {THEMES.map(([id, name]) => (
+                      <label key={id} className={`${chip(preset === id)} text-center`}>
+                        <input
+                          type="radio"
+                          name="theme"
+                          className="sr-only"
+                          checked={preset === id}
+                          onChange={() => {
+                            setPreset(id);
+                            // Shown at once, so the choice is made by looking.
+                            document.documentElement.dataset.theme = id;
+                          }}
+                        />
+                        {name}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+                <fieldset className="mt-4">
+                  <legend className="mb-2 text-sm font-medium">Gizlilik düzeyi</legend>
+                  <div className="flex flex-col gap-2">
+                    {LEVELS.map((l) => (
+                      <label key={l.id} className={chip(levelOf(settings) === l.id)}>
+                        <input type="radio" name="level" className="sr-only" checked={levelOf(settings) === l.id} onChange={() => setSettings((s) => withLevel(s, l.id))} />
+                        <span className="font-medium">{l.label}</span>
+                        <span className="block text-xs text-ink-dim">{l.hint}</span>
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+                <details className="mt-4">
+                  <summary className="cursor-pointer text-sm font-medium">Ayrıntıları göster</summary>
                 <div className="divide-y divide-line">
                   <Switch
                     label="Kalkan"
@@ -184,6 +224,7 @@ export function OnboardingWizard() {
                     ))}
                   </div>
                 </fieldset>
+                </details>
               </section>
             )}
 

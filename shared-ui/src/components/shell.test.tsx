@@ -6,6 +6,10 @@ import { findParcel } from '../lib/parcel';
 import { ParcelCard } from './ParcelCard';
 import { MiniBar } from './MiniBar';
 import { buildSpecs } from '../lib/panes';
+import { LEVELS, levelOf, withLevel } from '../lib/privacyLevel';
+import { companyOf } from '../lib/companies';
+import { ShieldPopover } from './ShieldPopover';
+import { OnboardingWizard } from './OnboardingWizard';
 import { makeVault, resetBridgeMock, STATS } from '../test/bridgeMock';
 import { paletteItems } from './CommandPalette';
 import { TabSwitcher } from './TabSwitcher';
@@ -296,5 +300,44 @@ describe('account containers', () => {
     act(() => ui().reopenTab());
     expect(urls()).toEqual(['https://a.example/']);
     expect(paletteItems().map((i) => i.title)).toContain('Geçici sekme aç');
+  });
+});
+
+describe('first run and the shield card', () => {
+  it('each privacy level is recognised again and never turns the shield off', () => {
+    const base = makeVault().data.settings;
+    for (const level of LEVELS) {
+      const set = withLevel(base, level.id);
+      expect([levelOf(set), set.shield_enabled, set.fingerprint_guard]).toEqual([level.id, true, true]);
+    }
+    expect(withLevel(base, 'ghost').save_history).toBe(false);
+    expect(levelOf({ ...withLevel(base, 'strict'), preconnect: true })).toBeNull();
+  });
+
+  it('the wizard saves the chosen theme and level', async () => {
+    const createVault = vi.fn(async () => true);
+    useUI.setState({ createVault, phase: 'onboarding' });
+    render(<OnboardingWizard />);
+    fireEvent.click(screen.getByRole('button', { name: 'Başla' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Saf OLED Siyah' }));
+    expect(document.documentElement.dataset.theme).toBe('oled');
+    fireEvent.click(screen.getByRole('radio', { name: /^Hayalet/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Devam' }));
+    const pw = 'Zq7!mTr-4Vx#Lw9pRb2';
+    fireEvent.change(screen.getByLabelText('Ana parola'), { target: { value: pw } });
+    fireEvent.change(screen.getByLabelText('Parolayı doğrulayın'), { target: { value: pw } });
+    fireEvent.click(screen.getByLabelText(/kurtarılamayacağını anlıyorum/));
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Kasayı oluştur' })));
+    expect(createVault).toHaveBeenCalledWith(pw, expect.objectContaining({ save_history: false, search_cockpit: false }), 'oled');
+  });
+
+  it('names the companies it stopped', () => {
+    expect([companyOf('www.google-analytics.com'), companyOf('connect.facebook.net'), companyOf('example.com')]).toEqual(['Google', 'Meta (Facebook)', null]);
+    unlocked([tab('a')]);
+    useUI.setState({
+      events: [{ seq: 1, ts_ms: 1, kind: 'tracker', target: 'https://www.google-analytics.com/collect', source: 'https://a.example/', rule: 'r' }],
+    });
+    render(<ShieldPopover />);
+    expect(screen.getByRole('status', { name: 'Gizlilik Kalkanı Durumu' })).toHaveTextContent('Korunuyorsunuz. Sizi izlemeye çalışanlar: Google.');
   });
 });
