@@ -1,4 +1,5 @@
 import { AMBIENTS } from '../lib/ambient';
+import { CONTAINERS } from '../lib/containers';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { activeTab, useUI } from '../store';
 import { bridge } from '../lib/bridge';
@@ -59,6 +60,7 @@ export function paletteItems(): PaletteItem[] {
     if (space.id !== s.space) cmd(`Çalışma alanına geç: ${space.label}`, () => s.switchSpace(space.id));
   }
   cmd('Mini mod', () => s.setMini(true));
+  for (const c of CONTAINERS) cmd(c.id === 'temp' ? 'Geçici sekme aç' : `${c.label} konteynerinde sekme aç`, () => void s.newTab({ container: c.id }));
   for (const mode of AMBIENTS) {
     if (mode.id !== s.ambient) cmd(`Ortam modu: ${mode.label}`, () => s.setAmbient(mode.id));
   }

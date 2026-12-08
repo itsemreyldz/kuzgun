@@ -251,6 +251,9 @@ pub struct SessionTab {
     /// Work space the tab belongs to; empty = everyday browsing.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub space: String,
+    /// Account container the tab opens in; empty = the everyday profile.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub container: String,
 }
 
 /// Choices that make sense on this computer only; never synced.

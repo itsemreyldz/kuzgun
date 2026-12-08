@@ -1,4 +1,5 @@
 import { ParcelCard } from './ParcelCard';
+import { containerHint, containerOf } from '../lib/containers';
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { useUI } from '../store';
 import { bridge } from '../lib/bridge';
@@ -132,6 +133,7 @@ export function StartPage({ tabId }: { tabId: string }) {
           <div className="my-4">
             <SearchBox tabId={tabId} />
           </div>
+          {tab.container === 'temp' && <p className="mb-2 text-[13px]">{containerHint(containerOf('temp')!)}</p>}
           <p className="mt-1 text-[13px] text-ink-dim">
             Bu sekme geçmişe ve oturum kaydına yazılmaz, ön-bağlantı kullanmaz. Çerezleri sekme kapanınca silinir. İnternet
             servis sağlayıcınız ve ziyaret ettiğiniz siteler bağlantınızı yine görebilir.
@@ -152,6 +154,8 @@ export function StartPage({ tabId }: { tabId: string }) {
         </header>
 
         <SearchBox tabId={tabId} />
+
+        {containerOf(tab?.container) && <p className="text-[13px] text-ink-dim">{containerHint(containerOf(tab?.container)!)}</p>}
 
         {vault?.recovered && (
           <p role="status" className="rounded-lg border border-warn/40 bg-warn/10 px-3 py-2 text-[13px] text-warn">

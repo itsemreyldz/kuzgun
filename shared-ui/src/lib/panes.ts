@@ -14,6 +14,7 @@ export interface PaneTab {
   id: string;
   url: string;
   isPrivate: boolean;
+  container?: string;
 }
 
 const rects = new Map<string, PaneRect>();
@@ -33,6 +34,7 @@ export function buildSpecs(): PaneSpec[] {
     id: t.id,
     url: t.url,
     private: t.isPrivate,
+    ...(t.container ? { container: t.container } : {}),
     rect: covered ? null : (rects.get(t.id) ?? null),
   }));
 }

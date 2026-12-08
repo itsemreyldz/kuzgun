@@ -202,6 +202,8 @@ pub const MAX_DOCK_APPS: usize = 4;
 const KEPT_DAYS: u32 = 14;
 /// Work spaces besides the everyday one.
 const SPACES: [&str; 3] = ["work", "research", "game"];
+/// Containers kept between sessions (temporary tabs are never saved).
+const CONTAINERS: [&str; 3] = ["work", "personal", "shopping"];
 
 /// A cover is a small picture carried inside the address itself, so showing it
 /// never asks any server for anything.
@@ -355,6 +357,7 @@ pub fn set_session(data: &mut VaultData, tabs: Vec<SessionTab>) {
             title: clip_title(&t.title),
             tag: t.tag.filter(|g| valid_tag(g)),
             space: if SPACES.contains(&t.space.as_str()) { t.space } else { String::new() },
+            container: if CONTAINERS.contains(&t.container.as_str()) { t.container } else { String::new() },
             ..t
         })
         .collect();
@@ -426,6 +429,7 @@ mod card_tests {
             pinned: false,
             tag: None,
             space: space.into(),
+            container: String::new(),
         };
         set_session(&mut data, vec![tab("work"), tab("ghost"), tab("yok"), tab("")]);
         let kept: Vec<&str> = data.session.iter().map(|t| t.space.as_str()).collect();
@@ -537,6 +541,7 @@ mod tests {
         let mut d = data();
         let tab = |url: &str, tag: Option<&str>| SessionTab {
             space: String::new(),
+            container: String::new(),
             url: url.into(),
             title: "t".repeat(500),
             pinned: true,

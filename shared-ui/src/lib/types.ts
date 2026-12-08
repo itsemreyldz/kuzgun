@@ -1,3 +1,4 @@
+import type { ContainerId } from './containers';
 // Mirrors the serde types exposed by desktop-client/src-tauri (and core-vault).
 
 export type DecoyKind = 'news' | 'weather';
@@ -106,6 +107,7 @@ export interface HistoryEntry {
 export interface SessionTab {
   /** Work space id; absent = everyday browsing. */
   space?: string;
+  container?: ContainerId;
   url: string;
   title: string;
   pinned: boolean;
@@ -284,6 +286,8 @@ export interface Tab {
   from?: string;
   /** The page is frozen by the engine; it wakes when shown. */
   suspended?: boolean;
+  /** Account container or temporary profile (see `lib/containers`). */
+  container?: ContainerId;
   url: string;
   title: string;
   isPrivate: boolean;
@@ -562,6 +566,7 @@ export interface PaneSpec {
   id: string;
   url: string;
   private: boolean;
+  container?: string;
   rect: PaneRect | null;
 }
 

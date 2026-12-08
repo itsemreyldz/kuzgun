@@ -3,6 +3,7 @@ import { activeTab, hiddenIds, isLive, useUI } from '../store';
 import { bridge, windowControls } from '../lib/bridge';
 import { pastSignIn } from '../lib/accounts';
 import { AMBIENTS, ambientOf } from '../lib/ambient';
+import { CONTAINERS, openLabel } from '../lib/containers';
 import { AddressBar } from './AddressBar';
 import { Menu, type MenuItem } from './Menu';
 import { openRing } from './RadialCommandRing';
@@ -24,6 +25,7 @@ import {
   KeyIcon,
   PuzzleIcon,
   SyncIcon,
+  UserIcon,
   LockIcon,
   MaximizeIcon,
   MinimizeIcon,
@@ -333,6 +335,7 @@ function Launcher() {
       { label: 'Çalışma alanları', icon: <GridIcon width={14} height={14} />, separated: true, items: spaceItems() },
       { label: 'Ortam modu', icon: <MoonIcon width={14} height={14} />, items: ambientItems() },
       { label: 'Mini mod', icon: <PipIcon width={14} height={14} />, run: () => s.setMini(true) },
+      { label: 'Ayrı hesapla sekme', icon: <UserIcon width={14} height={14} />, items: CONTAINERS.map((c) => ({ label: openLabel(c), run: () => void s.newTab({ container: c.id }) })) },
       { label: 'Kasa ve parolalar', icon: <KeyIcon width={14} height={14} />, separated: true, run: () => s.setPanel('passwords') },
       { label: 'Notlar, kartlar, belgeler', icon: <LockIcon width={14} height={14} />, run: () => s.setPanel('records') },
       { label: 'Araçlar', icon: <SearchIcon width={14} height={14} />, hint: 'Ctrl+K', run: () => s.setPalette(true) },

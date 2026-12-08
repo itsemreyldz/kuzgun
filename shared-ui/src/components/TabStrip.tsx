@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { hiddenIds, isLive, useUI, visibleIds } from '../store';
 import { bridge } from '../lib/bridge';
+import { containerOf, CONTAINERS, openLabel } from '../lib/containers';
 import { useFlip } from '../lib/flip';
 import { groupTabs } from '../lib/groups';
 import { snoozeChoices } from '../lib/snooze';
@@ -22,7 +23,8 @@ export function monogram(tab: Pick<Tab, 'url' | 'title'>): string {
 
 function tabLabel(t: Tab): string {
   const tag = tagOf(t.tag);
-  return [t.title, t.pinned && 'sabitlenmiş', t.isPrivate && 'gizli', tag && `${tag.label} etiketi`, t.asleep && 'uyuyor']
+  const box = containerOf(t.container);
+  return [t.title, t.pinned && 'sabitlenmiş', box && `${box.label} konteyneri`, t.isPrivate && 'gizli', tag && `${tag.label} etiketi`, t.asleep && 'uyuyor']
     .filter(Boolean)
     .join(', ');
 }
@@ -153,6 +155,10 @@ export function TabStrip({ vertical = false }: { vertical?: boolean }) {
       { label: 'Bu konudaki sekmeleri süpür', disabled: !t.url || tabs.length < 2, run: () => s.openSweep(t.id) },
       { label: 'Hızlı Dok’a sabitle', disabled: !t.url || t.isPrivate, run: () => void s.pinToDock(t.id) },
       { label: 'Diğer sekmeleri kapat', disabled: tabs.length < 2, run: () => s.closeOtherTabs(t.id) },
+      {
+        label: t.url ? 'Bu sayfayı ayrı hesapla aç' : 'Ayrı hesapla sekme',
+        items: CONTAINERS.map((c) => ({ label: openLabel(c), checked: t.container === c.id, run: () => void s.newTab({ url: t.url, container: c.id, after: t.id }) })),
+      },
       { label: 'Sekmeyi kapat', icon: <CloseIcon width={14} height={14} />, hint: 'Ctrl+W', run: () => s.closeTab(t.id) },
     ];
   };
@@ -207,7 +213,13 @@ export function TabStrip({ vertical = false }: { vertical?: boolean }) {
             className={`grid h-4 w-4 shrink-0 place-items-center rounded font-mono text-[10px] font-semibold ${
               t.isPrivate ? 'bg-ghost/20 text-danger-ink' : 'bg-white/10 text-ink'
             }`}
-            style={groupColor ? { boxShadow: `inset 0 -2px 0 ${groupColor}` } : undefined}
+            style={
+              containerOf(t.container)
+                ? { boxShadow: `0 0 0 1.5px ${containerOf(t.container)!.color}` }
+                : groupColor
+                  ? { boxShadow: `inset 0 -2px 0 ${groupColor}` }
+                  : undefined
+            }
           >
             {t.isPrivate ? <EyeOffIcon width={11} height={11} /> : t.asleep ? <MoonIcon width={11} height={11} /> : monogram(t)}
           </span>

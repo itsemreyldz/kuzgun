@@ -4,6 +4,7 @@ import { applyTheme } from './lib/theme';
 import { isDockPane } from './lib/dock';
 import { savedSpace, type Parked, type SpaceId } from './lib/spaces';
 import { thumbs } from './lib/thumbs';
+import type { ContainerId } from './lib/containers';
 import { isDistracting, VOLUME_FACTOR, warmthFor, type Ambient } from './lib/ambient';
 import { panes } from './lib/panes';
 import { OPEN_RING_EVENT } from './lib/radial';
@@ -51,6 +52,7 @@ const MAX_CLOSED_TABS = 25;
 interface ClosedTab {
   url: string;
   tag: string | null;
+  container?: ContainerId;
   /** Id of the tab it sat after. */
   after: string | undefined;
 }
@@ -150,7 +152,7 @@ export interface UIState {
   fillPersona: () => Promise<void>;
   lock: () => Promise<void>;
 
-  newTab: (opts?: { isPrivate?: boolean; url?: string; after?: string; tag?: string | null; from?: string }) => string;
+  newTab: (opts?: { isPrivate?: boolean; url?: string; after?: string; tag?: string | null; from?: string; container?: ContainerId }) => string;
   closeTab: (id: string) => void;
   /** Bring back the most recently closed tab (never a private one). */
   reopenTab: () => void;
@@ -393,7 +395,7 @@ export function nextSleepAt(s: Pick<UIState, 'tabs' | 'split' | 'activeTabId' | 
 export function sessionOf(tabs: Tab[]): SessionTab[] {
   return tabs
     .filter((t) => !t.isPrivate && t.url)
-    .map((t) => ({ url: t.url, title: t.title, pinned: t.pinned, tag: t.tag }));
+    .map((t) => ({ url: t.url, title: t.title, pinned: t.pinned, tag: t.tag, ...(t.container ? { container: t.container } : {}) }));
 }
 
 /** The session of every work space, each tab marked with where it belongs. */
@@ -757,8 +759,11 @@ export const useUI = create<UIState>((set, get) => {
 
     newTab(opts = {}) {
       const id = newId();
-      const tab = withDefaults(makeTab({ id, url: opts.url ?? '', isPrivate: !!opts.isPrivate || get().space === 'ghost', tag: opts.tag ?? null }));
+      // A temporary tab is also private: no history, not saved, nothing offered later.
+      const isPrivate = !!opts.isPrivate || opts.container === 'temp' || get().space === 'ghost';
+      const tab = withDefaults(makeTab({ id, url: opts.url ?? '', isPrivate, tag: opts.tag ?? null }));
       if (opts.from) tab.from = opts.from;
+      if (opts.container) tab.container = opts.container;
       set((s) => {
         const tabs = [...s.tabs];
         const after = opts.after ? tabs.findIndex((t) => t.id === opts.after) : -1;
@@ -780,7 +785,7 @@ export const useUI = create<UIState>((set, get) => {
       if (index < 0) return;
       const gone = before.tabs[index]!;
       if (gone.url && !gone.isPrivate) {
-        closed = [...closed, { url: gone.url, tag: gone.tag, after: before.tabs[index - 1]?.id }].slice(-MAX_CLOSED_TABS);
+        closed = [...closed, { url: gone.url, tag: gone.tag, container: gone.container, after: before.tabs[index - 1]?.id }].slice(-MAX_CLOSED_TABS);
       }
       forgetModes(id);
       thumbs.forget(id);
@@ -938,7 +943,7 @@ export const useUI = create<UIState>((set, get) => {
         set({ toast: 'Geri açılacak bir sekme yok.' });
         return;
       }
-      get().newTab({ url: last.url, tag: last.tag, after: last.after });
+      get().newTab({ url: last.url, tag: last.tag, after: last.after, container: last.container });
     },
 
     async setPageMode(mode, on, term) {
@@ -1279,7 +1284,8 @@ export const useUI = create<UIState>((set, get) => {
           break;
         case 'open_tab': {
           const opener = get().tabs.find((t) => t.id === ev.id);
-          if (opener) get().newTab({ url: ev.url, isPrivate: opener.isPrivate, after: opener.id, tag: opener.tag, from: opener.id });
+          // A link stays in its opener's container (a temporary one gets its own, still apart).
+          if (opener) get().newTab({ url: ev.url, isPrivate: opener.isPrivate, after: opener.id, tag: opener.tag, from: opener.id, container: opener.container });
           else if (isDockPane(ev.id)) get().newTab({ url: ev.url });
           break;
         }

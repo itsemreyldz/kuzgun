@@ -22,6 +22,7 @@
 //! * On Windows a pane is born empty, gets its engine hooks (request blocking,
 //!   downloads, popups — see `webview2.rs`) and only then loads its URL.
 
+use crate::containers;
 use crate::{
     guards::{Guards, Verdict},
     pagetools::{self, FormText},
@@ -89,6 +90,9 @@ pub struct PaneSpec {
     pub id: String,
     pub url: String,
     pub private: bool,
+    /// Account container or temporary profile; empty = the everyday one.
+    #[serde(default)]
+    pub container: String,
     pub rect: Option<PaneRect>,
 }
 
@@ -157,7 +161,7 @@ pub fn validate(specs: Vec<PaneSpec>, dev: bool) -> Result<Vec<PaneSpec>, String
     let mut seen = std::collections::HashSet::new();
     let mut out = Vec::with_capacity(specs.len());
     for mut s in specs {
-        if !valid_id(&s.id) || !seen.insert(s.id.clone()) {
+        if !valid_id(&s.id) || !seen.insert(s.id.clone()) || !containers::known(&s.container) {
             return Err("invalid or duplicate pane id".into());
         }
         if let Some(r) = s.rect {
@@ -317,6 +321,7 @@ pub struct PaneEntry {
     /// A URL the gate refused; the UI echoing it back must not retry it.
     pub blocked: Option<String>,
     pub private: bool,
+    pub container: String,
     pub shown: bool,
     pub rect: Option<PaneRect>,
 }
@@ -332,7 +337,7 @@ impl PaneEntry {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Op {
-    Create { id: String, url: String, private: bool, rect: PaneRect, show: bool },
+    Create { id: String, url: String, private: bool, container: String, rect: PaneRect, show: bool },
     Navigate { id: String, url: String },
     Place { id: String, rect: PaneRect },
     Show { id: String },
@@ -359,13 +364,14 @@ pub fn plan(existing: &HashMap<String, PaneEntry>, specs: &[PaneSpec], fallback:
                 id: s.id.clone(),
                 url: s.url.clone(),
                 private: s.private,
+                container: s.container.clone(),
                 rect: s.rect.unwrap_or(fallback),
                 show: s.rect.is_some(),
             })
         };
         match existing.get(&s.id) {
             None => create(&mut ops),
-            Some(e) if e.private != s.private => {
+            Some(e) if e.private != s.private || e.container != s.container => {
                 closes.push(Op::Close { id: s.id.clone() });
                 create(&mut ops);
             }
@@ -399,7 +405,7 @@ pub fn plan(existing: &HashMap<String, PaneEntry>, specs: &[PaneSpec], fallback:
 /// navigation callbacks fired during execution find the entry).
 pub fn commit(entries: &mut HashMap<String, PaneEntry>, op: &Op) {
     match op {
-        Op::Create { id, url, private, rect, show } => {
+        Op::Create { id, url, private, container, rect, show } => {
             entries.insert(
                 id.clone(),
                 PaneEntry {
@@ -407,6 +413,7 @@ pub fn commit(entries: &mut HashMap<String, PaneEntry>, op: &Op) {
                     committed: String::new(),
                     blocked: None,
                     private: *private,
+                    container: container.clone(),
                     shown: *show,
                     rect: Some(*rect),
                 },
@@ -619,7 +626,7 @@ fn page_profile<R: tauri::Runtime>(builder: WebviewBuilder<R>, state: &AppState)
 
 /// An open page that is not private, if there is one.
 pub fn public_page(app: &AppHandle, state: &AppState) -> Option<tauri::Webview> {
-    let id = state.panes.entries.lock().iter().find(|(_, e)| !e.private).map(|(id, _)| id.clone())?;
+    let id = state.panes.entries.lock().iter().find(|(_, e)| !e.private && e.container.is_empty()).map(|(id, _)| id.clone())?;
     webview(app, &id)
 }
 
@@ -845,7 +852,7 @@ fn create_pane(
     state: &AppState,
     id: &str,
     url: &str,
-    private: bool,
+    (private, container): (bool, &str),
     rect: PaneRect,
     show: bool,
 ) -> Result<(), String> {
@@ -868,7 +875,13 @@ fn create_pane(
     // Windows: start empty so the engine hooks are in place before the first request.
     let initial = if cfg!(windows) { Url::parse("about:blank").map_err(|e| e.to_string())? } else { parsed };
 
-    let mut builder = page_profile(WebviewBuilder::new(label(id), WebviewUrl::External(initial)), state)
+    let mut builder = page_profile(WebviewBuilder::new(label(id), WebviewUrl::External(initial)), state);
+    let own = containers::folder(&state.data_dir, container, id, state.decoy_session.load(std::sync::atomic::Ordering::SeqCst));
+    if let Some(folder) = &own {
+        // Extensions belong to the everyday profile.
+        builder = builder.data_directory(folder.clone()).browser_extensions_enabled(false);
+    }
+    let mut builder = builder
         .incognito(private)
         .disable_drag_drop_handler() // let sites use normal HTML5 drag & drop / file drops
         .initialization_script(pane_script(&token, &setup.tools))
@@ -924,7 +937,7 @@ fn create_pane(
         wv.hide().map_err(|e| e.to_string())?;
     }
     #[cfg(windows)]
-    install_hooks(app, state, id, url, private, setup.identity, &wv)?;
+    install_hooks(app, state, id, url, private || own.is_some(), setup.identity, &wv)?;
     Ok(())
 }
 
@@ -1076,7 +1089,7 @@ pub fn audible(app: &AppHandle, state: &AppState) -> Vec<String> {
 fn execute(app: &AppHandle, state: &AppState, op: &Op) -> Result<(), String> {
     let webview = |id: &str| app.get_webview(&label(id)).ok_or_else(|| format!("pane {id} missing"));
     match op {
-        Op::Create { id, url, private, rect, show } => create_pane(app, state, id, url, *private, *rect, *show),
+        Op::Create { id, url, private, container, rect, show } => create_pane(app, state, id, url, (*private, container), *rect, *show),
         Op::Navigate { id, url } => {
             let u = Url::parse(url).map_err(|e| e.to_string())?;
             webview(id)?.navigate(u).map_err(|e| e.to_string())
@@ -1097,10 +1110,14 @@ fn execute(app: &AppHandle, state: &AppState, op: &Op) -> Result<(), String> {
             hint_memory(&wv, true);
             Ok(())
         }
-        Op::Close { id } => match app.get_webview(&label(id)) {
-            Some(wv) => wv.close().map_err(|e| e.to_string()),
-            None => Ok(()),
-        },
+        Op::Close { id } => {
+            let closed = match app.get_webview(&label(id)) {
+                Some(wv) => wv.close().map_err(|e| e.to_string()),
+                None => Ok(()),
+            };
+            containers::discard(&state.data_dir, id);
+            closed
+        }
     }
 }
 
@@ -1162,6 +1179,9 @@ pub fn clear_all_data(app: &AppHandle) {
     for (_, wv) in app.webviews() {
         let _ = wv.clear_all_browsing_data();
     }
+    if let Some(state) = app.try_state::<AppState>() {
+        containers::wipe(&state.data_dir);
+    }
     #[cfg(windows)]
     if app.try_state::<AppState>().is_some_and(|s| s.extensions_on) {
         clear_page_profile(app);
@@ -1183,17 +1203,20 @@ mod tests {
     }
 
     fn spec(id: &str, u: &str, r: Option<PaneRect>) -> PaneSpec {
-        PaneSpec { id: id.into(), url: u.into(), private: false, rect: r }
+        PaneSpec { id: id.into(), url: u.into(), private: false, container: String::new(), rect: r }
     }
 
     fn entry(u: &str, shown: bool, r: Option<PaneRect>) -> PaneEntry {
-        PaneEntry { url: u.into(), committed: u.into(), blocked: None, private: false, shown, rect: r }
+        PaneEntry { url: u.into(), committed: u.into(), blocked: None, private: false, container: String::new(), shown, rect: r }
     }
 
     // ── validation ──
 
     #[test]
     fn validate_normalises_and_rejects() {
+        let mut odd = spec("c", "https://c.example/", None);
+        odd.container = "..".into();
+        assert!(validate(vec![odd], false).is_err());
         let ok = validate(vec![spec("t1", "https://example.com", Some(rect(0.0))), spec("t2", "", None)], false).unwrap();
         assert_eq!(ok[0].url, "https://example.com/");
         assert_eq!(ok[1].url, "");
@@ -1308,9 +1331,9 @@ mod tests {
         assert_eq!(
             ops,
             vec![
-                Op::Create { id: "a".into(), url: "https://a.example/".into(), private: false, rect: rect(0.0), show: true },
+                Op::Create { id: "a".into(), url: "https://a.example/".into(), private: false, container: String::new(), rect: rect(0.0), show: true },
                 // hidden tabs are created at the last known content rect, then hidden
-                Op::Create { id: "b".into(), url: "https://b.example/".into(), private: false, rect: rect(7.0), show: false },
+                Op::Create { id: "b".into(), url: "https://b.example/".into(), private: false, container: String::new(), rect: rect(7.0), show: false },
             ]
         );
     }
@@ -1414,7 +1437,7 @@ mod tests {
     #[test]
     fn commit_tracks_state() {
         let mut m = HashMap::new();
-        let create = Op::Create { id: "a".into(), url: "https://a.example/".into(), private: true, rect: rect(0.0), show: false };
+        let create = Op::Create { id: "a".into(), url: "https://a.example/".into(), private: true, container: String::new(), rect: rect(0.0), show: false };
         commit(&mut m, &create);
         assert!(m["a"].private && !m["a"].shown && m["a"].committed.is_empty());
         commit(&mut m, &Op::Show { id: "a".into() });

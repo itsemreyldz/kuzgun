@@ -44,6 +44,7 @@ mod station;
 mod ocr;
 mod pagetools;
 mod pairing;
+mod containers;
 mod mini;
 mod panes;
 mod passwords;
@@ -1345,6 +1346,7 @@ fn main() {
         .setup(|app| {
             let (data_dir, portable) = resolve_data_dir(app.handle())?;
             std::fs::create_dir_all(&data_dir)?;
+            containers::tidy_at_start(&data_dir);
             let shield = Arc::new(Shield::with_defaults());
             let serial = load_persisted_filters(&shield, &data_dir);
             // Off by default: nothing listens unless the user switched it on.

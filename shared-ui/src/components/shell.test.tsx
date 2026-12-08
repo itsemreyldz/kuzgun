@@ -5,6 +5,7 @@ import { sunsetState } from '../lib/ambient';
 import { findParcel } from '../lib/parcel';
 import { ParcelCard } from './ParcelCard';
 import { MiniBar } from './MiniBar';
+import { buildSpecs } from '../lib/panes';
 import { makeVault, resetBridgeMock, STATS } from '../test/bridgeMock';
 import { paletteItems } from './CommandPalette';
 import { TabSwitcher } from './TabSwitcher';
@@ -266,5 +267,34 @@ describe('mini mode', () => {
     await act(() => ui().lock());
     expect(ui().mini).toBe(false);
     expect(bridge.miniMode).toHaveBeenLastCalledWith(false, true);
+  });
+});
+
+describe('account containers', () => {
+  it('open apart, follow links and survive a reopen, and the shell is told', () => {
+    unlocked([tab('a')]);
+    act(() => void ui().newTab({ url: 'https://mail.example/', container: 'work' }));
+    const work = ui().tabs[1]!;
+    expect([work.container, work.isPrivate]).toEqual(['work', false]);
+    act(() => ui().applyPaneEvent({ kind: 'open_tab', id: work.id, url: 'https://mail.example/2' }));
+    expect(ui().tabs[2]!.container).toBe('work');
+    panes.setTabs(ui().tabs);
+    expect(buildSpecs().map((p) => p.container)).toEqual([undefined, 'work', 'work']);
+    expect(wholeSession(ui()).map((t) => t.container)).toEqual([undefined, 'work', 'work']);
+    act(() => ui().closeTab(work.id));
+    act(() => ui().reopenTab());
+    expect(ui().tabs.find((t) => t.url === 'https://mail.example/')?.container).toBe('work');
+  });
+
+  it('leave nothing behind for a temporary tab', () => {
+    unlocked([tab('a')]);
+    act(() => void ui().newTab({ url: 'https://once.example/', container: 'temp' }));
+    const temp = ui().tabs[1]!;
+    expect(temp.isPrivate).toBe(true);
+    expect(wholeSession(ui()).map((t) => t.url)).toEqual(['https://a.example/']);
+    act(() => ui().closeTab(temp.id));
+    act(() => ui().reopenTab());
+    expect(urls()).toEqual(['https://a.example/']);
+    expect(paletteItems().map((i) => i.title)).toContain('Geçici sekme aç');
   });
 });
