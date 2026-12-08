@@ -318,9 +318,17 @@ export interface PulseStatus {
 }
 
 export interface ImportSource {
-  id: 'chrome' | 'edge' | 'brave';
+  id: 'chrome' | 'edge' | 'brave' | 'firefox';
   name: string;
   bookmarks: number;
+  /** Pages the browser has open. */
+  tabs: number;
+}
+
+/** A page another browser has open. */
+export interface OpenTab {
+  url: string;
+  title: string;
 }
 
 export interface ImportResult {

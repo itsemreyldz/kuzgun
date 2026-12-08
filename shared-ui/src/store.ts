@@ -291,6 +291,8 @@ export interface UIState {
   showQr: () => Promise<void>;
   rotateIdentity: () => Promise<void>;
   importBookmarks: (sources: string[]) => Promise<void>;
+  /** Add tabs brought from another browser, not yet loaded. */
+  addAsleep: (pages: { url: string; title: string }[]) => void;
   copyText: (text: string, done: string) => Promise<void>;
   toggleGameMode: () => Promise<void>;
   applyPulse: (status: PulseStatus) => void;
@@ -1813,6 +1815,11 @@ export const useUI = create<UIState>((set, get) => {
       } catch (e) {
         fail(e);
       }
+    },
+
+    addAsleep(pages) {
+      const made = pages.map((p) => withDefaults(makeTab({ id: newId(), url: p.url, ...(p.title ? { title: p.title } : {}), asleep: true })));
+      set((s) => ({ tabs: pinnedFirst([...s.tabs, ...made]) }));
     },
 
     async importBookmarks(sources) {

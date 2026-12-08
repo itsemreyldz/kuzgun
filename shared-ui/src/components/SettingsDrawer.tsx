@@ -201,7 +201,7 @@ export function SettingsDrawer() {
         <h3 className={heading}>UYGULAMA</h3>
         <div className={group}>
           <div className="flex min-h-11 items-center justify-between gap-3 text-[13px] font-medium">
-            Chrome, Edge, Brave yer imleri
+            Başka tarayıcıdan geçiş
             <Button onClick={() => useUI.getState().openTool({ kind: 'import' })}>İçe aktar</Button>
           </div>
           <Switch label="Otomatik güncelleme" description="İmzalı sürümler ve filtre listesi" checked={settings.auto_update} onChange={(v) => set({ auto_update: v })} />

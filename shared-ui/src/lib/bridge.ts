@@ -27,6 +27,7 @@ import type {
   LocalConfig,
   FoundMedia,
   ImportResult,
+  OpenTab,
   ImportSource,
   PulseStatus,
   QrMatrix,
@@ -161,6 +162,10 @@ export const bridge = {
   /** Browsers on this PC that have bookmarks (only their bookmark files are read). */
   importSources: () => call<ImportSource[]>('import_sources'),
   importBookmarks: (sources: string[]) => call<ImportResult>('import_bookmarks', { sources }),
+  importTabs: (sources: string[]) => call<OpenTab[]>('import_tabs', { sources }),
+  /** Pick a password CSV export; `null` if the window was closed. */
+  importPasswordsCsv: () => call<ImportResult | null>('import_passwords_csv'),
+  importDeleteCsv: () => call<boolean>('import_delete_csv'),
   qrCode: (text: string) => call<QrMatrix>('qr_code', { text }),
   clipboardWrite: (text: string) => call<void>('clipboard_write', { text }),
   paneSelection: (id: string) => call<string>('pane_selection', { id }),

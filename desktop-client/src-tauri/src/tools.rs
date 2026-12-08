@@ -1,13 +1,12 @@
-//! Power tools: bookmark import, QR bridge, OCR, forced dark mode, hardware
+//! Power tools: QR bridge, OCR, forced dark mode, hardware
 //! profile, game mode and the network switch. Each one runs only when called.
 
-use crate::{gamer, ocr, panes, AppState, CmdError, CmdResult, VaultView};
+use crate::{gamer, ocr, panes, AppState, CmdError, CmdResult};
 use core_vault::{
     identity::{self, HardwareProfile},
-    import::{self, ImportReport, Imported},
 };
 use serde::Serialize;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use tauri::{AppHandle, Emitter, Manager, State};
 
 const EVT_GAME: &str = "kuzgun://game";
@@ -15,98 +14,6 @@ pub const MAX_CLIPBOARD_CHARS: usize = 100_000;
 const MAX_QR_BYTES: usize = 2000;
 #[cfg(windows)]
 const ENGINE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
-
-// ───────────────────────────── bookmark import ─────────────────────────────
-
-/// `(id, name, profile folder below %LOCALAPPDATA%)`.
-const BROWSERS: [(&str, &str, &[&str]); 3] = [
-    ("chrome", "Chrome", &["Google", "Chrome", "User Data"]),
-    ("edge", "Edge", &["Microsoft", "Edge", "User Data"]),
-    ("brave", "Brave", &["BraveSoftware", "Brave-Browser", "User Data"]),
-];
-
-#[derive(Debug, Serialize)]
-pub struct ImportSource {
-    id: &'static str,
-    name: &'static str,
-    bookmarks: usize,
-}
-
-// Test builds only ever see fixtures, never the real browsers on this PC.
-#[cfg(feature = "e2e")]
-fn local_app_data() -> Option<PathBuf> {
-    std::env::var_os("KUZGUN_E2E_IMPORT_ROOT").map(PathBuf::from)
-}
-
-#[cfg(not(feature = "e2e"))]
-fn local_app_data() -> Option<PathBuf> {
-    if cfg!(windows) {
-        std::env::var_os("LOCALAPPDATA").map(PathBuf::from)
-    } else {
-        None
-    }
-}
-
-/// Every bookmark of every profile of one browser. Only the bookmark files are opened.
-fn read_browser(base: &Path, folder: &[&str]) -> Vec<Imported> {
-    let user_data = folder.iter().fold(base.to_path_buf(), |p, part| p.join(part));
-    let Ok(entries) = std::fs::read_dir(&user_data) else { return Vec::new() };
-    let mut profiles: Vec<PathBuf> = entries
-        .flatten()
-        .filter(|e| {
-            let name = e.file_name().to_string_lossy().into_owned();
-            name == "Default" || name.starts_with("Profile ")
-        })
-        .map(|e| e.path())
-        .collect();
-    profiles.sort();
-    profiles
-        .iter()
-        .flat_map(|p| [p.join("Bookmarks"), p.join("AccountBookmarks")])
-        .filter(|f| f.metadata().is_ok_and(|m| m.is_file() && m.len() <= import::MAX_FILE_BYTES))
-        .filter_map(|f| std::fs::read(f).ok())
-        .filter_map(|bytes| import::parse_chromium(&bytes).ok())
-        .flatten()
-        .collect()
-}
-
-#[tauri::command]
-pub async fn import_sources() -> CmdResult<Vec<ImportSource>> {
-    let Some(base) = local_app_data() else { return Ok(Vec::new()) };
-    Ok(BROWSERS
-        .iter()
-        .map(|(id, name, folder)| {
-            // Only web addresses can be imported, so only they are counted.
-            let web = |i: &Imported| i.url.starts_with("https://") || i.url.starts_with("http://");
-            ImportSource { id, name, bookmarks: read_browser(&base, folder).iter().filter(|i| web(i)).count() }
-        })
-        .filter(|s| s.bookmarks > 0)
-        .collect())
-}
-
-#[derive(Serialize)]
-pub struct ImportResult {
-    report: ImportReport,
-    view: VaultView,
-}
-
-#[tauri::command]
-pub async fn import_bookmarks(state: State<'_, AppState>, sources: Vec<String>) -> CmdResult<ImportResult> {
-    let base = local_app_data().ok_or_else(|| CmdError::new("not_found", "no browser data"))?;
-    let found: Vec<(&str, Vec<Imported>)> = BROWSERS
-        .iter()
-        .filter(|(id, ..)| sources.iter().any(|s| s == id))
-        .map(|(_, name, folder)| (*name, read_browser(&base, folder)))
-        .collect();
-    let (report, view) = state.edit(|data| {
-        let mut total = ImportReport::default();
-        for (name, items) in &found {
-            total.absorb(import::merge(data, name, items, crate::now_ms()));
-        }
-        Ok(total)
-    })?;
-    Ok(ImportResult { report, view })
-}
 
 // ───────────────────────────── QR bridge ─────────────────────────────
 
@@ -626,27 +533,6 @@ pub fn app_relaunch(app: AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn reads_every_profile_of_a_browser_and_nothing_else() {
-        let base = std::env::temp_dir().join(format!("kuzgun-import-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&base);
-        let user_data = base.join("Google").join("Chrome").join("User Data");
-        let file = |url: &str| {
-            format!(r#"{{"roots":{{"bookmark_bar":{{"type":"folder","children":[{{"type":"url","name":"n","url":"{url}"}}]}}}}}}"#)
-        };
-        for (profile, url) in [("Default", "https://a.example/"), ("Profile 2", "https://b.example/"), ("Guest Profile", "https://no.example/")] {
-            std::fs::create_dir_all(user_data.join(profile)).unwrap();
-            std::fs::write(user_data.join(profile).join("Bookmarks"), file(url)).unwrap();
-        }
-        std::fs::write(user_data.join("Default").join("AccountBookmarks"), file("https://c.example/")).unwrap();
-        std::fs::write(user_data.join("Profile 2").join("AccountBookmarks"), "broken").unwrap();
-
-        let urls: Vec<String> = read_browser(&base, BROWSERS[0].2).into_iter().map(|i| i.url).collect();
-        assert_eq!(urls, ["https://a.example/", "https://c.example/", "https://b.example/"]);
-        assert!(read_browser(&base, BROWSERS[1].2).is_empty(), "Edge is not installed here");
-        let _ = std::fs::remove_dir_all(base);
-    }
 
     #[test]
     fn qr_matrix_is_square_with_finder_patterns() {

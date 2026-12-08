@@ -46,6 +46,7 @@ mod pagetools;
 mod pairing;
 mod containers;
 mod mini;
+mod moving;
 mod panes;
 mod passwords;
 mod proxy;
@@ -1195,8 +1196,11 @@ macro_rules! app_handlers {
             updater_refresh_filters,
             app_update_check,
             app_update_install,
-            tools::import_sources,
-            tools::import_bookmarks,
+            moving::import_sources,
+            moving::import_bookmarks,
+            moving::import_tabs,
+            moving::import_passwords_csv,
+            moving::import_delete_csv,
             tools::qr_code,
             tools::clipboard_write,
             tools::pane_selection,

@@ -1,7 +1,11 @@
 // Work spaces, the ghost window, frozen background pages and the memory hint on
 // the real app. Runs after the other suites: the vault exists and is unlocked.
 import assert from 'node:assert/strict';
-import { invoke, paneKey, paneRead, panes, session, shot, sleep, tabNames, typeAddress, until, views, visiblePanes } from './helpers.mjs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { PICK_DIR } from './hooks.mjs';
+import { ROOT, text, invoke, paneKey, paneRead, panes, session, shot, sleep, tabNames, typeAddress, until, views, visiblePanes } from './helpers.mjs';
 import { startSite } from './server.mjs';
 
 const $ = (sel) => session.browser.$(sel);
@@ -17,6 +21,24 @@ const palette = async (command) => {
   await input.setValue(command);
   await session.browser.keys('Enter');
 };
+
+/** A Chromium session file with these open tabs. */
+function snss(tabs) {
+  const int = (n) => {
+    const b = Buffer.alloc(4);
+    b.writeInt32LE(n);
+    return b;
+  };
+  const pad = (b) => Buffer.concat([b, Buffer.alloc((4 - (b.length % 4)) % 4)]);
+  const records = tabs.map(([id, url, title]) => {
+    const body = Buffer.concat([int(id), int(0), int(Buffer.byteLength(url)), pad(Buffer.from(url)), int(title.length), pad(Buffer.from(title, 'utf16le'))]);
+    const payload = Buffer.concat([int(body.length), body]);
+    const size = Buffer.alloc(2);
+    size.writeUInt16LE(payload.length + 1);
+    return Buffer.concat([size, Buffer.from([6]), payload]);
+  });
+  return Buffer.concat([Buffer.from('SNSS'), int(3), ...records]);
+}
 
 let site;
 const onPage = (url) =>
@@ -120,6 +142,40 @@ describe('KUZGUN desktop — work spaces and background pages', function () {
       const now = await shell();
       return now.w === before.w && now.h === before.h;
     });
+  });
+
+  it('moves open tabs, Firefox bookmarks and a password export from other browsers', async () => {
+    const base = join(ROOT, 'run', 'import-root');
+    const sessions = join(base, 'Google', 'Chrome', 'User Data', 'Default', 'Sessions');
+    mkdirSync(sessions, { recursive: true });
+    writeFileSync(join(sessions, 'Session_1'), snss([[1, 'https://tasinan.example/', 'Taşınan Sekme']]));
+    const profile = join(base, 'Roaming', 'Mozilla', 'Firefox', 'Profiles', 'e2e.default');
+    mkdirSync(profile, { recursive: true });
+    const db = new DatabaseSync(join(profile, 'places.sqlite'));
+    db.exec(`CREATE TABLE moz_places (id INTEGER PRIMARY KEY, url TEXT);
+      CREATE TABLE moz_bookmarks (id INTEGER PRIMARY KEY, type INTEGER, fk INTEGER, parent INTEGER, position INTEGER, title TEXT, dateAdded INTEGER, guid TEXT);
+      INSERT INTO moz_places VALUES (1, 'https://firefox-imi.example/');
+      INSERT INTO moz_bookmarks VALUES (2, 2, NULL, 1, 0, 'toolbar', 0, 'toolbar_____'), (3, 1, 1, 2, 0, 'Firefox İmi', 0, 'a');`);
+    db.close();
+    mkdirSync(PICK_DIR, { recursive: true });
+    const csv = join(PICK_DIR, 'parolalar.csv');
+    writeFileSync(csv, 'name,url,username,password\nTaşınan,https://tasinan.example/giris,ada,tasinan-parola-1\n');
+    writeFileSync(join(PICK_DIR, 'pick.txt'), csv);
+
+    await palette('Başka tarayıcıdan geçiş');
+    const dialog = '[role="dialog"][aria-modal="true"]';
+    await until('both browsers listed', async () => /Chrome[\s\S]*1 açık sekme[\s\S]*Firefox\s*1 yer imi/.test(await text(dialog)));
+    await click('//button[normalize-space()="Parola dosyası seç"]');
+    await until('logins added', async () => /1 parola eklendi/.test(await text(dialog)));
+    await shot('gecis');
+    await click('//button[normalize-space()="CSV dosyasını sil"]');
+    await until('the export is gone', () => !existsSync(csv));
+    await click('//button[normalize-space()="İçe aktar"]');
+    await until('the tab arrives asleep', async () => (await tabNames()).some((n) => /Taşınan Sekme/.test(n)));
+    const data = (await invoke('vault_snapshot')).data;
+    assert.ok(data.bookmarks.some((b) => b.url === 'https://firefox-imi.example/'));
+    assert.ok(!(await urls()).includes('https://tasinan.example/'), 'not loaded until chosen');
+    assert.ok(!JSON.stringify(data).includes('tasinan-parola-1'), 'passwords never reach the interface');
   });
 
   it('gives each work space its own tabs and unloads the ones left behind', async () => {

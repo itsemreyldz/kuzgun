@@ -239,8 +239,8 @@ describe('identity tools', () => {
 
 describe('bookmark import', () => {
   const sources = [
-    { id: 'chrome' as const, name: 'Chrome', bookmarks: 12 },
-    { id: 'edge' as const, name: 'Edge', bookmarks: 3 },
+    { id: 'chrome' as const, name: 'Chrome', bookmarks: 12, tabs: 0 },
+    { id: 'edge' as const, name: 'Edge', bookmarks: 3, tabs: 0 },
   ];
 
   it('is offered after creating a vault only when there is something to import', async () => {
@@ -268,6 +268,24 @@ describe('bookmark import', () => {
     await waitFor(() => expect(s().tool).toBeNull());
     expect(b.importBookmarks).toHaveBeenCalledWith(['chrome']);
     expect(s().toast).toBe('12 yer imi eklendi (1 zaten vardı, 0 atlandı).');
+  });
+
+  it('brings open tabs along without loading them, and logins from a picked file', async () => {
+    unlocked([tab('a')]);
+    b.importSources.mockResolvedValue([{ id: 'firefox', name: 'Firefox', bookmarks: 0, tabs: 1 }]);
+    b.importTabs.mockResolvedValue([{ url: 'https://acik.example/', title: 'Açık' }]);
+    b.importBookmarks.mockResolvedValue({ report: { added: 0, duplicates: 0, skipped: 0 }, view: makeVault() });
+    b.importPasswordsCsv.mockResolvedValue({ report: { added: 3, duplicates: 1, skipped: 0 }, view: makeVault() });
+    render(<Tools />);
+    s().openTool({ kind: 'import' });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Parola dosyası seç' }));
+    expect(await screen.findByText(/3 parola eklendi \(1 zaten vardı, 0 atlandı\)/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'CSV dosyasını sil' }));
+    expect(b.importDeleteCsv).toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'İçe aktar' }));
+    await waitFor(() => expect(s().tool).toBeNull());
+    expect(s().tabs.map((t) => [t.url, t.asleep])).toContainEqual(['https://acik.example/', true]);
   });
 });
 

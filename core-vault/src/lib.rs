@@ -25,6 +25,7 @@ pub mod accounts;
 pub mod ai;
 pub mod automation;
 pub mod blobs;
+pub mod browser_move;
 pub mod crypto;
 pub mod filter_cache;
 pub mod identity;

@@ -108,7 +108,7 @@ export function paletteItems(): PaletteItem[] {
   }
   cmd('Yeni Donanım Profili Üret', () => s.openTool({ kind: 'rotate' }));
   cmd('@kuzgun.invalid Geçici E-Posta Üret', () => s.openTool({ kind: 'email' }));
-  cmd('Yer imlerini içe aktar (Chrome, Edge, Brave)', () => s.openTool({ kind: 'import' }));
+  cmd('Başka tarayıcıdan geçiş (yer imi, sekme, parola)', () => s.openTool({ kind: 'import' }));
   cmd(s.pulse.manual ? 'Oyun Modunu kapat' : 'Oyun Modunu aç', () => void s.toggleGameMode());
   cmd('Sayfayı özetle', () => void s.summarize());
   cmd('Komut halkası', () => openRing());
