@@ -159,6 +159,31 @@ pub async fn e2e_pane_read(app: AppHandle, id: String, script: String) -> CmdRes
     serde_json::from_str(&json).map_err(|e| CmdError::internal(e.to_string()))
 }
 
+/// Pretend the network in use is (or is not) open to anyone.
+#[tauri::command]
+pub fn e2e_network(app: AppHandle, open: bool) {
+    crate::network::TEST_OPEN_WIFI.store(open, std::sync::atomic::Ordering::SeqCst);
+    crate::network::refresh(&app);
+}
+
+/// Send the window what Windows sends after a drive came or went, so the real
+/// message hook is what reacts.
+#[tauri::command]
+pub fn e2e_usb_changed(app: AppHandle) -> CmdResult<()> {
+    #[cfg(windows)]
+    {
+        use windows::Win32::{
+            Foundation::{HWND, LPARAM, WPARAM},
+            UI::WindowsAndMessaging::SendMessageW,
+        };
+        let window = app.get_window("main").ok_or_else(|| CmdError::new("not_found", "no window"))?;
+        let hwnd = HWND(window.hwnd().map_err(CmdError::internal)?.0);
+        // SAFETY: our own window; the message carries no pointer.
+        unsafe { SendMessageW(hwnd, 0x0219, Some(WPARAM(0x8004)), Some(LPARAM(0))) };
+    }
+    Ok(())
+}
+
 /// What the app last put on the (in-memory test) clipboard.
 #[tauri::command]
 pub fn e2e_clipboard() -> String {

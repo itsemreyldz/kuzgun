@@ -75,6 +75,8 @@ pub struct Settings {
     pub strip_tracking: bool,
     /// Warn before opening an address that imitates a well-known site.
     pub lookalike_warning: bool,
+    /// Hold back unencrypted pages on Wi-Fi without a password.
+    pub public_wifi_shield: bool,
     /// Keep the window out of screen recordings while secrets are on screen.
     pub capture_guard: bool,
     /// Show tabs in a rail on the left instead of the top strip.
@@ -134,6 +136,7 @@ impl Default for Settings {
             show_status_bar: true,
             strip_tracking: true,
             lookalike_warning: true,
+            public_wifi_shield: true,
             capture_guard: true,
             vertical_tabs: false,
             group_tabs: false,

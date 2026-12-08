@@ -37,6 +37,7 @@ export function makeVault(over: Partial<VaultView['data']> = {}): VaultView {
         show_status_bar: true,
         strip_tracking: true,
         lookalike_warning: true,
+        public_wifi_shield: true,
         capture_guard: true,
         vertical_tabs: false,
         group_tabs: false,
@@ -114,6 +115,13 @@ export const bridgeModule = {
     dockAdd: fn(),
     dockRemove: fn(),
     privacySummary: fn(),
+    insecureAllow: fn(),
+    networkOpen: fn(),
+    onNetwork: fn(),
+    usbDrives: fn(),
+    usbKeyStatus: fn(),
+    usbKeySet: fn(),
+    onUsbKey: fn(),
     pinsSet: fn(),
     feedAdd: fn(),
     feedRemove: fn(),
@@ -321,6 +329,9 @@ export function resetBridgeMock() {
   b.gameStatus!.mockResolvedValue({ active: false, manual: false, detected: false });
   b.onGameChanged!.mockResolvedValue(() => {});
   b.onOpenUrl!.mockResolvedValue(() => {});
+  b.onNetwork!.mockResolvedValue(() => {});
+  b.onUsbKey!.mockResolvedValue(() => {});
+  b.networkOpen!.mockResolvedValue(false);
   b.onSync!.mockResolvedValue(() => {});
   b.syncHostStop!.mockResolvedValue(undefined);
   b.passwordsList!.mockResolvedValue([]);

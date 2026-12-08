@@ -295,6 +295,10 @@ export interface UIState {
   importBookmarks: (sources: string[]) => Promise<void>;
   /** Add tabs brought from another browser, not yet loaded. */
   addAsleep: (pages: { url: string; title: string }[]) => void;
+  /** The network in use has no password. */
+  openWifi: boolean;
+  /** Open an unencrypted page held back on an open network. */
+  proceedInsecure: (id: string) => Promise<void>;
   /** Headlines fetched this session; never written to disk. */
   news: News | null;
   setPins: (pins: PinnedSite[]) => Promise<boolean>;
@@ -348,6 +352,7 @@ const initial = {
   space: 'daily' as SpaceId,
   parked: {} as Parked,
   news: null as News | null,
+  openWifi: false,
   ...closedOverlays,
   addressFocus: 0,
   tabs: [] as Tab[],
@@ -411,6 +416,11 @@ export function sessionOf(tabs: Tab[]): SessionTab[] {
 }
 
 /** The session of every work space, each tab marked with where it belongs. */
+/** An open network, with the extra care for it switched on. */
+export function publicNetwork(s: Pick<UIState, 'openWifi' | 'vault'>): boolean {
+  return s.openWifi && s.vault?.data.settings.public_wifi_shield !== false;
+}
+
 export function wholeSession(s: Pick<UIState, 'tabs' | 'space' | 'parked'>): SessionTab[] {
   const marked = (space: SpaceId, tabs: Tab[]) => sessionOf(tabs).map((t) => (space === 'daily' ? t : { ...t, space }));
   return [
@@ -653,6 +663,12 @@ export const useUI = create<UIState>((set, get) => {
     void bridge.onFiltersUpdated(() => void get().pollShield());
     void bridge.onWatch((c) => get().showToast(`${c.label}: ${c.before} → ${c.after}`));
     void bridge.onGameChanged((s) => get().applyPulse(s));
+    void bridge.onNetwork((open) => set({ openWifi: open }));
+    void bridge.networkOpen().then((open) => set({ openWifi: open === true }), () => {});
+    // The key was pulled out: lock, whatever is on screen.
+    void bridge.onUsbKey((present) => {
+      if (!present && get().phase === 'unlocked') void get().lock();
+    });
     void bridge.onOpenUrl((url) => {
       if (get().phase === 'unlocked' && !get().ghost) get().newTab({ url });
     });
@@ -1110,6 +1126,17 @@ export const useUI = create<UIState>((set, get) => {
       }
     },
 
+    async proceedInsecure(id) {
+      const error = get().tabs.find((t) => t.id === id)?.error;
+      if (error?.code !== 'insecure') return;
+      try {
+        await bridge.insecureAllow(error.url);
+        patchTab(id, (t) => ({ ...t, url: error.url, title: titleFor(error.url), error: null }));
+      } catch (e) {
+        fail(e);
+      }
+    },
+
     async snooze(id, wakeMs) {
       const tab = get().tabs.find((t) => t.id === id);
       if (!tab?.url || tab.isPrivate) {
@@ -1319,6 +1346,8 @@ export const useUI = create<UIState>((set, get) => {
           else void bridge.paneHistory(ev.id, ev.gesture).catch(fail);
           break;
         case 'peek':
+          // Nothing is fetched ahead of a click on a network anyone can listen to.
+          if (publicNetwork(get())) break;
           // Many links have nothing to preview; that is not worth a message.
           void bridge.linkPreview(ev.id, ev.url, ev.x, ev.y).catch(() => {});
           break;
@@ -1352,6 +1381,9 @@ export const useUI = create<UIState>((set, get) => {
             title: titleFor(ev.url),
             error: { code: 'lookalike', url: ev.url, shown: ev.shown, imitates: ev.imitates },
           }));
+          break;
+        case 'insecure':
+          patchTab(ev.id, (t) => ({ ...t, url: ev.url, title: titleFor(ev.url), error: { code: 'insecure', url: ev.url } }));
           break;
         case 'audio':
           // Only KUZGUN mutes a page, so the engine's `muted` just echoes an order of

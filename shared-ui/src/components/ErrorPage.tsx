@@ -16,6 +16,10 @@ export const ERROR_COPY: Record<TabError['code'], { title: string; body: string 
   },
   engine: { title: 'Sayfa motoru başlatılamadı', body: 'Kalkan bu sayfaya bağlanamadığı için sayfa yüklenmedi.' },
   blocked: { title: 'Kalkan bu adresi engelledi', body: 'Adres bir izleyici, reklam veya zararlı içerik listesinde.' },
+  insecure: {
+    title: 'Parolasız ağda şifresiz sayfa',
+    body: 'Bu Wi-Fi ağına herkes katılabilir ve bu adres şifreli değil: yazdıklarınız okunabilir veya sayfa değiştirilebilir. Sayfa açılmadı.',
+  },
   lookalike: {
     title: 'Bu adres taklit olabilir',
     body: 'Tanıdık bir siteye benzeyecek şekilde yazılmış. Sayfa açılmadı ve hiçbir şey gönderilmedi.',
@@ -86,11 +90,36 @@ function CertificateWarning({ tab }: { tab: Tab }) {
   );
 }
 
+/** On a network without a password: offer the encrypted address first. */
+function InsecureWarning({ tab }: { tab: Tab }) {
+  const url = tab.error!.url;
+  const safe = 'min-h-9 cursor-pointer rounded-md bg-white px-3.5 text-[13px] font-semibold text-black hover:bg-white/90';
+  return (
+    <div className="flex h-full items-center justify-center overflow-y-auto bg-ghost p-6 text-white" data-testid="insecure-page">
+      <div className="max-w-md" role="alert">
+        <AlertIcon width={36} height={36} />
+        <h1 className="mt-3 text-xl font-semibold">{ERROR_COPY.insecure.title}</h1>
+        <p className="mt-1 text-[13px]">{ERROR_COPY.insecure.body}</p>
+        <p className="mt-3 break-all rounded-md bg-black/30 px-3 py-2 font-mono text-sm">{shortUrl(url, 160)}</p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button type="button" className={safe} onClick={() => void useUI.getState().navigate(tab.id, url.replace(/^http:/i, 'https:'))}>
+            Güvenli hâliyle aç
+          </button>
+          <Button variant="quiet" className="!text-white underline" onClick={() => void useUI.getState().proceedInsecure(tab.id)}>
+            Ağın giriş sayfası için şifresiz aç
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /** Shown instead of the native page (which is hidden while this is on screen). */
 export function ErrorPage({ tab }: { tab: Tab }) {
   const error = tab.error!;
   if (error.code === 'lookalike') return <LookalikeWarning tab={tab} />;
   if (error.code === 'certificate') return <CertificateWarning tab={tab} />;
+  if (error.code === 'insecure') return <InsecureWarning tab={tab} />;
   const copy = ERROR_COPY[error.code];
   const blocked = error.code === 'blocked';
 

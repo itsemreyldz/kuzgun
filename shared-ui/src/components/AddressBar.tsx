@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
-import { activeTab, useUI } from '../store';
+import { activeTab, publicNetwork, useUI } from '../store';
 import { localAnswer, moneyAnswer, moneyQuery, type Answer } from '../lib/answers';
 import { bridge } from '../lib/bridge';
 import type { Rates } from '../lib/types';
@@ -105,7 +105,8 @@ export function AddressBar() {
   // Warm up DNS for the likely destination. Never from a private tab.
   const preconnect = vault?.settings.preconnect && !tab?.isPrivate;
   useEffect(() => {
-    if (!editing || !preconnect) return;
+    // Nothing is resolved ahead on a network anyone can listen to.
+    if (!editing || !preconnect || publicNetwork(useUI.getState())) return;
     const url = prefetchTarget(value, suggestions[0]);
     if (!url || warmed.current.has(url)) return;
     const id = window.setTimeout(() => {

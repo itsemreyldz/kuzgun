@@ -24,6 +24,7 @@ export interface Settings {
   show_status_bar: boolean;
   strip_tracking: boolean;
   lookalike_warning: boolean;
+  public_wifi_shield: boolean;
   capture_guard: boolean;
   vertical_tabs: boolean;
   group_tabs: boolean;
@@ -275,7 +276,7 @@ export interface DownloadItem {
 
 /** Why a tab shows an error screen instead of its page. */
 export interface TabError {
-  code: 'dns' | 'connect' | 'timeout' | 'offline' | 'certificate' | 'engine' | 'blocked' | 'lookalike';
+  code: 'dns' | 'connect' | 'timeout' | 'offline' | 'certificate' | 'engine' | 'blocked' | 'lookalike' | 'insecure';
   url: string;
   /** Imitation warning: the address as it reads, and the site it imitates. */
   shown?: string;
@@ -337,6 +338,13 @@ export interface News {
   items: { feed: string; title: string; url: string; published: string }[];
   /** Names of the feeds that could not be read. */
   failed: string[];
+}
+
+/** A removable drive that can serve as a key. */
+export interface UsbDrive {
+  serial: number;
+  letter: string;
+  name: string;
 }
 
 /** A page another browser has open. */
@@ -627,6 +635,7 @@ export type PaneEvent =
   | { kind: 'open_tab'; id: string; url: string }
   | { kind: 'loaded'; id: string }
   | { kind: 'load_error'; id: string; url: string; code: TabError['code'] }
+  | { kind: 'insecure'; id: string; url: string }
   | { kind: 'lookalike'; id: string; url: string; shown: string; imitates: string | null }
   | { kind: 'audio'; id: string; playing: boolean; muted: boolean }
   | { kind: 'refused'; id: string; file_name: string }

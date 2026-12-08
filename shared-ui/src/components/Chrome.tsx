@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { activeTab, hiddenIds, isLive, useUI } from '../store';
+import { activeTab, hiddenIds, isLive, publicNetwork, useUI } from '../store';
 import { bridge, windowControls } from '../lib/bridge';
 import { pastSignIn } from '../lib/accounts';
 import { AMBIENTS, ambientOf } from '../lib/ambient';
@@ -498,6 +498,7 @@ export function StatusBar() {
         <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${shieldOn ? 'bg-accent' : 'bg-warn'}`} />
         {shieldOn ? 'KALKAN AKTİF' : 'KALKAN KAPALI'}
       </span>
+      <OpenWifiChip />
       <span className="telemetry shrink-0 text-ink-faint" data-testid="tab-count">
         {tabs.length} SEKME{asleep ? ` • ${asleep} UYUYOR` : ''}
       </span>
@@ -510,5 +511,16 @@ export function StatusBar() {
         {info?.portable ? 'PORTABLE • ' : ''}v{info?.version ?? ''}
       </span>
     </footer>
+  );
+}
+
+/** Shown while the extra care for a network without a password is on. */
+function OpenWifiChip() {
+  const on = useUI(publicNetwork);
+  if (!on) return null;
+  return (
+    <span role="status" className="telemetry shrink-0 text-warn" title="Bu ağ parolasız: şifresiz sayfalar açılmadan önce sorulur, önceden bağlantı kurulmaz">
+      AÇIK AĞ • SIKI KORUMA
+    </span>
   );
 }

@@ -40,6 +40,7 @@ function snss(tabs) {
   return Buffer.concat([Buffer.from('SNSS'), int(3), ...records]);
 }
 
+const PASSWORD = 'Zq7!mTr-4Vx#Lw9pRb2';
 let site;
 const onPage = (url) =>
   until(`${url} loaded`, async () => (await visiblePanes()).find((v) => v.url === url && v.title), { timeout: 30000, interval: 300 });
@@ -200,6 +201,38 @@ describe('KUZGUN desktop — work spaces and background pages', function () {
     await onPage(`${site.url}second`);
     await invoke('feed_remove', { url: `${site.url}akis.xml` });
     await invoke('pins_set', { pins: [] });
+  });
+
+  it('holds back an unencrypted page on a network without a password', async () => {
+    await invoke('e2e_network', { open: true });
+    await until('the status bar says so', async () => /AÇIK AĞ/.test(await text('footer')));
+    await click('[aria-label="Yeni sekme"]');
+    // Cancelled before anything is looked up, so the host need not exist.
+    await typeAddress('http://parolasiz.example.test/giris');
+    const warning = '[data-testid="insecure-page"]';
+    await $(warning).waitForDisplayed({ timeout: 10000 });
+    await shot('parolasiz-ag');
+    await invoke('e2e_network', { open: false });
+    await until('the chip leaves', async () => !/AÇIK AĞ/.test(await text('footer')));
+  });
+
+  it('locks when the USB key is pulled out and comes back when it returns', async () => {
+    mkdirSync(PICK_DIR, { recursive: true });
+    writeFileSync(join(PICK_DIR, 'usb.txt'), '4242 E ANAHTAR');
+    await invoke('usb_key_set', { serial: 4242 });
+    assert.deepEqual(await invoke('usb_key_status'), { name: 'ANAHTAR', present: true });
+    writeFileSync(join(PICK_DIR, 'usb.txt'), '');
+    await invoke('e2e_usb_changed');
+    await $('[data-testid="browser"]').waitForExist({ reverse: true, timeout: 15000 });
+    writeFileSync(join(PICK_DIR, 'usb.txt'), '4242 E ANAHTAR');
+    await invoke('e2e_usb_changed');
+    const field = await $('input[type="password"]');
+    await field.waitForDisplayed({ timeout: 10000 });
+    await field.setValue(PASSWORD);
+    await session.browser.keys('Enter');
+    await $('[data-testid="browser"]').waitForDisplayed({ timeout: 60000 });
+    await invoke('usb_key_set', { serial: null });
+    assert.equal(await invoke('usb_key_status'), null);
   });
 
   it('gives each work space its own tabs and unloads the ones left behind', async () => {

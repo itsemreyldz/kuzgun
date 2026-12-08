@@ -102,6 +102,7 @@ describe('OnboardingWizard', () => {
       show_status_bar: true,
       strip_tracking: true,
       lookalike_warning: true,
+      public_wifi_shield: true,
       capture_guard: true,
       vertical_tabs: false,
       group_tabs: false,

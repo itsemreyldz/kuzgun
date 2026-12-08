@@ -18,6 +18,12 @@ pub fn lookalike_allow(state: State<'_, AppState>, url: String) {
     state.panes.guards.allow(&url);
 }
 
+/// "Şifresiz aç" on the open-network warning.
+#[tauri::command]
+pub fn insecure_allow(state: State<'_, AppState>, url: String) {
+    state.panes.guards.allow_plain(&url);
+}
+
 /// Keep the window out of screenshots, recordings and remote-desktop views.
 #[tauri::command]
 pub fn window_capture_guard(app: AppHandle, on: bool) -> CmdResult<()> {

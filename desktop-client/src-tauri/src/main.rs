@@ -47,6 +47,7 @@ mod pairing;
 mod containers;
 mod home;
 mod mini;
+mod network;
 mod moving;
 mod panes;
 mod passwords;
@@ -55,6 +56,7 @@ mod shelf;
 mod shortcuts;
 mod tools;
 mod vault_records;
+mod usbkey;
 mod watcher;
 #[cfg(windows)]
 mod webview2;
@@ -174,6 +176,7 @@ impl AppState {
     fn mirror_settings(&self, s: &Settings) {
         self.shield.set_enabled(s.shield_enabled);
         self.panes.guards.set(s.strip_tracking, s.lookalike_warning);
+        self.panes.guards.set_public_shield(s.public_wifi_shield);
         set_marker(&self.data_dir.join("auto_update.off"), !s.auto_update);
         // Read when the browser engine starts, before the vault is unlocked.
         set_marker(&self.data_dir.join("cookies.allow"), !s.block_third_party_cookies);
@@ -443,6 +446,7 @@ fn vault_lock(app: AppHandle, state: State<'_, AppState>) {
     state.forms.clear();
     media::forget();
     state.panes.guards.set(true, true);
+    state.panes.guards.set_public_shield(true);
 }
 
 #[tauri::command]
@@ -1257,6 +1261,11 @@ macro_rules! app_handlers {
             extensions::extensions_open,
             daily::pane_set_audio,
             daily::lookalike_allow,
+            daily::insecure_allow,
+            network::network_open,
+            usbkey::usb_drives,
+            usbkey::usb_key_status,
+            usbkey::usb_key_set,
             daily::window_capture_guard,
             daily::clipboard_read,
             daily::exchange_rates,
@@ -1324,7 +1333,7 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
 
 #[cfg(feature = "e2e")]
 fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
-    app_handlers!(e2e::e2e_views, e2e::e2e_pane_eval, e2e::e2e_pane_key, e2e::e2e_pane_read, e2e::e2e_clipboard, e2e::e2e_capture_affinity, e2e::e2e_pane_muted, e2e::e2e_set_clipboard, e2e::e2e_pane_cdp, e2e::e2e_menu, e2e::e2e_menu_pick,)
+    app_handlers!(e2e::e2e_views, e2e::e2e_pane_eval, e2e::e2e_pane_key, e2e::e2e_pane_read, e2e::e2e_clipboard, e2e::e2e_capture_affinity, e2e::e2e_pane_muted, e2e::e2e_set_clipboard, e2e::e2e_pane_cdp, e2e::e2e_menu, e2e::e2e_menu_pick, e2e::e2e_network, e2e::e2e_usb_changed,)
 }
 
 /// Commands are for the shell UI. Page and extension webviews already have no
@@ -1400,6 +1409,8 @@ fn main() {
             };
             build_main_window(app.handle(), &state)?;
             app.manage(state);
+            network::start(app.handle());
+            usbkey::start(app.handle());
             spawn_background_updates(app.handle().clone());
             Ok(())
         })

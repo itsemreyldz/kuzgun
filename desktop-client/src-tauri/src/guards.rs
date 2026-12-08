@@ -20,11 +20,17 @@ pub enum Verdict {
     Clean(String),
     /// Ask the user first.
     Warn(Lookalike),
+    /// Unencrypted page on a network anyone can listen to.
+    Insecure,
 }
 
 pub struct Guards {
     strip_tracking: AtomicBool,
     lookalike: AtomicBool,
+    public_shield: AtomicBool,
+    open_network: AtomicBool,
+    /// Hosts the user chose to visit unencrypted (this run only).
+    plain: Mutex<HashSet<String>>,
     /// Hosts the user chose to visit despite the warning (this run only).
     allowed: Mutex<HashSet<String>>,
     /// Pane id → the address it was last cleaned to, and when.
@@ -37,6 +43,9 @@ impl Default for Guards {
             // Safe defaults while the vault is still locked.
             strip_tracking: AtomicBool::new(true),
             lookalike: AtomicBool::new(true),
+            public_shield: AtomicBool::new(true),
+            open_network: AtomicBool::new(false),
+            plain: Mutex::default(),
             allowed: Mutex::default(),
             cleaned: Mutex::default(),
         }
@@ -53,6 +62,32 @@ impl Guards {
         self.lookalike.store(lookalike, Ordering::Relaxed);
     }
 
+    pub fn set_public_shield(&self, on: bool) {
+        self.public_shield.store(on, Ordering::Relaxed);
+    }
+
+    pub fn set_open_network(&self, open: bool) {
+        self.open_network.store(open, Ordering::Relaxed);
+    }
+
+    pub fn open_network(&self) -> bool {
+        self.open_network.load(Ordering::Relaxed)
+    }
+
+    /// The user wants this host unencrypted, e.g. the network's sign-in page.
+    pub fn allow_plain(&self, url: &str) {
+        if let Some(host) = host_of(url) {
+            self.plain.lock().insert(host);
+        }
+    }
+
+    fn insecure(&self, url: &str) -> bool {
+        let strict = self.public_shield.load(Ordering::Relaxed) && self.open_network();
+        strict
+            && tauri::Url::parse(url).is_ok_and(|u| u.scheme() == "http" && !core_vault::ai::is_local(&u))
+            && !host_of(url).is_some_and(|h| self.plain.lock().contains(&h))
+    }
+
     /// The user read the warning and wants to go on.
     pub fn allow(&self, url: &str) {
         if let Some(host) = host_of(url) {
@@ -62,6 +97,7 @@ impl Guards {
 
     pub fn forget(&self) {
         self.allowed.lock().clear();
+        self.plain.lock().clear();
         self.cleaned.lock().clear();
     }
 
@@ -72,6 +108,9 @@ impl Guards {
                     return Verdict::Warn(found);
                 }
             }
+        }
+        if self.insecure(url) {
+            return Verdict::Insecure;
         }
         if !self.strip_tracking.load(Ordering::Relaxed) {
             return Verdict::Pass;
@@ -102,6 +141,22 @@ mod tests {
         assert_eq!(g.judge("t2", dirty, now), Verdict::Clean("https://a.example/p".into()), "per tab");
         assert!(matches!(g.judge("t1", dirty, now + LOOP_WINDOW), Verdict::Clean(_)), "a later click is cleaned again");
         assert_eq!(g.judge("t1", "https://a.example/p?id=1", now), Verdict::Pass);
+    }
+
+    #[test]
+    fn an_open_network_holds_back_unencrypted_pages_until_allowed() {
+        let g = Guards::default();
+        let now = Instant::now();
+        assert_eq!(g.judge("t", "http://example.test/", now), Verdict::Pass, "an ordinary network");
+        g.set_open_network(true);
+        assert_eq!(g.judge("t", "http://example.test/", now), Verdict::Insecure);
+        assert_eq!(g.judge("t", "https://example.test/", now), Verdict::Pass);
+        assert_eq!(g.judge("t", "http://192.168.1.1/", now), Verdict::Pass, "the router's own page");
+        g.allow_plain("http://example.test/giris");
+        assert_eq!(g.judge("t", "http://example.test/", now), Verdict::Pass);
+        g.forget();
+        g.set_public_shield(false);
+        assert_eq!(g.judge("t", "http://example.test/", now), Verdict::Pass);
     }
 
     #[test]

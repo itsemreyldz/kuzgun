@@ -119,6 +119,8 @@ pub enum PaneEvent {
     LoadError { id: String, url: String, code: String },
     /// The address imitates another site; nothing was requested.
     Lookalike { id: String, url: String, shown: String, imitates: Option<String> },
+    /// An unencrypted page was held back on an open network.
+    Insecure { id: String, url: String },
     /// The page started or stopped making sound, or was muted.
     Audio { id: String, playing: bool, muted: bool },
     /// A download whose name hides what it runs was refused.
@@ -842,6 +844,7 @@ fn hold_navigation(app: &AppHandle, entries: &Mutex<HashMap<String, PaneEntry>>,
                 imitates: found.imitates.map(String::from),
             },
         ),
+        Verdict::Insecure => emit(app, &PaneEvent::Insecure { id: id.to_string(), url: url.to_string() }),
         Verdict::Pass => {}
     }
     false

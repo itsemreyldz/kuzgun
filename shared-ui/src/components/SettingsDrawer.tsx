@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { UsbKey } from './UsbKey';
 import { useUI } from '../store';
 import { bridge } from '../lib/bridge';
 import type { DecoyKind, Settings } from '../lib/types';
@@ -87,6 +88,7 @@ export function SettingsDrawer() {
           <Switch label="Görüşmelerde ağ adresini gizle" description="Görüntülü görüşme siteleri ev ağınızdaki adresleri öğrenemez; yeniden başlatınca geçerli olur" checked={settings.webrtc_guard} onChange={(v) => set({ webrtc_guard: v })} />
           <Switch label="Takip kodlarını temizle" description="Bağlantılardaki sizi izleyen ekleri açmadan önce siler" checked={settings.strip_tracking} onChange={(v) => set({ strip_tracking: v })} />
           <Switch label="Taklit adres uyarısı" description="Tanıdık bir siteyi taklit eden adresleri açmadan önce sorar" checked={settings.lookalike_warning} onChange={(v) => set({ lookalike_warning: v })} />
+          <Switch label="Parolasız Wi-Fi koruması" description="Herkese açık ağda şifresiz sayfaları açmadan önce sorar" checked={settings.public_wifi_shield} onChange={(v) => set({ public_wifi_shield: v })} />
           <Switch label="Ekran görüntüsünden gizle" description="Kasa veya gizli sekme açıkken pencere kayıtlarda siyah görünür" checked={settings.capture_guard} onChange={(v) => set({ capture_guard: v })} />
           <Switch label="Geçmişi kaydet" checked={settings.save_history} onChange={(v) => set({ save_history: v })} />
         </div>
@@ -194,6 +196,9 @@ export function SettingsDrawer() {
 
         <h3 className={heading}>ZORLAMA ALTINDA İKİNCİ PAROLA</h3>
         <DecoyVault />
+
+        <h3 className={heading}>USB ANAHTARI</h3>
+        <UsbKey />
 
         <h3 className={heading}>ERTELENEN SEKMELER</h3>
         <SnoozedList />
