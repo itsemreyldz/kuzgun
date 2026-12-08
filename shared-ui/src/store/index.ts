@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { bridge } from '../lib/bridge';
 import { type UIState } from './types';
 import { emptySummary, noSplit, initial } from './model';
-import { darkened, dressPage, applyAmbient, sentAudio, syncAudio, cancelTimers, scheduleSessionSave } from './effects';
+import { darkened, dressPage, applyAmbient, sentAudio, syncAudio, cancelTimers, scheduleSessionSave, noteVisited } from './effects';
 import { makeContext } from './context';
 import { sessionSlice } from './slices/session';
 import { tabsSlice } from './slices/tabs';
@@ -30,6 +30,7 @@ export const useUI = create<UIState>((set, get) => {
 });
 
 useUI.subscribe((s, prev) => {
+  if (s.tabs !== prev.tabs) noteVisited(s.tabs);
   if (s.tabs !== prev.tabs && s.phase === 'unlocked' && !s.ghost) {
     scheduleSessionSave();
     syncAudio();
@@ -50,6 +51,7 @@ export function resetUIForTests() {
   memo.savedSession = '';
   memo.listening = false;
   memo.playOrder = [];
+  memo.visited.clear();
   sentAudio.clear();
   darkened.clear();
   useUI.setState({ ...initial, summary: emptySummary, split: noSplit });

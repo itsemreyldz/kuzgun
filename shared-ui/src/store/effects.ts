@@ -1,7 +1,7 @@
 // Page lighting, tab sound and the delayed writes of history and session.
 import { bridge } from '../lib/bridge';
 import { isDistracting, VOLUME_FACTOR, warmthFor } from '../lib/ambient';
-import { type VaultData, type VaultView } from '../lib/types';
+import { type Tab, type VaultData, type VaultView } from '../lib/types';
 import { DUCK_FACTOR, VISIT_DELAY_MS, SESSION_DELAY_MS, type UIState } from './types';
 import { visibleIds, isLive, wholeSession } from './model';
 import { memo } from './memo';
@@ -139,4 +139,26 @@ export async function saveSessionNow() {
 export function scheduleSessionSave() {
   if (memo.sessionTimer) clearTimeout(memo.sessionTimer);
   memo.sessionTimer = setTimeout(() => void saveSessionNow(), SESSION_DELAY_MS);
+}
+
+/** Remember where each tab has been (private tabs leave nothing to wipe). */
+export function noteVisited(tabs: Tab[]) {
+  for (const t of tabs) {
+    if (!t.url || t.isPrivate) continue;
+    const list = memo.visited.get(t.id) ?? [];
+    if (list.at(-1) !== t.url && !list.includes(t.url)) memo.visited.set(t.id, [...list, t.url].slice(-40));
+  }
+}
+
+/** A tab is going: sites it had been on may have asked to be wiped. */
+export function shredClosed(s: UIState, gone: Tab) {
+  const visited = memo.visited.get(gone.id) ?? [];
+  memo.visited.delete(gone.id);
+  if (gone.isPrivate || !s.vault?.data.shred_sites?.length || visited.length === 0) return;
+  const container = gone.container ?? '';
+  const all = [...s.tabs, ...Object.values(s.parked).flatMap((space) => space.tabs)];
+  const open = all.filter((t) => t.id !== gone.id && !t.isPrivate && t.url && (t.container ?? '') === container).map((t) => t.url);
+  if (!container) open.push(...s.dockLive);
+  // The shell decides which of these were chosen; a failure is retried when the vault is next opened.
+  void bridge.siteShred(gone.id, visited, open, container)?.catch(() => {});
 }

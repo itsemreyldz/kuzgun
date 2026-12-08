@@ -60,7 +60,7 @@ pub async fn recovery_restore(app: AppHandle, state: State<'_, AppState>, path: 
     if size > MAX_PACKAGE_BYTES {
         return Err(CmdError::new("invalid_input", "this is not a recovery package"));
     }
-    open_vault(&app, &state, move |dir| {
+    let out = open_vault(&app, &state, move |dir| {
         // Opened completely before anything is created, so a wrong password leaves no trace.
         let restored = recovery::open(&fs::read(path)?, password.expose())?;
         let mut vault = Vault::create(dir.clone(), password.expose())?;
@@ -75,5 +75,7 @@ pub async fn recovery_restore(app: AppHandle, state: State<'_, AppState>, path: 
         vault.save()?;
         Ok(vault)
     })
-    .await
+    .await?;
+    crate::shred::wipe_all(&app, &state).await;
+    Ok(out)
 }

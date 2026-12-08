@@ -44,6 +44,8 @@ macro_rules! app_handlers {
             shield_recent_events,
             shield_set_enabled,
             shield_set_site,
+            shred::site_shred,
+            shred::site_shred_set,
             shield_fingerprint_script,
             ghost_burn,
             downloads_list,

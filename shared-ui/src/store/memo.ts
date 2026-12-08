@@ -12,4 +12,6 @@ export const memo = {
   settingsTurn: 0,
   /** Closed tabs of this session, newest last; memory only. */
   closed: [] as ClosedTab[],
+  /** Where each tab has been, for sites that are wiped on closing; memory only. */
+  visited: new Map<string, string[]>(),
 };

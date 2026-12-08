@@ -131,6 +131,7 @@ export function sessionSlice(ctx: Context) {
       cancelTimers();
       await bridge.vaultLock();
       memo.closed = [];
+      memo.visited.clear();
       thumbs.clear();
       set({
         ...closedOverlays,

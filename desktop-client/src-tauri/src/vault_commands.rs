@@ -92,6 +92,8 @@ pub(crate) async fn vault_unlock(app: AppHandle, state: State<'_, AppState>, pas
     })
     .await?;
     state.decoy_session.store(used_decoy.load(Ordering::SeqCst), Ordering::SeqCst);
+    // Only now is it known which profiles this vault may touch.
+    shred::wipe_all(&app, &state).await;
     Ok(out)
 }
 

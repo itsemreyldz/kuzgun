@@ -141,5 +141,7 @@ pub async fn hello_unlock(app: AppHandle, state: State<'_, AppState>) -> CmdResu
         let _ = fs::remove_file(&path);
     })?;
     state.decoy_session.store(false, Ordering::SeqCst);
-    open_vault(&app, &state, move |dir| Vault::unlock(dir, &password)).await
+    let out = open_vault(&app, &state, move |dir| Vault::unlock(dir, &password)).await?;
+    crate::shred::wipe_all(&app, &state).await;
+    Ok(out)
 }

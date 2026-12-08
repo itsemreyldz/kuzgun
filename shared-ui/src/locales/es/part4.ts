@@ -156,6 +156,10 @@ const part: Dictionary = {
   "Kopyalanan bağlantıyı öner": "Sugerir enlaces copiados",
   "KUZGUN’a döndüğünüzde panodaki web adresini açmayı önerir": "Al volver a KUZGUN, ofrece abrir la dirección del portapapeles",
   "Yalnız sizin açtığınız dosya gösterilir; bağlantıdaki dosya açılmadı.": "Solo se muestra el archivo que usted abrió; el archivo enlazado no se abrió.",
+  "Sekme kapanınca bu sitenin çerez ve yerel verilerini otomatik sil": "Borrar las cookies y los datos locales del sitio al cerrar la pestaña",
+  "Oturumunuz da kapanır; kasa açılırken de silinir.": "También se cierra su sesión; se borran además al abrir la bóveda.",
+  "{0}: sekme kapanınca verileri silinecek.": "{0}: sus datos se borrarán al cerrar la pestaña.",
+  "{0}: verileri artık saklanacak.": "{0}: sus datos se conservarán a partir de ahora.",
 };
 
 export default part;

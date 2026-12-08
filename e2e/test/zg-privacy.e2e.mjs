@@ -1,8 +1,9 @@
 // Faz 5 on the real engine: noise, wiping on close, the request wall, aliases, passkeys.
 import assert from 'node:assert/strict';
-import { restart } from './hooks.mjs';
-import { paneRead, session, shot, typeAddress, until, visiblePanes } from './helpers.mjs';
+import { restart, unlock } from './hooks.mjs';
+import { paneRead, session, shot, tabMenu, typeAddress, until, visiblePanes } from './helpers.mjs';
 import { startSite } from './server.mjs';
+import { setTimeout as sleep } from 'node:timers/promises';
 
 const PASSWORD = 'Zq7!mTr-4Vx#Lw9pRb2';
 const $ = (selector) => session.browser.$(selector);
@@ -62,5 +63,45 @@ describe('KUZGUN desktop — privacy armour', function () {
     assert.notEqual(tomorrow.canvas, today.canvas, 'another run reads something else');
     assert.notEqual(tomorrow.off.picture, today.off.picture);
     await shot('gurultu');
+  });
+  /** What a page keeps; leaving it, it also tries to write its mark back. */
+  const SEED = `(() => { document.cookie = 'iz=1; max-age=3600; path=/'; localStorage.setItem('iz', '1');
+    indexedDB.open('iz'); addEventListener('pagehide', () => localStorage.setItem('iz', 'geri')); return true; })()`;
+  const KEPT = `[document.cookie.includes('iz=1'), String(localStorage.getItem('iz'))]`;
+  const selected = () => session.browser.execute(() => [...document.querySelectorAll('[role="tab"]')].findIndex((t) => t.getAttribute('aria-selected') === 'true'));
+  const closeActive = async () => tabMenu(await selected(), 'Sekmeyi kapat');
+  const kept = async (url) => paneRead((await openTab(url)).label, KEPT);
+
+  it('wipes a chosen site when its tab closes, and when the vault is opened, and no other', async () => {
+    await restart(PASSWORD); // leaves only one tab
+    for (const url of [other(), first()]) {
+      const page = await openTab(url);
+      await paneRead(page.label, SEED);
+      assert.deepEqual(await paneRead(page.label, KEPT), [true, '1'], url);
+    }
+    await $('[aria-label="Kalkan denetimi"]').click();
+    const card = '//div[@role="dialog"][@aria-label="Kalkan denetimi"]';
+    const choice = `${card}//div[starts-with(normalize-space(text()), "Sekme kapanınca")]/../../button[@role="switch"]`;
+    await $(choice).waitForClickable({ timeout: 5000 });
+    await $(choice).click();
+    await until('the choice kept', async () => (await $(choice).getAttribute('aria-checked')) === 'true');
+    await shot('silme-anahtari');
+    await session.browser.keys('Escape');
+    await onPage(first());
+
+    await closeActive();
+    await until('page gone', async () => !(await visiblePanes()).some((v) => v.url === first()));
+    await sleep(2500); // the wipe runs behind the closing
+    assert.deepEqual(await kept(first()), [false, 'null'], 'the chosen site is forgotten');
+    assert.deepEqual(await kept(other()), [true, '1'], 'its neighbour is not');
+
+    // Left behind with the tab still open: it goes when the vault is next opened.
+    // (Locking, not quitting: the driver kills the app before the engine writes to disk.)
+    await paneRead((await openTab(first())).label, SEED);
+    await $('[aria-label="Kasayı kilitle"]').click();
+    await unlock(PASSWORD);
+    assert.deepEqual(await kept(first()), [false, 'null'], 'wiped as the vault opened');
+    // Its page wrote on the way out, and that is still there too.
+    assert.deepEqual(await kept(other()), [true, 'geri'], 'the neighbour again untouched');
   });
 });

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { activeTab, useUI } from '../store';
 import { bridge } from '../lib/bridge';
 import { usePaneSuspend } from '../lib/panes';
-import { siteOf } from '../lib/site';
+import { coveredBy, siteOf } from '../lib/site';
 import { companyOf } from '../lib/companies';
 import { hostOf } from '../lib/url';
 import { CATEGORY_LABEL } from '../i18n';
@@ -88,6 +88,13 @@ export function ShieldPopover() {
             checked={globalOn && !excepted}
             disabled={!site || !globalOn}
             onChange={(on) => tab && void useUI.getState().setSiteShield(tab.url, on)}
+          />
+          <Switch
+            label={tx('Sekme kapanınca bu sitenin çerez ve yerel verilerini otomatik sil')}
+            description={tx('Oturumunuz da kapanır; kasa açılırken de silinir.')}
+            checked={coveredBy(vault?.shred_sites, tab?.url)}
+            disabled={!site}
+            onChange={(on) => tab && void useUI.getState().setSiteShred(tab.url, on)}
           />
           <Switch
             label={tx('Kalkan (tüm siteler)')}

@@ -179,6 +179,21 @@ pub fn public_page(app: &AppHandle, state: &AppState) -> Option<tauri::Webview> 
     webview(app, &id)
 }
 
+/// A hidden blank webview in the profile of `container`, to work on its data.
+pub fn cleaner(app: &AppHandle, state: &AppState, container: &str, serial: u32) -> CmdResult<tauri::Webview> {
+    let _serial = state.panes.gate.lock();
+    let window = app.get_window(MAIN_LABEL).ok_or_else(|| CmdError::new("not_found", "no window"))?;
+    let blank = Url::parse("about:blank").map_err(CmdError::internal)?;
+    let label = format!("{CLEANER_LABEL}-{serial}");
+    let mut builder = page_profile(WebviewBuilder::new(label, WebviewUrl::External(blank)), state);
+    if let Some(folder) = containers::folder(&state.data_dir, container, "", state.decoy_session.load(std::sync::atomic::Ordering::SeqCst)) {
+        builder = builder.data_directory(folder).browser_extensions_enabled(false);
+    }
+    let wv = window.add_child(builder, LogicalPosition::new(0.0, 0.0), LogicalSize::new(1.0, 1.0)).map_err(CmdError::internal)?;
+    let _ = wv.hide();
+    Ok(wv)
+}
+
 /// With extensions on, pages live in another profile than the UI; clear it
 /// through a short-lived webview that stays until the engine is done.
 #[cfg(windows)]

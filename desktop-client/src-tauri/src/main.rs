@@ -59,6 +59,7 @@ mod phone;
 mod proxy;
 mod shelf;
 mod shortcuts;
+mod shred;
 mod tools;
 mod tray;
 mod vault_records;

@@ -5,6 +5,7 @@ import { applyTheme } from '../../lib/theme';
 import { thumbs } from '../../lib/thumbs';
 import { panes } from '../../lib/panes';
 import { siteOf } from '../../lib/site';
+import { hostOf } from '../../lib/url';
 import { DECOY_TITLES, errorText } from '../../i18n';
 import { type Settings } from '../../lib/types';
 import { MAX_EVENTS, type UIState } from '../types';
@@ -133,6 +134,11 @@ export function librarySlice(ctx: Context) {
       } catch {
         /* telemetry is best-effort */
       }
+    },
+
+    async setSiteShred(url, on) {
+      const host = hostOf(url);
+      await vaultOp(() => bridge.siteShredSet(url, on), on ? tx('{0}: sekme kapanınca verileri silinecek.', host) : tx('{0}: verileri artık saklanacak.', host));
     },
 
     async setSiteShield(url, enabled) {

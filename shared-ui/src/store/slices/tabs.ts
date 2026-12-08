@@ -8,7 +8,7 @@ import { titleFor } from '../../lib/url';
 import { type Tab } from '../../lib/types';
 import { MODE_TOOL, MODE_MISSING, MAX_CLOSED_TABS, type UIState } from '../types';
 import { newTabTitle, newId, makeTab, noSplit, closedOverlays, visibleIds, activeTab, canSleep, SUSPEND_AFTER_MS, canSuspend, pinnedFirst, enforceLiveLimit } from '../model';
-import { hiddenIds, visitTimers, scheduleVisit } from '../effects';
+import { hiddenIds, visitTimers, scheduleVisit, shredClosed } from '../effects';
 import { type Context } from '../context';
 import { memo } from '../memo';
 
@@ -63,6 +63,7 @@ export function tabsSlice(ctx: Context) {
       }
       forgetModes(id);
       thumbs.forget(id);
+      shredClosed(before, gone);
       const tabs = before.tabs.filter((t) => t.id !== id);
       const inSplit = before.split.enabled && (before.split.left === id || before.split.right === id);
       const partner = before.split.left === id ? before.split.right : before.split.left;

@@ -228,6 +228,7 @@ export interface UIState {
   runMacro: (index: number) => void;
   pollShield: () => Promise<void>;
   setSiteShield: (url: string, enabled: boolean) => Promise<void>;
+  setSiteShred: (url: string, on: boolean) => Promise<void>;
   summarize: () => Promise<void>;
   closeSummary: () => void;
 

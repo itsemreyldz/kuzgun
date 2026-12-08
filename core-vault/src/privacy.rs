@@ -37,7 +37,8 @@ pub fn shreds(keys: &[String], url: &str) -> Option<String> {
 
 pub fn set_shred(data: &mut VaultData, url: &str, on: bool) -> Result<String> {
     let key = site_key(url).ok_or(Error::InvalidInput("not a web page"))?;
-    data.shred_sites.retain(|k| *k != key);
+    // Switching off on a page lifts whatever covered it.
+    data.shred_sites.retain(|k| if on { *k != key } else { !within(&key, k) });
     if on {
         if data.shred_sites.len() >= MAX_CHOICES {
             return Err(Error::InvalidInput("too many sites"));
@@ -45,6 +46,33 @@ pub fn set_shred(data: &mut VaultData, url: &str, on: bool) -> Result<String> {
         data.shred_sites.push(key.clone());
     }
     Ok(key)
+}
+
+/// The chosen sites that `closed` pages were on and no `open` page shows.
+pub fn to_wipe(chosen: &[String], closed: &[String], open: &[String]) -> Vec<String> {
+    let shows = |urls: &[String], key: &str| urls.iter().any(|u| site_key(u).is_some_and(|host| within(&host, key)));
+    chosen.iter().filter(|key| shows(closed, key) && !shows(open, key)).cloned().collect()
+}
+
+/// The origins whose storage goes with the site `key`: its usual ones and the
+/// ones among `seen` that lie within it.
+pub fn origins_of<'a>(key: &str, seen: impl IntoIterator<Item = &'a str>) -> Vec<String> {
+    let mut out = vec![format!("https://{key}"), format!("http://{key}")];
+    // An address given as numbers has no "www."; the engine refuses such an origin.
+    if !key.starts_with('[') && key.parse::<std::net::IpAddr>().is_err() {
+        out.extend([format!("https://www.{key}"), format!("http://www.{key}")]);
+    }
+    for url in seen {
+        if out.len() >= 100 || !site_key(url).is_some_and(|host| within(&host, key)) {
+            continue;
+        }
+        let Ok(parsed) = url::Url::parse(url) else { continue };
+        let origin = parsed.origin().ascii_serialization();
+        if !out.contains(&origin) {
+            out.push(origin);
+        }
+    }
+    out
 }
 
 /// A cookie of this domain was set by the site `key`, or is sent to it.
@@ -233,9 +261,29 @@ mod tests {
         for domain in ["other.com.pl", "notshop.com.pl", "shop.com.pl.evil.net"] {
             assert!(!cookie_belongs(domain, "shop.com.pl"), "{domain}");
         }
-        set_shred(&mut data, "https://shop.com.pl/", false).unwrap();
-        assert!(data.shred_sites.is_empty());
+        set_shred(&mut data, "https://m.shop.com.pl/", false).unwrap();
+        assert!(data.shred_sites.is_empty(), "switching off on a page lifts what covered it");
         assert!(set_shred(&mut data, "about:blank", true).is_err());
+    }
+
+    #[test]
+    fn only_a_chosen_site_that_was_left_behind_is_wiped() {
+        let urls = |l: &[&str]| l.iter().map(|u| u.to_string()).collect::<Vec<_>>();
+        let chosen = urls(&["shop.example", "bank.example"]);
+        let closed = urls(&["https://m.shop.example/cart", "https://news.test/"]);
+        assert_eq!(to_wipe(&chosen, &closed, &[]), ["shop.example"]);
+        assert!(to_wipe(&chosen, &closed, &urls(&["https://shop.example/"])).is_empty(), "still open elsewhere");
+        assert!(to_wipe(&chosen, &urls(&["https://news.test/"]), &[]).is_empty());
+
+        let seen = ["https://login.shop.example/a", "http://shop.example:8080/", "https://other.test/", "https://login.shop.example/b"];
+        let origins = origins_of("shop.example", seen);
+        for o in ["https://shop.example", "http://shop.example", "https://www.shop.example", "https://login.shop.example", "http://shop.example:8080"] {
+            assert!(origins.iter().any(|x| x == o), "{o} in {origins:?}");
+        }
+        assert_eq!(origins.len(), 6, "each once, nobody else: {origins:?}");
+        // "www.127.0.0.1" is no address at all, and the engine refuses it.
+        assert_eq!(origins_of("127.0.0.1", ["http://127.0.0.1:5000/a"]), ["https://127.0.0.1", "http://127.0.0.1", "http://127.0.0.1:5000"]);
+        assert_eq!(origins_of("[::1]", []), ["https://[::1]", "http://[::1]"]);
     }
 
     #[test]

@@ -170,6 +170,8 @@ export const bridgeModule = {
     onDownloadsChanged: fn(),
     netPrefetch: fn(),
     shieldSetSite: fn(),
+    siteShredSet: fn(),
+    siteShred: fn(),
     onShieldChanged: fn(),
     panesAudible: fn(),
     shellFocus: fn(),

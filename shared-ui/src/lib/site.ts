@@ -12,6 +12,13 @@ export function registrableDomain(host: string): string {
   return MULTI_PART_SUFFIXES.has(two) ? labels.slice(-3).join('.') : two;
 }
 
+/** Whether a per-site choice (host names, see core-vault privacy.rs) covers the page. */
+export function coveredBy(keys: string[] | undefined, url: string | undefined): boolean {
+  if (!keys?.length || !url || !siteOf(url)) return false;
+  const host = new URL(url).hostname.replace(/\.+$/, '').replace(/^www\./, '');
+  return keys.some((key) => host === key || host.endsWith(`.${key}`));
+}
+
 /** The site a web address belongs to, or '' for anything else. */
 export function siteOf(url: string | null | undefined): string {
   if (!url) return '';
