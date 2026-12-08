@@ -58,6 +58,8 @@ export function makeVault(over: Partial<VaultView['data']> = {}): VaultView {
         change_highlight: true,
         restore_session: false,
         home_hidden: [],
+        download_limit_kbps: 0,
+        clipboard_links: true,
       },
       theme: { preset: 'onyx', accent: '#10B981', ghost_accent: '#E11D48', glass_opacity: 0.92 },
       bookmarks: [],

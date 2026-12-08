@@ -31,7 +31,7 @@ use std::collections::HashSet;
 mod steps;
 pub use steps::{Migrated, migrate, migrate_bytes};
 
-pub const CURRENT_SCHEMA: u32 = 7;
+pub const CURRENT_SCHEMA: u32 = 8;
 
 /// Factory theme of schema 2; vaults still carrying it move to the new default.
 const V2_THEME: (&str, &str) = ("#00FFB4", "#FF2A5F");
@@ -120,6 +120,10 @@ pub struct Settings {
     pub restore_session: bool,
     /// New-tab page modules the user has put away.
     pub home_hidden: Vec<String>,
+    /// Speed limit for downloads in KiB per second; 0 means none.
+    pub download_limit_kbps: u32,
+    /// Offer to open a web address found on the clipboard when the window gets the focus.
+    pub clipboard_links: bool,
 }
 
 impl Default for Settings {
@@ -164,6 +168,8 @@ impl Default for Settings {
             parcel_card: false,
             restore_session: false,
             home_hidden: Vec::new(),
+            download_limit_kbps: 0,
+            clipboard_links: true,
         }
     }
 }

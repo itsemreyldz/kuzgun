@@ -121,6 +121,8 @@ describe('OnboardingWizard', () => {
       change_highlight: true,
       restore_session: false,
       home_hidden: [],
+      download_limit_kbps: 0,
+      clipboard_links: true,
     });
     expect(useUI.getState().phase).toBe('unlocked');
     expect(b.helloEnable).not.toHaveBeenCalled();

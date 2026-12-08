@@ -49,6 +49,10 @@ export interface Settings {
   restore_session: boolean;
   /** New-tab page modules the user has put away. */
   home_hidden: string[];
+  /** KiB per second; 0 means no limit. */
+  download_limit_kbps: number;
+  /** Offer to open an address found on the clipboard. */
+  clipboard_links: boolean;
   /** "HH:MM" when the evening look begins; empty = off. */
   sunset_at: string;
   /** Recognise a copied parcel number on the start page. */

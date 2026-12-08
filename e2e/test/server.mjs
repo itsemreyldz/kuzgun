@@ -4,6 +4,10 @@ import http from 'node:http';
 
 export const FILE_BODY = 'KUZGUN indirme doğrulaması\n'.repeat(2000);
 
+/** 12 MB whose every byte depends on its place, so a wrongly joined file shows. */
+export const RANGED_BODY = Buffer.alloc(12 * 1024 * 1024);
+for (let i = 0; i < RANGED_BODY.length; i += 4) RANGED_BODY.writeUInt32LE(i, i);
+
 export async function startSite() {
   const hits = [];
   // What the stand-in speech server "hears".
@@ -20,6 +24,7 @@ export async function startSite() {
       cookie: req.headers.cookie ?? '',
       agent: req.headers['user-agent'] ?? '',
       connection: req.headers.connection ?? '',
+      range: req.headers.range ?? '',
     });
     const send = (type, body, headers = {}) => {
       res.writeHead(200, { 'content-type': type, 'cache-control': 'no-store', ...headers });
@@ -264,6 +269,31 @@ export async function startSite() {
       const visit = hits.filter((h) => h.path === '/haber').length;
       const items = Array.from({ length: 3 + visit }, (_, i) => `<p>Haber maddesi numara ${i + 1}: gelişmeler sürüyor.</p>`);
       send('text/html; charset=utf-8', `<!doctype html><meta charset="utf-8"><title>Haberler</title><article>${items.reverse().join('')}</article>`);
+    } else if (url.pathname === '/ranged') {
+      // Serves pieces of the file, each connection at about 2 MB/s.
+      const asked = /bytes=(\d+)-(\d*)/.exec(req.headers.range ?? '');
+      const from = asked ? Number(asked[1]) : 0;
+      const to = asked?.[2] ? Number(asked[2]) : RANGED_BODY.length - 1;
+      res.writeHead(asked ? 206 : 200, {
+        'content-type': 'application/octet-stream',
+        'content-disposition': 'attachment; filename="parcali.bin"',
+        'content-length': to - from + 1,
+        'accept-ranges': 'bytes',
+        etag: '"kuzgun-parcali"',
+        'last-modified': 'Mon, 01 Jun 2026 00:00:00 GMT',
+        ...(asked ? { 'content-range': `bytes ${from}-${to}/${RANGED_BODY.length}` } : {}),
+      });
+      let at = from;
+      const pump = () => {
+        if (res.destroyed) return;
+        if (res.writableLength > 1024 * 1024) return res.once('drain', pump);
+        const next = Math.min(at + 128 * 1024, to + 1);
+        res.write(RANGED_BODY.subarray(at, next));
+        at = next;
+        if (at > to) return res.end();
+        setTimeout(pump, 60);
+      };
+      pump();
     } else if (url.pathname === '/big') {
       // 24 MB sent at about 8 MB/s: a few seconds at full speed, about twelve when throttled.
       const chunk = Buffer.alloc(64 * 1024, 0x6b);
