@@ -3,7 +3,11 @@
 import { lazy, Suspense, useState } from 'react';
 import { mark, tx } from '../../lib/lang';
 
-const SECTIONS = [{ id: 'pdf', name: mark('PDF'), Body: lazy(() => import('./PdfStudio')) }] as const;
+const SECTIONS = [
+  { id: 'pdf', name: mark('PDF'), Body: lazy(() => import('./PdfStudio')) },
+  { id: 'data', name: mark('Veri'), Body: lazy(() => import('./DataReader')) },
+  { id: 'api', name: mark('API'), Body: lazy(() => import('./ApiStation')) },
+] as const;
 
 export default function StudioPage() {
   const [section, setSection] = useState<(typeof SECTIONS)[number]['id']>('pdf');

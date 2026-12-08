@@ -34,6 +34,7 @@ mod alias;
 mod backup;
 mod bag;
 mod daily;
+mod devtools_desk;
 mod documents;
 mod downloads;
 mod extensions;
