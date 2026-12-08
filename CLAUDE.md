@@ -49,7 +49,8 @@ aldatıcı dosya adı), `records` (şifreli notlar, kartlar, ertelenen sekmeler)
 `privacy` (kapanışta silinecek siteler, siteye özel engellenen adresler, takma e-posta, passkey kayıtları),
 `recall` (yerel hafıza: sayfa başına şifreli dosya, doğal dil sorgusu), `diff` (iki metnin satır farkı), `boards` (çalışma tuvali panoları), `workflows` (kayıtlı iş akışları), `research`
 (gece araştırmacısının konuları, kaynak okuma, rapor istemi), `redact` (OCR sözcüklerinde TC kimlik, IBAN, kart,
-e-posta, telefon ve adres bulma), `proof` (sayfa kanıtının bildirimi, imzası ve denetimi).
+e-posta, telefon ve adres bulma), `proof` (sayfa kanıtının bildirimi, imzası ve denetimi), `models` (sabitlenmiş açık
+modeller ve donanıma göre öneri), `mesh` (iki cihaz arası açık kalan şifreli köprünün protokolü).
 
 Kasa şeması değişince Android ve iOS modelleri de güncellenir; yoksa mobilde kaydetmek yeni ayarları siler.
 
@@ -74,7 +75,8 @@ Kasa şeması değişince Android ve iOS modelleri de güncellenir; yoksa mobild
   `passkeys.rs` (kasadaki anahtarlarla sanal doğrulayıcı), `recall.rs` (sayfa metnini saklama; bellekte SQLite
   FTS5 dizini), `agent.rs` (sayfa ajanının tek komutu), `research.rs` (gece araştırmacısı; yalnız açık konu varken
   iş parçacığı), `studio.rs` (PDF işaretleme ve karartma), `devtools_desk.rs` (SQLite okuma, tek HTTP isteği, ekran
-  okuma, kayıt yazma), `proof.rs` (kanıt dosyası).
+  okuma, kayıt yazma), `proof.rs` (kanıt dosyası), `model_hub.rs` (model indirme ve yerel motor), `mesh.rs` (cihaz
+  köprüsü; pano yalnız anahtarı açıkken dinlenir).
 * Sayfa betikleri webview oluşturulurken sabitlenir: ayar değişikliği yeni açılan sayfalarda geçerlidir.
 
 ### Bozulmaması gerekenler (her biri gerçek bir hatadan)
@@ -130,6 +132,9 @@ Kasa şeması değişince Android ve iOS modelleri de güncellenir; yoksa mobild
 * Ekran kaydı sürerken durum çubuğu ayarla gizlenmiş olsa da görünür; kilitleme ve gizli oturum kaydı atar.
 * Test derlemesi ekran yakalamaya gerçek ekranı değil KUZGUN’un kendi penceresini verir; bu anahtarlar yayın
   derlemesine girmez.
+* Model merkezi yalnız `core-vault/src/models.rs` içindeki sabit adres, boyut ve SHA-256 ile indirir; dinamik liste yok.
+* Köprü gelen hiçbir şeyi kasa kilitliyken işlemez; pano eşleme her bağlantıda kapalı başlar ve gizli işaretli kopyayı
+  atlar. Testler kullanıcının gerçek panosuna yazmaz.
 * Aynı anda iki pencere testi koşusu çalışmaz: ikisi de `e2e/run` klasörünü kullanır ve birbirini bozar.
 
 ## 3. Tasarım sistemi — "Executive Dark Pro"

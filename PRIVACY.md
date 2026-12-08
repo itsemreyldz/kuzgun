@@ -33,6 +33,7 @@ yönlendirdiği** bağlantıların tamamı yazılıdır.
 | Kaydetmediğiniz indirmeler | Oturum önbelleği | Oturum temizlenince silinir. |
 | İndirip "Kaydet" dediğiniz dosyalar | Seçtiğiniz yer | KUZGUN artık yönetmez. |
 | Stüdyoda kaydettikleriniz: PDF kopyaları, CSV ve JSON tabloları, ekran kayıtları, kanıt dosyaları | Seçtiğiniz yer | **Şifrelenmez**. Kanıt dosyasında sayfanın kendisi ve görüntüsü bulunur. Kaydedilmeyen ekran kaydı yalnız bellektedir; kasa kilitlenince atılır. |
+| Model merkezinden indirdiğiniz modeller ve onları çalıştıran program | Uygulama veri klasörü (`models`, `engine`) | **Şifrelenmez**: herkese açık dosyalardır, kişisel veri içermez. Model merkezinden silinir. |
 | Güncel engelleme listesi | Uygulama veri klasörü | İmzası doğrulanmış genel liste; kişisel veri içermez. |
 
 ## Ağ bağlantıları
@@ -61,6 +62,9 @@ yönlendirdiği** bağlantıların tamamı yazılıdır.
 | Eşleştirme kodu açıkken | Yerel ağınızdaki herkes (mDNS duyurusu) | Rastgele bir KUZGUN adı, yerel IP adresiniz ve kapı numarası; bilgisayar adınız gönderilmez | Paneli kapatın |
 | "Yakındaki cihazları bul" dediğinizde | Yerel ağınız (mDNS araması) | KUZGUN eşitlemesi arandığı | Kullanmayın |
 | "Bağlan ve eşitle" dediğinizde | Girdiğiniz yerel ağ adresi | IP adresiniz ve uçtan uca şifreli eşitleme verisi | Kullanmayın |
+| Model merkezinde "İndir" dediğinizde | `huggingface.co` (model) ve `github.com` (çalıştıran program) ile bunların indirme sunucuları | IP adresiniz ve istenen dosya | Kullanmayın |
+| "Köprü kodu oluştur" dediğinizde (kod en çok 5 dakika bekler; bağlantı siz kapatana veya kasayı kilitleyene kadar sürer) | Yerel ağınızdaki, kodu bilen tek cihaz | Uçtan uca şifreli: açarsanız kopyaladığınız yazılar, paylaştığınız tuval panoları, özet metinleri | Köprüyü kapatın veya kasayı kilitleyin |
+| "Köprüye bağlan" dediğinizde | Girdiğiniz yerel ağ adresi | IP adresiniz ve aynı uçtan uca şifreli veri | Kullanmayın |
 | Eklenti desteğini açıp eklenti yüklediğinizde | Eklentinin bağlandığı sunucular | Eklentinin gönderdikleri | Varsayılan olarak kapalıdır |
 
 Güncelleme dosyaları Ed25519 imzasıyla doğrulanır; imzasız veya değiştirilmiş dosya uygulanmaz.
@@ -109,6 +113,14 @@ Eşitleme yalnız siz başlattığınızda ve karşı ekrandaki kodu yazdığın
 klasörler, parolalar, ayarlar, tema, Kalkan istisnaları ve açık sekmelerin adresleri gider (gizli ve
 konteyner sekmeleri hariç); geçmiş gitmez. Ağdaki bağlantı X25519 ve ML-KEM-768 ile birlikte
 şifrelenir.
+
+Canlı köprü de yalnız siz kurduğunuzda çalışır ve aynı şifrelemeyi kullanır. Pano eşleme her bağlantıda kapalı
+başlar; Windows’a "pano geçmişine alma" diye işaretlenen kopyalar (KUZGUN’un parola, kart ve kodları dahil)
+gönderilmez. Gelen özet işi bu bilgisayardaki modelle yapılır; bunu köprü panelinden kapatabilirsiniz. Köprü
+anahtarları saklanmaz.
+
+Model merkezinin indirdiği program yalnız bu bilgisayarda (127.0.0.1) dinler, ağa çıkmayacak kipte başlatılır ve
+KUZGUN kapanınca, kasa kilitlenince veya oyun kipinde durur.
 
 ## Başka tarayıcıdan geçiş
 

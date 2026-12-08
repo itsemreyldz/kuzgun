@@ -80,7 +80,13 @@ node --test "website/test/*.test.mjs" "scripts/test/*.test.mjs"
   yalnız WebM, en çok 300 MB; Windows’un paylaşım penceresi, gerçek ekran ve sesli kayıt elle denenmedi (test
   sahte yüzey kullanır); görüntü modeline gerçek bir modelle soru sorulmadı. Kanıtın saati bu bilgisayarındır,
   üçüncü kişiye karşı zaman kanıtı değildir ve yalnız KUZGUN’da denetlenir.
-- [ ] Faz 10 — yerel model merkezi, mesh/swarm
+- [x] Faz 10 — model merkezi (donanıma göre öneri, kaldığı yerden süren SHA-256 doğrulamalı indirme, yerel
+  llama.cpp motoru) ve iki cihaz arası şifreli canlı köprü (pano, tuval panoları, özet işi; telefon için FFI)
+  (pencere testleri 180/180).
+  Sınırlar: motor ve modeller gerçekten **hiç indirilip çalıştırılmadı** (indirme yerel sunucuyla, köprü özeti
+  vekil modelle sınandı); köprü iki ayrı makinede denenmedi (karşı taraf aynı bilgisayarda bir test programı);
+  gerçek Windows panosundan gönderme elle denenmedi. Köprü tek cihazla ve yalnız yerel ağda çalışır; aynı panoyu
+  iki taraf birden değiştirirse son kaydeden kalır, silinen pano karşıda silinmez. Telefondaki ekranı Faz 18’dedir.
 - [ ] Faz 11 — 10 yerleşik eklenti, sekme bazlı ağ tüneli
 - [ ] Faz 12 — eklenti SDK ve mağaza, Alt+Space, Shamir kurtarma
 - [ ] Faz 13 — dönen yedekler, `.kuzgun-vault`

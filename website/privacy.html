@@ -44,6 +44,7 @@
 <tr><td>Kaydetmediğiniz indirmeler</td><td>Oturum önbelleği</td><td>Oturum temizlenince silinir.</td></tr>
 <tr><td>İndirip &quot;Kaydet&quot; dediğiniz dosyalar</td><td>Seçtiğiniz yer</td><td>KUZGUN artık yönetmez.</td></tr>
 <tr><td>Stüdyoda kaydettikleriniz: PDF kopyaları, CSV ve JSON tabloları, ekran kayıtları, kanıt dosyaları</td><td>Seçtiğiniz yer</td><td><strong>Şifrelenmez</strong>. Kanıt dosyasında sayfanın kendisi ve görüntüsü bulunur. Kaydedilmeyen ekran kaydı yalnız bellektedir; kasa kilitlenince atılır.</td></tr>
+<tr><td>Model merkezinden indirdiğiniz modeller ve onları çalıştıran program</td><td>Uygulama veri klasörü (<code>models</code>, <code>engine</code>)</td><td><strong>Şifrelenmez</strong>: herkese açık dosyalardır, kişisel veri içermez. Model merkezinden silinir.</td></tr>
 <tr><td>Güncel engelleme listesi</td><td>Uygulama veri klasörü</td><td>İmzası doğrulanmış genel liste; kişisel veri içermez.</td></tr>
 </tbody>
 </table></div>
@@ -73,6 +74,9 @@
 <tr><td>Eşleştirme kodu açıkken</td><td>Yerel ağınızdaki herkes (mDNS duyurusu)</td><td>Rastgele bir KUZGUN adı, yerel IP adresiniz ve kapı numarası; bilgisayar adınız gönderilmez</td><td>Paneli kapatın</td></tr>
 <tr><td>&quot;Yakındaki cihazları bul&quot; dediğinizde</td><td>Yerel ağınız (mDNS araması)</td><td>KUZGUN eşitlemesi arandığı</td><td>Kullanmayın</td></tr>
 <tr><td>&quot;Bağlan ve eşitle&quot; dediğinizde</td><td>Girdiğiniz yerel ağ adresi</td><td>IP adresiniz ve uçtan uca şifreli eşitleme verisi</td><td>Kullanmayın</td></tr>
+<tr><td>Model merkezinde &quot;İndir&quot; dediğinizde</td><td><code>huggingface.co</code> (model) ve <code>github.com</code> (çalıştıran program) ile bunların indirme sunucuları</td><td>IP adresiniz ve istenen dosya</td><td>Kullanmayın</td></tr>
+<tr><td>&quot;Köprü kodu oluştur&quot; dediğinizde (kod en çok 5 dakika bekler; bağlantı siz kapatana veya kasayı kilitleyene kadar sürer)</td><td>Yerel ağınızdaki, kodu bilen tek cihaz</td><td>Uçtan uca şifreli: açarsanız kopyaladığınız yazılar, paylaştığınız tuval panoları, özet metinleri</td><td>Köprüyü kapatın veya kasayı kilitleyin</td></tr>
+<tr><td>&quot;Köprüye bağlan&quot; dediğinizde</td><td>Girdiğiniz yerel ağ adresi</td><td>IP adresiniz ve aynı uçtan uca şifreli veri</td><td>Kullanmayın</td></tr>
 <tr><td>Eklenti desteğini açıp eklenti yüklediğinizde</td><td>Eklentinin bağlandığı sunucular</td><td>Eklentinin gönderdikleri</td><td>Varsayılan olarak kapalıdır</td></tr>
 </tbody>
 </table></div>
@@ -88,6 +92,8 @@
 <h2>Parola yöneticisi, pano ve eşitleme</h2>
 <p>&quot;Doldur&quot; dediğinizde parola yalnız kayıtlı olduğu adresteki sayfaya yazılır. Ödeme kartı yalnız siz istediğinizde ve yalnız güvenli sayfalara doldurulur. &quot;Bu sayfadaki girişi kaydet&quot; dediğinizde sayfadaki giriş formu bir kez okunur; siz onaylamadan kaydedilmez. Parola yöneticisi formları arka planda okumaz. Kopyaladığınız kullanıcı adı, parola ve kodlar Windows pano geçmişine ve bulut panosuna alınmaz ve 30 saniye sonra silinir; bu süre içinde bilgisayarınızdaki başka uygulamalar panoyu okuyabilir.</p>
 <p>Eşitleme yalnız siz başlattığınızda ve karşı ekrandaki kodu yazdığınızda çalışır. Yer imleri, klasörler, parolalar, ayarlar, tema, Kalkan istisnaları ve açık sekmelerin adresleri gider (gizli ve konteyner sekmeleri hariç); geçmiş gitmez. Ağdaki bağlantı X25519 ve ML-KEM-768 ile birlikte şifrelenir.</p>
+<p>Canlı köprü de yalnız siz kurduğunuzda çalışır ve aynı şifrelemeyi kullanır. Pano eşleme her bağlantıda kapalı başlar; Windows’a &quot;pano geçmişine alma&quot; diye işaretlenen kopyalar (KUZGUN’un parola, kart ve kodları dahil) gönderilmez. Gelen özet işi bu bilgisayardaki modelle yapılır; bunu köprü panelinden kapatabilirsiniz. Köprü anahtarları saklanmaz.</p>
+<p>Model merkezinin indirdiği program yalnız bu bilgisayarda (127.0.0.1) dinler, ağa çıkmayacak kipte başlatılır ve KUZGUN kapanınca, kasa kilitlenince veya oyun kipinde durur.</p>
 <h2>Başka tarayıcıdan geçiş</h2>
 <p>Yalnızca siz isterseniz, Chrome, Edge, Brave ve Firefox'un yer imi ve açık sekme dosyaları okunur. Çerez ve geçmiş aktarılmaz. Diğer tarayıcının parola deposu açılmaz; parolalar yalnız o tarayıcıdan sizin dışa aktarıp seçtiğiniz CSV dosyasından alınır.</p>
 <p>Kopyalanan kargo numarası kartı açıksa pano yalnız yeni sekme sayfası göründüğünde okunur ve içeriği bir yere gönderilmez.</p>

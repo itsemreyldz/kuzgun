@@ -364,6 +364,15 @@ impl KuzgunCore {
 
     // ── updates & summaries (network) ──
 
+    /// Have the user's computer summarize `text` over the live bridge: `target`
+    /// is the bridge link shown there. Blocking: call from a background thread.
+    pub fn summarize_on_computer(&self, target: String, code: String, text: String) -> FfiResult<String> {
+        if !self.is_unlocked() {
+            return Err(locked());
+        }
+        Ok(crate::mesh::ask_summary(&target, &code, &text, std::time::Duration::from_secs(200))?)
+    }
+
     /// Fetch the signed manifest and hot-reload a newer filter list. Blocking:
     /// call from a background thread / coroutine / `Task`.
     pub fn refresh_filters(&self) -> FfiResult<Option<FilterRefresh>> {

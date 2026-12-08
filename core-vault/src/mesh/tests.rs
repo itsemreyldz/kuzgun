@@ -72,3 +72,23 @@ fn links_name_only_this_network() {
     assert_eq!(parse_target(&link, "").unwrap().0.port(), 5000);
     assert!(parse_target("kuzgun-mesh://8.8.8.8:1#ABCDE-FGHJK-MNPQR-STVWX", "").is_err());
 }
+
+#[test]
+fn an_errand_gets_its_answer_and_a_refusal_is_an_error() {
+    for ok in [true, false] {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let code = sync::new_code().unwrap();
+        let theirs = code.to_string();
+        let host = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let (mut out, mut back) = accept(&mut stream, &theirs).unwrap();
+            let Message::Task { id, text } = back.receive(&mut stream).unwrap() else { panic!("a task") };
+            out.send(&mut stream, &Message::Clip { text: "araya giren".into() }).unwrap();
+            out.send(&mut stream, &Message::Done { id, ok, text: format!("özet: {text}") }).unwrap();
+        });
+        let answer = ask_summary(&pairing_link(address, &code), "", "uzun", Duration::from_secs(5));
+        host.join().unwrap();
+        assert_eq!(answer.ok(), ok.then(|| "özet: uzun".to_string()));
+    }
+}
