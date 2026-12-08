@@ -80,6 +80,11 @@ fn stop_hosting() {
     }
 }
 
+/// Whether the bridge is open or waiting for the other device.
+pub fn connected() -> bool {
+    SESSION.lock().is_some() || HOSTING.lock().is_some()
+}
+
 pub fn stop() {
     stop_hosting();
     if let Some(session) = SESSION.lock().take() {

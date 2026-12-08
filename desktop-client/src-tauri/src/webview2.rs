@@ -54,7 +54,7 @@ mod transfers;
 use transfers::*;
 mod pageops;
 use pageops::*;
-pub use pageops::{on_devtools_event, print_pdf, try_suspend, page_process, process_memory, set_muted, evaluate, devtools, set_force_dark, capture_png, set_memory_low, is_playing_audio, favicon};
+pub use pageops::{on_devtools_event, print_pdf, try_suspend, page_process, process_memory, set_muted, evaluate, devtools, set_force_dark, capture_png, set_memory_low, is_playing_audio, favicon, list_processes, process_time};
 
 #[link(name = "user32")]
 extern "system" {

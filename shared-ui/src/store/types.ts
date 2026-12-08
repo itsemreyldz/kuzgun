@@ -140,6 +140,8 @@ export interface UIState {
   openCanvas: () => void;
   /** The same for `kuzgun://studio`. */
   openStudio: () => void;
+  /** The same for `kuzgun://health`. */
+  openHealth: () => void;
   closeTab: (id: string) => void;
   /** Bring back the most recently closed tab (never a private one). */
   reopenTab: () => void;

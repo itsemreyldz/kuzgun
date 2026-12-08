@@ -53,7 +53,7 @@ e-posta, telefon ve adres bulma), `proof` (sayfa kanıtının bildirimi, imzası
 modeller ve donanıma göre öneri), `mesh` (iki cihaz arası açık kalan şifreli köprünün protokolü), `addons`
 (kapalı gelen yerleşik eklentiler: fiyat, odak, kaynakça, sızıntı, piyasa, tünel; sayfa betikleri `addons/*.js`),
 `sdk` (üçüncü taraf araç/tema paketleri ve mağaza listesi; örnekler `store/`, dizin `node scripts/store-index.mjs`),
-`shares` (Shamir parçalarıyla parola kurtarma), `launcher` (hızlı çubuğun kasa araması).
+`report` (kişisel veri çıkarılan hata raporu), `shares` (Shamir parçalarıyla parola kurtarma), `launcher` (hızlı çubuğun kasa araması).
 
 Kasa şeması değişince Android ve iOS modelleri de güncellenir; yoksa mobilde kaydetmek yeni ayarları siler.
 
@@ -82,7 +82,7 @@ Kasa şeması değişince Android ve iOS modelleri de güncellenir; yoksa mobild
   köprüsü; pano yalnız anahtarı açıkken dinlenir), `addons.rs` (eklenti komutları; `addons/online.rs` internete
 soran ikisi), `panes/route.rs` (tünelli sayfanın motor ayarları), `sandbox.rs` (dış araçların yorumlayıcısı:
 QuickJS ve wasmi), `sdk.rs` (paket ve mağaza komutları), `launcher.rs` (Alt+Space ve `spotlight` penceresi),
-`shares.rs` (kurtarma parçası komutları).
+`shares.rs` (kurtarma parçası komutları), `health.rs` (süreç ölçümü, arka plan işini durdurma, hata raporu).
 * Sayfa betikleri webview oluşturulurken sabitlenir: ayar değişikliği yeni açılan sayfalarda geçerlidir.
 
 ### Bozulmaması gerekenler (her biri gerçek bir hatadan)
@@ -154,6 +154,9 @@ QuickJS ve wasmi), `sdk.rs` (paket ve mağaza komutları), `launcher.rs` (Alt+Sp
 * İz silen her değişiklik (geçmiş, oturum) `AppState::erase` ile yazılır: `edit` kullanılırsa eski anlık görüntüler
   silineni saklar.
 * Kasanın yanında veri tutan yeni bir klasör `recovery::full` içine de eklenir; yoksa taşınan kasada kaybolur.
+* `kuzgun://` sayfaları yalnız adres çubuğuna yazılınca veya arayüz düğmesiyle açılır; `navigate` bunları tanımaz
+  (sayfadan gelen adres de oradan geçer).
+* Sistem Durumu yalnız ekrandayken ölçer; motorun söylemediği bir kullanım (eklenti başına) tahmin edilip gösterilmez.
 * Aynı anda iki pencere testi koşusu çalışmaz: ikisi de `e2e/run` klasörünü kullanır ve birbirini bozar.
 
 ## 3. Tasarım sistemi — "Executive Dark Pro"

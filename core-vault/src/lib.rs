@@ -29,6 +29,7 @@ pub mod backups;
 pub mod blobs;
 pub mod boards;
 pub mod redact;
+pub mod report;
 pub mod research;
 pub mod workflows;
 pub mod browser_move;

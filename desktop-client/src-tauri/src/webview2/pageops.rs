@@ -328,3 +328,54 @@ pub fn is_playing_audio(platform: &PlatformWebview) -> bool {
     };
     read.is_ok() && playing.as_bool()
 }
+
+/// Every process of the engine this page belongs to, with what each is for.
+pub fn list_processes(platform: &PlatformWebview, reply: Sender<Vec<(u32, &'static str)>>) {
+    // SAFETY: called by `with_webview` on the owning thread; the collection is only
+    // used inside the completion callback on that same thread.
+    let _ = unsafe {
+        let done = GetProcessExtendedInfosCompletedHandler::create(Box::new(move |_, processes| {
+            let Some(processes) = processes else { return Ok(()) };
+            let mut count = 0u32;
+            processes.Count(&mut count)?;
+            let mut found = Vec::new();
+            for index in 0..count {
+                let info = processes.GetValueAtIndex(index)?.ProcessInfo()?;
+                let (mut pid, mut kind) = (0i32, COREWEBVIEW2_PROCESS_KIND::default());
+                info.ProcessId(&mut pid)?;
+                info.Kind(&mut kind)?;
+                let kind = match kind {
+                    COREWEBVIEW2_PROCESS_KIND_BROWSER => "browser",
+                    COREWEBVIEW2_PROCESS_KIND_RENDERER => "renderer",
+                    COREWEBVIEW2_PROCESS_KIND_GPU => "gpu",
+                    _ => "utility",
+                };
+                found.push((pid as u32, kind));
+            }
+            let _ = reply.send(found);
+            Ok(())
+        }));
+        platform
+            .controller()
+            .CoreWebView2()
+            .and_then(|core| core.cast::<ICoreWebView2_2>())
+            .and_then(|core| core.Environment())
+            .and_then(|environment| environment.cast::<ICoreWebView2Environment13>())
+            .and_then(|environment| environment.GetProcessExtendedInfos(&done))
+    };
+}
+
+/// Processor time a process has used so far, in units of 100 ns.
+pub fn process_time(pid: u32) -> Option<u64> {
+    use windows::Win32::Foundation::{CloseHandle, FILETIME};
+    use windows::Win32::System::Threading::{GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
+    let ticks = |t: FILETIME| (u64::from(t.dwHighDateTime) << 32) | u64::from(t.dwLowDateTime);
+    // SAFETY: the handle is closed before returning; the four out values outlive the call.
+    unsafe {
+        let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
+        let (mut created, mut exited, mut kernel, mut user) = (FILETIME::default(), FILETIME::default(), FILETIME::default(), FILETIME::default());
+        let ok = GetProcessTimes(process, &mut created, &mut exited, &mut kernel, &mut user);
+        let _ = CloseHandle(process);
+        ok.is_ok().then(|| ticks(kernel) + ticks(user))
+    }
+}

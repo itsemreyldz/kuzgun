@@ -33,6 +33,11 @@ pub struct ResearchState {
 }
 
 impl ResearchState {
+    /// Whether the waiting thread exists.
+    pub fn waiting(&self) -> bool {
+        self.stop.lock().is_some()
+    }
+
     pub fn stop(&self) {
         self.epoch.fetch_add(1, Ordering::SeqCst);
         *self.stop.lock() = None;

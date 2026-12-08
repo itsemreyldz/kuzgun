@@ -31,6 +31,14 @@ const MAX_TEXT: usize = 100_000;
 
 /// Which offer is current; an older server notices and stops.
 static CURRENT: AtomicU64 = AtomicU64::new(0);
+/// The offer being served, 0 when the door is shut.
+static SERVING: AtomicU64 = AtomicU64::new(0);
+
+/// Whether a phone can reach this computer right now.
+pub fn serving() -> bool {
+    let serving = SERVING.load(Ordering::SeqCst);
+    serving != 0 && serving == CURRENT.load(Ordering::SeqCst)
+}
 
 enum Content {
     File(PathBuf),
@@ -184,8 +192,11 @@ fn offer(app: AppHandle, parcel: Parcel) -> CmdResult<Offer> {
     };
     let generation = CURRENT.fetch_add(1, Ordering::SeqCst) + 1;
     let app = Arc::new(app);
+    SERVING.store(generation, Ordering::SeqCst);
     std::thread::spawn(move || {
-        if let Some(sent) = serve(&listener, &path, &parcel, generation, OPEN_FOR) {
+        let ended = serve(&listener, &path, &parcel, generation, OPEN_FOR);
+        let _ = SERVING.compare_exchange(generation, 0, Ordering::SeqCst, Ordering::SeqCst);
+        if let Some(sent) = ended {
             let _ = app.emit_to(panes::MAIN_LABEL, EVT_PHONE, if sent { "sent" } else { "expired" });
         }
     });

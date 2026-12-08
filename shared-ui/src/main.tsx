@@ -4,6 +4,7 @@ import App from './App';
 import { TitleStrip } from './components/Chrome';
 import { ModuleBoundary } from './components/ModuleBoundary';
 import { usePaneSuspend } from './lib/panes';
+import { watchFaults } from './lib/faults';
 import './index.css';
 
 /** The last line of defence: a frameless window must still be movable and closable. */
@@ -25,6 +26,7 @@ const draw = (what: ReactNode) =>
       <ModuleBoundary frame={(card) => <CrashFrame>{card}</CrashFrame>}>{what}</ModuleBoundary>
     </StrictMode>,
   );
+watchFaults();
 // The shell marks the small launcher window before any script runs.
 if ('__KZ_SPOTLIGHT__' in window) void import('./features/launcher/boot').then((m) => m.launcherElement()).then(draw);
 else draw(<App />);

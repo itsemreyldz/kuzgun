@@ -143,6 +143,12 @@ export function AddressBar() {
     if (picked) return choose(picked);
     if (!tab) return;
     done();
+    // Only what is typed here opens KUZGUN's own pages: a site can never ask for them.
+    const own = /^kuzgun:\/\/(settings|canvas|studio|health)\/?$/i.exec(value.trim())?.[1]?.toLowerCase();
+    if (own) {
+      const s = useUI.getState();
+      return { settings: s.openSettings, canvas: s.openCanvas, studio: s.openStudio, health: s.openHealth }[own as 'health']();
+    }
     void useUI.getState().navigate(tab.id, value);
   };
 

@@ -12,6 +12,7 @@ import { StartPage } from './StartPage';
 const SettingsPage = lazy(() => import('../features/settings/SettingsPage'));
 const CanvasPage = lazy(() => import('../features/canvas/CanvasPage'));
 const StudioPage = lazy(() => import('../features/studio/StudioPage'));
+const HealthPage = lazy(() => import('../features/health/HealthPage'));
 const ReaderView = lazy(() => import('../features/reader/ReaderView'));
 import { CloseIcon } from './icons';
 
@@ -58,7 +59,7 @@ function Page({ tab }: { tab: Tab }) {
   if (tab.view) {
     return (
       <ModuleBoundary>
-        <Suspense fallback={null}>{tab.view === 'canvas' ? <CanvasPage /> : tab.view === 'studio' ? <StudioPage /> : <SettingsPage />}</Suspense>
+        <Suspense fallback={null}>{tab.view === 'canvas' ? <CanvasPage /> : tab.view === 'studio' ? <StudioPage /> : tab.view === 'health' ? <HealthPage /> : <SettingsPage />}</Suspense>
       </ModuleBoundary>
     );
   }

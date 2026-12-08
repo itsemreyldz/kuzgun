@@ -66,6 +66,10 @@ export function tabsSlice(ctx: Context) {
       showView('studio');
     },
 
+    openHealth() {
+      showView('health');
+    },
+
     closeTab(id) {
       clearTimeout(visitTimers.get(id));
       visitTimers.delete(id);

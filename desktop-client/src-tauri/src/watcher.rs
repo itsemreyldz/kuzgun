@@ -29,6 +29,10 @@ const MAX_LOG_BYTES: u64 = 1024 * 1024;
 pub struct WatchState(Mutex<Option<mpsc::Sender<()>>>);
 
 impl WatchState {
+    pub fn waiting(&self) -> bool {
+        self.0.lock().is_some()
+    }
+
     pub fn stop(&self) {
         *self.0.lock() = None;
     }

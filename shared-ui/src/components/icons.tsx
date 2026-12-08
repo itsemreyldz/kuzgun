@@ -288,3 +288,8 @@ export const NoteIcon = (p: P) => (
     <path d="M14 3v5h5M8.5 13h7M8.5 17h5" />
   </Svg>
 );
+export const ActivityIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M3 12h4l3 7 4-14 3 7h4" />
+  </Svg>
+);

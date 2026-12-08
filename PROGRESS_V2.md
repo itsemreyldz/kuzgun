@@ -115,7 +115,13 @@ node --test "website/test/*.test.mjs" "scripts/test/*.test.mjs"
   Not: 1.0.x’teki "sağlam yedekten açıldı" yazısı hiç görünmüyordu (bayrak kayıtla siliniyordu); düzeltildi.
   Sınırlar: içe aktarma yalnız kasası olmayan bilgisayara; tarayıcı eklentileri, indirilen modeller, Windows Hello
   ve kurtarma parçaları taşınmaz. **Telefonda ekran henüz yok:** yalnız `restore_package` FFI yöntemi var (Faz 18).
-- [ ] Faz 14 — sekme uyutma, `kuzgun://health`
+- [x] Faz 14 — boşta uyutma (zaten vardı: bellek tasarrufu ayarı) ve `kuzgun://health`: sekme ve motor süreci başına
+  bellek/işlemci, tek tıkla uyutma ve arka plan işini durdurma, kişisel veri çıkarılan hata raporu. Pencere testi
+  zr-health 2/2; çekirdek bellek rakamı Windows’unkiyle aynı çıktı.
+  Sınırlar: motor eklenti veya süreç içi iş başına ölçüm vermiyor (sayfada yazıyor); araştırmacı ve sayfa takibi
+  durdurulunca kasa yeniden açılana kadar durur; DNS vekili yeniden başlatmadan kapanmaz; `crash.txt` yalnız
+  Rust paniklerini yakalar; temizleme kural tabanlıdır, o yüzden rapor önce gösterilir; model motoru süreci gerçek
+  bir modelle ölçülmedi.
 - [ ] Faz 15 — güncelleme kartı, kanallar
 - [ ] Faz 16 — erişilebilirlik, klavye kipi, ses komutları
 - [ ] Faz 17 — biyometrik kilit (cihaz PIN'i yok), zeroize

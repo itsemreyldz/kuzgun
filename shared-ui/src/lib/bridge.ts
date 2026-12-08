@@ -82,10 +82,7 @@ import type {
   DiffLine,
 } from './types';
 
-/** True when running inside the KUZGUN desktop shell. */
-export function isNativeShell(): boolean {
-  return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
-}
+export { isNativeShell };
 
 /** Normalise whatever invoke() rejected with into a `CmdError`. */
 export function toCmdError(e: unknown): CmdError {
@@ -108,6 +105,8 @@ export interface HubStatus {
 import type { Addons, Flashcard, Holding, LeakReport, MarketData, PriceLook, Source, Tunnel } from '../features/addons/types';
 import type { SdkEntry, SdkMeta } from '../features/addons/sdkTypes';
 import type { LauncherContext, LauncherHit } from '../features/launcher/types';
+import type { Fault, Health } from '../features/health/types';
+import { isNativeShell } from './nativeShell';
 
 export interface MeshStatus {
   state: 'off' | 'waiting' | 'connected';
@@ -148,6 +147,10 @@ export const bridge = {
   onPressure: (cb: () => void): Promise<UnlistenFn> => listen('kuzgun://pressure', () => cb()),
   /** A tray menu entry the interface has to carry out. */
   onTray: (cb: (action: string) => void): Promise<UnlistenFn> => listen<string>('kuzgun://tray', (e) => cb(e.payload)),
+  healthSnapshot: () => call<Health>('health_snapshot'),
+  healthStop: (agent: string) => call<void>('health_stop', { agent }),
+  healthReport: (faults: Fault[]) => call<string>('health_report', { faults }),
+  healthReportSave: (faults: Fault[]) => call<string | null>('health_report_save', { faults }),
   launcherStatus: () => call<{ listening: boolean }>('launcher_status'),
   spotlightContext: () => call<LauncherContext>('spotlight_context'),
   spotlightSearch: (query: string) => call<LauncherHit[]>('spotlight_search', { query }),
@@ -506,78 +509,4 @@ export const bridge = {
 
 export type Bridge = typeof bridge;
 
-/**
- * Controls for the frameless window (the cockpit draws its own — / □ / ×).
- * Every call is a no-op in a plain browser; failures are cosmetic and swallowed.
- */
-export const windowControls = {
-  async minimize(): Promise<void> {
-    if (!isNativeShell()) return;
-    try {
-      const { getCurrentWindow } = await import('@tauri-apps/api/window');
-      await getCurrentWindow().minimize();
-    } catch {
-      /* nothing to do */
-    }
-  },
-  async toggleMaximize(): Promise<void> {
-    if (!isNativeShell()) return;
-    try {
-      const { getCurrentWindow } = await import('@tauri-apps/api/window');
-      await getCurrentWindow().toggleMaximize();
-    } catch {
-      /* nothing to do */
-    }
-  },
-  async close(): Promise<void> {
-    if (!isNativeShell()) return;
-    try {
-      const { getCurrentWindow } = await import('@tauri-apps/api/window');
-      await getCurrentWindow().close();
-    } catch {
-      /* nothing to do */
-    }
-  },
-  async isMaximized(): Promise<boolean> {
-    if (!isNativeShell()) return false;
-    try {
-      const { getCurrentWindow } = await import('@tauri-apps/api/window');
-      return await getCurrentWindow().isMaximized();
-    } catch {
-      return false;
-    }
-  },
-  /** Calls `cb` after every resize (maximize / restore included). Returns the unsubscribe function. */
-  async onResized(cb: () => void): Promise<UnlistenFn> {
-    if (!isNativeShell()) return () => {};
-    try {
-      const { getCurrentWindow } = await import('@tauri-apps/api/window');
-      return await getCurrentWindow().onResized(cb);
-    } catch {
-      return () => {};
-    }
-  },
-};
-
-/** Flash the taskbar button (a countdown ended while the user was elsewhere). */
-export async function requestAttention(): Promise<void> {
-  if (!isNativeShell()) return;
-  try {
-    const { getCurrentWindow, UserAttentionType } = await import('@tauri-apps/api/window');
-    await getCurrentWindow().requestUserAttention(UserAttentionType.Informational);
-  } catch {
-    /* attention is cosmetic */
-  }
-}
-
-/** Window title for the native shell (no-op in a plain browser). */
-export async function setNativeTitle(title: string): Promise<void> {
-  document.title = title;
-  if (!isNativeShell()) return;
-  try {
-    const { getCurrentWindow } = await import('@tauri-apps/api/window');
-    await getCurrentWindow().setTitle(title);
-  } catch {
-    /* title is cosmetic */
-  }
-}
+export { windowControls, requestAttention, setNativeTitle } from './nativeWindow';

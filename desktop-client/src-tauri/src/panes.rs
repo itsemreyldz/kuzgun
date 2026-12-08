@@ -323,13 +323,24 @@ pub fn favicon(app: &AppHandle, id: &str) -> Option<Vec<u8>> {
 
 /// Memory the page of a tab uses, in bytes. Tabs of one site may share a process.
 pub fn memory(app: &AppHandle, id: &str) -> Option<u64> {
+    let pid = process(app, id)?;
+    #[cfg(windows)]
+    return crate::webview2::process_memory(pid);
+    #[cfg(not(windows))]
+    {
+        let _ = pid;
+        None
+    }
+}
+
+/// The process that draws a tab's page.
+pub fn process(app: &AppHandle, id: &str) -> Option<u32> {
     let wv = webview(app, id)?;
     #[cfg(windows)]
     {
         let (tx, rx) = std::sync::mpsc::channel();
         wv.with_webview(move |platform| crate::webview2::page_process(&platform, tx)).ok()?;
-        let pid = rx.recv_timeout(std::time::Duration::from_secs(3)).ok()?;
-        crate::webview2::process_memory(pid)
+        rx.recv_timeout(std::time::Duration::from_secs(3)).ok()
     }
     #[cfg(not(windows))]
     {

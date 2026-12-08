@@ -43,6 +43,7 @@ mod fetching;
 mod gamer;
 mod governor;
 mod guards;
+mod health;
 mod hello;
 mod launcher;
 mod local_ai;
@@ -437,6 +438,7 @@ fn main() {
         .setup(|app| {
             let (data_dir, portable) = resolve_data_dir(app.handle())?;
             std::fs::create_dir_all(&data_dir)?;
+            health::watch_for_crashes(data_dir.clone());
             containers::tidy_at_start(&data_dir);
             if let Ok(code) = std::fs::read_to_string(data_dir.join(LANGUAGE_FILE)) {
                 core_vault::lang::set(code.trim());

@@ -111,7 +111,7 @@ const part: Dictionary = {
   "{0} konteyneri": "contenedor {0}",
   "gizli": "privada",
   "{0} etiketi": "etiqueta {0}",
-  "uyuyor": "suspendida",
+  "uyuyor": "en reposo",
   "Bu sekmenin ses düzeyi": "Volumen de esta pestaña",
   "Uyuyor: bellek kullanmıyor": "Suspendida: no usa memoria",
   "Bellek: yaklaşık {0} MB": "Memoria: unos {0} MB",

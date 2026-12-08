@@ -3,6 +3,7 @@
 
 import { Component, type ReactNode } from 'react';
 import { tx } from '../lib/lang';
+import { recordFault } from '../lib/faults';
 import { Button } from './ui';
 
 interface Props {
@@ -16,6 +17,10 @@ export class ModuleBoundary extends Component<Props, { failed: boolean; run: num
 
   static getDerivedStateFromError() {
     return { failed: true };
+  }
+
+  componentDidCatch(error: unknown) {
+    recordFault('module', error);
   }
 
   render() {

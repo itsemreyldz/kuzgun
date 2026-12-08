@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, State};
 
-mod engine;
+pub(crate) mod engine;
 mod fetch;
 
 const EVT_HUB: &str = "kuzgun://hub";

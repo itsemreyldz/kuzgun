@@ -76,6 +76,11 @@ pub fn running_model() -> Option<&'static str> {
     engine.as_ref().map(|r| r.model)
 }
 
+/// The engine's process, while it runs.
+pub fn pid() -> Option<u32> {
+    ENGINE.lock().as_ref().map(|r| r.child.id())
+}
+
 pub fn stop() {
     if let Some(mut running) = ENGINE.lock().take() {
         let _ = running.child.kill();

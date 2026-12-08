@@ -312,6 +312,10 @@ export const bridgeModule = {
     helloDisable: fn(),
     helloUnlock: fn(),
     sharesStatus: fn(),
+    healthSnapshot: fn(),
+    healthStop: fn(),
+    healthReport: fn(),
+    healthReportSave: fn(),
     launcherStatus: fn(),
     spotlightContext: fn(),
     spotlightSearch: fn(),
@@ -484,6 +488,10 @@ export function resetBridgeMock() {
   b.helloDisable!.mockResolvedValue(undefined);
   b.sharesStatus!.mockResolvedValue(null);
   b.launcherStatus!.mockResolvedValue({ listening: false });
+  b.healthSnapshot!.mockResolvedValue({ processes: [], agents: [] });
+  b.healthStop!.mockResolvedValue(undefined);
+  b.healthReport!.mockResolvedValue('KUZGUN error report');
+  b.healthReportSave!.mockResolvedValue(null);
   b.onSpotlight!.mockResolvedValue(() => {});
   b.sharesRemove!.mockResolvedValue(undefined);
   b.documentsList!.mockResolvedValue([]);
