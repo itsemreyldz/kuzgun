@@ -267,9 +267,10 @@ fn browser_args(data_dir: &Path, dpi_port: Option<u16>) -> String {
         // Video calls keep working, but never learn the addresses of the local network.
         args.push_str(" --force-webrtc-ip-handling-policy=default_public_interface_only");
     }
-    // Test builds record from a synthetic microphone, never the real one.
+    // Test builds record from a synthetic microphone, never the real one, and a
+    // screen capture gets KUZGUN's own test window, never the real screen.
     #[cfg(feature = "e2e")]
-    args.push_str(" --use-fake-device-for-media-stream");
+    args.push_str(" --use-fake-device-for-media-stream=display-media-type=browser --use-fake-ui-for-media-stream");
     // WebView2 ignores WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS once the app sets its own switches,
     // so test builds hand msedgedriver's `--remote-debugging-port` over explicitly.
     #[cfg(feature = "e2e")]

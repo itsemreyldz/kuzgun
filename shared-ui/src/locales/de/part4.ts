@@ -415,6 +415,7 @@ const part: Dictionary = {
   "Geçerli: mühürlendiğinden beri değişmemiş.": "Gültig: seit dem Versiegeln unverändert.",
   "Bu kasanın anahtarıyla imzalanmış.": "Mit dem Schlüssel dieses Tresors signiert.",
   "Başka bir anahtarla imzalanmış: {0}": "Mit anderem Schlüssel signiert: {0}",
+  "Dosyada sayfada görünen her şey bulunur; paylaşmadan önce içine bakın.": "Die Datei enthält alles Sichtbare der Seite; vor dem Teilen ansehen.",
 };
 
 export default part;

@@ -63,6 +63,7 @@ export default function Proof() {
           <p className="text-xs text-ink-dim">{tx('Önce kanıtlayacağınız sayfayı bir sekmede açın.')}</p>
         )}
         <p className="text-xs text-ink-dim">{tx('Sayfa, görüntüsü, adresi ve saati kasanızdaki anahtarla imzalanıp tek bir dosyaya yazılır.')}</p>
+        <p className="text-xs text-ink-dim">{tx('Dosyada sayfada görünen her şey bulunur; paylaşmadan önce içine bakın.')}</p>
         <p className="text-xs text-warn">{tx('Saat bu bilgisayarın saatidir; noter veya zaman damgası kurumu yerine geçmez.')}</p>
       </section>
 

@@ -9,7 +9,7 @@ export const RANGED_BODY = Buffer.alloc(12 * 1024 * 1024);
 for (let i = 0; i < RANGED_BODY.length; i += 4) RANGED_BODY.writeUInt32LE(i, i);
 
 /** A one-page PDF holding these ASCII lines. */
-function pdfOf(lines) {
+export function pdfOf(lines) {
   const text = `BT /F1 9 Tf 40 760 Td ${lines.map((l) => `(${l}) Tj 0 -14 Td`).join(' ')} ET`;
   const objects = [
     '<< /Type /Catalog /Pages 2 0 R >>',

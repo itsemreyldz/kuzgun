@@ -71,7 +71,15 @@ node --test "website/test/*.test.mjs" "scripts/test/*.test.mjs"
   taramaz, yalnız verilen adresleri okur; KUZGUN açık, kasa kilitsiz ve model sunucusu çalışıyor olmalı; metnini
   JavaScript ile kuran sayfalar ve PDF kaynaklar okunamaz; boşta algılama, Windows bildirimi ve tepsi satırı
   pencere testinde sınanmadı (test derlemesi bilgisayarı hep boşta sayar); akışlar ve raporlar eşitlenmez.
-- [ ] Faz 9 — PDF ve geliştirici stüdyosu
+- [x] Faz 9 — `kuzgun://studio`: PDF vurgulama, imza çizme ve karartma (OCR önerileriyle); CSV, JSON, Markdown,
+  SQLite ve sayfa tablosu okuyucu (sıralama, süzme, çubuk grafik, CSV/JSON); tek istekli API istasyonu; ekran
+  kaydı; ekrandan OCR veya yerel görüntü modeliyle okuma; imzalı sayfa kanıtı (kasa şeması 13).
+  Sınırlar: karartma varsa kopyanın sayfaları resim olur (yazı seçilemez, dosya büyür); hassas bilgi önerisi OCR’a
+  bağlıdır, kaçırabilir; çizilen imza elektronik imza değildir. SQLite tablosunun ilk 500 satırı okunur ve dışa
+  yalnız onlar yazılır; görünümler ve sanal tablolar açılmaz. API istekleri saklanmaz, yanıt 2 MB’de kesilir. Kayıt
+  yalnız WebM, en çok 300 MB; Windows’un paylaşım penceresi, gerçek ekran ve sesli kayıt elle denenmedi (test
+  sahte yüzey kullanır); görüntü modeline gerçek bir modelle soru sorulmadı. Kanıtın saati bu bilgisayarındır,
+  üçüncü kişiye karşı zaman kanıtı değildir ve yalnız KUZGUN’da denetlenir.
 - [ ] Faz 10 — yerel model merkezi, mesh/swarm
 - [ ] Faz 11 — 10 yerleşik eklenti, sekme bazlı ağ tüneli
 - [ ] Faz 12 — eklenti SDK ve mağaza, Alt+Space, Shamir kurtarma

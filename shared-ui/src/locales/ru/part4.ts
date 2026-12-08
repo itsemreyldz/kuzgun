@@ -415,6 +415,7 @@ const part: Dictionary = {
   "Geçerli: mühürlendiğinden beri değişmemiş.": "Действительно: не менялось с момента заверения.",
   "Bu kasanın anahtarıyla imzalanmış.": "Подписано ключом этого хранилища.",
   "Başka bir anahtarla imzalanmış: {0}": "Подписано другим ключом: {0}",
+  "Dosyada sayfada görünen her şey bulunur; paylaşmadan önce içine bakın.": "В файле всё, что видно на странице; проверьте перед отправкой.",
 };
 
 export default part;

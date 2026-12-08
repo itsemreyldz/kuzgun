@@ -16,7 +16,7 @@ yönlendirdiği** bağlantıların tamamı yazılıdır.
 | Veri | Nerede | Koruma |
 |---|---|---|
 | Yer imleri (notları ve kart kapaklarıyla), geçmiş, oturum, ertelenen sekmeler, Hızlı Dok listesi, ana sayfaya sabitlediğiniz siteler ve haber akışı adresleri, günlük engelleme sayıları, ayarlar, site istisnaları, kapanışta silinecek ve engellediğiniz adres listeleri, takma e-posta için verdiğiniz adres, siteler için yazdığınız CSS ve JavaScript, çalışma tuvali panoları (notlar, alıntılar, tablolar, adresler), kaydettiğiniz iş akışları, araştırma konuları ve son 30 raporu, donanım profili tohumu | Kasa dosyası | Argon2id + XChaCha20-Poly1305. Ana parola kurtarılamaz. |
-| Kaydettiğiniz parolalar, kullanıcı adları, doğrulama anahtarları, şifreli notlar, ödeme kartları (güvenlik kodu saklanmaz) ve KUZGUN’da oluşturduğunuz passkey’ler | Kasa dosyası | Aynı şifreleme. Kasa kilitliyken okunamaz. |
+| Kaydettiğiniz parolalar, kullanıcı adları, doğrulama anahtarları, şifreli notlar, ödeme kartları (güvenlik kodu saklanmaz), KUZGUN’da oluşturduğunuz passkey’ler ve kanıt dosyalarını imzalayan anahtar | Kasa dosyası | Aynı şifreleme. Kasa kilitliyken okunamaz. |
 | Kurarsanız ikinci (yanıltma) parolanın kasası | Ayrı bir kasa klasörü | Aynı şifreleme. Diski inceleyen biri ikinci bir kasa olduğunu görebilir. |
 | Dışa aktardığınız `.kuzgun-sync` dosyası | Seçtiğiniz yer | Tek seferlik kodla XChaCha20-Poly1305. Dosyayı KUZGUN silmez. |
 | Site tercihleriniz (gizlediğiniz öğeler, yazı boyutu, video hızı) ve son baktığınız en çok 60 sayfanın paragraf parmak izleri | Kasa dosyası | Aynı şifreleme. Parmak izleri metnin kendisi değildir; geçmişi silince onlar da silinir. |
@@ -32,6 +32,7 @@ yönlendirdiği** bağlantıların tamamı yazılıdır.
 | Seçtiğiniz arayüz dili | Uygulama veri klasörü (`language.txt`) | **Şifrelenmez**: kilit ekranı da o dilde açılsın diye. Yalnız dil kodunu içerir. |
 | Kaydetmediğiniz indirmeler | Oturum önbelleği | Oturum temizlenince silinir. |
 | İndirip "Kaydet" dediğiniz dosyalar | Seçtiğiniz yer | KUZGUN artık yönetmez. |
+| Stüdyoda kaydettikleriniz: PDF kopyaları, CSV ve JSON tabloları, ekran kayıtları, kanıt dosyaları | Seçtiğiniz yer | **Şifrelenmez**. Kanıt dosyasında sayfanın kendisi ve görüntüsü bulunur. Kaydedilmeyen ekran kaydı yalnız bellektedir; kasa kilitlenince atılır. |
 | Güncel engelleme listesi | Uygulama veri klasörü | İmzası doğrulanmış genel liste; kişisel veri içermez. |
 
 ## Ağ bağlantıları
@@ -43,7 +44,8 @@ yönlendirdiği** bağlantıların tamamı yazılıdır.
 | Adres yazarken (gizli sekmede asla) | DNS çözücünüz | Yazdığınız alan adı | Ayarlar → Hızlı ön-bağlantı |
 | Adres çubuğuna döviz sorusu yazdığınızda (örn. "450 USD kaç TL") | T.C. Merkez Bankası (`tcmb.gov.tr`, herkese açık günlük kur dosyası) | IP adresiniz ve istek bilgisi; yazdığınız tutar gönderilmez | Döviz sorusu yazmayın |
 | Bir bağlantının ön izlemesini istediğinizde (Alt ile; "Beklerken de ön izle" açıksa imleci tutunca) | Bağlantının gittiği site (yalnız güvenli bağlantılar veya bulunduğunuz site) | IP adresiniz ve istenen sayfa; çerez gönderilmez | Ayarlar → Bağlantı ön izlemesi |
-| Yerel yardımcıyı kullandığınızda (özet, soru, çeviri, sözlük, altyazı, sesli komut) | Sizin çalıştırdığınız model veya ses tanıma sunucusu; yalnız bu bilgisayarda ya da kendi ağınızda olabilir | İlgili sayfa metni, sorunuz, seçtiğiniz dosya veya ses kaydı; yerel hafızada gömme modeli seçtiyseniz saklanan sayfaların metni ve arama sorunuz; sayfa ajanı ve iş akışlarında göreviniz, açık sekmelerin başlık ve adresleri, okunan sayfa metni, tablolar, düğme ve kutu adları; gece araştırmacısında sorunuz ve kaynaklardan okunan metin | Özellikleri kullanmayın; ses sunucusu adresi veya gömme modeli boşsa o özellik kapalıdır |
+| Yerel yardımcıyı kullandığınızda (özet, soru, çeviri, sözlük, altyazı, sesli komut) | Sizin çalıştırdığınız model veya ses tanıma sunucusu; yalnız bu bilgisayarda ya da kendi ağınızda olabilir | İlgili sayfa metni, sorunuz, seçtiğiniz dosya veya ses kaydı; yerel hafızada gömme modeli seçtiyseniz saklanan sayfaların metni ve arama sorunuz; sayfa ajanı ve iş akışlarında göreviniz, açık sekmelerin başlık ve adresleri, okunan sayfa metni, tablolar, düğme ve kutu adları; gece araştırmacısında sorunuz ve kaynaklardan okunan metin; ekrandan okurken "Yerel modele sor" dediğinizde seçtiğiniz görüntü parçası | Özellikleri kullanmayın; ses sunucusu adresi veya gömme modeli boşsa o özellik kapalıdır |
+| Stüdyonun API bölümünde "Gönder" dediğinizde | Yazdığınız adres | IP adresiniz ve yazdığınız yöntem, başlıklar, gövde; çerez gönderilmez, yönlendirme izlenmez | Kullanmayın |
 | Yerel hafıza açıkken web’deki bir PDF’i açtığınızda | PDF’in bulunduğu site | IP adresiniz ve aynı dosyanın bir kez daha istenmesi (metnini okumak için); çerez gönderilmez | Yerel hafızayı kapatın |
 | İndirme panelinde "Bağlantıdan indir" veya "Parçalı indir" dediğinizde | Dosyanın bulunduğu site; aynı dosya için en çok 4 bağlantı (çerez ve sayfa adresi gönderilmez) | IP adresiniz ve istenen dosya | Kullanmayın |
 | Medya panelinden dosya kaydettiğinizde (oynatılan medya veya sayfadaki görsel ve sesler) | Dosyaların bulunduğu site (kayıtlı oturum çerezleriniz gönderilmez) | IP adresiniz, istenen dosya ve bulunduğunuz sitenin adresi (dosya aynı sitedeyse sayfanın adresi) | Kaydetmeyin |
