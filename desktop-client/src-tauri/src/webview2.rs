@@ -39,7 +39,7 @@ use webview2_com::{
     IsDocumentPlayingAudioChangedEventHandler, IsMutedChangedEventHandler,
     Microsoft::Web::WebView2::Win32::*, NavigationCompletedEventHandler, NewWindowRequestedEventHandler,
     StateChangedEventHandler, WebResourceRequestedEventHandler, GetProcessExtendedInfosCompletedHandler,
-    TrySuspendCompletedHandler,
+    TrySuspendCompletedHandler, GetFaviconCompletedHandler,
 };
 use windows::Win32::{
     System::Com::{IStream, STREAM_SEEK_SET},
@@ -53,7 +53,7 @@ mod transfers;
 use transfers::*;
 mod pageops;
 use pageops::*;
-pub use pageops::{print_pdf, try_suspend, page_process, process_memory, set_muted, evaluate, devtools, set_force_dark, capture_png, set_memory_low, is_playing_audio};
+pub use pageops::{print_pdf, try_suspend, page_process, process_memory, set_muted, evaluate, devtools, set_force_dark, capture_png, set_memory_low, is_playing_audio, favicon};
 
 #[link(name = "user32")]
 extern "system" {

@@ -52,7 +52,6 @@ const part: Dictionary = {
   "Yerel özet": "Local summary",
   "Sayfa özeti": "Page summary",
   "Sayfa cihazınızda okunuyor ve özetleniyor…": "The page is being read and summarised on your device…",
-  "{0} KELİME • SUNUCU YOK": "{0} WORDS • NO SERVER",
   "Sekme süpürgesi": "Tab sweeper",
   "“{0}” açık kalır; aynı konudaki sekmeler kapanır.": "“{0}” stays open; tabs on the same topic close.",
   "Bu sekmeyle aynı konuda başka sekme bulunamadı.": "No other tab on the same topic as this one.",

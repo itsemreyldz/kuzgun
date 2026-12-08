@@ -382,7 +382,6 @@ const part: Dictionary = {
   "İkinci kasayı sil": "Zweiten Tresor löschen",
   "Ertelenmiş sekme yok.": "Keine zurückgestellten Tabs.",
   "{0} ertelemesini sil": "Zurückstellung von {0} löschen",
-  "SİTE GİZLİLİĞİ": "DATENSCHUTZ DER SEITE",
   "Açık bir web sayfası yok": "Keine Webseite offen",
   "Gizlilik Kalkanı Durumu": "Status des Datenschutz-Schilds",
   "Kalkan kapalı: izleyiciler engellenmiyor.": "Der Schild ist aus: Tracker werden nicht blockiert.",

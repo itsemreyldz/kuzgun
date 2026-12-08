@@ -27,6 +27,11 @@ export async function startSite() {
     };
     const port = server.address().port;
 
+    // A one-pixel icon, so that the panels have a site icon to show.
+    if (url.pathname === '/favicon.ico') {
+      return send('image/png', Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'));
+    }
+
     if (url.pathname.startsWith('/v1/')) {
       // A stand-in for the user's own model server, in the OpenAI wire format.
       const parts = [];
@@ -211,6 +216,19 @@ export async function startSite() {
         `<!doctype html><meta charset="utf-8"><title>Ödeme Sayfası</title>
          <form><input id="holder" autocomplete="cc-name"><input id="number" autocomplete="cc-number">
          <input id="exp" autocomplete="cc-exp"><input id="cvv" autocomplete="cc-csc"></form>`,
+      );
+    } else if (url.pathname === '/uzun-yazi') {
+      send(
+        'text/html; charset=utf-8',
+        `<!doctype html><meta charset="utf-8"><title>Kargaların Hafızası</title>
+         <nav><a href="/">Ana sayfa</a><a href="/second">Abonelik</a></nav>
+         <article>
+           <h1>Kargaların hafızası</h1>
+           <p>Kargalar yüzleri yıllarca unutmaz ve kendilerine zarar veren insanları tanır. Araştırmacılar bu davranışı maskelerle yaptıkları deneylerde defalarca gözlemledi.</p>
+           <p>Kargalar öğrendiklerini sürünün diğer üyelerine de aktarır. Böylece hiç karşılaşmamış genç kargalar bile aynı maskeden uzak durmayı öğrenir.</p>
+           <p>Kargalar alet yapabilir, sorunları sırayla çözebilir ve ileride kullanacakları yiyeceği saklar. Saklanan yiyeceğin yerini aylar sonra bile bulabilirler.</p>
+         </article>
+         <footer>Gizlilik Koşullar İletişim</footer>`,
       );
     } else if (url.pathname === '/makale') {
       send(

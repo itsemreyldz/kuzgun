@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PICK_DIR, unlock } from './hooks.mjs';
-import { invoke, paneRead, session, shot, sleep, text, tool, typeAddress, until, visiblePanes } from './helpers.mjs';
+import { invoke, paneRead, session, shot, sleep, text, tool, typeAddress, until, visiblePanes, closeSettings } from './helpers.mjs';
 import { startSite } from './server.mjs';
 
 const PASSWORD = 'Zq7!mTr-4Vx#Lw9pRb2';
@@ -136,7 +136,7 @@ describe('KUZGUN desktop — vault and data', function () {
     await (await $('input[aria-label="Gizlenecek resmi seç"]')).addValue(wallpaper);
     await until('picture written', () => existsSync(join(PICK_DIR, 'duvar-kagidi.png')), { timeout: 30000 });
     assert.ok(readFileSync(join(PICK_DIR, 'duvar-kagidi.png')).subarray(1, 4).toString() === 'PNG');
-    await closePanel();
+    await closeSettings();
   });
 
   it('keeps an article in the offline bag', async () => {
@@ -154,6 +154,22 @@ describe('KUZGUN desktop — vault and data', function () {
     assert.doesNotMatch(saved, /Abone olun|menü/);
     await click('button=Kapat');
     assert.equal((await invoke('bag_list')).length, 1);
+    await closePanel();
+  });
+
+  it('summarises a long page, and the summary can be copied and kept in the notes', async () => {
+    await openTab('/uzun-yazi', 'Kargaların Hafızası');
+    await tool('Sayfayı özetle');
+    const panel = 'aside[role="dialog"]';
+    await until('sentences of the article', async () => /Kargalar/.test(await text(`${panel} ul`)), { timeout: 20000 });
+    assert.doesNotMatch(await text(`${panel} ul`), /Abonelik|Gizlilik Koşullar/);
+    assert.match(await text(`${panel} footer`), /\d+ kelime.*1 dk okuma.*Cihaz içi özet/);
+    await click(`${panel} [aria-label="Panoya kopyala"]`);
+    await $(`${panel} [aria-label="Kopyalandı"]`).waitForExist({ timeout: 5000 });
+    assert.match(await invoke('clipboard_read'), /^• .*Kargalar/s);
+    await shot('ozet-paneli');
+    await click(`${panel} [aria-label="Notlara kaydet"]`);
+    await until('kept', async () => (await invoke('notes_list')).some((n) => n.title === 'Kargaların Hafızası' && n.url.endsWith('/uzun-yazi')));
     await closePanel();
   });
 
@@ -195,7 +211,7 @@ describe('KUZGUN desktop — vault and data', function () {
     await (await $(byLabel('Onay için ana parolanız'))).setValue(PASSWORD);
     await click("button=Windows Hello'yu aç");
     await until('turned on', async () => (await invoke('hello_status')).enabled, { timeout: 30000 });
-    await closePanel();
+    await closeSettings();
     await click('[aria-label="Kasayı kilitle"]');
     await click('button=Windows Hello ile aç');
     await $('[data-testid="browser"]').waitForDisplayed({ timeout: 90000 });

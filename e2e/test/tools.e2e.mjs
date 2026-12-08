@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { restart } from './hooks.mjs';
-import { invoke, paneKey, panes, paneRead, ROOT, session, shot, sleep, tabNames, text, tool, typeAddress, until, visiblePanes } from './helpers.mjs';
+import { invoke, paneKey, panes, paneRead, ROOT, session, shot, sleep, tabNames, text, tool, typeAddress, until, visiblePanes, closeSettings } from './helpers.mjs';
 import { startSite } from './server.mjs';
 import { startStandalone } from './standalone.mjs';
 
@@ -382,7 +382,7 @@ describe('KUZGUN desktop — network optimisation (opt-in)', function () {
     await toggle.click();
     await $('button=Şimdi yeniden başlat').waitForDisplayed({ timeout: 5000 });
     await shot('28-dpi-setting');
-    await $('[aria-label="Paneli kapat"]').click();
+    await closeSettings();
   };
 
   it('is off until switched on, and then routes pages through the local proxy after a restart', async () => {

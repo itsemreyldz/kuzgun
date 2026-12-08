@@ -12,6 +12,8 @@ import { useAi } from '../lib/aiSession';
 import { record, type Recording } from '../lib/recorder';
 import type { LocalConfig, NoteMeta } from '../lib/types';
 import { Button, Drawer, Field, inputClass, Switch } from './ui';
+import { AnswerCard } from '../features/panel/AnswerCard';
+import { Skeleton } from '../features/panel/parts';
 
 const EMPTY: LocalConfig = { ai_endpoint: 'http://127.0.0.1:11434', ai_model: '', speech_endpoint: '', speech_model: '', ffmpeg: '' };
 
@@ -246,11 +248,7 @@ export default function AiDrawer() {
           </Button>
         </div>
 
-        {busy && (
-          <p role="status" className="mt-2 text-xs text-ink-dim">
-            {busy}
-          </p>
-        )}
+        {busy && <Skeleton label={busy} shown />}
         {error && (
           <p role="alert" className="mt-2 text-[13px] text-danger-ink">
             {error}
@@ -258,23 +256,7 @@ export default function AiDrawer() {
         )}
 
         {answer && (
-          <section aria-label={answer.title} className="mt-3 rounded-md border border-line p-3" data-testid="ai-answer">
-            <h3 className="mb-1 text-[13px] font-semibold">{answer.title}</h3>
-            <p className="max-h-60 overflow-y-auto whitespace-pre-wrap text-[13px]">{answer.text}</p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              <Button variant="quiet" onClick={() => void bridge.clipboardWrite(answer.text)}>
-                {tx('Kopyala')}
-              </Button>
-              {answer.title === tx('Altyazı') && (
-                <Button variant="quiet" disabled={!!busy} onClick={() => void session.keyMoments(answer.text)}>
-                  {tx('Önemli anları çıkar')}
-                </Button>
-              )}
-              <Button variant="quiet" onClick={() => useAi.setState({ answer: null })}>
-                {tx('Kapat')}
-              </Button>
-            </div>
-          </section>
+          <AnswerCard answer={answer} busy={!!busy} onClose={() => useAi.setState({ answer: null })} onMoments={() => void session.keyMoments(answer.text)} />
         )}
 
         <h3 className={heading}>{tx('SAYFAYA SOR')}</h3>

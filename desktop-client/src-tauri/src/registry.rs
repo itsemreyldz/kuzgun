@@ -75,6 +75,7 @@ macro_rules! app_handlers {
             panes_sync,
             panes_audible,
             pane_suspend,
+            pane_favicon,
             pane_memory,
             control_held,
             mini::mini_mode,

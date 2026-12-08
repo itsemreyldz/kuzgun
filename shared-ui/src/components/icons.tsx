@@ -271,3 +271,20 @@ export const MuteIcon = (p: P) => (
     <path d="M17 9.5l5 5M22 9.5l-5 5" />
   </Svg>
 );
+export const CopyIcon = (p: P) => (
+  <Svg {...p}>
+    <rect x="9" y="9" width="11" height="11" rx="2" />
+    <path d="M5 15V6a2 2 0 012-2h9" />
+  </Svg>
+);
+export const CheckIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M5 12.5l4.5 4.5L19 7.5" />
+  </Svg>
+);
+export const NoteIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M6 3h9l4 4v14H6a1 1 0 01-1-1V4a1 1 0 011-1z" />
+    <path d="M14 3v5h5M8.5 13h7M8.5 17h5" />
+  </Svg>
+);

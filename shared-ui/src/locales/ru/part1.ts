@@ -322,8 +322,6 @@ const part: Dictionary = {
   "Fiyat": "Цена",
   "EN UCUZ": "ДЕШЕВЛЕ ВСЕГО",
   "Sekmeleri değiştir": "Другие вкладки",
-  "Tablo kopyalandı.": "Таблица скопирована.",
-  "Tabloyu kopyala": "Копировать таблицу",
   "Karşılaştır": "Сравнить",
   "Hızlı Dok": "Быстрый док",
   "{0} uygulamasını aç": "Открыть приложение «{0}»",

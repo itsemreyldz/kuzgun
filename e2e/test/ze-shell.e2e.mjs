@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { PICK_DIR } from './hooks.mjs';
-import { cdp, ROOT, text, invoke, paneKey, paneRead, panes, session, shot, sleep, tabNames, typeAddress, until, views, visiblePanes } from './helpers.mjs';
+import { cdp, ROOT, text, invoke, paneKey, paneRead, panes, session, shot, sleep, tabNames, typeAddress, until, views, visiblePanes, closeSettings } from './helpers.mjs';
 import { startSite } from './server.mjs';
 
 const $ = (sel) => session.browser.$(sel);
@@ -146,7 +146,9 @@ describe('KUZGUN desktop — work spaces and background pages', function () {
     assert.equal(settings.parcel_card, false);
     await palette('Ayarlar');
     await click('//div[normalize-space()="Kargo numarasını tanı"]/../following-sibling::button');
-    await click('[aria-label="Paneli kapat"]');
+    // Settings took over the blank tab, so closing it needs a new one for the start page.
+    await closeSettings();
+    await click('[aria-label="Yeni sekme"]');
     const card = await $('[aria-label="Kargo takibi"]');
     await card.waitForDisplayed({ timeout: 8000 });
     assert.match(await card.getText(), /1234567890123[\s\S]*Aras Kargo sayfasını aç/);
@@ -262,7 +264,7 @@ describe('KUZGUN desktop — work spaces and background pages', function () {
     await click('//button[normalize-space()="Karşılaştır"]');
     await until('the table', async () => /999\.00 TRY\s*EN UCUZ/.test(await text(dialog)));
     await shot('karsilastirma');
-    await click('//button[normalize-space()="Kapat"]');
+    await click('[role="dialog"][aria-modal="true"] [aria-label="Kapat"]');
   });
 
   it('hands a file to a phone exactly once', async () => {
@@ -283,7 +285,7 @@ describe('KUZGUN desktop — work spaces and background pages', function () {
     assert.match(reply.headers.get('content-disposition'), /%C5%9Eiir\.txt/);
     await until('reported', async () => /Telefon indirdi/.test(await text(dialog)));
     await assert.rejects(fetch(address), 'the door is shut');
-    await click('//button[normalize-space()="Kapat"]');
+    await click('[role="dialog"][aria-modal="true"] [aria-label="Kapat"]');
   });
 
   it('speaks the chosen language, in the window and inside new pages, and remembers it', async () => {
@@ -295,11 +297,11 @@ describe('KUZGUN desktop — work spaces and background pages', function () {
     const { data_dir } = await invoke('app_info');
     await palette('Ayarlar');
     await choose('de');
-    await until('German interface', async () => (await text('aside[role="dialog"]')).includes('Design und Farben'));
+    await until('German interface', async () => (await text('[data-testid="settings"]')).includes('Design und Farben'));
     assert.equal(readFileSync(join(data_dir, 'language.txt'), 'utf8'), 'de');
     assert.equal((await invoke('app_info')).lang, 'de');
     await shot('dil-de');
-    await click('[aria-label="Feld schließen"]');
+    await closeSettings();
 
     await click('[aria-label="Neuer Tab"]');
     const address = `${site.url}search?q=kuzgun&udm=14`;
@@ -317,9 +319,9 @@ describe('KUZGUN desktop — work spaces and background pages', function () {
     await input.setValue('Einstellungen');
     await session.browser.keys('Enter');
     await choose('tr');
-    await until('Turkish again', async () => (await text('aside[role="dialog"]')).includes('Tema ve renkler'));
+    await until('Turkish again', async () => (await text('[data-testid="settings"]')).includes('Tema ve renkler'));
     assert.equal(readFileSync(join(data_dir, 'language.txt'), 'utf8'), 'tr');
-    await click('[aria-label="Paneli kapat"]');
+    await closeSettings();
   });
 
   it('gives each work space its own tabs and unloads the ones left behind', async () => {

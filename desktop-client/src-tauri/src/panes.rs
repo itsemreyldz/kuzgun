@@ -267,6 +267,22 @@ pub fn suspend(app: &AppHandle, id: &str) -> bool {
     }
 }
 
+/// The page's icon as PNG bytes, if the engine has one.
+pub fn favicon(app: &AppHandle, id: &str) -> Option<Vec<u8>> {
+    let wv = webview(app, id)?;
+    #[cfg(windows)]
+    {
+        let (tx, rx) = std::sync::mpsc::channel();
+        wv.with_webview(move |platform| crate::webview2::favicon(&platform, tx)).ok()?;
+        rx.recv_timeout(std::time::Duration::from_secs(3)).ok()
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = wv;
+        None
+    }
+}
+
 /// Memory the page of a tab uses, in bytes. Tabs of one site may share a process.
 pub fn memory(app: &AppHandle, id: &str) -> Option<u64> {
     let wv = webview(app, id)?;

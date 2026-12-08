@@ -15,6 +15,8 @@ export interface Answer {
   tabId: string;
   title: string;
   text: string;
+  /** Found by KUZGUN's own word scan, without a model. */
+  scanned?: boolean;
 }
 
 interface Session {
@@ -79,14 +81,16 @@ export function checkTerms(): Promise<void> {
   return work(tx('Koşullar taranıyor…'), async () => {
     const doc = await readPage(tab.id);
     let text: string;
+    let scanned = false;
     try {
       text = await ask(ai.termsMessages(doc.text));
     } catch (e) {
       const { code } = toCmdError(e);
       if (code !== 'ai_offline' && code !== 'ai_no_model') throw e;
       text = scanTerms(doc.text);
+      scanned = true;
     }
-    useAi.setState({ answer: { tabId: tab.id, title: tx('Koşullarda dikkat edilecekler'), text } });
+    useAi.setState({ answer: { tabId: tab.id, title: tx('Koşullarda dikkat edilecekler'), text, scanned } });
   });
 }
 

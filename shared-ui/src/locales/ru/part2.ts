@@ -382,7 +382,6 @@ const part: Dictionary = {
   "İkinci kasayı sil": "Удалить второе хранилище",
   "Ertelenmiş sekme yok.": "Отложенных вкладок нет.",
   "{0} ertelemesini sil": "Удалить отложенную «{0}»",
-  "SİTE GİZLİLİĞİ": "ПРИВАТНОСТЬ САЙТА",
   "Açık bir web sayfası yok": "Нет открытой веб-страницы",
   "Gizlilik Kalkanı Durumu": "Состояние Щита",
   "Kalkan kapalı: izleyiciler engellenmiyor.": "Щит выключен: трекеры не блокируются.",

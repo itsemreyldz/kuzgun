@@ -227,6 +227,14 @@ describe('KUZGUN desktop — native child webviews', function () {
   it('Summarise opens a side panel and the page stays beside it', async () => {
     await tool('Sayfayı özetle');
     await $('section[aria-label="Sayfa özeti"]').waitForDisplayed({ timeout: 8000 });
+    await until('the foot names the engine', async () => /Cihaz içi özet/.test(await text('aside[role="dialog"]')));
+    // The site's icon comes from the engine, as data.
+    const icon = await $('aside[role="dialog"] img[data-testid="favicon"]');
+    await icon.waitForExist({ timeout: 8000 });
+    assert.match(await icon.getAttribute('src'), /^data:image\/png;base64,iVBOR/);
+    // This page is too short to summarise: said so, with nothing to copy or save.
+    await until('the empty card', async () => /yeterli metin veya altyazı bulunamadı/.test(await text('aside[role="dialog"]')));
+    assert.equal(await $('aside[role="dialog"] [aria-label="Notlara kaydet"]').isExisting(), false);
     await until('page narrowed beside the panel', besidePanel);
     await shot('09-summary');
     await $('[aria-label="Paneli kapat"]').click();

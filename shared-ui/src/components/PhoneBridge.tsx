@@ -3,6 +3,8 @@ import { useEffect, useState, type DragEvent } from 'react';
 import { useUI } from '../store';
 import { bridge, toCmdError } from '../lib/bridge';
 import type { PhoneOffer } from '../lib/types';
+import { PanelActions, PanelFooter, wordsIn } from '../features/panel/parts';
+import { QrIcon } from './icons';
 import { QrImage } from './QrImage';
 import { Button, Modal } from './ui';
 
@@ -54,6 +56,9 @@ export function PhoneBridge() {
   return (
     <Modal
       title={tx('Telefon köprüsü')}
+      icon={<QrIcon width={18} height={18} />}
+      actions={<PanelActions title={tx('Telefon köprüsü')} text={offer?.url ?? text.trim()} />}
+      footer={<PanelFooter words={wordsIn(text)} engine={tx('Yerel ağ')} />}
       description={tx('Aynı Wi-Fi ağındaki telefonunuza dosya veya metin gönderin. Aktarım yerel ağınızda şifresizdir; ortak ağlarda gizli şeyler göndermeyin.')}
       onClose={close}
       className="max-w-md"
@@ -106,8 +111,8 @@ export function PhoneBridge() {
           {status}
         </p>
       )}
-      <div className="mt-4 flex justify-end gap-2">
-        {offer && (
+      {offer && (
+        <div className="mt-4 flex justify-end">
           <Button
             onClick={() => {
               setOffer(null);
@@ -116,11 +121,8 @@ export function PhoneBridge() {
           >
             {tx('Aktarımı iptal et')}
           </Button>
-        )}
-        <Button variant="quiet" onClick={close} data-autofocus>
-          {tx('Kapat')}
-        </Button>
-      </div>
+        </div>
+      )}
     </Modal>
   );
 }

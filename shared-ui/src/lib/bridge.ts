@@ -130,6 +130,8 @@ export const bridge = {
   feedNews: () => call<News>('feed_news'),
   /** Freeze a hidden tab's page; `false` if the engine would not. */
   paneSuspend: (id: string) => call<boolean>('pane_suspend', { id }),
+  /** The page's icon as a `data:` PNG, from the engine; null when it has none. */
+  paneFavicon: (id: string) => call<string | null>('pane_favicon', { id }),
   /** Bytes of memory a tab's page uses. */
   paneMemory: (id: string) => call<number | null>('pane_memory', { id }),
   /** Is the Ctrl key physically down right now? */

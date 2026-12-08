@@ -174,6 +174,19 @@ body {
 .kz-tab {
   animation: kz-tab 260ms var(--kz-spring) both;
 }
+/* A passing light over placeholder lines; it runs only while something is loading. */
+.kz-shimmer {
+  background: linear-gradient(90deg, var(--kz-raised) 25%, color-mix(in srgb, var(--kz-raised) 80%, #fff) 50%, var(--kz-raised) 75%) 0 0 / 300% 100%;
+  animation: kz-shimmer 1.4s linear infinite;
+}
+@keyframes kz-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
 @keyframes kz-tab {
   from {
     opacity: 0;

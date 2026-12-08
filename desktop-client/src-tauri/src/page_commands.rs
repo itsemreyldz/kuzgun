@@ -258,6 +258,14 @@ pub(crate) async fn panes_audible(app: AppHandle, state: State<'_, AppState>) ->
     Ok(panes::audible(&app, &state))
 }
 
+/// The icon of a tab's page as a `data:` address, from the engine's own copy.
+#[tauri::command]
+pub(crate) async fn pane_favicon(app: AppHandle, id: String) -> Option<String> {
+    use base64::Engine as _;
+    let png = panes::favicon(&app, &id).filter(|png| !png.is_empty() && png.len() <= 512 * 1024)?;
+    Some(format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(png)))
+}
+
 /// Freeze the page of a tab that has been out of sight for a while.
 #[tauri::command]
 pub(crate) async fn pane_suspend(app: AppHandle, id: String) -> bool {

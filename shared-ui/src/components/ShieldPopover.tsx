@@ -7,7 +7,9 @@ import { siteOf } from '../lib/site';
 import { companyOf } from '../lib/companies';
 import { hostOf } from '../lib/url';
 import { CATEGORY_LABEL } from '../i18n';
-import { Button, Switch, useDialogFocus } from './ui';
+import { ContextCard, PanelActions, PanelFooter, wordsIn } from '../features/panel/parts';
+import { CloseIcon, ShieldIcon } from './icons';
+import { Button, IconButton, Switch, useDialogFocus } from './ui';
 
 /** Per-site privacy card, opened from the shield badge in the address bar. */
 export function ShieldPopover() {
@@ -45,6 +47,15 @@ export function ShieldPopover() {
 
   const companies = [...new Set(blocked.map((b) => companyOf(b.host)).filter((c): c is string => !!c))];
 
+  const status = !globalOn
+    ? tx('Kalkan kapalı: izleyiciler engellenmiyor.')
+    : excepted
+      ? tx('Bu sitede koruma gevşetildi.')
+      : companies.length
+        ? tx('Korunuyorsunuz. Sizi izlemeye çalışanlar: {0}{1}.', companies.slice(0, 4).join(', '), companies.length > 4 ? tx(' ve {0} şirket daha', companies.length - 4) : '')
+        : tx('Korunuyorsunuz.');
+  const report = [`${tx('Kalkan denetimi')}: ${site || tx('Açık bir web sayfası yok')}`, status, ...blocked.map((b) => `${b.host} ×${b.count}`)].join('\n');
+
   return (
     <>
       <div className="fixed inset-0 z-40" aria-hidden="true" onMouseDown={() => setOpen(false)} />
@@ -54,19 +65,20 @@ export function ShieldPopover() {
         aria-label={tx('Kalkan denetimi')}
         className="glass kz-pop absolute left-0 top-9 z-50 flex max-h-[min(640px,80vh)] w-[340px] flex-col rounded-lg shadow-2xl"
       >
-        <header className="border-b border-line px-4 py-3">
-          <p className="telemetry text-ink-faint">{tx('SİTE GİZLİLİĞİ')}</p>
-          <p className="truncate text-sm font-semibold">{site || tx('Açık bir web sayfası yok')}</p>
+        <header className="flex min-h-11 items-center gap-2 border-b border-line pr-1 pl-4">
+          <ShieldIcon width={16} height={16} className="text-accent" />
+          <h2 className="min-w-0 flex-1 text-[13px] font-semibold">{tx('Kalkan denetimi')}</h2>
+          <PanelActions title={`${tx('Kalkan denetimi')}: ${site}`} text={site ? report : ''} url={tab?.url} />
+          <IconButton label={tx('Kapat')} onClick={() => setOpen(false)}>
+            <CloseIcon width={16} height={16} />
+          </IconButton>
         </header>
+        <div className="border-b border-line p-3">
+          {site && tab ? <ContextCard url={tab.url} title={site} tabId={tab.id} /> : <p className="text-sm font-semibold">{tx('Açık bir web sayfası yok')}</p>}
+        </div>
 
         <p role="status" aria-label={tx('Gizlilik Kalkanı Durumu')} className={`border-b border-line px-4 py-2 text-xs ${globalOn && !excepted ? 'text-accent' : 'text-warn'}`}>
-          {!globalOn
-            ? tx('Kalkan kapalı: izleyiciler engellenmiyor.')
-            : excepted
-              ? tx('Bu sitede koruma gevşetildi.')
-              : companies.length
-                ? tx('Korunuyorsunuz. Sizi izlemeye çalışanlar: {0}{1}.', companies.slice(0, 4).join(', '), companies.length > 4 ? tx(' ve {0} şirket daha', companies.length - 4) : '')
-                : tx('Korunuyorsunuz.')}
+          {status}
         </p>
 
         <div className="divide-y divide-line px-4">
@@ -139,6 +151,7 @@ export function ShieldPopover() {
             {tx('X-Ray’de canlı izle')}
           </Button>
         </footer>
+        <PanelFooter words={site ? wordsIn(report) : 0} engine={tx('Kalkan')} />
       </div>
     </>
   );

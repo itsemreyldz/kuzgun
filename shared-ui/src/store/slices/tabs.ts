@@ -48,7 +48,7 @@ export function tabsSlice(ctx: Context) {
         patchTab(here.id, (t) => ({ ...t, view: 'settings', title: tx('Ayarlar') }));
         return;
       }
-      get().newTab({ view: 'settings' });
+      get().newTab({ view: 'settings', from: here?.id });
     },
 
     closeTab(id) {
@@ -68,7 +68,9 @@ export function tabsSlice(ctx: Context) {
       const partner = before.split.left === id ? before.split.right : before.split.left;
       set({ tabs, split: inSplit ? { ...before.split, enabled: false, left: null, right: null } : before.split });
       if (before.activeTabId === id) {
-        const next = (inSplit ? tabs.find((t) => t.id === partner) : undefined) ?? tabs[Math.min(index, tabs.length - 1)];
+        // One of KUZGUN's own pages goes back to where it was asked for.
+        const back = gone.view ? tabs.find((t) => t.id === gone.from) : undefined;
+        const next = (inSplit ? tabs.find((t) => t.id === partner) : undefined) ?? back ?? tabs[Math.min(index, tabs.length - 1)];
         set({ activeTabId: null });
         if (next) get().selectTab(next.id);
       }

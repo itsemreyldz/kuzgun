@@ -4,6 +4,8 @@ import { useUI } from '../store';
 import { bridge } from '../lib/bridge';
 import { boardRows, cheapest } from '../lib/compare';
 import type { Product } from '../lib/types';
+import { ContextCard, PanelActions, PanelFooter, Skeleton, wordsIn } from '../features/panel/parts';
+import { GridIcon } from './icons';
 import { Button, Modal } from './ui';
 
 const MAX = 6;
@@ -30,14 +32,27 @@ export function CompareBoard() {
 
   const rows = products ? boardRows(products) : [];
   const best = products ? cheapest(products) : null;
+  const table = rows.map((r) => r.join('\t')).join('\n');
+  const compared = open.filter((t) => chosen.includes(t.id));
 
   return (
     <Modal
       title={tx('Karşılaştırma tahtası')}
+      icon={<GridIcon width={18} height={18} />}
+      actions={<PanelActions title={tx('Karşılaştırma tahtası')} text={table} />}
+      footer={<PanelFooter words={wordsIn(table)} engine={tx('Sayfa verisi')} />}
       description={tx('Seçtiğiniz sekmelerdeki ürün adı, fiyat ve özellikler yan yana dizilir. Bilgiler sayfanın kendi yazdığıdır.')}
       onClose={close}
       className={products ? 'max-w-4xl' : 'max-w-md'}
     >
+      {products && (
+        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          {compared.map((t) => (
+            <ContextCard key={t.id} url={t.url} title={t.title} tabId={t.id} />
+          ))}
+        </div>
+      )}
+      {busy && <Skeleton label={tx('Sayfalar okunuyor…')} />}
       {!products ? (
         open.length < 2 ? (
           <p className="mt-4 text-[13px] text-ink-dim">{tx('Karşılaştırmak için en az iki sayfa açık olmalı.')}</p>
@@ -80,16 +95,8 @@ export function CompareBoard() {
         </div>
       )}
       <div className="mt-4 flex justify-end gap-2">
-        <Button variant="quiet" onClick={close} data-autofocus>
-          {tx('Kapat')}
-        </Button>
         {products ? (
-          <>
-            <Button onClick={() => setProducts(null)}>{tx('Sekmeleri değiştir')}</Button>
-            <Button variant="primary" onClick={() => void useUI.getState().copyText(rows.map((r) => r.join('\t')).join('\n'), tx('Tablo kopyalandı.'))}>
-              {tx('Tabloyu kopyala')}
-            </Button>
-          </>
+          <Button onClick={() => setProducts(null)}>{tx('Sekmeleri değiştir')}</Button>
         ) : (
           <Button variant="primary" disabled={busy || chosen.length < 2} onClick={() => void compare()}>
             {tx('Karşılaştır')}

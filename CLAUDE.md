@@ -107,7 +107,8 @@ Kasa şeması değişince Android ve iOS modelleri de güncellenir; yoksa mobild
 | Panik / yıkıcı eylem | `#E11D48`, uyarı `#F59E0B` |
 | Yazı | Inter Variable, JetBrains Mono Variable (paket içinde, uzaktan font yok) |
 
-Neon ışın, WebGL arka plan, sürekli animasyon, kesik köşe ve emoji ikon **yoktur**. Renkler
+Neon ışın, WebGL arka plan, boşta süren animasyon, kesik köşe ve emoji ikon **yoktur** (yükleme iskeletinin
+parıltısı yalnız bir şey yüklenirken çalışır). Renkler
 bileşenlerde ham hex yerine tema değişkenleriyle kullanılır. Erişilebilirlik: 4.5:1 kontrast,
 görünür odak, ikon düğmelerinde `aria-label`, `prefers-reduced-motion`.
 

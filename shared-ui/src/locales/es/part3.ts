@@ -52,7 +52,6 @@ const part: Dictionary = {
   "Yerel özet": "Resumen local",
   "Sayfa özeti": "Resumen de la página",
   "Sayfa cihazınızda okunuyor ve özetleniyor…": "La página se está leyendo y resumiendo en su equipo…",
-  "{0} KELİME • SUNUCU YOK": "{0} PALABRAS • SIN SERVIDOR",
   "Sekme süpürgesi": "Barredora de pestañas",
   "“{0}” açık kalır; aynı konudaki sekmeler kapanır.": "«{0}» queda abierta; las del mismo tema se cierran.",
   "Bu sekmeyle aynı konuda başka sekme bulunamadı.": "No hay otra pestaña sobre el mismo tema.",

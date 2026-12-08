@@ -203,7 +203,8 @@ describe('SummaryPanel', () => {
       }),
     );
     expect(await screen.findByText('Birinci cümle burada.')).toBeInTheDocument();
-    expect(screen.getByText(/321 KELİME/)).toBeInTheDocument();
+    expect(screen.getByText('321 kelime')).toBeInTheDocument();
+    expect(screen.getByText('Cihaz içi özet')).toBeInTheDocument();
     expect(screen.getByText('Başlık')).toBeInTheDocument();
   });
 

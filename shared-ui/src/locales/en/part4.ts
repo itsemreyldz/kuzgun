@@ -14,6 +14,18 @@ const part: Dictionary = {
   "USB anahtarı": "USB key",
   "Ertelenen sekmeler": "Snoozed tabs",
   "Uygulama": "Application",
+  "Sayfa verisi": "Page data",
+  "Sayfalar okunuyor…": "Reading the pages…",
+  "Yerel ağ": "Local network",
+  "Cihaz içi özet": "On-device summary",
+  "Cihaz içi tarama": "On-device scan",
+  "Yerel model": "Local model",
+  "Kopyalanamadı.": "Could not copy.",
+  "Notlara kaydedildi.": "Saved to notes.",
+  "Kopyalandı": "Copied",
+  "Notlara kaydet": "Save to notes",
+  "{0} kelime": "{0} words",
+  "{0} dk okuma": "{0} min read",
 };
 
 export default part;

@@ -2,7 +2,7 @@
 // exists and is unlocked.
 import assert from 'node:assert/strict';
 import { unlock } from './hooks.mjs';
-import { besidePanel, evalInPane, invoke, paneKey, paneRead, session, shot, sleep, tabMenu, text, tool, typeAddress, until, visiblePanes } from './helpers.mjs';
+import { evalInPane, invoke, paneKey, paneRead, session, shot, sleep, tabMenu, text, tool, typeAddress, until, visiblePanes, closeSettings, settingSwitch, toggleSetting } from './helpers.mjs';
 import { startSite } from './server.mjs';
 
 const $ = (sel) => session.browser.$(sel);
@@ -34,7 +34,6 @@ const paneId = (label) => label.replace(/^pane-/, '');
 const activeIndex = () => session.browser.execute(() => [...document.querySelectorAll('[role="tab"]')].findIndex((t) => t.getAttribute('aria-selected') === 'true'));
 /** Size of the window's content in physical pixels. */
 const inner = () => session.browser.execute(() => ({ w: window.innerWidth * devicePixelRatio, h: window.innerHeight * devicePixelRatio }));
-const toggleSetting = (label) => click(`//aside//div[normalize-space(text())="${label}"]/../../button[@role="switch"]`);
 
 before(async () => {
   site = await startSite();
@@ -108,11 +107,25 @@ describe('KUZGUN desktop — window layout', function () {
     await until('one page again', async () => (await visiblePanes()).length === 1);
   });
 
-  it('keeps the page usable beside Settings, and reaches the bottom without a status bar', async () => {
+  it('opens Settings as a page of its own, and the site reaches the bottom without a status bar', async () => {
     await tool('Ayarlar');
-    await until('page beside the panel', besidePanel);
+    await until('settings instead of the site', async () => (await visiblePanes()).length === 0);
+    await $(settingSwitch('Alt durum çubuğu')).waitForDisplayed({ timeout: 10000 });
+    // It fills the page area, and what is drawn in the middle belongs to it.
+    const drawn = await session.browser.execute(() => {
+      const page = document.querySelector('[data-testid="settings"]');
+      const box = page.getBoundingClientRect();
+      return {
+        height: box.height / window.innerHeight,
+        width: box.width / window.innerWidth,
+        middle: page.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)),
+      };
+    });
+    assert.ok(drawn.height > 0.7 && drawn.width > 0.9 && drawn.middle, JSON.stringify(drawn));
+    await sleep(500);
+    await shot('42-settings');
     await toggleSetting('Alt durum çubuğu');
-    await closePanel();
+    await closeSettings();
     await until('page reaches the bottom edge', async () => {
       const [page] = await visiblePanes();
       const { h } = await inner();
@@ -120,32 +133,35 @@ describe('KUZGUN desktop — window layout', function () {
     });
     await shot('42-no-status-bar');
     await tool('Ayarlar');
-    await $('aside button[role="switch"]').waitForExist({ timeout: 5000 });
+    await $(settingSwitch('Alt durum çubuğu')).waitForExist({ timeout: 10000 });
     // Back on, with a second change made before the first one is saved: neither may undo the other.
-    await session.browser.executeAsync((done) => {
-      const flip = (label) =>
-        document.evaluate(`//aside//div[normalize-space(text())="${label}"]/../../button[@role="switch"]`, document, null, 9, null).singleNodeValue.click();
-      flip('Alt durum çubuğu');
-      queueMicrotask(() =>
-        queueMicrotask(() => {
-          flip('Aynı siteyi grupla');
-          done();
-        }),
-      );
-    });
+    await session.browser.executeAsync(
+      (bar, group, done) => {
+        const flip = (path) => document.evaluate(path, document, null, 9, null).singleNodeValue.click();
+        flip(bar);
+        queueMicrotask(() =>
+          queueMicrotask(() => {
+            flip(group);
+            done();
+          }),
+        );
+      },
+      settingSwitch('Alt durum çubuğu'),
+      settingSwitch('Aynı siteyi grupla'),
+    );
     await until('both saved', async () => {
       const { settings } = (await invoke('vault_snapshot')).data;
       return settings.show_status_bar && settings.group_tabs;
     });
     await until('the bar is back', () => session.browser.execute(() => !!document.querySelector('[data-testid="browser"] > footer')));
     await toggleSetting('Aynı siteyi grupla');
-    await closePanel();
+    await closeSettings();
   });
 
   it('moves the tabs to a side rail', async () => {
     await tool('Ayarlar');
     await toggleSetting('Dikey sekmeler');
-    await closePanel();
+    await closeSettings();
     await until('page right of the rail', async () => {
       const rail = await session.browser.execute(() => document.querySelector('nav[aria-label="Dikey sekmeler"]')?.getBoundingClientRect().right * devicePixelRatio);
       const [page] = await visiblePanes();
@@ -154,7 +170,7 @@ describe('KUZGUN desktop — window layout', function () {
     await shot('43-vertical-tabs');
     await tool('Ayarlar');
     await toggleSetting('Dikey sekmeler');
-    await closePanel();
+    await closeSettings();
   });
 
   it('switches the whole look with a theme', async () => {

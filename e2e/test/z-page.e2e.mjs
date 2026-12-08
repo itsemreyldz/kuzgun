@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { PICK_DIR } from './hooks.mjs';
-import { besidePanel, invoke, paneKey, paneRead, session, shot, sleep, text, tool, typeAddress, until, visiblePanes } from './helpers.mjs';
+import { besidePanel, invoke, paneKey, paneRead, session, shot, sleep, text, tool, typeAddress, until, visiblePanes, closeSettings } from './helpers.mjs';
 import { startSite } from './server.mjs';
 
 const $ = (sel) => session.browser.$(sel);
@@ -204,13 +204,18 @@ describe('KUZGUN desktop — page tools', function () {
   });
 
   it('warms the light over open pages at once', async () => {
+    const warmth = async (value) => {
+      const select = await $('//section[@data-testid="settings"]//label[contains(normalize-space(.),"Göz dinlendirme")]//select');
+      await select.waitForExist({ timeout: 10000 });
+      await select.selectByAttribute('value', String(value));
+    };
     const news = (await visiblePanes())[0];
     await tool('Ayarlar');
-    await choose('Göz dinlendirme', 22);
+    await warmth(22);
     await until('warm layer', async () => (await count(news.label, '[data-kz-warm]')) === 1);
-    await choose('Göz dinlendirme', 0);
+    await warmth(0);
     await until('layer gone', async () => (await count(news.label, '[data-kz-warm]')) === 0);
-    await closePanel();
+    await closeSettings();
     assert.equal((await text('[role="alert"]')) ?? '', '');
   });
 });

@@ -137,6 +137,18 @@ export async function tool(name) {
   await item.click();
 }
 
+/** `kuzgun://settings` is a tab of its own; these reach into it. */
+export const settingSwitch = (label) => `//section[@data-testid="settings"]//div[normalize-space(text())="${label}"]/../../button[@role="switch"]`;
+export async function toggleSetting(label) {
+  const button = await b().$(settingSwitch(label));
+  await button.waitForClickable({ timeout: 10000 });
+  await button.click();
+}
+export async function closeSettings() {
+  await b().keys(['Control', 'w']);
+  await b().$('[data-testid="settings"]').waitForExist({ reverse: true, timeout: 5000 });
+}
+
 /** Pick an entry of a tab's context menu (index in strip order); more names walk into submenus. */
 export async function tabMenu(index, ...names) {
   const tabs = await b().$$('[role="tab"]');

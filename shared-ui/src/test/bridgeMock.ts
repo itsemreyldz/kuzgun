@@ -120,6 +120,7 @@ export const bridgeModule = {
     networkOpen: fn(),
     onNetwork: fn(),
     comparePages: fn(),
+    paneFavicon: vi.fn(async (): Promise<string | null> => null),
     phonePick: fn(),
     phoneDrop: fn(),
     phoneText: fn(),

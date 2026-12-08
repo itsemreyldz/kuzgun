@@ -42,6 +42,13 @@ describe('kuzgun://settings', () => {
     expect(sessionOf(ui().tabs).map((t) => t.url)).toEqual(['https://a.example/']);
   });
 
+  it('returns to the page it was opened from when closed', () => {
+    useUI.setState({ tabs: [makeTab({ id: 'a', url: 'https://a.example/' }), makeTab({ id: 'b', url: 'https://b.example/' })], activeTabId: 'a' });
+    act(() => ui().openSettings());
+    act(() => ui().closeTab(ui().activeTabId!));
+    expect(ui().activeTabId).toBe('a');
+  });
+
   it('opens by its address and is left by typing another', async () => {
     await act(() => ui().navigate('a', 'kuzgun://settings'));
     expect(settingsTabs()).toHaveLength(1);

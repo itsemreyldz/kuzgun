@@ -382,7 +382,6 @@ const part: Dictionary = {
   "İkinci kasayı sil": "Eliminar la segunda bóveda",
   "Ertelenmiş sekme yok.": "No hay pestañas pospuestas.",
   "{0} ertelemesini sil": "Eliminar el aplazamiento de {0}",
-  "SİTE GİZLİLİĞİ": "PRIVACIDAD DEL SITIO",
   "Açık bir web sayfası yok": "No hay ninguna página abierta",
   "Gizlilik Kalkanı Durumu": "Estado del Escudo de privacidad",
   "Kalkan kapalı: izleyiciler engellenmiyor.": "El Escudo está apagado: no se bloquean rastreadores.",

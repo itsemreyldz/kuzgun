@@ -237,6 +237,26 @@ pub(super) fn read_stream(stream: &IStream) -> windows_core::Result<Vec<u8>> {
     }
 }
 
+/// The icon the engine already holds for this page, as a PNG; nothing is fetched for it.
+pub fn favicon(platform: &PlatformWebview, reply: Sender<Vec<u8>>) {
+    let done = GetFaviconCompletedHandler::create(Box::new(move |result, stream| {
+        result?;
+        if let Some(stream) = stream {
+            let _ = reply.send(read_stream(&stream)?);
+        }
+        Ok(())
+    }));
+    // SAFETY: called by `with_webview` on the owning thread. On failure the sender is
+    // dropped and the waiting command reports "no icon".
+    let _ = unsafe {
+        platform
+            .controller()
+            .CoreWebView2()
+            .and_then(|core| core.cast::<ICoreWebView2_15>())
+            .and_then(|core| core.GetFavicon(COREWEBVIEW2_FAVICON_IMAGE_FORMAT_PNG, &done))
+    };
+}
+
 /// A PNG of what the page currently shows.
 pub fn capture_png(platform: &PlatformWebview, reply: Sender<Result<Vec<u8>, String>>) {
     // SAFETY: an empty in-memory stream.

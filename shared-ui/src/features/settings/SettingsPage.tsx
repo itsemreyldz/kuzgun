@@ -74,7 +74,7 @@ export default function SettingsPage() {
   };
 
   return (
-    <section aria-label={tx('Ayarlar')} className="flex h-full min-h-0 flex-col bg-obsidian md:flex-row">
+    <section aria-label={tx('Ayarlar')} data-testid="settings" className="flex h-full min-h-0 flex-col bg-obsidian md:flex-row">
       <nav aria-label={tx('Ayar bölümleri')} className="shrink-0 overflow-x-auto border-b border-line p-2 md:w-56 md:overflow-y-auto md:border-r md:border-b-0 md:p-3">
         <h1 className="mb-3 hidden px-2 text-lg font-semibold md:block">{tx('Ayarlar')}</h1>
         <ul className="flex gap-1 md:flex-col">

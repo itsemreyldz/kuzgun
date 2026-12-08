@@ -382,7 +382,6 @@ const part: Dictionary = {
   "İkinci kasayı sil": "Delete the second vault",
   "Ertelenmiş sekme yok.": "No snoozed tabs.",
   "{0} ertelemesini sil": "Delete the snooze of {0}",
-  "SİTE GİZLİLİĞİ": "SITE PRIVACY",
   "Açık bir web sayfası yok": "No web page is open",
   "Gizlilik Kalkanı Durumu": "Privacy Shield status",
   "Kalkan kapalı: izleyiciler engellenmiyor.": "The Shield is off: trackers are not blocked.",

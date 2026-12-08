@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PICK_DIR } from './hooks.mjs';
-import { invoke, paneKey, paneRead, session, shot, sleep, text, tool, typeAddress, until, visiblePanes } from './helpers.mjs';
+import { invoke, paneKey, paneRead, session, shot, sleep, text, tool, typeAddress, until, visiblePanes, closeSettings, toggleSetting } from './helpers.mjs';
 import { startSite } from './server.mjs';
 
 const $ = (sel) => session.browser.$(sel);
@@ -157,8 +157,8 @@ describe('KUZGUN desktop — local assistant', function () {
 
   it('explains a double-clicked word beside it', async () => {
     await tool('Ayarlar');
-    await toggle('Çift tıklayınca anlamını göster');
-    await closePanel();
+    await toggleSetting('Çift tıklayınca anlamını göster');
+    await closeSettings();
     const target = await openTab('/hedef', 'Hedef Yazısı');
     const point = await paneRead(
       target.label,
@@ -176,8 +176,8 @@ describe('KUZGUN desktop — local assistant', function () {
     await until('meaning shown', async () => /Sözcüğün anlamı\./.test(await inPage(target.label, '[data-kz-bubble]')), { timeout: 20000 });
     await shot('63-dictionary');
     await tool('Ayarlar');
-    await toggle('Çift tıklayınca anlamını göster');
-    await closePanel();
+    await toggleSetting('Çift tıklayınca anlamını göster');
+    await closeSettings();
   });
 
   it('reads a marked area with the magic lens and shows its translation', async () => {

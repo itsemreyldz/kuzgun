@@ -239,12 +239,19 @@ export function Modal({
   onClose,
   children,
   className = 'max-w-lg',
+  icon,
+  actions,
+  footer,
 }: {
   title: string;
   description?: ReactNode;
   onClose: () => void;
   children: ReactNode;
   className?: string;
+  /** With an icon the dialog is a result panel: icon, title, actions and a close button on top. */
+  icon?: ReactNode;
+  actions?: ReactNode;
+  footer?: ReactNode;
 }) {
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
@@ -264,11 +271,21 @@ export function Modal({
         aria-labelledby={id}
         className={`glass kz-pop max-h-full w-full overflow-y-auto rounded-lg p-5 shadow-2xl ${className}`}
       >
-        <h2 id={id} className="text-base font-semibold">
-          {title}
-        </h2>
+        <div className="flex items-center gap-2">
+          {icon && <span className="text-accent">{icon}</span>}
+          <h2 id={id} className="min-w-0 flex-1 text-base font-semibold">
+            {title}
+          </h2>
+          {actions}
+          {icon && (
+            <IconButton label={tx('Kapat')} onClick={onClose} data-autofocus>
+              <CloseIcon width={16} height={16} />
+            </IconButton>
+          )}
+        </div>
         {description && <div className="mt-1 text-[13px] text-ink-dim">{description}</div>}
         {children}
+        {footer && <div className="-mx-5 mt-4 -mb-5">{footer}</div>}
       </div>
     </div>,
     document.body,
@@ -284,11 +301,13 @@ export function Drawer({
   onClose,
   children,
   actions,
+  icon,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
   actions?: ReactNode;
+  icon?: ReactNode;
 }) {
   const id = useId();
   const box = useRef<HTMLElement>(null);
@@ -301,6 +320,7 @@ export function Drawer({
         className="glass kz-slide fixed bottom-[var(--kz-status,26px)] right-0 top-[81px] z-40 flex w-[var(--kz-drawer)] flex-col border-y-0 border-r-0"
       >
         <header className="flex min-h-11 items-center gap-2 border-b border-line pl-4 pr-2">
+          {icon && <span className="text-accent">{icon}</span>}
           <h2 id={id} className="flex-1 text-[13px] font-semibold">
             {title}
           </h2>

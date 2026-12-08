@@ -52,7 +52,6 @@ const part: Dictionary = {
   "Yerel özet": "Локальная сводка",
   "Sayfa özeti": "Краткое содержание",
   "Sayfa cihazınızda okunuyor ve özetleniyor…": "Страница читается и пересказывается на вашем устройстве…",
-  "{0} KELİME • SUNUCU YOK": "СЛОВ: {0} • БЕЗ СЕРВЕРА",
   "Sekme süpürgesi": "Метла вкладок",
   "“{0}” açık kalır; aynı konudaki sekmeler kapanır.": "«{0}» остаётся; вкладки на ту же тему закроются.",
   "Bu sekmeyle aynı konuda başka sekme bulunamadı.": "Других вкладок на эту тему нет.",

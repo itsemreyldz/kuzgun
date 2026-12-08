@@ -382,7 +382,6 @@ const part: Dictionary = {
   "İkinci kasayı sil": "Supprimer le second coffre",
   "Ertelenmiş sekme yok.": "Aucun onglet reporté.",
   "{0} ertelemesini sil": "Supprimer le report de {0}",
-  "SİTE GİZLİLİĞİ": "CONFIDENTIALITÉ DU SITE",
   "Açık bir web sayfası yok": "Aucune page ouverte",
   "Gizlilik Kalkanı Durumu": "État du Bouclier",
   "Kalkan kapalı: izleyiciler engellenmiyor.": "Bouclier coupé : les traqueurs ne sont pas bloqués.",

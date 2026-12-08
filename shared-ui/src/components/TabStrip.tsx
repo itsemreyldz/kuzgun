@@ -11,7 +11,7 @@ import { hostOf } from '../lib/url';
 import type { Tab } from '../lib/types';
 import { Menu, type MenuItem } from './Menu';
 import { IconButton } from './ui';
-import { ClockIcon, CloseIcon, EyeOffIcon, MoonIcon, MuteIcon, PinIcon, PlusIcon, SplitIcon, VolumeIcon } from './icons';
+import { ClockIcon, CloseIcon, EyeOffIcon, GearIcon, MoonIcon, MuteIcon, PinIcon, PlusIcon, SplitIcon, VolumeIcon } from './icons';
 
 /** Minutes offered for a tab countdown. */
 const COUNTDOWNS = [5, 15, 25, 60];
@@ -222,7 +222,7 @@ export function TabStrip({ vertical = false }: { vertical?: boolean }) {
                   : undefined
             }
           >
-            {t.isPrivate ? <EyeOffIcon width={11} height={11} /> : t.asleep ? <MoonIcon width={11} height={11} /> : monogram(t)}
+            {t.isPrivate ? <EyeOffIcon width={11} height={11} /> : t.asleep ? <MoonIcon width={11} height={11} /> : t.view ? <GearIcon width={11} height={11} /> : monogram(t)}
           </span>
           {!iconOnly && <span className="truncate">{t.title}</span>}
           {!iconOnly && t.alarmAt !== null && <ClockIcon width={11} height={11} className="shrink-0 text-warn" aria-label={tx('Geri sayım sürüyor')} />}
