@@ -2,6 +2,8 @@
 //! files are downloaded as they are; playlists and format changes use the
 //! user's own ffmpeg. Protected (DRM) and YouTube streams are not offered.
 
+pub mod page;
+
 use crate::{tools, AppState, CmdError, CmdResult};
 use core_vault::{
     ai,
@@ -66,6 +68,7 @@ pub fn note(pane: &str, page: &str, url: &str, media_request: bool) -> bool {
 
 pub fn forget() {
     SEEN.lock().clear();
+    page::forget();
 }
 
 #[derive(Debug, Serialize, PartialEq)]
@@ -197,39 +200,61 @@ pub(crate) fn reachable(shield: &Shield, target: &Url, page: &Url) -> bool {
         && !shield.check(&request).is_blocked()
 }
 
-fn download(shield: &Shield, url: &str, page: &str, to: &Path) -> CmdResult<()> {
+/// Other sites learn only which site asked, not which page, as in the engine.
+fn referrer(target: &Url, page: &Url) -> String {
+    if target.origin() == page.origin() {
+        without_fragment(page.as_str()).to_string()
+    } else {
+        format!("{}/", page.origin().ascii_serialization())
+    }
+}
+
+/// Ask for a file of the page, following redirects past the same guards.
+fn open(shield: &Shield, url: &str, page: &Url) -> CmdResult<(Url, crate::downloads::segmented::Response)> {
     let refused = || CmdError::new("blocked", "this file cannot be saved");
-    let offline = |e: ureq::Error| CmdError::new("network", e.to_string());
-    let io = |e: std::io::Error| CmdError::new("io", e.to_string());
-    let page = Url::parse(page).map_err(|_| refused())?;
     let mut target = Url::parse(url).map_err(|_| refused())?;
     let config = ureq::Agent::config_builder().timeout_connect(Some(Duration::from_secs(15))).max_redirects(0).build();
     let agent = ureq::Agent::new_with_config(config);
     for _ in 0..HOPS {
-        if !reachable(shield, &target, &page) {
+        if !reachable(shield, &target, page) {
             return Err(refused());
         }
-        let mut response = agent.get(target.as_str()).header("referer", page.as_str()).call().map_err(offline)?;
-        if response.status().is_redirection() {
-            let next = response.headers().get("location").and_then(|v| v.to_str().ok());
-            target = next.and_then(|to| target.join(to).ok()).ok_or_else(refused)?;
-            continue;
+        let response = agent
+            .get(target.as_str())
+            .header("referer", referrer(&target, page))
+            .call()
+            .map_err(|e| CmdError::new("network", e.to_string()))?;
+        if !response.status().is_redirection() {
+            return Ok((target, response));
         }
-        // Written beside the target and renamed, so a broken download leaves nothing.
-        let part = to.with_extension("part");
-        let result = (|| {
-            let mut file = std::fs::File::create(&part).map_err(io)?;
-            let mut body = std::io::Read::take(response.body_mut().with_config().limit(MAX_DOWNLOAD).reader(), MAX_DOWNLOAD);
-            std::io::copy(&mut body, &mut file).map_err(io)?;
-            drop(file);
-            std::fs::rename(&part, to).map_err(io)
-        })();
-        if result.is_err() {
-            let _ = std::fs::remove_file(&part);
-        }
-        return result;
+        let next = response.headers().get("location").and_then(|v| v.to_str().ok());
+        target = next.and_then(|to| target.join(to).ok()).ok_or_else(refused)?;
     }
     Err(refused())
+}
+
+/// Written beside the target and renamed, so a broken download leaves nothing.
+fn store(mut response: crate::downloads::segmented::Response, to: &Path) -> CmdResult<()> {
+    let io = |e: std::io::Error| CmdError::new("io", e.to_string());
+    let part = to.with_extension("part");
+    let result = (|| {
+        let mut file = std::fs::File::create(&part).map_err(io)?;
+        let mut body = std::io::Read::take(response.body_mut().with_config().limit(MAX_DOWNLOAD).reader(), MAX_DOWNLOAD);
+        std::io::copy(&mut body, &mut file).map_err(io)?;
+        drop(file);
+        std::fs::rename(&part, to).map_err(io)?;
+        crate::downloads::segmented::mark_from_web(to);
+        Ok(())
+    })();
+    if result.is_err() {
+        let _ = std::fs::remove_file(&part);
+    }
+    result
+}
+
+fn download(shield: &Shield, url: &str, page: &str, to: &Path) -> CmdResult<()> {
+    let page = Url::parse(page).map_err(|_| CmdError::new("blocked", "this file cannot be saved"))?;
+    store(open(shield, url, &page)?.1, to)
 }
 
 /// Save what the page plays. `format` empty keeps the file as it is.
@@ -310,6 +335,14 @@ mod tests {
         assert!(!list.split(',').any(|p| p == "file"));
         assert_eq!(args.last().unwrap(), "out.mp4");
         assert!(output_extension("exe").is_err());
+    }
+
+    #[test]
+    fn other_sites_learn_only_which_site_asked() {
+        let page = Url::parse("https://a.example/yazi?oturum=1#bas").unwrap();
+        let url = |u: &str| Url::parse(u).unwrap();
+        assert_eq!(referrer(&url("https://cdn.example/a.mp4"), &page), "https://a.example/");
+        assert_eq!(referrer(&url("https://a.example/a.mp4"), &page), "https://a.example/yazi?oturum=1");
     }
 
     #[test]

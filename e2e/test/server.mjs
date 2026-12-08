@@ -37,6 +37,17 @@ export async function startSite() {
       return send('image/png', Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'));
     }
 
+    // A page with a picture behind a script-like address, a counter pixel and a sound.
+    if (url.pathname === '/dosyalar') {
+      return send(
+        'text/html; charset=utf-8',
+        '<!doctype html><meta charset="utf-8"><title>Dosyalar</title><img src="/resim.php?n=1" alt=""><img src="/favicon.ico" alt=""><audio src="/ton.wav" preload="none" controls></audio>',
+      );
+    }
+    if (url.pathname === '/resim.php') {
+      return send('image/svg+xml', '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="48"><rect width="64" height="48" fill="teal"/></svg>');
+    }
+
     if (url.pathname.startsWith('/v1/')) {
       // A stand-in for the user's own model server, in the OpenAI wire format.
       const parts = [];

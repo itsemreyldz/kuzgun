@@ -221,7 +221,7 @@ pub fn reset(app: &AppHandle, state: &AppState, ids: Option<Vec<String>>) -> Cmd
     Ok(())
 }
 
-fn label(id: &str) -> String {
+pub(crate) fn label(id: &str) -> String {
     format!("pane-{id}")
 }
 

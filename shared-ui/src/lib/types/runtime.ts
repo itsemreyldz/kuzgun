@@ -80,6 +80,17 @@ export interface DownloadItem {
   parts?: number;
 }
 
+/** A picture, sound or video the open page points at. */
+export interface PageFile {
+  kind: 'image' | 'audio' | 'video';
+  url: string;
+  name: string;
+  host: string;
+  /** 0 = not known */
+  width: number;
+  height: number;
+}
+
 /** Why a tab shows an error screen instead of its page. */
 export interface TabError {
   code: 'dns' | 'connect' | 'timeout' | 'offline' | 'certificate' | 'engine' | 'blocked' | 'lookalike' | 'insecure';

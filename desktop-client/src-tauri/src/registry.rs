@@ -52,6 +52,8 @@ macro_rules! app_handlers {
             download_hash,
             fetching::download_url,
             fetching::download_split,
+            media::page::page_files,
+            media::page::page_files_save,
             download_remove,
             download_save,
             download_reveal,

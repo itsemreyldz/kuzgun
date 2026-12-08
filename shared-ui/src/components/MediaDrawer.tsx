@@ -10,6 +10,7 @@ import * as aloud from '../lib/readAloud';
 import { useReadAloud } from '../lib/readAloud';
 import type { FoundMedia, MediaPlayer } from '../lib/types';
 import { Button, Drawer, inputClass } from './ui';
+import { PageFiles } from '../features/media/PageFiles';
 
 const heading = 'telemetry mb-1 mt-4 text-ink-dim';
 
@@ -242,6 +243,7 @@ export default function MediaDrawer() {
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
         <Players />
         <Downloads />
+        <PageFiles />
         <Listen />
       </div>
     </Drawer>

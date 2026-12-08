@@ -98,6 +98,31 @@ describe('KUZGUN desktop — media and files', function () {
     await closePanel();
   });
 
+  it('lists the pictures and sounds of a page and saves the chosen ones to a folder', async () => {
+    clearPicked('resim.svg');
+    await openTab('/dosyalar', 'Dosyalar');
+    await tool('Medya ve sesli dinle');
+    await click('button=Sayfayı tara');
+    const section = 'section[aria-label="Sayfadaki görsel ve sesler"]';
+    await until('listed', async () => /resim\.php[\s\S]*ton\.wav/.test(await text(section)), { timeout: 15000 });
+    assert.match(await text(section), /64×48/);
+    assert.doesNotMatch(await text(section), /favicon/);
+    await shot('70b-page-files');
+    pick(PICK_DIR);
+    const had = new Set(readdirSync(PICK_DIR));
+    await click(`//section[@aria-label="Sayfadaki görsel ve sesler"]//label[normalize-space()="Tümünü seç"]`);
+    await click('button=Klasöre kaydet (2)');
+    await written('resim.svg');
+    const added = await until('both saved', () => {
+      const now = readdirSync(PICK_DIR).filter((n) => !had.has(n) && !n.endsWith('.part'));
+      return now.length === 2 && now;
+    });
+    assert.ok(added.some((n) => /^ton.*\.wav$/.test(n)), added.join());
+    assert.match(readFileSync(join(PICK_DIR, 'resim.svg'), 'utf8'), /^<svg/);
+    assert.match(readFileSync(join(PICK_DIR, 'resim.svg:Zone.Identifier'), 'utf8'), /ZoneId=3/);
+    await closePanel();
+  });
+
   it('reads an article aloud with a voice installed on this computer', async () => {
     await openTab('/hedef', 'Hedef Yazısı');
     await tool('Medya ve sesli dinle');

@@ -76,6 +76,7 @@ const TABLE: &[(&str, [&str; 5])] = &[
     ("Eklenti arşivi", ["Extension archive", "Erweiterungsarchiv", "Архив расширения", "Archivo de extensión", "Archive d’extension"]),
     ("Ses veya video", ["Audio or video", "Audio oder Video", "Аудио или видео", "Audio o vídeo", "Audio ou vidéo"]),
     ("Altyazı", ["Subtitles", "Untertitel", "Субтитры", "Subtítulos", "Sous-titres"]),
+    ("Kaydedilecek klasör", ["Folder to save in", "Zielordner", "Папка для сохранения", "Carpeta de destino", "Dossier de destination"]),
     ("Medya", ["Media", "Medien", "Медиа", "Multimedia", "Média"]),
     ("Parola dışa aktarımı", ["Password export", "Passwortexport", "Экспорт паролей", "Exportación de contraseñas", "Export de mots de passe"]),
     ("KUZGUN eşitleme paketi", ["KUZGUN sync package", "KUZGUN-Abgleichpaket", "Пакет синхронизации KUZGUN", "Paquete de sincronización de KUZGUN", "Paquet de synchronisation KUZGUN"]),

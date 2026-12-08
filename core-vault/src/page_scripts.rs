@@ -18,6 +18,7 @@ pub const CODE_FILL_JS: &str = include_str!("page_scripts/code_fill.js");
 const LOGIN_FILL_JS: &str = include_str!("page_scripts/login_fill.js");
 /// Per-tab loudness; installed in every frame, does nothing until asked.
 pub const VOLUME_JS: &str = include_str!("page_scripts/volume.js");
+pub const PAGE_FILES_JS: &str = include_str!("page_scripts/page_files.js");
 pub(crate) const TOOLS_JS: &str = include_str!("page_scripts/tools.js");
 const CARD_FILL_JS: &str = include_str!("page_scripts/card_fill.js");
 pub const LOGIN_CAPTURE_JS: &str = include_str!("page_scripts/login_capture.js");

@@ -140,6 +140,15 @@ const part: Dictionary = {
   "Parçalı indir": "Скачать по частям",
   "Sunucu bu dosyayı parçalı vermiyor; indirme eskisi gibi sürüyor.": "Сервер не отдаёт этот файл по частям; загрузка продолжается как прежде.",
   "Dosya adı gerçek türünü gizliyor; indirilmedi.": "Имя файла скрывает его тип; файл не скачан.",
+  "Sayfadaki görsel ve sesler": "Изображения и звуки страницы",
+  "GÖRSEL VE SESLER": "ИЗОБРАЖЕНИЯ И ЗВУКИ",
+  "Sayfayı tara": "Просканировать страницу",
+  "Bu sayfada kaydedilebilecek görsel veya ses bulunamadı.": "На этой странице нечего сохранить.",
+  "Tümünü seç": "Выбрать все",
+  "Klasöre kaydet ({0})": "Сохранить в папку ({0})",
+  "{0} dosya kaydedildi.": "Сохранено файлов: {0}.",
+  "{0} dosya kaydedildi, {1} dosya kaydedilemedi.": "Сохранено: {0}, не удалось: {1}.",
+  "Oturum isteyen dosyalar kaydedilemeyebilir; arka plan resimleri listelenmez.": "Файлы, требующие входа, могут не сохраниться; фоновые картинки не показываются.",
 };
 
 export default part;

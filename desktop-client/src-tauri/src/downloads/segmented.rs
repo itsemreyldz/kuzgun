@@ -4,9 +4,9 @@
 
 use crate::gamer::Throttle;
 use parking_lot::Mutex;
-use std::fs::{self, File, OpenOptions};
+use std::fs::{File, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom, Write};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 use tauri::Url;
@@ -66,7 +66,7 @@ fn header<'a>(response: &'a Response, name: &str) -> Option<&'a str> {
     response.headers().get(name).and_then(|v| v.to_str().ok())
 }
 
-fn percent_decoded(text: &str) -> String {
+pub fn percent_decoded(text: &str) -> String {
     let bytes = text.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
     let mut at = 0;
@@ -268,16 +268,22 @@ impl Job {
             file.set_len(self.total)?;
         }
         drop(file);
-        // Windows asks before running a downloaded program because of this note.
-        // The address is left out of it. A disk without streams has no such note.
-        #[cfg(windows)]
-        {
-            let mut stream = to.as_os_str().to_owned();
-            stream.push(":Zone.Identifier");
-            let _ = fs::write(PathBuf::from(stream), "[ZoneTransfer]\r\nZoneId=3\r\n");
-        }
+        mark_from_web(to);
         Ok(())
     }
+}
+
+/// Windows asks before running a downloaded program because of this note. The
+/// address is left out of it. A disk without streams has no such note.
+pub fn mark_from_web(path: &Path) {
+    #[cfg(windows)]
+    {
+        let mut stream = path.as_os_str().to_owned();
+        stream.push(":Zone.Identifier");
+        let _ = std::fs::write(std::path::PathBuf::from(stream), "[ZoneTransfer]\r\nZoneId=3\r\n");
+    }
+    #[cfg(not(windows))]
+    let _ = path;
 }
 
 /// What the connections of one run share.
