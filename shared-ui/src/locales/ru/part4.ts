@@ -389,6 +389,19 @@ const part: Dictionary = {
   "Çerez gönderilmez, yönlendirme izlenmez.": "Куки не отправляются, перенаправления не выполняются.",
   "Yanıt başlıkları": "Заголовки ответа",
   "Yanıt 2 MB’de kesildi.": "Ответ обрезан на 2 МБ.",
+  "Kayıt": "Запись",
+  "Kayıt 300 MB’ye ulaştı ve durduruldu.": "Запись достигла 300 МБ и остановлена.",
+  "● KAYIT • DURDUR": "● ЗАПИСЬ • СТОП",
+  "EKRAN KAYDI": "ЗАПИСЬ ЭКРАНА",
+  "Sesi de kaydet": "Записывать и звук",
+  "Kaydı başlat": "Начать запись",
+  "Durdur ve kaydet": "Остановить и сохранить",
+  "Neyin kaydedileceğini Windows sorar. Başka sekmeye geçince kayıt sürer.": "Windows спросит, что записывать. Запись идёт и на других вкладках.",
+  "EKRANDAN OKU": "ЧТЕНИЕ С ЭКРАНА",
+  "Ekran görüntüsü al": "Сделать снимок экрана",
+  "Okunacak yeri sürükleyerek seçin; seçmezseniz tümü okunur.": "Выделите область; без выделения читается всё.",
+  "Yazıyı oku": "Прочитать текст",
+  "Görüntü hakkında soru": "Вопрос о картинке",
 };
 
 export default part;

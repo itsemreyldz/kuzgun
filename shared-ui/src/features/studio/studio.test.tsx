@@ -4,9 +4,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import PdfStudio from './PdfStudio';
 import DataReader from './DataReader';
 import ApiStation from './ApiStation';
+import Recorder from './Recorder';
+import { startRecording, useRecording } from './capture';
 import { drawn, paint } from './marks';
 import { bridge } from '../../lib/bridge';
-import { resetUIForTests } from '../../store';
+import { resetUIForTests, useUI } from '../../store';
 import { resetBridgeMock } from '../../test/bridgeMock';
 
 vi.mock('../../lib/bridge', async () => (await import('../../test/bridgeMock')).bridgeModule);
@@ -106,5 +108,63 @@ describe('API station', () => {
     await user.click(screen.getByText('Gönder'));
     expect(b.studioRequest).toHaveBeenCalledWith({ method: 'POST', url: 'http://localhost:3000/a', headers: [['Authorization', 'Bearer a:b']], body: 'merhaba' });
     expect((await screen.findByTestId('api-answer')).textContent).toContain('"ok": true');
+  });
+});
+
+describe('screen recorder', () => {
+  const stop = vi.fn();
+  class FakeRecorder {
+    static last: FakeRecorder;
+    state = 'inactive';
+    ondataavailable: ((e: { data: Blob }) => void) | null = null;
+    onstop: (() => void) | null = null;
+    constructor() {
+      FakeRecorder.last = this;
+    }
+    start() {
+      this.state = 'recording';
+    }
+    stop() {
+      this.state = 'inactive';
+      this.ondataavailable?.({ data: new Blob(['kayit']) });
+      this.onstop?.();
+    }
+  }
+
+  beforeEach(() => {
+    stop.mockClear();
+    vi.stubGlobal('MediaRecorder', FakeRecorder);
+    const track = { stop, addEventListener: vi.fn() };
+    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getDisplayMedia: vi.fn().mockResolvedValue({ getTracks: () => [track], getVideoTracks: () => [track] }) } });
+    b.recordingSave.mockResolvedValue('C:/kayit.webm');
+    useUI.setState({ phase: 'unlocked', ghost: false });
+  });
+
+  it('saves what was recorded when stopped, and lets the screen go', async () => {
+    const user = userEvent.setup();
+    render(<Recorder />);
+    await user.click(screen.getByText('Kaydı başlat'));
+    await user.click(await screen.findByText('Durdur ve kaydet'));
+    await waitFor(() => expect(b.recordingSave).toHaveBeenCalledTimes(1));
+    expect(new TextDecoder().decode(b.recordingSave.mock.calls[0]![0])).toBe('kayit');
+    expect(stop).toHaveBeenCalled();
+    expect(useRecording.getState().since).toBeNull();
+  });
+
+  it('does not start if the vault was locked while Windows was asking', async () => {
+    const asked = startRecording(false);
+    useUI.setState({ phase: 'locked' });
+    await asked;
+    expect(stop).toHaveBeenCalled();
+    expect(useRecording.getState().since).toBeNull();
+  });
+
+  it('drops the recording when the vault is locked', async () => {
+    await startRecording(false);
+    useUI.setState({ phase: 'locked' });
+    expect(stop).toHaveBeenCalled();
+    expect(useRecording.getState().since).toBeNull();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(b.recordingSave).not.toHaveBeenCalled();
   });
 });

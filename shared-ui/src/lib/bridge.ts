@@ -395,6 +395,15 @@ export const bridge = {
   studioSqlite: (file: string, table: string | null) => call<{ tables: string[]; rows: string[][]; total: number }>('studio_sqlite', { file, table }),
   studioRequest: (request: { method: string; url: string; headers: [string, string][]; body: string }) => call<{ status: number; headers: [string, string][]; body: string; millis: number; truncated: boolean }>('studio_request', { request }),
   textSave: (name: string, content: string) => call<string | null>('studio_save_text', { name, content }),
+  studioReadPicture: (png: string, region: { x: number; y: number; w: number; h: number }) => call<string>('studio_read_picture', { png, region }),
+  recordingSave: async (bytes: Uint8Array) => {
+    try {
+      return await invoke<string | null>('studio_save_recording', bytes);
+    } catch (e) {
+      throw toCmdError(e);
+    }
+  },
+  aiLook: (png: string, question: string) => call<string>('ai_look', { png, question }),
   researchList: () => call<{ topics: Topic[]; reports: Report[] }>('research_list'),
   researchSave: (topic: Topic) => call<void>('research_save', { topic }),
   researchRemove: (id: string) => call<void>('research_remove', { id }),

@@ -65,3 +65,9 @@ fn writes_only_table_files_under_a_plain_name() {
         assert!(table_file(bad).is_err(), "{bad}");
     }
 }
+
+#[test]
+fn only_a_webm_file_is_taken_as_a_recording() {
+    assert!(is_webm(&[0x1A, 0x45, 0xDF, 0xA3, 0, 0]));
+    assert!(!is_webm(b"MZ\x90\x00") && !is_webm(b""));
+}

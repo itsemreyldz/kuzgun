@@ -50,6 +50,7 @@ import {
 } from './icons';
 import { GHOST_SPACE, SPACES, spaceOf } from '../lib/spaces';
 import { StatusPill } from './StatusPill';
+import RecordingChip from '../features/studio/RecordingChip';
 
 function WindowControls({ light = false }: { light?: boolean }) {
   const [maxed, setMaxed] = useState(false);
@@ -508,6 +509,7 @@ export function StatusBar() {
         {shieldOn ? tx('KALKAN AKTİF') : tx('KALKAN KAPALI')}
       </span>
       <OpenWifiChip />
+      <RecordingChip />
       <span className="telemetry shrink-0 text-ink-faint" data-testid="tab-count">
         {tx('{0} SEKME', tabs.length)}{asleep ? tx(' • {0} UYUYOR', asleep) : ''}
       </span>

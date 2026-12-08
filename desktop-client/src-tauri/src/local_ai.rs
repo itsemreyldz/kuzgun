@@ -54,17 +54,29 @@ pub fn embed(config: &LocalConfig, text: &str) -> CmdResult<Vec<f32>> {
     Ok(ai::parse_embedding(&read(response)?)?)
 }
 
-pub(crate) fn chat(config: &LocalConfig, messages: &[Message]) -> CmdResult<String> {
-    // With no model chosen, use the first one the server offers.
-    let model = if config.ai_model.is_empty() {
-        models(&config.ai_endpoint)?.into_iter().next().ok_or_else(|| CmdError::new("ai_no_model", "no model is installed"))?
-    } else {
-        config.ai_model.clone()
-    };
+/// With no model chosen, use the first one the server offers.
+fn model(config: &LocalConfig) -> CmdResult<String> {
+    if !config.ai_model.is_empty() {
+        return Ok(config.ai_model.clone());
+    }
+    models(&config.ai_endpoint)?.into_iter().next().ok_or_else(|| CmdError::new("ai_no_model", "no model is installed"))
+}
+
+fn complete(config: &LocalConfig, body: serde_json::Value) -> CmdResult<String> {
     let url = ai::api_url(&config.ai_endpoint, "chat/completions")?;
-    let body = ai::chat_body(&model, messages)?.to_string();
-    let response = agent(MODEL_TIMEOUT).post(&url).header("content-type", "application/json").send(body).map_err(offline)?;
+    let response = agent(MODEL_TIMEOUT).post(&url).header("content-type", "application/json").send(body.to_string()).map_err(offline)?;
     Ok(ai::parse_chat(&read(response)?)?)
+}
+
+pub(crate) fn chat(config: &LocalConfig, messages: &[Message]) -> CmdResult<String> {
+    complete(config, ai::chat_body(&model(config)?, messages)?)
+}
+
+/// A question about a picture, for a model that can see.
+#[tauri::command]
+pub async fn ai_look(state: State<'_, AppState>, png: String, question: String) -> CmdResult<String> {
+    let config = config(&state)?;
+    blocking(move || complete(&config, ai::look_body(&model(&config)?, &question, &png)?)).await
 }
 
 fn transcribe(config: &LocalConfig, audio: &[u8], file_name: &str, mime: &str, format: &str) -> CmdResult<String> {

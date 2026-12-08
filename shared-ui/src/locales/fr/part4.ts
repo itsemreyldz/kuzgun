@@ -307,7 +307,7 @@ const part: Dictionary = {
   "Sayfa metnini al": "Prendre le texte de la page",
   "Öğeleri topla": "Recueillir des éléments",
   "CSS seçici": "Sélecteur CSS",
-  "Yerel modele sor": "Interroger le modèle local",
+  "Yerel modele sor": "Demander au modèle local",
   "Ne istensin?": "Que doit-il faire ?",
   "Öğeye bas": "Appuyer sur un élément",
   "Öğenin adı": "Nom de l’élément",
@@ -389,6 +389,19 @@ const part: Dictionary = {
   "Çerez gönderilmez, yönlendirme izlenmez.": "Aucun cookie envoyé, redirections non suivies.",
   "Yanıt başlıkları": "En-têtes de réponse",
   "Yanıt 2 MB’de kesildi.": "Réponse coupée à 2 Mo.",
+  "Kayıt": "Enregistrement",
+  "Kayıt 300 MB’ye ulaştı ve durduruldu.": "L’enregistrement a atteint 300 Mo et s’est arrêté.",
+  "● KAYIT • DURDUR": "● ENREG. • ARRÊTER",
+  "EKRAN KAYDI": "ENREGISTREMENT D’ÉCRAN",
+  "Sesi de kaydet": "Enregistrer aussi le son",
+  "Kaydı başlat": "Démarrer l’enregistrement",
+  "Durdur ve kaydet": "Arrêter et enregistrer",
+  "Neyin kaydedileceğini Windows sorar. Başka sekmeye geçince kayıt sürer.": "Windows demande quoi enregistrer. L’enregistrement continue ailleurs.",
+  "EKRANDAN OKU": "LIRE À L’ÉCRAN",
+  "Ekran görüntüsü al": "Faire une capture",
+  "Okunacak yeri sürükleyerek seçin; seçmezseniz tümü okunur.": "Glissez pour choisir ; sans sélection, tout est lu.",
+  "Yazıyı oku": "Lire le texte",
+  "Görüntü hakkında soru": "Question sur l’image",
 };
 
 export default part;

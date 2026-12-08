@@ -6,6 +6,7 @@ import { installSpotlight } from './lib/spotlight';
 import { TabStrip } from './components/TabStrip';
 import { BookmarksDrawer } from './components/BookmarksDrawer';
 import { StatusBar, TitleStrip, TopBar } from './components/Chrome';
+import { useRecording } from './features/studio/capture';
 import { ClearSessionDialog } from './components/ClearSessionDialog';
 import { CommandPalette } from './components/CommandPalette';
 import { DownloadsDrawer } from './components/DownloadsDrawer';
@@ -308,7 +309,9 @@ function Browser() {
   useDueTimers();
   const panel = useUI((s) => s.panel);
   const vertical = useUI((s) => !!s.vault?.data.settings.vertical_tabs);
-  const showStatus = useUI((s) => s.vault?.data.settings.show_status_bar !== false);
+  // While the screen is recorded the bar stays, hidden or not: it says so.
+  const recording = useRecording((s) => s.since !== null);
+  const showStatus = useUI((s) => s.vault?.data.settings.show_status_bar !== false) || recording;
   const noticeOnly = useUI((s) => !showStatus && !!s.toast);
   useEffect(() => {
     // First fill; after that the shell pushes changes (nothing polls while idle).

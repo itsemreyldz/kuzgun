@@ -2,7 +2,7 @@
 //! The API station sends exactly the one request the user wrote: no cookies, no
 //! redirects followed, the reply capped.
 
-use crate::{tools, CmdError, CmdResult};
+use crate::{ocr, tools, CmdError, CmdResult};
 use base64::Engine;
 use rusqlite::{types::ValueRef, Connection, MAIN_DB};
 use serde::{Deserialize, Serialize};
@@ -14,6 +14,9 @@ const MAX_CELL: usize = 500;
 const MAX_TABLES: usize = 200;
 const MAX_REPLY_BYTES: u64 = 2 * 1024 * 1024;
 const MAX_BODY_BYTES: usize = 1024 * 1024;
+const MAX_PICTURE_BYTES: usize = 60 * 1024 * 1024;
+/// The interface stops at 300 MB; a little room for the last piece.
+const MAX_RECORDING_BYTES: usize = 320 * 1024 * 1024;
 const METHODS: [&str; 7] = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
 
 #[derive(Serialize, Debug)]
@@ -163,6 +166,38 @@ pub async fn studio_save_text(app: tauri::AppHandle, name: String, content: Stri
     let Some(path) = tools::pick_save(&app, &name, &extension.to_uppercase(), extension).await else { return Ok(None) };
     std::fs::write(&path, content).map_err(|e| CmdError::new("io", e.to_string()))?;
     Ok(Some(path.display().to_string()))
+}
+
+/// The writing in the chosen part of a picture, read by Windows.
+#[tauri::command]
+pub async fn studio_read_picture(png: String, region: ocr::Region) -> CmdResult<String> {
+    if png.len() > MAX_PICTURE_BYTES / 3 * 4 {
+        return Err(CmdError::new("invalid_input", "the picture is too large"));
+    }
+    let bytes = base64::engine::general_purpose::STANDARD.decode(png).map_err(|_| CmdError::new("invalid_input", "not a picture"))?;
+    tauri::async_runtime::spawn_blocking(move || ocr::read_text(&bytes, region))
+        .await
+        .map_err(CmdError::internal)?
+        .map_err(|e| match e.as_str() {
+            "no_ocr_language" => CmdError::new("no_ocr_language", e),
+            _ => CmdError::new("ocr", e),
+        })
+}
+
+/// A WebM file (the recorder's), written where the user chooses.
+#[tauri::command]
+pub async fn studio_save_recording(app: tauri::AppHandle, request: tauri::ipc::Request<'_>) -> CmdResult<Option<String>> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else { return Err(CmdError::new("invalid_input", "not a recording")) };
+    if !is_webm(bytes) {
+        return Err(CmdError::new("invalid_input", "not a recording"));
+    }
+    let Some(path) = tools::pick_save(&app, "KUZGUN.webm", core_vault::lang::tr("Medya"), "webm").await else { return Ok(None) };
+    std::fs::write(&path, bytes).map_err(|e| CmdError::new("io", e.to_string()))?;
+    Ok(Some(path.display().to_string()))
+}
+
+fn is_webm(bytes: &[u8]) -> bool {
+    bytes.starts_with(&[0x1A, 0x45, 0xDF, 0xA3]) && bytes.len() <= MAX_RECORDING_BYTES
 }
 
 #[cfg(test)]

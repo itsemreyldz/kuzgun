@@ -389,6 +389,19 @@ const part: Dictionary = {
   "Çerez gönderilmez, yönlendirme izlenmez.": "No se envían cookies ni se siguen redirecciones.",
   "Yanıt başlıkları": "Cabeceras de respuesta",
   "Yanıt 2 MB’de kesildi.": "La respuesta se cortó en 2 MB.",
+  "Kayıt": "Grabación",
+  "Kayıt 300 MB’ye ulaştı ve durduruldu.": "La grabación llegó a 300 MB y se detuvo.",
+  "● KAYIT • DURDUR": "● GRABANDO • PARAR",
+  "EKRAN KAYDI": "GRABACIÓN DE PANTALLA",
+  "Sesi de kaydet": "Grabar también el sonido",
+  "Kaydı başlat": "Empezar a grabar",
+  "Durdur ve kaydet": "Parar y guardar",
+  "Neyin kaydedileceğini Windows sorar. Başka sekmeye geçince kayıt sürer.": "Windows pregunta qué grabar. La grabación sigue en otras pestañas.",
+  "EKRANDAN OKU": "LEER DE LA PANTALLA",
+  "Ekran görüntüsü al": "Hacer una captura",
+  "Okunacak yeri sürükleyerek seçin; seçmezseniz tümü okunur.": "Arrastre para elegir; sin selección se lee todo.",
+  "Yazıyı oku": "Leer el texto",
+  "Görüntü hakkında soru": "Pregunta sobre la imagen",
 };
 
 export default part;

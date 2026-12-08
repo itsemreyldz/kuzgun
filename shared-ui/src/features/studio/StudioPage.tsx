@@ -7,6 +7,7 @@ const SECTIONS = [
   { id: 'pdf', name: mark('PDF'), Body: lazy(() => import('./PdfStudio')) },
   { id: 'data', name: mark('Veri'), Body: lazy(() => import('./DataReader')) },
   { id: 'api', name: mark('API'), Body: lazy(() => import('./ApiStation')) },
+  { id: 'record', name: mark('Kayıt'), Body: lazy(() => import('./Recorder')) },
 ] as const;
 
 export default function StudioPage() {
