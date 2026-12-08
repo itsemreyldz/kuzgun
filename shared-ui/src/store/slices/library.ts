@@ -161,7 +161,7 @@ export function librarySlice(ctx: Context) {
       }
       set({ summary: { status: 'loading', url: tab.url, result: null, error: null } });
       try {
-        const result = await bridge.pageSummary(tab.url);
+        const result = await bridge.pageSummary(tab.url, isLive(tab) && !tab.suspended ? tab.id : undefined);
         set({ summary: { status: 'done', url: tab.url, result, error: null } });
       } catch (e) {
         const err = toCmdError(e);

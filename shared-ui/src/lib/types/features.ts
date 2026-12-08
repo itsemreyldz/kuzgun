@@ -155,6 +155,8 @@ export interface PageSummary {
   title: string | null;
   sentences: string[];
   word_count: number;
+  kind?: 'article' | 'video';
+  channel?: string | null;
 }
 
 /** Content-area box in CSS pixels relative to the window (what a native page webview is placed at). */

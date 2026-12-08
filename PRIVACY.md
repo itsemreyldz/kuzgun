@@ -48,7 +48,7 @@ yönlendirdiği** bağlantıların tamamı yazılıdır.
 | Takibe kendi otomasyon adresinizi yazdıysanız | Yalnız bu bilgisayar veya yerel ağınızdaki o adres | Takip adı, sayfa adresi, eski ve yeni değer | Adresi boş bırakın |
 | Ana sayfada "Haberleri getir" dediğinizde veya akış eklerken | Eklediğiniz haber akışının sitesi | IP adresiniz ve istenen akış dosyası; çerez gönderilmez | Akışı kaldırın veya düğmeye basmayın |
 | "Telefon köprüsü"nde bir dosya veya metin hazırladığınızda | Yerel ağınızda QR adresini açan cihaz | Seçtiğiniz dosya veya metin, **şifresiz** (HTTP). Rastgele adresli tek indirmedir ve en çok 5 dakika açıktır | Paneli kapatın |
-| "Sayfayı Özetle" dediğinizde | Açık sayfanın sitesi | Sayfa yeniden istenir; özet cihazda çıkarılır | Kullanmayın |
+| "Sayfayı Özetle" dediğinizde | Açık sayfanın sitesi | Açık sayfa ekranda olduğu gibi okunur; video sayfasında altyazı dosyası siteden istenir. Uyuyan sekmede sayfa yeniden istenir. Özet cihazda çıkarılır | Kullanmayın |
 | Açılıştan kısa süre sonra ve 6 saatte bir | GitHub (sürüm ve filtre listesi) | IP adresiniz ve istek bilgisi | Ayarlar → Otomatik güncelleme |
 | Ağ optimizasyonunu açtığınızda | Cloudflare (1.1.1.1), yanıt vermezse Google (8.8.8.8) | Gezdiğiniz alan adları (şifreli DNS sorgusu) | Varsayılan olarak kapalıdır |
 | "Eşleştirme kodu oluştur" dediğinizde (en çok 5 dakika) | Aynı yerel ağdaki cihazlar | Bu bilgisayarın bir bağlantı noktasını dinlediği; veri yalnız kodu bilen cihaza, şifreli gider | İptal edin veya paneli kapatın |

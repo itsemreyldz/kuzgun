@@ -196,6 +196,17 @@ pub fn evaluate_quietly(wv: &tauri::Webview, script: &str, gesture: bool) -> Cmd
     Ok(reply["result"]["value"].clone())
 }
 
+/// Like [`evaluate_quietly`], for a script that is a promise: the value it resolves to.
+pub fn evaluate_awaiting(wv: &tauri::Webview, script: &str) -> CmdResult<serde_json::Value> {
+    let params = serde_json::json!({ "expression": script, "returnByValue": true, "awaitPromise": true, "timeout": 8000 });
+    let reply = devtools(wv, "Runtime.evaluate", params.to_string())?;
+    let reply: serde_json::Value = serde_json::from_str(&reply).map_err(CmdError::internal)?;
+    if !reply["exceptionDetails"].is_null() {
+        return Err(CmdError::new("engine", "the page could not be read"));
+    }
+    Ok(reply["result"]["value"].clone())
+}
+
 /// Run a script without waiting; safe to call from an engine callback.
 pub fn run_quietly(wv: &tauri::Webview, script: String) {
     #[cfg(windows)]

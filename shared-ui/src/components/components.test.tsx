@@ -304,7 +304,7 @@ describe('RadialCommandRing', () => {
     render(<RadialCommandRing />);
     act(() => openRing());
     await user.click(await screen.findByRole('menuitem', { name: 'Sayfayı Özetle' }));
-    await waitFor(() => expect(b.pageSummary).toHaveBeenCalledWith('https://example.com/article'));
+    await waitFor(() => expect(b.pageSummary).toHaveBeenCalledWith('https://example.com/article', expect.any(String)));
   });
 });
 

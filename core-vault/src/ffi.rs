@@ -124,6 +124,8 @@ pub struct PageSummaryRecord {
     pub title: Option<String>,
     pub sentences: Vec<String>,
     pub word_count: u32,
+    pub kind: String,
+    pub channel: Option<String>,
 }
 
 impl From<summarize::PageSummary> for PageSummaryRecord {
@@ -132,6 +134,8 @@ impl From<summarize::PageSummary> for PageSummaryRecord {
             title: s.title,
             sentences: s.sentences,
             word_count: u32::try_from(s.word_count).unwrap_or(u32::MAX),
+            kind: s.kind,
+            channel: s.channel,
         }
     }
 }

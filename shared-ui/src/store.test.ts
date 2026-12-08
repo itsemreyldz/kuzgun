@@ -248,7 +248,7 @@ describe('summarize', () => {
     await useUI.getState().navigate(id, 'https://example.com/post');
     b.pageSummary.mockResolvedValue({ title: 'T', sentences: ['Bir cümle.'], word_count: 42 });
     await useUI.getState().summarize();
-    expect(b.pageSummary).toHaveBeenCalledWith('https://example.com/post');
+    expect(b.pageSummary).toHaveBeenCalledWith('https://example.com/post', expect.any(String));
     expect(useUI.getState().summary).toMatchObject({ status: 'done', result: { word_count: 42 } });
   });
 

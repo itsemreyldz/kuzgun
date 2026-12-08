@@ -12,9 +12,34 @@ pub struct PageSummary {
     pub title: Option<String>,
     pub sentences: Vec<String>,
     pub word_count: usize,
+    /// "article" or "video".
+    pub kind: String,
+    pub channel: Option<String>,
 }
 
-const SKIP_CONTENT: &[&str] = &["script", "style", "noscript", "svg", "head", "template", "iframe", "canvas"];
+/// What the page script read from the document on screen. Everything in it comes
+/// from the site, so it is bounded before use.
+#[derive(Debug, Default, serde::Deserialize)]
+#[serde(default)]
+pub struct Extract {
+    pub kind: String,
+    pub title: String,
+    pub channel: String,
+    pub description: String,
+    pub transcript: String,
+    pub text: String,
+}
+
+/// The script that produces an [`Extract`] from the document on screen.
+pub const EXTRACT_JS: &str = include_str!("page_scripts/extract.js");
+const MAX_TEXT_CHARS: usize = 200_000;
+/// Fewer words than this is a menu or a footer, not something to summarise.
+const MIN_WORDS: usize = 40;
+
+const SKIP_CONTENT: &[&str] = &[
+    "script", "style", "noscript", "svg", "head", "template", "iframe", "canvas",
+    "nav", "footer", "header", "aside", "button", "select",
+];
 const BLOCK_TAGS: &[&str] = &[
     "p", "div", "br", "li", "ul", "ol", "h1", "h2", "h3", "h4", "h5", "h6", "tr", "article", "section",
     "header", "footer", "blockquote", "pre", "table", "main", "aside", "nav", "form", "dd", "dt",
@@ -95,6 +120,9 @@ pub fn html_to_text(html: &str) -> (Option<String>, String) {
                 skip_until = Some(name.clone());
             } else if BLOCK_TAGS.contains(&name.as_str()) {
                 out.push('\n');
+            } else if name == "a" {
+                // Neighbouring links must not run into one word.
+                out.push(' ');
             }
             i = end + 1;
         } else {
@@ -265,10 +293,40 @@ pub fn fetch_summary(
 /// HTML → summary in one step.
 pub fn summarize_html(html: &str, max_sentences: usize) -> PageSummary {
     let (title, text) = html_to_text(html);
+    summarized(title, &text, max_sentences, "article", None)
+}
+
+/// Summary of the document on screen. A video is read from its captions and description.
+pub fn summarize_extract(page: Extract, max_sentences: usize) -> PageSummary {
+    let clip = |s: &str, n: usize| s.chars().take(n).collect::<String>();
+    let name = |s: &str| Some(clip(&collapse(s), 300)).filter(|s| !s.is_empty());
+    let video = page.kind == "video";
+    let text = if video {
+        // Captions often come without any punctuation: cut them where a breath would be.
+        let spoken = clip(&page.transcript, MAX_TEXT_CHARS);
+        let words: Vec<&str> = spoken.split_whitespace().collect();
+        let marks = spoken.matches(['.', '!', '?', '…']).count();
+        let spoken = if words.len() > 40 * marks.max(1) {
+            words.chunks(25).map(|c| format!("{}.", c.join(" "))).collect::<Vec<_>>().join("\n")
+        } else {
+            spoken.clone()
+        };
+        format!("{}\n{spoken}\n{}", clip(&page.description, 5000), clip(&page.text, 20_000))
+    } else {
+        page.text
+    };
+    let text = clip(&text, MAX_TEXT_CHARS);
+    summarized(name(&page.title), &text, max_sentences, if video { "video" } else { "article" }, name(&page.channel))
+}
+
+fn summarized(title: Option<String>, text: &str, max_sentences: usize, kind: &str, channel: Option<String>) -> PageSummary {
+    let word_count = text.split_whitespace().count();
     PageSummary {
         title,
-        word_count: text.split_whitespace().count(),
-        sentences: summarize_text(&text, max_sentences),
+        word_count,
+        sentences: if word_count < MIN_WORDS { Vec::new() } else { summarize_text(text, max_sentences) },
+        kind: kind.into(),
+        channel,
     }
 }
 
@@ -351,5 +409,47 @@ mod tests {
         let s = split_sentences("Pi is roughly 3.14159 in value. Next one starts here.");
         assert_eq!(s.len(), 2);
         assert!(s[0].contains("3.14159"));
+    }
+
+    #[test]
+    fn menus_and_footers_are_left_out_and_links_keep_their_spaces() {
+        let html = "<body><header>Üst</header><nav><a>Gündem</a></nav><div><a>Hakkında</a><a>Basın</a></div><aside>Reklam</aside><footer>Telif</footer><button>Paylaş</button></body>";
+        assert_eq!(html_to_text(html).1, "Hakkında Basın");
+    }
+
+    fn extract(kind: &str) -> Extract {
+        Extract { kind: kind.into(), title: "Başlık".into(), ..Default::default() }
+    }
+
+    #[test]
+    fn a_page_with_too_little_to_say_gets_no_summary() {
+        let s = summarize_extract(Extract { text: "Hakkında Basın Telif hakkı İletişim İçerik üreticileri Reklam Geliştiriciler.".into(), ..extract("article") }, 4);
+        assert!(s.sentences.is_empty());
+        assert_eq!(s.title.as_deref(), Some("Başlık"));
+        assert_eq!(s.kind, "article");
+        assert_eq!(s.channel, None);
+    }
+
+    #[test]
+    fn a_video_is_summarised_from_its_captions_and_description() {
+        // Automatic captions have no punctuation at all.
+        let transcript = "kuzgunlar alet kullanmayı birbirlerinden öğrenir ve bunu yıllarca hatırlar ".repeat(12);
+        let s = summarize_extract(
+            Extract { channel: "Kuş Kanalı".into(), transcript, description: "Kuzgun zekâsı üzerine kısa bir anlatım.".into(), ..extract("video") },
+            3,
+        );
+        assert_eq!(s.kind, "video");
+        assert_eq!(s.channel.as_deref(), Some("Kuş Kanalı"));
+        assert!(!s.sentences.is_empty() && s.sentences.len() <= 3);
+        assert!(s.sentences.iter().all(|x| x.split_whitespace().count() <= 40), "{:?}", s.sentences);
+        assert!(s.word_count >= 40);
+    }
+
+    #[test]
+    fn what_a_page_sends_is_bounded() {
+        let s = summarize_extract(Extract { text: "uzun bir cümle burada duruyor. ".repeat(40_000), title: "x".repeat(5000), ..extract("evil") }, 3);
+        assert_eq!(s.kind, "article");
+        assert!(s.title.unwrap().chars().count() <= 300);
+        assert!(s.word_count <= MAX_TEXT_CHARS / 4);
     }
 }

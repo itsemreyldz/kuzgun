@@ -52,7 +52,6 @@ const part: Dictionary = {
   "Yerel özet": "Local summary",
   "Sayfa özeti": "Page summary",
   "Sayfa cihazınızda okunuyor ve özetleniyor…": "The page is being read and summarised on your device…",
-  "Bu sayfada özetlenecek kadar düz metin bulunamadı.": "This page does not have enough plain text to summarise.",
   "{0} KELİME • SUNUCU YOK": "{0} WORDS • NO SERVER",
   "Sekme süpürgesi": "Tab sweeper",
   "“{0}” açık kalır; aynı konudaki sekmeler kapanır.": "“{0}” stays open; tabs on the same topic close.",
@@ -437,6 +436,7 @@ const part: Dictionary = {
   "Filtre listesi güncellendi ({0} kural).": "Filter list updated ({0} rules).",
   "KUZGUN güncel.": "KUZGUN is up to date.",
   "KUZGUN ARAMA": "KUZGUN SEARCH",
+  "Bu sayfada özetlenecek yeterli metin veya altyazı bulunamadı.": "Not enough text or captions to summarize on this page.",
 };
 
 export default part;

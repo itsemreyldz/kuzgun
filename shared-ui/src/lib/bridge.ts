@@ -171,7 +171,7 @@ export const bridge = {
   shieldSetSite: (url: string, enabled: boolean) => call<VaultView>('shield_set_site', { url, enabled }),
   onShieldChanged: (cb: () => void): Promise<UnlistenFn> => listen('kuzgun://shield', () => cb()),
 
-  pageSummary: (url: string) => call<PageSummary>('page_summary', { url }),
+  pageSummary: (url: string, id?: string) => call<PageSummary>('page_summary', { url, id: id ?? null }),
 
   ghostBurn: (lockVault: boolean) => call<void>('ghost_burn', { lockVault }),
 

@@ -23,7 +23,7 @@ export function SummaryPanel() {
           {summary.status === 'done' && summary.result && (
             <>
               {summary.result.sentences.length === 0 ? (
-                <p className="py-2 text-sm text-ink-dim">{tx('Bu sayfada özetlenecek kadar düz metin bulunamadı.')}</p>
+                <p className="py-2 text-sm text-ink-dim">{tx('Bu sayfada özetlenecek yeterli metin veya altyazı bulunamadı.')}</p>
               ) : (
                 <ul className="list-disc space-y-2 pl-5 text-sm marker:text-accent">
                   {summary.result.sentences.map((s) => (

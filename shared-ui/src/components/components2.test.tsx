@@ -213,7 +213,7 @@ describe('SummaryPanel', () => {
     render(<SummaryPanel />);
     expect(await screen.findByRole('alert')).toHaveTextContent('bağlantı kurulamadı');
     act(() => useUI.setState({ summary: { status: 'done', url: 'https://e.com/', error: null, result: { title: null, sentences: [], word_count: 3 } } }));
-    expect(await screen.findByText(/düz metin bulunamadı/)).toBeInTheDocument();
+    expect(await screen.findByText(/yeterli metin veya altyazı bulunamadı/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Paneli kapat' }));
     expect(useUI.getState().summary.status).toBe('idle');
   });

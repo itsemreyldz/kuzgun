@@ -11,7 +11,7 @@ use core_vault::{
     memory::SecureBytes,
     migrator::{DecoyKind, HistoryEntry, SessionTab, Settings, Theme, VaultData},
     shield::{ReloadReport, Request, ResourceType, ShieldEvent, Stats, Verdict},
-    summarize::{fetch_summary, PageSummary},
+    summarize::{fetch_summary, summarize_extract, Extract, PageSummary, EXTRACT_JS},
     updater::{pubkey_from_b64, HttpFetcher, Updater, UpdaterConfig, CORE_UPDATE_PUBKEY_B64},
     Error as CoreError, Shield, Vault,
 };

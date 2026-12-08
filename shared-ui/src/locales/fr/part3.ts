@@ -52,7 +52,6 @@ const part: Dictionary = {
   "Yerel özet": "Résumé local",
   "Sayfa özeti": "Résumé de la page",
   "Sayfa cihazınızda okunuyor ve özetleniyor…": "La page est lue et résumée sur votre appareil…",
-  "Bu sayfada özetlenecek kadar düz metin bulunamadı.": "Pas assez de texte à résumer sur cette page.",
   "{0} KELİME • SUNUCU YOK": "{0} MOTS • SANS SERVEUR",
   "Sekme süpürgesi": "Balai d’onglets",
   "“{0}” açık kalır; aynı konudaki sekmeler kapanır.": "« {0} » reste ouvert ; les onglets du même sujet se ferment.",
@@ -437,6 +436,7 @@ const part: Dictionary = {
   "Filtre listesi güncellendi ({0} kural).": "Liste de filtres à jour ({0} règles).",
   "KUZGUN güncel.": "KUZGUN est à jour.",
   "KUZGUN ARAMA": "RECHERCHE KUZGUN",
+  "Bu sayfada özetlenecek yeterli metin veya altyazı bulunamadı.": "Pas assez de texte ni de sous-titres à résumer sur cette page.",
 };
 
 export default part;

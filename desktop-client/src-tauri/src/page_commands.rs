@@ -167,7 +167,14 @@ pub(super) const SUMMARY_SENTENCES: usize = 5;
 /// "Sayfayı Özetle": fetch the page directly from the device (https only,
 /// shield-checked) and summarise it locally. No third-party service is used.
 #[tauri::command]
-pub(crate) async fn page_summary(state: State<'_, AppState>, url: String) -> CmdResult<PageSummary> {
+pub(crate) async fn page_summary(app: AppHandle, state: State<'_, AppState>, url: String, id: Option<String>) -> CmdResult<PageSummary> {
+    // The document on screen is the truth: apps built by script, videos and signed-in pages
+    // only exist there. A sleeping tab has none, so its address is fetched instead.
+    if let Some(wv) = id.as_deref().and_then(|id| panes::webview(&app, id)) {
+        if let Ok(page) = tools::evaluate_awaiting(&wv, EXTRACT_JS).and_then(|v| serde_json::from_value::<Extract>(v).map_err(CmdError::internal)) {
+            return Ok(summarize_extract(page, SUMMARY_SENTENCES));
+        }
+    }
     let shield = state.shield.clone();
     let summary = tauri::async_runtime::spawn_blocking(move || fetch_summary(&url, &shield, SUMMARY_SENTENCES))
         .await

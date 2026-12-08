@@ -52,7 +52,6 @@ const part: Dictionary = {
   "Yerel özet": "Локальная сводка",
   "Sayfa özeti": "Краткое содержание",
   "Sayfa cihazınızda okunuyor ve özetleniyor…": "Страница читается и пересказывается на вашем устройстве…",
-  "Bu sayfada özetlenecek kadar düz metin bulunamadı.": "На странице слишком мало текста для пересказа.",
   "{0} KELİME • SUNUCU YOK": "СЛОВ: {0} • БЕЗ СЕРВЕРА",
   "Sekme süpürgesi": "Метла вкладок",
   "“{0}” açık kalır; aynı konudaki sekmeler kapanır.": "«{0}» остаётся; вкладки на ту же тему закроются.",
@@ -437,6 +436,7 @@ const part: Dictionary = {
   "Filtre listesi güncellendi ({0} kural).": "Список фильтров обновлён (правил: {0}).",
   "KUZGUN güncel.": "У вас последняя версия KUZGUN.",
   "KUZGUN ARAMA": "ПОИСК KUZGUN",
+  "Bu sayfada özetlenecek yeterli metin veya altyazı bulunamadı.": "На этой странице недостаточно текста или субтитров для пересказа.",
 };
 
 export default part;
