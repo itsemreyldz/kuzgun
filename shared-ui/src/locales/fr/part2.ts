@@ -238,7 +238,7 @@ const part: Dictionary = {
   "zayıf": "faible",
   "{0} kayıtta daha aynı": "identique dans {0} autres entrées",
   "Parolalarda ara": "Rechercher un mot de passe",
-  "Ara": "Rechercher",
+  "Ara": "Chercher",
   "Henüz parola yok": "Pas encore de mot de passe",
   "Kayıtlar bu cihazda, şifreli kasanızın içinde durur.": "Les entrées restent sur cet appareil, dans votre coffre chiffré.",
   "Kayıtlı parolalar": "Mots de passe enregistrés",

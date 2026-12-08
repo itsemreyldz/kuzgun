@@ -229,6 +229,7 @@ pub(super) fn burn_traces(app: &AppHandle, state: &AppState) {
     state.forms.clear();
     media::forget();
     wall::forget(None);
+    recall::close();
     phone::stop();
     state.copied.wipe();
     extensions::close_popup(app);
@@ -262,6 +263,9 @@ pub(crate) fn ghost_burn(app: AppHandle, state: State<'_, AppState>, lock_vault:
 #[tauri::command]
 pub(crate) async fn session_clear(app: AppHandle, state: State<'_, AppState>, clear_history: bool) -> CmdResult<VaultView> {
     burn_traces(&app, &state);
+    if clear_history {
+        recall::forget_all(&state);
+    }
     Ok(state
         .edit(|d| {
             d.session.clear();

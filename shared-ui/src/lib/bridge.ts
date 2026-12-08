@@ -73,6 +73,8 @@ import type {
   WallRow,
   PasskeyMeta,
   PasskeyNews,
+  RecallHit,
+  DiffLine,
 } from './types';
 
 /** True when running inside the KUZGUN desktop shell. */
@@ -200,6 +202,12 @@ export const bridge = {
   passkeysList: () => call<PasskeyMeta[]>('passkeys_list'),
   passkeysRemove: (credentialId: string) => call<void>('passkeys_remove', { credentialId }),
   onPasskey: (cb: (news: PasskeyNews) => void): Promise<UnlistenFn> => listen('kuzgun://passkey', (e) => cb(e.payload as PasskeyNews)),
+  recallKeep: (pane: string) => call<boolean>('recall_keep', { pane }),
+  recallSearch: (text: string, utcOffsetMin: number) => call<{ hits: RecallHit[]; semantic: boolean }>('recall_search', { text, utcOffsetMin }),
+  recallCount: () => call<number>('recall_count'),
+  recallForget: (url: string) => call<void>('recall_forget', { url }),
+  recallClear: () => call<number>('recall_clear'),
+  bagCompare: (pane: string, id: string) => call<DiffLine[]>('bag_compare', { pane, id }),
   siteShredSet: (url: string, on: boolean) => call<VaultView>('site_shred_set', { url, on }),
   siteShred: (tab: string, visited: string[], open: string[], container: string) => call<void>('site_shred', { tab, visited, open, container }),
   onShieldChanged: (cb: () => void): Promise<UnlistenFn> => listen('kuzgun://shield', () => cb()),

@@ -103,6 +103,8 @@ export function scheduleVisit(id: string) {
       const s = useUI.getState();
       const tab = s.tabs.find((t) => t.id === id);
       if (!tab?.url || tab.isPrivate || tab.error || s.ghost || !s.vault?.data.settings.save_history) return;
+      // The text of the page, for finding it again; failing to is not worth a message.
+      if (s.vault.data.settings.recall) void bridge.recallKeep(id)?.catch(() => {});
       try {
         const entry = await bridge.historyRecord(tab.url, tab.title);
         if (!entry) return;

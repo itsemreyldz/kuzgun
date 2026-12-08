@@ -50,6 +50,13 @@ pub fn refresh(app: &AppHandle, state: &AppState) {
         if stopped.recv_timeout(wait) != Err(mpsc::RecvTimeoutError::Timeout) {
             break;
         }
+        // Not while a game runs or memory is short; look again in a minute.
+        if state.pulse.active() || crate::governor::strained() {
+            if stopped.recv_timeout(Duration::from_secs(60)) != Err(mpsc::RecvTimeoutError::Timeout) {
+                break;
+            }
+            continue;
+        }
         let now = now_ms();
         let Ok(ready) = state.with_vault(|v| {
             Ok(v.data().watchers.iter().filter(|w| w.checked_ms + u64::from(w.every_min) * 60_000 <= now).cloned().collect::<Vec<_>>())
@@ -64,6 +71,11 @@ pub fn refresh(app: &AppHandle, state: &AppState) {
 
 /// The same rule as link previews: a redirect must not lead into the local network.
 pub(crate) fn fetch(state: &AppState, address: &str) -> Option<String> {
+    fetch_bytes(state, address, MAX_PAGE_BYTES).map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
+}
+
+/// No cookies are sent; the shield applies; at most `limit` bytes are read.
+pub(crate) fn fetch_bytes(state: &AppState, address: &str, limit: u64) -> Option<Vec<u8>> {
     let page = Url::parse(address).ok()?;
     let mut target = page.clone();
     let config = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(15))).max_redirects(0).build();
@@ -80,8 +92,8 @@ pub(crate) fn fetch(state: &AppState, address: &str) -> Option<String> {
             continue;
         }
         let mut bytes = Vec::new();
-        response.body_mut().as_reader().take(MAX_PAGE_BYTES).read_to_end(&mut bytes).ok()?;
-        return Some(String::from_utf8_lossy(&bytes).into_owned());
+        response.body_mut().as_reader().take(limit).read_to_end(&mut bytes).ok()?;
+        return Some(bytes);
     }
     None
 }

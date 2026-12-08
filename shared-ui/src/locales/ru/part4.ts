@@ -192,6 +192,23 @@ const part: Dictionary = {
   "Sayfa değişti; passkey beklemesi bitti.": "Страница сменилась; ожидание passkey прекращено.",
   "Yerel hafıza": "Локальная память",
   "Okuduğunuz sayfaların yazısını şifreli saklar; sonra içinde geçenle ararsınız. Gizli sekmeler girmez": "Хранит текст прочитанных страниц в зашифрованном виде, чтобы искать по содержимому. Приватные вкладки не попадают",
+  "örneğin geçen hafta okuduğum kahve yazısı": "например, статья о кофе на прошлой неделе",
+  "Önce “Geçmişi kaydet” ayarını açın.": "Сначала включите «Сохранять историю».",
+  "Okuduklarınızda arayın": "Поиск по прочитанному",
+  "Bulunan sayfalar": "Найденные страницы",
+  "{0} sayfasını hafızadan sil": "Удалить {0} из памяти",
+  "Eşleşen sayfa yok.": "Подходящих страниц нет.",
+  "Arama sözcüklerle yapılıyor. Anlamla da aramak için yerel yardımcıda bir gömme modeli seçin.": "Поиск идёт по словам. Чтобы искать и по смыслу, выберите модель эмбеддингов в локальном помощнике.",
+  "{0} sayfa saklı": "Сохранено страниц: {0}",
+  "Hafızayı sil": "Очистить память",
+  "Yerel hafıza (okuduklarınızda arayın)": "Локальная память (поиск по прочитанному)",
+  "Gömme modeli (isteğe bağlı)": "Модель эмбеддингов (необязательно)",
+  "Yerel hafızada anlamla arama için, örneğin nomic-embed-text. Boşsa arama sözcüklerle yapılır.": "Для поиска по смыслу, например nomic-embed-text. Если пусто, поиск по словам.",
+  "{0} satır eklenmiş, {1} satır kaldırılmış": "Добавлено строк: {0}, удалено: {1}",
+  "Sayfanın yazısı kaydedildiği günkü gibi.": "Текст страницы такой же, как при сохранении.",
+  "Kopya ile şimdiki sayfa": "Копия и текущая страница",
+  "{0} kopyasını şimdiki sayfayla karşılaştır": "Сравнить копию {0} с текущей страницей",
+  "Karşılaştırmak için önce bu sayfayı açın.": "Чтобы сравнить, сначала откройте эту страницу.",
 };
 
 export default part;

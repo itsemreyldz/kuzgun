@@ -51,6 +51,35 @@ describe('offline bag', () => {
   });
 });
 
+describe('saved copy against the page now', () => {
+  const copy: SnapshotMeta = { id: 'c1', url: 'https://a.example/', title: 'Yazı', saved_ms: 5, excerpt: 'İlk satır' };
+
+  it('marks added and removed lines apart', async () => {
+    unlocked([tab('a')]);
+    useUI.setState({ tabs: [makeTab({ id: 'a', url: 'https://a.example/' })] });
+    b.bagList.mockResolvedValue([copy]);
+    b.bagCompare.mockResolvedValue([
+      { change: 'same', text: 'Başlık' },
+      { change: 'removed', text: 'Fiyat 100' },
+      { change: 'added', text: 'Fiyat 80' },
+    ]);
+    render(<BagDrawer />);
+    await userEvent.click(await screen.findByRole('button', { name: /şimdiki sayfayla karşılaştır/ }));
+    expect(b.bagCompare).toHaveBeenCalledWith('a', 'c1');
+    expect(await screen.findByText('1 satır eklenmiş, 1 satır kaldırılmış')).toBeInTheDocument();
+    expect(screen.getByText(/Fiyat 80/).closest('li')).toHaveAttribute('data-change', 'added');
+    expect(screen.getByText(/Fiyat 100/).closest('li')).toHaveAttribute('data-change', 'removed');
+  });
+
+  it('waits for the saved page to be the one open', async () => {
+    unlocked([tab('a')]);
+    useUI.setState({ tabs: [makeTab({ id: 'a', url: 'https://elsewhere.example/' })] });
+    b.bagList.mockResolvedValue([copy]);
+    render(<BagDrawer />);
+    expect(await screen.findByRole('button', { name: /şimdiki sayfayla karşılaştır/ })).toBeDisabled();
+  });
+});
+
 describe('watching and macros', () => {
   const watcher: Watcher = {
     id: 'w1',

@@ -126,10 +126,10 @@ function Watchers() {
             <p className="text-xs text-ink-dim">
               {w.previous && w.changed_ms ? (
                 <>
-                  <span className="line-through">{w.previous}</span> →{' '}
+                  <span className="rounded-sm bg-ghost/15 px-1 line-through">{w.previous}</span> →{' '}
                 </>
               ) : null}
-              <span className="text-ink">{w.value}</span> • {hostOf(w.url)}
+              <span className={w.previous && w.changed_ms ? 'rounded-sm bg-accent/15 px-1 text-ink' : 'text-ink'}>{w.value}</span> • {hostOf(w.url)}
             </p>
           </li>
         ))}

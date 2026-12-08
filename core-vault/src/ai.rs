@@ -54,6 +54,9 @@ pub fn check_endpoint(base: &str) -> Result<Url> {
 }
 
 /// `base` + `/v1/<path>`, whether or not the user typed the `/v1`.
+const MAX_EMBED_CHARS: usize = 4000;
+const MAX_DIMENSIONS: usize = 8192;
+
 pub fn api_url(base: &str, path: &str) -> Result<String> {
     let url = check_endpoint(base)?;
     let mut root = url.as_str().split(['?', '#']).next().unwrap_or_default().trim_end_matches('/').to_string();
@@ -77,6 +80,20 @@ pub fn chat_body(model: &str, messages: &[Message]) -> Result<Value> {
         return Err(Error::InvalidInput("text too long"));
     }
     Ok(json!({ "model": model.trim(), "messages": messages, "stream": false }))
+}
+
+/// Ask a model for the meaning of a text as a vector.
+pub fn embed_body(model: &str, text: &str) -> Value {
+    json!({ "model": model.trim(), "input": text.chars().take(MAX_EMBED_CHARS).collect::<String>() })
+}
+
+pub fn parse_embedding(body: &str) -> Result<Vec<f32>> {
+    let value: Value = serde_json::from_str(body)?;
+    let vector: Vec<f32> = value["data"][0]["embedding"].as_array().into_iter().flatten().filter_map(|n| n.as_f64().map(|n| n as f32)).collect();
+    if vector.is_empty() || vector.len() > MAX_DIMENSIONS {
+        return Err(Error::Corrupted("the model server sent no vector"));
+    }
+    Ok(vector)
 }
 
 /// The reply text; reasoning models' `<think>` block is dropped.
@@ -134,6 +151,14 @@ pub fn parse_transcript(format: &str, body: &str) -> Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_vector_is_read_from_the_servers_answer() {
+        assert_eq!(embed_body(" nomic ", &"a".repeat(9000))["input"].as_str().unwrap().len(), 4000);
+        assert_eq!(parse_embedding(r#"{"data":[{"embedding":[0.5,-1]}]}"#).unwrap(), [0.5, -1.0]);
+        assert!(parse_embedding(r#"{"data":[]}"#).is_err());
+        assert!(parse_embedding("{}").is_err());
+    }
 
     #[test]
     fn only_servers_on_ones_own_network_are_accepted() {

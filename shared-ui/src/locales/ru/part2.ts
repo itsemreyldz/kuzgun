@@ -238,7 +238,7 @@ const part: Dictionary = {
   "zayıf": "слабый",
   "{0} kayıtta daha aynı": "совпадает ещё в {0} записях",
   "Parolalarda ara": "Поиск по паролям",
-  "Ara": "Поиск",
+  "Ara": "Найти",
   "Henüz parola yok": "Паролей пока нет",
   "Kayıtlar bu cihazda, şifreli kasanızın içinde durur.": "Записи хранятся на этом устройстве, в зашифрованном хранилище.",
   "Kayıtlı parolalar": "Сохранённые пароли",

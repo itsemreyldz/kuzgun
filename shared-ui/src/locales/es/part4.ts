@@ -192,6 +192,23 @@ const part: Dictionary = {
   "Sayfa değişti; passkey beklemesi bitti.": "La página cambió; terminó la espera del passkey.",
   "Yerel hafıza": "Memoria local",
   "Okuduğunuz sayfaların yazısını şifreli saklar; sonra içinde geçenle ararsınız. Gizli sekmeler girmez": "Guarda cifrado el texto de las páginas leídas para buscarlas por lo que decían. Las pestañas privadas quedan fuera",
+  "örneğin geçen hafta okuduğum kahve yazısı": "por ejemplo, el artículo de café de la semana pasada",
+  "Önce “Geçmişi kaydet” ayarını açın.": "Active primero «Guardar historial».",
+  "Okuduklarınızda arayın": "Buscar en lo leído",
+  "Bulunan sayfalar": "Páginas encontradas",
+  "{0} sayfasını hafızadan sil": "Borrar {0} de la memoria",
+  "Eşleşen sayfa yok.": "Ninguna página coincide.",
+  "Arama sözcüklerle yapılıyor. Anlamla da aramak için yerel yardımcıda bir gömme modeli seçin.": "Se busca por palabras. Para buscar también por significado, elija un modelo de embeddings en el asistente local.",
+  "{0} sayfa saklı": "{0} páginas guardadas",
+  "Hafızayı sil": "Borrar la memoria",
+  "Yerel hafıza (okuduklarınızda arayın)": "Memoria local (buscar en lo leído)",
+  "Gömme modeli (isteğe bağlı)": "Modelo de embeddings (opcional)",
+  "Yerel hafızada anlamla arama için, örneğin nomic-embed-text. Boşsa arama sözcüklerle yapılır.": "Para buscar por significado, por ejemplo nomic-embed-text. Vacío busca por palabras.",
+  "{0} satır eklenmiş, {1} satır kaldırılmış": "{0} líneas añadidas, {1} líneas quitadas",
+  "Sayfanın yazısı kaydedildiği günkü gibi.": "El texto de la página está igual que al guardarla.",
+  "Kopya ile şimdiki sayfa": "La copia y la página actual",
+  "{0} kopyasını şimdiki sayfayla karşılaştır": "Comparar la copia de {0} con la página actual",
+  "Karşılaştırmak için önce bu sayfayı açın.": "Para comparar, abra primero esta página.",
 };
 
 export default part;

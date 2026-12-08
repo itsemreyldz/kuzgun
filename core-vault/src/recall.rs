@@ -1,7 +1,7 @@
 //! Local memory: the cleaned text of pages the user read, kept so they can be
 //! found again by what they said. One encrypted file per page; the key lives in
-//! the vault. Files of different vaults share the folder and cannot be told
-//! apart: each vault sees and removes only what its own key opens.
+//! the vault. A folder may hold files of an earlier vault (a restored backup):
+//! only what the current key opens is ever seen or removed.
 
 use crate::{crypto, memory::SecureKey, Error, Result};
 use serde::{Deserialize, Serialize};

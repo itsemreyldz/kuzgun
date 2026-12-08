@@ -86,6 +86,12 @@ function Servers() {
             </select>
           </label>
           <Field
+            label={tx('Gömme modeli (isteğe bağlı)')}
+            hint={tx('Yerel hafızada anlamla arama için, örneğin nomic-embed-text. Boşsa arama sözcüklerle yapılır.')}
+            value={config.ai_embed_model}
+            onChange={(e) => set({ ai_embed_model: e.target.value })}
+          />
+          <Field
             label={tx('Ses tanıma sunucusu')}
             hint={tx('Altyazı ve sesli komut için; bilgisayarınızda çalışan bir Whisper sunucusu. Boşsa bu özellikler kapalıdır.')}
             value={config.speech_endpoint}

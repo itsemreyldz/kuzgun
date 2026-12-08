@@ -176,6 +176,19 @@ export interface PasskeyNews {
   site: string;
 }
 
+export interface RecallHit {
+  url: string;
+  title: string;
+  snippet: string;
+  seen_ms: number;
+}
+
+/** One line of a saved copy beside the page as it is now. */
+export interface DiffLine {
+  change: 'same' | 'added' | 'removed';
+  text: string;
+}
+
 export interface SnoozedTab {
   id: string;
   url: string;

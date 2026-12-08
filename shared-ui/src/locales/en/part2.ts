@@ -34,7 +34,7 @@ const part: Dictionary = {
   "Ziyaret ettiğiniz sayfalar burada listelenir.": "Pages you visit are listed here.",
   "{0} kaydını sil": "Delete the entry {0}",
   "KAYIT": "ENTRIES",
-  "Evet, hepsini sil": "Yes, delete all",
+  "Evet, hepsini sil": "Yes, erase all",
   "SABİTLİ": "PINNED",
   "SIK ZİYARET": "OFTEN VISITED",
   "HIZLI ERİŞİM": "QUICK ACCESS",

@@ -56,6 +56,7 @@ mod network;
 mod moving;
 mod panes;
 mod passkeys;
+mod recall;
 mod passwords;
 mod phone;
 mod proxy;

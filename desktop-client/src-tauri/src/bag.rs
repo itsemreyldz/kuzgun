@@ -3,7 +3,7 @@
 
 use crate::{now_ms, pagetools, panes, AppState, CmdError, CmdResult};
 use core_vault::{
-    blobs,
+    blobs, diff,
     records::{self, SnapshotMeta},
 };
 use serde::{Deserialize, Serialize};
@@ -68,6 +68,25 @@ pub async fn bag_read(state: State<'_, AppState>, id: String) -> CmdResult<Artic
         let blocks = serde_json::from_slice(&bytes).map_err(CmdError::internal)?;
         Ok(Article { url: copy.url.clone(), title: copy.title.clone(), saved_ms: copy.saved_ms, blocks })
     })
+}
+
+/// The saved copy beside the page as it is now, line by line.
+#[tauri::command]
+pub async fn bag_compare(app: AppHandle, state: State<'_, AppState>, pane: String, id: String) -> CmdResult<Vec<diff::Line>> {
+    let (url, saved) = state.with_vault(|v| {
+        let copy = records::snapshot(v.data(), &id)?;
+        let bytes = blobs::open(&v.dir().join("blobs"), &copy.blob)?;
+        let blocks: Vec<Block> = serde_json::from_slice(&bytes).map_err(CmdError::internal)?;
+        Ok((copy.url.clone(), blocks))
+    })?;
+    let wv = panes::webview(&app, &pane).ok_or_else(|| CmdError::new("not_found", "the page is not open"))?;
+    if wv.url().map_err(CmdError::internal)?.as_str() != url {
+        return Err(CmdError::new("other_page", "open the saved page first"));
+    }
+    let now: Read = serde_json::from_value(pagetools::call(&wv, "reader", &[])?)
+        .map_err(|_| CmdError::new("nothing_to_save", "no readable text"))?;
+    let text = |blocks: Vec<Block>| blocks.into_iter().map(|b| b.text).collect::<Vec<_>>();
+    Ok(diff::lines(&text(saved), &text(now.blocks)))
 }
 
 #[tauri::command]

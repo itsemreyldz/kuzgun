@@ -13,10 +13,19 @@ pub(crate) fn tell(app: &AppHandle) {
     let _ = app.emit_to(panes::MAIN_LABEL, EVT_PRESSURE, ());
 }
 
+/// Whether Windows says memory is short right now.
+pub(crate) fn strained() -> bool {
+    #[cfg(windows)]
+    return watch::Notices::new().is_ok_and(|n| n.low_now());
+    #[cfg(not(windows))]
+    false
+}
+
 #[cfg(windows)]
 mod watch {
     use windows::Win32::Foundation::{CloseHandle, HANDLE, WAIT_OBJECT_0};
-    use windows::Win32::System::Memory::{CreateMemoryResourceNotification, HighMemoryResourceNotification, LowMemoryResourceNotification};
+    use windows::core::BOOL;
+    use windows::Win32::System::Memory::{CreateMemoryResourceNotification, HighMemoryResourceNotification, LowMemoryResourceNotification, QueryMemoryResourceNotification};
     use windows::Win32::System::Threading::{WaitForSingleObject, INFINITE};
 
     /// Signalled while memory is short, and while it is plentiful.
@@ -34,6 +43,12 @@ mod watch {
                     high: CreateMemoryResourceNotification(HighMemoryResourceNotification)?,
                 })
             }
+        }
+
+        pub fn low_now(&self) -> bool {
+            let mut state = BOOL(0);
+            // SAFETY: the handle lives as long as `self` and `state` outlives the call.
+            unsafe { QueryMemoryResourceNotification(self.low, &mut state) }.is_ok() && state.as_bool()
         }
 
         /// Calls `short` once each time memory runs low, not again until it was plentiful in between.

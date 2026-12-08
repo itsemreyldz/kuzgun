@@ -46,6 +46,14 @@ fn models(endpoint: &str) -> CmdResult<Vec<String>> {
     Ok(ai::parse_models(&read(agent(LIST_TIMEOUT).get(&url).call().map_err(offline)?)?)?)
 }
 
+/// The meaning of a text as a vector, from the user's own embedding model.
+pub fn embed(config: &LocalConfig, text: &str) -> CmdResult<Vec<f32>> {
+    let url = ai::api_url(&config.ai_endpoint, "embeddings")?;
+    let body = ai::embed_body(&config.ai_embed_model, text).to_string();
+    let response = agent(Duration::from_secs(30)).post(&url).header("content-type", "application/json").send(body).map_err(offline)?;
+    Ok(ai::parse_embedding(&read(response)?)?)
+}
+
 fn chat(config: &LocalConfig, messages: &[Message]) -> CmdResult<String> {
     // With no model chosen, use the first one the server offers.
     let model = if config.ai_model.is_empty() {

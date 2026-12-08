@@ -192,6 +192,23 @@ const part: Dictionary = {
   "Sayfa değişti; passkey beklemesi bitti.": "The page changed; the wait for a passkey ended.",
   "Yerel hafıza": "Local memory",
   "Okuduğunuz sayfaların yazısını şifreli saklar; sonra içinde geçenle ararsınız. Gizli sekmeler girmez": "Keeps the text of pages you read, encrypted, so you can search by what they said. Private tabs are left out",
+  "örneğin geçen hafta okuduğum kahve yazısı": "for example the coffee article I read last week",
+  "Önce “Geçmişi kaydet” ayarını açın.": "Turn on “Save history” first.",
+  "Okuduklarınızda arayın": "Search what you read",
+  "Bulunan sayfalar": "Pages found",
+  "{0} sayfasını hafızadan sil": "Remove {0} from memory",
+  "Eşleşen sayfa yok.": "No page matches.",
+  "Arama sözcüklerle yapılıyor. Anlamla da aramak için yerel yardımcıda bir gömme modeli seçin.": "Searching by words. To search by meaning as well, choose an embedding model in the local assistant.",
+  "{0} sayfa saklı": "{0} pages kept",
+  "Hafızayı sil": "Erase memory",
+  "Yerel hafıza (okuduklarınızda arayın)": "Local memory (search what you read)",
+  "Gömme modeli (isteğe bağlı)": "Embedding model (optional)",
+  "Yerel hafızada anlamla arama için, örneğin nomic-embed-text. Boşsa arama sözcüklerle yapılır.": "For searching local memory by meaning, for example nomic-embed-text. Empty searches by words.",
+  "{0} satır eklenmiş, {1} satır kaldırılmış": "{0} lines added, {1} lines removed",
+  "Sayfanın yazısı kaydedildiği günkü gibi.": "The page’s text is as it was when saved.",
+  "Kopya ile şimdiki sayfa": "Saved copy and the page now",
+  "{0} kopyasını şimdiki sayfayla karşılaştır": "Compare the {0} copy with the page now",
+  "Karşılaştırmak için önce bu sayfayı açın.": "Open this page first to compare.",
 };
 
 export default part;

@@ -117,6 +117,7 @@ pub(crate) fn vault_lock(app: AppHandle, state: State<'_, AppState>) {
     state.shield.set_blocked_hosts(Vec::new());
     wall::forget(None);
     passkeys::disarm(&app);
+    recall::close();
     state.decoy_session.store(false, Ordering::SeqCst);
     state.panes.guards.forget();
     state.forms.clear();
@@ -252,6 +253,7 @@ pub(crate) async fn history_record(state: State<'_, AppState>, url: String, titl
 
 #[tauri::command]
 pub(crate) async fn history_remove(state: State<'_, AppState>, url: String) -> CmdResult<VaultView> {
+    recall::forget(&state, &url);
     Ok(state
         .edit(|d| {
             library::remove_history(d, &url);
@@ -262,6 +264,7 @@ pub(crate) async fn history_remove(state: State<'_, AppState>, url: String) -> C
 
 #[tauri::command]
 pub(crate) async fn history_clear(state: State<'_, AppState>) -> CmdResult<VaultView> {
+    recall::forget_all(&state);
     Ok(state
         .edit(|d| {
             d.history.clear();

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { activeTab, useUI } from '../store';
 import { bridge, toCmdError } from '../lib/bridge';
 import { errorText } from '../i18n';
-import type { Article, SnapshotMeta } from '../lib/types';
+import type { Article, DiffLine, SnapshotMeta } from '../lib/types';
 import { hostOf } from '../lib/url';
 import { Button, Drawer, IconButton, Modal } from './ui';
 import { TrashIcon } from './icons';
@@ -53,10 +53,37 @@ function Reader({ article, onClose }: { article: Article; onClose: () => void })
   );
 }
 
+const MARKS = { added: 'border-accent bg-accent/15', removed: 'border-ghost bg-ghost/15 line-through', same: 'border-transparent text-ink-dim' };
+
+/** The saved copy against the page as it is now. */
+function Compare({ lines, onClose }: { lines: DiffLine[]; onClose: () => void }) {
+  const count = (change: DiffLine['change']) => lines.filter((l) => l.change === change).length;
+  const [added, removed] = [count('added'), count('removed')];
+  const summary = added || removed ? tx('{0} satır eklenmiş, {1} satır kaldırılmış', added, removed) : tx('Sayfanın yazısı kaydedildiği günkü gibi.');
+  return (
+    <Modal title={tx('Kopya ile şimdiki sayfa')} description={summary} onClose={onClose} className="max-w-2xl">
+      <ol className="mt-4 max-h-[60vh] space-y-1 overflow-y-auto text-[13px] leading-6">
+        {lines.map((l, i) => (
+          <li key={i} data-change={l.change} className={`border-l-2 px-3 ${MARKS[l.change]}`}>
+            {l.change === 'added' ? '+ ' : l.change === 'removed' ? '− ' : ''}
+            {l.text}
+          </li>
+        ))}
+      </ol>
+      <div className="mt-4 flex justify-end">
+        <Button variant="primary" onClick={onClose}>
+          {tx('Kapat')}
+        </Button>
+      </div>
+    </Modal>
+  );
+}
+
 export default function BagDrawer() {
   const tab = useUI(activeTab);
   const [copies, setCopies] = useState<SnapshotMeta[]>([]);
   const [article, setArticle] = useState<Article | null>(null);
+  const [compared, setCompared] = useState<DiffLine[] | null>(null);
   const reload = useCallback(() => void bridge.bagList().then(setCopies, complain), []);
   useEffect(reload, [reload]);
   const onPage = !!tab?.url?.startsWith('http');
@@ -96,6 +123,15 @@ export default function BagDrawer() {
                   >
                     {tx('{0} kopyasını oku', when(c.saved_ms))}
                   </button>
+                  <Button
+                    variant="quiet"
+                    aria-label={tx('{0} kopyasını şimdiki sayfayla karşılaştır', when(c.saved_ms))}
+                    title={tab?.url === url ? undefined : tx('Karşılaştırmak için önce bu sayfayı açın.')}
+                    disabled={tab?.url !== url}
+                    onClick={() => void bridge.bagCompare(tab!.id, c.id).then(setCompared, complain)}
+                  >
+                    {tx('Karşılaştır')}
+                  </Button>
                   <IconButton label={tx('{0} kopyasını sil', c.title || hostOf(url))} onClick={() => void bridge.bagRemove(c.id).then(reload, complain)}>
                     <TrashIcon width={13} height={13} />
                   </IconButton>
@@ -107,6 +143,7 @@ export default function BagDrawer() {
         {copies.length === 0 && <li className="p-4 text-[13px] text-ink-dim">{tx('Henüz kaydedilmiş sayfa yok.')}</li>}
       </ul>
       {article && <Reader article={article} onClose={() => setArticle(null)} />}
+      {compared && <Compare lines={compared} onClose={() => setCompared(null)} />}
     </Drawer>
   );
 }
