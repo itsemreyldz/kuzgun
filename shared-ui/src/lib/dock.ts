@@ -8,3 +8,9 @@ export function dockPaneId(url: string): string {
 }
 
 export const isDockPane = (id: string): boolean => id.startsWith('dock-');
+
+/** The page of a web card on a board. */
+export const cardPaneId = (card: string): string => `card-${card}`;
+
+/** A page that belongs to no tab: a pinned app or a board card. */
+export const isSidePane = (id: string): boolean => isDockPane(id) || id.startsWith('card-');

@@ -53,7 +53,14 @@ node --test "website/test/*.test.mjs" "scripts/test/*.test.mjs"
   dizin kilitte bırakılır ama SQLite’ın belleği sıfırlanmaz; hafıza eşitlenmez ve yedeğe girmez; zaman ifadesi
   olarak yalnız bugün, dün, bu hafta ve geçen hafta anlaşılır; oyun veya düşük bellekte gözcünün ve saklamanın
   beklemesi sınanmadı, işlemci yükü izlenmez.
-- [ ] Faz 7 — çalışma tuvali, DOM cerrahı, kural stüdyosu
+- [x] Faz 7 — çalışma tuvali (`kuzgun://canvas`: canlı web, not, alıntı ve tablo kartları, bağlantı çizgileri,
+  kasada panolar), site başına sade odak, koyu çizim, kendi CSS ve JavaScript’iniz (pencere testleri 170/170).
+  Sınırlar: odak kuralları (YouTube, X, Reddit, Facebook, LinkedIn) canlı sitelerde doğrulanmadı, pencerede yerine
+  geçen bir sayfayla sınandı ve site yapısı değişince bozulur; koyu tema motorun otomatik koyu kipidir; kendi
+  JavaScript’iniz tek sayfalık uygulamalarda yalnız ilk yüklemede çalışır; sıkı CSP’li sitede kendi CSS’iniz
+  sınanmadı; canlı kart yalnız %100’de, tamamen ekranda ve üstü açıkken görünür, en çok dördü yüklüdür, tuvalden
+  çıkınca kapanır ve kart içinde gidilen adres saklanmaz; PDF alıntısı yapıştırılarak girilir (“Seçimi tuvale ekle”
+  PDF görüntüleyicisinde sınanmadı); panolar eşitlenmez ve mobilde görünmez.
 - [ ] Faz 8 — sayfa ajanı, gece araştırmacısı, iş akışı oluşturucu
 - [ ] Faz 9 — PDF ve geliştirici stüdyosu
 - [ ] Faz 10 — yerel model merkezi, mesh/swarm

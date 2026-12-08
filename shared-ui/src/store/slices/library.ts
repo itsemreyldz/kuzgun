@@ -26,7 +26,7 @@ export function librarySlice(ctx: Context) {
       }
       // Flip the UI first so the morph starts within the same frame…
       if (on) thumbs.clear();
-      set(on ? { ghost: on, dockOpen: null, dockLive: [], sweeping: null, switcher: null } : { ghost: on });
+      set(on ? { ghost: on, dockOpen: null, dockLive: [], canvasPages: [], sweeping: null, switcher: null } : { ghost: on });
       if (on) {
         const title = DECOY_TITLES[get().vault?.data.settings.ghost_decoy ?? 'news'];
         void setNativeTitle(title);

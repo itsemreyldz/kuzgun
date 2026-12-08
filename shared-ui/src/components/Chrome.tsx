@@ -212,6 +212,7 @@ function MoreButton() {
       { label: tx('Sepet'), icon: <FolderIcon width={14} height={14} />, run: () => s.setPanel('basket') },
       { label: tx('Çevrimdışı çanta'), icon: <FolderIcon width={14} height={14} />, run: () => s.setPanel('bag') },
       { label: tx('Yerel hafıza'), icon: <ClockIcon width={14} height={14} />, run: () => s.setPanel('memory') },
+      { label: tx('Çalışma tuvali'), icon: <GridIcon width={14} height={14} />, run: () => s.openCanvas() },
       { label: tx('Takip ve makrolar'), icon: <FolderIcon width={14} height={14} />, run: () => s.setPanel('auto') },
       { label: tx('Dosya istasyonu'), icon: <PuzzleIcon width={14} height={14} />, run: () => s.setPanel('station') },
       { label: tx('Ekran görüntüsü'), icon: <ScanIcon width={14} height={14} />, run: () => void s.screenshot(false) },

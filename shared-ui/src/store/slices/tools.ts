@@ -17,7 +17,7 @@ export function toolsSlice(ctx: Context) {
       cancelTimers();
       thumbs.clear();
       // Close every page first so nothing is written back after the wipe.
-      set({ ...closedOverlays, tabs: [], activeTabId: null, split: noSplit, summary: emptySummary, restore: null, dockOpen: null, dockLive: [], space: 'daily', parked: {}, news: null });
+      set({ ...closedOverlays, tabs: [], activeTabId: null, split: noSplit, summary: emptySummary, restore: null, dockOpen: null, dockLive: [], canvasPages: [], space: 'daily', parked: {}, news: null });
       const ok = await vaultOp(() => bridge.sessionClear(clearHistory), tx('Oturum temizlendi: çerezler, önbellek ve indirmeler silindi.'));
       memo.savedSession = '';
       set({ events: [], lastSeq: 0, downloads: [] });

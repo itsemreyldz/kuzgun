@@ -127,7 +127,7 @@ const part: Dictionary = {
   "Tümünü kopyala": "Копировать всё",
   "Sepeti boşalt": "Очистить корзину",
   "Kapak görseli hazırlanamadı.": "Не удалось подготовить обложку.",
-  "Başlık": "Название",
+  "Başlık": "Заголовок",
   "Adres": "Адрес",
   "Klasör": "Папка",
   "Klasörsüz": "Без папки",

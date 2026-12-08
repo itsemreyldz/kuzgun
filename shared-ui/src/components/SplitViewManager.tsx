@@ -10,6 +10,7 @@ import { ModuleBoundary } from './ModuleBoundary';
 import { StartPage } from './StartPage';
 
 const SettingsPage = lazy(() => import('../features/settings/SettingsPage'));
+const CanvasPage = lazy(() => import('../features/canvas/CanvasPage'));
 const ReaderView = lazy(() => import('../features/reader/ReaderView'));
 import { CloseIcon } from './icons';
 
@@ -53,12 +54,10 @@ export function NativePane({ id }: { id: string }) {
 
 function Page({ tab }: { tab: Tab }) {
   if (tab.error) return <ErrorPage tab={tab} />;
-  if (tab.view === 'settings') {
+  if (tab.view) {
     return (
       <ModuleBoundary>
-        <Suspense fallback={null}>
-          <SettingsPage />
-        </Suspense>
+        <Suspense fallback={null}>{tab.view === 'canvas' ? <CanvasPage /> : <SettingsPage />}</Suspense>
       </ModuleBoundary>
     );
   }

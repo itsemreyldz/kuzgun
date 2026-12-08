@@ -9,6 +9,7 @@ import { type Phase, type PageModes, type SplitState, MAX_LIVE_PAGES, type Summa
 import { memo } from './memo';
 
 export const newTabTitle = () => tx('Yeni Sekme');
+export const viewTitle = (view: NonNullable<Tab['view']>) => (view === 'canvas' ? tx('Çalışma tuvali') : tx('Ayarlar'));
 export const RELEASES_URL = 'https://github.com/itsemreyldz/kuzgun/releases/latest';
 export const newId = () => `t${Date.now().toString(36)}${(memo.tabCounter++).toString(36)}`;
 
@@ -61,6 +62,7 @@ export const initial = {
   passkeyWaiting: false,
   dockOpen: null,
   dockLive: [] as string[],
+  canvasPages: [] as { id: string; url: string }[],
   switcher: null,
   mini: false,
   miniOnTop: true,

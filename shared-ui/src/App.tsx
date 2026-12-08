@@ -85,14 +85,16 @@ function usePaneTabs() {
   const phase = useUI((s) => s.phase);
   const ghost = useUI((s) => s.ghost);
   const dock = useUI((s) => s.dockLive);
+  const cards = useUI((s) => s.canvasPages);
   const live = phase === 'unlocked' && !ghost;
   useEffect(() => {
     // A sleeping or blocked tab sends no address: its webview is discarded.
     const pages = tabs.map((t) => ({ id: t.id, url: isLive(t) ? t.url : '', isPrivate: t.isPrivate, container: t.container, kept: t.kept }));
     // Pinned apps the user opened keep their page until they are unpinned.
     const apps = dock.map((url) => ({ id: dockPaneId(url), url, isPrivate: false }));
-    panes.setTabs(live ? [...pages, ...apps] : []);
-  }, [tabs, dock, live]);
+    const boards = cards.map((c) => ({ ...c, isPrivate: false }));
+    panes.setTabs(live ? [...pages, ...apps, ...boards] : []);
+  }, [tabs, dock, cards, live]);
 }
 
 /** One timer for the next tab that becomes due, instead of polling. */

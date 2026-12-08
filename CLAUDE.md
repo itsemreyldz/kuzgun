@@ -47,7 +47,7 @@ kutusu, YouTube, gece modu, giriş formu doldurma/okuma), `passwords` (kayıtlar
 aldatıcı dosya adı), `records` (şifreli notlar, kartlar, ertelenen sekmeler), `rates` (TCMB kur dosyası), `browser_move`
 (diğer tarayıcıdan taşıma), `feeds` (haber akışı), `compare` (ürün sayfası okuma), `lang` (kabuk metinleri),
 `privacy` (kapanışta silinecek siteler, siteye özel engellenen adresler, takma e-posta, passkey kayıtları),
-`recall` (yerel hafıza: sayfa başına şifreli dosya, doğal dil sorgusu), `diff` (iki metnin satır farkı).
+`recall` (yerel hafıza: sayfa başına şifreli dosya, doğal dil sorgusu), `diff` (iki metnin satır farkı), `boards` (çalışma tuvali panoları).
 
 Kasa şeması değişince Android ve iOS modelleri de güncellenir; yoksa mobilde kaydetmek yeni ayarları siler.
 
@@ -113,6 +113,10 @@ Kasa şeması değişince Android ve iOS modelleri de güncellenir; yoksa mobild
   reddeder). Açılıştaki silme, yanıltma kasası işareti konduktan sonra çalışır.
 * Yerel hafıza varsayılan olarak kapalıdır; gizli sekme, parola alanı olan sayfa ve arama sonucu saklanmaz.
   Arama dizini diske yazılmaz.
+* Kullanıcının site JavaScript’i sayfaya verilen yapılandırmaya konmaz; yalnız o sitede, yükleme bitince
+  `run_quietly` ile koşar.
+* Yerel sayfa taşıyan arayüz öğesine CSS geçişi verilmez (`transition-property: none`): "hareketi azalt" kuralı her
+  öğeye 0,01 ms geçiş verdiği için taşımadan hemen sonra ölçülen kutu eski yerinde okunur.
 * Aynı anda iki pencere testi koşusu çalışmaz: ikisi de `e2e/run` klasörünü kullanır ve birbirini bozar.
 
 ## 3. Tasarım sistemi — "Executive Dark Pro"

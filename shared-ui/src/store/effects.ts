@@ -175,7 +175,7 @@ export function shredClosed(s: UIState, gone: Tab) {
   const container = gone.container ?? '';
   const all = [...s.tabs, ...Object.values(s.parked).flatMap((space) => space.tabs)];
   const open = all.filter((t) => t.id !== gone.id && !t.isPrivate && t.url && (t.container ?? '') === container).map((t) => t.url);
-  if (!container) open.push(...s.dockLive);
+  if (!container) open.push(...s.dockLive, ...s.canvasPages.map((c) => c.url));
   // The shell decides which of these were chosen; a failure is retried when the vault is next opened.
   void bridge.siteShred(gone.id, visited, open, container)?.catch(() => {});
 }

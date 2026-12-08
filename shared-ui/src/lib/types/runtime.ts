@@ -112,7 +112,7 @@ export interface Tab {
   /** Account container or temporary profile (see `lib/containers`). */
   container?: ContainerId;
   /** One of KUZGUN's own pages (`kuzgun://…`) instead of a site; `url` stays empty. */
-  view?: 'settings';
+  view?: 'settings' | 'canvas';
   /** The reading view stands where the page was. */
   reading?: boolean;
   url: string;

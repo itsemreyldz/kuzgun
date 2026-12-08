@@ -1,7 +1,7 @@
 // What the native pages report back.
 import { tx } from '../../lib/lang';
 import { bridge } from '../../lib/bridge';
-import { isDockPane } from '../../lib/dock';
+import { isDockPane, isSidePane } from '../../lib/dock';
 import { panes } from '../../lib/panes';
 import { OPEN_RING_EVENT } from '../../lib/radial';
 import { titleFor } from '../../lib/url';
@@ -66,7 +66,7 @@ export function paneEventsSlice(ctx: Context) {
           const opener = get().tabs.find((t) => t.id === ev.id);
           // A link stays in its opener's container (a temporary one gets its own, still apart).
           if (opener) get().newTab({ url: ev.url, isPrivate: opener.isPrivate, after: opener.id, tag: opener.tag, from: opener.id, container: opener.container });
-          else if (isDockPane(ev.id)) get().newTab({ url: ev.url });
+          else if (isSidePane(ev.id)) get().newTab({ url: ev.url });
           break;
         }
         case 'loaded':
@@ -81,7 +81,7 @@ export function paneEventsSlice(ctx: Context) {
         case 'gesture':
           if (ev.gesture === 'close') {
             if (isDockPane(ev.id)) get().closeDock();
-            else get().closeTab(ev.id);
+            else if (!isSidePane(ev.id)) get().closeTab(ev.id);
           }
           else void bridge.paneHistory(ev.id, ev.gesture).catch(fail);
           break;

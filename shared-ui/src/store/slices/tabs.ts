@@ -7,14 +7,26 @@ import { isDistracting } from '../../lib/ambient';
 import { titleFor } from '../../lib/url';
 import { type Tab } from '../../lib/types';
 import { MODE_TOOL, MODE_MISSING, MAX_CLOSED_TABS, type UIState } from '../types';
-import { newTabTitle, newId, makeTab, noSplit, closedOverlays, visibleIds, activeTab, canSleep, SUSPEND_AFTER_MS, canSuspend, pinnedFirst, enforceLiveLimit } from '../model';
+import { newTabTitle, viewTitle, newId, makeTab, noSplit, closedOverlays, visibleIds, activeTab, canSleep, SUSPEND_AFTER_MS, canSuspend, pinnedFirst, enforceLiveLimit } from '../model';
 import { hiddenIds, visitTimers, scheduleVisit, shredClosed } from '../effects';
 import { type Context } from '../context';
 import { memo } from '../memo';
 
 export function tabsSlice(ctx: Context) {
   const { set, get, patchTab, fail, vaultOp, withDefaults, forgetModes } = ctx;
-  return {
+   /** One of KUZGUN's own pages: the tab that already has it, or this blank one, or a new one. */
+  const showView = (view: NonNullable<Tab['view']>) => {
+    set({ ...closedOverlays });
+    const open = get().tabs.find((t) => t.view === view);
+    if (open) return get().selectTab(open.id);
+    const here = activeTab(get());
+    if (here && !here.url && !here.view && !here.pinned && !here.isPrivate) {
+      patchTab(here.id, (t) => ({ ...t, view, title: viewTitle(view) }));
+      return;
+    }
+    get().newTab({ view, from: here?.id });
+  };
+ return {
     newTab(opts = {}) {
       const id = newId();
       // A temporary tab is also private: no history, not saved, nothing offered later.
@@ -24,7 +36,7 @@ export function tabsSlice(ctx: Context) {
       if (opts.container) tab.container = opts.container;
       if (opts.view) {
         tab.view = opts.view;
-        tab.title = tx('Ayarlar');
+        tab.title = viewTitle(opts.view);
       }
       set((s) => {
         const tabs = [...s.tabs];
@@ -40,15 +52,11 @@ export function tabsSlice(ctx: Context) {
     },
 
     openSettings() {
-      set({ ...closedOverlays });
-      const open = get().tabs.find((t) => t.view === 'settings');
-      if (open) return get().selectTab(open.id);
-      const here = activeTab(get());
-      if (here && !here.url && !here.pinned && !here.isPrivate) {
-        patchTab(here.id, (t) => ({ ...t, view: 'settings', title: tx('Ayarlar') }));
-        return;
-      }
-      get().newTab({ view: 'settings', from: here?.id });
+      showView('settings');
+    },
+
+    openCanvas() {
+      showView('canvas');
     },
 
     closeTab(id) {

@@ -9,6 +9,7 @@ import { bridge, toCmdError } from '../lib/bridge';
 import type { SitePrefs } from '../lib/types';
 import { Button, Drawer, inputClass, Switch } from './ui';
 import RuleStudio from '../features/rules/RuleStudio';
+import { addToBoard } from '../features/canvas/add';
 
 const FONT_SIZES = [
   [0, mark('Sitenin kendi boyutu')],
@@ -96,6 +97,18 @@ export default function PageToolsDrawer() {
     }
   };
 
+  const quoteSelection = async () => {
+    if (!tab) return;
+    try {
+      const text = await bridge.paneTool<string>(tab.id, 'selection');
+      if (!text?.trim()) return toast(tx('Önce sayfada bir metin seçin.'));
+      const board = await addToBoard('quote', { title: tab.title.slice(0, 200), text, url: tab.url });
+      toast(tx('Alıntı "{0}" panosuna eklendi.', board));
+    } catch (e) {
+      report(e);
+    }
+  };
+
   const select = <T extends string | number>(label: string, value: T, options: readonly (readonly [T, string])[], pick: (v: string) => void) => (
     <label className="flex min-h-11 items-center justify-between gap-3 text-[13px] font-medium">
       {label}
@@ -137,6 +150,9 @@ export default function PageToolsDrawer() {
               <div className="flex min-h-11 items-center justify-between gap-2">
                 <Button onClick={() => void markSelection()}>{tx('Seçili satırı işaretle')}</Button>
                 <Button onClick={() => void savePdf()}>{tx('Temiz PDF kaydet')}</Button>
+              </div>
+              <div className="flex min-h-11 items-center">
+                <Button onClick={() => void quoteSelection()}>{tx('Seçimi tuvale ekle')}</Button>
               </div>
             </div>
 

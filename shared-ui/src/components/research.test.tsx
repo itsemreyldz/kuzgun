@@ -39,6 +39,13 @@ describe('comparison board', () => {
     await userEvent.setup().click(screen.getByRole('button', { name: 'Karşılaştır' }));
     expect(b.comparePages).toHaveBeenCalledWith(['a', 'b']);
     expect(await screen.findByRole('cell', { name: /200.*EN UCUZ/ })).toBeInTheDocument();
+
+    b.boardsList.mockResolvedValue([]);
+    b.boardSave.mockResolvedValue(undefined);
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Tuvale ekle' }));
+    const [card] = b.boardSave.mock.calls[0]![0].cards;
+    expect(card).toMatchObject({ kind: 'table', title: 'Karşılaştırma' });
+    expect(card!.rows).toContainEqual(['Ürün', 'Pahalı', 'Ucuz']);
   });
 });
 

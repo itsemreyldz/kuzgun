@@ -5,6 +5,7 @@
 use crate::{now_ms, pagetools, panes, tools, AppState, CmdError, CmdResult, VaultView};
 use core_vault::{
     accounts,
+    boards::{self, Board},
     migrator::SnoozedTab,
     page_scripts,
     passwords::{self, HealthIssue},
@@ -142,4 +143,27 @@ pub async fn snooze_remove(state: State<'_, AppState>, id: String) -> CmdResult<
             Ok(())
         })?
         .1)
+}
+
+// ───────────────────────────── project boards ─────────────────────────────
+
+/// Boards stay out of the vault view: they are read when the canvas is opened.
+#[tauri::command]
+pub async fn boards_list(state: State<'_, AppState>) -> CmdResult<Vec<Board>> {
+    state.with_vault(|v| Ok(v.data().boards.clone()))
+}
+
+#[tauri::command]
+pub async fn board_save(state: State<'_, AppState>, board: Board) -> CmdResult<()> {
+    state.edit(|d| boards::save(d, board, now_ms()))?;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn board_remove(state: State<'_, AppState>, id: String) -> CmdResult<()> {
+    state.edit(|d| {
+        boards::remove(d, &id);
+        Ok(())
+    })?;
+    Ok(())
 }

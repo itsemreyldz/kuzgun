@@ -325,7 +325,7 @@ const part: Dictionary = {
   "Dok'tan çıkar": "Remove from the Dock",
   "{0} yan bölmesi": "{0} side pane",
   "{0} sayfasını sekmede aç": "Open {0} in a tab",
-  "Sekmede aç": "Open in a tab",
+  "Sekmede aç": "Open in tab",
   "Yan bölmeyi kapat": "Close side pane",
   "Bu görüntü yalnız bellekte; diske geçici dosya yazılmaz.": "This picture lives only in memory; no temporary file is written to disk.",
   "Açılıyor…": "Opening…",

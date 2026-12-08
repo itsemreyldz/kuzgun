@@ -1,7 +1,8 @@
 import { tx } from '../lib/lang';
 import { useState } from 'react';
 import { useUI } from '../store';
-import { bridge } from '../lib/bridge';
+import { addToBoard } from '../features/canvas/add';
+import { bridge, toCmdError } from '../lib/bridge';
 import { boardRows, cheapest } from '../lib/compare';
 import type { Product } from '../lib/types';
 import { ContextCard, PanelActions, PanelFooter, Skeleton, wordsIn } from '../features/panel/parts';
@@ -34,6 +35,11 @@ export function CompareBoard() {
   const best = products ? cheapest(products) : null;
   const table = rows.map((r) => r.join('\t')).join('\n');
   const compared = open.filter((t) => chosen.includes(t.id));
+  const keep = () =>
+    addToBoard('table', { title: tx('Karşılaştırma'), rows, w: Math.min(1200, 160 * (compared.length + 1)), h: 360 }).then(
+      (board) => useUI.setState({ toast: tx('Tablo "{0}" panosuna eklendi.', board) }),
+      (e) => useUI.setState({ toast: toCmdError(e).message }),
+    );
 
   return (
     <Modal
@@ -96,7 +102,12 @@ export function CompareBoard() {
       )}
       <div className="mt-4 flex justify-end gap-2">
         {products ? (
-          <Button onClick={() => setProducts(null)}>{tx('Sekmeleri değiştir')}</Button>
+          <>
+            <Button disabled={!rows.length} onClick={() => void keep()}>
+              {tx('Tuvale ekle')}
+            </Button>
+            <Button onClick={() => setProducts(null)}>{tx('Sekmeleri değiştir')}</Button>
+          </>
         ) : (
           <Button variant="primary" disabled={busy || chosen.length < 2} onClick={() => void compare()}>
             {tx('Karşılaştır')}

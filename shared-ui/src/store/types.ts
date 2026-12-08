@@ -134,6 +134,8 @@ export interface UIState {
   newTab: (opts?: { isPrivate?: boolean; url?: string; after?: string; tag?: string | null; from?: string; container?: ContainerId; view?: Tab['view'] }) => string;
   /** Show `kuzgun://settings`: the tab that already has it, or this blank one, or a new one. */
   openSettings: () => void;
+  /** The same for `kuzgun://canvas`. */
+  openCanvas: () => void;
   closeTab: (id: string) => void;
   /** Bring back the most recently closed tab (never a private one). */
   reopenTab: () => void;
@@ -172,6 +174,8 @@ export interface UIState {
   dockOpen: string | null;
   /** Pinned apps whose page exists in this session. */
   dockLive: string[];
+  /** Pages of the web cards on the open board. */
+  canvasPages: { id: string; url: string }[];
   openDock: (url: string) => void;
   closeDock: () => void;
   pinToDock: (tabId: string) => Promise<void>;

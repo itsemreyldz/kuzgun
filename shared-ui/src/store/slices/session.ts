@@ -174,6 +174,7 @@ export function sessionSlice(ctx: Context) {
         mediaPages: {},
         dockOpen: null,
         dockLive: [],
+        canvasPages: [],
         space: 'daily',
         parked: {},
         news: null,
