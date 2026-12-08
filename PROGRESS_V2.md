@@ -21,7 +21,9 @@ node --test "website/test/*.test.mjs" "scripts/test/*.test.mjs"
 - [x] Faz 0 — hazırlık: 600 satır sınırı, `scripts/audit.mjs`, `scripts/doctor.mjs`, testlerin ayrılması
 - [x] Faz 1 — marka amblemleri, `kuzgun://settings`, içerik ayıklama, ortak yan panel (pencere testleri 143/143;
   YouTube altyazı ayıklaması yalnız örnek sayfalarla sınandı)
-- [ ] Faz 2 — kurulum teması, 5 adımlı tanıtım, kinetik arayüz, durum kapsülü, sistem tepsisi
+- [x] Faz 2 — kurulum teması, 5 adımlı tanıtım, kinetik arayüz, durum kapsülü, sistem tepsisi (pencere testleri
+  144/144; NSIS ve MSI yeni görsellerle derlendi, kurulum ekranları elle açılıp bakılmadı; Hello’nun PIN’siz
+  olması Faz 17’de)
 - [ ] Faz 3 — okuma modu, bölünmüş ekran, çalışma alanları, kaynak yöneticisi
 - [ ] Faz 4 — indirme yöneticisi, medya yakalayıcı, pano kapsülü, dosya ilişkileri
 - [ ] Faz 5 — parmak izi gürültüsü, kapanışta silme, takma kimlik/passkey, istek duvarı

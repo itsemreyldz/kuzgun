@@ -112,6 +112,8 @@ export const bridge = {
   insecureAllow: (url: string) => call<void>('insecure_allow', { url }),
   networkOpen: () => call<boolean>('network_open'),
   onNetwork: (cb: (open: boolean) => void): Promise<UnlistenFn> => listen<boolean>('kuzgun://network', (e) => cb(e.payload)),
+  /** A tray menu entry the interface has to carry out. */
+  onTray: (cb: (action: string) => void): Promise<UnlistenFn> => listen<string>('kuzgun://tray', (e) => cb(e.payload)),
   comparePages: (ids: string[]) => call<(Product | null)[]>('compare_pages', { ids }),
   phonePick: () => call<PhoneOffer | null>('phone_pick'),
   /** A dropped file travels as raw bytes; its name goes in a header. */

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { besidePanel, evalInPane, paneKey, panes, paneRead, placeholderRects, ROOT, session, shot, sleep, tabMenu, tabNames, text, tool, typeAddress, until, views, visiblePanes } from './helpers.mjs';
+import { besidePanel, evalInPane, invoke, paneKey, panes, paneRead, placeholderRects, ROOT, session, shot, sleep, tabMenu, tabNames, text, tool, typeAddress, until, views, visiblePanes } from './helpers.mjs';
 import { FILE_BODY, startSite } from './server.mjs';
 
 const $ = (sel) => session.browser.$(sel);
@@ -492,6 +492,24 @@ describe('KUZGUN desktop — shield, privacy and browser features (local site)',
     await tabMenu(0, 'Sekmeyi sabitle');
     assert.match((await tabNames())[0], /sabitlenmiş, İş etiketi, uyuyor/);
     await shot('17-tabs');
+  });
+
+  it('the tray icon opens a tab and locks the vault', async () => {
+    const before = (await tabNames()).length;
+    await invoke('e2e_tray', { id: 'new-tab' });
+    await until('the tray tab', async () => (await tabNames()).length === before + 1);
+
+    await sleep(1500);
+    await invoke('e2e_tray', { id: 'lock' });
+    const password = await $('//label[normalize-space()="Ana parola"]/../input');
+    await password.waitForDisplayed({ timeout: 10000 });
+    await until('all page webviews closed', async () => (await panes()).length === 0);
+    await password.setValue(PASSWORD);
+    await $('button=Kasayı aç').click();
+    await $('[data-testid="browser"]').waitForDisplayed({ timeout: 90000 });
+    await $('button=Devam et').waitForDisplayed({ timeout: 5000 });
+    await $('button=Devam et').click();
+    await until('restored tab loads', someVisible, { timeout: 60000, interval: 500 });
   });
 
   it('locking closes every page; unlocking offers the previous session', async () => {

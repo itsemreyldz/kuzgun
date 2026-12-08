@@ -57,6 +57,7 @@ mod proxy;
 mod shelf;
 mod shortcuts;
 mod tools;
+mod tray;
 mod vault_records;
 mod usbkey;
 mod watcher;
@@ -437,6 +438,10 @@ fn main() {
             };
             build_main_window(app.handle(), &state)?;
             app.manage(state);
+            // A desktop without a notification area still gets its browser.
+            if let Err(e) = tray::start(app.handle()) {
+                eprintln!("no tray icon: {e}");
+            }
             network::start(app.handle());
             usbkey::start(app.handle());
             spawn_background_updates(app.handle().clone());

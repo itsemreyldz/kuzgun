@@ -61,6 +61,11 @@ const PAGE_TEXTS: [&str; 12] = [
 
 /// `(Turkish, [en, de, ru, es, fr])`.
 const TABLE: &[(&str, [&str; 5])] = &[
+    ("KUZGUN’u göster", ["Show KUZGUN", "KUZGUN anzeigen", "Показать KUZGUN", "Mostrar KUZGUN", "Afficher KUZGUN"]),
+    ("Yeni sekme", ["New tab", "Neuer Tab", "Новая вкладка", "Nueva pestaña", "Nouvel onglet"]),
+    ("Gizli pencere", ["Private window", "Privates Fenster", "Приватное окно", "Ventana privada", "Fenêtre privée"]),
+    ("Kasayı kilitle", ["Lock the vault", "Tresor sperren", "Заблокировать хранилище", "Bloquear la caja fuerte", "Verrouiller le coffre"]),
+    ("Çıkış", ["Quit", "Beenden", "Выход", "Salir", "Quitter"]),
     ("Bu öğeyi kalıcı gizle", ["Hide this item for good", "Dieses Element dauerhaft ausblenden", "Скрыть этот элемент навсегда", "Ocultar este elemento para siempre", "Masquer cet élément définitivement"]),
     ("Sepete ekle", ["Add to basket", "In den Korb legen", "В корзину", "Añadir a la cesta", "Ajouter au panier"]),
     ("KUZGUN eklentisi", ["KUZGUN extension", "KUZGUN-Erweiterung", "расширение KUZGUN", "extensión de KUZGUN", "extension KUZGUN"]),

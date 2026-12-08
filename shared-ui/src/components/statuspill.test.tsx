@@ -26,6 +26,26 @@ beforeEach(() => {
   useAi.setState({ busy: null, captionsTab: null });
 });
 
+describe('tray menu', () => {
+  it('opens a tab or the private window, and does nothing behind the panic screen', () => {
+    useUI.setState({ phase: 'unlocked', tabs: [makeTab({ id: 'a' })], activeTabId: 'a' });
+    useUI.getState().fromTray('new-tab');
+    expect(useUI.getState().tabs).toHaveLength(2);
+    useUI.getState().fromTray('private');
+    expect(useUI.getState().space).toBe('ghost');
+    useUI.setState({ ghost: true });
+    const before = useUI.getState().tabs.length;
+    useUI.getState().fromTray('new-tab');
+    expect(useUI.getState().tabs).toHaveLength(before);
+  });
+
+  it('is ignored while the vault is closed', () => {
+    useUI.setState({ phase: 'locked', tabs: [] });
+    useUI.getState().fromTray('new-tab');
+    expect(useUI.getState().tabs).toHaveLength(0);
+  });
+});
+
 describe('status pill', () => {
   it('is not there while nothing is going on', () => {
     useUI.setState({ tabs: [makeTab({ id: 'a' })], downloads: [file({ state: 'saved' })] });

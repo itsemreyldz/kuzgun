@@ -33,10 +33,11 @@ pub(crate) fn app_info(state: State<'_, AppState>) -> AppInfo {
 pub(super) const LANGUAGE_FILE: &str = "language.txt";
 
 #[tauri::command]
-pub(crate) fn lang_set(state: State<'_, AppState>, lang: String) -> CmdResult<()> {
+pub(crate) fn lang_set(app: AppHandle, state: State<'_, AppState>, lang: String) -> CmdResult<()> {
     if !core_vault::lang::set(&lang) {
         return Err(CmdError::new("invalid_input", "unknown language"));
     }
+    crate::tray::relabel(&app);
     std::fs::write(state.data_dir.join(LANGUAGE_FILE), lang).map_err(CmdError::internal)
 }
 

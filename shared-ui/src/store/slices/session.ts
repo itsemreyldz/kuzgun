@@ -96,6 +96,16 @@ export function sessionSlice(ctx: Context) {
       }
     },
 
+    fromTray(action) {
+      const s = get();
+      if (s.phase !== 'unlocked' || s.welcome) return;
+      if (action === 'lock') return void s.lock();
+      // The panic screen stays up: the tray must not open anything behind it.
+      if (s.ghost) return;
+      if (action === 'new-tab') s.newTab();
+      else if (action === 'private') s.switchSpace('ghost');
+    },
+
     finishWelcome() {
       set({ welcome: false, welcomeNote: null });
     },

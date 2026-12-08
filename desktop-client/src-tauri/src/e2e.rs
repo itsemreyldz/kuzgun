@@ -264,3 +264,13 @@ pub fn e2e_menu_pick(app: AppHandle, id: String, action: String) {
     let value = if action == "basket" { CLICKED.lock().clone() } else { String::new() };
     crate::panes::announce_menu(&app, &id, &action, value);
 }
+
+/// The tray cannot be clicked through WebDriver: run one of its entries.
+#[tauri::command]
+pub fn e2e_tray(app: AppHandle, id: String) -> CmdResult<()> {
+    if app.tray_by_id(crate::tray::ID).is_none() {
+        return Err(CmdError::new("internal", "no tray icon"));
+    }
+    crate::tray::act(&app, &id);
+    Ok(())
+}

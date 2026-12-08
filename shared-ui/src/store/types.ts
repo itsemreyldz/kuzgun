@@ -111,6 +111,8 @@ export interface UIState {
   /** Something the first run could not do, said on its last step. */
   welcomeNote: string | null;
   finishWelcome: () => void;
+  /** An entry of the tray menu. */
+  fromTray: (action: string) => void;
   unlock: (password: string) => Promise<boolean>;
   unlockWithDevice: () => Promise<void>;
   restoreVault: (path: string, password: string) => Promise<void>;
