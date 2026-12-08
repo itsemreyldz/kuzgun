@@ -41,9 +41,26 @@ fn read(mut response: ureq::http::Response<ureq::Body>) -> CmdResult<String> {
     response.body_mut().with_config().limit(MAX_REPLY_BYTES).read_to_string().map_err(offline)
 }
 
-pub(crate) fn models(endpoint: &str) -> CmdResult<Vec<String>> {
+/// Where questions go: KUZGUN's own engine while it runs, else the user's server.
+fn target(config: &LocalConfig) -> (LocalConfig, Option<String>) {
+    match crate::model_hub::running() {
+        Some((address, key)) => (LocalConfig { ai_endpoint: address, ai_model: String::new(), ..config.clone() }, Some(key)),
+        None => (config.clone(), None),
+    }
+}
+
+fn list(endpoint: &str, key: Option<&str>) -> CmdResult<Vec<String>> {
     let url = ai::api_url(endpoint, "models")?;
-    Ok(ai::parse_models(&read(agent(LIST_TIMEOUT).get(&url).call().map_err(offline)?)?)?)
+    let mut request = agent(LIST_TIMEOUT).get(&url);
+    if let Some(key) = key {
+        request = request.header("authorization", format!("Bearer {key}"));
+    }
+    Ok(ai::parse_models(&read(request.call().map_err(offline)?)?)?)
+}
+
+pub(crate) fn models(config: &LocalConfig) -> CmdResult<Vec<String>> {
+    let (config, key) = target(config);
+    list(&config.ai_endpoint, key.as_deref())
 }
 
 /// The meaning of a text as a vector, from the user's own embedding model.
@@ -55,28 +72,33 @@ pub fn embed(config: &LocalConfig, text: &str) -> CmdResult<Vec<f32>> {
 }
 
 /// With no model chosen, use the first one the server offers.
-fn model(config: &LocalConfig) -> CmdResult<String> {
+fn model(config: &LocalConfig, key: Option<&str>) -> CmdResult<String> {
     if !config.ai_model.is_empty() {
         return Ok(config.ai_model.clone());
     }
-    models(&config.ai_endpoint)?.into_iter().next().ok_or_else(|| CmdError::new("ai_no_model", "no model is installed"))
+    list(&config.ai_endpoint, key)?.into_iter().next().ok_or_else(|| CmdError::new("ai_no_model", "no model is installed"))
 }
 
-fn complete(config: &LocalConfig, body: serde_json::Value) -> CmdResult<String> {
+fn complete(config: &LocalConfig, body: impl FnOnce(&str) -> core_vault::Result<serde_json::Value>) -> CmdResult<String> {
+    let (config, key) = target(config);
     let url = ai::api_url(&config.ai_endpoint, "chat/completions")?;
-    let response = agent(MODEL_TIMEOUT).post(&url).header("content-type", "application/json").send(body.to_string()).map_err(offline)?;
-    Ok(ai::parse_chat(&read(response)?)?)
+    let body = body(&model(&config, key.as_deref())?)?.to_string();
+    let mut request = agent(MODEL_TIMEOUT).post(&url).header("content-type", "application/json");
+    if let Some(key) = &key {
+        request = request.header("authorization", format!("Bearer {key}"));
+    }
+    Ok(ai::parse_chat(&read(request.send(body).map_err(offline)?)?)?)
 }
 
 pub(crate) fn chat(config: &LocalConfig, messages: &[Message]) -> CmdResult<String> {
-    complete(config, ai::chat_body(&model(config)?, messages)?)
+    complete(config, |model| ai::chat_body(model, messages))
 }
 
 /// A question about a picture, for a model that can see.
 #[tauri::command]
 pub async fn ai_look(state: State<'_, AppState>, png: String, question: String) -> CmdResult<String> {
     let config = config(&state)?;
-    blocking(move || complete(&config, ai::look_body(&model(&config)?, &question, &png)?)).await
+    blocking(move || complete(&config, |model| ai::look_body(model, &question, &png))).await
 }
 
 fn transcribe(config: &LocalConfig, audio: &[u8], file_name: &str, mime: &str, format: &str) -> CmdResult<String> {
@@ -130,7 +152,7 @@ pub async fn local_config_set(state: State<'_, AppState>, config: LocalConfig) -
 #[tauri::command]
 pub async fn ai_models(state: State<'_, AppState>) -> CmdResult<Vec<String>> {
     let config = config(&state)?;
-    blocking(move || models(&config.ai_endpoint)).await
+    blocking(move || models(&config)).await
 }
 
 #[tauri::command]
@@ -253,7 +275,7 @@ mod tests {
         assert!(seen.join().unwrap().contains("name=\"response_format\"\r\n\r\njson"));
 
         let (address, seen) = fake("302 Found\r\nlocation: https://example.com/", "");
-        assert_eq!(models(&address).unwrap_err().code, "ai_offline");
+        assert_eq!(models(&config(&address)).unwrap_err().code, "ai_offline");
         seen.join().unwrap();
         assert_eq!(transcribe(&LocalConfig::default(), b"x", "a", "b", "json").unwrap_err().code, "speech_unset");
     }

@@ -492,6 +492,10 @@ pub fn pulse_changed(app: &AppHandle) {
     if !status.active {
         let _ = app.run_on_main_thread(crate::webview2::resume_all_downloads);
     }
+    // The game gets the memory the local model holds.
+    if status.active {
+        crate::model_hub::stop();
+    }
     let _ = app.emit(EVT_GAME, status);
 }
 

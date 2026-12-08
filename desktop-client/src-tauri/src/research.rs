@@ -122,7 +122,7 @@ fn report_id() -> CmdResult<String> {
 fn gather(state: &AppState, topic: &Topic) -> CmdResult<Report> {
     let config = state.with_vault(|v| Ok(v.data().local.clone()))?;
     // Ask the model server first: without it nothing is fetched from anywhere.
-    local_ai::models(&config.ai_endpoint)?;
+    local_ai::models(&config)?;
     let readings: Vec<_> = topic.sources.iter().filter_map(|url| research::reading(url, &watcher::fetch(state, url)?)).collect();
     if readings.is_empty() {
         return Err(CmdError::new("network", "none of the sources could be read"));

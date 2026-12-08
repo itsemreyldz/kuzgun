@@ -95,6 +95,15 @@ export function toCmdError(e: unknown): CmdError {
   return { code: 'internal', message: typeof e === 'string' ? e : tx('Bilinmeyen hata') };
 }
 
+export interface HubStatus {
+  hardware: { ram_mb: number; vram_mb: number; cores: number };
+  recommended: string | null;
+  models: { id: string; name: string; license: string; bytes: number; fit: 'good' | 'slow' | 'too_big'; have: number; ready: boolean }[];
+  engine_bytes: number;
+  fetching: string | null;
+  running: string | null;
+}
+
 async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
   try {
     return await invoke<T>(cmd, args);
@@ -406,6 +415,13 @@ export const bridge = {
   aiLook: (png: string, question: string) => call<string>('ai_look', { png, question }),
   studioProof: (id: string) => call<string | null>('studio_proof', { id }),
   studioProofCheck: (file: string) => call<{ url: string; title: string; taken_ms: number; fingerprint: string; ours: boolean }>('studio_proof_check', { file }),
+  hubStatus: () => call<HubStatus>('hub_status'),
+  hubDownload: (id: string) => call<HubStatus>('hub_download', { id }),
+  hubCancel: () => call<void>('hub_cancel'),
+  hubDelete: (id: string) => call<HubStatus>('hub_delete', { id }),
+  hubStart: (id: string) => call<HubStatus>('hub_start', { id }),
+  hubStop: () => call<HubStatus>('hub_stop'),
+  onHub: (cb: (p: { id: string; done: number; total: number }) => void): Promise<UnlistenFn> => listen<{ id: string; done: number; total: number }>('kuzgun://hub', (e) => cb(e.payload)),
   researchList: () => call<{ topics: Topic[]; reports: Report[] }>('research_list'),
   researchSave: (topic: Topic) => call<void>('research_save', { topic }),
   researchRemove: (id: string) => call<void>('research_remove', { id }),

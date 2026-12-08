@@ -416,6 +416,20 @@ const part: Dictionary = {
   "Bu kasanın anahtarıyla imzalanmış.": "Signed with this vault’s key.",
   "Başka bir anahtarla imzalanmış: {0}": "Signed with another key: {0}",
   "Dosyada sayfada görünen her şey bulunur; paylaşmadan önce içine bakın.": "The file holds all the page shows; look inside before sharing it.",
+  "Bu bilgisayar: {0} GB bellek, {1} çekirdek, {2} GB ekran kartı belleği.": "This computer: {0} GB memory, {1} cores, {2} GB graphics memory.",
+  "Bu bilgisayar: {0} GB bellek, {1} çekirdek. Modeller işlemcide çalışır.": "This computer: {0} GB memory, {1} cores. Models run on the processor.",
+  "Bu bilgisayar için önerilen.": "Recommended for this computer.",
+  "Bu bilgisayarda yavaş yanıt verir.": "Answers slowly on this computer.",
+  "Bu bilgisayarın belleği yetmeyebilir.": "This computer may not have enough memory.",
+  "Yükleniyor…": "Loading…",
+  "{0} indiriliyor": "Downloading {0}",
+  "İndirmeyi durdur": "Stop download",
+  "İndirmeyi sürdür": "Resume download",
+  "İndir ({0})": "Download ({0})",
+  "ÇALIŞIYOR": "RUNNING",
+  "Dosyalar huggingface.co ve github.com’dan iner, SHA-256 ile doğrulanır; model yalnız burada çalışır.": "Files come from huggingface.co and github.com, checked by SHA-256; the model runs only here.",
+  "Model merkezi": "Model hub",
+  "İndirilen dosya beklenen dosya değil; silindi. Yeniden deneyin.": "The downloaded file was not the expected one and was deleted. Try again.",
 };
 
 export default part;

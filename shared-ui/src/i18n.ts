@@ -121,6 +121,9 @@ export const ERRORS: Record<string, string> = {
   get hello_refused() {
     return tx('Windows Hello doğrulaması tamamlanmadı.');
   },
+  get checksum() {
+    return tx('İndirilen dosya beklenen dosya değil; silindi. Yeniden deneyin.');
+  },
   get speech_unset() {
     return tx('Önce Yerel yardımcı → Sunucu ayarları’na bir ses tanıma sunucusu ekleyin.');
   },

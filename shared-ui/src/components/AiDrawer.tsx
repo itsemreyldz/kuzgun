@@ -3,7 +3,7 @@
 // user's machines.
 
 import { tx } from '../lib/lang';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
 import { activeTab, useUI } from '../store';
 import { bridge } from '../lib/bridge';
 import { parseVoiceCommand } from '../lib/ai';
@@ -18,6 +18,7 @@ import { Skeleton } from '../features/panel/parts';
 const EMPTY: LocalConfig = { ai_endpoint: 'http://127.0.0.1:11434', ai_model: '', ai_embed_model: '', speech_endpoint: '', speech_model: '', ffmpeg: '' };
 
 const heading = 'telemetry mb-1 mt-4 text-ink-dim';
+const ModelHub = lazy(() => import('../features/hub/ModelHub'));
 
 /** Where the model runs; closed once it works. */
 function Servers() {
@@ -26,6 +27,7 @@ function Servers() {
   const [models, setModels] = useState<string[]>([]);
   const [status, setStatus] = useState<'checking' | 'ready' | string>('checking');
   const [open, setOpen] = useState(false);
+  const [hub, setHub] = useState(false);
 
   const check = async () => {
     setStatus('checking');
@@ -62,10 +64,18 @@ function Servers() {
         <p role="status" className="flex-1 text-xs text-ink-dim" data-testid="ai-status">
           {status === 'checking' ? tx('Model sunucusu aranıyor…') : status === 'ready' ? tx('Hazır: {0}', config.ai_model || models[0]) : status}
         </p>
+        <Button variant="quiet" aria-expanded={hub} onClick={() => setHub(!hub)}>
+          {tx('Model merkezi')}
+        </Button>
         <Button variant="quiet" aria-expanded={open} onClick={() => setOpen(!open)}>
           {tx('Sunucu ayarları')}
         </Button>
       </div>
+      {hub && (
+        <Suspense fallback={<Skeleton label={tx('Yükleniyor…')} />}>
+          <ModelHub onChange={() => void check()} />
+        </Suspense>
+      )}
       {open && (
         <form onSubmit={(e) => void save(e)} className="mt-2 flex flex-col gap-2">
           <Field

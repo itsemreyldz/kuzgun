@@ -54,6 +54,7 @@ mod pairing;
 mod containers;
 mod home;
 mod mini;
+mod model_hub;
 mod nearby;
 mod network;
 mod moving;
@@ -480,6 +481,7 @@ fn main() {
                 if let Some(state) = app.try_state::<AppState>() {
                     state.keep_blocked_count();
                     state.copied.wipe();
+                    model_hub::stop();
                     state.downloads.wipe();
                 }
             }
