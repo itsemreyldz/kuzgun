@@ -70,6 +70,7 @@ import type {
   Rates,
   SnoozedTab,
   SitePrefs,
+  WallRow,
 } from './types';
 
 /** True when running inside the KUZGUN desktop shell. */
@@ -188,6 +189,8 @@ export const bridge = {
   shieldRecentEvents: (limit: number) => call<ShieldEvent[]>('shield_recent_events', { limit }),
   shieldSetEnabled: (enabled: boolean) => call<void>('shield_set_enabled', { enabled }),
   shieldSetSite: (url: string, enabled: boolean) => call<VaultView>('shield_set_site', { url, enabled }),
+  wallRequests: (tab: string) => call<WallRow[]>('wall_requests', { tab }),
+  wallBlock: (url: string, host: string, on: boolean) => call<VaultView>('wall_block', { url, host, on }),
   siteShredSet: (url: string, on: boolean) => call<VaultView>('site_shred_set', { url, on }),
   siteShred: (tab: string, visited: string[], open: string[], container: string) => call<void>('site_shred', { tab, visited, open, container }),
   onShieldChanged: (cb: () => void): Promise<UnlistenFn> => listen('kuzgun://shield', () => cb()),

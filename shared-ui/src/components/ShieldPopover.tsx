@@ -8,6 +8,7 @@ import { companyOf } from '../lib/companies';
 import { hostOf } from '../lib/url';
 import { CATEGORY_LABEL } from '../i18n';
 import { ContextCard, PanelActions, PanelFooter, wordsIn } from '../features/panel/parts';
+import { RequestWall } from '../features/shield/RequestWall';
 import { CloseIcon, ShieldIcon } from './icons';
 import { Button, IconButton, Switch, useDialogFocus } from './ui';
 
@@ -81,6 +82,7 @@ export function ShieldPopover() {
           {status}
         </p>
 
+        <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="divide-y divide-line px-4">
           <Switch
             label={tx('Bu sitede Kalkan')}
@@ -126,7 +128,7 @@ export function ShieldPopover() {
           </div>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto border-t border-line px-4 py-2">
+        <div className="border-t border-line px-4 py-2">
           <p className="telemetry mb-1 text-ink-faint">
             {site ? tx('BU SİTEDE ENGELLENEN') : tx('BU OTURUMDA ENGELLENEN')} • {blocked.length}
           </p>
@@ -146,6 +148,8 @@ export function ShieldPopover() {
               ))}
             </ul>
           )}
+        </div>
+        {site && tab && <RequestWall tabId={tab.id} url={tab.url} />}
         </div>
 
         <footer className="flex flex-wrap justify-end gap-2 border-t border-line p-2">

@@ -104,4 +104,45 @@ describe('KUZGUN desktop — privacy armour', function () {
     // Its page wrote on the way out, and that is still there too.
     assert.deepEqual(await kept(other()), [true, 'geri'], 'the neighbour again untouched');
   });
+  it('lists what a page calls and refuses the host the user blocks, on that site only', async () => {
+    const echo = () => site.hits.filter((h) => h.host === 'localhost' && h.path === '/echo').length;
+    const target = `${other().replace('/second', '/echo')}`;
+    const page = await openTab(first());
+    const call = async () => {
+      await paneRead(page.label, `(fetch('${target}', { mode: 'no-cors', cache: 'no-store' }).catch(() => {}), true)`);
+      await sleep(900);
+    };
+    const press = async (name) => {
+      await $('[aria-label="Kalkan denetimi"]').click();
+      const button = await $(`[aria-label="${name}"]`);
+      await button.waitForClickable({ timeout: 8000 });
+      await button.click();
+    };
+    const start = echo();
+    await call();
+    assert.equal(echo(), start + 1, 'the call goes out');
+
+    await press('localhost sunucusunu engelle');
+    await $('[aria-label="localhost sunucusunun engelini kaldır"]').waitForExist({ timeout: 8000 });
+    await $('[aria-label="Sayfanın istekleri"]').scrollIntoView();
+    await shot('istek-duvari');
+    await session.browser.keys('Escape');
+    await onPage(first());
+    await call();
+    assert.equal(echo(), start + 1, 'refused on this site');
+
+    await press('localhost sunucusunun engelini kaldır');
+    await $('[aria-label="localhost sunucusunu engelle"]').waitForExist({ timeout: 8000 });
+    await session.browser.keys('Escape');
+    await onPage(first());
+    await call();
+    assert.equal(echo(), start + 2, 'let back');
+
+    // Blocking a host never keeps the user from going there.
+    await press('localhost sunucusunu engelle');
+    await session.browser.keys('Escape');
+    await onPage(first());
+    await paneRead(page.label, `(setTimeout(() => (location.href = '${other()}'), 50), true)`);
+    await onPage(other());
+  });
 });

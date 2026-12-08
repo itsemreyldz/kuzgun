@@ -64,6 +64,7 @@ mod tools;
 mod tray;
 mod vault_records;
 mod usbkey;
+mod wall;
 mod watcher;
 #[cfg(windows)]
 mod webview2;

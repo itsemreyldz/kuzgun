@@ -228,6 +228,7 @@ pub(super) fn burn_traces(app: &AppHandle, state: &AppState) {
     state.panes.guards.forget();
     state.forms.clear();
     media::forget();
+    wall::forget(None);
     phone::stop();
     state.copied.wipe();
     extensions::close_popup(app);

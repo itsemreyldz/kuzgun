@@ -160,6 +160,16 @@ const part: Dictionary = {
   "Oturumunuz da kapanır; kasa açılırken de silinir.": "Vous êtes aussi déconnecté ; suppression également à l’ouverture du coffre.",
   "{0}: sekme kapanınca verileri silinecek.": "{0} : ses données seront supprimées à la fermeture de l’onglet.",
   "{0}: verileri artık saklanacak.": "{0} : ses données seront désormais conservées.",
+  "BU SAYFANIN BAĞLANDIĞI SUNUCULAR": "SERVEURS CONTACTÉS PAR CETTE PAGE",
+  "Henüz bir istek görülmedi.": "Aucune requête vue pour l’instant.",
+  "Sayfanın istekleri": "Requêtes de la page",
+  "Sayfa": "Page",
+  "{0} sunucusunun engelini kaldır": "Débloquer le serveur {0}",
+  "{0} sunucusunu engelle": "Bloquer le serveur {0}",
+  "İzin ver": "Autoriser",
+  "Engelle": "Bloquer",
+  "{0} bu sitede engellendi.": "{0} est bloqué sur ce site.",
+  "{0} için engel kaldırıldı.": "{0} est de nouveau autorisé.",
 };
 
 export default part;

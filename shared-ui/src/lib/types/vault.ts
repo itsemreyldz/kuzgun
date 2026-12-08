@@ -151,6 +151,15 @@ export interface VaultData {
   alias_address?: string;
 }
 
+/** A host the page of a tab has called. */
+export interface WallRow {
+  host: string;
+  count: number;
+  stopped: number;
+  /** Blocked by the user on this site. */
+  blocked: boolean;
+}
+
 export interface SnoozedTab {
   id: string;
   url: string;

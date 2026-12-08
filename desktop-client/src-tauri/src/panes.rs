@@ -229,6 +229,7 @@ pub fn reset(app: &AppHandle, state: &AppState, ids: Option<Vec<String>>) -> Cmd
     };
     for id in ids.iter().filter(|id| valid_id(id)) {
         panes.entries.lock().remove(id);
+        crate::wall::forget(Some(id));
         if let Some(wv) = webview(app, id) {
             wv.close().map_err(CmdError::internal)?;
         }
@@ -368,6 +369,7 @@ fn execute(app: &AppHandle, state: &AppState, op: &Op) -> Result<(), String> {
                 None => Ok(()),
             };
             containers::discard(&state.data_dir, id);
+            crate::wall::forget(Some(id));
             closed
         }
     }

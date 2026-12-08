@@ -75,6 +75,52 @@ pub fn origins_of<'a>(key: &str, seen: impl IntoIterator<Item = &'a str>) -> Vec
     out
 }
 
+pub const MAX_HOSTS: usize = 200;
+
+/// What one page has called so far: counted by host, in memory only.
+#[derive(Debug, Default)]
+pub struct Traffic {
+    page: String,
+    hosts: std::collections::HashMap<String, (u32, u32)>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct HostRow {
+    pub host: String,
+    pub count: u32,
+    /// How many of them were refused.
+    pub stopped: u32,
+}
+
+impl Traffic {
+    pub fn page(&self) -> &str {
+        &self.page
+    }
+
+    pub fn note(&mut self, page: &str, request: &str, stopped: bool) {
+        if self.page != page {
+            self.page = page.to_string();
+            self.hosts.clear();
+        }
+        let Some(host) = url::Url::parse(request).ok().filter(|u| matches!(u.scheme(), "http" | "https" | "ws" | "wss")).and_then(|u| u.host_str().map(str::to_ascii_lowercase)) else {
+            return;
+        };
+        if self.hosts.len() >= MAX_HOSTS && !self.hosts.contains_key(&host) {
+            return;
+        }
+        let row = self.hosts.entry(host).or_default();
+        row.0 = row.0.saturating_add(1);
+        row.1 = row.1.saturating_add(u32::from(stopped));
+    }
+
+    /// Busiest first, then by name.
+    pub fn rows(&self) -> Vec<HostRow> {
+        let mut rows: Vec<HostRow> = self.hosts.iter().map(|(host, &(count, stopped))| HostRow { host: host.clone(), count, stopped }).collect();
+        rows.sort_by(|a, b| b.count.cmp(&a.count).then_with(|| a.host.cmp(&b.host)));
+        rows
+    }
+}
+
 /// A cookie of this domain was set by the site `key`, or is sent to it.
 pub fn cookie_belongs(domain: &str, key: &str) -> bool {
     let domain = domain.trim_start_matches('.').to_ascii_lowercase();
@@ -235,117 +281,4 @@ pub fn keep_passkeys(data: &mut VaultData, found: Vec<Passkey>, now_ms: u64) -> 
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::migrator::VaultData;
-
-    #[test]
-    fn a_choice_covers_the_host_and_what_is_below_it_only() {
-        assert_eq!(site_key("https://www.Shop.com.pl./a?b").as_deref(), Some("shop.com.pl"));
-        assert_eq!(site_key("http://127.0.0.1:8080/").as_deref(), Some("127.0.0.1"));
-        assert_eq!(site_key("file:///c/x.html"), None);
-        let mut data = VaultData::default();
-        set_shred(&mut data, "https://www.shop.com.pl/", true).unwrap();
-        set_shred(&mut data, "https://shop.com.pl/", true).unwrap();
-        assert_eq!(data.shred_sites, ["shop.com.pl"], "once");
-        let of = |url| shreds(&data.shred_sites, url);
-        assert_eq!(of("https://m.shop.com.pl/x").as_deref(), Some("shop.com.pl"));
-        assert_eq!(of("https://other.com.pl/"), None);
-        assert_eq!(of("https://notshop.com.pl/"), None);
-
-        // Cookies the site set or can read: its own, below it, and the parent's.
-        for domain in ["shop.com.pl", ".shop.com.pl", "www.shop.com.pl", ".img.shop.com.pl"] {
-            assert!(cookie_belongs(domain, "shop.com.pl"), "{domain}");
-        }
-        assert!(cookie_belongs(".example.org", "shop.example.org"), "a parent cookie reaches this site");
-        for domain in ["other.com.pl", "notshop.com.pl", "shop.com.pl.evil.net"] {
-            assert!(!cookie_belongs(domain, "shop.com.pl"), "{domain}");
-        }
-        set_shred(&mut data, "https://m.shop.com.pl/", false).unwrap();
-        assert!(data.shred_sites.is_empty(), "switching off on a page lifts what covered it");
-        assert!(set_shred(&mut data, "about:blank", true).is_err());
-    }
-
-    #[test]
-    fn only_a_chosen_site_that_was_left_behind_is_wiped() {
-        let urls = |l: &[&str]| l.iter().map(|u| u.to_string()).collect::<Vec<_>>();
-        let chosen = urls(&["shop.example", "bank.example"]);
-        let closed = urls(&["https://m.shop.example/cart", "https://news.test/"]);
-        assert_eq!(to_wipe(&chosen, &closed, &[]), ["shop.example"]);
-        assert!(to_wipe(&chosen, &closed, &urls(&["https://shop.example/"])).is_empty(), "still open elsewhere");
-        assert!(to_wipe(&chosen, &urls(&["https://news.test/"]), &[]).is_empty());
-
-        let seen = ["https://login.shop.example/a", "http://shop.example:8080/", "https://other.test/", "https://login.shop.example/b"];
-        let origins = origins_of("shop.example", seen);
-        for o in ["https://shop.example", "http://shop.example", "https://www.shop.example", "https://login.shop.example", "http://shop.example:8080"] {
-            assert!(origins.iter().any(|x| x == o), "{o} in {origins:?}");
-        }
-        assert_eq!(origins.len(), 6, "each once, nobody else: {origins:?}");
-        // "www.127.0.0.1" is no address at all, and the engine refuses it.
-        assert_eq!(origins_of("127.0.0.1", ["http://127.0.0.1:5000/a"]), ["https://127.0.0.1", "http://127.0.0.1", "http://127.0.0.1:5000"]);
-        assert_eq!(origins_of("[::1]", []), ["https://[::1]", "http://[::1]"]);
-    }
-
-    #[test]
-    fn a_blocked_host_counts_only_on_the_site_it_was_blocked_on() {
-        let mut data = VaultData::default();
-        let page = "https://www.news.example/story";
-        set_blocked(&mut data, page, "CDN.metrics.test", true).unwrap();
-        let check = |p, r| blocked(&data.blocked_hosts, p, r);
-        assert!(check(page, "https://cdn.metrics.test/p.js"));
-        assert!(check("https://news.example/", "https://a.cdn.metrics.test/p.js"));
-        assert!(!check("https://other.example/", "https://cdn.metrics.test/p.js"));
-        assert!(!check(page, "https://metrics.test/p.js"), "only what was chosen and below");
-
-        for own in ["news.example", "www.news.example", "example"] {
-            assert!(set_blocked(&mut data, page, own, true).is_err(), "{own}: the page itself stays reachable");
-        }
-        for bad in ["", "a b", "https://x.test/", "x.test/path", "..", "-"] {
-            assert!(set_blocked(&mut data, page, bad, true).is_err(), "{bad:?}");
-        }
-        set_blocked(&mut data, page, "cdn.metrics.test", false).unwrap();
-        assert!(data.blocked_hosts.is_empty());
-    }
-
-    #[test]
-    fn an_alias_is_the_users_own_address_with_a_tag() {
-        assert_eq!(alias("deniz@posta.example", "shop.com.pl", "k7q2").as_deref(), Some("deniz+shop-k7q2@posta.example"));
-        assert_eq!(alias("deniz+eski@posta.example", "a-b.example", "x1").as_deref(), Some("deniz+ab-x1@posta.example"));
-        let long = alias(&format!("{}@posta.example", "a".repeat(60)), "averyveryverylongname.example", "k7q2").unwrap();
-        assert!(long.split('@').next().unwrap().len() <= 64, "{long}");
-        for bad in ["", "deniz", "@posta.example", "deniz@posta", "de niz@posta.example", "a@b@c.example"] {
-            assert_eq!(alias(bad, "shop.example", "x"), None, "{bad:?}");
-        }
-        let mut data = VaultData::default();
-        set_alias_address(&mut data, "  deniz@posta.example ").unwrap();
-        assert_eq!(data.alias_address, "deniz@posta.example");
-        assert!(set_alias_address(&mut data, "yanlış").is_err());
-        set_alias_address(&mut data, "").unwrap();
-        assert!(data.alias_address.is_empty());
-    }
-
-    fn key(id: &str, rp: &str, count: u32) -> Passkey {
-        let mut key = Passkey::default();
-        (key.credential_id, key.rp_id, key.private_key) = (id.into(), rp.into(), "gizli".into());
-        (key.user_name, key.sign_count) = ("deniz".into(), count);
-        key
-    }
-
-    #[test]
-    fn passkeys_are_offered_to_their_own_site_and_never_leave_with_the_view() {
-        let mut data = VaultData::default();
-        assert_eq!(keep_passkeys(&mut data, vec![key("a", "site.example", 1), key("b", "other.example", 1)], 100), 2);
-        assert_eq!(keep_passkeys(&mut data, vec![key("a", "site.example", 5)], 200), 0, "the same key again");
-        assert_eq!((data.passkeys.len(), data.passkeys[0].sign_count, data.passkeys[0].created_ms, data.passkeys[0].used_ms), (2, 5, 100, 200));
-        let ids = |url| passkeys_for(&data.passkeys, url).iter().map(|k| k.credential_id.as_str()).collect::<Vec<_>>();
-        assert_eq!(ids("https://login.site.example/"), ["a"]);
-        assert_eq!(ids("https://site.example.evil.test/"), Vec::<&str>::new());
-        assert!(!format!("{:?}", data.passkeys).contains("gizli"), "not even in a debug print");
-        assert!(data.public_view().passkeys.is_empty());
-        let round: VaultData = serde_json::from_slice(&data.to_bytes().unwrap()).unwrap();
-        assert_eq!(round.passkeys.len(), 2);
-
-        keep_passkeys(&mut data, (0..MAX_PASSKEYS + 5).map(|i| key(&format!("n{i}"), "x.example", 1)).collect(), 300);
-        assert_eq!(data.passkeys.len(), MAX_PASSKEYS);
-    }
-}
+mod tests;

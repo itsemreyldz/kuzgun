@@ -136,6 +136,10 @@ export function librarySlice(ctx: Context) {
       }
     },
 
+    async setHostBlocked(url, host, on) {
+      await vaultOp(() => bridge.wallBlock(url, host, on), on ? tx('{0} bu sitede engellendi.', host) : tx('{0} için engel kaldırıldı.', host));
+    },
+
     async setSiteShred(url, on) {
       const host = hostOf(url);
       await vaultOp(() => bridge.siteShredSet(url, on), on ? tx('{0}: sekme kapanınca verileri silinecek.', host) : tx('{0}: verileri artık saklanacak.', host));

@@ -63,6 +63,7 @@ where
     state.filter_serial.fetch_max(vault.data().filter_serial, Ordering::SeqCst);
     state.mirror_settings(&vault.data().settings);
     state.shield.set_exceptions(vault.data().shield_exceptions.iter().cloned());
+    state.shield.set_blocked_hosts(vault.data().blocked_hosts.clone());
     let out = view(&vault);
     *state.vault.lock() = Some(vault);
     watcher::refresh(app, state);
@@ -113,6 +114,8 @@ pub(crate) fn vault_lock(app: AppHandle, state: State<'_, AppState>) {
     tools::watch_games(&app, &state, false);
     // The site list is vault data too.
     state.shield.set_exceptions(Vec::new());
+    state.shield.set_blocked_hosts(Vec::new());
+    wall::forget(None);
     state.decoy_session.store(false, Ordering::SeqCst);
     state.panes.guards.forget();
     state.forms.clear();

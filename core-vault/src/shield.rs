@@ -19,6 +19,7 @@
 //! contain capitals, hosts are slices, host rules are found by hash lookup and
 //! generic rules through a 4-byte gram index.
 
+use crate::privacy::{self, BlockedHost};
 use crate::{Error, Result};
 use parking_lot::{Mutex, RwLock};
 use serde::{Deserialize, Serialize};
@@ -188,6 +189,8 @@ pub struct Shield {
     rules: RwLock<Arc<RuleSet>>,
     /// Registrable domains the user switched the shield off for.
     exceptions: RwLock<HashSet<String>>,
+    /// Hosts the user blocked on particular sites.
+    chosen: RwLock<Vec<BlockedHost>>,
     enabled: AtomicBool,
     events: Mutex<VecDeque<ShieldEvent>>,
     seq: AtomicU64,
@@ -210,6 +213,7 @@ impl Shield {
         Shield {
             rules: RwLock::new(Arc::new(RuleSet::default())),
             exceptions: RwLock::new(HashSet::new()),
+            chosen: RwLock::default(),
             enabled: AtomicBool::new(true),
             events: Mutex::new(VecDeque::with_capacity(MAX_EVENTS)),
             seq: AtomicU64::new(0),
@@ -255,6 +259,10 @@ impl Shield {
         *self.exceptions.write() = sites.into_iter().map(|s| s.to_ascii_lowercase()).collect();
     }
 
+    pub fn set_blocked_hosts(&self, list: Vec<BlockedHost>) {
+        *self.chosen.write() = list;
+    }
+
     fn is_excepted_host(&self, host: &str) -> bool {
         let set = self.exceptions.read();
         !set.is_empty() && set.contains(registrable_domain(host))
@@ -284,6 +292,10 @@ impl Shield {
 
     /// Judge a request and log blocked ones to the X-Ray feed.
     pub fn check(&self, req: &Request) -> Verdict {
+        // The user's own block comes first: it holds with the shield off, too.
+        if req.source_url.is_some_and(|page| privacy::blocked(&self.chosen.read(), page, req.url)) {
+            return Verdict::Block { category: Category::Tracker, rule: "blocked by you on this site".into() };
+        }
         if !self.is_enabled() {
             return Verdict::Allow;
         }

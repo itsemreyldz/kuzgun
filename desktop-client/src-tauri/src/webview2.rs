@@ -270,7 +270,9 @@ unsafe fn block_requests(core: &ICoreWebView2, env: ICoreWebView2Environment, ho
         let top = (hooks.top_url)();
         let Some(resource_type) = resource_type(context, &url, &top) else { return Ok(()) };
         let source_url = (!top.is_empty()).then_some(top.as_str());
-        if hooks.shield.check(&Request { url: &url, source_url, resource_type }).is_blocked() {
+        let stopped = hooks.shield.check(&Request { url: &url, source_url, resource_type }).is_blocked();
+        crate::wall::note(&hooks.id, &top, &url, stopped);
+        if stopped {
             let empty = HSTRING::new();
             let response =
                 env.CreateWebResourceResponse(None::<&IStream>, 403, &HSTRING::from("Blocked"), &empty)?;

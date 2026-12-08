@@ -172,6 +172,8 @@ export const bridgeModule = {
     shieldSetSite: fn(),
     siteShredSet: fn(),
     siteShred: fn(),
+    wallRequests: fn(),
+    wallBlock: fn(),
     onShieldChanged: fn(),
     panesAudible: fn(),
     shellFocus: fn(),
