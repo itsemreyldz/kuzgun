@@ -35,8 +35,8 @@ arada bir KUZGUN sunucusu yoktur.
 
 ### Ekran görüntüleri
 
-Aşağıdaki görsellerin tümü çalışan uygulamadan, boş bir deneme kasasıyla alınmıştır (0.2 sürümünden;
-1.0 ile görünümde temalar ve yeni düğmeler eklendi).
+Aşağıdaki görsellerin tümü çalışan 1.0 uygulamasından, birkaç örnek yer imi olan bir deneme kasasıyla
+alınmıştır.
 
 **Şifreli kasa ve araçlar:** kasayı açma, komut paleti, geçici adres, Kalkan kartı, araç menüsü
 
@@ -243,8 +243,8 @@ show it in Turkish.
 
 ### Screenshots
 
-All images below come from the running app, with an empty throw-away vault (taken with 0.2; 1.0 added
-themes and new buttons).
+All images below come from the running 1.0 app, with a throw-away vault holding a few example
+bookmarks.
 
 **Encrypted vault and tools:** unlocking, command palette, throw-away address, Shield card, tool menu
 

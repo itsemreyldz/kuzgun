@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { PICK_DIR } from './hooks.mjs';
-import { ROOT, text, invoke, paneKey, paneRead, panes, session, shot, sleep, tabNames, typeAddress, until, views, visiblePanes } from './helpers.mjs';
+import { cdp, ROOT, text, invoke, paneKey, paneRead, panes, session, shot, sleep, tabNames, typeAddress, until, views, visiblePanes } from './helpers.mjs';
 import { startSite } from './server.mjs';
 
 const $ = (sel) => session.browser.$(sel);
@@ -75,6 +75,28 @@ describe('KUZGUN desktop — work spaces and background pages', function () {
     await click(`[data-tab="${id(daily)}"]`);
     await onPage(`${site.url}second`);
     assert.equal(await paneRead(daily.label, 'document.body.innerText.trim()'), 'ikinci', 'it wakes when shown');
+  });
+
+  it('keeps every entry of a long menu reachable in the smallest window', async () => {
+    // 900×600 is the smallest size the window allows.
+    await cdp('Emulation.setDeviceMetricsOverride', { width: 900, height: 600, deviceScaleFactor: 1, mobile: false });
+    try {
+      await click('[aria-label="Diğer araçlar"]');
+      await $('div[role="menu"]').waitForDisplayed({ timeout: 5000 });
+      const unreachable = await session.browser.execute(() =>
+        [...document.querySelectorAll('[role="menu"] button')]
+          .filter((button) => {
+            button.scrollIntoView({ block: 'nearest' });
+            const r = button.getBoundingClientRect();
+            return !button.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+          })
+          .map((button) => button.textContent),
+      );
+      assert.deepEqual(unreachable, []);
+    } finally {
+      await session.browser.keys('Escape');
+      await cdp('Emulation.clearDeviceMetricsOverride');
+    }
   });
 
   it('shows a picture grid while Ctrl+Tab is held in a page', async () => {

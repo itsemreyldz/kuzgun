@@ -73,7 +73,7 @@ export function Menu({
         role="menu"
         aria-label={label}
         onKeyDown={onKey}
-        className="glass kz-pop absolute min-w-52 rounded-lg p-1 shadow-2xl"
+        className="glass kz-pop absolute max-h-[calc(100vh-8px)] min-w-52 overflow-y-auto rounded-lg p-1 shadow-2xl"
         style={{ left: pos.x, top: pos.y }}
       >
         {sub ? (

@@ -56,6 +56,18 @@ export async function evalInPane(label, script) {
 
 export const dpr = () => b().execute(() => window.devicePixelRatio);
 
+/** A DevTools command to the main window (tauri-driver hands it on to msedgedriver). */
+export async function cdp(cmd, params = {}) {
+  const r = await fetch(`http://127.0.0.1:4444/session/${b().sessionId}/ms/cdp/execute`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ cmd, params }),
+  });
+  const body = await r.json();
+  if (!r.ok) throw new Error(`${cmd}: ${JSON.stringify(body).slice(0, 300)}`);
+  return body.value;
+}
+
 /** Screenshot of the whole window, native page webviews included. */
 /** A picture of a KUZGUN window: the one under WebDriver unless another process is given. */
 export async function shot(name, pid = session.pid) {
