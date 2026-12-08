@@ -1,6 +1,7 @@
 package com.kuzgun.browser.engine
 
 import android.app.Application
+import com.kuzgun.browser.device.MediaPlayback
 import com.kuzgun.browser.model.Tab
 import org.mozilla.geckoview.AllowOrDeny
 import org.mozilla.geckoview.ContentBlocking
@@ -9,7 +10,10 @@ import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoRuntimeSettings
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoSessionSettings
+import org.mozilla.geckoview.MediaSession
 import org.mozilla.geckoview.StorageController
+import org.mozilla.geckoview.WebExtension
+import org.mozilla.geckoview.WebExtensionController
 import uniffi.core_vault.KuzgunCore
 
 /**
@@ -20,6 +24,7 @@ import uniffi.core_vault.KuzgunCore
  *   block it reports is mirrored into the shield's X-Ray log.
  * * Sessions of private tabs use Gecko's private mode (no disk, no history).
  * * Pages can never obtain camera/microphone/location/notification access.
+ * * A playing page is announced to Android, so it can go on in the background.
  */
 class BrowserEngine(private val app: Application, private val core: KuzgunCore) {
 
@@ -31,6 +36,9 @@ class BrowserEngine(private val app: Application, private val core: KuzgunCore) 
         fun onNavigationBlocked(url: String, category: String?)
         /** Long-press on page content (screen coordinates) → open the radial ring. */
         fun onLongPress(x: Float, y: Float)
+        fun onFullScreen(tabId: String, fullScreen: Boolean)
+        /** A page started, paused or ended its sound or video. */
+        fun onPlayback(tabId: String, playing: Boolean, ended: Boolean)
     }
 
     var listener: Listener? = null
@@ -40,10 +48,35 @@ class BrowserEngine(private val app: Application, private val core: KuzgunCore) 
     private val sessions = LinkedHashMap<String, GeckoSession>()
     private val privateTabs = HashSet<String>()
     private val currentUrl = HashMap<String, String>()
+    private var dataSaver = false
+    private var saverExtension: WebExtension? = null
+    private var playingTab: String? = null
 
     private fun runtime(): GeckoRuntime = runtimeOrNull ?: GeckoRuntime.create(app, runtimeSettings()).also {
         runtimeOrNull = it
+        installDataSaver(it)
     }
+
+    /** No pictures, video or web fonts while on: a built-in extension refuses them. */
+    fun setDataSaver(on: Boolean) {
+        dataSaver = on
+        val controller = runtimeOrNull?.webExtensionController ?: return
+        val extension = saverExtension ?: return
+        if (on) controller.enable(extension, WebExtensionController.EnableSource.APP)
+        else controller.disable(extension, WebExtensionController.EnableSource.APP)
+    }
+
+    private fun installDataSaver(runtime: GeckoRuntime) {
+        runtime.webExtensionController
+            .ensureBuiltIn("resource://android/assets/datasaver/", "datasaver@kuzgun")
+            .accept { extension ->
+                saverExtension = extension
+                setDataSaver(dataSaver)
+            }
+    }
+
+    /** The page as a PDF, pictures included. `null` when this tab has no page. */
+    fun savePdf(tabId: String): GeckoResult<java.io.InputStream>? = sessions[tabId]?.saveAsPdf()
 
     private fun cookieBehavior() =
         if (blockThirdPartyCookies) ContentBlocking.CookieBehavior.ACCEPT_FIRST_PARTY
@@ -89,6 +122,7 @@ class BrowserEngine(private val app: Application, private val core: KuzgunCore) 
     }
 
     fun close(tabId: String) {
+        if (playingTab == tabId) endPlayback(tabId)
         sessions.remove(tabId)?.close()
         privateTabs.remove(tabId)
         currentUrl.remove(tabId)
@@ -101,6 +135,29 @@ class BrowserEngine(private val app: Application, private val core: KuzgunCore) 
     fun burn() {
         privateTabs.toList().forEach(::close)
         runtime().storageController.clearData(StorageController.ClearFlags.ALL)
+    }
+
+    /** Stops whatever is playing: the decoy and a switched-off background must be quiet. */
+    fun silence() {
+        val tab = playingTab ?: return
+        MediaPlayback.controls?.pause()
+        endPlayback(tab)
+    }
+
+    private fun endPlayback(tabId: String) {
+        playingTab = null
+        MediaPlayback.end(app)
+        listener?.onPlayback(tabId, playing = false, ended = true)
+    }
+
+    private fun playback(tabId: String, media: MediaSession, playing: Boolean) {
+        playingTab = tabId
+        MediaPlayback.controls = object : MediaPlayback.Controls {
+            override fun play() = media.play()
+            override fun pause() = media.pause()
+            override fun stop() = media.stop()
+        }
+        listener?.onPlayback(tabId, playing, ended = false)
     }
 
     private fun newSession(tab: Tab): GeckoSession {
@@ -171,6 +228,10 @@ class BrowserEngine(private val app: Application, private val core: KuzgunCore) 
                 if (!title.isNullOrBlank()) listener?.onTitle(id, title)
             }
 
+            override fun onFullScreen(session: GeckoSession, fullScreen: Boolean) {
+                listener?.onFullScreen(id, fullScreen)
+            }
+
             override fun onContextMenu(
                 session: GeckoSession,
                 screenX: Int,
@@ -178,6 +239,15 @@ class BrowserEngine(private val app: Application, private val core: KuzgunCore) 
                 element: GeckoSession.ContentDelegate.ContextElement,
             ) {
                 listener?.onLongPress(screenX.toFloat(), screenY.toFloat())
+            }
+        }
+
+        session.mediaSessionDelegate = object : MediaSession.Delegate {
+            override fun onPlay(session: GeckoSession, mediaSession: MediaSession) = playback(id, mediaSession, true)
+            override fun onPause(session: GeckoSession, mediaSession: MediaSession) = playback(id, mediaSession, false)
+            override fun onStop(session: GeckoSession, mediaSession: MediaSession) = endPlayback(id)
+            override fun onDeactivated(session: GeckoSession, mediaSession: MediaSession) {
+                if (playingTab == id) endPlayback(id)
             }
         }
 

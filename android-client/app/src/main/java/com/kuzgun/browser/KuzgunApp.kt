@@ -3,6 +3,7 @@ package com.kuzgun.browser
 import android.app.Application
 import com.kuzgun.browser.engine.BrowserEngine
 import com.kuzgun.browser.engine.FilterRefreshWorker
+import com.kuzgun.browser.model.Lang
 import java.io.File
 import uniffi.core_vault.KuzgunCore
 
@@ -20,6 +21,7 @@ class KuzgunApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        Lang.load(assets.open("lang.json").bufferedReader().use { it.readText() }, resources.configuration.locales[0].language)
         // Private app storage; excluded from backups (see data_extraction_rules.xml).
         vaultDir = File(filesDir, "kuzgun").apply { mkdirs() }
         core = KuzgunCore(vaultDir.absolutePath)

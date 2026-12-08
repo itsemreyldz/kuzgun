@@ -1,5 +1,7 @@
 package com.kuzgun.browser.ui
 
+import com.kuzgun.browser.model.mark
+import com.kuzgun.browser.model.tx
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -48,11 +50,11 @@ private data class Article(val tag: String, val title: String, val body: String)
 
 // Evergreen explainers on purpose: no claims about current events, no invented readings.
 private val ARTICLES = listOf(
-    Article("Yaşam", "Evde su tasarrufu için 10 pratik öneri", "Dişlerinizi fırçalarken musluğu kapatmak, bulaşık makinesini tam dolu çalıştırmak ve damlayan muslukları onarmak, yıl boyunca yüzlerce litre suyu korur."),
-    Article("Sağlık", "Uykunuzu düzene sokmanın sade yolları", "Her gün aynı saatte uyanmak, akşam geç saatlerde ekran ışığını azaltmak ve yatak odasını serin tutmak uyku kalitesini belirgin biçimde artırabilir."),
-    Article("Bahçe", "Küçük bahçelerde yetişen kolay sebzeler", "Marul, roka, fesleğen ve cherry domates; saksıda da rahatça yetişir. Güneş alan bir balkon ve düzenli sulama çoğu zaman yeterlidir."),
-    Article("Teknoloji", "Pil ömrünü uzatmak için telefon alışkanlıkları", "Şarjı sürekli yüzde yüze çıkarmamak, aşırı sıcaktan kaçınmak ve kullanılmayan uygulamaları kapatmak pilin yıllar içindeki yıpranmasını yavaşlatır."),
-    Article("Seyahat", "Yürüyüş rotası seçerken dikkat edilecekler", "Hava koşullarını önceden kontrol edin, yeterli su alın ve rahat bir ayakkabı giyin. Rotanızı bir yakınınızla paylaşmak her zaman iyi bir fikirdir."),
+    Article(mark("Yaşam"), mark("Evde su tasarrufu için 10 pratik öneri"), mark("Dişlerinizi fırçalarken musluğu kapatmak, bulaşık makinesini tam dolu çalıştırmak ve damlayan muslukları onarmak, yıl boyunca yüzlerce litre suyu korur.")),
+    Article(mark("Sağlık"), mark("Uykunuzu düzene sokmanın sade yolları"), mark("Her gün aynı saatte uyanmak, akşam geç saatlerde ekran ışığını azaltmak ve yatak odasını serin tutmak uyku kalitesini belirgin biçimde artırabilir.")),
+    Article(mark("Bahçe"), mark("Küçük bahçelerde yetişen kolay sebzeler"), mark("Marul, roka, fesleğen ve cherry domates; saksıda da rahatça yetişir. Güneş alan bir balkon ve düzenli sulama çoğu zaman yeterlidir.")),
+    Article(mark("Teknoloji"), mark("Pil ömrünü uzatmak için telefon alışkanlıkları"), mark("Şarjı sürekli yüzde yüze çıkarmamak, aşırı sıcaktan kaçınmak ve kullanılmayan uygulamaları kapatmak pilin yıllar içindeki yıpranmasını yavaşlatır.")),
+    Article(mark("Seyahat"), mark("Yürüyüş rotası seçerken dikkat edilecekler"), mark("Hava koşullarını önceden kontrol edin, yeterli su alın ve rahat bir ayakkabı giyin. Rotanızı bir yakınınızla paylaşmak her zaman iyi bir fikirdir.")),
 )
 
 private val CITIES = listOf("İstanbul", "Ankara", "İzmir", "Bursa", "Antalya", "Trabzon")
@@ -71,11 +73,12 @@ fun GhostDecoy(kind: DecoyKind, onExit: () -> Unit) {
             now = Date()
         }
     }
-    val date = remember(now) { SimpleDateFormat("EEEE, d MMMM yyyy", Locale("tr", "TR")).format(now) }
+    val date = remember(now) { SimpleDateFormat("EEEE, d MMMM yyyy", Locale.getDefault()).format(now) }
     val year = remember(now) { Calendar.getInstance().apply { time = now }.get(Calendar.YEAR) }
-    val title = if (kind == DecoyKind.News) "Günün Haberleri" else "Hava Durumu"
+    val title = if (kind == DecoyKind.News) tx("Günün Haberleri") else tx("Hava Durumu")
 
-    Column(Modifier.fillMaxSize().background(Paper).systemBarsPadding().semantics { contentDescription = "Haber okuyucu" }) {
+    val reader = tx("Haber okuyucu")
+    Column(Modifier.fillMaxSize().background(Paper).systemBarsPadding().semantics { contentDescription = reader }) {
         Surface(color = Color.White, border = BorderStroke(1.dp, RuleLine)) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
@@ -96,26 +99,26 @@ fun GhostDecoy(kind: DecoyKind, onExit: () -> Unit) {
             LazyColumn(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
                 items(ARTICLES, key = { it.title }) { a ->
                     Column(Modifier.fillMaxWidth().padding(vertical = 14.dp)) {
-                        Text(a.tag.uppercase(), color = Brick, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
-                        Text(a.title, color = InkDark, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 19.sp, modifier = Modifier.padding(top = 4.dp))
-                        Text(a.body, color = InkSoft, fontSize = 15.sp, modifier = Modifier.padding(top = 4.dp))
+                        Text(tx(a.tag).uppercase(), color = Brick, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+                        Text(tx(a.title), color = InkDark, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 19.sp, modifier = Modifier.padding(top = 4.dp))
+                        Text(tx(a.body), color = InkSoft, fontSize = 15.sp, modifier = Modifier.padding(top = 4.dp))
                     }
                     androidx.compose.material3.HorizontalDivider(color = RuleLine)
                 }
-                item { Text("© $year Tüm hakları saklıdır.", color = InkSoft, fontSize = 12.sp, modifier = Modifier.padding(vertical = 16.dp)) }
+                item { Text(tx("© %s Tüm hakları saklıdır.", year.toString()), color = InkSoft, fontSize = 12.sp, modifier = Modifier.padding(vertical = 16.dp)) }
             }
         } else {
             LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                item { Text("Şehir seçin", color = InkDark, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 20.sp) }
+                item { Text(tx("Şehir seçin"), color = InkDark, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 20.sp) }
                 items(CITIES, key = { it }) { city ->
                     Surface(color = Color.White, border = BorderStroke(1.dp, RuleLine), shape = RoundedCornerShape(10.dp)) {
                         Column(Modifier.fillMaxWidth().padding(14.dp)) {
                             Text(city, color = InkDark, fontWeight = FontWeight.Medium)
-                            Text("Tahmin yükleniyor…", color = InkSoft, fontSize = 13.sp)
+                            Text(tx("Tahmin yükleniyor…"), color = InkSoft, fontSize = 13.sp)
                         }
                     }
                 }
-                item { Text("Veriler alınamıyorsa bağlantınızı kontrol edip sayfayı yenileyin.", color = InkSoft, fontSize = 13.sp) }
+                item { Text(tx("Veriler alınamıyorsa bağlantınızı kontrol edip sayfayı yenileyin."), color = InkSoft, fontSize = 13.sp) }
             }
         }
     }

@@ -56,13 +56,13 @@ object Input {
         "iloveyou", "welcome", "istanbul", "ankara",
     )
 
-    /** `null` when the master password is acceptable, otherwise a Turkish reason. */
+    /** `null` when the master password is acceptable, otherwise the reason. */
     fun passwordProblem(pw: String): String? {
         val chars = pw.codePointCount(0, pw.length)
-        if (chars < MIN_PASSWORD_LENGTH) return "En az $MIN_PASSWORD_LENGTH karakter olmalı."
+        if (chars < MIN_PASSWORD_LENGTH) return tx("En az %s karakter olmalı.", MIN_PASSWORD_LENGTH.toString())
         val lower = pw.lowercase()
-        if (common.any { lower.contains(it) } && chars < 16) return "Çok tahmin edilebilir; daha uzun, kişisel bir cümle seçin."
-        if (pw.toSet().size <= 3) return "Çok tekrarlı; farklı karakterler kullanın."
+        if (common.any { lower.contains(it) } && chars < 16) return tx("Çok tahmin edilebilir; daha uzun, kişisel bir cümle seçin.")
+        if (pw.toSet().size <= 3) return tx("Çok tekrarlı; farklı karakterler kullanın.")
         return null
     }
 }

@@ -1,11 +1,20 @@
 package com.kuzgun.browser
 
+import android.Manifest
+import android.app.PictureInPictureParams
+import android.app.role.RoleManager
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.provider.MediaStore
 import android.view.WindowManager
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -31,17 +40,40 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.fragment.app.FragmentActivity
+import com.kuzgun.browser.device.Capture
+import com.kuzgun.browser.device.MediaPlayback
+import com.kuzgun.browser.device.ShakeSensor
+import com.kuzgun.browser.device.VoiceInput
 import com.kuzgun.browser.model.DecoyKind
+import com.kuzgun.browser.model.tx
 import com.kuzgun.browser.ui.BrowserScreen
 import com.kuzgun.browser.ui.GhostDecoy
 import com.kuzgun.browser.ui.Kz
 import com.kuzgun.browser.ui.KuzgunTheme
 import com.kuzgun.browser.ui.OnboardingScreen
+import com.kuzgun.browser.ui.Phone
 import com.kuzgun.browser.ui.UnlockScreen
 import com.kuzgun.browser.ui.toColors
 
-class MainActivity : ComponentActivity() {
+/** A [FragmentActivity] because the system's biometric prompt needs one. */
+class MainActivity : FragmentActivity(), Phone {
     private val vm: KuzgunViewModel by viewModels()
+    private val voiceInput by lazy { VoiceInput(this) }
+    private val shake by lazy { ShakeSensor(this) { vm.shred() } }
+    private var wantsQr = false
+
+    private val camera = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val picture: Bitmap? = Capture.take(this)
+        if (result.resultCode == RESULT_OK && picture != null) {
+            if (wantsQr) vm.readQr(picture) else vm.keepScan(picture)
+        }
+    }
+    private val microphone = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) vm.listen(voiceInput) else vm.toast(tx("Mikrofon izni verilmedi."))
+    }
+    private val browserRole = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
+    private val notifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -49,7 +81,7 @@ class MainActivity : ComponentActivity() {
         window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
         enableEdgeToEdge()
         handleIntent(intent)
-        setContent { Root(vm) { finish() } }
+        setContent { Root(vm, this) }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -58,13 +90,92 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIntent(intent: Intent?) {
-        val data = intent?.data ?: return
-        if (intent.action == Intent.ACTION_VIEW && data.scheme == "https") vm.openExternal(data.toString())
+        val data: Uri = intent?.data ?: return
+        if (intent.action == Intent.ACTION_VIEW && (data.scheme == "https" || data.scheme == "http")) vm.openExternal(data.toString())
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (vm.prefs.shakeToShred) shake.start()
+    }
+
+    override fun onPause() {
+        // Before anything else can happen to the process.
+        vm.saveSession()
+        shake.stop()
+        voiceInput.stop()
+        super.onPause()
+    }
+
+    override fun onStop() {
+        if (!vm.prefs.backgroundPlayback) vm.engine.silence()
+        super.onStop()
+    }
+
+    /** Leaving with a video on screen keeps it playing in a small floating window. */
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        val s = vm.state.value
+        if (s.playing && s.fullScreen && vm.prefs.backgroundPlayback && packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
+            runCatching { enterPictureInPictureMode(PictureInPictureParams.Builder().build()) }
+        }
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        vm.setPictureInPicture(isInPictureInPictureMode)
+    }
+
+    override fun onDestroy() {
+        if (isFinishing) MediaPlayback.end(this)
+        super.onDestroy()
+    }
+
+    // ── Phone ──
+
+    override fun exit() = finish()
+
+    private fun photograph(qr: Boolean) {
+        wantsQr = qr
+        val intent = Intent(MediaStore.ACTION_IMAGE_CAPTURE)
+            .putExtra(MediaStore.EXTRA_OUTPUT, Capture.destination(this))
+            .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        runCatching { camera.launch(intent) }.onFailure { vm.toast(tx("Kamera uygulaması bulunamadı.")) }
+    }
+
+    override fun scanQr() = photograph(qr = true)
+
+    override fun scanDocument() = photograph(qr = false)
+
+    override fun voice() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) vm.listen(voiceInput)
+        else microphone.launch(Manifest.permission.RECORD_AUDIO)
+    }
+
+    override fun defaultBrowser() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val roles = getSystemService(RoleManager::class.java)
+            when {
+                roles.isRoleHeld(RoleManager.ROLE_BROWSER) -> vm.toast(tx("KUZGUN zaten varsayılan tarayıcınız."))
+                roles.isRoleAvailable(RoleManager.ROLE_BROWSER) -> browserRole.launch(roles.createRequestRoleIntent(RoleManager.ROLE_BROWSER))
+            }
+        } else {
+            runCatching { startActivity(Intent(android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) }
+        }
+    }
+
+    override fun allowNotices() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    override fun shakeToShred(on: Boolean) {
+        vm.prefs.shakeToShred = on
+        if (on) shake.start() else shake.stop()
     }
 }
 
 @Composable
-private fun Root(vm: KuzgunViewModel, exitApp: () -> Unit) {
+private fun Root(vm: KuzgunViewModel, activity: MainActivity) {
     val state by vm.state.collectAsState()
     val colors = remember(state.vault?.theme) { state.vault?.theme?.toColors() ?: com.kuzgun.browser.ui.KzColors() }
     val snackbar = remember { SnackbarHostState() }
@@ -100,8 +211,8 @@ private fun Root(vm: KuzgunViewModel, exitApp: () -> Unit) {
                     when (state.phase) {
                         Phase.Booting -> Box(Modifier.fillMaxSize().background(Kz.Black))
                         Phase.Onboarding -> OnboardingScreen(state.busy, state.error, vm::createVault)
-                        Phase.Locked -> UnlockScreen(state.busy, state.error, vm::unlock)
-                        Phase.Unlocked -> BrowserScreen(vm, state, exitApp)
+                        Phase.Locked -> UnlockScreen(state.busy, state.error, biometric(vm, activity))
+                        Phase.Unlocked -> BrowserScreen(vm, state, activity)
                     }
                 }
             }
@@ -109,3 +220,20 @@ private fun Root(vm: KuzgunViewModel, exitApp: () -> Unit) {
         }
     }
 }
+
+/** The lock screen's two ways in: the password, or a finger or face that releases it. */
+private fun biometric(vm: KuzgunViewModel, activity: FragmentActivity) = com.kuzgun.browser.ui.UnlockActions(
+    password = { password, remember ->
+        vm.unlock(password) {
+            if (remember) activity.runOnUiThread { vm.quickUnlock.seal(activity, password) { ok -> if (!ok) vm.toast(tx("Biyometriyle açma kurulamadı.")) } }
+        }
+    },
+    stored = vm.quickUnlock.enabled && vm.quickUnlock.available(activity),
+    offer = vm.quickUnlock.available(activity),
+    withBiometric = {
+        vm.quickUnlock.open(activity) { password ->
+            // A password that no longer opens the vault is worth nothing.
+            if (password != null) vm.unlock(password, refused = vm.quickUnlock::forget) {}
+        }
+    },
+)

@@ -78,8 +78,24 @@ yönlendirdiği** bağlantıların tamamı yazılıdır.
 | Bir sekmeyi veya çalışma alanını tünele bağladığınızda | Yazdığınız vekil sunucu (veya sizin çalıştırdığınız Tor) | O sekmelerin bütün sayfa trafiği; siteler sizin yerinize vekilin adresini görür | Tüneli kaldırın; eklenti varsayılan olarak kapalıdır |
 | Eklentiler → Mağaza’da "Mağazayı getir" dediğinizde ve bir paketi incelediğinizde | GitHub (`raw.githubusercontent.com`, projenin kendi deposu) | IP adresiniz ve istenen dosya. İnen paket, listedeki SHA-256 özetiyle denetlenir | Düğmeye basmayın |
 | Eklenti desteğini açıp eklenti yüklediğinizde | Eklentinin bağlandığı sunucular | Eklentinin gönderdikleri | Varsayılan olarak kapalıdır |
+| Android: kilit açılınca, 6 saatte bir ve "Güncellemeleri Denetle" dediğinizde; "Şimdi Güncelle" derseniz kurulum paketi | GitHub (sürüm dosyası ve `.apk`) | IP adresiniz ve istenen dosya | Otomatik güncellemeyi kapatın (düğmeyle denetim yine çalışır) |
 
 Güncelleme dosyaları Ed25519 imzasıyla doğrulanır; imzasız veya değiştirilmiş dosya uygulanmaz.
+
+## Android uygulaması
+
+Kasa uygulamanın özel alanındadır ve Android yedeklerine alınmaz. Kapatılırken açık sekmelerin adresleri
+kasaya yazılır (gizli sekmeler hariç). Taradığınız belgeler ve "Çevrimdışı Kaydet" ile aldığınız sayfalar
+belge kasasında şifreli durur ve bellekte açılır. Ekran görüntüsü ve son uygulamalar önizlemesi kapalıdır.
+
+Açarsanız parmak izi veya yüzle açma, ana parolanızı telefonun güvenli donanımındaki (StrongBox veya TEE) bir
+anahtarla şifreler. Anahtar yalnız güçlü biyometriyle çalışır; ekran kilidi PIN’i veya deseni açmaz ve telefona
+yeni parmak izi ya da yüz eklenince geçersiz olur.
+
+Fotoğraf, telefonun kamera uygulamasıyla çekilir (KUZGUN kamera izni istemez); geçici dosya okunur okunmaz
+silinir. Sesli komut yalnız cihaz içi ses tanımayla çalışır; telefonda yoksa özellik çalışmaz. İvmeölçer yalnız
+"Sallayarak imha" açıkken ve KUZGUN ekrandayken dinlenir. Ses çalarken kilit ekranında sayfanın adı gösterilmez.
+Veri tasarrufu, sallama, arka planda oynatma ve Beta tercihleri telefonda **şifresiz** saklanır.
 
 ## Sayfalar üzerinde cihazda yapılan işlemler
 

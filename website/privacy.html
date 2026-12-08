@@ -90,9 +90,14 @@
 <tr><td>Bir sekmeyi veya çalışma alanını tünele bağladığınızda</td><td>Yazdığınız vekil sunucu (veya sizin çalıştırdığınız Tor)</td><td>O sekmelerin bütün sayfa trafiği; siteler sizin yerinize vekilin adresini görür</td><td>Tüneli kaldırın; eklenti varsayılan olarak kapalıdır</td></tr>
 <tr><td>Eklentiler → Mağaza’da &quot;Mağazayı getir&quot; dediğinizde ve bir paketi incelediğinizde</td><td>GitHub (<code>raw.githubusercontent.com</code>, projenin kendi deposu)</td><td>IP adresiniz ve istenen dosya. İnen paket, listedeki SHA-256 özetiyle denetlenir</td><td>Düğmeye basmayın</td></tr>
 <tr><td>Eklenti desteğini açıp eklenti yüklediğinizde</td><td>Eklentinin bağlandığı sunucular</td><td>Eklentinin gönderdikleri</td><td>Varsayılan olarak kapalıdır</td></tr>
+<tr><td>Android: kilit açılınca, 6 saatte bir ve &quot;Güncellemeleri Denetle&quot; dediğinizde; &quot;Şimdi Güncelle&quot; derseniz kurulum paketi</td><td>GitHub (sürüm dosyası ve <code>.apk</code>)</td><td>IP adresiniz ve istenen dosya</td><td>Otomatik güncellemeyi kapatın (düğmeyle denetim yine çalışır)</td></tr>
 </tbody>
 </table></div>
 <p>Güncelleme dosyaları Ed25519 imzasıyla doğrulanır; imzasız veya değiştirilmiş dosya uygulanmaz.</p>
+<h2>Android uygulaması</h2>
+<p>Kasa uygulamanın özel alanındadır ve Android yedeklerine alınmaz. Kapatılırken açık sekmelerin adresleri kasaya yazılır (gizli sekmeler hariç). Taradığınız belgeler ve &quot;Çevrimdışı Kaydet&quot; ile aldığınız sayfalar belge kasasında şifreli durur ve bellekte açılır. Ekran görüntüsü ve son uygulamalar önizlemesi kapalıdır.</p>
+<p>Açarsanız parmak izi veya yüzle açma, ana parolanızı telefonun güvenli donanımındaki (StrongBox veya TEE) bir anahtarla şifreler. Anahtar yalnız güçlü biyometriyle çalışır; ekran kilidi PIN’i veya deseni açmaz ve telefona yeni parmak izi ya da yüz eklenince geçersiz olur.</p>
+<p>Fotoğraf, telefonun kamera uygulamasıyla çekilir (KUZGUN kamera izni istemez); geçici dosya okunur okunmaz silinir. Sesli komut yalnız cihaz içi ses tanımayla çalışır; telefonda yoksa özellik çalışmaz. İvmeölçer yalnız &quot;Sallayarak imha&quot; açıkken ve KUZGUN ekrandayken dinlenir. Ses çalarken kilit ekranında sayfanın adı gösterilmez. Veri tasarrufu, sallama, arka planda oynatma ve Beta tercihleri telefonda <strong>şifresiz</strong> saklanır.</p>
 <h2>Sayfalar üzerinde cihazda yapılan işlemler</h2>
 <p>KUZGUN Arama, çerez kutusu reddedici, YouTube reklam atlayıcı ve gece modu, size gelen sayfayı <strong>yalnızca cihazınızda</strong> değiştirir. Yerel OCR, açık sayfanın görüntüsünü Windows'un yerleşik OCR bileşeniyle okur; görüntü bellekte tutulur ve diske yazılmaz. QR kodu cihazda üretilir.</p>
 <p>Bağlantılardaki takip ekleri sayfa istenmeden önce cihazda silinir. Taklit adres ve aldatıcı dosya adı denetimi hiçbir yere sorulmadan, cihazdaki kurallarla yapılır. &quot;Hassas bilgileri gizle&quot; aracı panoyu yalnız siz &quot;Panodan al&quot; dediğinizde okur.</p>

@@ -11,6 +11,8 @@
 //! (JVM / Swift) is outside our control. Clients should pass it straight from
 //! the input field and drop the reference.
 
+mod mobile;
+
 use crate::{
     filter_cache::{load_persisted_filters, persist_filters},
     library,

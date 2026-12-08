@@ -122,9 +122,10 @@ node --test "website/test/*.test.mjs" "scripts/test/*.test.mjs"
   durdurulunca kasa yeniden açılana kadar durur; DNS vekili yeniden başlatmadan kapanmaz; `crash.txt` yalnız
   Rust paniklerini yakalar; temizleme kural tabanlıdır, o yüzden rapor önce gösterilir; model motoru süreci gerçek
   bir modelle ölçülmedi.
-- [ ] Faz 15 — masaüstü tamam, Android kısmı bekliyor: güncelleme kartı (not özeti, "Sonra Hatırlat" 24 saat), durum
+- [x] Faz 15 — güncelleme kartı (not özeti, "Sonra Hatırlat" 24 saat), durum
   kapsülü, sistem bildirimi, Ayarlar’da denetle/Stable–Beta/indirme çubuğu, imzalı kurulumla önceki sürüme dönüş.
-  Pencere testi zs-updates 2/2. Android’de APK indirip kurma akışı Faz 18–19 ile yapılacak.
+  Pencere testi zs-updates 2/2. Android’de APK indirilip aynı imza ve paket adı denetlendikten sonra kurulum
+  ekranı açılır; yeni sürüm bildirimi vardır (telefonda denenmedi).
   Bulunan eski hata (1.0.x yayında): güncelleme kurulurken çıkış temizliği çalışmıyor, kopyalanan parola panoda
   kalıyor; 2.0’da düzeltildi.
   Sınırlar: gerçek imzalı indirme, kurulum ve geri dönüş denenemedi (yayımlanmış bir 2.0 sürümü gerekir); sistem
@@ -134,26 +135,35 @@ node --test "website/test/*.test.mjs" "scripts/test/*.test.mjs"
   serbest dinleme, ekran okuyucu için adsız denetim testi. Pencere testi zt-keys 3/3.
   Sınırlar: eller serbest gerçek mikrofon ve ses sunucusuyla denenmedi; Narrator ile elle gezilmedi; sentetik
   testler Ctrl+Tab geçişini ve AltGr’yi gerçek klavyeyle denemez; kip değişikliği yeni açılan sayfalarda geçerli.
-- [ ] Faz 17 — Windows ve iOS yapıldı: hızlı açılış yalnız biyometriyle (Windows’ta önce parmak izi okuyucu, sonra
+- [x] Faz 17 — Windows, iOS ve Android: hızlı açılış yalnız biyometriyle (Windows’ta önce parmak izi okuyucu, sonra
   Hello anahtarı; sensörsüz bilgisayarda 1.0’dan kalan PIN’li kayıt ilk parola girişinde silinir). Kasa anahtarları ve
   yazılan parolalar zaten `zeroize` ile siliniyordu; gösterilen kaydın kopyası da eklendi.
   Sınırlar: bu bilgisayarda parmak izi okuyucu yok, gerçek parmakla **hiç denenmedi** (iki dokunuş istenmesi beklenir);
   yalnız yüz tanıması olan bilgisayarda hızlı açılış yoktur; PIN yasağı KUZGUN’un içinde uygulanır, anahtarın kendisi
   Windows PIN’iyle de imza atabilir; arayüzdeki JavaScript dizgeleri bellekten silinemez; iOS kodu derlenmedi.
-  **Android BiometricPrompt + Keystore henüz yok** (derleme araçları kurulunca, Faz 19 ile).
-- [ ] Faz 18 — Android arayüzü ve süper güçler
-- [ ] Faz 19 — imzalı Android APK hattı
+  Android: yalnız `BIOMETRIC_STRONG`, Keystore (StrongBox/TEE), yeni parmak izi eklenince geçersiz; gerçek
+  telefonda **denenmedi**.
+- [x] Faz 18 — Android: alt kapsül (kaydırma, uzun basınca ses), 3D kart destesi, arka planda oynatma ve yüzen
+  pencere, sallayarak imha, QR/belge tarama, şifreli çevrimdışı sayfa, veri tasarrufu, altı dil. Derlenir, 26 birim
+  testi ve lint temiz.
+  Sınırlar: **telefonda veya öykünücüde hiç çalıştırılmadı** (öykünücü kurulmadı): dokunma hareketleri, medya
+  servisi, kamera, ses tanıma, biyometri ve veri tasarrufu eklentisi gerçek cihazda denenmelidir. Sesli komut yalnız
+  cihaz içi tanımayla çalışır (Android 12+). FLAG_SECURE her zaman açıktır. PDF üzerinde işaretleme telefonda yok.
+- [x] Faz 19 — Android’de varsayılan tarayıcı seçilebilir (`http`/`https`, `ROLE_BROWSER`), ekrandan ayrılırken
+  sekmeler kasaya yazılır; `node scripts/build-apk.mjs` üç işlemci için imzalı APK üretir; yayın iş akışına APK
+  işi eklendi (anahtar tanımlı değilse tek seferlik anahtar).
+  Sınırlar: iş akışı **hiç koşmadı** (push yapılmadı); kalıcı imza anahtarı oluşturulmadı (uygulamanın kimliği
+  olacağı için sizin üretmeniz gerekir); APK telefonda denenmedi.
 - [ ] Faz 20 — tanıtım videoları, site, README, final doğrulama
 
 ## Bilinen engeller ve bu bilgisayarın durumu
 
 `node scripts/doctor.mjs` güncel durumu verir. 2026-12-09'da:
 
-- JDK 17 kurulu (Eclipse Adoptium; `JAVA_HOME` ayarlı değil), Rust Android hedefleri kurulu. Android SDK/NDK,
-  Gradle, cargo-ndk ve FFmpeg **kurulu değil**; kurulum için kullanıcıya soruldu (Android SDK lisansı kabulü
-  gerekir). Faz 18–20 buna bağlı.
-- `android-client/` çalışan bir uygulama değil, UniFFI iskeletidir. Tauri'nin çoklu-webview özelliği
-  mobilde yoktur; Faz 18–19 için sayfa görünümü Android tarafında ayrıca yazılmalıdır.
+- JDK 17, Android SDK/NDK, Gradle, cargo-ndk ve FFmpeg kurulu (`JAVA_HOME` ayarlı değil; betikler bulur).
+  Öykünücü kurulmadı.
+- `android-client/` yerel Kotlin + GeckoView uygulamasıdır (`tauri android` değil: Tauri’nin çoklu-webview
+  özelliği mobilde yoktur). `node scripts/build-apk.mjs` imzalı APK üretir.
 - Kasa SQLite değil, atomik A/B şifreli dosyadır ve öyle kalır. SQLCipher bu bilgisayarda derlenemiyor (OpenSSL
   için gereken Perl modülleri yok). Faz 6’nın arama dizini bellekte çalışan SQLite (FTS5) olacak ve diske kasanın
   kendi şifrelemesiyle yazılacak; diskte düz metin veritabanı oluşmayacağı için Kural 8’in WAL maddesi uygulanmaz.

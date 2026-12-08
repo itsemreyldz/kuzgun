@@ -1,5 +1,6 @@
 package com.kuzgun.browser.ui
 
+import com.kuzgun.browser.model.tx
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -58,23 +59,25 @@ fun StartPage(vm: KuzgunViewModel, state: UiState, tab: Tab) {
                 onValueChange = { query = it },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                label = { Text("Ara veya adres gir") },
+                label = { Text(tx("Ara veya adres gir")) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go, autoCorrectEnabled = false),
                 keyboardActions = KeyboardActions(onGo = { vm.navigate(query); query = "" }),
             )
         }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Mono("KALKAN • ${if (s?.enabled == false) "KAPALI" else "AKTİF"} • ${s?.rules ?: 0u} KURAL${s?.listVersion?.let { " • v$it" } ?: ""}")
+                val rules = (s?.rules ?: 0u).toString()
+                val version = s?.listVersion?.let { " • v$it" } ?: ""
+                Mono((if (s?.enabled == false) tx("KALKAN • KAPALI • %s KURAL", rules) else tx("KALKAN • AKTİF • %s KURAL", rules)) + version)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Tile("ENGELLENEN", "${s?.blockedTotal ?: 0uL}", LocalKz.current.accent, Modifier.weight(1f))
-                    Tile("İZLEYİCİ", "${s?.trackers ?: 0uL}", LocalKz.current.ghost, Modifier.weight(1f))
-                    Tile("REKLAM", "${s?.ads ?: 0uL}", LocalKz.current.ghost, Modifier.weight(1f))
+                    Tile(tx("ENGELLENEN"), "${s?.blockedTotal ?: 0uL}", LocalKz.current.accent, Modifier.weight(1f))
+                    Tile(tx("İZLEYİCİ"), "${s?.trackers ?: 0uL}", LocalKz.current.ghost, Modifier.weight(1f))
+                    Tile(tx("REKLAM"), "${s?.ads ?: 0uL}", LocalKz.current.ghost, Modifier.weight(1f))
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Tile("PARMAK İZİ", "${s?.fingerprints ?: 0uL}", LocalKz.current.ghost, Modifier.weight(1f))
-                    Tile("ÇEREZ", "${s?.cookies ?: 0uL}", LocalKz.current.ghost, Modifier.weight(1f))
-                    Tile("ZARARLI", "${s?.malware ?: 0uL}", LocalKz.current.ghost, Modifier.weight(1f))
+                    Tile(tx("PARMAK İZİ"), "${s?.fingerprints ?: 0uL}", LocalKz.current.ghost, Modifier.weight(1f))
+                    Tile(tx("ÇEREZ"), "${s?.cookies ?: 0uL}", LocalKz.current.ghost, Modifier.weight(1f))
+                    Tile(tx("ZARARLI"), "${s?.malware ?: 0uL}", LocalKz.current.ghost, Modifier.weight(1f))
                 }
             }
         }
@@ -85,22 +88,22 @@ fun StartPage(vm: KuzgunViewModel, state: UiState, tab: Tab) {
                         SwitchRow("Kalkan", vault.settings.shieldEnabled, { vm.saveSettings(vault.settings.copy(shieldEnabled = it)) })
                         HorizontalDivider(color = Kz.Line)
                         SwitchRow(
-                            "Otomatik güncelleme",
+                            tx("Otomatik güncelleme"),
                             vault.settings.autoUpdate,
                             { vm.saveSettings(vault.settings.copy(autoUpdate = it)) },
-                            "İmzalı filtre listesi",
+                            tx("İmzalı filtre listesi"),
                         )
                         HorizontalDivider(color = Kz.Line)
                         OutlinedButton(
                             onClick = vm::checkFilters,
                             modifier = Modifier.padding(vertical = 8.dp).heightIn(min = 48.dp),
-                        ) { Text("Filtre listesini şimdi güncelle") }
+                        ) { Text(tx("Filtre listesini şimdi güncelle")) }
                     }
                 }
             }
-            item { Mono("YER İMLERİ") }
+            item { Mono(tx("YER İMLERİ")) }
             if (vault.bookmarks.isEmpty()) {
-                item { Text("Henüz yer imi yok. Aşağıdan ekleyin; kasanızda şifreli saklanır.", color = Kz.InkDim, fontSize = 14.sp) }
+                item { Text(tx("Henüz yer imi yok. Aşağıdan ekleyin; kasanızda şifreli saklanır."), color = Kz.InkDim, fontSize = 14.sp) }
             }
             items(vault.bookmarks, key = { it.id }) { b ->
                 Glass(Modifier.fillMaxWidth()) {
@@ -113,16 +116,16 @@ fun StartPage(vm: KuzgunViewModel, state: UiState, tab: Tab) {
                             Mono(Input.titleFor(b.url))
                         }
                         IconButton(onClick = { vm.removeBookmark(b) }, modifier = Modifier.heightIn(min = 48.dp)) {
-                            Icon(Icons.Default.Close, contentDescription = "${b.title} yer imini sil", tint = Kz.InkDim)
+                            Icon(Icons.Default.Close, contentDescription = tx("%s yer imini sil", b.title), tint = Kz.InkDim)
                         }
                     }
                 }
             }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(bmTitle, { bmTitle = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Başlık") })
+                    OutlinedTextField(bmTitle, { bmTitle = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(tx("Başlık")) })
                     OutlinedTextField(
-                        bmUrl, { bmUrl = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Adres (https://…)") },
+                        bmUrl, { bmUrl = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(tx("Adres (https://…)")) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
                     )
                     Button(
@@ -130,7 +133,7 @@ fun StartPage(vm: KuzgunViewModel, state: UiState, tab: Tab) {
                         enabled = bmUrl.isNotBlank(),
                         modifier = Modifier.heightIn(min = 48.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = LocalKz.current.accent, contentColor = Kz.Black),
-                    ) { Text("Yer imi ekle") }
+                    ) { Text(tx("Yer imi ekle")) }
                 }
             }
         }

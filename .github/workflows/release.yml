@@ -1,4 +1,4 @@
-# Builds, signs and publishes the Windows release when a `v*` tag on main is pushed.
+# Builds, signs and publishes the Windows and Android release when a `v*` tag on main is pushed.
 #
 # Repository secrets (Settings → Secrets and variables → Actions):
 #   TAURI_SIGNING_PRIVATE_KEY           contents of the Tauri updater key      (required)
@@ -6,6 +6,15 @@
 #   KUZGUN_MANIFEST_KEY                 base64 seed that signs latest.json     (required)
 #   WINDOWS_CERTIFICATE                 base64 .pfx for Authenticode           (optional)
 #   WINDOWS_CERTIFICATE_PASSWORD        its password                           (optional)
+#   ANDROID_KEYSTORE_BASE64             base64 of the Android signing keystore (optional, see below)
+#   ANDROID_KEYSTORE_PASSWORD           its password (also the key's)
+#   ANDROID_KEY_ALIAS                   the key's name, default "kuzgun"
+#
+# The Android key is the app's identity: make it once, keep it, never commit it.
+#   keytool -genkeypair -keystore kuzgun-android.jks -alias kuzgun -keyalg RSA -keysize 4096 -validity 10000
+#   base64 -w0 kuzgun-android.jks     (paste the output into ANDROID_KEYSTORE_BASE64)
+# Without it the APKs are signed with a one-time key and named "…_temporary-key.apk";
+# the in-app updater never installs those.
 #
 # Without a certificate the installers still carry the updater signatures, but
 # Windows SmartScreen shows an "unknown publisher" warning.
@@ -165,3 +174,73 @@ jobs:
           gh release view beta >/dev/null 2>&1 ||
             gh release create beta --prerelease --title "Beta channel" --notes "Holds latest.json of the newest version for the beta channel." --target "$GITHUB_SHA"
           gh release upload beta release/latest.json --clobber
+
+  # Runs after the Windows release exists and adds the APKs to it, so a broken Android
+  # build never holds back the desktop release.
+  android:
+    needs: windows
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Rust toolchain for Android
+        run: |
+          rustup toolchain install stable --profile minimal && rustup default stable
+          rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+          cargo install cargo-ndk --version 4.1.2 --locked
+
+      - name: Android SDK packages
+        run: |
+          set -euo pipefail
+          manager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$manager" --licenses > /dev/null || true
+          "$manager" "ndk;28.2.13676358" "cmake;3.31.6" "platforms;android-37.2" "build-tools;36.0.0"
+
+      - name: Build, test and sign the APKs
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KUZGUN_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KUZGUN_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            export KUZGUN_KEYSTORE="$RUNNER_TEMP/android.jks"
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KUZGUN_KEYSTORE"
+          else
+            echo "::warning::ANDROID_KEYSTORE_BASE64 is not set: the APKs get a one-time key and cannot update an install."
+          fi
+          node scripts/build-apk.mjs
+          rm -f "$RUNNER_TEMP/android.jks"
+
+      - name: Add the APKs to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          (cd dist/android && sha256sum -- *.apk > SHA256SUMS-android.txt)
+          gh release upload "$GITHUB_REF_NAME" dist/android/*.apk dist/android/SHA256SUMS-android.txt --clobber
+          base="https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME"
+          gh release view "$GITHUB_REF_NAME" --json body --jq .body > body.md
+          {
+            printf '\n## Android\n\n'
+            for apk in dist/android/*.apk; do
+              name=$(basename "$apk")
+              printf -- '- [%s](%s/%s)\n' "$name" "$base" "$name"
+            done
+            printf '\nÇoğu telefon için `arm64` dosyası.\n'
+            case "$(ls dist/android)" in
+              *temporary-key*) printf '\n**Uyarı:** bu APK’lar tek seferlik anahtarla imzalandı; sonraki sürüm üzerlerine kurulamaz.\n' ;;
+            esac
+          } >> body.md
+          gh release edit "$GITHUB_REF_NAME" --notes-file body.md

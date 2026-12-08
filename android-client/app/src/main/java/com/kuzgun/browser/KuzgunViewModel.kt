@@ -3,9 +3,14 @@ package com.kuzgun.browser
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.kuzgun.browser.device.ApkUpdate
+import com.kuzgun.browser.device.DevicePrefs
+import com.kuzgun.browser.device.QuickUnlock
 import com.kuzgun.browser.engine.BrowserEngine
 import com.kuzgun.browser.model.Bookmark
 import com.kuzgun.browser.model.Input
+import com.kuzgun.browser.model.Release
+import com.kuzgun.browser.model.tx
 import com.kuzgun.browser.model.Settings
 import com.kuzgun.browser.model.Tab
 import com.kuzgun.browser.model.Theme
@@ -23,6 +28,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import uniffi.core_vault.DocumentRecord
 import uniffi.core_vault.KuzgunCore
 import uniffi.core_vault.KuzgunException
 import uniffi.core_vault.PageSummaryRecord
@@ -36,6 +42,18 @@ sealed interface SummaryState {
     data object Loading : SummaryState
     data class Done(val result: PageSummaryRecord) : SummaryState
     data class Failed(val message: String) : SummaryState
+}
+
+/** A kept document that is being read. The bytes stay in memory. */
+class OpenDocument(val name: String, val bytes: ByteArray)
+
+sealed interface UpdateState {
+    data object Idle : UpdateState
+    data object Checking : UpdateState
+    data object Current : UpdateState
+    data class Available(val release: Release) : UpdateState
+    data class Downloading(val release: Release, val progress: Float) : UpdateState
+    data class Failed(val message: String) : UpdateState
 }
 
 data class UiState(
@@ -53,6 +71,18 @@ data class UiState(
     val stats: ShieldStats? = null,
     val events: List<ShieldEventRecord> = emptyList(),
     val summary: SummaryState = SummaryState.Idle,
+    /** The card deck of open tabs. */
+    val deck: Boolean = false,
+    val deviceSheet: Boolean = false,
+    val documents: List<DocumentRecord>? = null,
+    val reading: OpenDocument? = null,
+    val listening: Boolean = false,
+    /** An address read from a QR code, waiting for a yes. */
+    val scanned: String? = null,
+    val update: UpdateState = UpdateState.Idle,
+    val fullScreen: Boolean = false,
+    val playing: Boolean = false,
+    val pictureInPicture: Boolean = false,
 ) {
     val activeTab: Tab? get() = tabs.firstOrNull { it.id == activeTabId }
 }
@@ -60,10 +90,13 @@ data class UiState(
 class KuzgunViewModel(application: Application) : AndroidViewModel(application), BrowserEngine.Listener {
 
     private val app = application as KuzgunApp
-    private val core: KuzgunCore = app.core
-    private val engine: BrowserEngine = app.engine
+    internal val core: KuzgunCore = app.core
+    internal val engine: BrowserEngine = app.engine
+    val prefs = DevicePrefs(application)
+    val quickUnlock = QuickUnlock(File(app.vaultDir, "quick_unlock.android"))
+    internal val updates = ApkUpdate(application)
 
-    private val _state = MutableStateFlow(UiState())
+    internal val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     private var pollJob: Job? = null
@@ -72,6 +105,7 @@ class KuzgunViewModel(application: Application) : AndroidViewModel(application),
 
     init {
         engine.listener = this
+        engine.setDataSaver(prefs.dataSaver)
         boot()
     }
 
@@ -94,7 +128,9 @@ class KuzgunViewModel(application: Application) : AndroidViewModel(application),
     private fun enter(data: VaultData) {
         syncPolicies(data.settings)
         _state.update { s ->
-            val tabs = if (s.tabs.isEmpty()) listOf(newTab(false)) else s.tabs
+            // The tabs that were open when KUZGUN was last put away.
+            val kept = if (s.tabs.isEmpty()) core.session().map { newTab(false).copy(url = it.url, title = it.title) } else s.tabs
+            val tabs = kept.ifEmpty { listOf(newTab(false)) }
             s.copy(
                 phase = Phase.Unlocked,
                 vault = data,
@@ -105,13 +141,14 @@ class KuzgunViewModel(application: Application) : AndroidViewModel(application),
             )
         }
         startPolling()
+        if (data.settings.autoUpdate) checkUpdate(asked = false)
         pendingUrl?.let {
             pendingUrl = null
             openExternal(it)
         }
     }
 
-    /** An https link handed to us by Android: opens in a new tab once the vault is unlocked. */
+    /** A web link handed to us by Android: opens in a new tab once the vault is unlocked. */
     fun openExternal(url: String) {
         if (_state.value.phase != Phase.Unlocked) {
             pendingUrl = url
@@ -128,10 +165,19 @@ class KuzgunViewModel(application: Application) : AndroidViewModel(application),
         }.let { enter(VaultJson.parse(it.dataJson)) }
     }
 
-    fun unlock(password: String) = launchVault {
-        val snap = withContext(Dispatchers.Default) { core.unlock(password) }
+    /** [opened] runs after a right password, [refused] after a wrong one. */
+    fun unlock(password: String, refused: () -> Unit = {}, opened: () -> Unit = {}) = launchVault {
+        val snap = try {
+            withContext(Dispatchers.Default) { core.unlock(password) }
+        } catch (e: KuzgunException.Failed) {
+            if (e.code == "wrong_password") refused()
+            throw e
+        }
+        opened()
         enter(VaultJson.parse(snap.dataJson))
     }
+
+    fun setPictureInPicture(on: Boolean) = _state.update { it.copy(pictureInPicture = on) }
 
     private fun launchVault(block: suspend () -> Unit) {
         _state.update { it.copy(busy = true, error = null) }
@@ -145,6 +191,7 @@ class KuzgunViewModel(application: Application) : AndroidViewModel(application),
     }
 
     fun lock() {
+        saveSession()
         pollJob?.cancel()
         _state.value.tabs.forEach { engine.close(it.id) }
         core.lock()
@@ -154,7 +201,7 @@ class KuzgunViewModel(application: Application) : AndroidViewModel(application),
 
     // ───────────────────────────── tabs & navigation ─────────────────────────────
 
-    private fun newTab(isPrivate: Boolean) = Tab(id = UUID.randomUUID().toString(), isPrivate = isPrivate)
+    internal fun newTab(isPrivate: Boolean) = Tab(id = UUID.randomUUID().toString(), isPrivate = isPrivate, title = tx("Yeni Sekme"))
 
     fun addTab(isPrivate: Boolean = false) {
         val tab = newTab(isPrivate)
@@ -177,7 +224,7 @@ class KuzgunViewModel(application: Application) : AndroidViewModel(application),
         val tab = _state.value.activeTab ?: return
         val url = Input.normalize(input)
         if (url == null) {
-            toast("Geçerli bir adres veya arama terimi girin.")
+            toast(tx("Geçerli bir adres veya arama terimi girin."))
             return
         }
         val verdict = core.shieldCheck(url, null, "document")
@@ -198,7 +245,7 @@ class KuzgunViewModel(application: Application) : AndroidViewModel(application),
         }
         if (tab.url.isNotEmpty()) { // back to the start page
             engine.close(tab.id)
-            patchTab(tab.id) { it.copy(url = "", title = "Yeni Sekme", canGoBack = false, loading = false) }
+            patchTab(tab.id) { it.copy(url = "", title = tx("Yeni Sekme"), canGoBack = false, loading = false) }
             return true
         }
         return false
@@ -217,7 +264,19 @@ class KuzgunViewModel(application: Application) : AndroidViewModel(application),
     override fun onLoading(tabId: String, loading: Boolean) = patchTab(tabId) { it.copy(loading = loading) }
     override fun onCanGoBack(tabId: String, canGoBack: Boolean) = patchTab(tabId) { it.copy(canGoBack = canGoBack) }
     override fun onNavigationBlocked(url: String, category: String?) =
-        toast("Kalkan engelledi${category?.let { " ($it)" } ?: ""}: ${Input.titleFor(url)}")
+        toast(tx("Kalkan engelledi: %s", Input.titleFor(url) + (category?.let { " ($it)" } ?: "")))
+
+    override fun onFullScreen(tabId: String, fullScreen: Boolean) = _state.update { it.copy(fullScreen = fullScreen) }
+
+    override fun onPlayback(tabId: String, playing: Boolean, ended: Boolean) {
+        // The decoy stays silent, whatever a page decides to do.
+        if (_state.value.ghost) {
+            if (playing) engine.silence()
+            return
+        }
+        _state.update { it.copy(playing = playing) }
+        if (!ended && prefs.backgroundPlayback) com.kuzgun.browser.device.MediaPlayback.show(app, playing)
+    }
 
     override fun onLongPress(x: Float, y: Float) {
         if (!_state.value.ghost) _state.update { it.copy(ring = x to y) }
@@ -257,6 +316,7 @@ class KuzgunViewModel(application: Application) : AndroidViewModel(application),
             _state.update { it.copy(ghost = false) }
             return
         }
+        engine.silence()
         _state.update { s ->
             val tabs = s.tabs.filterNot { it.isPrivate }.ifEmpty { listOf(newTab(false)) }
             s.copy(
@@ -283,7 +343,7 @@ class KuzgunViewModel(application: Application) : AndroidViewModel(application),
     fun summarize() {
         val tab = _state.value.activeTab
         if (tab == null || tab.url.isEmpty()) {
-            _state.update { it.copy(summary = SummaryState.Failed("Özetlenecek bir sayfa açık değil.")) }
+            _state.update { it.copy(summary = SummaryState.Failed(tx("Özetlenecek bir sayfa açık değil."))) }
             return
         }
         _state.update { it.copy(summary = SummaryState.Loading) }
@@ -327,7 +387,7 @@ class KuzgunViewModel(application: Application) : AndroidViewModel(application),
         viewModelScope.launch {
             val msg = try {
                 val r = withContext(Dispatchers.IO) { core.refreshFilters() }
-                if (r != null) "Filtre listesi güncellendi (${r.rules} kural)." else "Filtre listesi güncel."
+                if (r != null) tx("Filtre listesi güncellendi (%s kural).", r.rules.toString()) else tx("Filtre listesi güncel.")
             } catch (e: KuzgunException.Failed) {
                 Errors.text(e.code, e.detail)
             }

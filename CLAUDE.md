@@ -29,7 +29,8 @@ Slogan: *"İz Bırakma. Görünmez Kal."* / *"Zero Trace. Pure Speed."*
 | `website/` | Bağımsız statik tanıtım sitesi (derleme yok, uzaktan kaynak yok) |
 | `scripts/` | `audit.mjs` (commit öncesi tarama), `doctor.mjs` (ortam denetimi) |
 | `.github/workflows/release.yml` | `v*` etiketiyle derle, imzala, GitHub Releases'a yükle |
-| `android-client/`, `ios-client/` | UniFFI iskeletleri (bu makinede derlenemez) |
+| `android-client/` | Kotlin + Compose + GeckoView uygulaması (`node scripts/build-apk.mjs`); metinler `tx()` ile, sözlük `assets/lang.json` |
+| `ios-client/` | UniFFI iskeleti (bu makinede derlenemez) |
 
 **Dosya sınırı:** hiçbir `.rs`/`.ts`/`.tsx` dosyası 600 satırı aşmaz (`scripts/audit.mjs` zorlar). Rust testleri
 modülün yanındaki `<modül>/tests.rs` dosyasındadır; arayüz deposu `shared-ui/src/store/` altında dilimlidir,
@@ -168,6 +169,10 @@ QuickJS ve wasmi), `sdk.rs` (paket ve mağaza komutları), `launcher.rs` (Alt+Sp
 * Aynı anda iki pencere testi koşusu çalışmaz: ikisi de `e2e/run` klasörünü kullanır ve birbirini bozar.
 * Testin sentetik (CDP) tuşları motorun kısayol kancasından geçmez, yalnız sayfa betiğine ulaşır: atanmış
   kısayol gerçek tuşla (`e2e_ctrl_press`) denenir.
+* Android'de biyometri yalnız `BIOMETRIC_STRONG`'dur; `DEVICE_CREDENTIAL` eklenmez.
+* Hayalet Mod ve kilit çalan sesi de susturur; kilit ekranı bildirimi sayfanın adını göstermez.
+* Üretilen Kotlin bağları Android 8'de çalışmalıdır (`core-vault/uniffi.toml`); FFI değişince
+  `cd android-client && ./gradlew testDebugUnitTest lintDebug` koşar.
 * Eller serbest dinlemede yalnız "Kuzgun" ile başlayan cümle işlenir; duyulan başka söz aramaya dönüşemez.
 
 ## 3. Tasarım sistemi — "Executive Dark Pro"

@@ -2,42 +2,19 @@ package com.kuzgun.browser.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material.icons.filled.AddCircleOutline
-import androidx.compose.material.icons.filled.Adjust
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,33 +22,76 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.kuzgun.browser.KuzgunViewModel
 import com.kuzgun.browser.UiState
-import com.kuzgun.browser.model.Tab
+import com.kuzgun.browser.answerScan
+import com.kuzgun.browser.closeDocuments
+import com.kuzgun.browser.closeReading
+import com.kuzgun.browser.cycleTab
+import com.kuzgun.browser.dismissUpdate
+import com.kuzgun.browser.installUpdate
+import com.kuzgun.browser.checkUpdate
 import com.kuzgun.browser.model.Telemetry
+import com.kuzgun.browser.model.tx
+import com.kuzgun.browser.openDocuments
+import com.kuzgun.browser.read
+import com.kuzgun.browser.removeDocument
+import com.kuzgun.browser.saveOffline
+import com.kuzgun.browser.setDeck
+import com.kuzgun.browser.setDeviceSheet
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoView
 
+/** What only the activity can do. */
+interface Phone {
+    fun exit()
+    fun scanQr()
+    fun scanDocument()
+    fun voice()
+    fun defaultBrowser()
+    /** Asked when the user looks for updates: so a new version can be announced. */
+    fun allowNotices()
+    fun shakeToShred(on: Boolean)
+}
+
 @Composable
-fun BrowserScreen(vm: KuzgunViewModel, state: UiState, exitApp: () -> Unit) {
+fun BrowserScreen(vm: KuzgunViewModel, state: UiState, phone: Phone) {
     val tab = state.activeTab
     var content by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
     val context = LocalContext.current
     val node = remember { Telemetry.nodeId(context.filesDir.path) }
+    // A wide screen keeps the controls on top; a phone keeps them under the thumb.
+    val wide = LocalConfiguration.current.screenWidthDp >= 768
+    val bare = state.fullScreen || state.pictureInPicture
 
-    BackHandler { if (!vm.goBack()) exitApp() }
+    BackHandler { if (!vm.goBack()) phone.exit() }
 
-    Column(Modifier.fillMaxSize().systemBarsPadding().background(Kz.Black)) {
-        TopBar(vm, state, onRing = { vm.openRing(content.width / 2f, content.height / 2f) })
-        if (tab?.loading == true) LinearProgressIndicator(Modifier.fillMaxWidth(), color = LocalKz.current.accent, trackColor = Kz.Black)
+    val actions = CapsuleActions(
+        go = vm::navigate,
+        back = { vm.goBack() },
+        reload = { vm.reload() },
+        cycle = vm::cycleTab,
+        deck = { vm.setDeck(true) },
+        voice = phone::voice,
+        newTab = { vm.addTab(false) },
+        summarize = vm::summarize,
+        xray = vm::toggleXray,
+        ring = { vm.openRing(content.width / 2f, content.height / 2f) },
+        ghost = { vm.setGhost(true) },
+        lock = vm::lock,
+        more = { vm.setDeviceSheet(true) },
+        scanQr = phone::scanQr,
+        scanDocument = phone::scanDocument,
+    )
+
+    Column(Modifier.fillMaxSize().background(Kz.Black).then(if (bare) Modifier else Modifier.systemBarsPadding().imePadding())) {
+        if (wide && !bare) Capsule(state, actions)
+        if (tab?.loading == true && !bare) LinearProgressIndicator(Modifier.fillMaxWidth(), color = LocalKz.current.accent, trackColor = Kz.Black)
 
         Box(Modifier.weight(1f).fillMaxWidth().onSizeChanged { content = it }) {
             if (tab != null) {
@@ -80,6 +100,7 @@ fun BrowserScreen(vm: KuzgunViewModel, state: UiState, exitApp: () -> Unit) {
                 }
             }
             SummaryCard(state.summary, tab?.url.orEmpty(), vm::closeSummary, Modifier.align(Alignment.BottomStart))
+            if (!bare) UpdateCard(state.update, vm::installUpdate, vm::dismissUpdate, Modifier.align(Alignment.TopEnd))
             state.ring?.let { (x, y) ->
                 RadialCommandRing(
                     center = x to y,
@@ -98,9 +119,50 @@ fun BrowserScreen(vm: KuzgunViewModel, state: UiState, exitApp: () -> Unit) {
                 )
             }
         }
-        StatusBar(state, node)
+        if (!bare) {
+            StatusBar(state, node)
+            if (!wide) Capsule(state, actions)
+        }
     }
 
+    if (state.deck) {
+        TabDeck(
+            state.tabs, state.activeTabId,
+            onPick = { vm.selectTab(it); vm.setDeck(false) },
+            onClose = vm::closeTab,
+            onNew = { vm.addTab(it); vm.setDeck(false) },
+            onDismiss = { vm.setDeck(false) },
+        )
+    }
+    state.documents?.let { list ->
+        DocumentList(list, onRead = { vm.read(it.id, it.name) }, onRemove = vm::removeDocument, onScan = phone::scanDocument, onClose = vm::closeDocuments)
+    }
+    state.reading?.let { DocumentReader(it, vm::closeReading) }
+    if (state.deviceSheet) {
+        DeviceSheet(
+            vm.prefs, vm.quickUnlock.enabled, vm.updates.current, state.update,
+            DeviceActionsList(
+                saveOffline = vm::saveOffline,
+                documents = vm::openDocuments,
+                theme = { vm.setThemeOpen(true) },
+                defaultBrowser = phone::defaultBrowser,
+                forgetBiometric = vm.quickUnlock::forget,
+                dataSaver = { vm.prefs.dataSaver = it; vm.engine.setDataSaver(it); vm.reload() },
+                shake = phone::shakeToShred,
+                checkUpdate = { phone.allowNotices(); vm.checkUpdate(asked = true) },
+                close = { vm.setDeviceSheet(false) },
+            ),
+        )
+    }
+    state.scanned?.let { text ->
+        AlertDialog(
+            onDismissRequest = { vm.answerScan(false) },
+            title = { Text(tx("QR kodu okundu")) },
+            text = { Text(text, maxLines = 8) },
+            confirmButton = { TextButton(onClick = { vm.answerScan(true) }) { Text(tx("Aç")) } },
+            dismissButton = { TextButton(onClick = { vm.answerScan(false) }) { Text(tx("Vazgeç")) } },
+        )
+    }
     if (state.xray) XRaySheet(state, onClose = vm::toggleXray)
     if (state.themeOpen) {
         state.vault?.theme?.let { ThemeStudio(it, onSave = { t -> vm.saveTheme(t) { vm.setThemeOpen(false) } }, onClose = { vm.setThemeOpen(false) }) }
@@ -108,100 +170,15 @@ fun BrowserScreen(vm: KuzgunViewModel, state: UiState, exitApp: () -> Unit) {
 }
 
 @Composable
-private fun TopBar(vm: KuzgunViewModel, state: UiState, onRing: () -> Unit) {
-    val tab = state.activeTab
-    Glass(Modifier.fillMaxWidth(), shape = RoundedCornerShape(0.dp)) {
-        Column(Modifier.padding(horizontal = 4.dp, vertical = 2.dp)) {
-            LazyRow(verticalAlignment = Alignment.CenterVertically) {
-                items(state.tabs, key = { it.id }) { t ->
-                    TabChip(t, selected = t.id == state.activeTabId, onSelect = { vm.selectTab(t.id) }, onClose = { vm.closeTab(t.id) })
-                }
-                item {
-                    ToolButton(Icons.Default.Add, "Yeni sekme") { vm.addTab(false) }
-                }
-                item {
-                    ToolButton(Icons.Default.AddCircleOutline, "Yeni gizli sekme", tint = LocalKz.current.ghost) { vm.addTab(true) }
-                }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (tab != null && (tab.canGoBack || tab.url.isNotEmpty())) {
-                    ToolButton(Icons.AutoMirrored.Filled.ArrowBack, "Geri") { vm.goBack() }
-                }
-                AddressField(tab, vm::navigate, Modifier.weight(1f))
-                if (tab?.url?.isNotEmpty() == true) ToolButton(Icons.Default.Refresh, "Yenile") { vm.reload() }
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                ToolButton(Icons.Default.AutoAwesome, "Sayfayı özetle") { vm.summarize() }
-                ToolButton(Icons.Default.Visibility, "X-Ray aç/kapat", tint = if (state.xray) LocalKz.current.accent else Kz.InkDim) { vm.toggleXray() }
-                ToolButton(Icons.Default.Adjust, "Komut halkası") { onRing() }
-                ToolButton(Icons.Default.Palette, "Tema Stüdyosu") { vm.setThemeOpen(true) }
-                ToolButton(Icons.Default.VisibilityOff, "Hayalet Mod", tint = LocalKz.current.ghost) { vm.setGhost(true) }
-                ToolButton(Icons.Default.Lock, "Kasayı kilitle") { vm.lock() }
-            }
-        }
-    }
-}
-
-@Composable
-private fun AddressField(tab: Tab?, onGo: (String) -> Unit, modifier: Modifier) {
-    var text by remember(tab?.id, tab?.url) { mutableStateOf(tab?.url.orEmpty()) }
-    OutlinedTextField(
-        value = text,
-        onValueChange = { text = it },
-        modifier = modifier.padding(horizontal = 4.dp),
-        singleLine = true,
-        placeholder = { Text("Ara veya adres gir") },
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go, autoCorrectEnabled = false),
-        keyboardActions = KeyboardActions(onGo = { onGo(text) }),
-        shape = RoundedCornerShape(12.dp),
-        textStyle = androidx.compose.ui.text.TextStyle(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, fontSize = 14.sp),
-    )
-}
-
-@Composable
-private fun TabChip(tab: Tab, selected: Boolean, onSelect: () -> Unit, onClose: () -> Unit) {
-    val dot = if (tab.isPrivate) LocalKz.current.ghost else LocalKz.current.accent
-    Row(
-        Modifier.heightIn(min = 48.dp).width(150.dp).padding(2.dp)
-            .background(if (selected) androidx.compose.ui.graphics.Color(0x1AFFFFFF) else androidx.compose.ui.graphics.Color.Transparent, RoundedCornerShape(12.dp))
-            .clickable(onClickLabel = "Sekmeyi seç", onClick = onSelect)
-            .padding(start = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(8.dp).background(dot, CircleShape))
-        Text(
-            (if (tab.isPrivate) "Gizli · " else "") + tab.title,
-            Modifier.weight(1f).padding(horizontal = 8.dp),
-            color = if (selected) Kz.Ink else Kz.InkDim,
-            maxLines = 1,
-            fontSize = 13.sp,
-            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-        )
-        IconButton(onClick = onClose, modifier = Modifier.size(40.dp)) {
-            Icon(Icons.Default.Close, contentDescription = "${tab.title} sekmesini kapat", Modifier.size(16.dp), tint = Kz.InkDim)
-        }
-    }
-}
-
-@Composable
-private fun ToolButton(icon: ImageVector, label: String, tint: androidx.compose.ui.graphics.Color = Kz.InkDim, onClick: () -> Unit) {
-    IconButton(onClick = onClick, modifier = Modifier.size(48.dp), colors = IconButtonDefaults.iconButtonColors(contentColor = tint)) {
-        Icon(icon, contentDescription = label)
-    }
-}
-
-@Composable
 private fun StatusBar(state: UiState, node: String) {
     val s = state.stats
-    Glass(Modifier.fillMaxWidth(), shape = RoundedCornerShape(0.dp)) {
-        Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            Mono("NODE #$node • XCHACHA20 ACTIVE • ${s?.blockedTotal ?: 0uL} BLOCKED", color = Kz.InkDim)
-            Mono(if (s?.enabled == false) "KALKAN KAPALI" else "0 LEAKS", color = LocalKz.current.accent)
-        }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        Mono("NODE #$node • XCHACHA20 • ${s?.blockedTotal ?: 0uL} BLOCKED", color = Kz.InkDim)
+        Mono(if (s?.enabled == false) tx("KALKAN KAPALI") else "0 LEAKS", color = LocalKz.current.accent)
     }
 }
 
-/** One GeckoView per visible tab; the session is owned by [BrowserEngine]. */
+/** One GeckoView per visible tab; the session is owned by [com.kuzgun.browser.engine.BrowserEngine]. */
 @Composable
 private fun GeckoPane(session: GeckoSession) {
     AndroidView(

@@ -93,7 +93,7 @@ pub struct HistoryEntry {
 }
 
 /// A tab to offer again after the next unlock. Private tabs are never stored.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SessionTab {
     pub url: String,
     #[serde(default)]

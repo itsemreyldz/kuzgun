@@ -1,0 +1,5 @@
+# Android 8.0 (API 26) is the oldest phone KUZGUN supports: the generated Kotlin must not
+# call java.lang.ref.Reference.reachabilityFence (API 28) or Cleaner (API 33) unguarded.
+[bindings.kotlin]
+android = true
+java_8_compatible = true

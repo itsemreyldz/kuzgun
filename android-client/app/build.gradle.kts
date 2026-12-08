@@ -72,6 +72,12 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
 
+    // Fingerprint and face, and reading QR codes from a photo.
+    implementation("androidx.biometric:biometric:1.1.0")
+    // biometric 1.1.0 brings an old fragment library whose activity results crash.
+    implementation("androidx.fragment:fragment:1.8.9")
+    implementation("com.google.zxing:core:3.5.3")
+
     // The browser engine.
     implementation("org.mozilla.geckoview:geckoview:161.0.20261130185826")
 

@@ -1,5 +1,7 @@
 package com.kuzgun.browser.ui
 
+import com.kuzgun.browser.model.mark
+import com.kuzgun.browser.model.tx
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -88,15 +90,15 @@ fun RadialCommandRing(
     val item = with(density) { ITEM_DP.dp.toPx() }
     val c = Radial.clamp(Radial.Point(center.first, center.second), radius + item / 2, with(density) { 8.dp.toPx() }, bounds.first, bounds.second)
     val entries = listOf(
-        Triple(RingItem.PrivateTab, "Yeni Gizli Sekme", Icons.Default.AddCircleOutline),
-        Triple(RingItem.Summarize, "Sayfayı Özetle", Icons.Default.AutoAwesome),
-        Triple(RingItem.XRay, if (xrayOn) "X-Ray Kapat" else "X-Ray Aç", Icons.Default.Visibility),
-        Triple(RingItem.Ghost, "Hayalet Mod (RAM Yak)", Icons.Default.VisibilityOff),
+        Triple(RingItem.PrivateTab, tx("Yeni Gizli Sekme"), Icons.Default.AddCircleOutline),
+        Triple(RingItem.Summarize, tx("Sayfayı Özetle"), Icons.Default.AutoAwesome),
+        Triple(RingItem.XRay, if (xrayOn) tx("X-Ray Kapat") else tx("X-Ray Aç"), Icons.Default.Visibility),
+        Triple(RingItem.Ghost, tx("Hayalet Mod (RAM Yak)"), Icons.Default.VisibilityOff),
     )
     val spread by animateFloatAsState(1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium), label = "ring")
     val positions = Radial.positions(entries.size, radius * spread)
 
-    Box(Modifier.fillMaxSize().background(Color(0x66000000)).clickable(onClickLabel = "Halkayı kapat", onClick = onDismiss)) {
+    Box(Modifier.fillMaxSize().background(Color(0x66000000)).clickable(onClickLabel = tx("Halkayı kapat"), onClick = onDismiss)) {
         entries.forEachIndexed { i, (kind, label, icon) ->
             val tone = if (kind == RingItem.Ghost) LocalKz.current.ghost else LocalKz.current.accent
             Glass(
@@ -120,7 +122,7 @@ fun RadialCommandRing(
 // ───────────────────────────── X-Ray ─────────────────────────────
 
 private val CATEGORY_LABEL = mapOf(
-    "ad" to "REKLAM", "tracker" to "İZLEYİCİ", "fingerprint" to "PARMAK İZİ", "cookie" to "ÇEREZ", "malware" to "ZARARLI",
+    "ad" to mark("REKLAM"), "tracker" to mark("İZLEYİCİ"), "fingerprint" to mark("PARMAK İZİ"), "cookie" to mark("ÇEREZ"), "malware" to mark("ZARARLI"),
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -132,20 +134,20 @@ fun XRaySheet(state: UiState, onClose: () -> Unit) {
     }
     ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Kz.Surface) {
         Column(Modifier.padding(horizontal = 16.dp)) {
-            Mono("X-RAY CANLI", color = LocalKz.current.ghost)
-            Mono("${state.stats?.blockedTotal ?: 0uL} engellendi • ${state.stats?.rules ?: 0u} kural")
+            Mono(tx("X-RAY CANLI"), color = LocalKz.current.ghost)
+            Mono(tx("%s engellendi • %s kural", (state.stats?.blockedTotal ?: 0uL).toString(), (state.stats?.rules ?: 0u).toString()))
             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilterChip(selected = only == null, onClick = { only = null }, label = { Text("Tümü ${state.events.size}", fontSize = 12.sp) })
+                FilterChip(selected = only == null, onClick = { only = null }, label = { Text(tx("Tümü %s", state.events.size.toString()), fontSize = 12.sp) })
                 listOf("tracker", "ad", "fingerprint").forEach { k ->
                     FilterChip(
                         selected = only == k,
                         onClick = { only = if (only == k) null else k },
-                        label = { Text("${CATEGORY_LABEL[k]} ${state.events.count { it.kind == k }}", fontSize = 12.sp) },
+                        label = { Text("${tx(CATEGORY_LABEL.getValue(k))} ${state.events.count { it.kind == k }}", fontSize = 12.sp) },
                     )
                 }
             }
             if (shown.isEmpty()) {
-                Text("Bu oturumda engellenen öğe yok. Kalkan ${if (state.stats?.enabled == false) "kapalı." else "aktif ve izliyor."}", color = Kz.InkDim, modifier = Modifier.padding(vertical = 24.dp))
+                Text(if (state.stats?.enabled == false) tx("Bu oturumda engellenen öğe yok. Kalkan kapalı.") else tx("Bu oturumda engellenen öğe yok. Kalkan aktif ve izliyor."), color = Kz.InkDim, modifier = Modifier.padding(vertical = 24.dp))
             } else {
                 LazyColumn(Modifier.heightIn(max = 480.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(shown, key = { it.seq.toString() }) { e -> EventRow(e) }
@@ -161,7 +163,7 @@ private fun EventRow(e: ShieldEventRecord) {
     Glass(Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Mono(CATEGORY_LABEL[e.kind] ?: e.kind, color = LocalKz.current.ghost)
+                Mono(CATEGORY_LABEL[e.kind]?.let { tx(it) } ?: e.kind, color = LocalKz.current.ghost)
                 Mono(clock)
             }
             Text(if (e.kind == "fingerprint") e.target else Input.host(e.target).ifEmpty { e.target }, color = Kz.Ink, fontSize = 13.sp, maxLines = 2)
@@ -179,25 +181,25 @@ fun SummaryCard(summary: SummaryState, url: String, onClose: () -> Unit, modifie
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Mono("YEREL ÖZET", color = LocalKz.current.accent)
+                    Mono(tx("YEREL ÖZET"), color = LocalKz.current.accent)
                     Text((summary as? SummaryState.Done)?.result?.title ?: Input.titleFor(url), color = Kz.InkDim, maxLines = 1, fontSize = 13.sp)
                 }
                 IconButton(onClick = onClose, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Icon(Icons.Default.Close, contentDescription = "Özeti kapat", tint = Kz.InkDim)
+                    Icon(Icons.Default.Close, contentDescription = tx("Özeti kapat"), tint = Kz.InkDim)
                 }
             }
             when (summary) {
-                SummaryState.Loading -> Text("Sayfa cihazınızda okunuyor ve özetleniyor…", color = Kz.InkDim)
+                SummaryState.Loading -> Text(tx("Sayfa cihazınızda okunuyor ve özetleniyor…"), color = Kz.InkDim)
                 is SummaryState.Failed -> Text(summary.message, color = LocalKz.current.ghost)
                 is SummaryState.Done -> {
                     if (summary.result.sentences.isEmpty()) {
-                        Text("Bu sayfada özetlenecek kadar düz metin bulunamadı.", color = Kz.InkDim)
+                        Text(tx("Bu sayfada özetlenecek kadar düz metin bulunamadı."), color = Kz.InkDim)
                     } else {
                         LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             items(summary.result.sentences) { Text("• $it", color = Kz.Ink, fontSize = 14.sp) }
                         }
                     }
-                    Mono("${summary.result.wordCount} kelime • sunucu yok")
+                    Mono(tx("%s kelime • sunucu yok", summary.result.wordCount.toString()))
                 }
                 SummaryState.Idle -> Unit
             }
@@ -210,10 +212,10 @@ fun SummaryCard(summary: SummaryState, url: String, onClose: () -> Unit, modifie
 private data class Preset(val name: String, val accent: String, val ghost: String)
 
 private val PRESETS = listOf(
-    Preset("Soğuk Zümrüt", "#10B981", "#E11D48"),
-    Preset("Çelik Mavisi", "#38BDF8", "#E11D48"),
-    Preset("Kehribar", "#F59E0B", "#E11D48"),
-    Preset("Grafit Mor", "#A78BFA", "#E11D48"),
+    Preset(mark("Soğuk Zümrüt"), "#10B981", "#E11D48"),
+    Preset(mark("Çelik Mavisi"), "#38BDF8", "#E11D48"),
+    Preset(mark("Kehribar"), "#F59E0B", "#E11D48"),
+    Preset(mark("Grafit Mor"), "#A78BFA", "#E11D48"),
 )
 
 @Composable
@@ -223,19 +225,19 @@ fun ThemeStudio(saved: Theme, onSave: (Theme) -> Unit, onClose: () -> Unit) {
     Dialog(onDismissRequest = onClose) {
         Glass(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Tema Stüdyosu", fontSize = 20.sp, color = Kz.Ink)
-                Text("Kaydedene kadar kasaya yazılmaz.", color = Kz.InkDim, fontSize = 13.sp)
+                Text(tx("Tema Stüdyosu"), fontSize = 20.sp, color = Kz.Ink)
+                Text(tx("Kaydedene kadar kasaya yazılmaz."), color = Kz.InkDim, fontSize = 13.sp)
                 PRESETS.forEach { p ->
                     val on = draft.accent.equals(p.accent, true) && draft.ghostAccent.equals(p.ghost, true)
                     FilterChip(
                         selected = on,
                         onClick = { draft = draft.copy(accent = p.accent, ghostAccent = p.ghost) },
-                        label = { Text(p.name) },
+                        label = { Text(tx(p.name)) },
                         leadingIcon = { Box(Modifier.size(14.dp).background(parseHex(p.accent, Color.White), CircleShape)) },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     )
                 }
-                Text("Cam opaklığı ${(draft.glassOpacity * 100).roundToInt()}%", color = Kz.Ink)
+                Text(tx("Cam opaklığı %s", "${(draft.glassOpacity * 100).roundToInt()}%"), color = Kz.Ink)
                 Slider(
                     value = draft.glassOpacity,
                     onValueChange = { draft = draft.copy(glassOpacity = it) },
@@ -245,17 +247,17 @@ fun ThemeStudio(saved: Theme, onSave: (Theme) -> Unit, onClose: () -> Unit) {
                 Glass(Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Mono("NODE #00418 • XCHACHA20 ACTIVE")
-                        Text("Kalkan", color = Color.Black, fontSize = 12.sp, modifier = Modifier.background(parseHex(draft.accent, Color.White), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 4.dp))
+                        Text(tx("Kalkan"), color = Color.Black, fontSize = 12.sp, modifier = Modifier.background(parseHex(draft.accent, Color.White), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 4.dp))
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onClose, modifier = Modifier.heightIn(min = 48.dp)) { Text("Vazgeç") }
+                    TextButton(onClick = onClose, modifier = Modifier.heightIn(min = 48.dp)) { Text(tx("Vazgeç")) }
                     Button(
                         onClick = { onSave(draft) },
                         enabled = dirty,
                         modifier = Modifier.heightIn(min = 48.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = LocalKz.current.accent, contentColor = Kz.Black),
-                    ) { Text("Kaydet") }
+                    ) { Text(tx("Kaydet")) }
                 }
             }
         }

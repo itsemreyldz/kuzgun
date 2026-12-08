@@ -1,0 +1,8 @@
+{
+  "manifest_version": 2,
+  "name": "KUZGUN data saver",
+  "version": "1.0",
+  "browser_specific_settings": { "gecko": { "id": "datasaver@kuzgun" } },
+  "permissions": ["webRequest", "webRequestBlocking", "<all_urls>"],
+  "background": { "scripts": ["background.js"] }
+}

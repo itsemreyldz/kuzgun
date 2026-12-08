@@ -1,52 +1,70 @@
 # KUZGUN — Android client
 
-Kotlin · Jetpack Compose · GeckoView · `core-vault` (Rust) via UniFFI.
-Package/applicationId: `com.kuzgun.browser`. minSdk 26, target/compile 36.
+Kotlin · Jetpack Compose · GeckoView · `core-vault` (Rust) through UniFFI.
+Package `com.kuzgun.browser`, minSdk 26, targetSdk 36, compileSdk 37.2.
 
-> **Status: skeleton, not yet compiled by CI.** The Rust side (`core-vault`, the UniFFI surface and
-> the generated Kotlin bindings) is built and tested in the monorepo. This Android project was written
-> without an Android SDK on the authoring machine, so expect to fix a few GeckoView/Compose API
-> signature mismatches on first build (most likely in `engine/BrowserEngine.kt`).
+> **Status: builds and passes its unit tests and lint; it has never run on a phone or emulator.**
+> Gestures, biometrics, camera, voice, background playback, picture-in-picture, the data-saver
+> extension and the in-app update need a real device.
 
 ## Build
 
+Needs JDK 17, the Android SDK with NDK and CMake, Rust with the three Android targets, and
+`cargo install cargo-ndk`. `node scripts/doctor.mjs` says what is missing.
+
 ```bash
-# 1. once
-rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
-cargo install cargo-ndk
-export ANDROID_NDK_HOME=/path/to/ndk          # + CMake from the SDK Manager (rustls → aws-lc)
-
-# 2. Rust core → app/src/main/jniLibs/<abi>/libcore_vault.so  +  Kotlin bindings → app/src/main/java/uniffi
-android-client/scripts/build-core.sh          # Windows: .\android-client\scripts\build-core.ps1
-
-# 3. Gradle (the wrapper jar is not checked in)
-cd android-client
-gradle wrapper --gradle-version 8.14.8
-./gradlew testDebugUnitTest                   # pure-JVM tests: Input, Radial, VaultJson
-./gradlew installDebug
+node scripts/build-apk.mjs      # from the repository root; APKs land in dist/android/
 ```
 
-The Kotlin bindings are generated in UniFFI *library mode* from the compiled `.so`, so they can never
-drift from the Rust API. Both `jniLibs/` and `uniffi/` are git-ignored.
+The script builds the Rust core for arm64-v8a, armeabi-v7a and x86_64, generates the Kotlin bindings,
+runs the unit tests, builds the release APKs and signs them.
+
+### Signing key
+
+Without a key the APKs are signed with a one-time key and named `…_temporary-key.apk`: fine for trying
+out, useless for updates (Android refuses an update signed by another key). For releases make a key
+once, keep it and its password safe and **never commit it**:
+
+```bash
+keytool -genkeypair -v -keystore kuzgun-android.keystore -alias kuzgun -keyalg RSA -keysize 4096 -validity 10000
+```
+
+Then set `KUZGUN_KEYSTORE` (path), `KUZGUN_KEYSTORE_PASSWORD` and, if not `kuzgun`, `KUZGUN_KEY_ALIAS`.
+For GitHub Actions see the top of `.github/workflows/release.yml`.
+
+### While developing
+
+```bash
+cd android-client
+./gradlew testDebugUnitTest lintDebug
+```
+
+After changing the FFI, regenerate the bindings (the build script does this):
+
+```bash
+cargo build -p core-vault --features uniffi
+cargo run -p core-vault --features bindgen --bin uniffi-bindgen -- generate \
+  --library target/debug/core_vault.dll --language kotlin --no-format --out-dir android-client/app/src/main/java
+```
+
+Host debug library on purpose: the release profile strips the metadata the generator reads.
+`jniLibs/` and `uniffi/` are git-ignored.
 
 ## How the pieces fit
 
 | Piece | Where | Notes |
 |---|---|---|
-| Vault, crypto, shield, updater | `core-vault` → `uniffi.core_vault.KuzgunCore` | One instance in `KuzgunApp`. Errors arrive as `KuzgunException.Failed(code, message)` with the same stable codes as desktop. |
-| Engine | `engine/BrowserEngine.kt` | GeckoView, strict ETP, Safe Browsing off, permissions denied, private tabs = Gecko private mode. |
-| Shield gating | `onLoadRequest` | Every top-level navigation is asked of `core.shieldCheck(...)` first; non-http(s) schemes are denied. |
-| X-Ray | `onContentBlocked` → `core.shieldReportBlock` | Gecko's own tracker blocks are mirrored into the shield event log the X-Ray sheet polls. |
-| Radial ring | `ContentDelegate.onContextMenu` | Long-press opens the ring at the touch point (also reachable from the toolbar). |
-| Ghost Mode | `Ctrl+Shift+X` (hardware keyboard), toolbar, ring | 0.2 s crossfade into the news/weather decoy; closes private sessions, clears Gecko storage, `core.ghostBurn`. Long-press the decoy masthead to leave. |
-| Filter updates | `engine/FilterRefreshWorker.kt` | WorkManager, every 6 h, signed manifest only; honours the `auto_update.off` marker so it works while the vault is locked. |
-| Privacy hardening | manifest + `MainActivity` | `FLAG_SECURE`, `allowBackup=false`, no cleartext, only INTERNET/ACCESS_NETWORK_STATE. |
+| Vault, crypto, shield, filter updates | `core-vault` → `uniffi.core_vault.KuzgunCore` | One instance in `KuzgunApp`. Errors are `KuzgunException.Failed(code, detail)` with the desktop's stable codes. |
+| Engine | `engine/BrowserEngine.kt` | GeckoView, strict tracking protection, page permissions denied, private tabs in Gecko private mode, data saver as a built-in extension. |
+| Controls | `ui/Capsule.kt`, `ui/TabDeck.kt` | Bottom capsule (top at 768 dp and wider): swipe for tabs, swipe up for the deck, hold for voice. |
+| Biometrics | `device/QuickUnlock.kt` | Strong biometrics only, Keystore key invalidated by new enrolment. |
+| Device features | `device/`, `DeviceActions.kt` | Voice (on-device only), shake, camera app for QR and documents, media service, APK update. |
+| Languages | `model/Lang.kt`, `assets/lang.json` | Turkish is the source text; `LangTest` fails on a missing translation. |
 
-## Known limits (honest list)
+## Known limits
 
-* GeckoView cannot run the core's sub-resource rules or inject the fingerprint-guard script without a
-  WebExtension; on Android, sub-resource blocking is Gecko's Enhanced Tracking Protection (strict).
-  The core still gates navigations, summarises pages and receives ETP events for X-Ray.
-* Updater trust root: filter lists are Ed25519-verified inside the core; the APK itself is updated
-  through your distribution channel (no in-app APK updater, by design).
-* `panic = "abort"` in the release profile: a Rust panic terminates the app instead of unwinding across FFI.
+* Sub-resource blocking on Android is Gecko's tracking protection; the core's own rules gate navigations
+  and the pop-up targets, and receive Gecko's blocks for X-Ray.
+* `FLAG_SECURE` is always on.
+* No password manager, sync, local models or PDF markup on the phone.
+* A Rust panic ends the app (`panic = "abort"`).
