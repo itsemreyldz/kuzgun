@@ -28,6 +28,8 @@ import type {
   FoundMedia,
   ImportResult,
   OpenTab,
+  PinnedSite,
+  News,
   ImportSource,
   PulseStatus,
   QrMatrix,
@@ -102,7 +104,11 @@ export const bridge = {
   dockAdd: (title: string, url: string) => call<VaultView>('dock_add', { title, url }),
   dockRemove: (url: string) => call<VaultView>('dock_remove', { url }),
   /** Requests blocked in the last seven days. */
-  weeklySummary: () => call<number>('weekly_summary'),
+  privacySummary: () => call<{ today: number; week: number }>('privacy_summary'),
+  pinsSet: (pins: PinnedSite[]) => call<VaultView>('pins_set', { pins }),
+  feedAdd: (url: string) => call<VaultView>('feed_add', { url }),
+  feedRemove: (url: string) => call<VaultView>('feed_remove', { url }),
+  feedNews: () => call<News>('feed_news'),
   /** Freeze a hidden tab's page; `false` if the engine would not. */
   paneSuspend: (id: string) => call<boolean>('pane_suspend', { id }),
   /** Bytes of memory a tab's page uses. */

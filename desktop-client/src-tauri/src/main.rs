@@ -45,6 +45,7 @@ mod ocr;
 mod pagetools;
 mod pairing;
 mod containers;
+mod home;
 mod mini;
 mod moving;
 mod panes;
@@ -624,11 +625,20 @@ async fn dock_remove(state: State<'_, AppState>, url: String) -> CmdResult<Vault
         .1)
 }
 
-/// Requests blocked in the last seven days, counted on this computer only.
+#[derive(Serialize)]
+struct PrivacySummary {
+    today: u64,
+    week: u64,
+}
+
+/// Requests blocked today and in the last seven days, counted on this computer only.
 #[tauri::command]
-async fn weekly_summary(state: State<'_, AppState>) -> CmdResult<u64> {
+async fn privacy_summary(state: State<'_, AppState>) -> CmdResult<PrivacySummary> {
     let pending = unwritten(state.shield.stats().blocked_total, state.counted.load(Ordering::SeqCst));
-    state.with_vault(|v| Ok(library::blocked_since(v.data(), today().saturating_sub(6)) + pending))
+    state.with_vault(|v| {
+        let since = |day| library::blocked_since(v.data(), day) + pending;
+        Ok(PrivacySummary { today: since(today()), week: since(today().saturating_sub(6)) })
+    })
 }
 
 fn today() -> u32 {
@@ -1138,7 +1148,11 @@ macro_rules! app_handlers {
             vault_describe_bookmark,
             dock_add,
             dock_remove,
-            weekly_summary,
+            privacy_summary,
+            home::pins_set,
+            home::feed_add,
+            home::feed_remove,
+            home::feed_news,
             vault_create_folder,
             vault_rename_folder,
             vault_remove_folder,

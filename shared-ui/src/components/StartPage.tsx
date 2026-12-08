@@ -1,91 +1,14 @@
 import { ParcelCard } from './ParcelCard';
 import { containerHint, containerOf } from '../lib/containers';
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { type FormEvent } from 'react';
 import { useUI } from '../store';
-import { bridge } from '../lib/bridge';
-import { savedData, savedTime, sessionLine } from '../lib/digest';
-import { siteOf } from '../lib/site';
+import { sessionLine } from '../lib/digest';
 import { shortUrl } from '../lib/telemetry';
-import { titleFor } from '../lib/url';
-import { openUrl } from './BookmarksDrawer';
-import { monogram } from './TabStrip';
+import { NewsCard, PrivacyToday, QuickAccess, QuickNote, Stat } from './HomeCards';
 import { Button, Kbd } from './ui';
 import { EyeOffIcon, SearchIcon } from './icons';
 
-const MAX_CARDS = 8;
-
-export interface QuickLink {
-  url: string;
-  title: string;
-  source: 'YER İMİ' | 'SIK ZİYARET';
-}
-
-/** Bookmarks first, then the most visited sites; one card per site. */
-export function quickLinks(
-  bookmarks: { url: string; title: string }[],
-  history: { url: string; title: string; visits: number }[],
-): QuickLink[] {
-  const out: QuickLink[] = [];
-  const sites = new Set<string>();
-  const add = (url: string, title: string, source: QuickLink['source']) => {
-    const key = siteOf(url) || url;
-    if (out.length >= MAX_CARDS || sites.has(key)) return;
-    sites.add(key);
-    out.push({ url, title: title || titleFor(url), source });
-  };
-  for (const b of bookmarks) add(b.url, b.title, 'YER İMİ');
-  for (const h of [...history].sort((a, b) => b.visits - a.visits)) add(h.url, h.title, 'SIK ZİYARET');
-  return out;
-}
-
-function Stat({ label, value, children }: { label: string; value: ReactNode; children?: ReactNode }) {
-  return (
-    <div className="rounded-lg border border-line bg-surface p-3">
-      <p className="telemetry text-ink-faint">{label}</p>
-      <p className="mt-1 font-mono text-xl font-semibold tabular-nums">{value}</p>
-      <div className="mt-1 text-xs text-ink-dim">{children}</div>
-    </div>
-  );
-}
-
-/** What the shield saved in the last seven days; counted on this computer. */
-function WeekCard({ blocked }: { blocked: number }) {
-  const [week, setWeek] = useState(0);
-  useEffect(() => {
-    let alive = true;
-    // Asked again only when something new was blocked.
-    const ask = async () => {
-      const n = await bridge.weeklySummary();
-      if (alive) setWeek(n || 0);
-    };
-    void ask().catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, [blocked]);
-  if (week === 0) return null;
-  return (
-    <section aria-labelledby="week-h">
-      <h2 id="week-h" className="telemetry mb-2 text-ink-faint">
-        BU HAFTA
-      </h2>
-      <div className="grid grid-cols-3 gap-2">
-        <Stat label="ENGELLENEN" value={week.toLocaleString('tr-TR')}>
-          izleyici ve reklam isteği
-        </Stat>
-        <Stat label="KOTA (TAHMİNİ)" value={savedData(week)}>
-          indirilmeyen veri
-        </Stat>
-        <Stat label="ZAMAN (TAHMİNİ)" value={savedTime(week)}>
-          beklenmeyen süre
-        </Stat>
-      </div>
-      <p className="mt-2 text-xs text-ink-faint">
-        Yalnız bu bilgisayarda sayılır. Tahminler her engellenen isteği ortalama 60 KB ve 0,05 saniye kabul eder.
-      </p>
-    </section>
-  );
-}
+export { quickLinks, type QuickLink } from './HomeCards';
 
 /** Search from the page itself. Typed addresses open as they would from the address bar. */
 function SearchBox({ tabId }: { tabId: string }) {
@@ -122,7 +45,6 @@ export function StartPage({ tabId }: { tabId: string }) {
   const stats = useUI((s) => s.stats);
   const restore = useUI((s) => s.restore);
   const data = vault?.data;
-  const links = useMemo(() => quickLinks(data?.bookmarks ?? [], data?.history ?? []), [data?.bookmarks, data?.history]);
 
   if (tab?.isPrivate) {
     return (
@@ -180,38 +102,13 @@ export function StartPage({ tabId }: { tabId: string }) {
 
         <ParcelCard tabId={tabId} />
 
-        <section aria-labelledby="quick-h">
-          <h2 id="quick-h" className="telemetry mb-2 text-ink-faint">
-            HIZLI ERİŞİM
-          </h2>
-          {links.length === 0 ? (
-            <p className="rounded-lg border border-dashed border-line px-4 py-6 text-center text-xs text-ink-dim">
-              Henüz kart yok. Yer imi ekledikçe ve gezindikçe burada görünecek.
-            </p>
-          ) : (
-            <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {links.map((l) => (
-                <li key={l.url}>
-                  <button
-                    type="button"
-                    onClick={(e) => openUrl(l.url, e)}
-                    className="flex h-full w-full cursor-pointer flex-col gap-2 rounded-lg border border-line bg-surface p-3 text-left transition-colors hover:border-line-strong hover:bg-raised"
-                  >
-                    <span aria-hidden="true" className="grid h-7 w-7 place-items-center rounded-md bg-white/[0.08] font-mono text-xs font-semibold">
-                      {monogram(l)}
-                    </span>
-                    <span className="min-w-0 max-w-full">
-                      <span className="block truncate text-[13px]">{l.title}</span>
-                      <span className="telemetry block text-ink-faint">{l.source}</span>
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+        <QuickAccess />
 
-        <WeekCard blocked={stats?.blocked_total ?? 0} />
+        <PrivacyToday blocked={stats?.blocked_total ?? 0} />
+
+        <QuickNote />
+
+        <NewsCard />
 
         <section aria-labelledby="privacy-h">
           <h2 id="privacy-h" className="telemetry mb-2 text-ink-faint">

@@ -15,7 +15,7 @@ yönlendirdiği** bağlantıların tamamı yazılıdır.
 
 | Veri | Nerede | Koruma |
 |---|---|---|
-| Yer imleri (notları ve kart kapaklarıyla), geçmiş, oturum, ertelenen sekmeler, Hızlı Dok listesi, günlük engelleme sayıları, ayarlar, site istisnaları, donanım profili tohumu | Kasa dosyası | Argon2id + XChaCha20-Poly1305. Ana parola kurtarılamaz. |
+| Yer imleri (notları ve kart kapaklarıyla), geçmiş, oturum, ertelenen sekmeler, Hızlı Dok listesi, ana sayfaya sabitlediğiniz siteler ve haber akışı adresleri, günlük engelleme sayıları, ayarlar, site istisnaları, donanım profili tohumu | Kasa dosyası | Argon2id + XChaCha20-Poly1305. Ana parola kurtarılamaz. |
 | Kaydettiğiniz parolalar, kullanıcı adları, doğrulama anahtarları, şifreli notlar ve ödeme kartları (güvenlik kodu saklanmaz) | Kasa dosyası | Aynı şifreleme. Kasa kilitliyken okunamaz. |
 | Kurarsanız ikinci (yanıltma) parolanın kasası | Ayrı bir kasa klasörü | Aynı şifreleme. Diski inceleyen biri ikinci bir kasa olduğunu görebilir. |
 | Dışa aktardığınız `.kuzgun-sync` dosyası | Seçtiğiniz yer | Tek seferlik kodla XChaCha20-Poly1305. Dosyayı KUZGUN silmez. |
@@ -26,6 +26,7 @@ yönlendirdiği** bağlantıların tamamı yazılıdır.
 | Açarsanız Windows Hello ile açma kaydı | Kasa klasörü | Ana parolanız, yalnız Windows doğrulamanızla üretilebilen bir anahtarla şifreli. Ayarlardan kapatınca silinir. |
 | Aldığınız kurtarma paketi (dosya veya resim) | Seçtiğiniz yer | Paket parolasıyla şifreli. KUZGUN silmez. |
 | Takip ettiğiniz değerler değiştiğinde yazılan satırlar | Uygulama veri klasörü (`watch-events.jsonl`) | **Şifrelenmez**: kendi araçlarınız okuyabilsin diye. Takip adı, adres ve değer içerir. |
+| İş, Kişisel ve Alışveriş konteynerlerinin ve geçici sekmelerin çerez ve site verileri | Uygulama veri klasöründe konteyner başına ayrı profil | Windows kullanıcı hesabınız. Kasa ile **şifrelenmez**. "Oturumu Temizle" siler; geçici sekmeninki sekme kapanınca silinir. |
 | Kaydetmediğiniz indirmeler | Oturum önbelleği | Oturum temizlenince silinir. |
 | İndirip "Kaydet" dediğiniz dosyalar | Seçtiğiniz yer | KUZGUN artık yönetmez. |
 | Güncel engelleme listesi | Uygulama veri klasörü | İmzası doğrulanmış genel liste; kişisel veri içermez. |
@@ -43,6 +44,7 @@ yönlendirdiği** bağlantıların tamamı yazılıdır.
 | Medya panelinden bir dosyayı kaydettiğinizde | Dosyanın bulunduğu site (kayıtlı oturum çerezleriniz gönderilmez) | IP adresiniz, istenen dosya ve bulunduğunuz sayfanın adresi | Kaydetmeyin |
 | Bir değeri takibe aldığınızda (seçtiğiniz sıklıkta, yalnız KUZGUN açık ve kasa kilitsizken) | Takip ettiğiniz sayfanın sitesi | IP adresiniz ve istenen sayfa; çerez gönderilmez | Takibi silin |
 | Takibe kendi otomasyon adresinizi yazdıysanız | Yalnız bu bilgisayar veya yerel ağınızdaki o adres | Takip adı, sayfa adresi, eski ve yeni değer | Adresi boş bırakın |
+| Ana sayfada "Haberleri getir" dediğinizde veya akış eklerken | Eklediğiniz haber akışının sitesi | IP adresiniz ve istenen akış dosyası; çerez gönderilmez | Akışı kaldırın veya düğmeye basmayın |
 | "Sayfayı Özetle" dediğinizde | Açık sayfanın sitesi | Sayfa yeniden istenir; özet cihazda çıkarılır | Kullanmayın |
 | Açılıştan kısa süre sonra ve 6 saatte bir | GitHub (sürüm ve filtre listesi) | IP adresiniz ve istek bilgisi | Ayarlar → Otomatik güncelleme |
 | Ağ optimizasyonunu açtığınızda | Cloudflare (1.1.1.1), yanıt vermezse Google (8.8.8.8) | Gezdiğiniz alan adları (şifreli DNS sorgusu) | Varsayılan olarak kapalıdır |

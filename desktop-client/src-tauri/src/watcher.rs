@@ -63,7 +63,7 @@ pub fn refresh(app: &AppHandle, state: &AppState) {
 }
 
 /// The same rule as link previews: a redirect must not lead into the local network.
-fn fetch(state: &AppState, address: &str) -> Option<String> {
+pub(crate) fn fetch(state: &AppState, address: &str) -> Option<String> {
     let page = Url::parse(address).ok()?;
     let mut target = page.clone();
     let config = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(15))).max_redirects(0).build();

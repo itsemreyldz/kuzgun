@@ -130,6 +130,8 @@ export interface VaultData {
   local: LocalConfig;
   macros: Macro[];
   dock: DockApp[];
+  pins?: PinnedSite[];
+  feeds?: PinnedSite[];
 }
 
 export interface SnoozedTab {
@@ -323,6 +325,18 @@ export interface ImportSource {
   bookmarks: number;
   /** Pages the browser has open. */
   tabs: number;
+}
+
+/** A site pinned to the new-tab page, or a news feed. */
+export interface PinnedSite {
+  url: string;
+  title: string;
+}
+
+export interface News {
+  items: { feed: string; title: string; url: string; published: string }[];
+  /** Names of the feeds that could not be read. */
+  failed: string[];
 }
 
 /** A page another browser has open. */

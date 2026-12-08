@@ -179,15 +179,16 @@ describe('where was I, and this week', () => {
 
   it('shows the weekly card only when there is something to tell', async () => {
     unlocked([tab('a', '')]);
-    b.weeklySummary.mockResolvedValue(0);
+    b.privacySummary.mockResolvedValue({ today: 0, week: 0 });
     const first = render(<StartPage tabId="a" />);
-    await waitFor(() => expect(b.weeklySummary).toHaveBeenCalled());
-    expect(screen.queryByRole('region', { name: 'BU HAFTA' })).toBeNull();
+    await waitFor(() => expect(b.privacySummary).toHaveBeenCalled());
+    expect(screen.queryByRole('region', { name: 'BUGÜN KORUNAN GİZLİLİK' })).toBeNull();
     first.unmount();
 
-    b.weeklySummary.mockResolvedValue(1200);
+    b.privacySummary.mockResolvedValue({ today: 40, week: 1200 });
     render(<StartPage tabId="a" />);
-    const week = await screen.findByRole('region', { name: 'BU HAFTA' });
+    const week = await screen.findByRole('region', { name: 'BUGÜN KORUNAN GİZLİLİK' });
+    expect(week).toHaveTextContent('40');
     expect(week).toHaveTextContent('1.200');
     expect(week).toHaveTextContent('KOTA (TAHMİNİ)');
     expect(week).toHaveTextContent('72 MB');

@@ -251,6 +251,41 @@ pub fn dock_remove(data: &mut VaultData, url: &str) {
     data.dock.retain(|a| a.url != url);
 }
 
+pub const MAX_PINS: usize = 12;
+pub const MAX_FEEDS: usize = 12;
+
+/// Replace the pinned sites with this ordered list; repeats are dropped.
+pub fn set_pins(data: &mut VaultData, pins: &[DockApp]) -> Result<()> {
+    let mut out: Vec<DockApp> = Vec::new();
+    for pin in pins {
+        let checked = Bookmark::checked(&pin.title, &pin.url, 0)?;
+        if !out.iter().any(|p| p.url == checked.url) {
+            out.push(DockApp { url: checked.url, title: checked.title });
+        }
+    }
+    if out.len() > MAX_PINS {
+        return Err(Error::InvalidInput("too many pinned sites"));
+    }
+    data.pins = out;
+    Ok(())
+}
+
+pub fn feed_add(data: &mut VaultData, title: &str, url: &str) -> Result<()> {
+    let checked = Bookmark::checked(title, url, 0)?;
+    if data.feeds.iter().any(|f| f.url == checked.url) {
+        return Ok(());
+    }
+    if data.feeds.len() >= MAX_FEEDS {
+        return Err(Error::InvalidInput("too many news feeds"));
+    }
+    data.feeds.push(DockApp { url: checked.url, title: checked.title });
+    Ok(())
+}
+
+pub fn feed_remove(data: &mut VaultData, url: &str) {
+    data.feeds.retain(|f| f.url != url);
+}
+
 /// Add `blocked` requests to the total of `day`; older days fall away.
 pub fn count_blocked(data: &mut VaultData, day: u32, blocked: u64) {
     if blocked == 0 {

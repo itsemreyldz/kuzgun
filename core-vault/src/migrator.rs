@@ -402,6 +402,12 @@ pub struct VaultData {
     /// Web apps pinned to the left edge (at most four).
     #[serde(default)]
     pub dock: Vec<DockApp>,
+    /// Sites pinned to the new-tab page, in the order the user put them.
+    #[serde(default)]
+    pub pins: Vec<DockApp>,
+    /// News feeds of the new-tab page.
+    #[serde(default)]
+    pub feeds: Vec<DockApp>,
     /// Daily totals for the weekly summary; the last two weeks only.
     #[serde(default)]
     pub blocked_days: Vec<DayCount>,
@@ -445,6 +451,8 @@ impl Default for VaultData {
             macros: Vec::new(),
             dock: Vec::new(),
             blocked_days: Vec::new(),
+            pins: Vec::new(),
+            feeds: Vec::new(),
         }
     }
 }
@@ -534,6 +542,8 @@ impl VaultData {
             macros: self.macros.clone(),
             dock: self.dock.clone(),
             blocked_days: Vec::new(),
+            pins: self.pins.clone(),
+            feeds: self.feeds.clone(),
         }
     }
 }

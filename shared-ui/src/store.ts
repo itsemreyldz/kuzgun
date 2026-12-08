@@ -13,6 +13,8 @@ import { normalizeInput, searchBase, titleFor } from './lib/url';
 import { siteOf } from './lib/site';
 import { DECOY_TITLES, errorText } from './i18n';
 import type {
+  News,
+  PinnedSite,
   AppInfo,
   AppUpdate,
   CmdError,
@@ -293,6 +295,12 @@ export interface UIState {
   importBookmarks: (sources: string[]) => Promise<void>;
   /** Add tabs brought from another browser, not yet loaded. */
   addAsleep: (pages: { url: string; title: string }[]) => void;
+  /** Headlines fetched this session; never written to disk. */
+  news: News | null;
+  setPins: (pins: PinnedSite[]) => Promise<boolean>;
+  addFeed: (url: string) => Promise<boolean>;
+  removeFeed: (url: string) => Promise<boolean>;
+  loadNews: () => Promise<void>;
   copyText: (text: string, done: string) => Promise<void>;
   toggleGameMode: () => Promise<void>;
   applyPulse: (status: PulseStatus) => void;
@@ -339,6 +347,7 @@ const initial = {
   revealed: false,
   space: 'daily' as SpaceId,
   parked: {} as Parked,
+  news: null as News | null,
   ...closedOverlays,
   addressFocus: 0,
   tabs: [] as Tab[],
@@ -755,6 +764,7 @@ export const useUI = create<UIState>((set, get) => {
         dockLive: [],
         space: 'daily',
         parked: {},
+        news: null,
         ambient: 'home',
         sunset: false,
         revealed: false,
@@ -1655,7 +1665,7 @@ export const useUI = create<UIState>((set, get) => {
       cancelTimers();
       thumbs.clear();
       // Close every page first so nothing is written back after the wipe.
-      set({ ...closedOverlays, tabs: [], activeTabId: null, split: noSplit, summary: emptySummary, restore: null, dockOpen: null, dockLive: [], space: 'daily', parked: {} });
+      set({ ...closedOverlays, tabs: [], activeTabId: null, split: noSplit, summary: emptySummary, restore: null, dockOpen: null, dockLive: [], space: 'daily', parked: {}, news: null });
       const ok = await vaultOp(() => bridge.sessionClear(clearHistory), 'Oturum temizlendi: çerezler, önbellek ve indirmeler silindi.');
       savedSession = '';
       set({ events: [], lastSeq: 0, downloads: [] });
@@ -1812,6 +1822,20 @@ export const useUI = create<UIState>((set, get) => {
         const profile = await bridge.identityRotate();
         panes.invalidate();
         set({ toast: `Yeni donanım profili: ${profile.id}. Çerezler ve site verileri silindi.` });
+      } catch (e) {
+        fail(e);
+      }
+    },
+
+    setPins: (pins) => vaultOp(() => bridge.pinsSet(pins)),
+    addFeed: (url) => vaultOp(() => bridge.feedAdd(url), 'Haber akışı eklendi.'),
+    removeFeed(url) {
+      set({ news: null });
+      return vaultOp(() => bridge.feedRemove(url));
+    },
+    async loadNews() {
+      try {
+        set({ news: await bridge.feedNews() });
       } catch (e) {
         fail(e);
       }

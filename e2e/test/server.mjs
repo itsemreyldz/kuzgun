@@ -87,6 +87,12 @@ export async function startSite() {
           shop.price +
           '</span></div>',
       );
+    } else if (url.pathname === '/akis.xml') {
+      send(
+        'application/rss+xml; charset=utf-8',
+        '<?xml version="1.0"?><rss version="2.0"><channel><title>Sınama Haberleri</title>' +
+          '<item><title>İkinci haber</title><link>/second</link><pubDate>Mon, 07 Dec 2026 10:00:00 GMT</pubDate></item></channel></rss>',
+      );
     } else if (url.pathname === '/second') {
       send('text/html; charset=utf-8', '<!doctype html><meta charset="utf-8"><title>İkinci Sayfa</title><p>ikinci</p>');
     } else if (url.pathname === '/auto-popup') {

@@ -178,6 +178,30 @@ describe('KUZGUN desktop — work spaces and background pages', function () {
     assert.ok(!JSON.stringify(data).includes('tasinan-parola-1'), 'passwords never reach the interface');
   });
 
+  it('keeps a news reader, pinned sites and a quick note on the new tab page', async () => {
+    await click('[aria-label="Yeni sekme"]');
+    const page = '[data-testid="start-page"]';
+    await $(page).waitForDisplayed({ timeout: 5000 });
+    await click('//summary[contains(., "Akışları düzenle")]');
+    await $('[aria-label="Haber akışı adresi (RSS)"]').setValue(`${site.url}akis.xml`);
+    await session.browser.keys('Enter');
+    await click('//button[normalize-space()="Haberleri getir"]');
+    await until('the headline is listed', async () => /İkinci haber/.test(await text(page)));
+
+    await $('[aria-label="Hızlı not"]').setValue('Ana sayfadan not');
+    await click('//button[normalize-space()="Notu kaydet"]');
+    await until('saved', async () => /Not şifreli kasaya kaydedildi/.test(await text(page)));
+    assert.ok((await invoke('notes_list')).some((n) => n.title === 'Ana sayfadan not'));
+
+    await invoke('pins_set', { pins: [{ url: `${site.url}fiyat`, title: 'Mağaza' }, { url: `${site.url}makale`, title: 'Yazı' }] });
+    assert.deepEqual((await invoke('vault_snapshot')).data.pins.map((p) => p.title), ['Mağaza', 'Yazı']);
+    await shot('ana-sayfa');
+    await click('//button[contains(., "İkinci haber")]');
+    await onPage(`${site.url}second`);
+    await invoke('feed_remove', { url: `${site.url}akis.xml` });
+    await invoke('pins_set', { pins: [] });
+  });
+
   it('gives each work space its own tabs and unloads the ones left behind', async () => {
     await click(`[data-tab="${id(daily)}"]`);
     await onPage(`${site.url}second`);

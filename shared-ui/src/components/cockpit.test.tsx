@@ -407,7 +407,7 @@ describe('start and error pages', () => {
     });
     const page = screen.getByTestId('start-page');
     expect(within(page).getByRole('region', { name: 'Neredeydim' })).toHaveTextContent('Eski sayfa');
-    expect(within(page).getByRole('button', { name: /Örnek/ })).toBeInTheDocument();
+    expect(within(page).getByRole('button', { name: /Örneks*YER İMİ/ })).toBeInTheDocument();
     await user.click(within(page).getByRole('button', { name: 'Devam et' }));
     expect(useUI.getState().tabs.map((t) => t.title)).toEqual(['Eski sayfa']);
   });

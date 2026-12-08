@@ -118,7 +118,7 @@ describe('KUZGUN desktop — cards, dock, sweeper and weekly count', function ()
     // Written once: neither lost nor counted twice.
     assert.equal(await invoke('weekly_summary'), before);
     await click('[aria-label="Yeni sekme"]');
-    await until('weekly card', async () => /BU HAFTA[\s\S]*TAHMİNİ/.test(await text('[data-testid="start-page"]')), { timeout: 15000 });
+    await until('weekly card', async () => /BUGÜN KORUNAN GİZLİLİK[\s\S]*TAHMİNİ/.test(await text('[data-testid="start-page"]')), { timeout: 15000 });
     await shot('hafta');
   });
 });
