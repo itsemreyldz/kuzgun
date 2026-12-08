@@ -149,6 +149,12 @@ const part: Dictionary = {
   "{0} dosya kaydedildi.": "{0} files saved.",
   "{0} dosya kaydedildi, {1} dosya kaydedilemedi.": "{0} files saved, {1} could not be saved.",
   "Oturum isteyen dosyalar kaydedilemeyebilir; arka plan resimleri listelenmez.": "Files that need a login may not save; background images are not listed.",
+  "PANO": "CLIPBOARD",
+  "Kopyalanan bağlantı": "Copied link",
+  "Kopyalanan bağlantıyı aç": "Open the copied link",
+  "Öneriyi kapat": "Dismiss the suggestion",
+  "Kopyalanan bağlantıyı öner": "Offer copied links",
+  "KUZGUN’a döndüğünüzde panodaki web adresini açmayı önerir": "When you return to KUZGUN, offers to open the web address on the clipboard",
 };
 
 export default part;

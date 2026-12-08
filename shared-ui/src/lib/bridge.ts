@@ -117,6 +117,8 @@ export const bridge = {
   onPressure: (cb: () => void): Promise<UnlistenFn> => listen('kuzgun://pressure', () => cb()),
   /** A tray menu entry the interface has to carry out. */
   onTray: (cb: (action: string) => void): Promise<UnlistenFn> => listen<string>('kuzgun://tray', (e) => cb(e.payload)),
+  /** The KUZGUN window was returned to, whichever of its views took the keyboard. */
+  onAppFocus: (cb: () => void): Promise<UnlistenFn> => listen('tauri://focus', () => cb()),
   comparePages: (ids: string[]) => call<(Product | null)[]>('compare_pages', { ids }),
   phonePick: () => call<PhoneOffer | null>('phone_pick'),
   /** A dropped file travels as raw bytes; its name goes in a header. */

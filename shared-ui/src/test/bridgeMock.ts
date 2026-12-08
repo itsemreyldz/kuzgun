@@ -125,6 +125,7 @@ export const bridgeModule = {
     onNetwork: fn(),
     onTray: fn(),
     onPressure: fn(),
+    onAppFocus: fn(),
     comparePages: fn(),
     paneFavicon: vi.fn(async (): Promise<string | null> => null),
     phonePick: fn(),
@@ -355,6 +356,8 @@ export function resetBridgeMock() {
   b.onNetwork!.mockResolvedValue(() => {});
   b.onTray!.mockResolvedValue(() => {});
   b.onPressure!.mockResolvedValue(() => {});
+  b.onAppFocus!.mockResolvedValue(() => {});
+  b.clipboardRead!.mockResolvedValue('');
   b.onUsbKey!.mockResolvedValue(() => {});
   b.onPhone!.mockResolvedValue(() => {});
   b.phoneStop!.mockResolvedValue(undefined);

@@ -149,6 +149,12 @@ const part: Dictionary = {
   "{0} dosya kaydedildi.": "{0} fichiers enregistrés.",
   "{0} dosya kaydedildi, {1} dosya kaydedilemedi.": "{0} fichiers enregistrés, {1} en échec.",
   "Oturum isteyen dosyalar kaydedilemeyebilir; arka plan resimleri listelenmez.": "Les fichiers qui exigent une connexion peuvent échouer ; les images de fond ne sont pas listées.",
+  "PANO": "PRESSE-PAPIERS",
+  "Kopyalanan bağlantı": "Lien copié",
+  "Kopyalanan bağlantıyı aç": "Ouvrir le lien copié",
+  "Öneriyi kapat": "Fermer la suggestion",
+  "Kopyalanan bağlantıyı öner": "Proposer les liens copiés",
+  "KUZGUN’a döndüğünüzde panodaki web adresini açmayı önerir": "Au retour dans KUZGUN, propose d’ouvrir l’adresse du presse-papiers",
 };
 
 export default part;

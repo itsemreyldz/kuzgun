@@ -149,6 +149,12 @@ const part: Dictionary = {
   "{0} dosya kaydedildi.": "{0} archivos guardados.",
   "{0} dosya kaydedildi, {1} dosya kaydedilemedi.": "{0} archivos guardados, {1} no.",
   "Oturum isteyen dosyalar kaydedilemeyebilir; arka plan resimleri listelenmez.": "Los archivos que exigen sesión pueden fallar; no se listan los fondos.",
+  "PANO": "PORTAPAPELES",
+  "Kopyalanan bağlantı": "Enlace copiado",
+  "Kopyalanan bağlantıyı aç": "Abrir el enlace copiado",
+  "Öneriyi kapat": "Descartar la sugerencia",
+  "Kopyalanan bağlantıyı öner": "Sugerir enlaces copiados",
+  "KUZGUN’a döndüğünüzde panodaki web adresini açmayı önerir": "Al volver a KUZGUN, ofrece abrir la dirección del portapapeles",
 };
 
 export default part;

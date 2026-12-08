@@ -27,6 +27,7 @@ import { UnlockScreen } from './components/UnlockScreen';
 import { XRayOverlay } from './components/XRayOverlay';
 import { Drawer, Modal, Toast } from './components/ui';
 import { ModuleBoundary } from './components/ModuleBoundary';
+import { ClipboardCapsule } from './features/clipboard/ClipboardCapsule';
 import { TAGLINE } from './i18n';
 import { panes, usePaneSuspend } from './lib/panes';
 import { shortcutFor } from './lib/shortcuts';
@@ -313,6 +314,7 @@ function Browser() {
   return (
     <div className="flex h-full flex-col" data-testid="browser" style={{ '--kz-status': showStatus ? '26px' : '0px' } as CSSProperties}>
       <TopBar />
+      <ClipboardCapsule />
       <div className="flex min-h-0 flex-1">
         {vertical && <TabStrip vertical />}
         <Dock />

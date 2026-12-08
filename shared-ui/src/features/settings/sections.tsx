@@ -117,6 +117,7 @@ export const SECTIONS: Section[] = [
       toggle('block_third_party_cookies', mark('Üçüncü taraf çerezleri engelle'), mark('Değişiklik KUZGUN yeniden başlatıldığında geçerli olur')),
       toggle('fingerprint_guard', mark('Parmak izi koruması'), mark('Yeni açılan sayfalarda geçerli olur')),
       toggle('parcel_card', mark('Kargo numarasını tanı'), mark('Panodaki kargo takip numarasını ana sayfada gösterir')),
+      toggle('clipboard_links', mark('Kopyalanan bağlantıyı öner'), mark('KUZGUN’a döndüğünüzde panodaki web adresini açmayı önerir')),
       toggle('clipboard_guard', mark('Ödeme adresi koruması'), mark('Kopyaladığınız IBAN veya cüzdan adresi değiştirilirse geri koyar')),
       toggle('webrtc_guard', mark('Görüşmelerde ağ adresini gizle'), mark('Siteler ev ağınızdaki adresi göremez · yeniden başlatınca')),
       toggle('strip_tracking', mark('Takip kodlarını temizle'), mark('Bağlantılardaki sizi izleyen ekleri açmadan önce siler')),

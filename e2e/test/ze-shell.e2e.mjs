@@ -155,6 +155,24 @@ describe('KUZGUN desktop — work spaces and background pages', function () {
     await shot('kargo-karti');
   });
 
+  it('offers a link copied elsewhere, without a page covering the offer', async () => {
+    const page = await openTab(`${site.url}second`);
+    const top = page.y;
+    const copied = `${site.url}light`;
+    await invoke('clipboard_write', { text: copied });
+    // Coming back to the window, as after copying in another program.
+    await invoke('e2e_tray', { id: 'show' });
+    await session.browser.execute(() => window.dispatchEvent(new Event('focus')));
+    const offer = '[aria-label="Kopyalanan bağlantı"]';
+    await (await $(offer)).waitForDisplayed({ timeout: 8000 });
+    await until('the page made room', async () => (await visiblePanes()).some((v) => v.url.endsWith('/second') && v.y > top));
+    await shot('pano-kapsulu');
+    await click('button=Kopyalanan bağlantıyı aç');
+    await onPage(copied);
+    await until('the offer is gone and the page is back up', async () => !(await (await $(offer)).isExisting()) && (await visiblePanes()).some((v) => v.url === copied && v.y === top));
+    await invoke('clipboard_write', { text: 'kuzgun' });
+  });
+
   it('shrinks to a corner strip and returns to the same size', async () => {
     const shell = async () => (await views()).find((v) => v.label === 'main');
     const before = await shell();

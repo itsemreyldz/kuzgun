@@ -149,6 +149,12 @@ const part: Dictionary = {
   "{0} dosya kaydedildi.": "{0} Dateien gespeichert.",
   "{0} dosya kaydedildi, {1} dosya kaydedilemedi.": "{0} Dateien gespeichert, {1} nicht.",
   "Oturum isteyen dosyalar kaydedilemeyebilir; arka plan resimleri listelenmez.": "Dateien mit Anmeldung lassen sich evtl. nicht speichern; Hintergrundbilder fehlen.",
+  "PANO": "ABLAGE",
+  "Kopyalanan bağlantı": "Kopierter Link",
+  "Kopyalanan bağlantıyı aç": "Kopierten Link öffnen",
+  "Öneriyi kapat": "Vorschlag schließen",
+  "Kopyalanan bağlantıyı öner": "Kopierte Links vorschlagen",
+  "KUZGUN’a döndüğünüzde panodaki web adresini açmayı önerir": "Bei der Rückkehr zu KUZGUN wird die Webadresse aus der Zwischenablage angeboten",
 };
 
 export default part;

@@ -149,6 +149,12 @@ const part: Dictionary = {
   "{0} dosya kaydedildi.": "Сохранено файлов: {0}.",
   "{0} dosya kaydedildi, {1} dosya kaydedilemedi.": "Сохранено: {0}, не удалось: {1}.",
   "Oturum isteyen dosyalar kaydedilemeyebilir; arka plan resimleri listelenmez.": "Файлы, требующие входа, могут не сохраниться; фоновые картинки не показываются.",
+  "PANO": "БУФЕР",
+  "Kopyalanan bağlantı": "Скопированная ссылка",
+  "Kopyalanan bağlantıyı aç": "Открыть скопированную ссылку",
+  "Öneriyi kapat": "Закрыть предложение",
+  "Kopyalanan bağlantıyı öner": "Предлагать скопированные ссылки",
+  "KUZGUN’a döndüğünüzde panodaki web adresini açmayı önerir": "При возвращении в KUZGUN предлагает открыть адрес из буфера обмена",
 };
 
 export default part;
