@@ -209,6 +209,11 @@ const part: Dictionary = {
   "Hızlı çubuk (Alt+Space)": "Quick bar (Alt+Space)",
   "KUZGUN açıkken her yerden: kasada arama, hesap, çeviri. Windows’un pencere menüsü kısayolunu alır.": "From anywhere while KUZGUN runs: vault search, sums, translation. Takes over Windows’ window menu keys.",
   "Alt+Space başka bir programda kayıtlı; o programda kapatıp bu anahtarı yeniden açın.": "Another program holds Alt+Space; turn it off there, then turn this switch on again.",
+  "Kasa dosyaları okunamadı; {0} tarihli yedekten açıldı.": "The vault files could not be read; it was opened from the backup of {0}.",
+  "Kasanızı yeni bir bilgisayara taşır ya da bozulursa geri getirir. Dosyayı güvendiğiniz bir yerde saklayın.": "Moves your vault to a new computer, or brings it back if it breaks. Keep the file somewhere you trust.",
+  "Dosya her şeyi taşır; resimde geçmiş, sekme, belge ve hafıza yoktur. Parola unutulursa ikisi de açılmaz.": "The file carries everything; the picture has no history, tabs, documents or memory. Without the password neither opens.",
+  "Tek dosya olarak kaydet": "Save as one file",
+  "Başka bilgisayardan mı geliyorsunuz? .kuzgun-vault dosyanız veya paketinizle kasanızı geri getirin.": "Coming from another computer? Bring your vault back with your .kuzgun-vault file or package.",
 };
 
 export default part;

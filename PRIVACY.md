@@ -26,7 +26,8 @@ yönlendirdiği** bağlantıların tamamı yazılıdır.
 | Belge kasasına eklediğiniz dosyalar ve çantaya kaydettiğiniz sayfalar | Kasa klasöründe ayrı şifreli dosyalar | Her dosyanın kendi anahtarı vardır ve anahtar kasada durur. |
 | Açarsanız Windows Hello ile açma kaydı | Kasa klasörü | Ana parolanız, yalnız Windows doğrulamanızla üretilebilen bir anahtarla şifreli. Ayarlardan kapatınca silinir. |
 | Parola kurtarma parçaları kurarsanız: ana parolanız, parçaların oluşturduğu anahtarla şifreli (`recovery-shares.bin`) | Kasa klasörü | Yeterli sayıda parça olmadan açılamaz. Parçalar saklanmaz; yalnız oluştururken gösterilir. Parola değişince veya "geçersiz kıl" deyince silinir. |
-| Aldığınız kurtarma paketi (dosya veya resim) | Seçtiğiniz yer | Paket parolasıyla şifreli. KUZGUN silmez. |
+| Kasanın son 5 sağlam anlık görüntüsü (`backups/`; en sık 12 saatte bir) | Kasa klasörü | Kasa gibi şifreli. İki kasa kopyası da okunamazsa en yenisinden açılır. Geçmişi veya oturumu temizleyince ve parola değişince eskileri silinir. Sildiğiniz yer imi, parola veya not eski görüntülerde bir süre durabilir. |
+| Aldığınız `.kuzgun-vault` dosyası veya resim paketi | Seçtiğiniz yer | Paket parolasıyla şifreli. Dosya geçmişi, açık sekmeleri, belgeleri ve yerel hafızayı da taşır. KUZGUN silmez. |
 | Takip ettiğiniz değerler değiştiğinde yazılan satırlar | Uygulama veri klasörü (`watch-events.jsonl`) | **Şifrelenmez**: kendi araçlarınız okuyabilsin diye. Takip adı, adres ve değer içerir. |
 | İş, Kişisel ve Alışveriş konteynerlerinin ve geçici sekmelerin çerez ve site verileri | Uygulama veri klasöründe konteyner başına ayrı profil | Windows kullanıcı hesabınız. Kasa ile **şifrelenmez**. "Oturumu Temizle" siler; geçici sekmeninki sekme kapanınca silinir. |
 | Tanımlarsanız USB anahtarının birim seri numarası ve adı | Uygulama veri klasörü (`usbkey.json`) | **Şifrelenmez**: kasa kilitliyken de tanınması gerekir. Anahtarı kaldırınca silinir. Belleğe hiçbir şey yazılmaz. |

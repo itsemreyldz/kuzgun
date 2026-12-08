@@ -1,5 +1,6 @@
-//! Recovery packages against a lost or reformatted computer: the vault, locked with
-//! a password, kept as a file or tucked into an ordinary PNG picture.
+//! Recovery packages against a lost or reformatted computer, or for moving to a new one:
+//! the vault, locked with a password, kept as one `.kuzgun-vault` file or tucked into
+//! an ordinary PNG picture.
 //!
 //! Hiding in a picture keeps it from a casual look only; someone analysing the file
 //! can tell that something is in it. The password is what protects the contents.
@@ -7,7 +8,7 @@
 use crate::{
     crypto,
     migrator::{self, VaultData},
-    Error, Result,
+    Error, Result, Vault,
 };
 use base64::Engine;
 use flate2::{read::DeflateDecoder, write::DeflateEncoder, Compression};
@@ -20,6 +21,9 @@ use std::{
 use zeroize::Zeroizing;
 
 pub const MIN_PASSWORD_CHARS: usize = 10;
+/// Folders next to the vault that hold encrypted files of their own.
+pub const BLOBS: &str = "blobs";
+pub const MEMORY: &str = "recall";
 const KIND: &str = "kuzgun-recovery";
 const MAX_UNPACKED: u64 = 600 * 1024 * 1024;
 const MAX_PIXELS: usize = 40_000_000;
@@ -31,21 +35,38 @@ struct Package {
     /// Document files exactly as stored (already encrypted), base64.
     #[serde(default)]
     files: Vec<(String, String)>,
+    /// Pages of the local memory, as stored; their key travels in `data`.
+    #[serde(default)]
+    memory: Vec<(String, String)>,
 }
 
 fn base64() -> base64::engine::GeneralPurpose {
     base64::engine::general_purpose::STANDARD
 }
 
-/// Everything, document files included.
-pub fn full(data: &VaultData, blob_dir: &Path, password: &[u8]) -> Result<Vec<u8>> {
+/// A name that stays inside its folder: what blobs and memory pages are called.
+fn plain(name: &str) -> bool {
+    name.strip_suffix(".bin").is_some_and(|id| id.len() == 32 && id.bytes().all(|b| b.is_ascii_hexdigit()))
+}
+
+/// Everything: document files and the local memory included.
+pub fn full(data: &VaultData, vault_dir: &Path, password: &[u8]) -> Result<Vec<u8>> {
     let mut files = Vec::new();
     let stored = data.documents.iter().map(|d| &d.blob).chain(data.snapshots.iter().map(|s| &s.blob));
     for blob in stored {
         let name = format!("{}.bin", blob.id);
-        files.push((name.clone(), base64().encode(fs::read(blob_dir.join(&name))?)));
+        files.push((name.clone(), base64().encode(fs::read(vault_dir.join(BLOBS).join(&name))?)));
     }
-    seal(data.clone(), files, password)
+    let mut memory = Vec::new();
+    if let Ok(entries) = fs::read_dir(vault_dir.join(MEMORY)) {
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if plain(&name) {
+                memory.push((name, base64().encode(fs::read(entry.path())?)));
+            }
+        }
+    }
+    seal(data.clone(), files, memory, password)
 }
 
 /// Small enough for a picture: without history, open tabs and document files.
@@ -57,15 +78,19 @@ pub fn compact(data: &VaultData, password: &[u8]) -> Result<Vec<u8>> {
     data.documents.clear();
     data.snapshots.clear();
     data.bookmarks.iter_mut().for_each(|b| b.cover.clear());
-    seal(data, Vec::new(), password)
+    seal(data, Vec::new(), Vec::new(), password)
 }
 
-fn seal(data: VaultData, files: Vec<(String, String)>, password: &[u8]) -> Result<Vec<u8>> {
+fn seal(data: VaultData, files: Vec<(String, String)>, memory: Vec<(String, String)>, password: &[u8]) -> Result<Vec<u8>> {
     if String::from_utf8_lossy(password).chars().count() < MIN_PASSWORD_CHARS {
         return Err(Error::InvalidInput("the password is too short"));
     }
-    let package = Package { kind: KIND.into(), data: serde_json::to_value(&data)?, files };
+    let package = Package { kind: KIND.into(), data: serde_json::to_value(&data)?, files, memory };
     let json = Zeroizing::new(serde_json::to_vec(&package)?);
+    // Never write a file that could not be opened again.
+    if json.len() as u64 > MAX_UNPACKED {
+        return Err(Error::InvalidInput("too much to put in one package"));
+    }
     let mut encoder = DeflateEncoder::new(Vec::new(), Compression::default());
     encoder.write_all(&json)?;
     let packed = Zeroizing::new(encoder.finish()?);
@@ -77,6 +102,21 @@ pub struct Restored {
     pub data: VaultData,
     /// `(file name, contents)` for the blob folder.
     pub files: Vec<(String, Vec<u8>)>,
+    /// The same for the local memory.
+    pub memory: Vec<(String, Vec<u8>)>,
+}
+
+fn unpack(entries: Vec<(String, String)>) -> Result<Vec<(String, Vec<u8>)>> {
+    entries
+        .into_iter()
+        .map(|(name, contents)| {
+            // A name from a file must not choose where it is written.
+            if !plain(&name) {
+                return Err(Error::Corrupted("unexpected file name in the package"));
+            }
+            Ok((name, base64().decode(contents).map_err(|_| Error::Corrupted("damaged file in the package"))?))
+        })
+        .collect()
 }
 
 /// Open a package: the file itself, or a picture it is hidden in.
@@ -95,16 +135,31 @@ pub fn open(bytes: &[u8], password: &[u8]) -> Result<Restored> {
     if package.kind != KIND {
         return Err(Error::Corrupted("not a recovery package"));
     }
-    let mut files = Vec::new();
-    for (name, contents) in package.files {
-        // A name from a file must not choose where it is written.
-        let plain = name.strip_suffix(".bin").is_some_and(|id| id.len() == 32 && id.bytes().all(|b| b.is_ascii_hexdigit()));
-        if !plain {
-            return Err(Error::Corrupted("unexpected file name in the package"));
-        }
-        files.push((name, base64().decode(contents).map_err(|_| Error::Corrupted("damaged file in the package"))?));
+    let files = unpack(package.files)?;
+    let memory = unpack(package.memory)?;
+    Ok(Restored { data: migrator::migrate(package.data)?.data, files, memory })
+}
+
+/// Make the vault of a new computer or phone from a package; its password becomes the
+/// master password. An existing vault is never overwritten, and the package is opened
+/// completely before anything is created, so a wrong password leaves no trace.
+pub fn restore_into(dir: &Path, package: &[u8], password: &[u8]) -> Result<Vault> {
+    if Vault::exists(dir) {
+        return Err(Error::AlreadyExists);
     }
-    Ok(Restored { data: migrator::migrate(package.data)?.data, files })
+    let restored = open(package, password)?;
+    let mut vault = Vault::create(dir, password)?;
+    for (folder, entries) in [(BLOBS, restored.files), (MEMORY, restored.memory)] {
+        if !entries.is_empty() {
+            fs::create_dir_all(dir.join(folder))?;
+        }
+        for (name, contents) in entries {
+            fs::write(dir.join(folder).join(name), contents)?;
+        }
+    }
+    *vault.data_mut() = restored.data;
+    vault.save()?;
+    Ok(vault)
 }
 
 // ───────────────────────────── pictures ─────────────────────────────
@@ -179,48 +234,4 @@ pub fn reveal(picture: &[u8]) -> Result<Vec<u8>> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn picture(width: u32, height: u32) -> Vec<u8> {
-        let mut out = Vec::new();
-        let mut encoder = png::Encoder::new(&mut out, width, height);
-        encoder.set_color(png::ColorType::Rgb);
-        encoder.set_depth(png::BitDepth::Eight);
-        let rgb: Vec<u8> = (0..width * height * 3).map(|i| (i % 251) as u8).collect();
-        encoder.write_header().unwrap().write_image_data(&rgb).unwrap();
-        out
-    }
-
-    fn sample() -> VaultData {
-        let mut data = VaultData::default();
-        data.folders.push("Banka".into());
-        data.history.push(crate::migrator::HistoryEntry { url: "https://a.example/".into(), title: "a".into(), last_visit_ms: 1, visits: 1 });
-        data
-    }
-
-    #[test]
-    fn a_picture_carries_the_package_and_looks_the_same() {
-        let password = b"uzun bir parola";
-        let original = picture(200, 120);
-        let hidden = hide(&original, &compact(&sample(), password).unwrap()).unwrap();
-        let (_, _, before) = pixels(&original).unwrap();
-        let (_, _, after) = pixels(&hidden).unwrap();
-        assert!(before.iter().zip(&after).all(|(a, b)| a.abs_diff(*b) <= 1));
-
-        let restored = open(&hidden, password).unwrap();
-        assert_eq!(restored.data.folders, ["Banka"]);
-        assert!(restored.data.history.is_empty());
-        assert!(open(&hidden, b"yanlis parola 1").is_err());
-        assert!(open(&original, password).is_err());
-        assert!(hide(&picture(10, 10), &[0; 4096]).is_err());
-    }
-
-    #[test]
-    fn a_full_package_brings_back_history() {
-        let dir = std::env::temp_dir();
-        let sealed = full(&sample(), &dir, b"uzun bir parola").unwrap();
-        assert_eq!(open(&sealed, b"uzun bir parola").unwrap().data.history.len(), 1);
-        assert!(full(&sample(), &dir, b"kisa").is_err());
-    }
-}
+mod tests;

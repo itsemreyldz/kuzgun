@@ -19,8 +19,8 @@ fn write(path: PathBuf, bytes: &[u8]) -> CmdResult<Option<String>> {
 #[tauri::command]
 pub async fn recovery_save(app: AppHandle, state: State<'_, AppState>, password: String) -> CmdResult<Option<String>> {
     let password = SecureBytes::from_string(password);
-    let sealed = state.with_vault(|v| Ok(recovery::full(v.data(), &v.dir().join("blobs"), password.expose())?))?;
-    let Some(path) = tools::pick_save(&app, "KUZGUN-kurtarma.kzr", core_vault::lang::tr("KUZGUN kurtarma paketi"), "kzr").await else {
+    let sealed = state.with_vault(|v| Ok(recovery::full(v.data(), v.dir(), password.expose())?))?;
+    let Some(path) = tools::pick_save(&app, "KUZGUN.kuzgun-vault", core_vault::lang::tr("KUZGUN kurtarma paketi"), "kuzgun-vault").await else {
         return Ok(None);
     };
     write(path, &sealed)
@@ -45,7 +45,7 @@ pub async fn recovery_hide(app: AppHandle, state: State<'_, AppState>, password:
 
 #[tauri::command]
 pub async fn recovery_pick(app: AppHandle) -> Option<String> {
-    tools::pick_file(&app, core_vault::lang::tr("Kurtarma paketi"), &["kzr", "png"]).await.map(|p| p.display().to_string())
+    tools::pick_file(&app, core_vault::lang::tr("Kurtarma paketi"), &["kuzgun-vault", "kzr", "png"]).await.map(|p| p.display().to_string())
 }
 
 /// Only onto a computer without a vault: nothing existing is ever overwritten.
@@ -60,22 +60,7 @@ pub async fn recovery_restore(app: AppHandle, state: State<'_, AppState>, path: 
     if size > MAX_PACKAGE_BYTES {
         return Err(CmdError::new("invalid_input", "this is not a recovery package"));
     }
-    let out = open_vault(&app, &state, move |dir| {
-        // Opened completely before anything is created, so a wrong password leaves no trace.
-        let restored = recovery::open(&fs::read(path)?, password.expose())?;
-        let mut vault = Vault::create(dir.clone(), password.expose())?;
-        let blobs = dir.join("blobs");
-        if !restored.files.is_empty() {
-            fs::create_dir_all(&blobs)?;
-        }
-        for (name, contents) in restored.files {
-            fs::write(blobs.join(name), contents)?;
-        }
-        *vault.data_mut() = restored.data;
-        vault.save()?;
-        Ok(vault)
-    })
-    .await?;
+    let out = open_vault(&app, &state, move |dir| recovery::restore_into(&dir, &fs::read(path)?, password.expose())).await?;
     crate::shred::wipe_all(&app, &state).await;
     Ok(out)
 }

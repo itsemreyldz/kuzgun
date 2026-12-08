@@ -69,6 +69,15 @@ pub struct VaultStore {
     dir: PathBuf,
 }
 
+/// The checksummed framing of a slot, also used by the snapshots (`crate::backups`).
+pub(crate) fn frame(generation: u64, payload: &[u8]) -> Result<Vec<u8>> {
+    encode_slot(generation, payload)
+}
+
+pub(crate) fn unframe(bytes: &[u8]) -> Option<(u64, Vec<u8>)> {
+    decode_slot(bytes)
+}
+
 fn encode_slot(generation: u64, payload: &[u8]) -> Result<Vec<u8>> {
     if payload.len() > MAX_PAYLOAD {
         return Err(Error::InvalidInput("vault payload too large"));

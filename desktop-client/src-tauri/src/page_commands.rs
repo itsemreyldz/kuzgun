@@ -266,16 +266,13 @@ pub(crate) async fn session_clear(app: AppHandle, state: State<'_, AppState>, cl
     if clear_history {
         recall::forget_all(&state);
     }
-    Ok(state
-        .edit(|d| {
-            d.session.clear();
-            if clear_history {
-                d.history.clear();
-                d.seen.clear();
-            }
-            Ok(())
-        })?
-        .1)
+    state.erase(|d| {
+        d.session.clear();
+        if clear_history {
+            d.history.clear();
+            d.seen.clear();
+        }
+    })
 }
 
 // ───────────────────────────── page panes ─────────────────────────────

@@ -214,6 +214,13 @@ impl KuzgunCore {
         self.install(vault)
     }
 
+    /// Make this device's vault from a `.kuzgun-vault` file made on another one.
+    pub fn restore_package(&self, package: Vec<u8>, password: String) -> FfiResult<VaultSnapshot> {
+        let pw = secret(password);
+        let vault = crate::recovery::restore_into(std::path::Path::new(&self.data_dir), &package, &pw)?;
+        self.install(vault)
+    }
+
     /// Drop the session; the key is wiped from RAM.
     pub fn lock(&self) {
         *self.vault.lock() = None;

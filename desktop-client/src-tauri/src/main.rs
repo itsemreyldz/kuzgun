@@ -239,6 +239,15 @@ impl AppState {
         }
     }
 
+    /// A change meant to remove traces: older copies of the vault must not keep them.
+    fn erase(&self, f: impl FnOnce(&mut VaultData)) -> CmdResult<VaultView> {
+        self.with_vault(|v| {
+            f(v.data_mut());
+            v.forget_older_copies()?;
+            Ok(view(v))
+        })
+    }
+
     /// Change the vault and persist it; returns what the change produced.
     fn edit<T>(&self, f: impl FnOnce(&mut VaultData) -> Result<T, CoreError>) -> CmdResult<(T, VaultView)> {
         self.with_vault(|v| {
@@ -317,6 +326,8 @@ struct VaultView {
     data: VaultData,
     generation: u64,
     recovered: bool,
+    /// Set when neither slot could be read and a snapshot from this moment was used.
+    restored_from: Option<u64>,
     migrated_from: Option<u32>,
     key_locked: bool,
 }
@@ -327,6 +338,7 @@ fn view(v: &Vault) -> VaultView {
         data: v.data().public_view(),
         generation: v.generation(),
         recovered: v.recovered(),
+        restored_from: v.restored_from(),
         migrated_from: v.migrated_from(),
         key_locked: v.key_is_locked(),
     }

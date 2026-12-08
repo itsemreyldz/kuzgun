@@ -80,6 +80,7 @@ export function makeVault(over: Partial<VaultView['data']> = {}): VaultView {
     },
     generation: 1,
     recovered: false,
+    restored_from: null,
     migrated_from: null,
     key_locked: true,
   };

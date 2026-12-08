@@ -25,6 +25,7 @@ pub mod accounts;
 pub mod addons;
 pub mod ai;
 pub mod automation;
+pub mod backups;
 pub mod blobs;
 pub mod boards;
 pub mod redact;
@@ -207,13 +208,20 @@ pub struct Vault {
     generation: u64,
     recovered: bool,
     migrated_from: Option<u32>,
+    /// When the newest snapshot was taken.
+    backed_up_ms: u64,
+    restored_from: Option<u64>,
+}
+
+fn now_ms() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
 }
 
 impl Vault {
     /// `true` if `dir` already contains a vault.
     pub fn exists(dir: impl AsRef<Path>) -> bool {
         let dir = dir.as_ref();
-        dir.join(storage::SLOT_A_FILE).exists() || dir.join(storage::SLOT_B_FILE).exists()
+        dir.join(storage::SLOT_A_FILE).exists() || dir.join(storage::SLOT_B_FILE).exists() || !backups::list(dir).is_empty()
     }
 
     /// Create a new, empty vault protected by `password`.
@@ -233,6 +241,9 @@ impl Vault {
             generation: 0,
             recovered: false,
             migrated_from: None,
+            // A new vault has nothing worth a snapshot yet.
+            backed_up_ms: now_ms(),
+            restored_from: None,
         };
         vault.save()?;
         Ok(vault)
@@ -245,7 +256,15 @@ impl Vault {
             return Err(Error::NoVault);
         }
         let store = VaultStore::open(&dir)?;
-        let loaded = store.load()?.ok_or(Error::NoVault)?;
+        // No readable slot: the newest whole snapshot stands in. Nothing on disk changes
+        // until the password has opened it.
+        let (loaded, restored_from) = match store.load() {
+            Ok(Some(loaded)) => (loaded, None),
+            broken => match backups::list(&dir).into_iter().find_map(|(at, file)| backups::read(&file).map(|payload| (at, payload))) {
+                Some((at, payload)) => (storage::Loaded { generation: 0, payload, slot: storage::Slot::A, recovered: true }, Some(at)),
+                None => (broken?.ok_or(Error::NoVault)?, None),
+            },
+        };
         let salt = crypto::peek_salt(&loaded.payload)?;
         let key = crypto::derive_key(password, &salt)?;
         let plain = crypto::open_with_key(&key, &loaded.payload)?;
@@ -258,7 +277,11 @@ impl Vault {
             generation: loaded.generation,
             recovered: loaded.recovered,
             migrated_from: migrated.changed.then_some(migrated.from_version),
+            backed_up_ms: backups::list(&dir).first().map_or(0, |(at, _)| *at),
+            restored_from,
         };
+        // It has just been opened: a healthy state worth keeping.
+        vault.snapshot(&loaded.payload);
         if migrated.changed {
             // Keep the untouched pre-migration vault next to the new one.
             let backup = dir.join(format!("vault_pre_migration_v{}.bin", migrated.from_version));
@@ -313,7 +336,31 @@ impl Vault {
         let sealed = crypto::seal_with_key(&self.key, &self.salt, &plain)?;
         self.generation = self.store.commit(&sealed)?;
         self.recovered = false;
+        self.snapshot(&sealed);
         Ok(self.generation)
+    }
+
+    /// Keep a snapshot if the newest one is old enough. A failure here must not fail
+    /// what the user was doing: the vault itself is already safe.
+    fn snapshot(&mut self, sealed: &[u8]) {
+        let now = now_ms();
+        if now.saturating_sub(self.backed_up_ms) >= backups::GAP_MS && backups::keep(self.store.dir(), sealed, now).is_ok() {
+            self.backed_up_ms = now;
+        }
+    }
+
+    /// `Some(moment)` if unlocking had to restore a snapshot.
+    pub fn restored_from(&self) -> Option<u64> {
+        self.restored_from
+    }
+
+    /// Drop every older copy (after something was meant to be gone for good) and keep
+    /// one of what is there now.
+    pub fn forget_older_copies(&mut self) -> Result<()> {
+        backups::forget(self.store.dir());
+        self.backed_up_ms = 0;
+        self.save()?;
+        Ok(())
     }
 
     /// Re-key the vault: new random salt, new key, immediate save.
@@ -322,8 +369,8 @@ impl Vault {
         let key = crypto::derive_key(new_password, &salt)?;
         self.salt = salt;
         self.key = key; // old key is wiped by SecureKey::drop
-        self.save()?;
-        Ok(())
+        // Older copies would still open with the old password.
+        self.forget_older_copies()
     }
 }
 

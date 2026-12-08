@@ -1,4 +1,4 @@
-import { tx } from '../lib/lang';
+import { locale, tx } from '../lib/lang';
 import { ParcelCard } from './ParcelCard';
 import { containerHint, containerOf } from '../lib/containers';
 import { type FormEvent } from 'react';
@@ -83,9 +83,9 @@ export function StartPage({ tabId }: { tabId: string }) {
 
         {containerOf(tab?.container) && <p className="text-[13px] text-ink-dim">{containerHint(containerOf(tab?.container)!)}</p>}
 
-        {vault?.recovered && (
+        {vault?.restored_from != null && (
           <p role="status" className="rounded-lg border border-warn/40 bg-warn/10 px-3 py-2 text-[13px] text-warn">
-            {tx('Kasanın bir kopyası bozulmuştu; sağlam yedekten açıldı.')}
+            {tx('Kasa dosyaları okunamadı; {0} tarihli yedekten açıldı.', new Date(vault.restored_from).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' }))}
           </p>
         )}
 

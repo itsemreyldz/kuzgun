@@ -1,4 +1,4 @@
-// Recovery package: everything locked with a password, as a file or inside a picture.
+// The portable vault: everything in one locked `.kuzgun-vault` file, or the essentials inside a picture.
 
 import { tx } from '../lib/lang';
 import { useRef, useState } from 'react';
@@ -35,7 +35,7 @@ export function RecoverySetting() {
   return (
     <div className="space-y-2 py-2">
       <p className="text-xs text-ink-dim">
-        {tx('Bilgisayarınız bozulur veya sıfırlanırsa kasanızı geri getirir. Dosyayı USB belleğe ya da güvendiğiniz bir yere koyun.')}
+        {tx('Kasanızı yeni bir bilgisayara taşır ya da bozulursa geri getirir. Dosyayı güvendiğiniz bir yerde saklayın.')}
       </p>
       <Field
         label={tx('Paket parolası (en az {0} karakter)', MIN_RECOVERY_PASSWORD)}
@@ -46,7 +46,7 @@ export function RecoverySetting() {
       />
       <div className="flex flex-wrap gap-2">
         <Button disabled={!ready} onClick={() => void run(() => bridge.recoverySave(password))}>
-          {tx('Dosya olarak kaydet')}
+          {tx('Tek dosya olarak kaydet')}
         </Button>
         <Button variant="quiet" disabled={!ready} onClick={() => picture.current?.click()}>
           {tx('Bir resmin içine gizle')}
@@ -65,7 +65,7 @@ export function RecoverySetting() {
         />
       </div>
       <p className="text-xs text-ink-faint">
-        {tx('Geçmiş, sekmeler ve belgeler pakete girmez. Uzman, resimde veri olduğunu anlayabilir. Parola unutulursa açılmaz.')}
+        {tx('Dosya her şeyi taşır; resimde geçmiş, sekme, belge ve hafıza yoktur. Parola unutulursa ikisi de açılmaz.')}
       </p>
     </div>
   );

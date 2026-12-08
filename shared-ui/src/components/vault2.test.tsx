@@ -9,6 +9,7 @@ import { TopBar } from './Chrome';
 import { DownloadsDrawer } from './DownloadsDrawer';
 import { RecoverySetting } from './RecoverySetting';
 import { RestorePackage } from './RestorePackage';
+import { StartPage } from './StartPage';
 import { bridge } from '../lib/bridge';
 import { pastSignIn } from '../lib/accounts';
 import { makeTab, resetUIForTests, useUI } from '../store';
@@ -169,7 +170,7 @@ describe('download shelf and recovery', () => {
     unlocked([tab('a')]);
     b.recoverySave.mockResolvedValue('E:\KUZGUN-kurtarma.kzr');
     render(<RecoverySetting />);
-    const save = screen.getByRole('button', { name: 'Dosya olarak kaydet' });
+    const save = screen.getByRole('button', { name: 'Tek dosya olarak kaydet' });
     await userEvent.type(screen.getByLabelText(/Paket parolası/), 'kisa');
     expect(save).toBeDisabled();
     await userEvent.type(screen.getByLabelText(/Paket parolası/), ' ama artık uzun');
@@ -179,13 +180,21 @@ describe('download shelf and recovery', () => {
   });
 
   it('restores a vault on first run', async () => {
-    b.recoveryPick.mockResolvedValue('E:\yedek.kzr');
+    b.recoveryPick.mockResolvedValue('E:\yedek.kuzgun-vault');
     b.recoveryRestore.mockResolvedValue(makeVault());
     render(<RestorePackage />);
     await userEvent.click(screen.getByRole('button', { name: 'Kurtarma paketinden geri yükle' }));
     await userEvent.type(await screen.findByLabelText('Paket parolası'), 'uzun bir parola');
     await userEvent.click(screen.getByRole('button', { name: 'Kasayı geri yükle' }));
     await waitFor(() => expect(ui().phase).toBe('unlocked'));
-    expect(b.recoveryRestore).toHaveBeenCalledWith('E:\yedek.kzr', 'uzun bir parola');
+    expect(b.recoveryRestore).toHaveBeenCalledWith('E:\yedek.kuzgun-vault', 'uzun bir parola');
+  });
+});
+
+describe('a vault rebuilt from a snapshot', () => {
+  it('says so, with the moment of the snapshot', () => {
+    useUI.setState({ vault: { ...makeVault(), restored_from: Date.UTC(2026, 11, 1, 12, 0) } });
+    render(<StartPage tabId="t1" />);
+    expect(screen.getByText(/2026 .* tarihli yedekten açıldı/)).toBeInTheDocument();
   });
 });

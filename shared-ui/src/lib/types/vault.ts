@@ -250,6 +250,8 @@ export interface VaultView {
   data: VaultData;
   generation: number;
   recovered: boolean;
+  /** Set when the vault had to be rebuilt from a snapshot taken at this moment. */
+  restored_from: number | null;
   migrated_from: number | null;
   key_locked: boolean;
 }

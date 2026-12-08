@@ -109,7 +109,7 @@ describe('KUZGUN desktop — vault and data', function () {
   });
 
   it('writes recovery packages, one of them inside a picture', async () => {
-    rmSync(join(PICK_DIR, 'KUZGUN-kurtarma.kzr'), { force: true });
+    rmSync(join(PICK_DIR, 'KUZGUN.kuzgun-vault'), { force: true });
     rmSync(join(PICK_DIR, 'duvar-kagidi.png'), { force: true });
     const wallpaper = join(PICK_DIR, 'manzara.png');
     // A real picture, large enough to carry the package.
@@ -128,9 +128,9 @@ describe('KUZGUN desktop — vault and data', function () {
 
     await tool('Ayarlar');
     await (await $(byLabel('Paket parolası (en az 10 karakter)'))).setValue(PASSWORD);
-    await click('button=Dosya olarak kaydet');
-    await until('package written', () => existsSync(join(PICK_DIR, 'KUZGUN-kurtarma.kzr')), { timeout: 30000 });
-    assert.ok(!readFileSync(join(PICK_DIR, 'KUZGUN-kurtarma.kzr'), 'latin1').includes('deniz'));
+    await click('button=Tek dosya olarak kaydet');
+    await until('package written', () => existsSync(join(PICK_DIR, 'KUZGUN.kuzgun-vault')), { timeout: 30000 });
+    assert.ok(!readFileSync(join(PICK_DIR, 'KUZGUN.kuzgun-vault'), 'latin1').includes('deniz'));
 
     await (await $(byLabel('Paket parolası (en az 10 karakter)'))).setValue(PASSWORD);
     await (await $('input[aria-label="Gizlenecek resmi seç"]')).addValue(wallpaper);

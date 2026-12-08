@@ -109,7 +109,12 @@ node --test "website/test/*.test.mjs" "scripts/test/*.test.mjs"
   Hızlı çubuk kapalı gelir, bu oturumda kasa bir kez açıldıktan sonra çalışır, yalnız Windows’ta; çeviri ve soru
   gerçek bir modelle denenmedi. Kurtarma parçaları yalnız bu bilgisayardaki kasayı açar (disk giderse kurtarma
   paketi gerekir).
-- [ ] Faz 13 — dönen yedekler, `.kuzgun-vault`
+- [x] Faz 13 — kasanın son 5 sağlam anlık görüntüsü (iki kopya da bozulursa kendiliğinden geri döner, tarihiyle
+  haber verir) ve her şeyi taşıyan tek `.kuzgun-vault` dosyası (parola, sekme, çalışma alanı, kural, belge, yerel
+  hafıza). Pencere testleri zq-backups 2/2: gerçek dosyalar bozuldu, kasa başka dizine sıfırdan taşındı.
+  Not: 1.0.x’teki "sağlam yedekten açıldı" yazısı hiç görünmüyordu (bayrak kayıtla siliniyordu); düzeltildi.
+  Sınırlar: içe aktarma yalnız kasası olmayan bilgisayara; tarayıcı eklentileri, indirilen modeller, Windows Hello
+  ve kurtarma parçaları taşınmaz. **Telefonda ekran henüz yok:** yalnız `restore_package` FFI yöntemi var (Faz 18).
 - [ ] Faz 14 — sekme uyutma, `kuzgun://health`
 - [ ] Faz 15 — güncelleme kartı, kanallar
 - [ ] Faz 16 — erişilebilirlik, klavye kipi, ses komutları

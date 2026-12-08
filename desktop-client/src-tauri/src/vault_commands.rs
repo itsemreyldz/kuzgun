@@ -267,26 +267,18 @@ pub(crate) async fn history_record(state: State<'_, AppState>, url: String, titl
 #[tauri::command]
 pub(crate) async fn history_remove(state: State<'_, AppState>, url: String) -> CmdResult<VaultView> {
     recall::forget(&state, &url);
-    Ok(state
-        .edit(|d| {
-            library::remove_history(d, &url);
-            Ok(())
-        })?
-        .1)
+    state.erase(|d| library::remove_history(d, &url))
 }
 
 #[tauri::command]
 pub(crate) async fn history_clear(state: State<'_, AppState>) -> CmdResult<VaultView> {
     recall::forget_all(&state);
-    Ok(state
-        .edit(|d| {
-            d.history.clear();
-            d.seen.clear();
-            d.addons.prices.clear();
-            d.addons.read.clear();
-            Ok(())
-        })?
-        .1)
+    state.erase(|d| {
+        d.history.clear();
+        d.seen.clear();
+        d.addons.prices.clear();
+        d.addons.read.clear();
+    })
 }
 
 #[tauri::command]

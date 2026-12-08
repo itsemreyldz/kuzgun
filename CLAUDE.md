@@ -37,7 +37,7 @@ sözlükler `locales/<dil>/part*.ts` parçalarıdır. 2.0 çalışmasının duru
 
 ### core-vault
 `memory` (zeroize + VirtualLock/mlock), `crypto` (Argon2id 64 MB/3/4, XChaCha20-Poly1305, BLAKE3),
-`storage` (atomik A/B kasa), `migrator` (şema sürümleme: her alan eklemede sürüm artar),
+`storage` (atomik A/B kasa), `backups` (dönen 5 anlık görüntü), `recovery` (`.kuzgun-vault` ve resim paketi), `migrator` (şema sürümleme: her alan eklemede sürüm artar),
 `library` (yer imi, geçmiş, oturum, site istisnaları), `shield` (filtre motoru, sıfır kopyaya yakın),
 `updater` (Ed25519 imzalı `latest.json`), `summarize`, `filter_cache`, `ffi`,
 `import` (Chrome/Edge/Brave yer imleri), `identity` (donanım profili tohumu), `netguard` (TLS
@@ -151,6 +151,9 @@ QuickJS ve wasmi), `sdk.rs` (paket ve mağaza komutları), `launcher.rs` (Alt+Sp
   verilmek isteniyorsa adlandırılır. Parola o pencereye gitmez.
 * Ana pencere `get_window` ile aranır: içinde sayfa webview’ları varken `get_webview_window("main")` boş döner.
 * Parolanın başka biçimde kopyasını tutan her dosya `shares::forget_password_copies` içinde silinir.
+* İz silen her değişiklik (geçmiş, oturum) `AppState::erase` ile yazılır: `edit` kullanılırsa eski anlık görüntüler
+  silineni saklar.
+* Kasanın yanında veri tutan yeni bir klasör `recovery::full` içine de eklenir; yoksa taşınan kasada kaybolur.
 * Aynı anda iki pencere testi koşusu çalışmaz: ikisi de `e2e/run` klasörünü kullanır ve birbirini bozar.
 
 ## 3. Tasarım sistemi — "Executive Dark Pro"
