@@ -139,7 +139,7 @@ class KuzgunViewModel(application: Application) : AndroidViewModel(application),
             try {
                 block()
             } catch (e: KuzgunException.Failed) {
-                _state.update { it.copy(busy = false, error = Errors.text(e.code, e.message)) }
+                _state.update { it.copy(busy = false, error = Errors.text(e.code, e.detail)) }
             }
         }
     }
@@ -291,7 +291,7 @@ class KuzgunViewModel(application: Application) : AndroidViewModel(application),
             val next = try {
                 SummaryState.Done(withContext(Dispatchers.IO) { core.summarizeUrl(tab.url) })
             } catch (e: KuzgunException.Failed) {
-                SummaryState.Failed(Errors.text(e.code, e.message))
+                SummaryState.Failed(Errors.text(e.code, e.detail))
             }
             _state.update { it.copy(summary = next) }
         }
@@ -318,7 +318,7 @@ class KuzgunViewModel(application: Application) : AndroidViewModel(application),
                 _state.update { it.copy(vault = data) }
                 done()
             } catch (e: KuzgunException.Failed) {
-                toast(Errors.text(e.code, e.message))
+                toast(Errors.text(e.code, e.detail))
             }
         }
     }
@@ -329,7 +329,7 @@ class KuzgunViewModel(application: Application) : AndroidViewModel(application),
                 val r = withContext(Dispatchers.IO) { core.refreshFilters() }
                 if (r != null) "Filtre listesi güncellendi (${r.rules} kural)." else "Filtre listesi güncel."
             } catch (e: KuzgunException.Failed) {
-                Errors.text(e.code, e.message)
+                Errors.text(e.code, e.detail)
             }
             toast(msg)
         }
@@ -338,7 +338,7 @@ class KuzgunViewModel(application: Application) : AndroidViewModel(application),
     /** Engine cookie policy + the marker the background worker reads while the vault is locked. */
     private fun syncPolicies(settings: Settings) {
         engine.applyPolicy(settings.blockThirdPartyCookies)
-        val marker = File(app.dataDir, KuzgunApp.AUTO_UPDATE_OFF_MARKER)
+        val marker = File(app.vaultDir, KuzgunApp.AUTO_UPDATE_OFF_MARKER)
         if (settings.autoUpdate) marker.delete() else marker.writeText("off")
     }
 

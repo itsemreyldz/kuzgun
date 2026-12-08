@@ -22,7 +22,7 @@ class FilterRefreshWorker(context: Context, params: WorkerParameters) : Coroutin
 
     override suspend fun doWork(): Result {
         val app = applicationContext as KuzgunApp
-        if (File(app.dataDir, KuzgunApp.AUTO_UPDATE_OFF_MARKER).exists()) return Result.success()
+        if (File(app.vaultDir, KuzgunApp.AUTO_UPDATE_OFF_MARKER).exists()) return Result.success()
         return try {
             app.core.refreshFilters()
             Result.success()

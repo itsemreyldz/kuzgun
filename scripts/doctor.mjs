@@ -25,6 +25,12 @@ export function inspect() {
   const ndk = process.env.NDK_HOME && existsSync(process.env.NDK_HOME) ? process.env.NDK_HOME : sdk && existsSync(join(sdk, 'ndk')) ? join(sdk, 'ndk', readdirSync(join(sdk, 'ndk')).sort().pop() ?? '') : null;
   const local = (name) => existsSync(join(ROOT, 'e2e', 'node_modules', name)) || existsSync(join(ROOT, 'shared-ui', 'node_modules', name));
 
+  const adoptium = join(process.env.ProgramFiles ?? '', 'Eclipse Adoptium');
+  const java = version(run('java', ['-version'])) ?? (process.env.JAVA_HOME ? 'JAVA_HOME set' : null) ?? (existsSync(adoptium) ? readdirSync(adoptium).sort().pop() ?? null : null);
+  // A winget install only reaches PATH in terminals opened afterwards.
+  const winget = join(homedir(), 'AppData', 'Local', 'Microsoft', 'WinGet', 'Links', 'ffmpeg.exe');
+  const ffmpeg = version(run('ffmpeg', ['-version'])) ?? (existsSync(winget) ? version(run(winget, ['-version'])) : null);
+
   // [group, name, found, what to do when missing]
   return [
     ['desktop', 'Node.js', version(run('node')), 'Node 22 or newer'],
@@ -34,11 +40,12 @@ export function inspect() {
     ['e2e', 'tauri-driver', run('tauri-driver', ['--help']) !== null ? 'installed' : null, 'cargo install tauri-driver --locked'],
     ['e2e', 'msedgedriver', existsSync(join(ROOT, 'e2e', 'drivers', 'msedgedriver.exe')) ? 'installed' : null, 'put it in e2e/drivers, matching the WebView2 version'],
     ['e2e', 'WebdriverIO', local('webdriverio') ? 'installed' : null, 'npm ci in e2e'],
-    ['android', 'Java (JDK 17+)', version(run('java', ['-version'])) ?? (process.env.JAVA_HOME ? 'JAVA_HOME set' : null), 'install a JDK and set JAVA_HOME'],
+    ['android', 'Java (JDK 17+)', java, 'install a JDK and set JAVA_HOME'],
     ['android', 'Android SDK', sdk, 'install the command-line tools and set ANDROID_HOME'],
     ['android', 'Android NDK', ndk, 'sdkmanager "ndk;<version>", then set NDK_HOME'],
     ['android', 'Rust Android targets', ANDROID_TARGETS.every((t) => targets.includes(t)) ? 'installed' : null, `rustup target add ${ANDROID_TARGETS.join(' ')}`],
-    ['video', 'FFmpeg', version(run('ffmpeg', ['-version'])), 'install FFmpeg and put it on PATH'],
+    ['android', 'cargo-ndk', version(run('cargo', ['ndk', '--version'])), 'cargo install cargo-ndk --locked'],
+    ['video', 'FFmpeg', ffmpeg, 'install FFmpeg and put it on PATH'],
   ];
 }
 

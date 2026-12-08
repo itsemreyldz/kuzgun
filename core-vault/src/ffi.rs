@@ -40,13 +40,14 @@ const SUMMARY_SENTENCES: usize = 5;
 /// (`wrong_password`, `locked`, `invalid_input`, `network`, …) plus a message.
 #[derive(Debug, uniffi::Error)]
 pub enum KuzgunError {
-    Failed { code: String, message: String },
+    // Not `message`: that name clashes with Kotlin's `Throwable.message`.
+    Failed { code: String, detail: String },
 }
 
 impl std::fmt::Display for KuzgunError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let KuzgunError::Failed { code, message } = self;
-        write!(f, "{code}: {message}")
+        let KuzgunError::Failed { code, detail } = self;
+        write!(f, "{code}: {detail}")
     }
 }
 
@@ -54,12 +55,12 @@ impl std::error::Error for KuzgunError {}
 
 impl From<Error> for KuzgunError {
     fn from(e: Error) -> Self {
-        KuzgunError::Failed { code: e.code().to_string(), message: e.to_string() }
+        KuzgunError::Failed { code: e.code().to_string(), detail: e.to_string() }
     }
 }
 
 fn locked() -> KuzgunError {
-    KuzgunError::Failed { code: "locked".into(), message: "vault is locked".into() }
+    KuzgunError::Failed { code: "locked".into(), detail: "vault is locked".into() }
 }
 
 type FfiResult<T> = Result<T, KuzgunError>;

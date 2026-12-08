@@ -1,22 +1,37 @@
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
+// One version for every client, written in the desktop app's configuration.
+val appVersion: String = Regex(""""version"\s*:\s*"([^"]+)"""")
+    .find(rootProject.file("../desktop-client/src-tauri/tauri.conf.json").readText())!!.groupValues[1]
+val appVersionCode: Int = appVersion.substringBefore('-').split('.').fold(0) { code, part -> code * 100 + part.toInt() }
+
 android {
     namespace = "com.kuzgun.browser"
-    compileSdk = 36
+    // GeckoView asks for 37.2; targetSdk stays until its behaviour changes are tested on a device.
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
 
     defaultConfig {
         applicationId = "com.kuzgun.browser"
         minSdk = 26
         targetSdk = 36
-        versionCode = 5
-        versionName = "1.0.1"
-        // Only the ABIs scripts/build-core.* produce.
-        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
+        versionCode = appVersionCode
+        versionName = appVersion
+    }
+
+    // The engine is large: one APK per processor type, only for those the core is built for.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a", "x86_64")
+            isUniversalApk = false
+        }
     }
 
     buildTypes {
@@ -31,11 +46,7 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
-
-    // libcore_vault.so lands here (see scripts/build-core.*).
-    sourceSets["main"].jniLibs.srcDir("src/main/jniLibs")
 
     packaging {
         // GeckoView ships its own native libs; keep them extractable and uncompressed-safe.

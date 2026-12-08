@@ -11,7 +11,7 @@ import uniffi.core_vault.KuzgunCore
  * Gecko engine. Both outlive activity recreation.
  */
 class KuzgunApp : Application() {
-    lateinit var dataDir: File
+    lateinit var vaultDir: File
         private set
     lateinit var core: KuzgunCore
         private set
@@ -21,8 +21,8 @@ class KuzgunApp : Application() {
     override fun onCreate() {
         super.onCreate()
         // Private app storage; excluded from backups (see data_extraction_rules.xml).
-        dataDir = File(filesDir, "kuzgun").apply { mkdirs() }
-        core = KuzgunCore(dataDir.absolutePath)
+        vaultDir = File(filesDir, "kuzgun").apply { mkdirs() }
+        core = KuzgunCore(vaultDir.absolutePath)
         engine = BrowserEngine(this, core)
         // Filter lists hot-reload in the background (Ed25519-verified manifest).
         FilterRefreshWorker.schedule(this)
