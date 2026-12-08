@@ -117,6 +117,7 @@ const part: Dictionary = {
   "Yaklaşık {0} dk okuma": "Unos {0} min de lectura",
   "Bu sayfanın metni okunamadı.": "No se pudo leer el texto de esta página.",
   "Sayfa okunuyor…": "Leyendo la página…",
+  "Gizli sekme: önizleme tutulmaz": "Pestaña privada: sin vista previa",
 };
 
 export default part;

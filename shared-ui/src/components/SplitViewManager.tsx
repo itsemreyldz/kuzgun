@@ -1,6 +1,7 @@
 import { tx } from '../lib/lang';
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { SPLIT_MAX, SPLIT_MIN, useUI } from '../store';
+import { useFrozen } from '../lib/freeze';
 import { panes } from '../lib/panes';
 import { tagOf } from '../lib/tags';
 import type { Tab } from '../lib/types';
@@ -40,7 +41,14 @@ export function NativePane({ id }: { id: string }) {
     };
   }, [id]);
 
-  return <div ref={box} data-testid="native-pane" data-pane-id={id} className="h-full w-full bg-obsidian" />;
+  // While something is shown over the page for a moment, its picture stands in for it.
+  const picture = useFrozen((s) => s[id]);
+
+  return (
+    <div ref={box} data-testid="native-pane" data-pane-id={id} className="h-full w-full bg-obsidian">
+      {picture && <img src={picture} alt="" className="h-full w-full" />}
+    </div>
+  );
 }
 
 function Page({ tab }: { tab: Tab }) {

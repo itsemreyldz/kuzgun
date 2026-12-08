@@ -259,6 +259,17 @@ describe('KUZGUN desktop — native child webviews', function () {
     await until('pages visible again', someVisible);
   });
 
+  it('resting on a tab shows its card over a picture of the page', async () => {
+    await $('[role="tab"][aria-selected="true"]').moveTo();
+    await $('[role="tooltip"]').waitForDisplayed({ timeout: 8000 });
+    await until('the page gave way to its picture', async () => (await visiblePanes()).length === 0);
+    assert.match(await $('[data-testid="native-pane"] img').getAttribute('src'), /^data:image\/png;base64,iVBOR/);
+    await shot('09c-hover-card');
+    await $('[data-testid="browser"] input').moveTo();
+    await until('pages visible again', someVisible);
+    assert.equal(await $('[role="tooltip"]').isExisting(), false);
+  });
+
   it('Ctrl+Shift+X morphs into the decoy: pages gone, fake news/weather on screen', async () => {
     await $('body').click({ x: 5, y: 5 }).catch(() => {});
     const t0 = Date.now();

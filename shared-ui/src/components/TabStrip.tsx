@@ -1,7 +1,7 @@
 import { tx, locale } from '../lib/lang';
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
-import { hiddenIds, isLive, useUI, visibleIds } from '../store';
-import { bridge } from '../lib/bridge';
+import { hiddenIds, useUI, visibleIds } from '../store';
+import { useHoverCard } from '../features/tabs/HoverCard';
 import { containerOf, CONTAINERS, openLabel } from '../lib/containers';
 import { useFlip } from '../lib/flip';
 import { groupTabs } from '../lib/groups';
@@ -62,20 +62,7 @@ export function TabStrip({ vertical = false }: { vertical?: boolean }) {
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
   const [narrow, setNarrow] = useState(false);
-  const [memory, setMemory] = useState<{ id: string; text: string } | null>(null);
-
-  /** Asked only when the pointer rests on a tab; nothing measures in the background. */
-  const measure = (t: Tab) => {
-    if (!isLive(t)) {
-      setMemory({ id: t.id, text: t.asleep ? tx('Uyuyor: bellek kullanmıyor') : '' });
-      return;
-    }
-    const show = async () => {
-      const bytes = await bridge.paneMemory(t.id);
-      if (bytes) setMemory({ id: t.id, text: tx('Bellek: yaklaşık {0} MB', Math.max(1, Math.round(bytes / 1_048_576))) });
-    };
-    void show().catch(() => {});
-  };
+  const hover = useHoverCard(vertical);
   const list = useRef<HTMLDivElement>(null);
   const compact = vertical && narrow;
   useFlip(list);
@@ -180,6 +167,7 @@ export function TabStrip({ vertical = false }: { vertical?: boolean }) {
           e.dataTransfer.setData('text/kuzgun-tab', t.id);
           e.dataTransfer.effectAllowed = 'move';
           useUI.getState().setDragTab(t.id);
+          hover.close();
         }}
         onDragEnd={() => useUI.getState().setDragTab(null)}
         onDragOver={(e) => e.dataTransfer.types.includes('text/kuzgun-tab') && e.preventDefault()}
@@ -189,8 +177,13 @@ export function TabStrip({ vertical = false }: { vertical?: boolean }) {
           if (moved) useUI.getState().moveTab(moved, t.id);
           useUI.getState().setDragTab(null);
         }}
-        onContextMenu={(e) => openMenu(e, t.id)}
-        onMouseEnter={() => measure(t)}
+        onContextMenu={(e) => {
+          hover.close();
+          openMenu(e, t.id);
+        }}
+        onMouseEnter={(e) => hover.enter(t, e.currentTarget)}
+        onMouseLeave={hover.leave}
+        onClickCapture={hover.close}
         onAuxClick={(e) => e.button === 1 && !t.pinned && closeTab(t.id)}
         className={`kz-tab kz-spot group flex items-stretch border-line ${edge} ${
           vertical ? 'h-8 shrink-0' : iconOnly ? 'w-10 shrink-0' : 'w-48 min-w-24 shrink'
@@ -203,7 +196,6 @@ export function TabStrip({ vertical = false }: { vertical?: boolean }) {
           aria-selected={on}
           aria-label={tabLabel(t)}
           tabIndex={on ? 0 : -1}
-          title={memory?.id === t.id && memory.text ? `${t.title}\n${memory.text}` : t.title}
           onClick={() => selectTab(t.id)}
           className={`flex min-w-0 flex-1 cursor-pointer items-center gap-2 focus-visible:-outline-offset-2 ${
             iconOnly ? 'justify-center' : 'pl-2.5 pr-1'
@@ -335,6 +327,7 @@ export function TabStrip({ vertical = false }: { vertical?: boolean }) {
       ) : (
         body
       )}
+      {hover.card}
       {menu && target && (
         <Menu
           label={tx('{0} sekmesi', target.title)}
