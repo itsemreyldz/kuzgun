@@ -1,6 +1,7 @@
-(async function kuzgunExtract() {
+(async function kuzgunExtract(quiet) {
   'use strict';
   // Reads the page the user is looking at, for the on-device summary. Changes nothing on it.
+  // `quiet`: only what the page already holds; nothing is requested.
   const LIMIT = 200000;
   const SKIP = 'script,style,noscript,template,svg,canvas,iframe,nav,footer,header,aside,button,select,textarea,input,label,menu,dialog,[role="navigation"],[role="contentinfo"],[role="banner"],[role="complementary"],[role="dialog"],[role="alertdialog"],[role="menu"],[role="button"],[hidden],[aria-hidden="true"]';
   const NOISE = /cookie|consent|gdpr|kvkk|çerez|cerez/i;
@@ -68,7 +69,7 @@
     const tracks = details ? response.captions?.playerCaptionsTracklistRenderer?.captionTracks || [] : [];
     const wanted = (document.documentElement.lang || navigator.language || '').slice(0, 2);
     const track = tracks.find((t) => t.languageCode === wanted && t.kind !== 'asr') || tracks.find((t) => t.kind !== 'asr') || tracks[0];
-    if (!track || !String(track.baseUrl).startsWith('https://www.youtube.com/')) return '';
+    if (quiet || !track || !String(track.baseUrl).startsWith('https://www.youtube.com/')) return '';
     try {
       const reply = await fetch(`${track.baseUrl}&fmt=json3`, { signal: AbortSignal.timeout(4000) });
       const body = await reply.json();

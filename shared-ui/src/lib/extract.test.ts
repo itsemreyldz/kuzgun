@@ -13,6 +13,9 @@ interface Extract {
 /** The script is one expression that resolves to what it found, as the shell evaluates it. */
 const run = (): Promise<Extract> => new Function(`return ${source}`)() as Promise<Extract>;
 
+/** How the shell calls it when nothing may be requested (summarize::extract_quietly). */
+const quietly = (): Promise<Extract> => new Function(`return ${source.trimEnd().replace(/;$/, '').replace(/\(\)$/, '')}(true)`)() as Promise<Extract>;
+
 const at = (url: string) => vi.stubGlobal('location', new URL(url));
 
 afterEach(() => {
@@ -92,5 +95,18 @@ describe('reading a page', () => {
     };
     vi.stubGlobal('fetch', vi.fn(async () => new Response('')));
     expect((await run()).transcript).toBe('');
+  });
+
+  it('asks for nothing when reading quietly', async () => {
+    at('https://www.youtube.com/watch?v=abc123');
+    const fetch = vi.fn();
+    vi.stubGlobal('fetch', fetch);
+    (window as { ytInitialPlayerResponse?: unknown }).ytInitialPlayerResponse = {
+      videoDetails: { videoId: 'abc123', title: 'Kuzgunlar', author: 'Kanal', shortDescription: 'Anlatım.' },
+      captions: { playerCaptionsTracklistRenderer: { captionTracks: [{ languageCode: 'tr', baseUrl: 'https://www.youtube.com/api/timedtext?v=abc123' }] } },
+    };
+    const found = await quietly();
+    expect(found).toMatchObject({ title: 'Kuzgunlar', description: 'Anlatım.', transcript: '' });
+    expect(fetch).not.toHaveBeenCalled();
   });
 });

@@ -38,6 +38,12 @@ pub struct Extract {
 
 /// The script that produces an [`Extract`] from the document on screen.
 pub const EXTRACT_JS: &str = include_str!("page_scripts/extract.js");
+
+/// The same, without requesting anything (a video's captions are left unread): for
+/// reading the user did not just ask for.
+pub fn extract_quietly() -> String {
+    format!("{}(true)", EXTRACT_JS.trim_end().trim_end_matches(';').trim_end_matches("()"))
+}
 const MAX_TEXT_CHARS: usize = 200_000;
 /// Fewer words than this is a menu or a footer, not something to summarise.
 const MIN_WORDS: usize = 40;
