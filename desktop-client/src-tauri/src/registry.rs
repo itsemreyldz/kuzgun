@@ -231,6 +231,7 @@ macro_rules! app_handlers {
             addons::addons_get,
             addons::addons_set,
             addons::addon_read,
+            addons::addon_feed_read,
             addons::addon_focus_sites,
             addons::addon_focus_start,
             addons::addon_focus_stop,

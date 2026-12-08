@@ -13,6 +13,8 @@ export interface AddonInfo {
 export const CATALOG: AddonInfo[] = [
   { id: 'prices', name: mark('Fiyat radarı'), about: mark('Gezdiğiniz ürünlerin fiyatını kaydeder, sahte indirimi söyler.'), view: lazy(() => import('./Prices')) },
   { id: 'focus', name: mark('Derin odak'), about: mark('Pomodoro, seçtiğiniz sitelere kilit ve ortam sesi.'), view: lazy(() => import('./Focus')) },
+  { id: 'feeds', name: mark('Akış okuyucu'), about: mark('RSS ve Atom başlıkları; resim ve izleyici gelmez.'), view: lazy(() => import('./Feeds')) },
+  { id: 'design', name: mark('Tasarımcı aracı'), about: mark('Sayfanın yazı tipleri, renkleri ve cetvel.'), view: lazy(() => import('./Design')) },
   { id: 'cite', name: mark('Kaynakça üreteci'), about: mark('Sayfadan APA, MLA, IEEE ve BibTeX kaynağı.'), view: lazy(() => import('./Cite')) },
   { id: 'traps', name: mark('Tuzak avcısı'), about: mark('Hazır işaretli kutu, geri sayım, kendiliğinden yenilenen abonelik.'), view: lazy(() => import('./Traps')) },
   { id: 'cards', name: mark('Bilgi kartları'), about: mark('Sayfadan soru kartı çıkarır, CSV olarak verir.'), view: lazy(() => import('./Cards')) },

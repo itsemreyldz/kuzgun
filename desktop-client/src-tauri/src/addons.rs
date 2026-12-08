@@ -30,6 +30,16 @@ pub async fn addon_read(app: AppHandle, state: State<'_, AppState>, tab: String,
 }
 
 #[tauri::command]
+pub async fn addon_feed_read(state: State<'_, AppState>, urls: Vec<String>) -> CmdResult<Addons> {
+    state.edit(|d| {
+        addons::require(d, "feeds")?;
+        addons::mark_read(d, urls);
+        Ok(())
+    })?;
+    addons_get(state).await
+}
+
+#[tauri::command]
 pub async fn addon_focus_sites(state: State<'_, AppState>, sites: Vec<String>) -> CmdResult<Addons> {
     state.edit(|d| {
         addons::require(d, "focus")?;

@@ -434,6 +434,7 @@ export const bridge = {
   addonsGet: () => call<Addons>('addons_get'),
   addonsSet: (id: string, on: boolean) => call<Addons>('addons_set', { id, on }),
   addonRead: (tab: string, id: string) => call<unknown>('addon_read', { tab, id }),
+  addonFeedRead: (urls: string[]) => call<Addons>('addon_feed_read', { urls }),
   addonFocusSites: (sites: string[]) => call<Addons>('addon_focus_sites', { sites }),
   addonFocusStart: (minutes: number, open: string[]) => call<{ until_ms: number; closed: boolean[] }>('addon_focus_start', { minutes, open }),
   addonFocusStop: () => call<void>('addon_focus_stop'),

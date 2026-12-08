@@ -383,7 +383,7 @@ const part: Dictionary = {
   "Yöntem": "Method",
   "İstek adresi": "Request address",
   "Gönder": "Send",
-  "Başlıklar": "Headers",
+  "Başlıklar": "Headlines",
   "Her satıra bir başlık: Ad: değer": "One header per line: Name: value",
   "Gövde": "Body",
   "Çerez gönderilmez, yönlendirme izlenmez.": "No cookies are sent and redirects are not followed.",

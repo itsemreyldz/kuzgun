@@ -14,6 +14,16 @@ fn only_known_add_ons_switch_and_off_ones_are_refused() {
 }
 
 #[test]
+fn read_marks_keep_the_latest_and_forget_the_oldest() {
+    let mut data = VaultData::default();
+    mark_read(&mut data, (0..1600).map(|n| format!("https://a.example/{n}")).collect());
+    mark_read(&mut data, vec!["https://a.example/100".into(), "javascript:x".into()]);
+    assert_eq!(data.addons.read.len(), 1500);
+    assert_eq!(data.addons.read.last().unwrap(), "https://a.example/100");
+    assert_eq!(data.addons.read.first().unwrap(), "https://a.example/101");
+}
+
+#[test]
 fn the_bibliography_keeps_one_entry_for_an_address() {
     let mut data = VaultData::default();
     let source = Source { url: "https://a.example".into(), title: " Bir ".into(), authors: vec!["".into(), "Ada Er".into()], ..Source::default() };
@@ -38,7 +48,7 @@ fn cards_are_not_added_twice() {
 
 #[test]
 fn a_script_exists_only_for_page_add_ons() {
-    for id in ["prices", "cite", "traps", "cards"] {
+    for id in ["prices", "design", "cite", "traps", "cards"] {
         assert!(page_script(id).is_some(), "{id}");
     }
     assert!(page_script("nope").is_none());

@@ -245,6 +245,7 @@ export const bridgeModule = {
     addonsGet: fn(),
     addonsSet: fn(),
     addonRead: fn(),
+    addonFeedRead: fn(),
     addonFocusSites: fn(),
     addonFocusStart: fn(),
     addonFocusStop: fn(),

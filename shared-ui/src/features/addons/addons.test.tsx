@@ -1,8 +1,11 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AddonsDrawer from './AddonsDrawer';
 import Prices from './Prices';
+import Feeds from './Feeds';
+import { measure, toHex, toHsl } from './designMath';
+import designScript from '../../../../core-vault/src/addons/design.js?raw';
 import { resetFocusForTests, startFocus, useFocus } from './focusSession';
 import { NOISES, samples } from './noise';
 import { lookAtPrice } from './priceLook';
@@ -15,12 +18,12 @@ import { resetAddonsForTests, useAddons } from './state';
 import type { Source } from './types';
 import { bridge } from '../../lib/bridge';
 import { resetUIForTests, useUI } from '../../store';
-import { resetBridgeMock } from '../../test/bridgeMock';
+import { makeVault, resetBridgeMock } from '../../test/bridgeMock';
 
 vi.mock('../../lib/bridge', async () => (await import('../../test/bridgeMock')).bridgeModule);
 
 const b = vi.mocked(bridge);
-const none = { on: [] as string[], sources: [], cards: [], prices: [], blocked: [] };
+const none = { on: [] as string[], sources: [], cards: [], prices: [], blocked: [], read: [] };
 
 beforeEach(() => {
   resetBridgeMock();
@@ -173,6 +176,39 @@ describe('deep focus', () => {
       expect(out.every((v) => v >= -1 && v <= 1)).toBe(true);
       expect(Math.abs(out[3999]! - out[0]!)).toBeLessThan(1e-3);
     }
+  });
+});
+
+describe('feeds and design', () => {
+  it('lists newest first and marks what is opened', async () => {
+    const user = userEvent.setup();
+    useUI.setState({ vault: makeVault({ feeds: [{ url: 'https://a.example/rss', title: 'Haber' }], addons: { on: ['feeds'] } }), news: { failed: [], items: [
+      { feed: 'Haber', title: 'Eski', url: 'https://a.example/1', published: 'Mon, 07 Dec 2026 10:00:00 GMT' },
+      { feed: 'Haber', title: 'Yeni', url: 'https://a.example/2', published: '2026-12-08T09:00:00Z' },
+    ] } });
+    b.addonFeedRead.mockResolvedValue({ ...none, read: ['https://a.example/2'] });
+    render(<Feeds />);
+    const list = screen.getByRole('list', { name: 'Başlıklar' });
+    expect(list.textContent).toMatch(/Yeni.*Eski/);
+    await user.click(within(list).getByRole('button', { name: /Yeni/ }));
+    expect(b.addonFeedRead).toHaveBeenCalledWith(['https://a.example/2']);
+    expect(useUI.getState().tabs.at(-1)?.url).toBe('https://a.example/2');
+  });
+
+  it('names colours and measures in the page’s own pixels', () => {
+    expect(toHex(16, 185, 129)).toBe('#10B981');
+    expect(toHsl(16, 185, 129)).toBe('hsl(160, 84%, 39%)');
+    expect(toHsl(128, 128, 128)).toBe('hsl(0, 0%, 50%)');
+    expect(measure({ x: 0, y: 0 }, { x: 60, y: 80 }, 2)).toEqual({ width: 30, height: 40, length: 50 });
+  });
+
+  it('collects the type and colours a page uses', () => {
+    document.body.innerHTML = '<p style="font-family: Inter; font-size: 16px; font-weight: 700; color: rgb(1, 2, 3)">bir</p><p style="display: none; color: red">gizli</p>';
+    const found = new Function(`return (\n${designScript}\n)`)();
+    expect(found.fonts[0]).toEqual({ key: 'Inter · 16px · 700', uses: 1 });
+    expect(found.colors.map((c: { key: string }) => c.key)).toContain('rgb(1, 2, 3)');
+    expect(found.colors.map((c: { key: string }) => c.key)).not.toContain('rgb(255, 0, 0)');
+    document.body.innerHTML = '';
   });
 });
 

@@ -13,7 +13,7 @@ pub use prices::*;
 pub use study::*;
 
 /// Every built-in add-on that exists.
-pub const IDS: [&str; 5] = ["prices", "focus", "cite", "traps", "cards"];
+pub const IDS: [&str; 7] = ["prices", "focus", "feeds", "design", "cite", "traps", "cards"];
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Addons {
@@ -29,6 +29,9 @@ pub struct Addons {
     /// Sites closed during a focus session.
     #[serde(default)]
     pub blocked: Vec<String>,
+    /// Feed items already opened, oldest first.
+    #[serde(default)]
+    pub read: Vec<String>,
 }
 
 pub fn is_on(data: &VaultData, id: &str) -> bool {
@@ -42,6 +45,17 @@ pub fn require(data: &VaultData, id: &str) -> Result<()> {
     } else {
         Err(Error::InvalidInput("the add-on is switched off"))
     }
+}
+
+const MAX_READ: usize = 1500;
+
+pub fn mark_read(data: &mut VaultData, urls: Vec<String>) {
+    for url in urls.into_iter().filter(|u| u.len() <= 2048 && u.starts_with("http")) {
+        data.addons.read.retain(|r| *r != url);
+        data.addons.read.push(url);
+    }
+    let extra = data.addons.read.len().saturating_sub(MAX_READ);
+    data.addons.read.drain(..extra);
 }
 
 pub fn set_on(data: &mut VaultData, id: &str, on: bool) -> Result<()> {
@@ -59,6 +73,7 @@ pub fn set_on(data: &mut VaultData, id: &str, on: bool) -> Result<()> {
 pub fn page_script(id: &str) -> Option<&'static str> {
     match id {
         "prices" => Some(include_str!("addons/prices.js")),
+        "design" => Some(include_str!("addons/design.js")),
         "cite" => Some(include_str!("addons/cite.js")),
         "traps" => Some(include_str!("addons/traps.js")),
         "cards" => Some(include_str!("addons/text.js")),

@@ -375,6 +375,7 @@ pub fn remove_history(data: &mut VaultData, url: &str) {
     data.seen.retain(|p| p.url != url);
     data.history.retain(|h| h.url != url);
     crate::addons::forget(data, url);
+    data.addons.read.retain(|r| r != url);
 }
 
 // ───────────────────────────── session ─────────────────────────────
