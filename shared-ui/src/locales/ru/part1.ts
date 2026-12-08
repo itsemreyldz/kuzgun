@@ -417,7 +417,7 @@ const part: Dictionary = {
   "Seçenekler: {0}": "Параметры: {0}",
   "Seçenekler": "Параметры",
   "Kaldırmayı onayla: {0}": "Подтвердите удаление: {0}",
-  "Kaldır": "Удалить",
+  "Kaldır": "Убрать",
   "Kaldır: {0}": "Удалить: {0}",
   "{0} {1} yüklensin mi?": "Установить {0} {1}?",
   "Arşivlerin imzası doğrulanmaz ve eklentiler kendiliğinden güncellenmez. Yalnız güvendiğiniz kaynaktan yükleyin.": "Подписи архивов не проверяются, расширения сами не обновляются. Устанавливайте только из проверенных источников.",

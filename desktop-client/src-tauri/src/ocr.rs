@@ -43,8 +43,17 @@ pub fn crop(region: Region, width: u32, height: u32, max_side: u32) -> Option<(f
     ))
 }
 
+/// Lines of words with their boxes, as fractions of the selected part.
+pub type Lines = Vec<(String, Vec<core_vault::redact::Word>)>;
+
 #[cfg(windows)]
 pub fn read_text(png: &[u8], region: Region) -> Result<String, String> {
+    Ok(recognise(png, region)?.into_iter().map(|(text, _)| text).collect::<Vec<_>>().join("
+"))
+}
+
+#[cfg(windows)]
+pub fn recognise(png: &[u8], region: Region) -> Result<Lines, String> {
     use windows::{
         Graphics::Imaging::{
             BitmapAlphaMode, BitmapBounds, BitmapDecoder, BitmapInterpolationMode, BitmapPixelFormat, BitmapTransform,
@@ -54,7 +63,7 @@ pub fn read_text(png: &[u8], region: Region) -> Result<String, String> {
         Storage::Streams::{DataWriter, InMemoryRandomAccessStream},
     };
 
-    let run = || -> windows_core::Result<Option<Result<String, String>>> {
+    let run = || -> windows_core::Result<Option<Result<Lines, String>>> {
         let stream = InMemoryRandomAccessStream::new()?;
         let writer = DataWriter::CreateDataWriter(&stream)?;
         writer.WriteBytes(png)?;
@@ -90,11 +99,23 @@ pub fn read_text(png: &[u8], region: Region) -> Result<String, String> {
         // Fails when Windows has no OCR language installed.
         let Ok(engine) = OcrEngine::TryCreateFromUserProfileLanguages() else { return Ok(None) };
         let result = engine.RecognizeAsync(&bitmap)?.join()?;
+        let (width, height) = (f64::from(bitmap.PixelWidth()?), f64::from(bitmap.PixelHeight()?));
         let mut lines = Vec::new();
         for line in result.Lines()? {
-            lines.push(line.Text()?.to_string());
+            let mut words = Vec::new();
+            for word in line.Words()? {
+                let at = word.BoundingRect()?;
+                words.push(core_vault::redact::Word {
+                    text: word.Text()?.to_string(),
+                    x: f64::from(at.X) / width,
+                    y: f64::from(at.Y) / height,
+                    w: f64::from(at.Width) / width,
+                    h: f64::from(at.Height) / height,
+                });
+            }
+            lines.push((line.Text()?.to_string(), words));
         }
-        Ok(Some(Ok(lines.join("\n"))))
+        Ok(Some(Ok(lines)))
     };
     match run() {
         Ok(Some(done)) => done,
@@ -105,6 +126,11 @@ pub fn read_text(png: &[u8], region: Region) -> Result<String, String> {
 
 #[cfg(not(windows))]
 pub fn read_text(_png: &[u8], _region: Region) -> Result<String, String> {
+    Err("text recognition is only available on Windows".into())
+}
+
+#[cfg(not(windows))]
+pub fn recognise(_png: &[u8], _region: Region) -> Result<Lines, String> {
     Err("text recognition is only available on Windows".into())
 }
 

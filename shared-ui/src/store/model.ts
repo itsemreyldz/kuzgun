@@ -1,5 +1,5 @@
 // Tabs, the empty state and the questions asked of it. No side effects.
-import { tx, type Lang } from '../lib/lang';
+import { mark, tx, type Lang } from '../lib/lang';
 import { type Parked, type SpaceId } from '../lib/spaces';
 import { type Ambient } from '../lib/ambient';
 import { type BasketItem } from '../lib/basket';
@@ -9,7 +9,8 @@ import { type Phase, type PageModes, type SplitState, MAX_LIVE_PAGES, type Summa
 import { memo } from './memo';
 
 export const newTabTitle = () => tx('Yeni Sekme');
-export const viewTitle = (view: NonNullable<Tab['view']>) => (view === 'canvas' ? tx('Çalışma tuvali') : tx('Ayarlar'));
+const VIEW_TITLES = { settings: mark('Ayarlar'), canvas: mark('Çalışma tuvali'), studio: mark('Stüdyo') };
+export const viewTitle = (view: NonNullable<Tab['view']>) => tx(VIEW_TITLES[view]);
 export const RELEASES_URL = 'https://github.com/itsemreyldz/kuzgun/releases/latest';
 export const newId = () => `t${Date.now().toString(36)}${(memo.tabCounter++).toString(36)}`;
 

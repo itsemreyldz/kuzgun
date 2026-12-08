@@ -26,6 +26,7 @@ pub mod ai;
 pub mod automation;
 pub mod blobs;
 pub mod boards;
+pub mod redact;
 pub mod research;
 pub mod workflows;
 pub mod browser_move;

@@ -86,7 +86,7 @@ const part: Dictionary = {
   "Bu sayfadaki medya": "Медиа на этой странице",
   "BU SAYFADAN KAYDET": "СОХРАНИТЬ СО СТРАНИЦЫ",
   "Kaydedilebilecek bir dosya görülmedi. Videoyu başlatıp yeniden bakın.": "Файлы для сохранения не замечены. Запустите видео и посмотрите снова.",
-  "Kaydediliyor…": "Сохранение…",
+  "Kaydediliyor…": "Сохраняется…",
   "MP4 olarak indir": "Скачать как MP4",
   "İndir": "Скачать",
   "MP3": "MP3",

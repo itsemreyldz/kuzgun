@@ -46,6 +46,7 @@ mod local_ai;
 mod local_files;
 mod media;
 mod station;
+mod studio;
 mod ocr;
 mod pagetools;
 mod pairing;

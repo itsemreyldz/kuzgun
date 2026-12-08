@@ -9,11 +9,11 @@ use tauri::AppHandle;
 
 const MAX_INPUT_BYTES: usize = 150 * 1024 * 1024;
 
-fn bad(reason: impl ToString) -> CmdError {
+pub(crate) fn bad(reason: impl ToString) -> CmdError {
     CmdError::new("bad_pdf", reason.to_string())
 }
 
-fn decode(files: &[String]) -> CmdResult<Vec<Document>> {
+pub(crate) fn decode(files: &[String]) -> CmdResult<Vec<Document>> {
     if files.iter().map(String::len).sum::<usize>() > MAX_INPUT_BYTES / 3 * 4 {
         return Err(CmdError::new("invalid_input", "the files are too large"));
     }
@@ -113,7 +113,7 @@ fn keep_pages(mut document: Document, ranges: &str) -> CmdResult<Document> {
     Ok(document)
 }
 
-async fn save(app: &AppHandle, name: &str, mut document: Document) -> CmdResult<Option<String>> {
+pub(crate) async fn save(app: &AppHandle, name: &str, mut document: Document) -> CmdResult<Option<String>> {
     let Some(path) = tools::pick_save(app, &tools::safe_name(name, "pdf"), "PDF", "pdf").await else { return Ok(None) };
     document.save(&path).map_err(|e| CmdError::new("io", e.to_string()))?;
     Ok(Some(path.display().to_string()))

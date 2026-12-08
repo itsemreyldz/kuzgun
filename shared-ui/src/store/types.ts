@@ -136,6 +136,8 @@ export interface UIState {
   openSettings: () => void;
   /** The same for `kuzgun://canvas`. */
   openCanvas: () => void;
+  /** The same for `kuzgun://studio`. */
+  openStudio: () => void;
   closeTab: (id: string) => void;
   /** Bring back the most recently closed tab (never a private one). */
   reopenTab: () => void;

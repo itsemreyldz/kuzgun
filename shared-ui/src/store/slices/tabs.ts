@@ -59,6 +59,10 @@ export function tabsSlice(ctx: Context) {
       showView('canvas');
     },
 
+    openStudio() {
+      showView('studio');
+    },
+
     closeTab(id) {
       clearTimeout(visitTimers.get(id));
       visitTimers.delete(id);

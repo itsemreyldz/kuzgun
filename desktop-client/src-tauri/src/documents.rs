@@ -68,7 +68,7 @@ pub async fn documents_open(state: State<'_, AppState>, id: String, page: u32) -
     tauri::async_runtime::spawn_blocking(move || {
         let bytes = blobs::open(&dir, &blob)?;
         if bytes.starts_with(b"%PDF-") {
-            let (png, pages) = render_page(&bytes, page).map_err(|_| CmdError::new("bad_pdf", "the document cannot be drawn"))?;
+            let (png, pages, _) = render_page(&bytes, page).map_err(|_| CmdError::new("bad_pdf", "the document cannot be drawn"))?;
             return Ok(Opened { name, mime: "image/png".into(), data: base64().encode(png), pages });
         }
         Ok(Opened { name, mime, data: base64().encode(bytes.as_slice()), pages: 0 })
@@ -101,7 +101,7 @@ pub async fn documents_remove(state: State<'_, AppState>, id: String) -> CmdResu
 
 /// Draw one page with the PDF engine of Windows, entirely in memory.
 #[cfg(windows)]
-fn render_page(pdf: &[u8], index: u32) -> windows_core::Result<(Vec<u8>, u32)> {
+pub(crate) fn render_page(pdf: &[u8], index: u32) -> windows_core::Result<(Vec<u8>, u32, (f64, f64))> {
     use windows::{
         Data::Pdf::{PdfDocument, PdfPageRenderOptions},
         Storage::Streams::{DataReader, DataWriter, InMemoryRandomAccessStream},
@@ -116,6 +116,9 @@ fn render_page(pdf: &[u8], index: u32) -> windows_core::Result<(Vec<u8>, u32)> {
     let document = PdfDocument::LoadFromStreamAsync(&input)?.join()?;
     let pages = document.PageCount()?;
     let page = document.GetPage(index.min(pages.saturating_sub(1)))?;
+    // The size Windows reports is in 1/96 inch; PDF points are 1/72.
+    let size = page.Size()?;
+    let points = (f64::from(size.Width) * 0.75, f64::from(size.Height) * 0.75);
     let output = InMemoryRandomAccessStream::new()?;
     let options = PdfPageRenderOptions::new()?;
     options.SetDestinationWidth(PAGE_WIDTH)?;
@@ -126,11 +129,11 @@ fn render_page(pdf: &[u8], index: u32) -> windows_core::Result<(Vec<u8>, u32)> {
     reader.LoadAsync(size)?.join()?;
     let mut png = vec![0; size as usize];
     reader.ReadBytes(&mut png)?;
-    Ok((png, pages))
+    Ok((png, pages, points))
 }
 
 #[cfg(not(windows))]
-fn render_page(_pdf: &[u8], _index: u32) -> Result<(Vec<u8>, u32), ()> {
+pub(crate) fn render_page(_pdf: &[u8], _index: u32) -> Result<(Vec<u8>, u32, (f64, f64)), ()> {
     Err(())
 }
 
@@ -165,8 +168,8 @@ mod tests {
 
     #[test]
     fn draws_a_page_in_memory() {
-        let (png, pages) = render_page(&two_pages(), 1).unwrap();
-        assert_eq!(pages, 2);
+        let (png, pages, (width, height)) = render_page(&two_pages(), 1).unwrap();
+        assert_eq!((pages, width.round(), height.round()), (2, 200.0, 100.0));
         assert!(png.starts_with(b"\x89PNG"));
         // 200 x 100 points drawn at the fixed width.
         assert_eq!(u32::from_be_bytes(png[16..20].try_into().unwrap()), PAGE_WIDTH);

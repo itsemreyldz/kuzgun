@@ -98,6 +98,7 @@ export function paletteItems(): PaletteItem[] {
   cmd(tx('Eklentiler'), () => s.setPanel('extensions'));
   cmd(tx('Ayarlar'), () => s.openSettings());
   cmd(tx('Çalışma tuvali'), () => s.openCanvas());
+  cmd(tx('Stüdyo'), () => s.openStudio());
   cmd(tx('Kalkan denetimi'), () => s.setShieldOpen(true));
   cmd(tx('X-Ray aç/kapat'), () => s.toggleXray());
   if (tab?.url) {

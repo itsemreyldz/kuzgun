@@ -51,6 +51,7 @@ export function navigationSlice(ctx: Context) {
     async navigate(id, input) {
       if (/^kuzgun:\/\/settings\/?$/i.test(input.trim())) return get().openSettings();
       if (/^kuzgun:\/\/canvas\/?$/i.test(input.trim())) return get().openCanvas();
+      if (/^kuzgun:\/\/studio\/?$/i.test(input.trim())) return get().openStudio();
       const url = normalizeInput(input, searchBase(get().vault?.data.settings.search_cockpit ?? true));
       if (!url) {
         set({ toast: tx('Geçerli bir adres veya arama terimi girin.') });
