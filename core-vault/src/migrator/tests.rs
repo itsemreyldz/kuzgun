@@ -1,4 +1,5 @@
 use super::*;
+use super::steps::MIGRATIONS;
 
 /// The mobile clients save the whole of `Settings` and `Theme`: a key they do not
 /// know would silently go back to its default.

@@ -1,0 +1,387 @@
+//! What a page may ask for, and which webviews must be made, moved or closed.
+
+use super::*;
+
+/// Content-area box in logical (CSS) pixels, relative to the window's client area.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+pub struct PaneRect {
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+}
+
+impl PaneRect {
+    pub(super) fn is_sane(&self) -> bool {
+        [self.x, self.y, self.w, self.h].iter().all(|v| v.is_finite() && v.abs() < 100_000.0)
+            && self.w >= 1.0
+            && self.h >= 1.0
+    }
+}
+
+/// One tab as the UI wants it. `rect: None` means "keep it, but hidden".
+/// An empty `url` means the tab shows the start page (no webview).
+#[derive(Debug, Clone, Deserialize)]
+pub struct PaneSpec {
+    pub id: String,
+    pub url: String,
+    pub private: bool,
+    /// Account container or temporary profile; empty = the everyday one.
+    #[serde(default)]
+    pub container: String,
+    pub rect: Option<PaneRect>,
+}
+
+/// Messages from panes to the UI.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum PaneEvent {
+    Location { id: String, url: String },
+    Title { id: String, title: String },
+    /// A navigation the shield refused. `current` is the URL the pane still shows ("" if none).
+    Blocked { id: String, url: String, current: String },
+    /// Right-button hold inside a page (coordinates relative to the pane).
+    Ring { id: String, x: f64, y: f64 },
+    Ghost,
+    /// The page received keyboard focus.
+    Focus { id: String },
+    /// A browser shortcut pressed while the page had the keyboard.
+    Shortcut { id: String, action: Shortcut },
+    /// A user-initiated popup / `target=_blank` link.
+    OpenTab { id: String, url: String },
+    /// The document finished loading.
+    Loaded { id: String },
+    /// A network-level failure (`dns`, `connect`, `timeout`, `offline`, `certificate`, `engine`).
+    LoadError { id: String, url: String, code: String },
+    /// The address imitates another site; nothing was requested.
+    Lookalike { id: String, url: String, shown: String, imitates: Option<String> },
+    /// An unencrypted page was held back on an open network.
+    Insecure { id: String, url: String },
+    /// The page started or stopped making sound, or was muted.
+    Audio { id: String, playing: bool, muted: bool },
+    /// A download whose name hides what it runs was refused.
+    Refused { id: String, file_name: String },
+    /// A mouse gesture: `back`, `forward` or `close`.
+    Gesture { id: String, gesture: String },
+    /// The user wants to know where a link leads (coordinates inside the pane).
+    Peek { id: String, url: String, x: f64, y: f64 },
+    /// A double-clicked word and the sentence around it.
+    Word { id: String, word: String, context: String, x: f64, y: f64 },
+    /// A copied payment address was replaced by something else and has been put back.
+    Swapped { id: String, address: String },
+    /// A KUZGUN entry picked in the page's right-click menu.
+    /// `value`: the link, picture or text that was right-clicked, when kept.
+    Menu { id: String, action: String, value: String },
+    /// The page at `url` started playing something that can be saved.
+    Media { id: String, url: String },
+}
+
+// ───────────────────────────── validation ─────────────────────────────
+
+pub(super) fn valid_id(id: &str) -> bool {
+    !id.is_empty() && id.len() <= 64 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+
+/// True for URLs that would be served by (or be mistaken for) the app itself.
+pub(super) fn is_app_origin(url: &Url, dev: bool) -> bool {
+    let host = url.host_str().unwrap_or_default().to_ascii_lowercase();
+    if APP_HOSTS.contains(&host.as_str()) {
+        return true;
+    }
+    dev && url.port_or_known_default() == Some(DEV_PORT) && matches!(host.as_str(), "localhost" | "127.0.0.1" | "[::1]")
+}
+
+/// Check what the UI sent and normalise the URLs (so later comparisons are exact).
+pub fn validate(specs: Vec<PaneSpec>, dev: bool) -> Result<Vec<PaneSpec>, String> {
+    if specs.len() > MAX_PANES {
+        return Err(format!("too many panes (max {MAX_PANES})"));
+    }
+    let mut seen = std::collections::HashSet::new();
+    let mut out = Vec::with_capacity(specs.len());
+    for mut s in specs {
+        if !valid_id(&s.id) || !seen.insert(s.id.clone()) || !containers::known(&s.container) {
+            return Err("invalid or duplicate pane id".into());
+        }
+        if let Some(r) = s.rect {
+            if !r.is_sane() {
+                return Err("invalid pane rectangle".into());
+            }
+        }
+        if !s.url.is_empty() {
+            if s.url.len() > MAX_URL_LEN {
+                return Err("url too long".into());
+            }
+            let u = Url::parse(&s.url).map_err(|_| "invalid url".to_string())?;
+            if !matches!(u.scheme(), "http" | "https") || u.host_str().is_none() || is_app_origin(&u, dev) {
+                return Err("url not allowed in a page pane".into());
+            }
+            s.url = u.to_string();
+        }
+        out.push(s);
+    }
+    Ok(out)
+}
+
+// ───────────────────────────── navigation gate ─────────────────────────────
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum PaneCommand {
+    Ring { x: f64, y: f64 },
+    Key(Shortcut),
+    /// `(api, page url)` pairs reported by the fingerprint guard.
+    Fingerprint(Vec<(String, String)>),
+    Gesture(String),
+    Peek { url: String, x: f64, y: f64 },
+    Word { word: String, context: String, x: f64, y: f64 },
+    Form(FormText),
+    VideoSpeed(u16),
+    Copied(String),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum NavDecision {
+    Allow,
+    Block,
+    /// A message from the page: handle it and cancel the navigation.
+    Command(PaneCommand),
+}
+
+pub(super) fn clip(s: &str, max_chars: usize) -> String {
+    s.chars().take(max_chars).collect()
+}
+
+pub(super) fn parse_command(url: &Url, token: &str) -> Option<PaneCommand> {
+    // kuzgun-cmd://<token>/<name>?…  — the token is a per-pane secret.
+    if url.host_str() != Some(token) {
+        return None;
+    }
+    // The page encodes spaces as %20, never as "+", so a plain decode is exact.
+    let q: HashMap<String, String> = url.query_pairs().map(|(k, v)| (k.into_owned(), v.into_owned())).collect();
+    let c = |k: &str| q.get(k).and_then(|v| v.parse::<f64>().ok()).filter(|v| v.is_finite() && v.abs() < 100_000.0);
+    match url.path() {
+        "/ring" => Some(PaneCommand::Ring { x: c("x")?, y: c("y")? }),
+        "/gesture" => q.get("g").filter(|g| matches!(g.as_str(), "back" | "forward" | "close")).cloned().map(PaneCommand::Gesture),
+        "/peek" => {
+            let target = q.get("u").filter(|u| u.len() <= MAX_URL_LEN && is_page_url(u))?;
+            Some(PaneCommand::Peek { url: target.clone(), x: c("x")?, y: c("y")? })
+        }
+        "/word" => {
+            let word = clip(q.get("w")?.trim(), 60);
+            let context = clip(q.get("c").map(String::as_str).unwrap_or_default(), 200);
+            (!word.is_empty()).then_some(())?;
+            Some(PaneCommand::Word { word, context, x: c("x")?, y: c("y")? })
+        }
+        "/form" => q.get("d").filter(|d| d.len() <= MAX_FP_QUERY).and_then(|d| serde_json::from_str(d).ok()).map(PaneCommand::Form),
+        "/video" => q.get("s").and_then(|s| s.parse().ok()).filter(|s| (25..=400).contains(s)).map(PaneCommand::VideoSpeed),
+        "/copied" => q.get("v").filter(|v| protect::payment_address(v).is_some()).cloned().map(PaneCommand::Copied),
+        "/key" => q.get("k").and_then(|k| Shortcut::parse(k)).map(PaneCommand::Key),
+        "/fp" => {
+            let d = q.get("d")?;
+            if d.len() > MAX_FP_QUERY {
+                return None;
+            }
+            let list: Vec<(String, String)> = serde_json::from_str(d).ok()?;
+            Some(PaneCommand::Fingerprint(
+                list.into_iter().take(MAX_FP_BATCH).map(|(api, href)| (clip(&api, 64), clip(&href, 512))).collect(),
+            ))
+        }
+        _ => None,
+    }
+}
+
+/// Gate for every top-level navigation inside a page pane.
+pub fn decide_navigation(url: &Url, token: &str, dev: bool, shield: &Shield) -> NavDecision {
+    match url.scheme() {
+        "about" => {
+            if url.as_str() == "about:blank" {
+                NavDecision::Allow
+            } else {
+                NavDecision::Block
+            }
+        }
+        "blob" => NavDecision::Allow,
+        CMD_SCHEME => parse_command(url, token).map_or(NavDecision::Block, NavDecision::Command),
+        "http" | "https" => {
+            if is_app_origin(url, dev) {
+                return NavDecision::Block;
+            }
+            let req = Request { url: url.as_str(), source_url: None, resource_type: ResourceType::Document };
+            if shield.check(&req).is_blocked() {
+                NavDecision::Block
+            } else {
+                NavDecision::Allow
+            }
+        }
+        _ => NavDecision::Block, // file:, tauri:, data:, javascript:, intent-style schemes …
+    }
+}
+
+// ───────────────────────────── popups ─────────────────────────────
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Popup {
+    OpenTab(String),
+    /// Opened by script without a user gesture while the shield is on.
+    Unsolicited,
+    /// Not a web address, or the shield refuses it.
+    Refused,
+}
+
+/// What to do with `window.open` / `target=_blank` from the page at `top`.
+pub fn popup_decision(url: &str, top: &str, user_initiated: bool, dev: bool, shield: &Shield) -> Popup {
+    let Ok(parsed) = Url::parse(url) else { return Popup::Refused };
+    if url.len() > MAX_URL_LEN || !matches!(parsed.scheme(), "http" | "https") || is_app_origin(&parsed, dev) {
+        return Popup::Refused;
+    }
+    if !user_initiated && shield.is_enabled() && !shield.is_site_excepted(top) {
+        return Popup::Unsolicited;
+    }
+    // Judged like an embedded document of the opener, so ordinary ad / tracker
+    // rules apply to popups (they do not apply to pages the user navigates to).
+    let source_url = (!top.is_empty()).then_some(top);
+    let request = Request { url: parsed.as_str(), source_url, resource_type: ResourceType::Subdocument };
+    if shield.check(&request).is_blocked() {
+        Popup::Refused
+    } else {
+        Popup::OpenTab(parsed.to_string())
+    }
+}
+
+// ───────────────────────────── planning ─────────────────────────────
+
+/// What the shell knows about one live pane.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PaneEntry {
+    /// The URL the pane is (or is about to be) showing.
+    pub url: String,
+    /// Last URL the gate allowed; what the UI is told to fall back to.
+    pub committed: String,
+    /// A URL the gate refused; the UI echoing it back must not retry it.
+    pub blocked: Option<String>,
+    pub private: bool,
+    pub container: String,
+    pub shown: bool,
+    pub rect: Option<PaneRect>,
+}
+
+impl PaneEntry {
+    /// The last navigation did not replace the document: forget its address, or the
+    /// next sync would "navigate back" and reload the page under the user.
+    pub fn keep_document(&mut self, document: String) {
+        self.url = document.clone();
+        self.committed = document;
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Op {
+    Create { id: String, url: String, private: bool, container: String, rect: PaneRect, show: bool },
+    Navigate { id: String, url: String },
+    Place { id: String, rect: PaneRect },
+    Show { id: String },
+    Hide { id: String },
+    Close { id: String },
+}
+
+/// Diff the desired state against the live panes. Closes come first.
+pub fn plan(existing: &HashMap<String, PaneEntry>, specs: &[PaneSpec], fallback: PaneRect) -> Vec<Op> {
+    let mut closes = Vec::new();
+    let mut ops = Vec::new();
+
+    for id in existing.keys() {
+        let wanted = specs.iter().any(|s| &s.id == id && !s.url.is_empty());
+        if !wanted {
+            closes.push(Op::Close { id: id.clone() });
+        }
+    }
+    closes.sort_by(|a, b| format!("{a:?}").cmp(&format!("{b:?}"))); // deterministic
+
+    for s in specs.iter().filter(|s| !s.url.is_empty()) {
+        let create = |ops: &mut Vec<Op>| {
+            ops.push(Op::Create {
+                id: s.id.clone(),
+                url: s.url.clone(),
+                private: s.private,
+                container: s.container.clone(),
+                rect: s.rect.unwrap_or(fallback),
+                show: s.rect.is_some(),
+            })
+        };
+        match existing.get(&s.id) {
+            None => create(&mut ops),
+            Some(e) if e.private != s.private || e.container != s.container => {
+                closes.push(Op::Close { id: s.id.clone() });
+                create(&mut ops);
+            }
+            Some(e) => {
+                if s.url != e.url && e.blocked.as_deref() != Some(s.url.as_str()) {
+                    ops.push(Op::Navigate { id: s.id.clone(), url: s.url.clone() });
+                }
+                match s.rect {
+                    Some(r) => {
+                        if e.rect != Some(r) {
+                            ops.push(Op::Place { id: s.id.clone(), rect: r });
+                        }
+                        if !e.shown {
+                            ops.push(Op::Show { id: s.id.clone() });
+                        }
+                    }
+                    None => {
+                        if e.shown {
+                            ops.push(Op::Hide { id: s.id.clone() });
+                        }
+                    }
+                }
+            }
+        }
+    }
+    closes.extend(ops);
+    closes
+}
+
+/// Record an operation in the registry (done *before* it is executed so that
+/// navigation callbacks fired during execution find the entry).
+pub fn commit(entries: &mut HashMap<String, PaneEntry>, op: &Op) {
+    match op {
+        Op::Create { id, url, private, container, rect, show } => {
+            entries.insert(
+                id.clone(),
+                PaneEntry {
+                    url: url.clone(),
+                    committed: String::new(),
+                    blocked: None,
+                    private: *private,
+                    container: container.clone(),
+                    shown: *show,
+                    rect: Some(*rect),
+                },
+            );
+        }
+        Op::Navigate { id, url } => {
+            if let Some(e) = entries.get_mut(id) {
+                e.url = url.clone();
+                e.blocked = None;
+            }
+        }
+        Op::Place { id, rect } => {
+            if let Some(e) = entries.get_mut(id) {
+                e.rect = Some(*rect);
+            }
+        }
+        Op::Show { id } => {
+            if let Some(e) = entries.get_mut(id) {
+                e.shown = true;
+            }
+        }
+        Op::Hide { id } => {
+            if let Some(e) = entries.get_mut(id) {
+                e.shown = false;
+            }
+        }
+        Op::Close { id } => {
+            entries.remove(id);
+        }
+    }
+}
+
+// ───────────────────────────── page script ─────────────────────────────

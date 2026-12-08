@@ -1,0 +1,329 @@
+//! Commands for the vault, settings, bookmarks, history and the session.
+
+use super::*;
+
+#[derive(Serialize)]
+pub(super) struct AppInfo {
+    pub(super) name: &'static str,
+    pub(super) version: &'static str,
+    pub(super) portable: bool,
+    pub(super) data_dir: String,
+    pub(super) target: String,
+    pub(super) vault_exists: bool,
+    pub(super) unlocked: bool,
+    /// Interface language code.
+    pub(super) lang: &'static str,
+}
+
+#[tauri::command]
+pub(crate) fn app_info(state: State<'_, AppState>) -> AppInfo {
+    AppInfo {
+        name: "KUZGUN",
+        version: env!("CARGO_PKG_VERSION"),
+        portable: state.portable,
+        data_dir: state.data_dir.display().to_string(),
+        target: core_vault::updater::current_target(),
+        vault_exists: Vault::exists(state.vault_dir()),
+        unlocked: state.vault.lock().is_some(),
+        lang: core_vault::lang::current(),
+    }
+}
+
+/// Kept outside the vault so the first-run and lock screens use it too.
+pub(super) const LANGUAGE_FILE: &str = "language.txt";
+
+#[tauri::command]
+pub(crate) fn lang_set(state: State<'_, AppState>, lang: String) -> CmdResult<()> {
+    if !core_vault::lang::set(&lang) {
+        return Err(CmdError::new("invalid_input", "unknown language"));
+    }
+    std::fs::write(state.data_dir.join(LANGUAGE_FILE), lang).map_err(CmdError::internal)
+}
+
+#[tauri::command]
+pub(crate) fn vault_exists(state: State<'_, AppState>) -> bool {
+    Vault::exists(state.vault_dir())
+}
+
+pub(super) async fn open_vault<F>(app: &AppHandle, state: &AppState, op: F) -> CmdResult<VaultView>
+where
+    F: FnOnce(PathBuf) -> Result<Vault, CoreError> + Send + 'static,
+{
+    let dir = state.vault_dir();
+    // Argon2id takes a few hundred ms: keep it off the IPC thread.
+    let mut vault = tauri::async_runtime::spawn_blocking(move || op(dir))
+        .await
+        .map_err(CmdError::internal)??;
+    if vault.data().hardware_seed == 0 {
+        vault.data_mut().hardware_seed = core_vault::identity::random_seed()?;
+        vault.save()?;
+    }
+    tools::watch_games(app, state, vault.data().settings.game_mode_auto);
+    state.filter_serial.fetch_max(vault.data().filter_serial, Ordering::SeqCst);
+    state.mirror_settings(&vault.data().settings);
+    state.shield.set_exceptions(vault.data().shield_exceptions.iter().cloned());
+    let out = view(&vault);
+    *state.vault.lock() = Some(vault);
+    watcher::refresh(app, state);
+    Ok(out)
+}
+
+#[tauri::command]
+pub(crate) async fn vault_create(app: AppHandle, state: State<'_, AppState>, password: String) -> CmdResult<VaultView> {
+    let pw = SecureBytes::from_string(password);
+    state.decoy_session.store(false, Ordering::SeqCst);
+    open_vault(&app, &state, move |dir| Vault::create(dir, pw.expose())).await
+}
+
+#[tauri::command]
+pub(crate) async fn vault_unlock(app: AppHandle, state: State<'_, AppState>, password: String) -> CmdResult<VaultView> {
+    let pw = SecureBytes::from_string(password);
+    let decoy = state.decoy_dir();
+    let used_decoy = Arc::new(AtomicBool::new(false));
+    let flag = used_decoy.clone();
+    let out = open_vault(&app, &state, move |dir| match Vault::unlock(dir, pw.expose()) {
+        Err(CoreError::Decrypt) if Vault::exists(&decoy) => {
+            let vault = Vault::unlock(decoy, pw.expose())?;
+            flag.store(true, Ordering::SeqCst);
+            Ok(vault)
+        }
+        other => other,
+    })
+    .await?;
+    state.decoy_session.store(used_decoy.load(Ordering::SeqCst), Ordering::SeqCst);
+    Ok(out)
+}
+
+#[tauri::command]
+pub(crate) fn vault_lock(app: AppHandle, state: State<'_, AppState>) {
+    // Dropping the Vault zeroizes and unlocks its key.
+    state.keep_blocked_count();
+    state.watch.stop();
+    *state.vault.lock() = None;
+    *state.capture.lock() = None;
+    *state.pending_login.lock() = None;
+    state.copied.wipe();
+    pairing::stop_host(&state);
+    phone::stop();
+    extensions::close_popup(&app);
+    state.pulse.set_manual(false);
+    tools::watch_games(&app, &state, false);
+    // The site list is vault data too.
+    state.shield.set_exceptions(Vec::new());
+    state.decoy_session.store(false, Ordering::SeqCst);
+    state.panes.guards.forget();
+    state.forms.clear();
+    media::forget();
+    state.panes.guards.set(true, true);
+    state.panes.guards.set_public_shield(true);
+}
+
+#[tauri::command]
+pub(crate) fn vault_snapshot(state: State<'_, AppState>) -> Option<VaultView> {
+    state.vault.lock().as_ref().map(view)
+}
+
+#[tauri::command]
+pub(crate) async fn vault_change_password(state: State<'_, AppState>, new_password: String) -> CmdResult<VaultView> {
+    let pw = SecureBytes::from_string(new_password);
+    // Take the vault out so the slow KDF does not hold the state lock.
+    let mut vault = state.vault.lock().take().ok_or_else(CmdError::locked)?;
+    let (vault, res) = tauri::async_runtime::spawn_blocking(move || {
+        let r = vault.change_password(pw.expose());
+        (vault, r)
+    })
+    .await
+    .map_err(CmdError::internal)?;
+    let out = view(&vault);
+    *state.vault.lock() = Some(vault);
+    res?;
+    Ok(out)
+}
+
+#[tauri::command]
+pub(crate) fn vault_update_settings(app: AppHandle, state: State<'_, AppState>, settings: Settings) -> CmdResult<VaultView> {
+    let out = state.with_vault(|v| {
+        library::apply_settings(v.data_mut(), settings.clone(), now_ms());
+        v.save()?;
+        Ok(view(v))
+    })?;
+    state.mirror_settings(&settings);
+    tools::watch_games(&app, &state, settings.game_mode_auto);
+    tools::pulse_changed(&app);
+    Ok(out)
+}
+
+#[tauri::command]
+pub(crate) fn vault_update_theme(state: State<'_, AppState>, theme: Theme) -> CmdResult<VaultView> {
+    let theme = theme.validated()?;
+    state.with_vault(|v| {
+        library::apply_theme(v.data_mut(), theme, now_ms());
+        v.save()?;
+        Ok(view(v))
+    })
+}
+
+#[tauri::command]
+pub(crate) fn vault_set_ghost_decoy(state: State<'_, AppState>, decoy: DecoyKind) -> CmdResult<VaultView> {
+    state.with_vault(|v| {
+        let mut settings = v.data().settings.clone();
+        settings.ghost_decoy = decoy;
+        library::apply_settings(v.data_mut(), settings, now_ms());
+        v.save()?;
+        Ok(view(v))
+    })
+}
+
+// ───────────────────────────── library: bookmarks, history, session ─────────────────────────────
+// `async` keeps the fsync of a vault write off the UI thread.
+
+#[tauri::command]
+pub(crate) async fn vault_add_bookmark(
+    state: State<'_, AppState>,
+    title: String,
+    url: String,
+    folder: Option<String>,
+) -> CmdResult<VaultView> {
+    let folder = folder.unwrap_or_default();
+    Ok(state.edit(|d| library::add_bookmark(d, &title, &url, &folder, now_ms()))?.1)
+}
+
+#[tauri::command]
+pub(crate) async fn vault_update_bookmark(
+    state: State<'_, AppState>,
+    id: String,
+    title: String,
+    url: String,
+    folder: String,
+) -> CmdResult<VaultView> {
+    Ok(state.edit(|d| library::update_bookmark(d, &id, &title, &url, &folder, now_ms()))?.1)
+}
+
+#[tauri::command]
+pub(crate) async fn vault_remove_bookmark(state: State<'_, AppState>, id: String) -> CmdResult<VaultView> {
+    Ok(state
+        .edit(|d| {
+            library::remove_bookmark(d, &id, now_ms());
+            Ok(())
+        })?
+        .1)
+}
+
+#[tauri::command]
+pub(crate) async fn vault_create_folder(state: State<'_, AppState>, name: String) -> CmdResult<VaultView> {
+    Ok(state.edit(|d| library::create_folder(d, &name, now_ms()))?.1)
+}
+
+#[tauri::command]
+pub(crate) async fn vault_rename_folder(state: State<'_, AppState>, from: String, to: String) -> CmdResult<VaultView> {
+    Ok(state.edit(|d| library::rename_folder(d, &from, &to, now_ms()))?.1)
+}
+
+#[tauri::command]
+pub(crate) async fn vault_remove_folder(state: State<'_, AppState>, name: String) -> CmdResult<VaultView> {
+    Ok(state
+        .edit(|d| {
+            library::remove_folder(d, &name, now_ms());
+            Ok(())
+        })?
+        .1)
+}
+
+/// Returns only the touched entry: this runs on every page load.
+#[tauri::command]
+pub(crate) async fn history_record(state: State<'_, AppState>, url: String, title: String) -> CmdResult<Option<HistoryEntry>> {
+    state.with_vault(|v| {
+        let entry = library::record_visit(v.data_mut(), &url, &title, now_ms());
+        if entry.is_some() {
+            v.save()?;
+        }
+        Ok(entry)
+    })
+}
+
+#[tauri::command]
+pub(crate) async fn history_remove(state: State<'_, AppState>, url: String) -> CmdResult<VaultView> {
+    Ok(state
+        .edit(|d| {
+            library::remove_history(d, &url);
+            Ok(())
+        })?
+        .1)
+}
+
+#[tauri::command]
+pub(crate) async fn history_clear(state: State<'_, AppState>) -> CmdResult<VaultView> {
+    Ok(state
+        .edit(|d| {
+            d.history.clear();
+            d.seen.clear();
+            Ok(())
+        })?
+        .1)
+}
+
+#[tauri::command]
+pub(crate) async fn session_save(state: State<'_, AppState>, tabs: Vec<SessionTab>) -> CmdResult<()> {
+    let blocked = state.take_blocked();
+    state.edit(|d| {
+        library::set_session(d, tabs);
+        library::count_blocked(d, today(), blocked);
+        Ok(())
+    })?;
+    Ok(())
+}
+
+#[tauri::command]
+pub(crate) async fn vault_describe_bookmark(
+    state: State<'_, AppState>,
+    id: String,
+    note: String,
+    cover: String,
+) -> CmdResult<VaultView> {
+    Ok(state.edit(|d| library::describe_bookmark(d, &id, &note, &cover, now_ms()))?.1)
+}
+
+#[tauri::command]
+pub(crate) async fn dock_add(state: State<'_, AppState>, title: String, url: String) -> CmdResult<VaultView> {
+    Ok(state.edit(|d| library::dock_add(d, &title, &url))?.1)
+}
+
+#[tauri::command]
+pub(crate) async fn dock_remove(state: State<'_, AppState>, url: String) -> CmdResult<VaultView> {
+    Ok(state
+        .edit(|d| {
+            library::dock_remove(d, &url);
+            Ok(())
+        })?
+        .1)
+}
+
+#[derive(Serialize)]
+pub(super) struct PrivacySummary {
+    pub(super) today: u64,
+    pub(super) week: u64,
+}
+
+/// Requests blocked today and in the last seven days, counted on this computer only.
+#[tauri::command]
+pub(crate) async fn privacy_summary(state: State<'_, AppState>) -> CmdResult<PrivacySummary> {
+    let pending = unwritten(state.shield.stats().blocked_total, state.counted.load(Ordering::SeqCst));
+    state.with_vault(|v| {
+        let since = |day| library::blocked_since(v.data(), day) + pending;
+        Ok(PrivacySummary { today: since(today()), week: since(today().saturating_sub(6)) })
+    })
+}
+
+pub(super) fn today() -> u32 {
+    (now_ms() / 86_400_000) as u32
+}
+
+/// What the running total has gained since `written`; a smaller total means the
+/// shield started counting again (the session was cleared).
+pub(super) fn unwritten(total: u64, written: u64) -> u64 {
+    if total >= written {
+        total - written
+    } else {
+        total
+    }
+}

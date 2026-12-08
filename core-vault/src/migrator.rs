@@ -28,6 +28,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 use std::collections::HashSet;
 
+mod steps;
+pub use steps::{Migrated, migrate, migrate_bytes};
+
 pub const CURRENT_SCHEMA: u32 = 6;
 
 /// Factory theme of schema 2; vaults still carrying it move to the new default.
@@ -549,151 +552,6 @@ impl VaultData {
             feeds: self.feeds.clone(),
         }
     }
-}
-
-/// Outcome of [`migrate`].
-#[derive(Debug, Clone, PartialEq)]
-pub struct Migrated {
-    pub data: VaultData,
-    /// Schema version the payload had before migrating.
-    pub from_version: u32,
-    pub changed: bool,
-}
-
-type Step = fn(Value) -> Result<Value>;
-
-/// `MIGRATIONS[n]` upgrades schema `n + 1` to `n + 2`.
-const MIGRATIONS: &[Step] = &[v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6];
-
-fn obj(v: &mut Value) -> Result<&mut Map<String, Value>> {
-    v.as_object_mut()
-        .ok_or_else(|| Error::Migration("vault payload is not a JSON object".into()))
-}
-
-fn v1_to_v2(mut v: Value) -> Result<Value> {
-    let root = obj(&mut v)?;
-
-    // theme_accent -> theme { accent, ghost_accent, glass_opacity }
-    let defaults = Theme::default();
-    let accent = root
-        .remove("theme_accent")
-        .and_then(|a| a.as_str().map(str::to_owned))
-        .unwrap_or(defaults.accent);
-    root.insert(
-        "theme".into(),
-        json!({ "accent": accent, "ghost_accent": defaults.ghost_accent, "glass_opacity": defaults.glass_opacity }),
-    );
-
-    // settings gain the new switches (existing values are preserved)
-    let mut settings = match root.remove("settings") {
-        Some(Value::Object(m)) => m,
-        _ => Map::new(),
-    };
-    let d = Settings::default();
-    settings.entry("block_third_party_cookies").or_insert(json!(d.block_third_party_cookies));
-    settings.entry("fingerprint_guard").or_insert(json!(d.fingerprint_guard));
-    settings.entry("ghost_decoy").or_insert(json!("news"));
-    root.insert("settings".into(), Value::Object(settings));
-
-    // bookmarks gain stable ids + timestamps
-    let mut seen = HashSet::new();
-    let mut out = Vec::new();
-    if let Some(Value::Array(items)) = root.remove("bookmarks") {
-        for item in items {
-            let title = item.get("title").and_then(Value::as_str).unwrap_or_default().to_owned();
-            let url = item.get("url").and_then(Value::as_str).unwrap_or_default().to_owned();
-            if url.is_empty() {
-                continue; // an entry without a URL carries no information
-            }
-            let base = blake3_hex(format!("{url}\n{title}").as_bytes())[..16].to_string();
-            let mut id = base.clone();
-            let mut n = 1;
-            while !seen.insert(id.clone()) {
-                id = format!("{base}-{n}");
-                n += 1;
-            }
-            out.push(json!({ "id": id, "title": title, "url": url, "created_ms": 0 }));
-        }
-    }
-    root.insert("bookmarks".into(), Value::Array(out));
-    root.insert("schema_version".into(), json!(2));
-    Ok(v)
-}
-
-fn v2_to_v3(mut v: Value) -> Result<Value> {
-    let root = obj(&mut v)?;
-    // Only an untouched factory theme follows the redesign; custom colours stay.
-    let factory = root.get("theme").is_some_and(|t| {
-        let is = |k: &str, want: &str| t.get(k).and_then(Value::as_str).is_some_and(|c| c.eq_ignore_ascii_case(want));
-        is("accent", V2_THEME.0) && is("ghost_accent", V2_THEME.1)
-    });
-    if factory {
-        root.insert("theme".into(), serde_json::to_value(Theme::default())?);
-    }
-    // Every new collection and setting has a serde default.
-    root.insert("schema_version".into(), json!(3));
-    Ok(v)
-}
-
-fn v3_to_v4(mut v: Value) -> Result<Value> {
-    // Every new setting has a serde default.
-    obj(&mut v)?.insert("schema_version".into(), json!(4));
-    Ok(v)
-}
-
-fn v4_to_v5(mut v: Value) -> Result<Value> {
-    let root = obj(&mut v)?;
-    // A bookmark was last changed when it was made, as far as anyone knows.
-    if let Some(Value::Array(items)) = root.get_mut("bookmarks") {
-        for item in items.iter_mut().filter_map(Value::as_object_mut) {
-            let created = item.get("created_ms").cloned().unwrap_or(json!(0));
-            item.entry("updated_ms").or_insert(created);
-        }
-    }
-    // Settings the user changed must win over an untouched vault when syncing.
-    let customised = |value: Option<&Value>, factory: Value| {
-        value.and_then(Value::as_object).is_some_and(|m| m.iter().any(|(k, v)| factory.get(k).is_some_and(|d| d != v)))
-    };
-    if customised(root.get("settings"), serde_json::to_value(Settings::default())?) {
-        root.insert("settings_updated_ms".into(), json!(1));
-    }
-    if customised(root.get("theme"), serde_json::to_value(Theme::default())?) {
-        root.insert("theme_updated_ms".into(), json!(1));
-    }
-    root.insert("schema_version".into(), json!(5));
-    Ok(v)
-}
-
-fn v5_to_v6(mut v: Value) -> Result<Value> {
-    // Every new field has a serde default.
-    obj(&mut v)?.insert("schema_version".into(), json!(6));
-    Ok(v)
-}
-
-/// Upgrade an arbitrary decoded payload to the current schema.
-pub fn migrate(mut value: Value) -> Result<Migrated> {
-    let from = value
-        .get("schema_version")
-        .and_then(Value::as_u64)
-        .ok_or_else(|| Error::Migration("missing or invalid schema_version".into()))?;
-    if from == 0 {
-        return Err(Error::Migration("schema_version 0 is invalid".into()));
-    }
-    if from > CURRENT_SCHEMA as u64 {
-        return Err(Error::UnsupportedVersion(from.min(u32::MAX as u64) as u32));
-    }
-    let from = from as u32;
-    for version in from..CURRENT_SCHEMA {
-        value = MIGRATIONS[(version - 1) as usize](value)?;
-    }
-    let data: VaultData = serde_json::from_value(value)
-        .map_err(|e| Error::Migration(format!("payload does not match schema: {e}")))?;
-    Ok(Migrated { data, from_version: from, changed: from != CURRENT_SCHEMA })
-}
-
-/// Decode raw plaintext bytes and migrate them.
-pub fn migrate_bytes(plaintext: &[u8]) -> Result<Migrated> {
-    migrate(serde_json::from_slice(plaintext)?)
 }
 
 #[cfg(test)]

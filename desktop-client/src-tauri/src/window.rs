@@ -1,0 +1,39 @@
+//! Building the main window.
+
+use super::*;
+
+pub(super) fn build_main_window(app: &AppHandle, state: &AppState) -> tauri::Result<()> {
+    let shield = state.shield.clone();
+    let dev = cfg!(debug_assertions);
+    // The frameless cockpit: geometry, `decorations: false` and `create: false`
+    // live in tauri.conf.json (`app.windows[0]`); the shell builds it here so the page-security
+    // hooks below are attached before the webview exists.
+    let cfg = app
+        .config()
+        .app
+        .windows
+        .iter()
+        .find(|w| w.label == "main")
+        .ok_or(tauri::Error::WindowNotFound)?;
+    let mut builder = WebviewWindowBuilder::from_config(app, cfg)?
+        .background_color(tauri::window::Color(9, 9, 11, 255))
+        .additional_browser_args(&state.browser_args)
+        // Hardens the shell's own UI only. Tauri's `freezePrototype` setting would freeze every
+        // website too, which breaks ordinary page code (Google's search ends in a 404).
+        .initialization_script("Object.freeze(Object.prototype);")
+        .initialization_script_for_all_frames(shield.fingerprint_guard_script())
+        .on_navigation(move |url| navigation_allowed(url, dev, &shield));
+    if state.extensions_on {
+        // Extensions run on pages; they must not share a profile with this UI.
+        let base = if state.portable { state.data_dir.clone() } else { app.path().app_local_data_dir()? };
+        builder = builder.data_directory(base.join("webview-ui"));
+    } else if state.portable {
+        builder = builder.data_directory(state.data_dir.join("webview"));
+    }
+    let window = builder.build()?;
+    #[cfg(windows)]
+    window.with_webview(|platform| webview2::allow_own_microphone(&platform))?;
+    #[cfg(not(windows))]
+    let _ = window;
+    Ok(())
+}
