@@ -12,6 +12,17 @@ use serde_json::json;
 
 /// Placeholder in the guard script that receives the profile.
 const SLOT: &str = "/*__KZ_PROFILE__*/null";
+/// Placeholder that receives this run's noise seed.
+const SESSION_SLOT: &str = "/*__KZ_SESSION__*/0";
+
+/// The guard script of this run: the chosen profile, and noise drawn once per
+/// start, so a page reads the same twice today and something else tomorrow.
+pub fn session_guard(profile: Option<&HardwareProfile>) -> String {
+    static SESSION: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
+    let seed = *SESSION.get_or_init(|| random_seed().unwrap_or(0));
+    let base = profile.map_or_else(|| FINGERPRINT_GUARD_JS.to_string(), HardwareProfile::guard_script);
+    base.replacen(SESSION_SLOT, &seed.to_string(), 1)
+}
 
 const CORES: [u32; 4] = [4, 8, 12, 16];
 const MEMORY_GB: [u32; 2] = [4, 8];
@@ -151,6 +162,18 @@ mod tests {
         let js = p.guard_script();
         assert!(!js.contains(SLOT));
         assert!(js.contains(p.gpu_renderer) && js.contains("\"seed\":42"));
+    }
+
+    #[test]
+    fn the_noise_seed_is_drawn_once_a_run_and_is_not_the_stored_one() {
+        assert!(FINGERPRINT_GUARD_JS.contains(SESSION_SLOT));
+        let profile = HardwareProfile::from_seed(42);
+        let with = session_guard(Some(&profile));
+        let without = session_guard(None);
+        let seed = |js: &str| js.split("const SESSION = ").nth(1).and_then(|r| r.split(';').next()).unwrap().parse::<u32>().unwrap();
+        assert!(!with.contains(SESSION_SLOT) && !without.contains(SESSION_SLOT));
+        assert!(seed(&with) != 0 && seed(&with) == seed(&without), "one number for the whole run");
+        assert!(with.contains(profile.gpu_renderer) && without.contains("const PROFILE = /*__KZ_PROFILE__*/null"));
     }
 
     #[test]

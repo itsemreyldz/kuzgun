@@ -1,5 +1,5 @@
 /* KUZGUN fingerprint guard — injected at document-start in every frame.
- * Adds session-stable noise to canvas / audio readbacks, masks WebGL vendor
+ * Adds session-stable noise to canvas / WebGL / audio readbacks, masks WebGL vendor
  * strings and normalises navigator hardware hints. Every probe is reported to
  * X-Ray through window.__KUZGUN_FP__(api, href) and a `kuzgun:fingerprint`
  * CustomEvent. */
@@ -14,12 +14,17 @@
 
   // ---- the hardware profile chosen by the user (null: defaults, per-session noise) ----
   const PROFILE = /*__KZ_PROFILE__*/null;
-  let seed = PROFILE ? PROFILE.seed >>> 0 : 0x9e3779b9;
-  if (!PROFILE) {
+  // Drawn by KUZGUN once per start (0: not given, so drawn for this page).
+  const SESSION = /*__KZ_SESSION__*/0;
+  let seed = SESSION >>> 0;
+  if (!seed) {
+    seed = 0x9e3779b9;
     try {
       seed = crypto.getRandomValues(new Uint32Array(1))[0] || seed;
     } catch (_) { /* keep default seed */ }
   }
+  // A chosen profile keeps its hardware story; the noise still changes with the run.
+  if (PROFILE) seed = Math.imul(seed ^ (PROFILE.seed >>> 0), 0x01000193) >>> 0;
   // Different per site, so noise cannot link visits across sites.
   for (const c of String(location.hostname)) seed = Math.imul(seed ^ c.charCodeAt(0), 0x01000193) >>> 0;
   // The same position always gets the same noise: reading twice gives the same answer.
@@ -62,11 +67,13 @@
   };
 
   // ---- canvas ----
-  const perturb = (img) => {
-    const d = img.data;
+  const perturbBytes = (d) => {
     for (let i = 0; i < d.length; i += 4 * 97) {
       d[i] ^= noise(i) < 0.5 ? 0 : 1; // flip the red LSB on sparse pixels
     }
+  };
+  const perturb = (img) => {
+    perturbBytes(img.data);
     return img;
   };
 
@@ -104,6 +111,27 @@
     return perturb(orig.apply(this, a));
   });
 
+  // ---- off-screen canvas (workers are out of reach of page scripts) ----
+  const offProto = window.OffscreenCanvas && OffscreenCanvas.prototype;
+  const offCtx = window.OffscreenCanvasRenderingContext2D && OffscreenCanvasRenderingContext2D.prototype;
+  const origOffData = offCtx && offCtx.getImageData;
+  patch(offCtx, 'getImageData', (orig) => function getImageData(...a) {
+    report('canvas.getImageData');
+    return perturb(orig.apply(this, a));
+  });
+  patch(offProto, 'convertToBlob', (orig) => function convertToBlob(...a) {
+    report('canvas.convertToBlob');
+    let source = this;
+    try {
+      const copy = new OffscreenCanvas(this.width, this.height);
+      const c = copy.getContext('2d');
+      c.drawImage(this, 0, 0);
+      c.putImageData(perturb(origOffData.call(c, 0, 0, copy.width, copy.height)), 0, 0);
+      source = copy;
+    } catch (_) { /* tainted or empty: as it is */ }
+    return orig.apply(source, a);
+  });
+
   // ---- WebGL vendor / renderer masking ----
   const UNMASKED_VENDOR = 0x9245;
   const UNMASKED_RENDERER = 0x9246;
@@ -113,6 +141,15 @@
       if (p === UNMASKED_VENDOR) { report('webgl.vendor'); return PROFILE ? PROFILE.vendor : 'Google Inc.'; }
       if (p === UNMASKED_RENDERER) { report('webgl.renderer'); return PROFILE ? PROFILE.renderer : 'ANGLE (Generic Renderer)'; }
       return orig.call(this, p);
+    });
+    patch(proto, 'readPixels', (orig) => function readPixels(...a) {
+      orig.apply(this, a);
+      const out = a[6];
+      // Byte buffers only: the lowest bit of a float or packed value is not "a hair".
+      if (out instanceof Uint8Array || out instanceof Uint8ClampedArray) {
+        report('webgl.readPixels');
+        perturbBytes(out.subarray(a[7] || 0));
+      }
     });
   }
 
@@ -137,16 +174,18 @@
 
   // ---- fonts: probing by canvas text width ----
   // A hair of noise per font family, so "is this font installed" gives no stable answer.
-  patch(ctx2d, 'measureText', (orig) => function measureText(text) {
-    const metrics = orig.call(this, text);
-    report('font.measureText');
-    let h = 0;
-    for (const c of String(this.font)) h = (h * 31 + c.charCodeAt(0)) | 0;
-    try {
-      Object.defineProperty(metrics, 'width', { value: metrics.width + (noise(h) - 0.5) * 0.02 });
-    } catch (_) { /* keep the real width */ }
-    return metrics;
-  });
+  for (const proto of [ctx2d, offCtx]) {
+    patch(proto, 'measureText', (orig) => function measureText(text) {
+      const metrics = orig.call(this, text);
+      report('font.measureText');
+      let h = 0;
+      for (const c of String(this.font)) h = (h * 31 + c.charCodeAt(0)) | 0;
+      try {
+        Object.defineProperty(metrics, 'width', { value: metrics.width + (noise(h) - 0.5) * 0.02 });
+      } catch (_) { /* keep the real width */ }
+      return metrics;
+    });
+  }
 
   // ---- typing rhythm: key events carry only a coarse time ----
   const stamp = window.Event && Object.getOwnPropertyDescriptor(Event.prototype, 'timeStamp');

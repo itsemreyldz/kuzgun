@@ -299,10 +299,7 @@ pub(super) fn create_pane(
             emit(&title_app, &PaneEvent::Title { id: title_id.clone(), title: clip(&title, MAX_TITLE_CHARS) });
         });
     if setup.guard_on {
-        builder = match &setup.identity {
-            Some(profile) => builder.initialization_script_for_all_frames(profile.guard_script()),
-            None => builder.initialization_script_for_all_frames(state.shield.fingerprint_guard_script()),
-        };
+        builder = builder.initialization_script_for_all_frames(core_vault::identity::session_guard(setup.identity.as_ref()));
     }
     if !setup.scripts.is_empty() {
         builder = builder.initialization_script(setup.scripts);
