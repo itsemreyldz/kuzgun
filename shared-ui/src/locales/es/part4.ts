@@ -95,6 +95,17 @@ const part: Dictionary = {
   "Modülü Yeniden Başlat": "Reiniciar esta parte",
   "Modül durdu": "Parte detenida",
   "Okul": "Estudios",
+  "3 Maddede Öz": "Lo esencial en 3 puntos",
+  "Rakamlar & Tarihler": "Cifras y fechas",
+  "Kritik Noktalar": "Puntos críticos",
+  "Bu sayfada sayı veya tarih içeren cümle bulunamadı.": "En esta página no hay frases con cifras o fechas.",
+  "Bu sayfada uyarı, koşul veya süre bildiren cümle bulunamadı.": "En esta página no hay avisos, condiciones ni plazos.",
+  "Özet görünümü": "Vista del resumen",
+  "Bu sayfaya soru sor…": "Pregunta sobre esta página…",
+  "Yerel model yanıtı": "Respuesta de su modelo local",
+  "Yerel model yok: sayfadaki en ilgili cümleler (cihaz içi arama).": "Sin modelo local: las frases más relacionadas de la página (búsqueda en el equipo).",
+  "Sayfada bu soruyla ilgili cümle bulunamadı.": "Ninguna frase de la página trata esta pregunta.",
+  "Yanıt hazırlanıyor…": "Preparando la respuesta…",
 };
 
 export default part;

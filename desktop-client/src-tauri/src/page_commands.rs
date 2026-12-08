@@ -162,7 +162,7 @@ pub(crate) fn shield_fingerprint_script(state: State<'_, AppState>) -> &'static 
 
 // ───────────────────────────── page summary ─────────────────────────────
 
-pub(super) const SUMMARY_SENTENCES: usize = 5;
+pub(super) const SUMMARY_SENTENCES: usize = 3;
 
 /// "Sayfayı Özetle": fetch the page directly from the device (https only,
 /// shield-checked) and summarise it locally. No third-party service is used.

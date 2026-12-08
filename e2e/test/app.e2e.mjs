@@ -240,6 +240,9 @@ describe('KUZGUN desktop — native child webviews', function () {
     await until('the empty card', async () => /yeterli metin veya altyazı bulunamadı/.test(await text('aside[role="dialog"]')));
     assert.equal(await $('aside[role="dialog"] [aria-label="Notlara kaydet"]').isExisting(), false);
     await until('page narrowed beside the panel', besidePanel);
+    // No model is set up here: the question is answered by looking through the page itself.
+    await $('aside[role="dialog"] input[aria-label="Bu sayfaya soru sor…"]').setValue('izleyici isteği engellendi mi\n');
+    await until('an answer from the page', async () => /Yerel model yok|Yerel model yanıtı/.test(await text('aside[role="dialog"] [role="log"]')), { timeout: 30000 });
     await shot('09-summary');
     await $('[aria-label="Paneli kapat"]').click();
     await until('pages visible again', someVisible);

@@ -154,6 +154,10 @@ export type ToolDialog =
 export interface PageSummary {
   title: string | null;
   sentences: string[];
+  /** Sentences carrying figures and dates. */
+  figures?: string[];
+  /** Sentences that warn, set a condition or a deadline. */
+  critical?: string[];
   word_count: number;
   kind?: 'article' | 'video';
   channel?: string | null;

@@ -95,6 +95,17 @@ const part: Dictionary = {
   "Modülü Yeniden Başlat": "Перезапустить раздел",
   "Modül durdu": "Раздел остановлен",
   "Okul": "Учёба",
+  "3 Maddede Öz": "Суть в 3 пунктах",
+  "Rakamlar & Tarihler": "Цифры и даты",
+  "Kritik Noktalar": "Важные моменты",
+  "Bu sayfada sayı veya tarih içeren cümle bulunamadı.": "На этой странице нет предложений с числом или датой.",
+  "Bu sayfada uyarı, koşul veya süre bildiren cümle bulunamadı.": "На этой странице нет предупреждений, условий или сроков.",
+  "Özet görünümü": "Вид сводки",
+  "Bu sayfaya soru sor…": "Вопрос об этой странице…",
+  "Yerel model yanıtı": "Ответ локальной модели",
+  "Yerel model yok: sayfadaki en ilgili cümleler (cihaz içi arama).": "Локальной модели нет: самые близкие предложения страницы (поиск на устройстве).",
+  "Sayfada bu soruyla ilgili cümle bulunamadı.": "На странице нет предложений по этому вопросу.",
+  "Yanıt hazırlanıyor…": "Готовится ответ…",
 };
 
 export default part;
