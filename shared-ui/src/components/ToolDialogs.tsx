@@ -112,7 +112,7 @@ function ImportDialog() {
   return (
     <Modal
       title={tx('Başka tarayıcıdan geçiş')}
-      description={tx('Yer imleri ve açık sekmeler okunur; çerez ve geçmişe dokunulmaz, diğer tarayıcıda hiçbir şey değişmez. Her şey şifreli kasanıza yazılır.')}
+      description={tx('Yer imleri ve açık sekmeler okunup şifreli kasaya yazılır; çerez ve geçmişe dokunulmaz, diğer tarayıcı değişmez.')}
       onClose={close}
       className="max-w-md"
     >
@@ -377,7 +377,7 @@ function EmailDialog() {
     <Modal title={tx('Geçici e-posta adresi')} onClose={close} className="max-w-md">
       <output className="mt-4 block select-all break-all rounded-md border border-line bg-obsidian px-3 py-2 font-mono text-[13px]">{address}</output>
       <p className="mt-3 text-[13px] text-warn" role="note">
-        {tx('Bu adresin gelen kutusu yoktur. KUZGUN sunucusuzdur: buraya gönderilen hiçbir e-postayı okuyamazsınız. Doğrulama kodu, parola sıfırlama veya hesap kurtarma isteyen yerlerde kullanmayın.')}
+        {tx('Bu adresin gelen kutusu yoktur: gönderilen postayı okuyamazsınız. Kod veya parola sıfırlama isteyen yerde kullanmayın.')}
       </p>
       <p className="mt-2 text-xs text-ink-dim">
         {tx('{0} hiçbir alan adı sahibine verilmeyen ayrılmış bir uzantıdır: gönderilen iletiler hiç kimseye teslim edilmez.', ALIAS_DOMAIN)}

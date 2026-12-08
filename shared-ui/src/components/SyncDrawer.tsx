@@ -175,7 +175,7 @@ export default function SyncDrawer() {
               <p className="telemetry text-ink-faint">{tx('ADRES')}</p>
               <p className="font-mono text-[13px]">{offer.address}</p>
               <p className="text-xs text-ink-dim">
-                {tx('Diğer cihazda “Yakındaki cihazları bul” ile')}{' '}<strong className="font-mono">{offer.name}</strong>{' '}{tx('adını seçip kodu yazın; bağlantıyı yapıştırmak da olur. Kod bir kez kullanılır ve {0} dakika geçerlidir. Windows güvenlik duvarı izin isteyebilir. KUZGUN masaüstü QR kodunu kamerayla okumaz.', Math.round(offer.expires_in / 60))}
+                {tx('Diğer cihazda “Yakındaki cihazları bul” ile')}{' '}<strong className="font-mono">{offer.name}</strong>{' '}{tx('adını seçip kodu yazın ya da bağlantıyı yapıştırın (masaüstü QR okumaz). Kod tek kullanımlık, {0} dakika geçerli.', Math.round(offer.expires_in / 60))}
               </p>
               <div className="flex justify-end gap-2">
                 <Button
@@ -281,7 +281,7 @@ export default function SyncDrawer() {
         </section>
       </div>
       <p className="border-t border-line p-3 text-xs text-ink-dim">
-        {tx('Yer imleri, klasörler, parolalar, ayarlar, tema ve Kalkan istisnaları eşitlenir; tam eşitlemede açık sekmeler de gelir, geçmiş eşitlenmez. Aynı kayıt iki yerde değiştiyse yeni olan kalır. Sunucu ve hesap yoktur.')}
+        {tx('Yer imleri, parolalar ve ayarlar eşitlenir, tam eşitlemede sekmeler de; geçmiş asla. Çakışmada yeni olan kalır.')}
       </p>
     </Drawer>
   );

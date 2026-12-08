@@ -28,7 +28,7 @@ export function UsbKey() {
   return (
     <div className="py-1 text-[13px]">
       <p className="text-xs text-ink-dim">
-        {tx('Seçtiğiniz USB bellek çıkarıldığı anda KUZGUN kilitlenir ve simge durumuna küçülür; takınca pencere kilit ekranıyla geri gelir. Belleğe hiçbir şey yazılmaz. Ana parolanız her zaman geçerlidir.')}
+        {tx('Bellek çıkınca KUZGUN kilitlenip küçülür, takınca kilit ekranı gelir. Belleğe yazılmaz; ana parola geçerli kalır.')}
       </p>
       {key ? (
         <div className="mt-2 flex min-h-9 items-center justify-between gap-3">

@@ -50,7 +50,7 @@ function ProxyNote({ wanted }: { wanted: boolean }) {
   return (
     <>
       <p className="py-2 text-xs leading-relaxed text-ink-dim">
-        {tx('Açıkken site adresleri Cloudflare (1.1.1.1) veya Google (8.8.8.8) hizmetine şifreli olarak sorulur. VPN değildir; IP adresinizi gizlemez.')}
+        {tx('Açıkken site adresleri Cloudflare veya Google’a şifreli sorulur. VPN değildir; IP adresinizi gizlemez.')}
       </p>
       {running !== null && running !== wanted && (
         <div className="flex min-h-11 items-center justify-between gap-3" role="status">

@@ -60,7 +60,7 @@ export function StartPage({ tabId }: { tabId: string }) {
           </div>
           {tab.container === 'temp' && <p className="mb-2 text-[13px]">{containerHint(containerOf('temp')!)}</p>}
           <p className="mt-1 text-[13px] text-ink-dim">
-            {tx('Bu sekme geçmişe ve oturum kaydına yazılmaz, ön-bağlantı kullanmaz. Çerezleri sekme kapanınca silinir. İnternet servis sağlayıcınız ve ziyaret ettiğiniz siteler bağlantınızı yine görebilir.')}
+            {tx('Geçmişe ve oturuma yazılmaz; çerezler sekme kapanınca silinir. Servis sağlayıcınız ve siteler sizi yine görebilir.')}
           </p>
         </div>
       </div>

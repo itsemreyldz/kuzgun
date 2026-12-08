@@ -19,7 +19,8 @@ node --test "website/test/*.test.mjs" "scripts/test/*.test.mjs"
 ## Durum
 
 - [x] Faz 0 — hazırlık: 600 satır sınırı, `scripts/audit.mjs`, `scripts/doctor.mjs`, testlerin ayrılması
-- [ ] Faz 1 — marka amblemleri, `kuzgun://settings`, içerik ayıklama, ortak yan panel
+- [x] Faz 1 — marka amblemleri, `kuzgun://settings`, içerik ayıklama, ortak yan panel (pencere testleri 143/143;
+  YouTube altyazı ayıklaması yalnız örnek sayfalarla sınandı)
 - [ ] Faz 2 — kurulum teması, 5 adımlı tanıtım, kinetik arayüz, durum kapsülü, sistem tepsisi
 - [ ] Faz 3 — okuma modu, bölünmüş ekran, çalışma alanları, kaynak yöneticisi
 - [ ] Faz 4 — indirme yöneticisi, medya yakalayıcı, pano kapsülü, dosya ilişkileri

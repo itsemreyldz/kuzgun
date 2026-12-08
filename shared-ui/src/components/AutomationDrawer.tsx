@@ -135,7 +135,7 @@ function Watchers() {
         ))}
       </ul>
       <p className="px-4 pt-1 text-xs text-ink-faint">
-        {tx('Yalnız KUZGUN açık ve kasa kilitsizken bakılır; sayfa çerezleriniz olmadan istenir. Fiyatı sonradan yükleyen sitelerde takip kurulamaz.')}
+        {tx('KUZGUN açık ve kasa kilitsizken, çerezleriniz olmadan bakılır. Fiyatı sonradan yükleyen sitelerde çalışmaz.')}
       </p>
     </section>
   );

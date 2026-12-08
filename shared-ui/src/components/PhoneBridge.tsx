@@ -59,7 +59,7 @@ export function PhoneBridge() {
       icon={<QrIcon width={18} height={18} />}
       actions={<PanelActions title={tx('Telefon köprüsü')} text={offer?.url ?? text.trim()} />}
       footer={<PanelFooter words={wordsIn(text)} engine={tx('Yerel ağ')} />}
-      description={tx('Aynı Wi-Fi ağındaki telefonunuza dosya veya metin gönderin. Aktarım yerel ağınızda şifresizdir; ortak ağlarda gizli şeyler göndermeyin.')}
+      description={tx('Aynı Wi-Fi’deki telefonunuza dosya veya metin gönderin. Aktarım şifresizdir; ortak ağda gizli şey göndermeyin.')}
       onClose={close}
       className="max-w-md"
     >

@@ -23,7 +23,7 @@ export function HelloSetting() {
   if (!status.supported) {
     return (
       <p className="py-2 text-xs text-ink-dim">
-        {tx('Bu bilgisayarda Windows Hello kurulu değil. Windows ayarlarından PIN, parmak izi veya yüz tanıma eklerseniz kasayı onunla da açabilirsiniz.')}
+        {tx('Windows Hello kurulu değil. Windows ayarlarından PIN, parmak izi veya yüz eklerseniz kasayı onunla açabilirsiniz.')}
       </p>
     );
   }

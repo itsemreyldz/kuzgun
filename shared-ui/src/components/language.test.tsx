@@ -21,10 +21,10 @@ const code = import.meta.glob<string>(['../**/*.{ts,tsx}', '!../**/*.test.{ts,ts
 });
 
 /** Every text handed to `tx()` or `mark()` anywhere in the interface. */
-function sources(): Set<string> {
+function sources(from: (file: string) => boolean = () => true): Set<string> {
   const out = new Set<string>();
   const escapes: Record<string, string> = { n: '\n', t: '\t', r: '\r' };
-  for (const text of Object.values(code))
+  for (const [, text] of Object.entries(code).filter(([file]) => from(file)))
     for (const m of text.matchAll(/\b(?:tx|mark)\(\s*(['"])((?:\\.|(?!\1)[^\\])*)\1/g))
       out.add(m[2]!.replace(/\\(.)/g, (_, c: string) => escapes[c] ?? c));
   return out;
@@ -45,6 +45,25 @@ describe('dictionaries', () => {
     expect(used.filter((s) => holes(dictionary[s] ?? '') !== holes(s))).toEqual([]);
     // A text that left the code leaves the dictionaries too.
     expect(Object.keys(dictionary).filter((k) => !used.includes(k))).toEqual([]);
+  });
+});
+
+describe('wording', () => {
+  // Model prompts and the stories of the decoy screen are long on purpose.
+  const shown = [...sources((file) => !/\/(ai\.ts|GhostDecoy\.tsx)$/.test(file))];
+
+  it('keeps every text short enough to read at a glance', () => {
+    expect(shown.filter((s) => s.length > 120)).toEqual([]);
+  });
+
+  it('shows no raw technical labels in any language', () => {
+    const raw = /\b[a-z]{3,}_[a-z]{3,}\b|\bundefined\b|\[object|\bNaN\b|SUNUCU YOK|NO SERVER/;
+    expect([...sources(), ...Object.values(dictionaries).flatMap((d) => Object.values(d))].filter((s) => raw.test(s))).toEqual([]);
+  });
+
+  it.each(Object.entries(dictionaries))('%s keeps the spaces that join a text to its neighbour', (_, dictionary) => {
+    const edges = (s: string) => `${/^\s/.test(s)}${/\s$/.test(s)}`;
+    expect([...sources()].filter((s) => dictionary[s] && edges(dictionary[s]) !== edges(s))).toEqual([]);
   });
 });
 

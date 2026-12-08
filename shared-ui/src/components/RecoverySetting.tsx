@@ -65,7 +65,7 @@ export function RecoverySetting() {
         />
       </div>
       <p className="text-xs text-ink-faint">
-        {tx('Resme gizlenen pakette geçmiş, açık sekmeler ve belge dosyaları bulunmaz. Resim sıradan görünür ama uzman incelemesi içinde veri olduğunu anlayabilir; korumayı parola sağlar. Parolayı unutursanız paket açılamaz.')}
+        {tx('Geçmiş, sekmeler ve belgeler pakete girmez. Uzman, resimde veri olduğunu anlayabilir. Parola unutulursa açılmaz.')}
       </p>
     </div>
   );

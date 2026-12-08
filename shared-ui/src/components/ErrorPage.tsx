@@ -50,7 +50,7 @@ export const ERROR_COPY: Record<TabError['code'], { title: string; body: string 
     return tx('Parolasız ağda şifresiz sayfa');
   },
     get body() {
-    return tx('Bu Wi-Fi ağına herkes katılabilir ve bu adres şifreli değil: yazdıklarınız okunabilir veya sayfa değiştirilebilir. Sayfa açılmadı.');
+    return tx('Ağ herkese açık, adres şifresiz: yazdıklarınız okunabilir veya sayfa değiştirilebilir. Sayfa açılmadı.');
   },
   },
   lookalike: {
@@ -111,7 +111,7 @@ function CertificateWarning({ tab }: { tab: Tab }) {
         <h1 className="mt-3 text-xl font-semibold">{ERROR_COPY.certificate.title}</h1>
         <p className="mt-1 text-[13px]">{ERROR_COPY.certificate.body}</p>
         <p className="mt-2 text-[13px]">
-          {tx('Halka açık bir Wi-Fi ağındaysanız ağdan çıkın veya mobil bağlantıya geçin. Bilgisayarınızın tarihi yanlışsa da bu uyarı görünür.')}
+          {tx('Halka açık Wi-Fi’deyseniz ağdan çıkın. Bilgisayarınızın tarihi yanlışsa da bu uyarı görünür.')}
         </p>
         <p className="mt-3 break-all rounded-md bg-black/30 px-3 py-2 font-mono text-sm">{shortUrl(tab.error!.url, 160)}</p>
         <div className="mt-4 flex flex-wrap gap-2">

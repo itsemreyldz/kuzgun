@@ -39,7 +39,7 @@ export default function BasketDrawer() {
         onDrop={drop}
       >
         <p className="text-xs text-ink-dim">
-          {tx('Sayfadan bir görseli, bağlantıyı veya seçili metni buraya sürükleyin ya da sağ tıklayıp “Sepete ekle” deyin. Sepet yalnız bellekte durur.')}
+          {tx('Görsel, bağlantı veya metni buraya sürükleyin ya da sağ tıklayıp “Sepete ekle” deyin. Sepet yalnız bellektedir.')}
         </p>
         <ul className="mt-3 space-y-2">
           {items.map((i) => (

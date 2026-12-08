@@ -129,7 +129,7 @@ export function DownloadsDrawer() {
         )}
       </div>
       <p className="border-t border-line p-3 text-xs text-ink-dim">
-        {tx('Bir dosyayı sitenin yükleme kutusuna sürükleyebilirsiniz. “Kaydet” demediğiniz dosyalar ve bu liste; “Oturumu Temizle” ile, uygulama kapanırken ve açılırken silinir.')}
+        {tx('Dosyayı yükleme kutusuna sürükleyebilirsiniz. Kaydetmedikleriniz ve bu liste, temizlikte ve kapanışta silinir.')}
       </p>
     </Drawer>
   );

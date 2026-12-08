@@ -33,7 +33,7 @@ export function DecoyVault() {
   return (
     <form onSubmit={save} className="flex flex-col gap-2 px-4 py-1">
       <p className="text-xs text-ink-dim">
-        {tx('İkinci bir parola, içinde yalnızca sıradan yer imleri olan ayrı bir kasa açar. Diski inceleyen biri ikinci bir kasa olduğunu görebilir.')}
+        {tx('İkinci parola, yalnız sıradan yer imleri olan ayrı bir kasa açar. Diski inceleyen biri ikinci kasayı görebilir.')}
       </p>
       <Field
         label={exists ? tx('Yeni ikinci parola') : tx('İkinci parola')}

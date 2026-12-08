@@ -50,7 +50,7 @@ function NativeRequired() {
       <img src="/kuzgun-icon.svg" alt="" width={56} height={56} />
       <h1 className="text-lg font-semibold tracking-[0.18em]">{tx('KUZGUN')}</h1>
       <p className="max-w-md text-[13px] text-ink-dim">
-        {tx('Bu arayüz yalnızca KUZGUN masaüstü uygulamasının içinde çalışır; kasa ve Kalkan cihazınızdaki yerel çekirdekte yaşar. Lütfen uygulamayı başlatın.')}
+        {tx('Bu arayüz yalnız KUZGUN masaüstü uygulamasında çalışır; kasa ve Kalkan oradadır. Lütfen uygulamayı açın.')}
       </p>
       <p className="telemetry text-ink-faint">{tx(TAGLINE)}</p>
     </main>

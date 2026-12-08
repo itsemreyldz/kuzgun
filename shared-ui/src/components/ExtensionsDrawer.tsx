@@ -249,7 +249,7 @@ export default function ExtensionsDrawer() {
         )}
       </div>
       <p className="border-t border-line p-3 text-xs text-ink-dim">
-        {tx('Eklentiler şifreli kasaya ve KUZGUN arayüzüne erişemez; gizli sekmelerde çalışmaz. Her Chrome eklenti özelliği bu motorda bulunmayabilir. Değişiklikten sonra açık sayfaları yenileyin.')}
+        {tx('Eklentiler kasaya ve arayüze erişemez, gizli sekmede çalışmaz. Bazı Chrome özellikleri yoktur; sayfayı yenileyin.')}
       </p>
     </Drawer>
   );
