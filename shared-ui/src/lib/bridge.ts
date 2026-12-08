@@ -404,6 +404,8 @@ export const bridge = {
     }
   },
   aiLook: (png: string, question: string) => call<string>('ai_look', { png, question }),
+  studioProof: (id: string) => call<string | null>('studio_proof', { id }),
+  studioProofCheck: (file: string) => call<{ url: string; title: string; taken_ms: number; fingerprint: string; ours: boolean }>('studio_proof_check', { file }),
   researchList: () => call<{ topics: Topic[]; reports: Report[] }>('research_list'),
   researchSave: (topic: Topic) => call<void>('research_save', { topic }),
   researchRemove: (id: string) => call<void>('research_remove', { id }),

@@ -63,6 +63,7 @@ mod recall;
 mod research;
 mod passwords;
 mod phone;
+mod proof;
 mod proxy;
 mod shelf;
 mod shortcuts;

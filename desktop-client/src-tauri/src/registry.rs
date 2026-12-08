@@ -226,6 +226,8 @@ macro_rules! app_handlers {
             devtools_desk::studio_read_picture,
             devtools_desk::studio_save_recording,
             local_ai::ai_look,
+            proof::studio_proof,
+            proof::studio_proof_check,
             devtools_desk::studio_request,
             studio::studio_page,
             studio::studio_scan,

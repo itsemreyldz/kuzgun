@@ -130,7 +130,7 @@ pub async fn clipboard_write(app: AppHandle, text: String) -> CmdResult<()> {
 
 // ───────────────────────────── page helpers ─────────────────────────────
 
-fn page(app: &AppHandle, id: &str) -> CmdResult<tauri::Webview> {
+pub(crate) fn page(app: &AppHandle, id: &str) -> CmdResult<tauri::Webview> {
     panes::webview(app, id).ok_or_else(|| CmdError::new("not_found", "the page is not open"))
 }
 

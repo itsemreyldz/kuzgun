@@ -8,6 +8,7 @@ const SECTIONS = [
   { id: 'data', name: mark('Veri'), Body: lazy(() => import('./DataReader')) },
   { id: 'api', name: mark('API'), Body: lazy(() => import('./ApiStation')) },
   { id: 'record', name: mark('Kayıt'), Body: lazy(() => import('./Recorder')) },
+  { id: 'proof', name: mark('Kanıt'), Body: lazy(() => import('./Proof')) },
 ] as const;
 
 export default function StudioPage() {

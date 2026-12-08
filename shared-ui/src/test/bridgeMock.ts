@@ -233,6 +233,8 @@ export const bridgeModule = {
     studioReadPicture: fn(),
     recordingSave: fn(),
     aiLook: fn(),
+    studioProof: fn(),
+    studioProofCheck: fn(),
     researchList: fn(),
     researchSave: fn(),
     researchRemove: fn(),

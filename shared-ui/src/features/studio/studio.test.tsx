@@ -5,6 +5,7 @@ import PdfStudio from './PdfStudio';
 import DataReader from './DataReader';
 import ApiStation from './ApiStation';
 import Recorder from './Recorder';
+import Proof from './Proof';
 import { startRecording, useRecording } from './capture';
 import { drawn, paint } from './marks';
 import { bridge } from '../../lib/bridge';
@@ -166,5 +167,25 @@ describe('screen recorder', () => {
     expect(useRecording.getState().since).toBeNull();
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(b.recordingSave).not.toHaveBeenCalled();
+  });
+});
+
+describe('page proof', () => {
+  const check = () => userEvent.upload(screen.getByLabelText('Kanıt dosyası'), new File(['zip'], 'kanit.zip'));
+
+  it('says who signed an untouched proof', async () => {
+    b.studioProofCheck.mockResolvedValue({ url: 'https://example.com/', title: 'Sipariş', taken_ms: 0, fingerprint: 'ab12 cd34', ours: false });
+    render(<Proof />);
+    await check();
+    const result = await screen.findByTestId('proof-result');
+    expect(result).toHaveTextContent('Geçerli');
+    expect(result).toHaveTextContent('ab12 cd34');
+  });
+
+  it('calls a changed file invalid', async () => {
+    b.studioProofCheck.mockRejectedValue({ code: 'proof_broken', message: '' });
+    render(<Proof />);
+    await check();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Geçersiz');
   });
 });

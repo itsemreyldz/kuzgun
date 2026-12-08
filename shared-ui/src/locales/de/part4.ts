@@ -402,6 +402,19 @@ const part: Dictionary = {
   "Okunacak yeri sürükleyerek seçin; seçmezseniz tümü okunur.": "Bereich aufziehen; ohne Auswahl wird alles gelesen.",
   "Yazıyı oku": "Text lesen",
   "Görüntü hakkında soru": "Frage zum Bild",
+  "Kanıt": "Nachweis",
+  "KANIT OLUŞTUR": "NACHWEIS ERSTELLEN",
+  "Kanıtlanacak sayfa": "Zu sichernde Seite",
+  "Önce kanıtlayacağınız sayfayı bir sekmede açın.": "Öffnen Sie zuerst die Seite in einem Tab.",
+  "Sayfa, görüntüsü, adresi ve saati kasanızdaki anahtarla imzalanıp tek bir dosyaya yazılır.": "Seite, Bild, Adresse und Zeit werden mit dem Tresorschlüssel in eine Datei signiert.",
+  "Saat bu bilgisayarın saatidir; noter veya zaman damgası kurumu yerine geçmez.": "Die Zeit stammt von diesem Rechner; sie ersetzt keinen Notar oder Zeitstempeldienst.",
+  "KANIT DENETLE": "NACHWEIS PRÜFEN",
+  "Kanıt dosyasını seçin veya sürükleyin": "Nachweisdatei wählen oder ablegen",
+  "Kanıt dosyası": "Nachweisdatei",
+  "Geçersiz: dosya değiştirilmiş veya bir KUZGUN kanıtı değil.": "Ungültig: Datei verändert oder kein KUZGUN-Nachweis.",
+  "Geçerli: mühürlendiğinden beri değişmemiş.": "Gültig: seit dem Versiegeln unverändert.",
+  "Bu kasanın anahtarıyla imzalanmış.": "Mit dem Schlüssel dieses Tresors signiert.",
+  "Başka bir anahtarla imzalanmış: {0}": "Mit anderem Schlüssel signiert: {0}",
 };
 
 export default part;

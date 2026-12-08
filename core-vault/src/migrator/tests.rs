@@ -89,7 +89,7 @@ fn migrated_output_round_trips_through_bytes() {
 
 #[test]
 fn future_zero_missing_and_malformed_versions_are_rejected() {
-    assert!(matches!(migrate(json!({ "schema_version": 13 })), Err(Error::UnsupportedVersion(13))));
+    assert!(matches!(migrate(json!({ "schema_version": 14 })), Err(Error::UnsupportedVersion(14))));
     assert!(matches!(
         migrate(json!({ "schema_version": 99999999999u64 })),
         Err(Error::UnsupportedVersion(_))

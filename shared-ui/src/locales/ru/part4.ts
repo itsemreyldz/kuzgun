@@ -402,6 +402,19 @@ const part: Dictionary = {
   "Okunacak yeri sürükleyerek seçin; seçmezseniz tümü okunur.": "Выделите область; без выделения читается всё.",
   "Yazıyı oku": "Прочитать текст",
   "Görüntü hakkında soru": "Вопрос о картинке",
+  "Kanıt": "Доказательство",
+  "KANIT OLUŞTUR": "СОЗДАТЬ ДОКАЗАТЕЛЬСТВО",
+  "Kanıtlanacak sayfa": "Страница для заверения",
+  "Önce kanıtlayacağınız sayfayı bir sekmede açın.": "Сначала откройте нужную страницу во вкладке.",
+  "Sayfa, görüntüsü, adresi ve saati kasanızdaki anahtarla imzalanıp tek bir dosyaya yazılır.": "Страница, снимок, адрес и время подписываются ключом хранилища в один файл.",
+  "Saat bu bilgisayarın saatidir; noter veya zaman damgası kurumu yerine geçmez.": "Время — этого компьютера; это не заменяет нотариуса или службу меток времени.",
+  "KANIT DENETLE": "ПРОВЕРИТЬ ДОКАЗАТЕЛЬСТВО",
+  "Kanıt dosyasını seçin veya sürükleyin": "Выберите или перетащите файл доказательства",
+  "Kanıt dosyası": "Файл доказательства",
+  "Geçersiz: dosya değiştirilmiş veya bir KUZGUN kanıtı değil.": "Недействительно: файл изменён или это не доказательство KUZGUN.",
+  "Geçerli: mühürlendiğinden beri değişmemiş.": "Действительно: не менялось с момента заверения.",
+  "Bu kasanın anahtarıyla imzalanmış.": "Подписано ключом этого хранилища.",
+  "Başka bir anahtarla imzalanmış: {0}": "Подписано другим ключом: {0}",
 };
 
 export default part;
