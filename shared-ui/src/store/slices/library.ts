@@ -220,6 +220,7 @@ export function librarySlice(ctx: Context) {
         if (action === 'save') set({ toast: tx('Kaydedildi: {0}', await bridge.downloadSave(id)) });
         else if (action === 'cancel') await bridge.downloadCancel(id);
         else if (action === 'remove') await bridge.downloadRemove(id);
+        else if (action === 'resume') await bridge.downloadResume(id);
         else await bridge.downloadReveal(id);
       } catch (e) {
         fail(e);

@@ -38,6 +38,7 @@ pub fn refresh(app: &AppHandle) {
     let Some(state) = app.try_state::<AppState>() else { return };
     let open = open_wifi();
     state.panes.guards.set_open_network(open);
+    crate::page_commands::resume_interrupted(app);
     let _ = app.emit_to(panes::MAIN_LABEL, EVT_NETWORK, open);
 }
 

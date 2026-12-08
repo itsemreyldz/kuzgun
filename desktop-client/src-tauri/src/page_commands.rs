@@ -25,6 +25,41 @@ pub(super) fn stop_download(app: &AppHandle, state: &AppState, id: u64) {
     }
 }
 
+fn resume_download(app: &AppHandle, state: &AppState, id: u64) {
+    if state.downloads.resume(id) {
+        #[cfg(windows)]
+        let _ = app.run_on_main_thread(move || webview2::resume_download(id));
+        downloads_changed(app);
+    }
+}
+
+/// The network came back: whatever broke off goes on.
+pub(crate) fn resume_interrupted(app: &AppHandle) {
+    let Some(state) = app.try_state::<AppState>() else { return };
+    for id in state.downloads.interrupted() {
+        resume_download(app, &state, id);
+    }
+}
+
+#[tauri::command]
+pub(crate) fn download_resume(app: AppHandle, state: State<'_, AppState>, id: u64) {
+    resume_download(&app, &state, id);
+}
+
+/// SHA-256 of a finished file, computed when asked.
+#[tauri::command]
+pub(crate) async fn download_hash(state: State<'_, AppState>, id: u64) -> CmdResult<String> {
+    let item = state
+        .downloads
+        .get(id)
+        .filter(|i| matches!(i.state, DownloadState::Ready | DownloadState::Saved))
+        .ok_or_else(|| CmdError::new("not_found", "the download is not finished"))?;
+    tauri::async_runtime::spawn_blocking(move || sha256_of(&item.path))
+        .await
+        .map_err(CmdError::internal)?
+        .map_err(|e| CmdError::new("io", e.to_string()))
+}
+
 #[tauri::command]
 pub(crate) fn download_cancel(app: AppHandle, state: State<'_, AppState>, id: u64) {
     stop_download(&app, &state, id);

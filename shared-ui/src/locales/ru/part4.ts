@@ -120,6 +120,21 @@ const part: Dictionary = {
   "Gizli sekme: önizleme tutulmaz": "Приватная вкладка: без превью",
   "Bellek azaldı: arka plan sekmeleri uyutuldu.": "Мало памяти: фоновые вкладки усыплены.",
   "Oturumu Geri Yükle": "Восстановить сеанс",
+  "YARIDA KALDI": "ПРЕРВАНО",
+  "Beklenen SHA-256": "Ожидаемый SHA-256",
+  "Eşleşiyor.": "Совпадает.",
+  "Eşleşmiyor: dosya beklenenden farklı.": "Не совпадает: файл отличается от ожидаемого.",
+  "Sınırsız": "Без ограничения",
+  "İndirme başına hız sınırı": "Лимит скорости на загрузку",
+  "Dosya türü": "Тип файла",
+  "Tümü": "Все",
+  "Belge": "Документы",
+  "Görsel": "Изображения",
+  "Video": "Видео",
+  "Müzik ve ses": "Аудио",
+  "Arşiv": "Архивы",
+  "Program": "Программы",
+  "Diğer": "Прочее",
 };
 
 export default part;

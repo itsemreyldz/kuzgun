@@ -160,6 +160,8 @@ export const bridge = {
 
   downloadsList: () => call<DownloadItem[]>('downloads_list'),
   downloadCancel: (id: number) => call<void>('download_cancel', { id }),
+  downloadResume: (id: number) => call<void>('download_resume', { id }),
+  downloadHash: (id: number) => call<string>('download_hash', { id }),
   downloadRemove: (id: number) => call<void>('download_remove', { id }),
   downloadSave: (id: number) => call<string>('download_save', { id }),
   downloadReveal: (id: number) => call<void>('download_reveal', { id }),

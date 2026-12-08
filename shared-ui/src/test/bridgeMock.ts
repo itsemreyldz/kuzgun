@@ -155,6 +155,8 @@ export const bridgeModule = {
     sessionClear: fn(),
     downloadsList: fn(),
     downloadCancel: fn(),
+    downloadResume: fn(),
+    downloadHash: fn(),
     downloadRemove: fn(),
     downloadSave: fn(),
     downloadReveal: fn(),
@@ -330,6 +332,7 @@ export function resetBridgeMock() {
   b.sessionSave!.mockResolvedValue(undefined);
   b.downloadsList!.mockResolvedValue([]);
   b.downloadCancel!.mockResolvedValue(undefined);
+  b.downloadResume!.mockResolvedValue(undefined);
   b.downloadRemove!.mockResolvedValue(undefined);
   b.downloadReveal!.mockResolvedValue(undefined);
   b.netPrefetch!.mockResolvedValue(true);

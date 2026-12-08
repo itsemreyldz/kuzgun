@@ -120,6 +120,21 @@ const part: Dictionary = {
   "Gizli sekme: önizleme tutulmaz": "Private tab: no preview is kept",
   "Bellek azaldı: arka plan sekmeleri uyutuldu.": "Low memory: background tabs were put to sleep.",
   "Oturumu Geri Yükle": "Restore session",
+  "YARIDA KALDI": "INTERRUPTED",
+  "Beklenen SHA-256": "Expected SHA-256",
+  "Eşleşiyor.": "It matches.",
+  "Eşleşmiyor: dosya beklenenden farklı.": "No match: the file differs from the expected one.",
+  "Sınırsız": "Unlimited",
+  "İndirme başına hız sınırı": "Speed limit per download",
+  "Dosya türü": "File type",
+  "Tümü": "All",
+  "Belge": "Documents",
+  "Görsel": "Images",
+  "Video": "Video",
+  "Müzik ve ses": "Audio",
+  "Arşiv": "Archives",
+  "Program": "Programs",
+  "Diğer": "Other",
 };
 
 export default part;

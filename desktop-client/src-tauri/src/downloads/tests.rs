@@ -1,0 +1,125 @@
+use super::*;
+
+fn scratch(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("kuzgun-dl-{name}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+#[test]
+fn hostile_names_are_neutralised() {
+    for (raw, want) in [
+        ("report.pdf", "report.pdf"),
+        ("../../Windows/evil.dll", "evil.dll"),
+        ("C:\\x\\y.txt", "y.txt"),
+        ("a<b>c:d\"e|f?g*.txt", "abcdefg.txt"),
+        ("  ..hidden..  ", "hidden"),
+        ("", "indirme"),
+        ("...", "indirme"),
+        ("CON.txt", "_CON.txt"),
+        ("lpt1", "_lpt1"),
+        ("invoice\u{202e}fdp.exe", "invoicefdp.exe"),
+        ("rapor şubat.pdf", "rapor şubat.pdf"),
+    ] {
+        assert_eq!(sanitize_file_name(raw), want, "{raw:?}");
+    }
+    let long = sanitize_file_name(&format!("{}.tar", "a".repeat(400)));
+    assert!(long.chars().count() <= MAX_NAME_CHARS && long.ends_with(".tar"));
+}
+
+#[test]
+fn lifecycle_cache_then_save_without_overwriting() {
+    let root = scratch("life");
+    let cache = root.join("cache");
+    let dest = root.join("Downloads");
+    let d = Downloads::new(cache.clone());
+
+    let (a, path_a) = d.begin("t1", "r.txt", "x.example", 10).unwrap();
+    let (b, path_b) = d.begin("t1", "r.txt", "x.example", 0).unwrap();
+    assert_ne!(path_a, path_b);
+    assert!(d.progress(a, 5, 10));
+    assert!(!d.progress(a, 5, 10), "no visible change");
+    assert!(d.save(a, &dest).is_err(), "still downloading");
+
+    fs::write(&path_a, b"0123456789").unwrap();
+    assert!(d.finish(a, DownloadState::Ready));
+    assert!(!d.finish(a, DownloadState::Failed), "already final");
+
+    fs::create_dir_all(&dest).unwrap();
+    fs::write(dest.join("r.txt"), b"old").unwrap();
+    let saved = d.save(a, &dest).unwrap();
+    assert_eq!(saved, dest.join("r (1).txt"));
+    assert_eq!(fs::read(dest.join("r.txt")).unwrap(), b"old");
+    assert!(!path_a.exists());
+    assert_eq!(d.get(a).unwrap().state, DownloadState::Saved);
+
+    fs::write(&path_b, b"partial").unwrap();
+    assert!(d.finish(b, DownloadState::Cancelled));
+    assert!(!path_b.exists(), "partial file removed");
+    assert_eq!(d.list().len(), 2);
+    assert_eq!(d.list()[0].id, b, "newest first");
+
+    d.remove(a);
+    assert!(saved.exists(), "removing the entry keeps the user's file");
+    d.wipe();
+    assert!(d.list().is_empty() && !cache.exists() && saved.exists());
+    let _ = fs::remove_dir_all(root);
+}
+
+#[test]
+fn a_new_session_starts_with_an_empty_cache() {
+    let root = scratch("fresh");
+    let cache = root.join("cache");
+    fs::create_dir_all(&cache).unwrap();
+    fs::write(cache.join("left-over.bin"), b"x").unwrap();
+    let _d = Downloads::new(cache.clone());
+    assert!(!cache.exists());
+    let _ = fs::remove_dir_all(root);
+}
+
+#[test]
+fn the_local_path_is_never_sent_to_the_ui() {
+    let root = scratch("wire");
+    let d = Downloads::new(root.join("cache"));
+    d.begin("t1", "a.bin", "x.example", 4).unwrap();
+    let json = serde_json::to_string(&d.list()).unwrap();
+    assert!(json.contains(r#""state":"active""#) && !json.contains("cache"));
+    let _ = fs::remove_dir_all(root);
+}
+
+#[test]
+fn an_interrupted_download_keeps_what_it_has_and_can_go_on() {
+    let root = scratch("cut");
+    let d = Downloads::new(root.join("cache"));
+    let (id, path) = d.begin("t1", "film.bin", "x.example", 10).unwrap();
+    fs::write(&path, b"01234").unwrap();
+    assert!(d.interrupt(id));
+    assert_eq!(d.get(id).unwrap().state, DownloadState::Interrupted);
+    assert!(path.exists(), "the part already here is kept");
+    assert_eq!(d.interrupted(), [id]);
+    assert!(!d.progress(id, 6, 10), "nothing moves while it is cut");
+    assert!(d.resume(id) && !d.resume(id));
+    assert!(d.interrupt(id));
+    assert!(d.finish(id, DownloadState::Cancelled), "a cut download can be given up");
+    assert!(!path.exists() && !d.resume(id));
+    let _ = fs::remove_dir_all(root);
+}
+
+#[test]
+fn the_speed_limit_is_the_smaller_of_the_users_and_the_games() {
+    let root = scratch("limit");
+    let d = Downloads::new(root.join("cache"));
+    assert_eq!((d.limit(None), d.limit(Some(500))), (None, Some(500)));
+    d.set_limit(300);
+    assert_eq!((d.limit(None), d.limit(Some(500)), d.limit(Some(100))), (Some(300), Some(300), Some(100)));
+}
+
+#[test]
+fn the_hash_is_sha_256_of_the_file() {
+    let root = scratch("hash");
+    fs::write(root.join("abc"), b"abc").unwrap();
+    assert_eq!(sha256_of(&root.join("abc")).unwrap(), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    assert!(sha256_of(&root.join("yok")).is_err());
+    let _ = fs::remove_dir_all(root);
+}

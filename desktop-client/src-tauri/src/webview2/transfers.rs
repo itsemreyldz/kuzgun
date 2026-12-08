@@ -2,6 +2,11 @@
 
 use super::*;
 
+/// The speed a running full-screen game leaves to downloads.
+fn game_limit(hooks: &Shared) -> Option<u64> {
+    hooks.pulse.active().then_some(DOWNLOAD_LIMIT)
+}
+
 pub(super) unsafe fn downloads(core: &ICoreWebView2, hooks: &Shared) -> windows_core::Result<()> {
     let core4: ICoreWebView2_4 = core.cast()?;
     let hooks = hooks.clone();
@@ -28,7 +33,7 @@ pub(super) unsafe fn downloads(core: &ICoreWebView2, hooks: &Shared) -> windows_
             };
             args.SetResultFilePath(&HSTRING::from(path.as_os_str()))?;
             // Count from the first byte: progress events are about half a second apart.
-            if hooks.pulse.active() {
+            if hooks.downloads.limit(game_limit(&hooks)).is_some() {
                 THROTTLES.with(|m| m.borrow_mut().insert(id, Throttle::new(Instant::now(), 0)));
             }
 
@@ -45,13 +50,13 @@ pub(super) unsafe fn downloads(core: &ICoreWebView2, hooks: &Shared) -> windows_
                         (progress.downloads_changed)();
                     }
                     let finished = total > 0 && received >= total as u64;
-                    if progress.pulse.active() && !finished {
+                    if let Some(limit) = progress.downloads.limit(game_limit(&progress)).filter(|_| !finished) {
                         let now = Instant::now();
                         let wait = THROTTLES.with(|m| {
                             m.borrow_mut()
                                 .entry(id)
                                 .or_insert_with(|| Throttle::new(now, received))
-                                .pause_for(now, received, DOWNLOAD_LIMIT)
+                                .pause_for(now, received, limit)
                         });
                         if let Some(wait) = wait {
                             operation.Pause()?;
@@ -71,11 +76,24 @@ pub(super) unsafe fn downloads(core: &ICoreWebView2, hooks: &Shared) -> windows_
                     operation.State(&mut now)?;
                     let end = match now {
                         COREWEBVIEW2_DOWNLOAD_STATE_COMPLETED => DownloadState::Ready,
+                        COREWEBVIEW2_DOWNLOAD_STATE_IN_PROGRESS => {
+                            if state.downloads.resume(id) {
+                                (state.downloads_changed)();
+                            }
+                            return Ok(());
+                        }
                         COREWEBVIEW2_DOWNLOAD_STATE_INTERRUPTED => {
                             // Our own throttle pausing is not a failure.
                             let mut reason = COREWEBVIEW2_DOWNLOAD_INTERRUPT_REASON::default();
                             operation.InterruptReason(&mut reason)?;
                             if reason == COREWEBVIEW2_DOWNLOAD_INTERRUPT_REASON_USER_PAUSED {
+                                return Ok(());
+                            }
+                            let mut resumable = Default::default();
+                            operation.CanResume(&mut resumable)?;
+                            if resumable.as_bool() && state.downloads.interrupt(id) {
+                                THROTTLES.with(|m| m.borrow_mut().remove(&id));
+                                (state.downloads_changed)();
                                 return Ok(());
                             }
                             DownloadState::Failed

@@ -48,6 +48,8 @@ macro_rules! app_handlers {
             ghost_burn,
             downloads_list,
             download_cancel,
+            download_resume,
+            download_hash,
             download_remove,
             download_save,
             download_reveal,

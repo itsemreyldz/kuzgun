@@ -26,6 +26,7 @@ tauri-plugin-updater = "2"
 qrcode = { version = "0.15.0", default-features = false }
 arboard = { version = "3.7.0", default-features = false }
 tokio = { version = "1.54.1", features = ["net", "io-util", "time", "rt", "sync"] }
+sha2 = "0.11.3"
 ureq = "3"
 base64 = "0.23.1"
 # Extension archives (.zip / .crx).

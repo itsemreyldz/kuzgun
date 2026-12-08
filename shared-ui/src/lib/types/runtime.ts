@@ -64,7 +64,7 @@ export interface CmdError {
   message: string;
 }
 
-export type DownloadState = 'active' | 'ready' | 'saved' | 'failed' | 'cancelled';
+export type DownloadState = 'active' | 'interrupted' | 'ready' | 'saved' | 'failed' | 'cancelled';
 
 export interface DownloadItem {
   id: number;

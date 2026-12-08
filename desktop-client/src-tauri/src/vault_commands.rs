@@ -149,6 +149,8 @@ pub(crate) fn vault_update_settings(app: AppHandle, state: State<'_, AppState>, 
         Ok(view(v))
     })?;
     state.mirror_settings(&settings);
+    #[cfg(windows)]
+    let _ = app.run_on_main_thread(crate::webview2::reset_throttles);
     tools::watch_games(&app, &state, settings.game_mode_auto);
     tools::pulse_changed(&app);
     Ok(out)

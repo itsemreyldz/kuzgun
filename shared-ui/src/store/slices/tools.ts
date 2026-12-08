@@ -250,7 +250,7 @@ export function toolsSlice(ctx: Context) {
       }
       const s = get();
       if (s.phase !== 'unlocked' || s.ghost) return;
-      busy = busy.concat(s.downloads.filter((d) => d.state === 'active').map((d) => d.pane));
+      busy = busy.concat(s.downloads.filter((d) => d.state === 'active' || d.state === 'interrupted').map((d) => d.pane));
       const keep = new Set([...visibleIds(s), ...busy]);
       set({ tabs: s.tabs.map((t) => (isLive(t) && !t.isPrivate && !keep.has(t.id) ? { ...t, asleep: true } : t)) });
     },

@@ -107,6 +107,11 @@ pub fn resume_all_downloads() {
     all.into_iter().for_each(resume_download);
 }
 
+/// The speed limit changed: averages are counted anew from here.
+pub fn reset_throttles() {
+    THROTTLES.with(|m| m.borrow_mut().clear());
+}
+
 pub fn cancel_download(id: u64) {
     if let Some(op) = OPERATIONS.with(|m| m.borrow_mut().remove(&id)) {
         // SAFETY: the COM object belongs to this (main) thread.

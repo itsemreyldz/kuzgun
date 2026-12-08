@@ -239,7 +239,7 @@ export interface UIState {
   clearHistory: () => Promise<void>;
 
   refreshDownloads: () => Promise<void>;
-  downloadAction: (id: number, action: 'cancel' | 'save' | 'remove' | 'reveal') => Promise<void>;
+  downloadAction: (id: number, action: 'cancel' | 'save' | 'remove' | 'reveal' | 'resume') => Promise<void>;
   clearSession: (clearHistory: boolean) => Promise<void>;
   restoreSession: () => void;
   dismissRestore: () => void;

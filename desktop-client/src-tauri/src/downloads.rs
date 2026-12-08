@@ -7,9 +7,11 @@
 
 use parking_lot::Mutex;
 use serde::Serialize;
+use sha2::{Digest, Sha256};
 use std::{
     fs, io,
     path::{Path, PathBuf},
+    sync::atomic::{AtomicU64, Ordering},
 };
 
 const MAX_ITEMS: usize = 200;
@@ -19,6 +21,8 @@ const MAX_NAME_CHARS: usize = 150;
 #[serde(rename_all = "snake_case")]
 pub enum DownloadState {
     Active,
+    /// The connection broke; what has arrived is kept and it can go on from there.
+    Interrupted,
     /// Complete, waiting in the session cache.
     Ready,
     /// Moved to the user's download folder.
@@ -94,16 +98,69 @@ struct Inner {
     items: Vec<DownloadItem>,
 }
 
+/// SHA-256 of a file, as lowercase hexadecimal.
+pub fn sha256_of(path: &Path) -> io::Result<String> {
+    let mut file = fs::File::open(path)?;
+    let mut hasher = Sha256::new();
+    let mut chunk = vec![0u8; 256 * 1024];
+    loop {
+        let n = io::Read::read(&mut file, &mut chunk)?;
+        if n == 0 {
+            break;
+        }
+        hasher.update(&chunk[..n]);
+    }
+    Ok(hasher.finalize().iter().map(|b| format!("{b:02x}")).collect())
+}
+
+fn running(state: DownloadState) -> bool {
+    matches!(state, DownloadState::Active | DownloadState::Interrupted)
+}
+
 pub struct Downloads {
     cache_dir: PathBuf,
     inner: Mutex<Inner>,
+    /// The user's speed limit in bytes per second; 0 means none.
+    limit: AtomicU64,
 }
 
 impl Downloads {
     /// Starts empty: whatever a previous (possibly killed) session left is deleted.
     pub fn new(cache_dir: PathBuf) -> Self {
         let _ = fs::remove_dir_all(&cache_dir);
-        Self { cache_dir, inner: Mutex::new(Inner::default()) }
+        Self { cache_dir, inner: Mutex::new(Inner::default()), limit: AtomicU64::new(0) }
+    }
+
+    pub fn set_limit(&self, bytes_per_second: u64) {
+        self.limit.store(bytes_per_second, Ordering::SeqCst);
+    }
+
+    /// The speed a download may have now, given the limit a running game asks for.
+    pub fn limit(&self, game: Option<u64>) -> Option<u64> {
+        let own = Some(self.limit.load(Ordering::SeqCst)).filter(|&n| n > 0);
+        match (own, game) {
+            (Some(a), Some(b)) => Some(a.min(b)),
+            (a, b) => a.or(b),
+        }
+    }
+
+    fn change(&self, id: u64, from: DownloadState, to: DownloadState) -> bool {
+        let mut inner = self.inner.lock();
+        let item = inner.items.iter_mut().find(|i| i.id == id && i.state == from);
+        item.map(|i| i.state = to).is_some()
+    }
+
+    pub fn interrupt(&self, id: u64) -> bool {
+        self.change(id, DownloadState::Active, DownloadState::Interrupted)
+    }
+
+    pub fn resume(&self, id: u64) -> bool {
+        self.change(id, DownloadState::Interrupted, DownloadState::Active)
+    }
+
+    pub fn interrupted(&self) -> Vec<u64> {
+        let inner = self.inner.lock();
+        inner.items.iter().filter(|i| i.state == DownloadState::Interrupted).map(|i| i.id).collect()
     }
 
     /// Register a download and return its id and the cache path to write to.
@@ -125,7 +182,7 @@ impl Downloads {
             path: path.clone(),
         });
         if inner.items.len() > MAX_ITEMS {
-            if let Some(i) = inner.items.iter().position(|i| i.state != DownloadState::Active) {
+            if let Some(i) = inner.items.iter().position(|i| !running(i.state)) {
                 let old = inner.items.remove(i);
                 self.delete_cached(&old);
             }
@@ -147,10 +204,10 @@ impl Downloads {
         before != (step(received, total), total)
     }
 
-    /// Move an active download to a final state; partial files are removed.
+    /// Move a running download to a final state; partial files are removed.
     pub fn finish(&self, id: u64, state: DownloadState) -> bool {
         let mut inner = self.inner.lock();
-        let Some(item) = inner.items.iter_mut().find(|i| i.id == id && i.state == DownloadState::Active) else {
+        let Some(item) = inner.items.iter_mut().find(|i| i.id == id && running(i.state)) else {
             return false;
         };
         item.state = state;
@@ -216,94 +273,4 @@ impl Downloads {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn scratch(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("kuzgun-dl-{name}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&dir).unwrap();
-        dir
-    }
-
-    #[test]
-    fn hostile_names_are_neutralised() {
-        for (raw, want) in [
-            ("report.pdf", "report.pdf"),
-            ("../../Windows/evil.dll", "evil.dll"),
-            ("C:\\x\\y.txt", "y.txt"),
-            ("a<b>c:d\"e|f?g*.txt", "abcdefg.txt"),
-            ("  ..hidden..  ", "hidden"),
-            ("", "indirme"),
-            ("...", "indirme"),
-            ("CON.txt", "_CON.txt"),
-            ("lpt1", "_lpt1"),
-            ("invoice\u{202e}fdp.exe", "invoicefdp.exe"),
-            ("rapor şubat.pdf", "rapor şubat.pdf"),
-        ] {
-            assert_eq!(sanitize_file_name(raw), want, "{raw:?}");
-        }
-        let long = sanitize_file_name(&format!("{}.tar", "a".repeat(400)));
-        assert!(long.chars().count() <= MAX_NAME_CHARS && long.ends_with(".tar"));
-    }
-
-    #[test]
-    fn lifecycle_cache_then_save_without_overwriting() {
-        let root = scratch("life");
-        let cache = root.join("cache");
-        let dest = root.join("Downloads");
-        let d = Downloads::new(cache.clone());
-
-        let (a, path_a) = d.begin("t1", "r.txt", "x.example", 10).unwrap();
-        let (b, path_b) = d.begin("t1", "r.txt", "x.example", 0).unwrap();
-        assert_ne!(path_a, path_b);
-        assert!(d.progress(a, 5, 10));
-        assert!(!d.progress(a, 5, 10), "no visible change");
-        assert!(d.save(a, &dest).is_err(), "still downloading");
-
-        fs::write(&path_a, b"0123456789").unwrap();
-        assert!(d.finish(a, DownloadState::Ready));
-        assert!(!d.finish(a, DownloadState::Failed), "already final");
-
-        fs::create_dir_all(&dest).unwrap();
-        fs::write(dest.join("r.txt"), b"old").unwrap();
-        let saved = d.save(a, &dest).unwrap();
-        assert_eq!(saved, dest.join("r (1).txt"));
-        assert_eq!(fs::read(dest.join("r.txt")).unwrap(), b"old");
-        assert!(!path_a.exists());
-        assert_eq!(d.get(a).unwrap().state, DownloadState::Saved);
-
-        fs::write(&path_b, b"partial").unwrap();
-        assert!(d.finish(b, DownloadState::Cancelled));
-        assert!(!path_b.exists(), "partial file removed");
-        assert_eq!(d.list().len(), 2);
-        assert_eq!(d.list()[0].id, b, "newest first");
-
-        d.remove(a);
-        assert!(saved.exists(), "removing the entry keeps the user's file");
-        d.wipe();
-        assert!(d.list().is_empty() && !cache.exists() && saved.exists());
-        let _ = fs::remove_dir_all(root);
-    }
-
-    #[test]
-    fn a_new_session_starts_with_an_empty_cache() {
-        let root = scratch("fresh");
-        let cache = root.join("cache");
-        fs::create_dir_all(&cache).unwrap();
-        fs::write(cache.join("left-over.bin"), b"x").unwrap();
-        let _d = Downloads::new(cache.clone());
-        assert!(!cache.exists());
-        let _ = fs::remove_dir_all(root);
-    }
-
-    #[test]
-    fn the_local_path_is_never_sent_to_the_ui() {
-        let root = scratch("wire");
-        let d = Downloads::new(root.join("cache"));
-        d.begin("t1", "a.bin", "x.example", 4).unwrap();
-        let json = serde_json::to_string(&d.list()).unwrap();
-        assert!(json.contains(r#""state":"active""#) && !json.contains("cache"));
-        let _ = fs::remove_dir_all(root);
-    }
-}
+mod tests;

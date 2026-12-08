@@ -68,7 +68,7 @@ mod webview2;
 #[cfg(feature = "e2e")]
 mod e2e;
 
-use downloads::{DownloadItem, DownloadState, Downloads};
+use downloads::{sha256_of, DownloadItem, DownloadState, Downloads};
 
 mod vault_commands;
 use vault_commands::*;
@@ -189,6 +189,7 @@ impl AppState {
     }
 
     fn mirror_settings(&self, s: &Settings) {
+        self.downloads.set_limit(u64::from(s.download_limit_kbps) * 1024);
         self.shield.set_enabled(s.shield_enabled);
         self.panes.guards.set(s.strip_tracking, s.lookalike_warning);
         self.panes.guards.set_public_shield(s.public_wifi_shield);

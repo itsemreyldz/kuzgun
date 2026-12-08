@@ -1,14 +1,19 @@
+import { useState } from 'react';
 import { tx } from '../lib/lang';
 import { activeTab, useUI } from '../store';
 import { bridge, toCmdError } from '../lib/bridge';
+import { KIND_LABELS, kindOf, type Kind } from '../lib/downloadKinds';
 import { errorText } from '../i18n';
 import type { DownloadItem, DownloadState } from '../lib/types';
-import { Button, Drawer, Empty } from './ui';
+import { Button, Drawer, Empty, inputClass } from './ui';
 import { DownloadIcon } from './icons';
 
 const STATE_LABEL: Record<DownloadState, string> = {
   get active() {
     return tx('İNDİRİLİYOR');
+  },
+  get interrupted() {
+    return tx('YARIDA KALDI');
   },
   get ready() {
     return tx('GEÇİCİ (KAPANINCA SİLİNİR)');
@@ -36,7 +41,55 @@ export function formatBytes(n: number): string {
   return `${v.toFixed(v < 10 ? 1 : 0).replace('.', ',')} ${units[i]}`;
 }
 
+const say = (e: unknown) => {
+  const err = toCmdError(e);
+  useUI.getState().showToast(errorText(err.code, err.message));
+};
+
+/** The file's SHA-256 beside the one the publisher gave. */
+function Hash({ hash }: { hash: string }) {
+  const [expected, setExpected] = useState('');
+  const wanted = expected.trim().toLowerCase();
+  return (
+    <div className="mt-2 space-y-1.5">
+      <p className="font-mono text-[11px] break-all text-ink-dim">{hash}</p>
+      <input aria-label={tx('Beklenen SHA-256')} placeholder={tx('Beklenen SHA-256')} className={`${inputClass} font-mono !text-[11px]`} value={expected} onChange={(e) => setExpected(e.target.value)} />
+      {wanted && (
+        <p role="status" className={`text-xs ${wanted === hash ? 'text-accent' : 'text-danger-ink'}`}>
+          {wanted === hash ? tx('Eşleşiyor.') : tx('Eşleşmiyor: dosya beklenenden farklı.')}
+        </p>
+      )}
+    </div>
+  );
+}
+
+const LIMITS = [0, 256, 1024, 2048, 5120, 10240];
+
+function SpeedLimit() {
+  const settings = useUI((s) => s.vault?.data.settings);
+  if (!settings) return null;
+  const label = (kb: number) => (kb === 0 ? tx('Sınırsız') : kb < 1024 ? `${kb} KB/s` : `${kb / 1024} MB/s`);
+  return (
+    <label className="flex items-center justify-between gap-3 border-t border-line px-3 py-2 text-[13px]">
+      {tx('İndirme başına hız sınırı')}
+      <select
+        className={`${inputClass} !w-32`}
+        value={settings.download_limit_kbps}
+        onChange={(e) => void useUI.getState().saveSettings({ ...settings, download_limit_kbps: Number(e.target.value) })}
+      >
+        {LIMITS.map((kb) => (
+          <option key={kb} value={kb}>
+            {label(kb)}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 function Row({ d }: { d: DownloadItem }) {
+  const [hash, setHash] = useState('');
+  const running = d.state === 'active' || d.state === 'interrupted';
   const act = useUI((s) => s.downloadAction);
   const page = useUI((s) => (activeTab(s)?.url?.startsWith('http') ? activeTab(s)!.id : null));
   const percent = d.total > 0 ? Math.floor((d.received / d.total) * 100) : null;
@@ -46,8 +99,7 @@ function Row({ d }: { d: DownloadItem }) {
       await bridge.shelfUpload(page!, d.id);
       useUI.getState().showToast(tx('{0} sayfanın yükleme kutusuna verildi.', d.file_name));
     } catch (e) {
-      const err = toCmdError(e);
-      useUI.getState().showToast(errorText(err.code, err.message));
+      say(e);
     }
   };
   return (
@@ -66,10 +118,10 @@ function Row({ d }: { d: DownloadItem }) {
       </p>
       <p className="telemetry mt-0.5 text-ink-faint">
         <span className={d.state === 'failed' ? 'text-danger-ink' : d.state === 'ready' ? 'text-warn' : ''}>{STATE_LABEL[d.state]}</span> •{' '}
-        {d.state === 'active' ? `${formatBytes(d.received)}${d.total ? ` / ${formatBytes(d.total)}` : ''}` : formatBytes(d.total || d.received)}
+        {running ? `${formatBytes(d.received)}${d.total ? ` / ${formatBytes(d.total)}` : ''}` : formatBytes(d.total || d.received)}
         {d.host ? ` • ${d.host}` : ''}
       </p>
-      {d.state === 'active' && (
+      {running && (
         <div className="mt-2 flex items-center gap-2">
           <div
             role="progressbar"
@@ -84,14 +136,25 @@ function Row({ d }: { d: DownloadItem }) {
           <span className="w-9 text-right font-mono text-[11px] text-ink-dim">{percent === null ? '…' : `%${percent}`}</span>
         </div>
       )}
-      <div className="mt-2 flex justify-end gap-1">
-        {d.state === 'active' ? (
+      {hash && <Hash hash={hash} />}
+      <div className="mt-2 flex flex-wrap justify-end gap-1">
+        {running ? (
           <Button variant="quiet" onClick={() => void act(d.id, 'cancel')}>
             {tx('İptal')}
           </Button>
         ) : (
           <Button variant="quiet" onClick={() => void act(d.id, 'remove')}>
             {d.state === 'ready' ? tx('Sil') : tx('Listeden kaldır')}
+          </Button>
+        )}
+        {d.state === 'interrupted' && (
+          <Button variant="primary" onClick={() => void act(d.id, 'resume')}>
+            {tx('Sürdür')}
+          </Button>
+        )}
+        {usable && !hash && (
+          <Button variant="quiet" onClick={() => void bridge.downloadHash(d.id).then(setHash, say)}>
+            SHA-256
           </Button>
         )}
         {d.state === 'ready' && (
@@ -113,8 +176,28 @@ function Row({ d }: { d: DownloadItem }) {
 /** Zero-trace downloads: files wait in a session cache until the user keeps them. */
 export function DownloadsDrawer() {
   const downloads = useUI((s) => s.downloads);
+  const [only, setOnly] = useState<Kind | null>(null);
+  const kinds = [...new Set(downloads.map((d) => kindOf(d.file_name)))];
+  // A filter whose files are all gone would leave an empty list behind.
+  const chosen = only && kinds.includes(only) ? only : null;
+  const shown = chosen ? downloads.filter((d) => kindOf(d.file_name) === chosen) : downloads;
   return (
     <Drawer title={tx('İndirmeler')} onClose={() => useUI.getState().setPanel(null)}>
+      {kinds.length > 1 && (
+        <div role="group" aria-label={tx('Dosya türü')} className="flex flex-wrap gap-1 border-b border-line px-3 py-2">
+          {[null, ...kinds].map((kind) => (
+            <button
+              key={kind ?? 'all'}
+              type="button"
+              aria-pressed={chosen === kind}
+              onClick={() => setOnly(kind)}
+              className={`cursor-pointer rounded-md border px-2.5 py-1 text-xs ${chosen === kind ? 'border-accent/60 text-ink' : 'border-line text-ink-dim hover:text-ink'}`}
+            >
+              {kind ? tx(KIND_LABELS[kind]) : tx('Tümü')}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="min-h-0 flex-1 overflow-y-auto p-3">
         {downloads.length === 0 ? (
           <Empty icon={<DownloadIcon width={24} height={24} />} title={tx('Bu oturumda indirme yok')}>
@@ -122,12 +205,13 @@ export function DownloadsDrawer() {
           </Empty>
         ) : (
           <ul className="space-y-2" aria-label={tx('İndirme listesi')}>
-            {downloads.map((d) => (
+            {shown.map((d) => (
               <Row key={d.id} d={d} />
             ))}
           </ul>
         )}
       </div>
+      <SpeedLimit />
       <p className="border-t border-line p-3 text-xs text-ink-dim">
         {tx('Dosyayı yükleme kutusuna sürükleyebilirsiniz. Kaydetmedikleriniz ve bu liste, temizlikte ve kapanışta silinir.')}
       </p>
