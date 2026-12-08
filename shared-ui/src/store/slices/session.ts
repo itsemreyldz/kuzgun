@@ -75,6 +75,16 @@ export function sessionSlice(ctx: Context) {
       }
     },
 
+    async recoverWithShares(parts, newPassword) {
+      set({ busy: true, error: null });
+      try {
+        enterBrowser(await bridge.sharesRecover(parts, newPassword));
+        get().showToast(tx('Parolanız değişti. Eski kurtarma parçaları artık geçersiz; Ayarlar’dan yenilerini oluşturun.'));
+      } catch (e) {
+        set({ error: toCmdError(e), busy: false });
+      }
+    },
+
     async restoreVault(path, password) {
       set({ busy: true, error: null });
       try {

@@ -122,6 +122,7 @@ export interface UIState {
   openHanded: () => Promise<void>;
   unlock: (password: string) => Promise<boolean>;
   unlockWithDevice: () => Promise<void>;
+  recoverWithShares: (parts: string[], newPassword: string) => Promise<void>;
   restoreVault: (path: string, password: string) => Promise<void>;
   fillPersona: () => Promise<void>;
   /** Fill the sign-up form on screen with an alias and a new password. */

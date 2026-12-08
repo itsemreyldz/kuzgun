@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { HelloSetting } from '../../components/HelloSetting';
 import { LanguageSelect } from '../../components/LanguageSelect';
 import { RecoverySetting } from '../../components/RecoverySetting';
+import { SharesSetting } from '../../components/SharesSetting';
 import { DecoyVault, SnoozedList } from '../../components/SettingsExtras';
 import { UsbKey } from '../../components/UsbKey';
 import { Button } from '../../components/ui';
@@ -183,6 +184,7 @@ export const SECTIONS: Section[] = [
     rows: [
       { kind: 'custom', id: 'hello', label: mark('Windows Hello ile açma'), render: () => <HelloSetting /> },
       { kind: 'custom', id: 'recovery', label: mark('Kurtarma paketi'), render: () => <RecoverySetting /> },
+      { kind: 'custom', id: 'shares', label: mark('Parola kurtarma parçaları'), render: () => <SharesSetting /> },
       { kind: 'custom', id: 'decoy', label: mark('Zorlama altında ikinci parola'), render: () => <DecoyVault /> },
       { kind: 'custom', id: 'usb', label: mark('USB anahtarı'), render: () => <UsbKey /> },
     ],

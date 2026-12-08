@@ -221,6 +221,12 @@ export interface OpenedDocument {
   pages: number;
 }
 
+/** Split recovery keys: how many parts were made and how many are needed. */
+export interface SharesStatus {
+  needed: number;
+  total: number;
+}
+
 export interface HelloStatus {
   supported: boolean;
   enabled: boolean;

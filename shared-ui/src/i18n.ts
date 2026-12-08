@@ -106,6 +106,15 @@ export const ERRORS: Record<string, string> = {
   get no_upload_box() {
     return tx('Bu sayfada dosya yükleme kutusu bulunamadı. Dosyayı sayfaya sürükleyebilirsiniz.');
   },
+  get share_typo() {
+    return tx('Parçalardan biri yanlış yazılmış.');
+  },
+  get share_set() {
+    return tx('Parçalardan biri başka veya eski bir sete ait.');
+  },
+  get share_few() {
+    return tx('Yeterli sayıda farklı parça girilmedi.');
+  },
   get small_picture() {
     return tx('Bu resim paket için küçük. Daha büyük bir resim seçin.');
   },

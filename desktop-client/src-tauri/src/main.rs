@@ -68,6 +68,7 @@ mod passwords;
 mod phone;
 mod proof;
 mod proxy;
+mod shares;
 mod shelf;
 mod shortcuts;
 mod shred;

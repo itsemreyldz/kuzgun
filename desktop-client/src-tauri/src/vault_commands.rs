@@ -150,6 +150,9 @@ pub(crate) async fn vault_change_password(state: State<'_, AppState>, new_passwo
     .await
     .map_err(CmdError::internal)?;
     let out = view(&vault);
+    if res.is_ok() {
+        crate::shares::forget_password_copies(vault.dir());
+    }
     *state.vault.lock() = Some(vault);
     res?;
     Ok(out)

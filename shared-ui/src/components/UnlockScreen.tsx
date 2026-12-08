@@ -1,10 +1,13 @@
 import { tx } from '../lib/lang';
-import { useEffect, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react';
 import { bridge } from '../lib/bridge';
 import { useUI } from '../store';
 import { Emblem, Wordmark } from '../features/brand/Brand';
 import { errorText, TAGLINE } from '../i18n';
 import { Button, Field, Telemetry } from './ui';
+import type { SharesStatus } from '../lib/types';
+
+const SharesRecover = lazy(() => import('./SharesRecover').then((m) => ({ default: m.SharesRecover })));
 
 export function UnlockScreen() {
   const unlock = useUI((s) => s.unlock);
@@ -12,12 +15,15 @@ export function UnlockScreen() {
   const error = useUI((s) => s.error);
   const [pw, setPw] = useState('');
   const [device, setDevice] = useState(false);
+  const [parts, setParts] = useState<SharesStatus | null>(null);
+  const [recovering, setRecovering] = useState(false);
 
   useEffect(() => {
     void bridge.helloStatus().then(
       (s) => setDevice(s.supported && s.enabled),
       () => setDevice(false),
     );
+    void bridge.sharesStatus().then(setParts, () => setParts(null));
   }, []);
 
   async function submit(e: FormEvent) {
@@ -38,6 +44,11 @@ export function UnlockScreen() {
           <Wordmark height={18} />
         </h1>
         <p className="mb-5 text-sm text-ink-dim">{tx(TAGLINE)}</p>
+        {recovering && parts ? (
+          <Suspense fallback={null}>
+            <SharesRecover needed={parts.needed} onBack={() => (useUI.setState({ error: null }), setRecovering(false))} />
+          </Suspense>
+        ) : (
         <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
           <Field
             label={tx('Ana parola')}
@@ -56,7 +67,13 @@ export function UnlockScreen() {
               {tx('Windows Hello ile aç')}
             </Button>
           )}
+          {parts && (
+            <button type="button" className="text-xs text-ink-dim underline hover:text-ink" onClick={() => (useUI.setState({ error: null }), setRecovering(true))}>
+              {tx('Parolamı unuttum: kurtarma parçalarıyla aç')}
+            </button>
+          )}
         </form>
+        )}
       </div>
       <Telemetry blocked={0} active={false} />
     </main>

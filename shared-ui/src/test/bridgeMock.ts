@@ -301,6 +301,10 @@ export const bridgeModule = {
     helloEnable: fn(),
     helloDisable: fn(),
     helloUnlock: fn(),
+    sharesStatus: fn(),
+    sharesCreate: fn(),
+    sharesRemove: fn(),
+    sharesRecover: fn(),
     recoverySave: fn(),
     recoveryHide: fn(),
     recoveryPick: fn(),
@@ -459,6 +463,8 @@ export function resetBridgeMock() {
   b.helloStatus!.mockResolvedValue({ supported: false, enabled: false });
   b.helloEnable!.mockResolvedValue(undefined);
   b.helloDisable!.mockResolvedValue(undefined);
+  b.sharesStatus!.mockResolvedValue(null);
+  b.sharesRemove!.mockResolvedValue(undefined);
   b.documentsList!.mockResolvedValue([]);
   b.bagList!.mockResolvedValue([]);
   b.bagSave!.mockResolvedValue(undefined);

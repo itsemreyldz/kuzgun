@@ -56,6 +56,7 @@ pub mod rates;
 pub mod recall;
 pub mod records;
 pub mod recovery;
+pub mod shares;
 pub mod shield;
 pub mod sites;
 pub mod storage;
