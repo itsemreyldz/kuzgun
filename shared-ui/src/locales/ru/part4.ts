@@ -73,6 +73,15 @@ const part: Dictionary = {
   "Kasanız hazır. İsterseniz diğer tarayıcıdaki yer imlerinizi ve parolalarınızı alın.": "Хранилище готово. При желании перенесите закладки и пароли из другого браузера.",
   "Açık sekmeler eklendi.": "Открытые вкладки добавлены.",
   "KUZGUN’u başlat": "Запустить KUZGUN",
+  "Hızlı erişim": "Быстрый доступ",
+  "Bugün korunanlar": "Защищено сегодня",
+  "Haber akışı": "Лента новостей",
+  "Kasa özeti": "Сводка хранилища",
+  "Notlar": "Заметки",
+  "Tüm komutlar": "Все команды",
+  "Hızlı eylemler": "Быстрые действия",
+  "Sayfayı düzenle": "Настроить",
+  "Gösterilecek bölümler": "Показываемые разделы",
 };
 
 export default part;

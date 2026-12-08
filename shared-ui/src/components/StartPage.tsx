@@ -6,6 +6,7 @@ import { useUI } from '../store';
 import { sessionLine } from '../lib/digest';
 import { shortUrl } from '../lib/telemetry';
 import { NewsCard, PrivacyToday, QuickAccess, QuickNote, Stat } from './HomeCards';
+import { HomeDeck, type HomeModule } from './HomeDeck';
 import { Button } from './ui';
 import { Lockup } from '../features/brand/Brand';
 import { EyeOffIcon, SearchIcon } from './icons';
@@ -48,6 +49,7 @@ export function StartPage({ tabId }: { tabId: string }) {
   const restore = useUI((s) => s.restore);
   const data = vault?.data;
   const turkish = useUI((s) => s.lang === 'tr');
+  const shown = (id: HomeModule) => !data?.settings.home_hidden.includes(id);
 
   if (tab?.isPrivate) {
     return (
@@ -77,6 +79,8 @@ export function StartPage({ tabId }: { tabId: string }) {
 
         <SearchBox tabId={tabId} />
 
+        <HomeDeck />
+
         {containerOf(tab?.container) && <p className="text-[13px] text-ink-dim">{containerHint(containerOf(tab?.container)!)}</p>}
 
         {vault?.recovered && (
@@ -102,15 +106,15 @@ export function StartPage({ tabId }: { tabId: string }) {
 
         <ParcelCard tabId={tabId} />
 
-        <QuickAccess />
+        {shown('quick') && <QuickAccess />}
 
-        <PrivacyToday blocked={stats?.blocked_total ?? 0} />
+        {shown('today') && <PrivacyToday blocked={stats?.blocked_total ?? 0} />}
 
-        <QuickNote />
+        {shown('note') && <QuickNote />}
 
-        <NewsCard />
+        {shown('news') && <NewsCard />}
 
-        <section aria-labelledby="privacy-h">
+        {shown('vault') && <section aria-labelledby="privacy-h">
           <h2 id="privacy-h" className="telemetry mb-2 text-ink-faint">
             {tx('KASA VE GİZLİLİK ÖZETİ')}
           </h2>
@@ -136,7 +140,7 @@ export function StartPage({ tabId }: { tabId: string }) {
             {tx('Kasanız bu cihazda şifreli durur')}
             {vault?.key_locked ? tx(' ve anahtarı diske hiç yazılmaz.') : '.'}{' '}{tx('Sunucu veya hesap yoktur.')}
           </p>
-        </section>
+        </section>}
       </div>
     </div>
   );

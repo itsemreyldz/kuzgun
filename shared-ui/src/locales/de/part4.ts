@@ -73,6 +73,15 @@ const part: Dictionary = {
   "Kasanız hazır. İsterseniz diğer tarayıcıdaki yer imlerinizi ve parolalarınızı alın.": "Ihr Tresor ist bereit. Holen Sie auf Wunsch Lesezeichen und Passwörter aus dem anderen Browser.",
   "Açık sekmeler eklendi.": "Offene Tabs hinzugefügt.",
   "KUZGUN’u başlat": "KUZGUN starten",
+  "Hızlı erişim": "Schnellzugriff",
+  "Bugün korunanlar": "Heute geschützt",
+  "Haber akışı": "Nachrichten",
+  "Kasa özeti": "Tresor-Übersicht",
+  "Notlar": "Notizen",
+  "Tüm komutlar": "Alle Befehle",
+  "Hızlı eylemler": "Schnellaktionen",
+  "Sayfayı düzenle": "Seite anpassen",
+  "Gösterilecek bölümler": "Sichtbare Bereiche",
 };
 
 export default part;

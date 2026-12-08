@@ -412,6 +412,22 @@ describe('start and error pages', () => {
     expect(useUI.getState().tabs.map((t) => t.title)).toEqual(['Eski sayfa']);
   });
 
+  it('runs quick actions and puts sections away for good', async () => {
+    b.updateSettings.mockImplementation(async (settings) => makeVault({ settings }));
+    const user = await bootApp();
+    const page = screen.getByTestId('start-page');
+    expect(within(page).getByRole('region', { name: 'HIZLI NOT' })).toBeInTheDocument();
+    await user.click(within(page).getByRole('button', { name: 'Sayfayı düzenle' }));
+    await user.click(within(page).getByRole('checkbox', { name: 'Hızlı not' }));
+    expect(within(page).queryByRole('region', { name: 'HIZLI NOT' })).toBeNull();
+    expect(b.updateSettings).toHaveBeenLastCalledWith(expect.objectContaining({ home_hidden: ['note'] }));
+    await user.click(within(page).getByRole('checkbox', { name: 'Hızlı not' }));
+    expect(within(page).getByRole('region', { name: 'HIZLI NOT' })).toBeInTheDocument();
+
+    await user.click(within(page).getByRole('button', { name: 'İndirmeler' }));
+    expect(useUI.getState().panel).toBe('downloads');
+  });
+
   it('reopens the previous session by itself when asked to', async () => {
     await bootApp({
       settings: { ...makeVault().data.settings, restore_session: true },

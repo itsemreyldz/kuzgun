@@ -73,6 +73,15 @@ const part: Dictionary = {
   "Kasanız hazır. İsterseniz diğer tarayıcıdaki yer imlerinizi ve parolalarınızı alın.": "Su caja fuerte está lista. Si quiere, traiga marcadores y contraseñas del otro navegador.",
   "Açık sekmeler eklendi.": "Pestañas abiertas añadidas.",
   "KUZGUN’u başlat": "Iniciar KUZGUN",
+  "Hızlı erişim": "Acceso rápido",
+  "Bugün korunanlar": "Protegido hoy",
+  "Haber akışı": "Noticias",
+  "Kasa özeti": "Resumen de la caja",
+  "Notlar": "Notas",
+  "Tüm komutlar": "Todos los comandos",
+  "Hızlı eylemler": "Acciones rápidas",
+  "Sayfayı düzenle": "Personalizar",
+  "Gösterilecek bölümler": "Secciones visibles",
 };
 
 export default part;
