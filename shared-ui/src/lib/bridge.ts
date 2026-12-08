@@ -261,6 +261,7 @@ export const bridge = {
   panesAudible: () => call<string[]>('panes_audible'),
   /** Move the keyboard from a page webview back to the browser UI. */
   shellFocus: () => call<void>('shell_focus'),
+  paneFocus: (id: string) => call<void>('pane_focus', { id }),
 
   /** Browsers on this PC that have bookmarks (only their bookmark files are read). */
   importSources: () => call<ImportSource[]>('import_sources'),

@@ -24,6 +24,10 @@ export interface Settings {
   /** Alt+Space opens the quick launcher. */
   launcher: boolean;
   beta_channel: boolean;
+  keyboard_mode: boolean;
+  single_keys: Record<string, string>;
+  shortcuts: Record<string, string>;
+  high_contrast: boolean;
   dpi_optimize: boolean;
   /** Load the user's browser extensions (takes effect after a restart). */
   extensions_enabled: boolean;

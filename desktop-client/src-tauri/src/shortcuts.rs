@@ -4,8 +4,10 @@
 //! WebView2 accelerator hook and by the page-script fallback on other engines.
 
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::sync::RwLock;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Shortcut {
     NewTab,
@@ -35,6 +37,9 @@ pub enum Shortcut {
     Macro7,
     Macro8,
     Macro9,
+    /// Keyboard mode’s tab switching: at once, without the switcher.
+    TabLeft,
+    TabRight,
 }
 
 const VK_TAB: u32 = 0x09;
@@ -88,6 +93,58 @@ pub fn from_key(vk: u32, ctrl: bool, shift: bool, alt: bool) -> Option<Shortcut>
     }
 }
 
+/// What a key press means once the user's own choices are counted.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Pressed {
+    Run(Shortcut),
+    /// A default that was given other keys: it does nothing, here or in the page.
+    Swallow,
+    Pass,
+}
+
+/// Shortcut → combination, as the open vault has it.
+static CHOSEN: RwLock<BTreeMap<Shortcut, String>> = RwLock::new(BTreeMap::new());
+
+/// Take the user's choices (an empty map restores the defaults).
+pub fn choose(custom: &BTreeMap<String, String>) {
+    let usable = custom
+        .iter()
+        .filter(|(_, combo)| core_vault::keymap::combo_ok(combo))
+        .filter_map(|(name, combo)| Some((Shortcut::parse(name)?, combo.clone())))
+        .collect();
+    *CHOSEN.write().unwrap_or_else(std::sync::PoisonError::into_inner) = usable;
+}
+
+/// `ctrl+shift+e`, for the keys a shortcut can use.
+fn combo(vk: u32, ctrl: bool, shift: bool, alt: bool) -> Option<String> {
+    let key = match vk {
+        VK_TAB => "tab".to_string(),
+        0x70..=0x7B => format!("f{}", vk - 0x6F),
+        _ => char::from(u8::try_from(vk).ok().filter(u8::is_ascii_alphanumeric)?.to_ascii_lowercase()).to_string(),
+    };
+    let mods = [(ctrl, "ctrl+"), (alt, "alt+"), (shift, "shift+")];
+    Some(mods.iter().filter(|(held, _)| *held).map(|(_, name)| *name).chain([key.as_str()]).collect())
+}
+
+fn read(chosen: &BTreeMap<Shortcut, String>, vk: u32, ctrl: bool, shift: bool, alt: bool) -> Pressed {
+    let default = from_key(vk, ctrl, shift, alt);
+    // AltGr arrives as Ctrl+Alt: that is typing.
+    if let Some(pressed) = (!(ctrl && alt)).then(|| combo(vk, ctrl, shift, alt)).flatten() {
+        if let Some((action, _)) = chosen.iter().find(|(_, keys)| **keys == pressed) {
+            return Pressed::Run(*action);
+        }
+    }
+    match default {
+        Some(action) if chosen.contains_key(&action) => Pressed::Swallow,
+        Some(action) => Pressed::Run(action),
+        None => Pressed::Pass,
+    }
+}
+
+pub fn pressed(vk: u32, ctrl: bool, shift: bool, alt: bool) -> Pressed {
+    read(&CHOSEN.read().unwrap_or_else(std::sync::PoisonError::into_inner), vk, ctrl, shift, alt)
+}
+
 impl Shortcut {
     /// Parse the wire name sent by the page-script fallback.
     pub fn parse(name: &str) -> Option<Self> {
@@ -139,6 +196,21 @@ mod tests {
         assert_eq!(alt(b'F'), None);
         assert_eq!(from_key(u32::from(b'D'), false, true, true), None);
         assert_eq!(from_key(u32::from(b'S'), true, false, true), None);
+    }
+
+    #[test]
+    fn a_reassigned_shortcut_moves_and_its_default_goes_quiet() {
+        let chosen = BTreeMap::from([(NewTab, "ctrl+e".to_string()), (Reading, "f6".to_string())]);
+        let key = |c: u8| u32::from(c);
+        assert_eq!(read(&chosen, key(b'E'), true, false, false), Pressed::Run(NewTab));
+        assert_eq!(read(&chosen, key(b'T'), true, false, false), Pressed::Swallow);
+        assert_eq!(read(&chosen, 0x75, false, false, false), Pressed::Run(Reading));
+        assert_eq!(read(&chosen, key(b'R'), false, false, true), Pressed::Swallow);
+        assert_eq!(read(&chosen, key(b'W'), true, false, false), Pressed::Run(CloseTab));
+        assert_eq!(read(&chosen, key(b'E'), true, false, true), Pressed::Pass, "AltGr+E types €");
+        assert_eq!(read(&chosen, key(b'E'), false, false, false), Pressed::Pass);
+        let shifted = BTreeMap::from([(Reading, "alt+shift+g".to_string())]);
+        assert_eq!(read(&shifted, key(b'G'), false, true, true), Pressed::Run(Reading));
     }
 
     #[test]

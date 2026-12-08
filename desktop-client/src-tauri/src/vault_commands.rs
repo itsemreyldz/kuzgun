@@ -130,6 +130,7 @@ pub(crate) fn vault_lock(app: AppHandle, state: State<'_, AppState>) {
     state.panes.guards.forget();
     state.panes.guards.set_focus(None);
     state.forms.clear();
+    crate::shortcuts::choose(&Default::default());
     media::forget();
     state.panes.guards.set(true, true);
     state.panes.guards.set_public_shield(true);

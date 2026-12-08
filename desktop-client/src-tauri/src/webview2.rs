@@ -308,13 +308,17 @@ unsafe fn keyboard_and_focus(
             args.VirtualKey(&mut key)?;
             // VK_CONTROL, VK_SHIFT, VK_MENU
             let held = |vk: i32| GetKeyState(vk) < 0;
-            if let Some(shortcut) = shortcuts::from_key(key, held(0x11), held(0x10), held(0x12)) {
-                args.SetHandled(true)?;
-                match shortcut {
-                    Shortcut::Reload => page.Reload()?,
-                    Shortcut::Ghost => (keys.emit)(PaneEvent::Ghost),
-                    action => (keys.emit)(PaneEvent::Shortcut { id: keys.id.clone(), action }),
+            match shortcuts::pressed(key, held(0x11), held(0x10), held(0x12)) {
+                shortcuts::Pressed::Run(shortcut) => {
+                    args.SetHandled(true)?;
+                    match shortcut {
+                        Shortcut::Reload => page.Reload()?,
+                        Shortcut::Ghost => (keys.emit)(PaneEvent::Ghost),
+                        action => (keys.emit)(PaneEvent::Shortcut { id: keys.id.clone(), action }),
+                    }
                 }
+                shortcuts::Pressed::Swallow => args.SetHandled(true)?,
+                shortcuts::Pressed::Pass => {}
             }
             Ok(())
         })),

@@ -37,6 +37,8 @@ pub struct ToolsConfig {
     pub sites: BTreeMap<String, SitePrefs>,
     pub accent: String,
     pub hints: bool,
+    /// Keyboard mode: key → action; empty when it is off.
+    pub keys: BTreeMap<String, &'static str>,
     pub gestures: bool,
     /// Link preview: "", "alt" (while Alt is held) or "hover".
     pub preview: &'static str,

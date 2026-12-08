@@ -129,7 +129,11 @@ node --test "website/test/*.test.mjs" "scripts/test/*.test.mjs"
   kalıyor; 2.0’da düzeltildi.
   Sınırlar: gerçek imzalı indirme, kurulum ve geri dönüş denenemedi (yayımlanmış bir 2.0 sürümü gerekir); sistem
   bildirimi testte görülmedi; Beta dosyası ve iş akışındaki değişiklik ilk etiketle çalışacak.
-- [ ] Faz 16 — erişilebilirlik, klavye kipi, ses komutları
+- [x] Faz 16 — harfle bağlantı seçme ve sesli komutlar zaten vardı; eklenen: klavye kipi (tek tuşla sekme, kaydırma,
+  geri/ileri; kapalı gelir), değiştirilebilir kısayol haritası, yüksek kontrast, "Kuzgun" uyandırma sözcüklü eller
+  serbest dinleme, ekran okuyucu için adsız denetim testi. Pencere testi zt-keys 3/3.
+  Sınırlar: eller serbest gerçek mikrofon ve ses sunucusuyla denenmedi; Narrator ile elle gezilmedi; sentetik
+  testler Ctrl+Tab geçişini ve AltGr’yi gerçek klavyeyle denemez; kip değişikliği yeni açılan sayfalarda geçerli.
 - [ ] Faz 17 — biyometrik kilit (cihaz PIN'i yok), zeroize
 - [ ] Faz 18 — Android arayüzü ve süper güçler
 - [ ] Faz 19 — imzalı Android APK hattı

@@ -1,6 +1,7 @@
 // Split view, addresses, shortcuts and macros.
 import { tx } from '../../lib/lang';
 import { bridge } from '../../lib/bridge';
+import { panes } from '../../lib/panes';
 import { normalizeInput, searchBase, titleFor } from '../../lib/url';
 import { type Panel, SPLIT_MIN, SPLIT_MAX, type UIState } from '../types';
 import { closedOverlays, visibleIds, activeTab, isLive, pinnedFirst, enforceLiveLimit } from '../model';
@@ -169,6 +170,15 @@ export function navigationSlice(ctx: Context) {
         case 'reading':
           s.toggleReading();
           break;
+        case 'tab_left':
+        case 'tab_right': {
+          s.cycleTab(action === 'tab_right' ? 1 : -1);
+          const now = get().tabs.find((t) => t.id === get().activeTabId);
+          // The next single key must reach whatever is shown now.
+          if (now?.url && !now.view) void panes.whenShown().then(() => bridge.paneFocus(now.id)).catch(() => {});
+          else void bridge.shellFocus().catch(() => {});
+          break;
+        }
         case 'reopen_tab':
           set(closedOverlays);
           s.reopenTab();

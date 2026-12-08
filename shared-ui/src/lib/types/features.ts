@@ -203,7 +203,10 @@ export type ShortcutAction =
   | 'reading'
   | 'read_area'
   | 'qr_code'
-  | 'reopen_tab';
+  | 'reopen_tab'
+  /** Keyboard mode: the next tab at once, without the switcher. */
+  | 'tab_left'
+  | 'tab_right';
 
 /** Messages from native page webviews (`kuzgun://pane`). */
 export type PaneEvent =

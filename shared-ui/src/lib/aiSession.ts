@@ -9,6 +9,8 @@ import { bridge, toCmdError } from './bridge';
 import { panes } from './panes';
 import * as ai from './ai';
 import { scanTerms } from './termsScan';
+import { afterWakeWord, listen } from './handsFree';
+import { base64 } from './recorder';
 import type { PaneEvent, Region } from './types';
 
 export { useAi, type Answer };
@@ -253,10 +255,54 @@ export async function heard(audio: string, mime: string): Promise<string> {
 
 export const failed = message;
 
+// ───────────────────────────── hands free ─────────────────────────────
+
+let listening = 0;
+let stopListening: (() => void) | null = null;
+let hearing = false;
+
+async function sentence(audio: Blob, run: number): Promise<void> {
+  // One at a time: while a sentence is being read, later ones are dropped.
+  if (hearing) return;
+  hearing = true;
+  try {
+    const said = await heard(await base64(audio), 'audio/webm');
+    const rest = run === listening ? afterWakeWord(said) : null;
+    if (!rest) return;
+    const command = ai.parseVoiceCommand(rest);
+    if (!command) return void toast(tx('Komut olarak anlaşılamadı: “{0}”', rest));
+    if (command.kind === 'summarize') useUI.getState().setPanel('ai');
+    runCommand(command);
+  } catch (e) {
+    toast(message(e));
+    await setHandsFree(false);
+  } finally {
+    hearing = false;
+  }
+}
+
+export async function setHandsFree(on: boolean): Promise<void> {
+  const run = ++listening;
+  stopListening?.();
+  stopListening = null;
+  useAi.setState({ handsFree: false });
+  if (!on) return;
+  try {
+    const off = await listen((audio) => void sentence(audio, run));
+    // Switched off, or locked, while the microphone was being opened.
+    if (run !== listening) return off();
+    stopListening = off;
+    useAi.setState({ handsFree: true });
+  } catch (e) {
+    useAi.setState({ error: message(e) });
+  }
+}
+
 // Page text, answers and conversations do not outlive the unlocked session.
 useUI.subscribe((s, prev) => {
   if ((s.phase !== 'unlocked' && prev.phase === 'unlocked') || (s.ghost && !prev.ghost)) {
     captionRun++;
+    void setHandsFree(false);
     useAi.setState({ busy: null, error: null, answer: null, chats: {}, captionsTab: null });
   }
 });

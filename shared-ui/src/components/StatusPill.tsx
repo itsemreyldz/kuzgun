@@ -15,14 +15,17 @@ interface Sources {
   pulse: PulseStatus;
   busy: string | null;
   captions: boolean;
+  listening?: boolean;
   /** The version waiting to be installed. */
   update?: string;
 }
 
 /** One line per thing in progress, the most pressing first. */
-export function activities({ downloads, tabs, pulse, busy, captions, update }: Sources): MenuItem[] {
+export function activities({ downloads, tabs, pulse, busy, captions, listening, update }: Sources): MenuItem[] {
   const ui = () => useUI.getState();
   const out: MenuItem[] = [];
+  // An open microphone comes first; choosing the line closes it.
+  if (listening) out.push({ label: tx('Eller serbest dinliyor'), run: () => void import('../lib/aiSession').then((a) => a.setHandsFree(false)) });
   const active = downloads.filter((d) => d.state === 'active');
   if (active.length) {
     const sized = active.every((d) => d.total > 0);
@@ -54,8 +57,9 @@ export function StatusPill() {
   const update = useUI((s) => s.update?.version);
   const busy = useAi((s) => s.busy);
   const captions = useAi((s) => !!s.captionsTab);
+  const listening = useAi((s) => s.handsFree);
 
-  const items = activities({ downloads, tabs, pulse, busy, captions, update });
+  const items = activities({ downloads, tabs, pulse, busy, captions, listening, update });
   if (items.length === 0) return null;
 
   return (

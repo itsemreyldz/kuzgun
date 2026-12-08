@@ -11,7 +11,7 @@ export interface Recording {
 export const MAX_SECONDS = 90;
 const MIME = 'audio/webm';
 
-function base64(blob: Blob): Promise<string> {
+export function base64(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '');

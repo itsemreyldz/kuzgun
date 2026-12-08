@@ -347,4 +347,12 @@ pub(crate) fn shell_focus(app: AppHandle) {
     }
 }
 
+/// Give the keyboard to a page (keyboard mode switched to its tab).
+#[tauri::command]
+pub(crate) fn pane_focus(app: AppHandle, id: String) {
+    if let Some(wv) = crate::panes::webview(&app, &id) {
+        let _ = wv.set_focus();
+    }
+}
+
 // ───────────────────────────── updates ─────────────────────────────

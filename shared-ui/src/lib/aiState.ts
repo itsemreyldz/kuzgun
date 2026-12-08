@@ -20,6 +20,8 @@ export interface Session {
   /** Conversation per tab, forgotten when that tab shows another page. */
   chats: Record<string, { url: string; turns: ai.Turn[] }>;
   captionsTab: string | null;
+  /** The microphone is open and listening for "Kuzgun …". */
+  handsFree: boolean;
 }
 
-export const useAi = create<Session>(() => ({ busy: null, error: null, answer: null, chats: {}, captionsTab: null }));
+export const useAi = create<Session>(() => ({ busy: null, error: null, answer: null, chats: {}, captionsTab: null, handsFree: false }));

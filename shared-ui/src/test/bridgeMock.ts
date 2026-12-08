@@ -34,6 +34,10 @@ export function makeVault(over: Partial<VaultView['data']> = {}): VaultView {
         game_mode_auto: true,
         launcher: false,
         beta_channel: false,
+        keyboard_mode: false,
+        single_keys: {},
+        shortcuts: {},
+        high_contrast: false,
         dpi_optimize: false,
         extensions_enabled: false,
         show_status_bar: true,
@@ -194,6 +198,7 @@ export const bridgeModule = {
     onShieldChanged: fn(),
     panesAudible: fn(),
     shellFocus: fn(),
+    paneFocus: fn(),
     shieldCheck: fn(),
     shieldStats: fn(),
     shieldEventsSince: fn(),
@@ -457,6 +462,7 @@ export function resetBridgeMock() {
   b.netPrefetch!.mockResolvedValue(true);
   b.panesAudible!.mockResolvedValue([]);
   b.shellFocus!.mockResolvedValue(undefined);
+  b.paneFocus!.mockResolvedValue(undefined);
   b.paneHistory!.mockResolvedValue(undefined);
   b.importSources!.mockResolvedValue([]);
   b.clipboardWrite!.mockResolvedValue(undefined);

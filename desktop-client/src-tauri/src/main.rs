@@ -215,6 +215,7 @@ impl AppState {
     fn mirror_settings(&self, s: &Settings) {
         self.downloads.set_limit(u64::from(s.download_limit_kbps) * 1024);
         self.shield.set_enabled(s.shield_enabled);
+        shortcuts::choose(&s.shortcuts);
         self.panes.guards.set(s.strip_tracking, s.lookalike_warning);
         self.panes.guards.set_public_shield(s.public_wifi_shield);
         set_marker(&self.data_dir.join("auto_update.off"), !s.auto_update);

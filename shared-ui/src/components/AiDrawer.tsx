@@ -222,6 +222,7 @@ export default function AiDrawer() {
   const error = useAi((s) => s.error);
   const answer = useAi((s) => s.answer);
   const captionsTab = useAi((s) => s.captionsTab);
+  const handsFree = useAi((s) => s.handsFree);
   const chat = useAi((s) => (tab ? s.chats[tab.id] : undefined));
   const speech = useUI((s) => !!s.vault?.data.local.speech_endpoint);
   const [asked, setAsked] = useState('');
@@ -317,6 +318,13 @@ export default function AiDrawer() {
           {tx('“Hava durumu ara”, “sayfayı özetle”, “yeni sekme”, “sekmeyi kapat”, “geri git” diyebilirsiniz.')}
         </p>
         <Dictate label={tx('Komut söyle')} onText={command} />
+        <Switch
+          label={tx('Eller serbest')}
+          description={tx('Mikrofon açık kalır; yalnız “Kuzgun” diye başlayan cümleler komuttur. Kilitlenince kapanır.')}
+          checked={handsFree}
+          disabled={!speech && !handsFree}
+          onChange={(on) => void session.setHandsFree(on)}
+        />
         {said && (
           <p role="status" className="mt-1 text-xs text-ink-dim">
             {said}

@@ -275,6 +275,31 @@ pub fn e2e_tray(app: AppHandle, id: String) -> CmdResult<()> {
     Ok(())
 }
 
+/// A real Ctrl+key press into a page: the engine's own shortcut hook sees only those.
+/// Refused unless KUZGUN is in front, so the press cannot land in another program.
+#[tauri::command]
+pub async fn e2e_ctrl_press(app: AppHandle, id: String, vk: u8) -> CmdResult<()> {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{keybd_event, KEYEVENTF_KEYUP, VK_CONTROL};
+    use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
+    let wv = app.get_webview(&format!("pane-{id}")).ok_or_else(|| CmdError::internal("no pane"))?;
+    crate::launcher::show_main(&app);
+    wv.set_focus().map_err(CmdError::internal)?;
+    std::thread::sleep(Duration::from_millis(300));
+    let mut owner = 0u32;
+    // SAFETY: plain queries and key events.
+    unsafe {
+        GetWindowThreadProcessId(GetForegroundWindow(), Some(&mut owner));
+        if owner != std::process::id() {
+            return Err(CmdError::internal("KUZGUN is not in front"));
+        }
+        keybd_event(VK_CONTROL.0 as u8, 0, Default::default(), 0);
+        keybd_event(vk, 0, Default::default(), 0);
+        keybd_event(vk, 0, KEYEVENTF_KEYUP, 0);
+        keybd_event(VK_CONTROL.0 as u8, 0, KEYEVENTF_KEYUP, 0);
+    }
+    Ok(())
+}
+
 /// No test can publish a signed release: say that one is waiting.
 #[tauri::command]
 pub fn e2e_update(app: AppHandle, version: String, notes: String) -> CmdResult<()> {

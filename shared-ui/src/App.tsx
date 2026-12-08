@@ -34,7 +34,7 @@ import { ClipboardCapsule } from './features/clipboard/ClipboardCapsule';
 import { UpdateCard } from './features/updates/UpdateCard';
 import { TAGLINE } from './i18n';
 import { panes, usePaneSuspend } from './lib/panes';
-import { shortcutFor } from './lib/shortcuts';
+import { useShortcuts } from './features/keyboard/useShortcuts';
 
 const TOAST_MS = 4000;
 const ToolDialogs = lazy(() => import('./components/ToolDialogs'));
@@ -66,24 +66,6 @@ function NativeRequired() {
       <p className="telemetry text-ink-faint">{tx(TAGLINE)}</p>
     </main>
   );
-}
-
-/**
- * Browser shortcuts while the UI has the keyboard (pages handle their own, see
- * shortcuts.rs). Always cancels the engine default: F5 must never reload the shell.
- */
-function useShortcuts() {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const action = shortcutFor(e);
-      if (!action) return;
-      e.preventDefault();
-      if (e.repeat && action !== 'next_tab' && action !== 'prev_tab') return;
-      useUI.getState().runShortcut(action);
-    };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  }, []);
 }
 
 /** Tell the shell which tabs exist. Locked or ghosted ⇒ none: every page webview is closed. */
@@ -380,10 +362,14 @@ export default function App() {
   useCaptureGuard();
   const gameMode = useUI((s) => s.pulse.active);
 
+  const contrast = useUI((s) => !!s.vault?.data.settings.high_contrast);
   useEffect(() => installSpotlight(), []);
   useEffect(() => {
     document.documentElement.dataset.effects = gameMode ? 'off' : 'on';
   }, [gameMode]);
+  useEffect(() => {
+    document.documentElement.dataset.contrast = contrast ? 'high' : '';
+  }, [contrast]);
   // A file dropped on the interface must not replace it.
   useEffect(() => {
     const stop = (e: DragEvent) => e.dataTransfer?.types.includes('Files') && e.preventDefault();

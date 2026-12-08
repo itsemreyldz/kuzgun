@@ -12,6 +12,7 @@ import { mark, tx } from '../../lib/lang';
 import type { Settings } from '../../lib/types';
 import { useUI } from '../../store';
 import { UpdateSettings } from '../updates/UpdateSettings';
+import { KeyMap } from '../keyboard/KeyMap';
 
 type Key<T> = { [K in keyof Settings]: Settings[K] extends T ? K : never }[keyof Settings];
 
@@ -72,6 +73,7 @@ export const SECTIONS: Section[] = [
     rows: [
       { kind: 'custom', id: 'language', label: mark('Dil'), render: () => <LanguageSelect /> },
       action('theme', mark('Tema ve renkler'), mark('Temayı seç'), () => useUI.getState().setThemeOpen(true)),
+      toggle('high_contrast', mark('Yüksek kontrast'), mark('Çizgiler ve yazılar daha belirgin olur')),
       toggle('show_status_bar', mark('Alt durum çubuğu'), mark('Kapatınca sayfa pencerenin altına kadar uzar')),
       toggle('vertical_tabs', mark('Dikey sekmeler'), mark('Sekmeleri solda alt alta gösterir')),
       toggle('group_tabs', mark('Aynı siteyi grupla'), mark('Aynı sitenin sekmeleri renkli bir başlık altında toplanır')),
@@ -134,6 +136,8 @@ export const SECTIONS: Section[] = [
     rows: [
       { kind: 'custom', id: 'launcher', label: mark('Hızlı çubuk (Alt+Space)'), render: () => <LauncherSetting /> },
       toggle('link_hints', mark('Klavyeyle bağlantı seçme'), mark('Sayfada "f" tuşuna basınca her bağlantının üstünde bir harf belirir')),
+      toggle('keyboard_mode', mark('Klavye kipi'), mark('Yazı kutusu dışında tek tuş yeter; sitelerin tek tuş kısayolları kapanır')),
+      { kind: 'custom', id: 'keymap', label: mark('Kısayol haritası'), render: () => <KeyMap /> },
       toggle('mouse_gestures', mark('Fare hareketleri'), mark('Sağ tuşu basılı sürükleyin: sola geri, sağa ileri, aşağı-sağa sekmeyi kapatır')),
       toggle('link_preview', mark('Bağlantı ön izlemesi'), mark('Alt tuşuyla bir bağlantının üzerine gelince nereye gittiğini gösterir')),
       toggle('link_preview_hover', mark('Beklerken de ön izle'), mark('Alt tuşu olmadan, imleci bağlantıda tutmak yeter'), (s) => !s.link_preview),

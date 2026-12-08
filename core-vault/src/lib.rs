@@ -40,6 +40,7 @@ pub mod diff;
 pub mod feeds;
 pub mod filter_cache;
 pub mod identity;
+pub mod keymap;
 pub mod import;
 pub mod lang;
 pub mod launcher;

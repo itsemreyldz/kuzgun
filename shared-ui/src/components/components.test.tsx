@@ -97,6 +97,10 @@ describe('OnboardingWizard', () => {
       game_mode_auto: true,
       launcher: false, // Alt+Space is the Windows window menu until the user says otherwise
       beta_channel: false,
+      keyboard_mode: false,
+      single_keys: {},
+      shortcuts: {},
+      high_contrast: false,
       dpi_optimize: false,
       extensions_enabled: false, // off until the user asks for it
       show_status_bar: true,

@@ -38,6 +38,13 @@ pub struct Settings {
     pub launcher: bool,
     /// Offer pre-release versions too.
     pub beta_channel: bool,
+    /// Single keys act outside text fields (`crate::keymap`).
+    pub keyboard_mode: bool,
+    /// Action → key, where the user changed the default.
+    pub single_keys: std::collections::BTreeMap<String, String>,
+    /// Shortcut → combination such as "ctrl+shift+e", where changed.
+    pub shortcuts: std::collections::BTreeMap<String, String>,
+    pub high_contrast: bool,
     /// Route page traffic through the local DoH + TLS-fragmentation proxy.
     pub dpi_optimize: bool,
     /// Load the extensions the user installed (takes effect after a restart).
@@ -116,6 +123,10 @@ impl Default for Settings {
             game_mode_auto: true,
             launcher: false,
             beta_channel: false,
+            keyboard_mode: false,
+            single_keys: Default::default(),
+            shortcuts: Default::default(),
+            high_contrast: false,
             dpi_optimize: false,
             extensions_enabled: false,
             show_status_bar: true,

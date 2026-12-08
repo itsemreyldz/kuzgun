@@ -407,8 +407,21 @@
     }, true);
   }
 
-  // ───────────── keyboard link hints (f) ─────────────
+  // ───────────── keyboard link hints (f) and keyboard mode ─────────────
   if (cfg.hints) {
+    // Keyboard mode gives single keys to the browser; `f` unless the user chose another.
+    const keys = cfg.keys || {};
+    const moded = Object.keys(keys).length > 0;
+    const hintKey = moded ? Object.keys(keys).find((k) => keys[k] === 'hints') : 'f';
+    // A field inside a web component reports its host as the active element.
+    const typing = (e) => editing((e.composedPath && e.composedPath()[0]) || doc.activeElement) || editing(doc.activeElement);
+    const here = {
+      back: () => history.back(),
+      forward: () => history.forward(),
+      reload: () => location.reload(),
+      scroll_down: () => scrollBy(0, Math.round(innerHeight * 0.4)),
+      scroll_up: () => scrollBy(0, -Math.round(innerHeight * 0.4)),
+    };
     let tags = null;
     let typed = '';
     const close = () => {
@@ -433,12 +446,17 @@
     addEventListener('keydown', (e) => {
       if (!e.isTrusted || e.ctrlKey || e.altKey || e.metaKey) return;
       if (!tags) {
+        if (typing(e)) return;
+        const key = e.shiftKey ? '' : String(e.key).toLowerCase();
         // A playing video owns "f" (full screen).
-        const playing = [...doc.querySelectorAll('video')].some((v) => !v.paused);
-        if (e.key !== 'f' || editing(doc.activeElement) || playing) return;
+        const playing = key === 'f' && [...doc.querySelectorAll('video')].some((v) => !v.paused);
+        const action = key === hintKey && !playing ? 'hints' : moded ? keys[key] : undefined;
+        if (!action || (action === 'hints' && playing)) return;
         e.preventDefault();
         e.stopPropagation();
-        open();
+        if (action === 'hints') open();
+        else if (here[action]) here[action]();
+        else if (!e.repeat) send('key', 'k=' + action);
         return;
       }
       e.preventDefault();

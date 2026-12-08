@@ -143,7 +143,7 @@ describe('watching and macros', () => {
     unlocked([tab('a')], [{ name: 'Sabah', urls: ['https://x.example/', 'https://y.example/'], split: true, screen: '0' }]);
     const action = shortcutFor({ key: '!', code: 'Digit1', altKey: true, shiftKey: true, ctrlKey: false, metaKey: false });
     expect(action).toBe('macro1');
-    ui().runShortcut(action!);
+    ui().runShortcut('macro1');
     const { tabs, split } = ui();
     expect(tabs.map((t) => t.url)).toContain('https://y.example/');
     expect(split.enabled).toBe(true);

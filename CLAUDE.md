@@ -54,7 +54,8 @@ modeller ve donanıma göre öneri), `mesh` (iki cihaz arası açık kalan şifr
 (kapalı gelen yerleşik eklentiler: fiyat, odak, kaynakça, sızıntı, piyasa, tünel; sayfa betikleri `addons/*.js`),
 `sdk` (üçüncü taraf araç/tema paketleri ve mağaza listesi; örnekler `store/`, dizin `node scripts/store-index.mjs`),
 `report` (kişisel veri çıkarılan hata raporu), `shares` (Shamir parçalarıyla parola kurtarma), `launcher` (hızlı çubuğun kasa araması), `rollback` (önceki sürüme
-dönerken kasayı o sürümün okuyabileceği hale getirme).
+dönerken kasayı o sürümün okuyabileceği hale getirme), `keymap` (kısayol ve tek tuş atama kuralları;
+arayüz eşi `shared-ui/src/lib/shortcuts.ts`).
 
 Kasa şeması değişince Android ve iOS modelleri de güncellenir; yoksa mobilde kaydetmek yeni ayarları siler.
 
@@ -163,6 +164,9 @@ QuickJS ve wasmi), `sdk.rs` (paket ve mağaza komutları), `launcher.rs` (Alt+Sp
   (sayfadan gelen adres de oradan geçer).
 * Sistem Durumu yalnız ekrandayken ölçer; motorun söylemediği bir kullanım (eklenti başına) tahmin edilip gösterilmez.
 * Aynı anda iki pencere testi koşusu çalışmaz: ikisi de `e2e/run` klasörünü kullanır ve birbirini bozar.
+* Testin sentetik (CDP) tuşları motorun kısayol kancasından geçmez, yalnız sayfa betiğine ulaşır: atanmış
+  kısayol gerçek tuşla (`e2e_ctrl_press`) denenir.
+* Eller serbest dinlemede yalnız "Kuzgun" ile başlayan cümle işlenir; duyulan başka söz aramaya dönüşemez.
 
 ## 3. Tasarım sistemi — "Executive Dark Pro"
 

@@ -109,6 +109,7 @@ macro_rules! app_handlers {
             notices_quiet,
             pane_history,
             shell_focus,
+            pane_focus,
             page_summary,
             updater_refresh_filters,
             app_update_check,
@@ -317,5 +318,5 @@ pub(crate) fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 
 
 #[cfg(feature = "e2e")]
 pub(crate) fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
-    app_handlers!(e2e::e2e_views, e2e::e2e_pane_eval, e2e::e2e_pane_key, e2e::e2e_pane_read, e2e::e2e_clipboard, e2e::e2e_capture_affinity, e2e::e2e_pane_muted, e2e::e2e_set_clipboard, e2e::e2e_pane_cdp, e2e::e2e_menu, e2e::e2e_menu_pick, e2e::e2e_network, e2e::e2e_usb_changed, e2e::e2e_tray, e2e::e2e_pressure, e2e::e2e_launcher_keys, e2e::e2e_update,)
+    app_handlers!(e2e::e2e_views, e2e::e2e_pane_eval, e2e::e2e_pane_key, e2e::e2e_pane_read, e2e::e2e_clipboard, e2e::e2e_capture_affinity, e2e::e2e_pane_muted, e2e::e2e_set_clipboard, e2e::e2e_pane_cdp, e2e::e2e_menu, e2e::e2e_menu_pick, e2e::e2e_network, e2e::e2e_usb_changed, e2e::e2e_tray, e2e::e2e_pressure, e2e::e2e_launcher_keys, e2e::e2e_update, e2e::e2e_ctrl_press,)
 }

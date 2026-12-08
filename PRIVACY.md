@@ -96,8 +96,10 @@ tutulur; parola, kart, kod ve IBAN alanları alınmaz, KUZGUN kapanınca veya ka
 "Ödeme adresi koruması" açıkken bir sayfadan IBAN veya cüzdan adresi kopyaladığınızda pano birkaç
 saniye izlenir. "Temiz PDF kaydet" dosyayı yalnız seçtiğiniz yere yazar.
 
-Mikrofon yalnız siz bir kayıt düğmesine bastığınızda açılır ve kayıt bitince kapanır; web sayfaları
-bu izinden yararlanmaz. Sayfa notları şifreli kasada saklanır. Özet, yanıt ve sohbetler yalnız
+Mikrofon yalnız siz bir kayıt düğmesine bastığınızda veya "Eller serbest"i açtığınızda açılır. Kayıt
+bitince, eller serbest kapatılınca, kasa kilitlenince ya da panik ekranında kapanır; web sayfaları
+bu izinden yararlanmaz. Eller serbest açıkken sessizlikle ayrılan her cümle sizin ses tanıma
+sunucunuza gönderilir; "Kuzgun" diye başlamayanlar kullanılmadan atılır. Sayfa notları şifreli kasada saklanır. Özet, yanıt ve sohbetler yalnız
 bellekte tutulur ve kasa kilitlenince silinir. Alıntı görseli cihazda çizilir.
 
 PDF birleştirme/ayırma, görsel dönüştürme, ekran görüntüsü ve sesli okuma tamamen cihazda yapılır

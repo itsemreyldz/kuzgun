@@ -56,7 +56,8 @@ export function paneEventsSlice(ctx: Context) {
           break;
         }
         case 'shortcut':
-          void bridge.shellFocus().catch(() => {});
+          // Keyboard mode's tab keys move the keyboard from page to page themselves.
+          if (ev.action !== 'tab_left' && ev.action !== 'tab_right') void bridge.shellFocus().catch(() => {});
           // Ctrl+W inside a pinned app closes its pane, not the tab behind it.
           if (ev.action === 'close_tab' && isDockPane(ev.id)) get().closeDock();
           else if (ev.action === 'next_tab' || ev.action === 'prev_tab') get().openSwitcher(ev.action === 'next_tab' ? 1 : -1, true);

@@ -284,3 +284,24 @@ body {
   background: #fafafa;
   color: #18181b;
 }
+
+/* High contrast: the setting, or Windows asking for more contrast. */
+:root[data-contrast='high'] {
+  --color-line: rgba(255, 255, 255, 0.45);
+  --color-line-strong: rgba(255, 255, 255, 0.7);
+  --color-ink: #ffffff;
+  --color-ink-dim: #e4e4e7;
+  --kz-faint: #d4d4d8 !important;
+  --kz-glass-a: 1 !important;
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --color-line: rgba(255, 255, 255, 0.45);
+    --color-line-strong: rgba(255, 255, 255, 0.7);
+    --color-ink: #ffffff;
+    --color-ink-dim: #e4e4e7;
+    --kz-faint: #d4d4d8 !important;
+    --kz-glass-a: 1 !important;
+  }
+}
