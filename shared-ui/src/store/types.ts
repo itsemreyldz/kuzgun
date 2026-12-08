@@ -4,7 +4,7 @@ import { type Parked, type SpaceId } from '../lib/spaces';
 import { type ContainerId } from '../lib/containers';
 import { type Ambient } from '../lib/ambient';
 import { type BasketItem } from '../lib/basket';
-import { type News, type PinnedSite, type AppInfo, type AppUpdate, type CmdError, type DownloadItem, type PageSummary, type PaneEvent, type PulseStatus, type Region, type SessionTab, type Settings, type ShieldEvent, type ShieldStats, type ShortcutAction, type Tab, type Theme, type ThemePreset, type ToolDialog, type VaultView } from '../lib/types';
+import { type News, type PasskeyNews, type PinnedSite, type AppInfo, type AppUpdate, type CmdError, type DownloadItem, type PageSummary, type PaneEvent, type PulseStatus, type Region, type SessionTab, type Settings, type ShieldEvent, type ShieldStats, type ShortcutAction, type Tab, type Theme, type ThemePreset, type ToolDialog, type VaultView } from '../lib/types';
 
 export type Phase = 'booting' | 'native_required' | 'onboarding' | 'locked' | 'unlocked';
 export type SplitOrientation = 'row' | 'col';
@@ -126,6 +126,9 @@ export interface UIState {
   /** Fill the sign-up form on screen with an alias and a new password. */
   fillAlias: () => Promise<void>;
   setAliasAddress: (address: string) => Promise<void>;
+  /** A page has been offered the vault's passkeys and has not used them yet. */
+  passkeyWaiting: boolean;
+  fromPasskey: (news: PasskeyNews) => void;
   lock: () => Promise<void>;
 
   newTab: (opts?: { isPrivate?: boolean; url?: string; after?: string; tag?: string | null; from?: string; container?: ContainerId; view?: Tab['view'] }) => string;

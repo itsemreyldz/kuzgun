@@ -33,6 +33,7 @@ use webview2_com::{
     take_pwstr, AcceleratorKeyPressedEventHandler, AddScriptToExecuteOnDocumentCreatedCompletedHandler,
     BrowserExtensionEnableCompletedHandler, BrowserExtensionRemoveCompletedHandler, BytesReceivedChangedEventHandler,
     CallDevToolsProtocolMethodCompletedHandler, CapturePreviewCompletedHandler, ClearBrowsingDataCompletedHandler,
+    DevToolsProtocolEventReceivedEventHandler,
     ContextMenuRequestedEventHandler, CustomItemSelectedEventHandler, PrintToPdfCompletedHandler,
     ProfileAddBrowserExtensionCompletedHandler, ProfileGetBrowserExtensionsCompletedHandler,
     DownloadStartingEventHandler, ExecuteScriptCompletedHandler, FocusChangedEventHandler, PermissionRequestedEventHandler,
@@ -53,7 +54,7 @@ mod transfers;
 use transfers::*;
 mod pageops;
 use pageops::*;
-pub use pageops::{print_pdf, try_suspend, page_process, process_memory, set_muted, evaluate, devtools, set_force_dark, capture_png, set_memory_low, is_playing_audio, favicon};
+pub use pageops::{on_devtools_event, print_pdf, try_suspend, page_process, process_memory, set_muted, evaluate, devtools, set_force_dark, capture_png, set_memory_low, is_playing_audio, favicon};
 
 #[link(name = "user32")]
 extern "system" {

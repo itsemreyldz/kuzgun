@@ -170,4 +170,63 @@ describe('KUZGUN desktop — privacy armour', function () {
     await shot('takma-kimlik');
     await $('[aria-label="Parolalar"]').click();
   });
+  /** What the page does behind its passkey buttons; the outcome lands in window.__pk. */
+  const MAKE = `(window.__pk = null, navigator.credentials.create({ publicKey: {
+    challenge: new Uint8Array(32), rp: { name: 'Deneme' }, user: { id: new Uint8Array([7, 7, 7]), name: 'deniz', displayName: 'Deniz' },
+    pubKeyCredParams: [{ type: 'public-key', alg: -7 }], authenticatorSelection: { residentKey: 'required', userVerification: 'required' }, timeout: 8000 } })
+    .then((c) => (window.__pk = { id: c.id }), (e) => (window.__pk = { error: e.name })), true)`;
+  const SIGN = `(window.__pk = null, navigator.credentials.get({ publicKey: { challenge: new Uint8Array(32), userVerification: 'required', timeout: 8000 } })
+    .then((c) => (window.__pk = { id: c.id }), (e) => (window.__pk = { error: e.name })), true)`;
+
+  it('keeps a passkey the site makes in the vault and offers it back, only when asked', async () => {
+    const page = await openTab(other());
+    const outcome = async (script) => {
+      await paneRead(page.label, script);
+      return until('the page has its answer', () => paneRead(page.label, 'window.__pk'), { timeout: 20000 });
+    };
+    const use = async () => {
+      await $('//aside//button[normalize-space()="Bu sayfada passkey kullan"]').waitForClickable({ timeout: 10000 });
+      await $('//aside//button[normalize-space()="Bu sayfada passkey kullan"]').click();
+      await $('//aside//button[normalize-space()="Vazgeç"]').waitForExist({ timeout: 10000 });
+    };
+    const waitingOver = () => $('//aside//button[normalize-space()="Bu sayfada passkey kullan"]').waitForExist({ timeout: 10000 });
+    await $('[aria-label="Parolalar"]').click();
+
+    await use();
+    const made = await outcome(MAKE);
+    assert.ok(made.id, JSON.stringify(made));
+    await waitingOver();
+    const saved = await until('saved', async () => (await invoke('passkeys_list')).find((k) => k.rp_id === 'localhost'), { timeout: 10000 });
+    assert.equal(saved.user_name, 'deniz');
+    await shot('passkey');
+
+    await sleep(2500); // the authenticator has been taken away again
+    await use();
+    assert.deepEqual(await outcome(SIGN), made, 'the very same key signs in');
+    await waitingOver();
+    assert.equal((await invoke('passkeys_list')).filter((k) => k.rp_id === 'localhost').length, 1);
+
+    // Leaving the site ends the offer. Asked of the engine, not of the page: without
+    // our authenticator a sign-in would open the real Windows prompt.
+    const pane = page.label.replace(/^pane-/, '');
+    const virtual = async () => {
+      const options = { protocol: 'ctap2', transport: 'usb' };
+      try {
+        const made = await invoke('e2e_pane_cdp', { id: pane, method: 'WebAuthn.addVirtualAuthenticator', params: { options } });
+        await invoke('e2e_pane_cdp', { id: pane, method: 'WebAuthn.removeVirtualAuthenticator', params: { authenticatorId: made.authenticatorId } });
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    await sleep(2500);
+    assert.equal(await virtual(), false, 'nothing is left switched on after a use');
+    await use();
+    assert.equal(await virtual(), true, '(the probe sees an armed tab)');
+    await paneRead(page.label, `(setTimeout(() => (location.href = '${first()}'), 50), true)`);
+    await onPage(first());
+    await waitingOver();
+    await until('switched off', async () => !(await virtual()), { timeout: 10000, interval: 500 });
+    await $('[aria-label="Parolalar"]').click();
+  });
 });

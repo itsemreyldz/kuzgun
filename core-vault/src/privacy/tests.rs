@@ -147,3 +147,44 @@ fn passkeys_are_offered_to_their_own_site_and_never_leave_with_the_view() {
     keep_passkeys(&mut data, (0..MAX_PASSKEYS + 5).map(|i| key(&format!("n{i}"), "x.example", 1)).collect(), 300);
     assert_eq!(data.passkeys.len(), MAX_PASSKEYS);
 }
+
+#[test]
+fn a_passkey_goes_to_the_engine_and_back_unchanged() {
+    let engine = serde_json::json!({
+        "credentialId": "aWQ=", "isResidentCredential": true, "rpId": "site.example", "privateKey": "a2V5",
+        "userHandle": "aGFuZGxl", "signCount": 3, "userName": "deniz", "userDisplayName": "Deniz",
+        "backupEligibility": true, "backupState": false
+    });
+    let key = Passkey::from_engine(&engine).unwrap();
+    assert_eq!(key.to_engine(), engine);
+    for missing in ["credentialId", "rpId", "privateKey"] {
+        let mut broken = engine.clone();
+        broken.as_object_mut().unwrap().remove(missing);
+        assert!(Passkey::from_engine(&broken).is_none(), "{missing}");
+    }
+    // A resident key may have no names; an empty handle is left out again.
+    let bare = serde_json::json!({ "credentialId": "aQ==", "isResidentCredential": false, "rpId": "x.test", "privateKey": "aw==", "signCount": 0 });
+    assert_eq!(Passkey::from_engine(&bare).unwrap().to_engine().get("userHandle"), None);
+}
+
+#[test]
+fn passkeys_are_for_secure_pages_of_a_named_site() {
+    for good in ["https://login.site.example/a", "http://localhost:8080/", "http://app.localhost/"] {
+        assert!(secure_for_passkeys(good), "{good}");
+    }
+    for bad in ["http://site.example/", "https://10.0.0.1/", "http://127.0.0.1/", "https://[::1]/", "file:///a", "about:blank"] {
+        assert!(!secure_for_passkeys(bad), "{bad}");
+    }
+    assert!(fits("https://login.site.example/", "site.example"));
+    assert!(!fits("https://site.example/", "login.site.example"), "not the other way round");
+    assert!(!fits("https://evil.test/", "site.example"));
+
+    let mut data = VaultData::default();
+    keep_passkeys(&mut data, vec![key("a", "site.example", 1), key("b", "other.example", 1)], 100);
+    let metas = list_passkeys(&data);
+    assert_eq!(metas.iter().map(|m| (m.rp_id.as_str(), m.user_name.as_str())).collect::<Vec<_>>(), [("other.example", "deniz"), ("site.example", "deniz")]);
+    assert!(!serde_json::to_string(&metas).unwrap().contains("gizli"));
+    assert!(remove_passkey(&mut data, "a"));
+    assert!(!remove_passkey(&mut data, "a"));
+    assert_eq!(data.passkeys.len(), 1);
+}

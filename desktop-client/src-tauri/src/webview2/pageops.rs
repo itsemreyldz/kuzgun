@@ -181,6 +181,27 @@ pub fn devtools(platform: &PlatformWebview, method: &str, params: &str, reply: S
     }
 }
 
+/// Hear a DevTools protocol event of a page for as long as the page lives.
+pub fn on_devtools_event(platform: &PlatformWebview, name: &str, heard: impl Fn(String) + 'static) -> bool {
+    let handler = DevToolsProtocolEventReceivedEventHandler::create(Box::new(move |_, args| {
+        if let Some(args) = args {
+            // SAFETY: reading the argument of the running event.
+            heard(unsafe { wide_string(|p| args.ParameterObjectAsJson(p)) }?);
+        }
+        Ok(())
+    }));
+    let mut token = 0i64;
+    // SAFETY: called by `with_webview` on the owning thread.
+    unsafe {
+        platform
+            .controller()
+            .CoreWebView2()
+            .and_then(|core| core.GetDevToolsProtocolEventReceiver(&HSTRING::from(name)))
+            .and_then(|receiver| receiver.add_DevToolsProtocolEventReceived(&handler, &mut token))
+            .is_ok()
+    }
+}
+
 /// The engine's auto dark mode: it recolours the page but not its pictures and video.
 pub(super) unsafe fn engine_dark(core: &ICoreWebView2, on: bool) -> windows_core::Result<()> {
     core.CallDevToolsProtocolMethod(

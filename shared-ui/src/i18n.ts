@@ -52,6 +52,9 @@ export const ERRORS: Record<string, string> = {
   get origin_mismatch() {
     return tx('Bu kayıt başka bir adrese ait; parola yalnız kendi sitesine doldurulur.');
   },
+  get insecure_page() {
+    return tx('Passkey yalnız güvenli (https) ve adı olan bir sitede kullanılabilir.');
+  },
   get no_form() {
     return tx('Bu sayfada uygun bir giriş formu bulunamadı.');
   },

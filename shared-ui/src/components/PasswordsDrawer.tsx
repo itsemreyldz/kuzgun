@@ -2,6 +2,7 @@
 // one entry at a time, and only to edit it; copying happens inside the shell.
 
 import { AliasSection } from '../features/passwords/AliasSection';
+import { PasskeySection } from '../features/passwords/PasskeySection';
 import { tx, mark, locale } from '../lib/lang';
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { activeTab, useUI } from '../store';
@@ -292,6 +293,7 @@ function ThisSite({ url, tabId, matches, onSaved }: { url: string; tabId: string
         </p>
       )}
       <AliasSection />
+      <PasskeySection />
       <div className="flex flex-wrap gap-2">
         <Button variant="quiet" onClick={() => void useUI.getState().fillPersona()}>
           {tx('Sahte kimlikle doldur')}

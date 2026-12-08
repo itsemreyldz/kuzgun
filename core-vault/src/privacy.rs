@@ -256,10 +256,85 @@ impl fmt::Debug for Passkey {
     }
 }
 
+impl Passkey {
+    /// From the engine's `WebAuthn` description of a credential.
+    pub fn from_engine(credential: &serde_json::Value) -> Option<Passkey> {
+        let text = |name: &str| credential.get(name).and_then(serde_json::Value::as_str).unwrap_or_default().to_string();
+        let flag = |name: &str| credential.get(name).and_then(serde_json::Value::as_bool).unwrap_or(false);
+        let mut key = Passkey::default();
+        (key.credential_id, key.rp_id, key.private_key) = (text("credentialId"), text("rpId"), text("privateKey"));
+        (key.user_handle, key.user_name, key.user_display_name) = (text("userHandle"), text("userName"), text("userDisplayName"));
+        (key.resident, key.backup_eligible, key.backup_state) = (flag("isResidentCredential"), flag("backupEligibility"), flag("backupState"));
+        key.sign_count = credential.get("signCount").and_then(serde_json::Value::as_u64).and_then(|n| u32::try_from(n).ok()).unwrap_or(0);
+        (!key.credential_id.is_empty() && !key.rp_id.is_empty() && !key.private_key.is_empty()).then_some(key)
+    }
+
+    /// The same, for handing back. Holds the private key.
+    pub fn to_engine(&self) -> serde_json::Value {
+        let mut out = serde_json::json!({
+            "credentialId": self.credential_id,
+            "isResidentCredential": self.resident,
+            "rpId": self.rp_id,
+            "privateKey": self.private_key,
+            "signCount": self.sign_count,
+        });
+        let mut add = |name: &str, value: serde_json::Value| {
+            out[name] = value;
+        };
+        for (name, value) in [("userHandle", &self.user_handle), ("userName", &self.user_name), ("userDisplayName", &self.user_display_name)] {
+            if !value.is_empty() {
+                add(name, value.clone().into());
+            }
+        }
+        if self.backup_eligible || self.backup_state || !self.user_name.is_empty() {
+            add("backupEligibility", self.backup_eligible.into());
+            add("backupState", self.backup_state.into());
+        }
+        out
+    }
+}
+
+/// `WebAuthn` needs a secure page and a site with a name (no numeric addresses).
+pub fn secure_for_passkeys(url: &str) -> bool {
+    let Ok(parsed) = url::Url::parse(url) else { return false };
+    let Some(url::Host::Domain(host)) = parsed.host() else { return false };
+    parsed.scheme() == "https" || (parsed.scheme() == "http" && within(host, "localhost"))
+}
+
+/// A key of `rp_id` may be used by, or have come from, the page at `url`.
+pub fn fits(url: &str, rp_id: &str) -> bool {
+    url::Url::parse(url).ok().and_then(|u| u.host_str().map(str::to_ascii_lowercase)).is_some_and(|host| within(&host, rp_id))
+}
+
+/// What the user sees of a saved passkey.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct PasskeyMeta {
+    pub credential_id: String,
+    pub rp_id: String,
+    pub user_name: String,
+    pub created_ms: u64,
+    pub used_ms: u64,
+}
+
+pub fn list_passkeys(data: &VaultData) -> Vec<PasskeyMeta> {
+    let mut out: Vec<PasskeyMeta> = data
+        .passkeys
+        .iter()
+        .map(|k| PasskeyMeta { credential_id: k.credential_id.clone(), rp_id: k.rp_id.clone(), user_name: k.user_name.clone(), created_ms: k.created_ms, used_ms: k.used_ms })
+        .collect();
+    out.sort_by(|a, b| a.rp_id.cmp(&b.rp_id).then_with(|| a.user_name.cmp(&b.user_name)));
+    out
+}
+
+pub fn remove_passkey(data: &mut VaultData, credential_id: &str) -> bool {
+    let before = data.passkeys.len();
+    data.passkeys.retain(|k| k.credential_id != credential_id);
+    data.passkeys.len() != before
+}
+
 /// The passkeys the page at `url` may be offered.
 pub fn passkeys_for<'a>(keys: &'a [Passkey], url: &str) -> Vec<&'a Passkey> {
-    let Some(host) = url::Url::parse(url).ok().and_then(|u| u.host_str().map(str::to_ascii_lowercase)) else { return Vec::new() };
-    keys.iter().filter(|k| within(&host, &k.rp_id)).collect()
+    keys.iter().filter(|k| fits(url, &k.rp_id)).collect()
 }
 
 /// Add or refresh passkeys; answers how many are new.

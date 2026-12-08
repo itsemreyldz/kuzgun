@@ -97,6 +97,7 @@ export function makeContext(set: Set, get: Get) {
     void bridge.onNetwork((open) => set({ openWifi: open }));
     void bridge.onTray((action) => get().fromTray(action));
     void bridge.onOpened(() => void get().openHanded());
+    void bridge.onPasskey((news) => get().fromPasskey(news));
     void bridge.onPressure(() => void get().easeMemory());
     void bridge.networkOpen().then((open) => set({ openWifi: open === true }), () => {});
     // The key was pulled out: lock, whatever is on screen.

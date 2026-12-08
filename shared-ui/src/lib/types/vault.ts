@@ -160,6 +160,20 @@ export interface WallRow {
   blocked: boolean;
 }
 
+export interface PasskeyMeta {
+  credential_id: string;
+  rp_id: string;
+  user_name: string;
+  created_ms: number;
+  used_ms: number;
+}
+
+/** What became of a passkey the user was waiting for. */
+export interface PasskeyNews {
+  state: 'added' | 'used' | 'expired' | 'left';
+  site: string;
+}
+
 export interface SnoozedTab {
   id: string;
   url: string;

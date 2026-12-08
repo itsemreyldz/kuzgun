@@ -116,6 +116,7 @@ pub(crate) fn vault_lock(app: AppHandle, state: State<'_, AppState>) {
     state.shield.set_exceptions(Vec::new());
     state.shield.set_blocked_hosts(Vec::new());
     wall::forget(None);
+    passkeys::disarm(&app);
     state.decoy_session.store(false, Ordering::SeqCst);
     state.panes.guards.forget();
     state.forms.clear();

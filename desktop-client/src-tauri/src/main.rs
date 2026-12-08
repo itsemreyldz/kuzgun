@@ -55,6 +55,7 @@ mod nearby;
 mod network;
 mod moving;
 mod panes;
+mod passkeys;
 mod passwords;
 mod phone;
 mod proxy;

@@ -138,6 +138,7 @@ pub(super) fn handle_navigation(
     match decide_navigation(url, token, cfg!(debug_assertions), shield) {
         NavDecision::Allow => {
             if is_page_url(url.as_str()) {
+                crate::passkeys::moved(app, id, url.as_str());
                 if let Some(e) = entries.lock().get_mut(id) {
                     e.committed = url.to_string();
                     e.url = e.committed.clone();

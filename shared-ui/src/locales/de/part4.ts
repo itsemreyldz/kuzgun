@@ -179,6 +179,17 @@ const part: Dictionary = {
   "Bu adrese e-posta gelmez.": "An diese Adresse kommt keine E-Mail an.",
   "Bu sayfada e-posta kutusu olan bir kayıt formu bulunamadı.": "Auf dieser Seite gibt es kein Anmeldeformular mit E-Mail-Feld.",
   "Takma adres e-postası kaydedildi.": "Die Alias-Adresse wurde gespeichert.",
+  "Hazır: iki dakika içinde sitedeki passkey ile giriş düğmesine basın.": "Bereit: Drücken Sie innerhalb von zwei Minuten die Passkey-Anmeldung der Website.",
+  "Hazır: iki dakika içinde sitede passkey oluşturun. Kasada bu siteye ait anahtar yok.": "Bereit: Erstellen Sie innerhalb von zwei Minuten einen Passkey auf der Website. Der Tresor hat keinen Schlüssel dafür.",
+  "Passkey bekleniyor…": "Warte auf den Passkey…",
+  "Bu sayfada passkey kullan": "Passkey auf dieser Seite verwenden",
+  "Kasadaki passkey’ler": "Passkeys im Tresor",
+  "{0} için {1} passkey’ini sil": "Passkey von {1} für {0} löschen",
+  "{0} için passkey kasaya kaydedildi.": "Der Passkey für {0} wurde im Tresor gespeichert.",
+  "{0} için kasadaki passkey kullanıldı.": "Der Passkey aus dem Tresor für {0} wurde verwendet.",
+  "Passkey bekleme süresi doldu.": "Die Wartezeit für den Passkey ist abgelaufen.",
+  "Passkey yalnız güvenli (https) ve adı olan bir sitede kullanılabilir.": "Passkeys funktionieren nur auf einer sicheren (https) Website mit Namen.",
+  "Sayfa değişti; passkey beklemesi bitti.": "Die Seite hat gewechselt; das Warten auf den Passkey ist beendet.",
 };
 
 export default part;

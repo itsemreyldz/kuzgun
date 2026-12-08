@@ -71,6 +71,8 @@ import type {
   SnoozedTab,
   SitePrefs,
   WallRow,
+  PasskeyMeta,
+  PasskeyNews,
 } from './types';
 
 /** True when running inside the KUZGUN desktop shell. */
@@ -193,6 +195,11 @@ export const bridge = {
   wallBlock: (url: string, host: string, on: boolean) => call<VaultView>('wall_block', { url, host, on }),
   aliasAddressSet: (address: string) => call<VaultView>('alias_address_set', { address }),
   aliasFill: (pane: string) => call<{ address: string; deliverable: boolean; with_password: boolean }>('alias_fill', { pane }),
+  passkeyArm: (pane: string) => call<{ keys: number }>('passkey_arm', { pane }),
+  passkeyDisarm: () => call<void>('passkey_disarm'),
+  passkeysList: () => call<PasskeyMeta[]>('passkeys_list'),
+  passkeysRemove: (credentialId: string) => call<void>('passkeys_remove', { credentialId }),
+  onPasskey: (cb: (news: PasskeyNews) => void): Promise<UnlistenFn> => listen('kuzgun://passkey', (e) => cb(e.payload as PasskeyNews)),
   siteShredSet: (url: string, on: boolean) => call<VaultView>('site_shred_set', { url, on }),
   siteShred: (tab: string, visited: string[], open: string[], container: string) => call<void>('site_shred', { tab, visited, open, container }),
   onShieldChanged: (cb: () => void): Promise<UnlistenFn> => listen('kuzgun://shield', () => cb()),

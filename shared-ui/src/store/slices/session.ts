@@ -113,6 +113,12 @@ export function sessionSlice(ctx: Context) {
       await ctx.vaultOp(() => bridge.aliasAddressSet(address), tx('Takma adres e-postası kaydedildi.'));
     },
 
+    fromPasskey(news) {
+      set({ passkeyWaiting: false });
+      const said = news.state === 'added' ? tx('{0} için passkey kasaya kaydedildi.', news.site) : news.state === 'used' ? tx('{0} için kasadaki passkey kullanıldı.', news.site) : news.state === 'left' ? tx('Sayfa değişti; passkey beklemesi bitti.') : tx('Passkey bekleme süresi doldu.');
+      get().showToast(said);
+    },
+
     async openHanded() {
       // Behind the lock or the panic screen they wait in the shell.
       if (get().phase !== 'unlocked' || get().ghost) return;
@@ -149,6 +155,7 @@ export function sessionSlice(ctx: Context) {
       await bridge.vaultLock();
       memo.closed = [];
       memo.visited.clear();
+      set({ passkeyWaiting: false });
       thumbs.clear();
       set({
         ...closedOverlays,
