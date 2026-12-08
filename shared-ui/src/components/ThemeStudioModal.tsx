@@ -1,3 +1,4 @@
+import { tx, mark } from '../lib/lang';
 import { useEffect, useState } from 'react';
 import { useUI } from '../store';
 import { contrastRatio, isHexColor, PRESETS, readableOn } from '../lib/color';
@@ -7,10 +8,10 @@ import { Button, Modal } from './ui';
 
 /** The four looks: name, background and surface swatch. */
 export const THEMES: [ThemePreset, string, string, string][] = [
-  ['onyx', 'Kuzgun Gece', '#09090B', '#15161C'],
-  ['frost', 'Buzlu Kristal', '#0B1018', '#1B2636'],
-  ['emerald', 'Zümrüt Gölge', '#050B08', '#11201A'],
-  ['oled', 'Saf OLED Siyah', '#000000', '#0C0C0E'],
+  ['onyx', mark('Kuzgun Gece'), '#09090B', '#15161C'],
+  ['frost', mark('Buzlu Kristal'), '#0B1018', '#1B2636'],
+  ['emerald', mark('Zümrüt Gölge'), '#050B08', '#11201A'],
+  ['oled', mark('Saf OLED Siyah'), '#000000', '#0C0C0E'],
 ];
 
 function ColorRow({
@@ -33,14 +34,14 @@ function ColorRow({
       <div className="flex items-center gap-2">
         <input
           type="color"
-          aria-label={`${label} renk seçici`}
+          aria-label={tx('{0} renk seçici', label)}
           value={valid ? value.toLowerCase() : '#000000'}
           onChange={(e) => onChange(e.target.value.toUpperCase())}
           className="h-9 w-9 shrink-0 cursor-pointer rounded-md border border-line bg-transparent p-0.5"
         />
         <input
           type="text"
-          aria-label={`${label} onaltılık değer`}
+          aria-label={tx('{0} onaltılık değer', label)}
           aria-invalid={!valid}
           value={value}
           maxLength={7}
@@ -49,7 +50,7 @@ function ColorRow({
           className="min-h-9 w-28 rounded-md border border-line bg-obsidian px-3 font-mono text-sm"
         />
         <span className={`telemetry ${valid && ratio >= min ? 'text-ink-dim' : 'text-danger-ink'}`}>
-          {valid ? `${ratio.toFixed(1)}:1 ${ratio >= min ? '✓' : 'düşük kontrast'}` : 'GEÇERSİZ'}
+          {valid ? `${ratio.toFixed(1)}:1 ${ratio >= min ? '✓' : tx('düşük kontrast')}` : tx('GEÇERSİZ')}
         </span>
       </div>
     </div>
@@ -93,13 +94,13 @@ export function ThemeStudioModal() {
   if (!open || !draft) return null;
   return (
           <Modal
-            title="Tema Stüdyosu"
-            description="Değişiklikler anında önizlenir; kaydedene kadar kasaya yazılmaz."
+            title={tx('Tema Stüdyosu')}
+            description={tx('Değişiklikler anında önizlenir; kaydedene kadar kasaya yazılmaz.')}
             onClose={() => close(true)}
           >
             <div className="mt-4">
               <fieldset className="mb-4">
-                <legend className="mb-2 text-sm font-medium">Görünüm</legend>
+                <legend className="mb-2 text-sm font-medium">{tx('Görünüm')}</legend>
                 <div className="grid grid-cols-2 gap-2">
                   {THEMES.map(([preset, name, bg, raised]) => (
                     <button
@@ -112,14 +113,14 @@ export function ThemeStudioModal() {
                       }`}
                     >
                       <span className="h-4 w-6 rounded border border-line-strong" style={{ background: `linear-gradient(135deg, ${bg} 50%, ${raised} 50%)` }} aria-hidden="true" />
-                      {name}
+                      {tx(name)}
                     </button>
                   ))}
                 </div>
               </fieldset>
 
               <fieldset className="mb-5">
-                <legend className="mb-2 text-sm font-medium">Hazır renkler</legend>
+                <legend className="mb-2 text-sm font-medium">{tx('Hazır renkler')}</legend>
                 <div className="grid grid-cols-2 gap-2">
                   {PRESETS.map((p) => {
                     const on = draft.accent.toUpperCase() === p.accent && draft.ghost_accent.toUpperCase() === p.ghost;
@@ -143,11 +144,11 @@ export function ThemeStudioModal() {
               </fieldset>
 
               <div className="space-y-4">
-                <ColorRow label="Vurgu (Kalkan, hız)" value={draft.accent} onChange={(v) => setDraft({ ...draft, accent: v })} />
-                <ColorRow min={3} label="Tehlike / panik" value={draft.ghost_accent} onChange={(v) => setDraft({ ...draft, ghost_accent: v })} />
+                <ColorRow label={tx('Vurgu (Kalkan, hız)')} value={draft.accent} onChange={(v) => setDraft({ ...draft, accent: v })} />
+                <ColorRow min={3} label={tx('Tehlike / panik')} value={draft.ghost_accent} onChange={(v) => setDraft({ ...draft, ghost_accent: v })} />
                 <div className="flex flex-col gap-1.5">
                   <label htmlFor="glass-range" className="flex justify-between text-sm font-medium">
-                    <span>Panel opaklığı</span>
+                    <span>{tx('Panel opaklığı')}</span>
                     <span className="telemetry text-ink-dim">{Math.round(draft.glass_opacity * 100)}%</span>
                   </label>
                   <input
@@ -163,22 +164,22 @@ export function ThemeStudioModal() {
                 </div>
               </div>
 
-              <div className="glass mt-5 flex items-center justify-between rounded-md p-3" aria-label="Önizleme">
-                <span className="telemetry text-ink-dim">ÖNİZLEME</span>
+              <div className="glass mt-5 flex items-center justify-between rounded-md p-3" aria-label={tx('Önizleme')}>
+                <span className="telemetry text-ink-dim">{tx('ÖNİZLEME')}</span>
                 <span
                   className="rounded-md px-3 py-1 text-xs font-semibold"
                   style={{ background: valid ? draft.accent : '#333', color: valid ? readableOn(draft.accent) : '#fff' }}
                 >
-                  Kalkan
+                  {tx('Kalkan')}
                 </span>
               </div>
 
               <div className="mt-6 flex justify-end gap-2">
                 <Button variant="quiet" onClick={() => close(true)}>
-                  Vazgeç
+                  {tx('Vazgeç')}
                 </Button>
                 <Button variant="primary" onClick={save} disabled={!valid || !dirty || saving}>
-                  {saving ? 'Kaydediliyor…' : 'Kaydet'}
+                  {saving ? tx('Kaydediliyor…') : tx('Kaydet')}
                 </Button>
               </div>
             </div>

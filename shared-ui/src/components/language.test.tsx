@@ -1,0 +1,75 @@
+import { act, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { bridge } from '../lib/bridge';
+import { LANGUAGES, loadLanguage, tx, type Dictionary } from '../lib/lang';
+import de from '../locales/de';
+import en from '../locales/en';
+import es from '../locales/es';
+import fr from '../locales/fr';
+import ru from '../locales/ru';
+import { makeTab, resetUIForTests, useUI } from '../store';
+import { makeVault, resetBridgeMock } from '../test/bridgeMock';
+import { SettingsDrawer } from './SettingsDrawer';
+
+vi.mock('../lib/bridge', async () => (await import('../test/bridgeMock')).bridgeModule);
+
+const code = import.meta.glob<string>(['../**/*.{ts,tsx}', '!../**/*.test.{ts,tsx}', '!../locales/**', '!../test/**', '!../lib/lang.ts'], {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+});
+
+/** Every text handed to `tx()` or `mark()` anywhere in the interface. */
+function sources(): Set<string> {
+  const out = new Set<string>();
+  const escapes: Record<string, string> = { n: '\n', t: '\t', r: '\r' };
+  for (const text of Object.values(code))
+    for (const m of text.matchAll(/\b(?:tx|mark)\(\s*(['"])((?:\\.|(?!\1)[^\\])*)\1/g))
+      out.add(m[2]!.replace(/\\(.)/g, (_, c: string) => escapes[c] ?? c));
+  return out;
+}
+
+const dictionaries: Record<string, Dictionary> = { en, de, ru, es, fr };
+const holes = (s: string) => (s.match(/\{\d+\}/g) ?? []).sort().join();
+
+describe('dictionaries', () => {
+  it('has one for every language but the Turkish source', () => {
+    expect(Object.keys(dictionaries).sort()).toEqual(LANGUAGES.map((l) => l.id).filter((id) => id !== 'tr').sort());
+  });
+
+  it.each(Object.entries(dictionaries))('%s translates every text, keeping its placeholders', (_, dictionary) => {
+    const used = [...sources()];
+    expect(used.length).toBeGreaterThan(1000);
+    expect(used.filter((s) => !dictionary[s]?.trim())).toEqual([]);
+    expect(used.filter((s) => holes(dictionary[s] ?? '') !== holes(s))).toEqual([]);
+    // A text that left the code leaves the dictionaries too.
+    expect(Object.keys(dictionary).filter((k) => !used.includes(k))).toEqual([]);
+  });
+});
+
+describe('switching', () => {
+  beforeEach(() => {
+    resetBridgeMock();
+    resetUIForTests();
+    useUI.setState({ vault: makeVault(), phase: 'unlocked', tabs: [makeTab({ id: 'a', url: '', title: 'Yeni Sekme' })], activeTabId: 'a' });
+  });
+  afterEach(async () => {
+    await act(() => loadLanguage('tr'));
+  });
+
+  it('changes at once, renames empty tabs and is remembered', async () => {
+    const view = render(<SettingsDrawer />);
+    await userEvent.setup().selectOptions(screen.getByTestId('language'), 'de');
+    await waitFor(() => expect(useUI.getState().lang).toBe('de'));
+    expect(bridge.langSet).toHaveBeenCalledWith('de');
+    expect(useUI.getState().tabs[0]!.title).toBe('Neuer Tab');
+    expect(document.documentElement.lang).toBe('de');
+    // The app remounts its screens on a change of language.
+    view.unmount();
+    render(<SettingsDrawer />);
+    expect(screen.getByText('Design und Farben', { exact: false })).toBeDefined();
+    expect(screen.queryByText('Tema ve renkler')).toBeNull();
+    expect(tx('{0} SEKME', 3)).toBe(de['{0} SEKME']!.replace('{0}', '3'));
+  });
+});

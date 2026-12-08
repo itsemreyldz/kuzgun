@@ -642,9 +642,9 @@ unsafe fn page_menu(core: &ICoreWebView2, environment: &ICoreWebView2Environment
             let mut count = 0u32;
             items.Count(&mut count)?;
             let value: String = clicked(&args)?.chars().take(20_000).collect();
-            let entries: Vec<(&str, &str)> = if value.is_empty() { vec![HIDE] } else { vec![HIDE, KEEP] };
+            let entries: Vec<(&'static str, &str)> = if value.is_empty() { vec![HIDE] } else { vec![HIDE, KEEP] };
             for &(label, action) in &entries {
-                let item = environment.CreateContextMenuItem(&HSTRING::from(label), None, COREWEBVIEW2_CONTEXT_MENU_ITEM_KIND_COMMAND)?;
+                let item = environment.CreateContextMenuItem(&HSTRING::from(core_vault::lang::tr(label)), None, COREWEBVIEW2_CONTEXT_MENU_ITEM_KIND_COMMAND)?;
                 let hooks = hooks.clone();
                 let kept = if action == KEEP.1 { value.clone() } else { String::new() };
                 let mut token = 0i64;
@@ -661,7 +661,7 @@ unsafe fn page_menu(core: &ICoreWebView2, environment: &ICoreWebView2Environment
             // A native menu cannot be driven by a test: record it and keep it closed.
             #[cfg(feature = "e2e")]
             {
-                *crate::e2e::MENU.lock() = entries.iter().map(|(label, _)| label.to_string()).collect();
+                *crate::e2e::MENU.lock() = entries.iter().map(|(label, _)| core_vault::lang::tr(label).to_string()).collect();
                 *crate::e2e::CLICKED.lock() = value.clone();
                 args.SetHandled(true)?;
             }

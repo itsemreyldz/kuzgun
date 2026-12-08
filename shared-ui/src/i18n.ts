@@ -1,76 +1,175 @@
 // Turkish UI copy (the product's primary language), kept in one place.
 
+import { tx, mark } from './lib/lang';
 import type { Category, DecoyKind } from './lib/types';
 
-export const TAGLINE = 'İz Bırakma. Görünmez Kal.';
+export const TAGLINE = mark('İz Bırakma. Görünmez Kal.');
 export const TAGLINE_EN = 'Zero Trace. Pure Speed.';
 
 export const ERRORS: Record<string, string> = {
-  wrong_password: 'Parola yanlış veya kasa değiştirilmiş.',
-  empty_password: 'Parola boş olamaz.',
-  no_vault: 'Bu konumda kasa bulunamadı.',
-  already_exists: 'Bu konumda zaten bir kasa var.',
-  corrupted: 'Kasa dosyaları bozulmuş ve kurtarılamadı.',
-  unsupported_version: 'Kasa daha yeni bir KUZGUN sürümüyle oluşturulmuş. Lütfen uygulamayı güncelleyin.',
-  io: 'Disk hatası. Depolama alanını ve izinleri kontrol edin.',
-  network: 'Ağ hatası. Bağlantınızı kontrol edin.',
-  signature: 'Güncelleme imzası doğrulanamadı; güvenliğiniz için reddedildi.',
-  invalid_input: 'Girilen değer geçersiz.',
-  locked: 'Kasa kilitli.',
-  blocked: 'Bu adres Kalkan tarafından engellendi.',
-  origin_mismatch: 'Bu kayıt başka bir adrese ait; parola yalnız kendi sitesine doldurulur.',
-  no_form: 'Bu sayfada uygun bir giriş formu bulunamadı.',
-  unsupported: 'Bu özellik bu sistemde yok.',
-  ext_manifest: 'manifest.json bulunamadı veya okunamadı.',
-  ext_version: 'Yalnız Manifest V3 eklentileri desteklenir.',
-  ext_forbidden: 'Bu eklenti izin verilmeyen bir yetki istiyor (nativeMessaging veya debugger).',
-  ext_archive: 'Arşiv açılamadı veya güvenli değil.',
-  ext_too_large: 'Eklenti çok büyük.',
-  ext_restart: 'Eklentiler için KUZGUN’u yeniden başlatın.',
-  ai_offline: 'Model sunucusuna ulaşılamadı. Sunucunun (ör. Ollama veya LM Studio) açık olduğundan emin olun.',
-  ai_no_model: 'Sunucuda yüklü bir model yok.',
-  no_ffmpeg: 'ffmpeg bulunamadı. Dosya istasyonunda ffmpeg dosyasını gösterebilirsiniz.',
-  convert: 'Dönüştürme başarısız oldu. Dosya bozuk veya biçim desteklenmiyor olabilir.',
-  bad_pdf: 'Bu dosya okunabilir bir PDF değil.',
-  pdf_locked: 'Parola korumalı PDF dosyaları desteklenmiyor.',
-  no_upload_box: 'Bu sayfada dosya yükleme kutusu bulunamadı. Dosyayı sayfaya sürükleyebilirsiniz.',
-  small_picture: 'Bu resim paket için küçük. Daha büyük bir resim seçin.',
-  nothing_to_save: 'Bu sayfada saklanacak bir yazı bulunamadı.',
-  nothing_selected: 'Önce sayfada takip etmek istediğiniz değeri fareyle seçin.',
-  not_watchable: 'Bu değer sayfa ilk yüklendiğinde gelmiyor; bu sitede takip kurulamıyor.',
-  no_code_box: 'Bu sayfada doğrulama kodu kutusu bulunamadı.',
-  hello_refused: 'Windows Hello doğrulaması tamamlanmadı.',
-  speech_unset: 'Önce Yerel yardımcı → Sunucu ayarları’na bir ses tanıma sunucusu ekleyin.',
+  get wrong_password() {
+    return tx('Parola yanlış veya kasa değiştirilmiş.');
+  },
+  get empty_password() {
+    return tx('Parola boş olamaz.');
+  },
+  get no_vault() {
+    return tx('Bu konumda kasa bulunamadı.');
+  },
+  get already_exists() {
+    return tx('Bu konumda zaten bir kasa var.');
+  },
+  get corrupted() {
+    return tx('Kasa dosyaları bozulmuş ve kurtarılamadı.');
+  },
+  get unsupported_version() {
+    return tx('Kasa daha yeni bir KUZGUN sürümüyle oluşturulmuş. Lütfen uygulamayı güncelleyin.');
+  },
+  get io() {
+    return tx('Disk hatası. Depolama alanını ve izinleri kontrol edin.');
+  },
+  get network() {
+    return tx('Ağ hatası. Bağlantınızı kontrol edin.');
+  },
+  get signature() {
+    return tx('Güncelleme imzası doğrulanamadı; güvenliğiniz için reddedildi.');
+  },
+  get invalid_input() {
+    return tx('Girilen değer geçersiz.');
+  },
+  get locked() {
+    return tx('Kasa kilitli.');
+  },
+  get blocked() {
+    return tx('Bu adres Kalkan tarafından engellendi.');
+  },
+  get origin_mismatch() {
+    return tx('Bu kayıt başka bir adrese ait; parola yalnız kendi sitesine doldurulur.');
+  },
+  get no_form() {
+    return tx('Bu sayfada uygun bir giriş formu bulunamadı.');
+  },
+  get unsupported() {
+    return tx('Bu özellik bu sistemde yok.');
+  },
+  get ext_manifest() {
+    return tx('manifest.json bulunamadı veya okunamadı.');
+  },
+  get ext_version() {
+    return tx('Yalnız Manifest V3 eklentileri desteklenir.');
+  },
+  get ext_forbidden() {
+    return tx('Bu eklenti izin verilmeyen bir yetki istiyor (nativeMessaging veya debugger).');
+  },
+  get ext_archive() {
+    return tx('Arşiv açılamadı veya güvenli değil.');
+  },
+  get ext_too_large() {
+    return tx('Eklenti çok büyük.');
+  },
+  get ext_restart() {
+    return tx('Eklentiler için KUZGUN’u yeniden başlatın.');
+  },
+  get ai_offline() {
+    return tx('Model sunucusuna ulaşılamadı. Sunucunun (ör. Ollama veya LM Studio) açık olduğundan emin olun.');
+  },
+  get ai_no_model() {
+    return tx('Sunucuda yüklü bir model yok.');
+  },
+  get no_ffmpeg() {
+    return tx('ffmpeg bulunamadı. Dosya istasyonunda ffmpeg dosyasını gösterebilirsiniz.');
+  },
+  get convert() {
+    return tx('Dönüştürme başarısız oldu. Dosya bozuk veya biçim desteklenmiyor olabilir.');
+  },
+  get bad_pdf() {
+    return tx('Bu dosya okunabilir bir PDF değil.');
+  },
+  get pdf_locked() {
+    return tx('Parola korumalı PDF dosyaları desteklenmiyor.');
+  },
+  get no_upload_box() {
+    return tx('Bu sayfada dosya yükleme kutusu bulunamadı. Dosyayı sayfaya sürükleyebilirsiniz.');
+  },
+  get small_picture() {
+    return tx('Bu resim paket için küçük. Daha büyük bir resim seçin.');
+  },
+  get nothing_to_save() {
+    return tx('Bu sayfada saklanacak bir yazı bulunamadı.');
+  },
+  get nothing_selected() {
+    return tx('Önce sayfada takip etmek istediğiniz değeri fareyle seçin.');
+  },
+  get not_watchable() {
+    return tx('Bu değer sayfa ilk yüklendiğinde gelmiyor; bu sitede takip kurulamıyor.');
+  },
+  get no_code_box() {
+    return tx('Bu sayfada doğrulama kodu kutusu bulunamadı.');
+  },
+  get hello_refused() {
+    return tx('Windows Hello doğrulaması tamamlanmadı.');
+  },
+  get speech_unset() {
+    return tx('Önce Yerel yardımcı → Sunucu ayarları’na bir ses tanıma sunucusu ekleyin.');
+  },
 };
 
 export function errorText(code: string, fallback: string): string {
   if (code === 'no_ocr_language') {
-    return 'Windows’ta metin tanıma dili yüklü değil (Ayarlar > Zaman ve dil > Dil ve bölge).';
+    return tx('Windows’ta metin tanıma dili yüklü değil (Ayarlar > Zaman ve dil > Dil ve bölge).');
   }
   return ERRORS[code] ?? fallback;
 }
 
 export const CATEGORY_LABEL: Record<Category, string> = {
-  ad: 'REKLAM',
-  tracker: 'İZLEYİCİ',
-  fingerprint: 'PARMAK İZİ',
-  cookie: 'ÇEREZ',
-  malware: 'ZARARLI',
+  get ad() {
+    return tx('REKLAM');
+  },
+  get tracker() {
+    return tx('İZLEYİCİ');
+  },
+  get fingerprint() {
+    return tx('PARMAK İZİ');
+  },
+  get cookie() {
+    return tx('ÇEREZ');
+  },
+  get malware() {
+    return tx('ZARARLI');
+  },
 };
 
 export const DECOY_TITLES: Record<DecoyKind, string> = {
-  news: 'Günün Haberleri',
-  weather: 'Hava Durumu',
+  get news() {
+    return tx('Günün Haberleri');
+  },
+  get weather() {
+    return tx('Hava Durumu');
+  },
 };
 
-export const STRENGTH_LABEL = ['Çok zayıf', 'Zayıf', 'Orta', 'İyi', 'Mükemmel'] as const;
+export const STRENGTH_LABEL = [mark('Çok zayıf'), mark('Zayıf'), mark('Orta'), mark('İyi'), mark('Mükemmel')] as const;
 
 export const STRENGTH_HINT: Record<string, string> = {
-  too_short: 'En az 10 karakter kullanın.',
-  repetitive: 'Tekrarlayan karakterler kolay tahmin edilir.',
-  common: 'Çok yaygın bir parola veya kelime içeriyor.',
-  weak: 'Daha uzun veya daha çeşitli bir parola seçin.',
-  fair: 'Kabul edilebilir; uzun bir cümle daha güvenlidir.',
-  good: 'İyi bir parola.',
-  excellent: 'Tahmin edilmesi çok zor.',
+  get too_short() {
+    return tx('En az 10 karakter kullanın.');
+  },
+  get repetitive() {
+    return tx('Tekrarlayan karakterler kolay tahmin edilir.');
+  },
+  get common() {
+    return tx('Çok yaygın bir parola veya kelime içeriyor.');
+  },
+  get weak() {
+    return tx('Daha uzun veya daha çeşitli bir parola seçin.');
+  },
+  get fair() {
+    return tx('Kabul edilebilir; uzun bir cümle daha güvenlidir.');
+  },
+  get good() {
+    return tx('İyi bir parola.');
+  },
+  get excellent() {
+    return tx('Tahmin edilmesi çok zor.');
+  },
 };

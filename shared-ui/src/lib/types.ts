@@ -197,6 +197,7 @@ export interface AppInfo {
   target: string;
   vault_exists: boolean;
   unlocked: boolean;
+  lang: string;
 }
 
 export type Category = 'ad' | 'tracker' | 'fingerprint' | 'cookie' | 'malware';

@@ -83,7 +83,7 @@ pub async fn documents_export(app: AppHandle, state: State<'_, AppState>, id: St
     let (name, _, blob, dir) = stored(&state, &id)?;
     let extension = name.rsplit_once('.').map_or("bin", |(_, e)| e).to_ascii_lowercase();
     let suggested = tools::safe_name(name.rsplit_once('.').map_or(name.as_str(), |(stem, _)| stem), &extension);
-    let Some(path) = tools::pick_save(&app, &suggested, "Dosya", &extension).await else { return Ok(None) };
+    let Some(path) = tools::pick_save(&app, &suggested, core_vault::lang::tr("Dosya"), &extension).await else { return Ok(None) };
     std::fs::write(&path, blobs::open(&dir, &blob)?.as_slice()).map_err(CmdError::internal)?;
     Ok(Some(path.display().to_string()))
 }

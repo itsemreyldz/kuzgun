@@ -1,6 +1,7 @@
+import { mark, tx } from './lang';
 // Replace personal data and secrets in a text before it is pasted somewhere.
 
-export const HIDDEN = '[GİZLENDİ]';
+export const HIDDEN = mark('[GİZLENDİ]');
 
 function luhn(digits: string): boolean {
   let sum = 0;
@@ -40,7 +41,7 @@ export function redact(text: string): { text: string; count: number } {
       current.replace(pattern, (match: string) => {
         if (check && !check(match)) return match;
         count++;
-        return HIDDEN;
+        return tx(HIDDEN);
       }),
     text,
   );

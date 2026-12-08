@@ -13,7 +13,10 @@ Slogan: *"İz Bırakma. Görünmez Kal."* / *"Zero Trace. Pure Speed."*
 4. **Yer tutucu yok.** `TODO`, `unimplemented!()`, sahte veri veya yarım özellik yazılmaz.
    Çalışmayan/ölçülmeyen bir şey çalışıyor/ölçülmüş gibi sunulmaz.
 5. **Güvenli varsayılan.** Kalkan, parmak izi koruması ve otomatik güncelleme açık gelir.
-6. **Türkçe arayüz**; kod ve kod yorumları İngilizce.
+6. **Altı dilli arayüz** (tr, en, de, ru, es, fr); kod ve kod yorumları İngilizce. Kaynak dil Türkçedir:
+   görünen her metin `tx('Türkçe metin', ...)` ile yazılır (modül düzeyindeki listelerde `mark()`, gösterirken
+   `tx()`) ve beş sözlüğe (`shared-ui/src/locales/`) eklenir; eksik anahtar testi bunu zorlar. Kabuğun ve
+   sayfa betiklerinin kendi çizdiği metinler `core-vault/src/lang.rs` tablosundadır.
 
 ## 2. Depo yapısı
 

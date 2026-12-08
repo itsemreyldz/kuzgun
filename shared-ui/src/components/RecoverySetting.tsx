@@ -1,5 +1,6 @@
 // Recovery package: everything locked with a password, as a file or inside a picture.
 
+import { tx } from '../lib/lang';
 import { useRef, useState } from 'react';
 import { useUI } from '../store';
 import { bridge, toCmdError } from '../lib/bridge';
@@ -21,7 +22,7 @@ export function RecoverySetting() {
     try {
       const path = await work();
       if (path) {
-        say(`Kurtarma paketi kaydedildi: ${path}`);
+        say(tx('Kurtarma paketi kaydedildi: {0}', path));
         setPassword('');
       }
     } catch (e) {
@@ -34,10 +35,10 @@ export function RecoverySetting() {
   return (
     <div className="space-y-2 py-2">
       <p className="text-xs text-ink-dim">
-        Bilgisayarınız bozulur veya sıfırlanırsa kasanızı geri getirir. Dosyayı USB belleğe ya da güvendiğiniz bir yere koyun.
+        {tx('Bilgisayarınız bozulur veya sıfırlanırsa kasanızı geri getirir. Dosyayı USB belleğe ya da güvendiğiniz bir yere koyun.')}
       </p>
       <Field
-        label={`Paket parolası (en az ${MIN_RECOVERY_PASSWORD} karakter)`}
+        label={tx('Paket parolası (en az {0} karakter)', MIN_RECOVERY_PASSWORD)}
         type="password"
         autoComplete="new-password"
         value={password}
@@ -45,17 +46,17 @@ export function RecoverySetting() {
       />
       <div className="flex flex-wrap gap-2">
         <Button disabled={!ready} onClick={() => void run(() => bridge.recoverySave(password))}>
-          Dosya olarak kaydet
+          {tx('Dosya olarak kaydet')}
         </Button>
         <Button variant="quiet" disabled={!ready} onClick={() => picture.current?.click()}>
-          Bir resmin içine gizle
+          {tx('Bir resmin içine gizle')}
         </Button>
         <input
           ref={picture}
           type="file"
           accept="image/*"
           hidden
-          aria-label="Gizlenecek resmi seç"
+          aria-label={tx('Gizlenecek resmi seç')}
           onChange={(e) => {
             const file = e.target.files?.[0];
             e.target.value = '';
@@ -64,8 +65,7 @@ export function RecoverySetting() {
         />
       </div>
       <p className="text-xs text-ink-faint">
-        Resme gizlenen pakette geçmiş, açık sekmeler ve belge dosyaları bulunmaz. Resim sıradan görünür ama uzman incelemesi içinde veri olduğunu
-        anlayabilir; korumayı parola sağlar. Parolayı unutursanız paket açılamaz.
+        {tx('Resme gizlenen pakette geçmiş, açık sekmeler ve belge dosyaları bulunmaz. Resim sıradan görünür ama uzman incelemesi içinde veri olduğunu anlayabilir; korumayı parola sağlar. Parolayı unutursanız paket açılamaz.')}
       </p>
     </div>
   );

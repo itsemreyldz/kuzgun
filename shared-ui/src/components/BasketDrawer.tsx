@@ -1,12 +1,19 @@
 // The drop basket beside the page: collect links, pictures and text, then drag
 // them — one or all at once — into another tab.
 
+import { tx } from '../lib/lang';
 import { useState, type DragEvent } from 'react';
 import { useUI } from '../store';
 import { fromDrop, onDrag, type BasketItem } from '../lib/basket';
 import { Button, Drawer } from './ui';
 
-const KIND: Record<BasketItem['kind'], string> = { link: 'BAĞLANTI', image: 'GÖRSEL', text: 'METİN' };
+const KIND: Record<BasketItem['kind'], string> = { get link() {
+    return tx('BAĞLANTI');
+  }, get image() {
+    return tx('GÖRSEL');
+  }, get text() {
+    return tx('METİN');
+  } };
 
 export default function BasketDrawer() {
   const items = useUI((s) => s.basket);
@@ -20,7 +27,7 @@ export default function BasketDrawer() {
   };
 
   return (
-    <Drawer title="Sepet" onClose={() => store.setPanel(null)}>
+    <Drawer title={tx('Sepet')} onClose={() => store.setPanel(null)}>
       <div
         data-testid="basket"
         className={`flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-3 ${over ? 'bg-accent/10' : ''}`}
@@ -32,8 +39,7 @@ export default function BasketDrawer() {
         onDrop={drop}
       >
         <p className="text-xs text-ink-dim">
-          Sayfadan bir görseli, bağlantıyı veya seçili metni buraya sürükleyin ya da sağ tıklayıp “Sepete ekle” deyin. Sepet yalnız
-          bellekte durur.
+          {tx('Sayfadan bir görseli, bağlantıyı veya seçili metni buraya sürükleyin ya da sağ tıklayıp “Sepete ekle” deyin. Sepet yalnız bellekte durur.')}
         </p>
         <ul className="mt-3 space-y-2">
           {items.map((i) => (
@@ -47,11 +53,11 @@ export default function BasketDrawer() {
               <p className="telemetry text-ink-dim">{KIND[i.kind]}</p>
               <p className="line-clamp-3 break-all text-[13px]">{i.value}</p>
               <div className="mt-1 flex gap-1">
-                <Button variant="quiet" onClick={() => void store.copyText(i.value, 'Düz metin olarak kopyalandı.')}>
-                  Kopyala
+                <Button variant="quiet" onClick={() => void store.copyText(i.value, tx('Düz metin olarak kopyalandı.'))}>
+                  {tx('Kopyala')}
                 </Button>
                 <Button variant="quiet" onClick={() => useUI.setState((s) => ({ basket: s.basket.filter((x) => x.id !== i.id) }))}>
-                  Çıkar
+                  {tx('Çıkar')}
                 </Button>
               </div>
             </li>
@@ -64,13 +70,13 @@ export default function BasketDrawer() {
               onDragStart={(e) => onDrag(e.dataTransfer, items)}
               className="cursor-grab rounded-md border border-line-strong px-3 py-1.5 text-[13px] font-medium"
             >
-              Tümünü sürükle
+              {tx('Tümünü sürükle')}
             </span>
-            <Button variant="quiet" onClick={() => void store.copyText(items.map((i) => i.value).join('\n'), 'Hepsi kopyalandı.')}>
-              Tümünü kopyala
+            <Button variant="quiet" onClick={() => void store.copyText(items.map((i) => i.value).join('\n'), tx('Hepsi kopyalandı.'))}>
+              {tx('Tümünü kopyala')}
             </Button>
             <Button variant="quiet" onClick={() => useUI.setState({ basket: [] })}>
-              Sepeti boşalt
+              {tx('Sepeti boşalt')}
             </Button>
           </div>
         )}

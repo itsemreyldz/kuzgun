@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { batches, chatMessages, MAX_PAGE_CHARS, pageText, parseNumbered, parseVoiceCommand, translateBatch, type Message } from './ai';
 import { wrap } from './quoteCard';
+import { loadLanguage, type Lang } from './lang';
+import de from '../locales/de';
+import en from '../locales/en';
+import es from '../locales/es';
+import fr from '../locales/fr';
+import ru from '../locales/ru';
 
 describe('asking the local model', () => {
   it('caps page text and keeps page text out of the instruction role', () => {
@@ -45,6 +51,15 @@ describe('voice commands', () => {
     expect(parseVoiceCommand('sekmeyi kapat')).toEqual({ kind: 'close_tab' });
     expect(parseVoiceCommand('geri git')).toEqual({ kind: 'back' });
     expect(parseVoiceCommand('bugün hava çok güzel')).toBeNull();
+  });
+
+  // The panel lists examples in the chosen language; each must really work.
+  it.each(Object.entries({ en, de, ru, es, fr }))('understands the %s examples the panel offers', async (id, dictionary) => {
+    const help = dictionary['“Hava durumu ara”, “sayfayı özetle”, “yeni sekme”, “sekmeyi kapat”, “geri git” diyebilirsiniz.']!;
+    const said = [...help.matchAll(/[“„«]\s*([^“”„«»]+?)\s*[”“»]/g)].map((m) => m[1]!);
+    await loadLanguage(id as Lang);
+    expect(said.map((s) => parseVoiceCommand(s)?.kind)).toEqual(['search', 'summarize', 'new_tab', 'close_tab', 'back']);
+    await loadLanguage('tr');
   });
 });
 

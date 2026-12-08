@@ -1,3 +1,4 @@
+import { tx } from '../lib/lang';
 import { useUI } from '../store';
 import { hostOf } from '../lib/url';
 import { shortUrl } from '../lib/telemetry';
@@ -6,23 +7,59 @@ import { Button } from './ui';
 import { AlertIcon, ShieldIcon } from './icons';
 
 export const ERROR_COPY: Record<TabError['code'], { title: string; body: string }> = {
-  dns: { title: 'Sunucu bulunamadı', body: 'Alan adı çözümlenemedi. Adresi kontrol edin veya birazdan yeniden deneyin.' },
-  connect: { title: 'Bağlantı kurulamadı', body: 'Sunucu yanıt vermiyor veya bağlantıyı reddediyor.' },
-  timeout: { title: 'Zaman aşımı', body: 'Sunucu zamanında yanıt vermedi.' },
-  offline: { title: 'İnternet bağlantısı yok', body: 'Ağ bağlantınızı kontrol edip yeniden deneyin.' },
+  dns: { get title() {
+    return tx('Sunucu bulunamadı');
+  }, get body() {
+    return tx('Alan adı çözümlenemedi. Adresi kontrol edin veya birazdan yeniden deneyin.');
+  } },
+  connect: { get title() {
+    return tx('Bağlantı kurulamadı');
+  }, get body() {
+    return tx('Sunucu yanıt vermiyor veya bağlantıyı reddediyor.');
+  } },
+  timeout: { get title() {
+    return tx('Zaman aşımı');
+  }, get body() {
+    return tx('Sunucu zamanında yanıt vermedi.');
+  } },
+  offline: { get title() {
+    return tx('İnternet bağlantısı yok');
+  }, get body() {
+    return tx('Ağ bağlantınızı kontrol edip yeniden deneyin.');
+  } },
   certificate: {
-    title: 'Güvenli bağlantı kurulamadı',
-    body: 'Sitenin kimliği doğrulanamadı. Bağlantınıza biri araya girmiş olabilir; sayfa açılmadı ve hiçbir şey gönderilmedi.',
+    get title() {
+    return tx('Güvenli bağlantı kurulamadı');
   },
-  engine: { title: 'Sayfa motoru başlatılamadı', body: 'Kalkan bu sayfaya bağlanamadığı için sayfa yüklenmedi.' },
-  blocked: { title: 'Kalkan bu adresi engelledi', body: 'Adres bir izleyici, reklam veya zararlı içerik listesinde.' },
+    get body() {
+    return tx('Sitenin kimliği doğrulanamadı. Bağlantınıza biri araya girmiş olabilir; sayfa açılmadı ve hiçbir şey gönderilmedi.');
+  },
+  },
+  engine: { get title() {
+    return tx('Sayfa motoru başlatılamadı');
+  }, get body() {
+    return tx('Kalkan bu sayfaya bağlanamadığı için sayfa yüklenmedi.');
+  } },
+  blocked: { get title() {
+    return tx('Kalkan bu adresi engelledi');
+  }, get body() {
+    return tx('Adres bir izleyici, reklam veya zararlı içerik listesinde.');
+  } },
   insecure: {
-    title: 'Parolasız ağda şifresiz sayfa',
-    body: 'Bu Wi-Fi ağına herkes katılabilir ve bu adres şifreli değil: yazdıklarınız okunabilir veya sayfa değiştirilebilir. Sayfa açılmadı.',
+    get title() {
+    return tx('Parolasız ağda şifresiz sayfa');
+  },
+    get body() {
+    return tx('Bu Wi-Fi ağına herkes katılabilir ve bu adres şifreli değil: yazdıklarınız okunabilir veya sayfa değiştirilebilir. Sayfa açılmadı.');
+  },
   },
   lookalike: {
-    title: 'Bu adres taklit olabilir',
-    body: 'Tanıdık bir siteye benzeyecek şekilde yazılmış. Sayfa açılmadı ve hiçbir şey gönderilmedi.',
+    get title() {
+    return tx('Bu adres taklit olabilir');
+  },
+    get body() {
+    return tx('Tanıdık bir siteye benzeyecek şekilde yazılmış. Sayfa açılmadı ve hiçbir şey gönderilmedi.');
+  },
   },
 };
 
@@ -40,21 +77,21 @@ function LookalikeWarning({ tab }: { tab: Tab }) {
         <p className="mt-3 break-all rounded-md bg-black/30 px-3 py-2 font-mono text-sm">{shown}</p>
         {imitates && (
           <p className="mt-2 text-[13px]">
-            Gerçek site: <strong className="font-mono">{imitates}</strong>
+            {tx('Gerçek site:')}{' '}<strong className="font-mono">{imitates}</strong>
           </p>
         )}
         <div className="mt-4 flex flex-wrap gap-2">
           {imitates ? (
             <button type="button" className={safe} onClick={() => void useUI.getState().navigate(tab.id, `https://${imitates}/`)}>
-              {imitates} adresine git
+              {tx('{0} adresine git', imitates)}
             </button>
           ) : (
             <button type="button" className={safe} onClick={() => useUI.getState().goHome(tab.id)}>
-              Güvenli sayfaya dön
+              {tx('Güvenli sayfaya dön')}
             </button>
           )}
           <Button variant="quiet" className="!text-white underline" onClick={() => void useUI.getState().proceedLookalike(tab.id)}>
-            Riski anlıyorum, yine de aç
+            {tx('Riski anlıyorum, yine de aç')}
           </Button>
         </div>
         {/* Never upper-cased: an address must read exactly as written. */}
@@ -74,15 +111,15 @@ function CertificateWarning({ tab }: { tab: Tab }) {
         <h1 className="mt-3 text-xl font-semibold">{ERROR_COPY.certificate.title}</h1>
         <p className="mt-1 text-[13px]">{ERROR_COPY.certificate.body}</p>
         <p className="mt-2 text-[13px]">
-          Halka açık bir Wi-Fi ağındaysanız ağdan çıkın veya mobil bağlantıya geçin. Bilgisayarınızın tarihi yanlışsa da bu uyarı görünür.
+          {tx('Halka açık bir Wi-Fi ağındaysanız ağdan çıkın veya mobil bağlantıya geçin. Bilgisayarınızın tarihi yanlışsa da bu uyarı görünür.')}
         </p>
         <p className="mt-3 break-all rounded-md bg-black/30 px-3 py-2 font-mono text-sm">{shortUrl(tab.error!.url, 160)}</p>
         <div className="mt-4 flex flex-wrap gap-2">
           <button type="button" className={safe} onClick={() => useUI.getState().goHome(tab.id)}>
-            Güvenli sayfaya dön
+            {tx('Güvenli sayfaya dön')}
           </button>
           <Button variant="quiet" className="!text-white underline" onClick={() => void useUI.getState().pageAction('reload')}>
-            Yeniden dene
+            {tx('Yeniden dene')}
           </Button>
         </div>
       </div>
@@ -103,10 +140,10 @@ function InsecureWarning({ tab }: { tab: Tab }) {
         <p className="mt-3 break-all rounded-md bg-black/30 px-3 py-2 font-mono text-sm">{shortUrl(url, 160)}</p>
         <div className="mt-4 flex flex-wrap gap-2">
           <button type="button" className={safe} onClick={() => void useUI.getState().navigate(tab.id, url.replace(/^http:/i, 'https:'))}>
-            Güvenli hâliyle aç
+            {tx('Güvenli hâliyle aç')}
           </button>
           <Button variant="quiet" className="!text-white underline" onClick={() => void useUI.getState().proceedInsecure(tab.id)}>
-            Ağın giriş sayfası için şifresiz aç
+            {tx('Ağın giriş sayfası için şifresiz aç')}
           </Button>
         </div>
       </div>
@@ -140,14 +177,14 @@ export function ErrorPage({ tab }: { tab: Tab }) {
         <p className="mt-3 break-all rounded-md border border-line bg-surface px-3 py-2 font-mono text-xs text-ink-dim">{shortUrl(error.url, 160)}</p>
         <div className="mt-4 flex flex-wrap gap-2">
           <Button variant="primary" onClick={() => void useUI.getState().pageAction('reload')}>
-            Yeniden dene
+            {tx('Yeniden dene')}
           </Button>
-          {blocked && <Button onClick={() => void allowSite()}>{hostOf(error.url)} için Kalkanı kapat ve aç</Button>}
+          {blocked && <Button onClick={() => void allowSite()}>{tx('{0} için Kalkanı kapat ve aç', hostOf(error.url))}</Button>}
           <Button variant="quiet" onClick={() => useUI.getState().focusAddress()}>
-            Başka bir adres gir
+            {tx('Başka bir adres gir')}
           </Button>
         </div>
-        <p className="telemetry mt-5 text-ink-faint">HATA KODU • {error.code}</p>
+        <p className="telemetry mt-5 text-ink-faint">{tx('HATA KODU • {0}', error.code)}</p>
       </div>
     </div>
   );

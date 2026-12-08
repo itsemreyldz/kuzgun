@@ -1,3 +1,4 @@
+import { tx } from './lang';
 import type { Product } from './types';
 
 /** A price as a number, whichever way the page writes it: "1.299,90 TL", "$1,299.90", "199.9". */
@@ -41,9 +42,9 @@ export const feature = (p: Product | null, name: string): string =>
 export function boardRows(products: (Product | null)[]): string[][] {
   const row = (label: string, cell: (p: Product) => string) => [label, ...products.map((p) => (p ? cell(p) : ''))];
   return [
-    row('Ürün', (p) => p.title),
-    row('Fiyat', (p) => (p.price ? `${p.price} ${p.currency}`.trim() : '')),
-    row('Puan', (p) => p.rating),
+    row(tx('Ürün'), (p) => p.title),
+    row(tx('Fiyat'), (p) => (p.price ? `${p.price} ${p.currency}`.trim() : '')),
+    row(tx('Puan'), (p) => p.rating),
     ...featureNames(products).map((name) => row(name, (p) => feature(p, name))),
   ].filter((r) => r.slice(1).some(Boolean));
 }

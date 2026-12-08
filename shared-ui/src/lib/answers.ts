@@ -1,3 +1,4 @@
+import { tx, locale } from './lang';
 // Instant answers for the address bar: arithmetic, units, colours and money.
 // Everything is worked out here; only a currency question needs the day's rates,
 // which the shell downloads as one public file (the typed text is never sent).
@@ -12,7 +13,7 @@ export interface Answer {
   note?: string;
 }
 
-const number = (n: number, digits = 6) => n.toLocaleString('tr-TR', { maximumFractionDigits: digits });
+const number = (n: number, digits = 6) => n.toLocaleString(locale(), { maximumFractionDigits: digits });
 const parseNumber = (s: string) => Number(s.replace(',', '.'));
 
 // ───────────────────────────── arithmetic ─────────────────────────────
@@ -166,7 +167,7 @@ export function moneyAnswer(query: { amount: number; from: string; to: string },
   return {
     text: `${number(query.amount, 2)} ${query.from} = ${number(value, 2)} ${query.to}`,
     copy: number(value, 2),
-    note: `TCMB satış kuru, ${rates.date}`,
+    note: tx('TCMB satış kuru, {0}', rates.date),
   };
 }
 

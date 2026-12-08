@@ -1,12 +1,14 @@
 // Everything that uses the user's own model or speech server. Loaded only when
 // one of these features is used; nothing here runs by itself.
 
+import { tx } from './lang';
 import { create } from 'zustand';
 import { activeTab, useUI } from '../store';
 import { errorText } from '../i18n';
 import { bridge, toCmdError } from './bridge';
 import { panes } from './panes';
 import * as ai from './ai';
+import { scanTerms } from './termsScan';
 import type { PaneEvent, Region } from './types';
 
 export interface Answer {
@@ -52,7 +54,7 @@ async function work(label: string, job: () => Promise<void>): Promise<void> {
 function page(): { id: string; url: string } | null {
   const tab = activeTab(useUI.getState());
   if (tab?.url && /^https?:/.test(tab.url) && !tab.error) return { id: tab.id, url: tab.url };
-  useAi.setState({ error: 'Açık bir web sayfası yok.' });
+  useAi.setState({ error: tx('Açık bir web sayfası yok.') });
   return null;
 }
 
@@ -64,31 +66,38 @@ async function readPage(id: string): Promise<{ title: string; text: string }> {
 export function summarize(): Promise<void> {
   const tab = page();
   if (!tab) return Promise.resolve();
-  return work('Sayfa özetleniyor…', async () => {
+  return work(tx('Sayfa özetleniyor…'), async () => {
     const doc = await readPage(tab.id);
     const text = await ask(ai.summaryMessages(doc.title, doc.text));
-    useAi.setState({ answer: { tabId: tab.id, title: 'Özet', text } });
+    useAi.setState({ answer: { tabId: tab.id, title: tx('Özet'), text } });
   });
 }
 
 export function checkTerms(): Promise<void> {
   const tab = page();
   if (!tab) return Promise.resolve();
-  return work('Koşullar taranıyor…', async () => {
+  return work(tx('Koşullar taranıyor…'), async () => {
     const doc = await readPage(tab.id);
-    const text = await ask(ai.termsMessages(doc.text));
-    useAi.setState({ answer: { tabId: tab.id, title: 'Koşullarda dikkat edilecekler', text } });
+    let text: string;
+    try {
+      text = await ask(ai.termsMessages(doc.text));
+    } catch (e) {
+      const { code } = toCmdError(e);
+      if (code !== 'ai_offline' && code !== 'ai_no_model') throw e;
+      text = scanTerms(doc.text);
+    }
+    useAi.setState({ answer: { tabId: tab.id, title: tx('Koşullarda dikkat edilecekler'), text } });
   });
 }
 
 export function translatePage(): Promise<void> {
   const tab = page();
   if (!tab) return Promise.resolve();
-  return work('Sayfa çevriliyor…', async () => {
+  return work(tx('Sayfa çevriliyor…'), async () => {
     await bridge.paneTool(tab.id, 'clearTranslations');
     const parts = ai.batches(await bridge.paneTool<string[]>(tab.id, 'paragraphs'));
     for (const [i, part] of parts.entries()) {
-      useAi.setState({ busy: `Sayfa çevriliyor… ${i + 1}/${parts.length}` });
+      useAi.setState({ busy: tx('Sayfa çevriliyor… {0}/{1}', i + 1, parts.length) });
       const translated = await ai.translateBatch(part.texts, ask);
       // The user moved on: stop rather than write into another page.
       if (useUI.getState().tabs.find((t) => t.id === tab.id)?.url !== tab.url) return;
@@ -100,7 +109,7 @@ export function translatePage(): Promise<void> {
 export function clearTranslation(): Promise<void> {
   const tab = page();
   if (!tab) return Promise.resolve();
-  return work('Çeviri kaldırılıyor…', async () => {
+  return work(tx('Çeviri kaldırılıyor…'), async () => {
     await bridge.paneTool(tab.id, 'clearTranslations');
   });
 }
@@ -109,7 +118,7 @@ export function question(text: string): Promise<void> {
   const tab = page();
   const asked = text.trim();
   if (!tab || !asked) return Promise.resolve();
-  return work('Yanıt bekleniyor…', async () => {
+  return work(tx('Yanıt bekleniyor…'), async () => {
     const known = useAi.getState().chats[tab.id];
     const history = known?.url === tab.url ? known.turns : [];
     const keep = (turns: ai.Turn[]) => useAi.setState((s) => ({ chats: { ...s.chats, [tab.id]: { url: tab.url, turns } } }));
@@ -138,11 +147,11 @@ export async function startCaptions(translate: boolean): Promise<void> {
   const run = ++captionRun;
   try {
     if (!(await bridge.paneTool<boolean>(tab.id, 'captions', [true]))) {
-      useAi.setState({ error: 'Sayfada sesi çalan bir video bulunamadı.' });
+      useAi.setState({ error: tx('Sayfada sesi çalan bir video bulunamadı.') });
       return;
     }
     useAi.setState({ captionsTab: tab.id });
-    await bridge.paneTool(tab.id, 'caption', ['Altyazı hazırlanıyor…']);
+    await bridge.paneTool(tab.id, 'caption', [tx('Altyazı hazırlanıyor…')]);
     while (run === captionRun && useUI.getState().tabs.find((t) => t.id === tab.id)?.url === tab.url) {
       await new Promise((done) => setTimeout(done, PIECE_MS));
       const audio = run === captionRun ? await bridge.paneTool<string>(tab.id, 'takeAudio') : '';
@@ -168,19 +177,19 @@ export async function stopCaptions(): Promise<void> {
 // ───────────────────────────── files ─────────────────────────────
 
 export function subtitles(): Promise<void> {
-  return work('Altyazı çıkarılıyor… uzun dosyalar dakikalar sürebilir.', async () => {
+  return work(tx('Altyazı çıkarılıyor… uzun dosyalar dakikalar sürebilir.'), async () => {
     const made = await bridge.subtitleFile();
     if (!made) return;
-    toast('Altyazı dosyası kaydedildi.');
+    toast(tx('Altyazı dosyası kaydedildi.'));
     const tabId = useUI.getState().activeTabId ?? '';
-    useAi.setState({ answer: { tabId, title: 'Altyazı', text: made.srt } });
+    useAi.setState({ answer: { tabId, title: tx('Altyazı'), text: made.srt } });
   });
 }
 
 export function keyMoments(srt: string): Promise<void> {
-  return work('Önemli anlar çıkarılıyor…', async () => {
+  return work(tx('Önemli anlar çıkarılıyor…'), async () => {
     const text = await ask(ai.momentsMessages(srt));
-    useAi.setState((s) => ({ answer: { tabId: s.answer?.tabId ?? '', title: 'Önemli anlar', text } }));
+    useAi.setState((s) => ({ answer: { tabId: s.answer?.tabId ?? '', title: tx('Önemli anlar'), text } }));
   });
 }
 
@@ -189,7 +198,7 @@ export function keyMoments(srt: string): Promise<void> {
 /** Double-clicked word: its meaning in a small bubble beside it. */
 export async function defineWord(ev: Extract<PaneEvent, { kind: 'word' }>): Promise<void> {
   const show = (lines: string[]) => bridge.paneTool(ev.id, 'bubble', [ev.x, ev.y, ev.word, lines]).catch(() => {});
-  await show(['Anlamı aranıyor…']);
+  await show([tx('Anlamı aranıyor…')]);
   try {
     await show([await ask(ai.defineMessages(ev.word, ev.context))]);
   } catch (e) {
@@ -209,20 +218,20 @@ export async function lens(tabId: string, region: Region): Promise<void> {
     useUI.setState({ tool: null });
   }
   if (!text) {
-    toast('Seçilen alanda metin bulunamadı.');
+    toast(tx('Seçilen alanda metin bulunamadı.'));
     return;
   }
   const rect = panes.rectOf(tabId);
   const x = Math.round(region.x * (rect?.w ?? 0));
   const y = Math.round((region.y + region.h) * (rect?.h ?? 0));
-  const show = (lines: string[]) => bridge.paneTool(tabId, 'bubble', [x, y, 'Çeviri', lines]).catch(() => {});
+  const show = (lines: string[]) => bridge.paneTool(tabId, 'bubble', [x, y, tx('Çeviri'), lines]).catch(() => {});
   await panes.whenShown();
-  await show(['Çevriliyor…']);
+  await show([tx('Çevriliyor…')]);
   try {
     await show(await ai.translateBatch([text.slice(0, 4000)], ask));
   } catch (e) {
     await bridge.clipboardWrite(text).catch(() => {});
-    await show([message(e), 'Okunan metin panoya kopyalandı.']);
+    await show([message(e), tx('Okunan metin panoya kopyalandı.')]);
   }
 }
 

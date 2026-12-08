@@ -1,6 +1,7 @@
 // Device sync without a server: a direct exchange on the local network, or an
 // encrypted file. Loaded only when opened (React.lazy).
 
+import { tx } from '../lib/lang';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useUI } from '../store';
 import { bridge, toCmdError } from '../lib/bridge';
@@ -10,12 +11,24 @@ import { Button, Drawer, Field } from './ui';
 import { QrImage } from './QrImage';
 
 const PROBLEMS: Record<string, string> = {
-  sync_unreachable: 'Cihaza ulaşılamadı. İki cihaz aynı ağda mı, güvenlik duvarı izin veriyor mu?',
-  sync_refused: 'Diğer cihaz kodu kabul etmedi veya bağlantı kesildi.',
-  wrong_code: 'Kod bu paketi açmıyor.',
-  invalid_input: 'Bağlantıyı ve kodu kontrol edin. Yalnız kendi ağınızdaki cihazlarla eşleşilir.',
-  corrupted: 'Bu bir KUZGUN eşitleme paketi değil veya dosya bozuk.',
-  unsupported_version: 'Veri daha yeni bir KUZGUN sürümünden geliyor; önce bu cihazı güncelleyin.',
+  get sync_unreachable() {
+    return tx('Cihaza ulaşılamadı. İki cihaz aynı ağda mı, güvenlik duvarı izin veriyor mu?');
+  },
+  get sync_refused() {
+    return tx('Diğer cihaz kodu kabul etmedi veya bağlantı kesildi.');
+  },
+  get wrong_code() {
+    return tx('Kod bu paketi açmıyor.');
+  },
+  get invalid_input() {
+    return tx('Bağlantıyı ve kodu kontrol edin. Yalnız kendi ağınızdaki cihazlarla eşleşilir.');
+  },
+  get corrupted() {
+    return tx('Bu bir KUZGUN eşitleme paketi değil veya dosya bozuk.');
+  },
+  get unsupported_version() {
+    return tx('Veri daha yeni bir KUZGUN sürümünden geliyor; önce bu cihazı güncelleyin.');
+  },
 };
 
 const problem = (e: unknown) => {
@@ -25,22 +38,22 @@ const problem = (e: unknown) => {
 
 export function describeReport(r: SyncReport): string {
   const counts: [number, string][] = [
-    [r.bookmarks_added, 'yer imi eklendi'],
-    [r.bookmarks_updated, 'yer imi güncellendi'],
-    [r.bookmarks_removed, 'yer imi silindi'],
-    [r.passwords_added, 'parola eklendi'],
-    [r.passwords_updated, 'parola güncellendi'],
-    [r.passwords_removed, 'parola silindi'],
-    [r.tabs.length, 'açık sekme alındı'],
+    [r.bookmarks_added, tx('yer imi eklendi')],
+    [r.bookmarks_updated, tx('yer imi güncellendi')],
+    [r.bookmarks_removed, tx('yer imi silindi')],
+    [r.passwords_added, tx('parola eklendi')],
+    [r.passwords_updated, tx('parola güncellendi')],
+    [r.passwords_removed, tx('parola silindi')],
+    [r.tabs.length, tx('açık sekme alındı')],
   ];
   const flags: [boolean, string][] = [
-    [r.folders_changed, 'klasörler güncellendi'],
-    [r.exceptions_changed, 'Kalkan istisnaları güncellendi'],
-    [r.settings_changed, 'ayarlar güncellendi'],
-    [r.theme_changed, 'tema güncellendi'],
+    [r.folders_changed, tx('klasörler güncellendi')],
+    [r.exceptions_changed, tx('Kalkan istisnaları güncellendi')],
+    [r.settings_changed, tx('ayarlar güncellendi')],
+    [r.theme_changed, tx('tema güncellendi')],
   ];
   const parts = [...counts.filter(([n]) => n > 0).map(([n, what]) => `${n} ${what}`), ...flags.filter(([on]) => on).map(([, what]) => what)];
-  return parts.length ? `Bu cihazda: ${parts.join(', ')}.` : 'Her şey zaten eşit.';
+  return parts.length ? tx('Bu cihazda: {0}.', parts.join(', ')) : tx('Her şey zaten eşit.');
 }
 
 interface Notice {
@@ -56,7 +69,7 @@ const openTheirs = (r: SyncReport) => useUI.getState().addAsleep(r.tabs);
 /** Copied through the shell, so it is cleared from the clipboard again. */
 const copy = (text: string, what: string) =>
   void bridge.passwordsCopyText(text).then(
-    (s) => useUI.getState().showToast(`${what} kopyalandı. ${s} sn sonra panodan silinir.`),
+    (s) => useUI.getState().showToast(tx('{0} kopyalandı. {1} sn sonra panodan silinir.', what, s)),
     (e: unknown) => useUI.getState().showToast(problem(e)),
   );
 
@@ -77,12 +90,12 @@ export default function SyncDrawer() {
       setOffer(null);
       if (e.state === 'done' && e.report) {
         openTheirs(e.report);
-        setNotice({ ok: true, text: `Eşitlendi. ${describeReport(e.report)}` });
+        setNotice({ ok: true, text: tx('Eşitlendi. {0}', describeReport(e.report)) });
         void bridge.vaultSnapshot().then((view) => view && useUI.getState().adoptVault(view));
       } else {
         setNotice({
           ok: false,
-          text: e.state === 'expired' ? 'Eşleştirme kodunun süresi doldu.' : 'Çok fazla hatalı deneme; kod iptal edildi.',
+          text: e.state === 'expired' ? tx('Eşleştirme kodunun süresi doldu.') : tx('Çok fazla hatalı deneme; kod iptal edildi.'),
         });
       }
     };
@@ -122,7 +135,7 @@ export default function SyncDrawer() {
       const { report, view } = await bridge.syncConnect(target.trim(), code.trim());
       useUI.getState().adoptVault(view);
       openTheirs(report);
-      setNotice({ ok: true, text: `Eşitlendi. ${describeReport(report)}` });
+      setNotice({ ok: true, text: tx('Eşitlendi. {0}', describeReport(report)) });
     });
   };
 
@@ -134,12 +147,12 @@ export default function SyncDrawer() {
       openTheirs(report);
       setPicked(null);
       setPackageCode('');
-      setNotice({ ok: true, text: `Paket içe aktarıldı. ${describeReport(report)}` });
+      setNotice({ ok: true, text: tx('Paket içe aktarıldı. {0}', describeReport(report)) });
     });
   };
 
   return (
-    <Drawer title="Cihaz Eşitleme" onClose={() => useUI.getState().setPanel(null)}>
+    <Drawer title={tx('Cihaz Eşitleme')} onClose={() => useUI.getState().setPanel(null)}>
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4">
         {notice && (
           <p
@@ -151,19 +164,18 @@ export default function SyncDrawer() {
         )}
 
         <section className="space-y-2.5">
-          <h3 className={heading}>AYNI AĞDA • BU CİHAZDAN BAŞLAT</h3>
+          <h3 className={heading}>{tx('AYNI AĞDA • BU CİHAZDAN BAŞLAT')}</h3>
           {offer ? (
             <div className="space-y-2.5 rounded-md border border-line p-3">
               <div className="flex justify-center">
-                <QrImage qr={offer.qr} label="Eşleştirme QR kodu" size={180} />
+                <QrImage qr={offer.qr} label={tx('Eşleştirme QR kodu')} size={180} />
               </div>
-              <p className="telemetry text-ink-faint">KOD</p>
+              <p className="telemetry text-ink-faint">{tx('KOD')}</p>
               <p className="select-all break-all font-mono text-[15px]">{offer.code}</p>
-              <p className="telemetry text-ink-faint">ADRES</p>
+              <p className="telemetry text-ink-faint">{tx('ADRES')}</p>
               <p className="font-mono text-[13px]">{offer.address}</p>
               <p className="text-xs text-ink-dim">
-                Diğer cihazda “Yakındaki cihazları bul” ile <strong className="font-mono">{offer.name}</strong> adını seçip kodu yazın; bağlantıyı yapıştırmak da olur. Kod bir kez kullanılır ve {Math.round(offer.expires_in / 60)} dakika
-                geçerlidir. Windows güvenlik duvarı izin isteyebilir. KUZGUN masaüstü QR kodunu kamerayla okumaz.
+                {tx('Diğer cihazda “Yakındaki cihazları bul” ile')}{' '}<strong className="font-mono">{offer.name}</strong>{' '}{tx('adını seçip kodu yazın; bağlantıyı yapıştırmak da olur. Kod bir kez kullanılır ve {0} dakika geçerlidir. Windows güvenlik duvarı izin isteyebilir. KUZGUN masaüstü QR kodunu kamerayla okumaz.', Math.round(offer.expires_in / 60))}
               </p>
               <div className="flex justify-end gap-2">
                 <Button
@@ -173,55 +185,55 @@ export default function SyncDrawer() {
                     void bridge.syncHostStop();
                   }}
                 >
-                  İptal
+                  {tx('İptal')}
                 </Button>
-                <Button onClick={() => copy(offer.link, 'Bağlantı')}>Bağlantıyı kopyala</Button>
+                <Button onClick={() => copy(offer.link, tx('Bağlantı'))}>{tx('Bağlantıyı kopyala')}</Button>
               </div>
             </div>
           ) : (
             <Button className="w-full" variant="primary" disabled={busy} onClick={() => void host()}>
-              Eşleştirme kodu oluştur
+              {tx('Eşleştirme kodu oluştur')}
             </Button>
           )}
         </section>
 
         <form className="space-y-2.5" onSubmit={connect}>
-          <h3 className={heading}>AYNI AĞDA • DİĞER CİHAZA BAĞLAN</h3>
+          <h3 className={heading}>{tx('AYNI AĞDA • DİĞER CİHAZA BAĞLAN')}</h3>
           <Button type="button" className="w-full" disabled={busy} onClick={() => void search()}>
-            Yakındaki cihazları bul
+            {tx('Yakındaki cihazları bul')}
           </Button>
           {nearby && (
-            <ul aria-label="Yakındaki cihazlar" className="space-y-1">
-              {nearby.length === 0 && <li className="text-xs text-ink-dim">Bekleyen cihaz bulunamadı. Diğer cihazda eşleştirme kodu açık olmalı.</li>}
+            <ul aria-label={tx('Yakındaki cihazlar')} className="space-y-1">
+              {nearby.length === 0 && <li className="text-xs text-ink-dim">{tx('Bekleyen cihaz bulunamadı. Diğer cihazda eşleştirme kodu açık olmalı.')}</li>}
               {nearby.map((d) => (
                 <li key={d.name} className="flex min-h-9 items-center justify-between gap-2 text-[13px]">
                   <span className="font-mono">{d.name}</span>
                   <Button type="button" aria-pressed={target === d.address} onClick={() => setTarget(d.address)}>
-                    {target === d.address ? "Seçildi" : "Seç"}
+                    {target === d.address ? tx('Seçildi') : tx('Seç')}
                   </Button>
                 </li>
               ))}
             </ul>
           )}
           <Field
-            label="Bağlantı veya adres"
-            placeholder="kuzgun-sync://… veya 192.168.1.5:50000"
+            label={tx('Bağlantı veya adres')}
+            placeholder={tx('kuzgun-sync://… veya 192.168.1.5:50000')}
             value={target}
             onChange={(e) => setTarget(e.target.value)}
             spellCheck={false}
             autoComplete="off"
           />
-          <Field label="Kod" hint="Bağlantı kodu içeriyorsa boş bırakın" value={code} onChange={(e) => setCode(e.target.value)} spellCheck={false} autoComplete="off" />
+          <Field label={tx('Kod')} hint={tx('Bağlantı kodu içeriyorsa boş bırakın')} value={code} onChange={(e) => setCode(e.target.value)} spellCheck={false} autoComplete="off" />
           <Button type="submit" className="w-full" disabled={busy || !target.trim()}>
-            Bağlan ve eşitle
+            {tx('Bağlan ve eşitle')}
           </Button>
         </form>
 
         <section className="space-y-2.5">
-          <h3 className={heading}>DOSYAYLA (.kuzgun-sync)</h3>
+          <h3 className={heading}>{tx('DOSYAYLA (.kuzgun-sync)')}</h3>
           <label className="flex min-h-8 cursor-pointer items-center gap-2.5 text-[13px]">
             <input type="checkbox" checked={changesOnly} onChange={(e) => setChangesOnly(e.target.checked)} className="h-4 w-4 accent-[var(--kz-accent)]" />
-            Yalnız son dışa aktarımdan sonrakiler
+            {tx('Yalnız son dışa aktarımdan sonrakiler')}
           </label>
           <div className="flex gap-2">
             <Button
@@ -234,25 +246,25 @@ export default function SyncDrawer() {
               })
             }
             >
-              Paketi dışa aktar
+              {tx('Paketi dışa aktar')}
             </Button>
             <Button
               className="flex-1"
               disabled={busy}
               onClick={() => void run(async () => setPicked(await bridge.syncPickPackage()))}
             >
-              Paket seç
+              {tx('Paket seç')}
             </Button>
           </div>
           {exported && (
             <div className="space-y-1.5 rounded-md border border-line p-3">
               <p className="break-all text-xs text-ink-dim">{exported.path}</p>
-              <p className="telemetry text-ink-faint">PAKETİN KODU</p>
+              <p className="telemetry text-ink-faint">{tx('PAKETİN KODU')}</p>
               <p className="select-all break-all font-mono text-[15px]">{exported.code}</p>
-              <p className="text-xs text-warn">Kodsuz açılamaz ve yeniden gösterilmez. Dosyayla aynı yoldan göndermeyin.</p>
+              <p className="text-xs text-warn">{tx('Kodsuz açılamaz ve yeniden gösterilmez. Dosyayla aynı yoldan göndermeyin.')}</p>
               <div className="flex justify-end">
-                <Button variant="quiet" onClick={() => copy(exported.code, 'Kod')}>
-                  Kodu kopyala
+                <Button variant="quiet" onClick={() => copy(exported.code, tx('Kod'))}>
+                  {tx('Kodu kopyala')}
                 </Button>
               </div>
             </div>
@@ -260,17 +272,16 @@ export default function SyncDrawer() {
           {picked && (
             <form className="space-y-2.5 rounded-md border border-line p-3" onSubmit={importPackage}>
               <p className="break-all text-xs text-ink-dim">{picked}</p>
-              <Field label="Paketin kodu" value={packageCode} onChange={(e) => setPackageCode(e.target.value)} spellCheck={false} autoComplete="off" />
+              <Field label={tx('Paketin kodu')} value={packageCode} onChange={(e) => setPackageCode(e.target.value)} spellCheck={false} autoComplete="off" />
               <Button type="submit" variant="primary" className="w-full" disabled={busy || !packageCode.trim()}>
-                İçe aktar
+                {tx('İçe aktar')}
               </Button>
             </form>
           )}
         </section>
       </div>
       <p className="border-t border-line p-3 text-xs text-ink-dim">
-        Yer imleri, klasörler, parolalar, ayarlar, tema ve Kalkan istisnaları eşitlenir; geçmiş ve sekmeler eşitlenmez. Aynı kayıt iki
-        yerde değiştiyse yeni olan kalır. Sunucu ve hesap yoktur.
+        {tx('Yer imleri, klasörler, parolalar, ayarlar, tema ve Kalkan istisnaları eşitlenir; tam eşitlemede açık sekmeler de gelir, geçmiş eşitlenmez. Aynı kayıt iki yerde değiştiyse yeni olan kalır. Sunucu ve hesap yoktur.')}
       </p>
     </Drawer>
   );

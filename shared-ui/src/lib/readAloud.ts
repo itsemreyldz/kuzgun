@@ -1,3 +1,4 @@
+import { language } from './lang';
 // "Listen to this page": the article read by the voices installed in Windows.
 // Runs only while the user asked it to; no sound leaves the computer.
 
@@ -37,7 +38,7 @@ export function sentences(blocks: string[], limit = 220): string[] {
 /** Voices that work without the internet; Turkish ones first. */
 export function localVoices(): SpeechSynthesisVoice[] {
   const voices = window.speechSynthesis?.getVoices().filter((v) => v.localService) ?? [];
-  return voices.sort((a, b) => Number(b.lang.startsWith('tr')) - Number(a.lang.startsWith('tr')));
+  return voices.sort((a, b) => Number(b.lang.startsWith(language())) - Number(a.lang.startsWith(language())));
 }
 
 let current = 0;

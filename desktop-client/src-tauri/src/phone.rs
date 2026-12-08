@@ -196,7 +196,7 @@ fn offer(app: AppHandle, parcel: Parcel) -> CmdResult<Offer> {
 #[tauri::command]
 pub async fn phone_pick(app: AppHandle, state: State<'_, AppState>) -> CmdResult<Option<Offer>> {
     state.with_vault(|_| Ok(()))?;
-    let Some(path) = tools::pick_file(&app, "Telefona gönderilecek dosya", &["*"]).await else { return Ok(None) };
+    let Some(path) = tools::pick_file(&app, core_vault::lang::tr("Telefona gönderilecek dosya"), &["*"]).await else { return Ok(None) };
     if !path.is_file() {
         return Err(CmdError::new("invalid_input", "not a file"));
     }

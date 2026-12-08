@@ -1,7 +1,7 @@
 // Work spaces, the ghost window, frozen background pages and the memory hint on
 // the real app. Runs after the other suites: the vault exists and is unlocked.
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { PICK_DIR } from './hooks.mjs';
@@ -262,6 +262,42 @@ describe('KUZGUN desktop — work spaces and background pages', function () {
     await until('reported', async () => /Telefon indirdi/.test(await text(dialog)));
     await assert.rejects(fetch(address), 'the door is shut');
     await click('//button[normalize-space()="Kapat"]');
+  });
+
+  it('speaks the chosen language, in the window and inside new pages, and remembers it', async () => {
+    const choose = async (code) => {
+      const select = await $('[data-testid="language"]');
+      await select.waitForDisplayed({ timeout: 5000 });
+      await select.selectByAttribute('value', code);
+    };
+    const { data_dir } = await invoke('app_info');
+    await palette('Ayarlar');
+    await choose('de');
+    await until('German interface', async () => (await text('aside[role="dialog"]')).includes('Design und Farben'));
+    assert.equal(readFileSync(join(data_dir, 'language.txt'), 'utf8'), 'de');
+    assert.equal((await invoke('app_info')).lang, 'de');
+    await shot('dil-de');
+    await click('[aria-label="Feld schließen"]');
+
+    await click('[aria-label="Neuer Tab"]');
+    const address = `${site.url}search?q=kuzgun&udm=14`;
+    await typeAddress(address);
+    const page = await onPage(address);
+    await until('a German search page', () =>
+      paneRead(page.label, `(document.getElementById('kuzgun-search')?.shadowRoot.textContent ?? '').includes('lokal auf Ihrem Gerät')`),
+    );
+    await shot('dil-de-sayfa');
+    await session.browser.keys(['Control', 'w']);
+
+    await click('[aria-label="Befehlspalette"]');
+    const input = await $('[role="combobox"][aria-controls="palette-list"]');
+    await input.waitForDisplayed({ timeout: 5000 });
+    await input.setValue('Einstellungen');
+    await session.browser.keys('Enter');
+    await choose('tr');
+    await until('Turkish again', async () => (await text('aside[role="dialog"]')).includes('Tema ve renkler'));
+    assert.equal(readFileSync(join(data_dir, 'language.txt'), 'utf8'), 'tr');
+    await click('[aria-label="Paneli kapat"]');
   });
 
   it('gives each work space its own tabs and unloads the ones left behind', async () => {

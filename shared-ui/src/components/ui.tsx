@@ -1,3 +1,4 @@
+import { tx } from '../lib/lang';
 import {
   useEffect,
   useId,
@@ -156,9 +157,9 @@ export function Telemetry({
   className?: string;
 }) {
   return (
-    <p className={`telemetry whitespace-nowrap text-ink-faint ${className}`} aria-label="Durum özeti">
-      <span className={active ? 'text-accent' : 'text-warn'}>{active ? 'KASA ŞİFRELİ' : 'KASA KİLİTLİ'}</span>{' '}
-      <span aria-hidden="true">•</span> <span className="text-ink-dim">{blocked} İSTEK ENGELLENDİ</span>
+    <p className={`telemetry whitespace-nowrap text-ink-faint ${className}`} aria-label={tx('Durum özeti')}>
+      <span className={active ? 'text-accent' : 'text-warn'}>{active ? tx('KASA ŞİFRELİ') : tx('KASA KİLİTLİ')}</span>{' '}
+      <span aria-hidden="true">•</span> <span className="text-ink-dim">{tx('{0} İSTEK ENGELLENDİ', blocked)}</span>
     </p>
   );
 }
@@ -178,7 +179,7 @@ export function Toast({ message, onClose }: { message: string | null; onClose: (
       <button
         type="button"
         onClick={onClose}
-        aria-label="Bildirimi kapat"
+        aria-label={tx('Bildirimi kapat')}
         className="grid h-5 w-5 shrink-0 cursor-pointer place-items-center rounded text-ink-dim hover:text-ink"
       >
         <CloseIcon width={12} height={12} />
@@ -304,7 +305,7 @@ export function Drawer({
             {title}
           </h2>
           {actions}
-          <IconButton label="Paneli kapat" onClick={onClose}>
+          <IconButton label={tx('Paneli kapat')} onClick={onClose}>
             <CloseIcon width={16} height={16} />
           </IconButton>
         </header>

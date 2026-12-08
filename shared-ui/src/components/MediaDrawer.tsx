@@ -1,6 +1,7 @@
 // The media centre: what is playing in any tab, saving what the open page
 // plays, and listening to an article.
 
+import { tx } from '../lib/lang';
 import { useCallback, useEffect, useState } from 'react';
 import { activeTab, isLive, useUI } from '../store';
 import { bridge, toCmdError } from '../lib/bridge';
@@ -53,7 +54,7 @@ function Players() {
   const control = async (id: string, index: number, action: string) => {
     try {
       if (!(await bridge.paneTool<boolean>(id, 'control', [index, action])) && action === 'pip') {
-        toast('Bu video küçük pencereye alınamıyor.');
+        toast(tx('Bu video küçük pencereye alınamıyor.'));
       }
       // The page needs a moment before it reports the new state.
       await new Promise((done) => setTimeout(done, 200));
@@ -64,36 +65,36 @@ function Players() {
   };
 
   return (
-    <section aria-label="Sekmelerdeki oynatıcılar">
+    <section aria-label={tx('Sekmelerdeki oynatıcılar')}>
       <div className="flex items-center gap-2">
-        <h3 className={`${heading} flex-1`}>SEKMELERDE ÇALANLAR</h3>
+        <h3 className={`${heading} flex-1`}>{tx('SEKMELERDE ÇALANLAR')}</h3>
         <Button variant="quiet" onClick={() => void load()}>
-          Yenile
+          {tx('Yenile')}
         </Button>
       </div>
-      {groups?.length === 0 && <p className="text-xs text-ink-dim">Açık sayfalarda video veya ses yok.</p>}
+      {groups?.length === 0 && <p className="text-xs text-ink-dim">{tx('Açık sayfalarda video veya ses yok.')}</p>}
       <ul className="space-y-2">
         {(groups ?? []).flatMap((g) =>
           g.players.map((p) => (
             <li key={`${g.id}-${p.i}`} className="rounded-md border border-line p-2" data-testid="player">
               <p className="truncate text-[13px] font-medium">{g.title}</p>
               <p className="telemetry text-ink-dim">
-                {p.video ? 'VİDEO' : 'SES'} • {p.paused ? 'DURDU' : 'ÇALIYOR'} • {clock(p.time)}
+                {p.video ? tx('VİDEO') : tx('SES')} • {p.paused ? tx('DURDU') : tx('ÇALIYOR')} • {clock(p.time)}
                 {p.duration ? ` / ${clock(p.duration)}` : ''}
               </p>
               <div className="mt-1 flex flex-wrap gap-1">
                 <Button variant="quiet" onClick={() => void control(g.id, p.i, p.paused ? 'play' : 'pause')}>
-                  {p.paused ? 'Oynat' : 'Duraklat'}
+                  {p.paused ? tx('Oynat') : tx('Duraklat')}
                 </Button>
                 <Button variant="quiet" onClick={() => void control(g.id, p.i, 'back')}>
-                  −10 sn
+                  {tx('−10 sn')}
                 </Button>
                 <Button variant="quiet" onClick={() => void control(g.id, p.i, 'forward')}>
-                  +10 sn
+                  {tx('+10 sn')}
                 </Button>
                 {p.video && (
                   <Button variant="quiet" onClick={() => void control(g.id, p.i, 'pip')}>
-                    Küçük pencere
+                    {tx('Küçük pencere')}
                   </Button>
                 )}
               </div>
@@ -121,7 +122,7 @@ function Downloads() {
     setBusy(url);
     try {
       const path = await bridge.mediaDownload(tab.id, tab.url, url, format);
-      if (path) toast('Medya dosyası kaydedildi.');
+      if (path) toast(tx('Medya dosyası kaydedildi.'));
     } catch (e) {
       report(e);
     }
@@ -129,10 +130,10 @@ function Downloads() {
   };
 
   return (
-    <section aria-label="Bu sayfadaki medya">
-      <h3 className={heading}>BU SAYFADAN KAYDET</h3>
+    <section aria-label={tx('Bu sayfadaki medya')}>
+      <h3 className={heading}>{tx('BU SAYFADAN KAYDET')}</h3>
       {!streams.length && (
-        <p className="text-xs text-ink-dim">Kaydedilebilecek bir dosya görülmedi. Videoyu başlatıp yeniden bakın.</p>
+        <p className="text-xs text-ink-dim">{tx('Kaydedilebilecek bir dosya görülmedi. Videoyu başlatıp yeniden bakın.')}</p>
       )}
       <ul className="space-y-2">
         {streams.map((s) => (
@@ -142,20 +143,20 @@ function Downloads() {
             </p>
             <div className="mt-1 flex flex-wrap gap-1">
               <Button disabled={!!busy} onClick={() => void save(s.url, '')}>
-                {busy === s.url ? 'Kaydediliyor…' : s.playlist ? 'MP4 olarak indir' : 'İndir'}
+                {busy === s.url ? tx('Kaydediliyor…') : s.playlist ? tx('MP4 olarak indir') : tx('İndir')}
               </Button>
               <Button variant="quiet" disabled={!!busy} onClick={() => void save(s.url, 'mp3')}>
-                MP3
+                {tx('MP3')}
               </Button>
               <Button variant="quiet" disabled={!!busy} onClick={() => void save(s.url, 'flac')}>
-                FLAC
+                {tx('FLAC')}
               </Button>
             </div>
           </li>
         ))}
       </ul>
       <p className="mt-1 text-xs text-ink-dim">
-        Biçim değiştirmek için bilgisayarınızda ffmpeg gerekir. Kopya korumalı yayınlar ve YouTube kaydedilmez.
+        {tx('Biçim değiştirmek için bilgisayarınızda ffmpeg gerekir. Kopya korumalı yayınlar ve YouTube kaydedilmez.')}
       </p>
     </section>
   );
@@ -179,36 +180,36 @@ function Listen() {
     if (!tab?.url) return;
     try {
       const doc = await bridge.paneTool<{ title: string; blocks: { text: string }[] }>(tab.id, 'reader');
-      if (!aloud.speak(doc.title, doc.blocks.map((b) => b.text))) toast('Okunacak metin veya yüklü bir ses bulunamadı.');
+      if (!aloud.speak(doc.title, doc.blocks.map((b) => b.text))) toast(tx('Okunacak metin veya yüklü bir ses bulunamadı.'));
     } catch (e) {
       report(e);
     }
   };
 
   return (
-    <section aria-label="Sesli dinle">
-      <h3 className={heading}>SESLİ DİNLE</h3>
+    <section aria-label={tx('Sesli dinle')}>
+      <h3 className={heading}>{tx('SESLİ DİNLE')}</h3>
       <p className="mb-2 text-xs text-ink-dim">
-        {state === 'idle' ? 'Açık yazıyı reklamsız olarak Windows’taki seslerle okur.' : `Okunan: ${title}`}
+        {state === 'idle' ? tx('Açık yazıyı reklamsız olarak Windows’taki seslerle okur.') : tx('Okunan: {0}', title)}
       </p>
       <div className="flex flex-wrap gap-2">
         {state === 'idle' ? (
           <Button disabled={!tab?.url || !!tab.error} onClick={() => void start()}>
-            Sayfayı dinle
+            {tx('Sayfayı dinle')}
           </Button>
         ) : (
           <>
-            <Button onClick={state === 'paused' ? aloud.resume : aloud.pause}>{state === 'paused' ? 'Sürdür' : 'Duraklat'}</Button>
+            <Button onClick={state === 'paused' ? aloud.resume : aloud.pause}>{state === 'paused' ? tx('Sürdür') : tx('Duraklat')}</Button>
             <Button variant="quiet" onClick={aloud.stop}>
-              Okumayı bitir
+              {tx('Okumayı bitir')}
             </Button>
           </>
         )}
       </div>
       <label className="mt-2 flex items-center justify-between gap-3 text-[13px] font-medium">
-        Ses
+        {tx('Ses')}
         <select className={`${inputClass} !w-56`} value={voice} onChange={(e) => useReadAloud.setState({ voice: e.target.value })}>
-          <option value="">Kendiliğinden</option>
+          <option value="">{tx('Kendiliğinden')}</option>
           {voices.map((v) => (
             <option key={v.name} value={v.name}>
               {v.name}
@@ -217,7 +218,7 @@ function Listen() {
         </select>
       </label>
       <label className="mt-2 flex items-center justify-between gap-3 text-[13px] font-medium">
-        Okuma hızı
+        {tx('Okuma hızı')}
         <select className={`${inputClass} !w-56`} value={rate} onChange={(e) => useReadAloud.setState({ rate: Number(e.target.value) })}>
           {[0.8, 1, 1.25, 1.5, 2].map((r) => (
             <option key={r} value={r}>
@@ -237,7 +238,7 @@ useUI.subscribe((s, prev) => {
 
 export default function MediaDrawer() {
   return (
-    <Drawer title="Medya" onClose={() => useUI.getState().setPanel(null)}>
+    <Drawer title={tx('Medya')} onClose={() => useUI.getState().setPanel(null)}>
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
         <Players />
         <Downloads />

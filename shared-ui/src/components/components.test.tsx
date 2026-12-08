@@ -569,7 +569,7 @@ describe('Ghost Mode hotkey', () => {
   });
 
   async function bootApp() {
-    b.appInfo.mockResolvedValue({ name: 'KUZGUN', version: '0.1.0', portable: false, data_dir: 'C:/d', target: 'windows-x86_64', vault_exists: true, unlocked: true });
+    b.appInfo.mockResolvedValue({ name: 'KUZGUN', version: '0.1.0', portable: false, data_dir: 'C:/d', target: 'windows-x86_64', vault_exists: true, unlocked: true, lang: 'tr' });
     b.vaultSnapshot.mockResolvedValue(makeVault());
     render(<App />);
     await screen.findByTestId('browser');
@@ -594,7 +594,7 @@ describe('Ghost Mode hotkey', () => {
   });
 
   it('uses the weather decoy when the vault says so', async () => {
-    b.appInfo.mockResolvedValue({ name: 'KUZGUN', version: '0.1.0', portable: false, data_dir: 'C:/d', target: 'windows-x86_64', vault_exists: true, unlocked: true });
+    b.appInfo.mockResolvedValue({ name: 'KUZGUN', version: '0.1.0', portable: false, data_dir: 'C:/d', target: 'windows-x86_64', vault_exists: true, unlocked: true, lang: 'tr' });
     const v = makeVault();
     v.data.settings.ghost_decoy = 'weather';
     b.vaultSnapshot.mockResolvedValue(v);
@@ -606,7 +606,7 @@ describe('Ghost Mode hotkey', () => {
   });
 
   it('does nothing before the vault is unlocked (no decoy over the unlock screen)', async () => {
-    b.appInfo.mockResolvedValue({ name: 'KUZGUN', version: '0.1.0', portable: false, data_dir: 'C:/d', target: 'windows-x86_64', vault_exists: true, unlocked: false });
+    b.appInfo.mockResolvedValue({ name: 'KUZGUN', version: '0.1.0', portable: false, data_dir: 'C:/d', target: 'windows-x86_64', vault_exists: true, unlocked: false, lang: 'tr' });
     b.vaultSnapshot.mockResolvedValue(null);
     render(<App />);
     await screen.findByLabelText('Ana parola');
@@ -619,7 +619,7 @@ describe('Ghost Mode hotkey', () => {
 
 describe('App phases', () => {
   it('first run shows onboarding', async () => {
-    b.appInfo.mockResolvedValue({ name: 'KUZGUN', version: '0.1.0', portable: true, data_dir: 'D:/KuzgunData', target: 'windows-x86_64', vault_exists: false, unlocked: false });
+    b.appInfo.mockResolvedValue({ name: 'KUZGUN', version: '0.1.0', portable: true, data_dir: 'D:/KuzgunData', target: 'windows-x86_64', vault_exists: false, unlocked: false, lang: 'tr' });
     b.vaultSnapshot.mockResolvedValue(null);
     render(<App />);
     expect(await screen.findByRole('button', { name: 'Başla' })).toBeInTheDocument();
@@ -627,7 +627,7 @@ describe('App phases', () => {
 
   it('a portable copy offers the download page, never the installer', async () => {
     const user = userEvent.setup();
-    b.appInfo.mockResolvedValue({ name: 'KUZGUN', version: '0.1.0', portable: true, data_dir: 'D:/KuzgunData', target: 'windows-x86_64', vault_exists: true, unlocked: true });
+    b.appInfo.mockResolvedValue({ name: 'KUZGUN', version: '0.1.0', portable: true, data_dir: 'D:/KuzgunData', target: 'windows-x86_64', vault_exists: true, unlocked: true, lang: 'tr' });
     b.vaultSnapshot.mockResolvedValue(makeVault());
     render(<App />);
     await screen.findByLabelText('Durum özeti');
@@ -638,7 +638,7 @@ describe('App phases', () => {
   });
 
   it('the status bar shows live telemetry', async () => {
-    b.appInfo.mockResolvedValue({ name: 'KUZGUN', version: '0.1.0', portable: true, data_dir: 'D:/KuzgunData', target: 'windows-x86_64', vault_exists: true, unlocked: true });
+    b.appInfo.mockResolvedValue({ name: 'KUZGUN', version: '0.1.0', portable: true, data_dir: 'D:/KuzgunData', target: 'windows-x86_64', vault_exists: true, unlocked: true, lang: 'tr' });
     b.vaultSnapshot.mockResolvedValue(makeVault());
     b.shieldStats.mockResolvedValue({ ...STATS, blocked_total: 17 });
     render(<App />);
@@ -649,7 +649,7 @@ describe('App phases', () => {
 
   it('locking returns to the unlock screen', async () => {
     const user = userEvent.setup();
-    b.appInfo.mockResolvedValue({ name: 'KUZGUN', version: '0.1.0', portable: false, data_dir: 'C:/d', target: 'windows-x86_64', vault_exists: true, unlocked: true });
+    b.appInfo.mockResolvedValue({ name: 'KUZGUN', version: '0.1.0', portable: false, data_dir: 'C:/d', target: 'windows-x86_64', vault_exists: true, unlocked: true, lang: 'tr' });
     b.vaultSnapshot.mockResolvedValue(makeVault());
     render(<App />);
     await user.click(await screen.findByRole('button', { name: 'Kasayı kilitle' }));

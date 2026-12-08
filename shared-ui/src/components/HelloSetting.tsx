@@ -1,5 +1,6 @@
 // "Windows Hello ile aç": the master password is asked once to turn it on.
 
+import { tx } from '../lib/lang';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useUI } from '../store';
 import { bridge, toCmdError } from '../lib/bridge';
@@ -22,7 +23,7 @@ export function HelloSetting() {
   if (!status.supported) {
     return (
       <p className="py-2 text-xs text-ink-dim">
-        Bu bilgisayarda Windows Hello kurulu değil. Windows ayarlarından PIN, parmak izi veya yüz tanıma eklerseniz kasayı onunla da açabilirsiniz.
+        {tx('Bu bilgisayarda Windows Hello kurulu değil. Windows ayarlarından PIN, parmak izi veya yüz tanıma eklerseniz kasayı onunla da açabilirsiniz.')}
       </p>
     );
   }
@@ -47,7 +48,7 @@ export function HelloSetting() {
       setStatus({ ...status, enabled: true });
       setAsking(false);
       setPassword('');
-      say('Kasa artık Windows Hello ile de açılabilir.');
+      say(tx('Kasa artık Windows Hello ile de açılabilir.'));
     } catch (err) {
       complain(err);
     }
@@ -56,16 +57,16 @@ export function HelloSetting() {
   return (
     <>
       <Switch
-        label="Parmak izi, yüz veya PIN ile aç"
-        description="Kasayı ana parola yazmadan, Windows'un kendi doğrulamasıyla açar. Bu yolla her zaman asıl kasa açılır."
+        label={tx('Parmak izi, yüz veya PIN ile aç')}
+        description={tx('Kasayı ana parola yazmadan, Windows\'un kendi doğrulamasıyla açar. Bu yolla her zaman asıl kasa açılır.')}
         checked={status.enabled || asking}
         onChange={toggle}
       />
       {asking && (
         <form onSubmit={enable} className="flex flex-col gap-2 py-2">
-          <Field label="Onay için ana parolanız" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} error={error} />
+          <Field label={tx('Onay için ana parolanız')} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} error={error} />
           <Button type="submit" variant="primary" disabled={!password}>
-            Windows Hello'yu aç
+            {tx('Windows Hello\'yu aç')}
           </Button>
         </form>
       )}

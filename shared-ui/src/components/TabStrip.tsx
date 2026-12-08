@@ -1,3 +1,4 @@
+import { tx, locale } from '../lib/lang';
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { hiddenIds, isLive, useUI, visibleIds } from '../store';
 import { bridge } from '../lib/bridge';
@@ -18,13 +19,13 @@ const COUNTDOWNS = [5, 15, 25, 60];
 /** One-letter site mark. Favicons are not fetched: that would be an extra request per site. */
 export function monogram(tab: Pick<Tab, 'url' | 'title'>): string {
   const source = hostOf(tab.url).replace(/^www\./, '') || tab.title;
-  return (source.trim()[0] ?? '·').toLocaleUpperCase('tr-TR');
+  return (source.trim()[0] ?? '·').toLocaleUpperCase(locale());
 }
 
 function tabLabel(t: Tab): string {
   const tag = tagOf(t.tag);
   const box = containerOf(t.container);
-  return [t.title, t.pinned && 'sabitlenmiş', box && `${box.label} konteyneri`, t.isPrivate && 'gizli', tag && `${tag.label} etiketi`, t.asleep && 'uyuyor']
+  return [t.title, t.pinned && tx('sabitlenmiş'), box && tx('{0} konteyneri', box.label), t.isPrivate && tx('gizli'), tag && tx('{0} etiketi', tag.label), t.asleep && tx('uyuyor')]
     .filter(Boolean)
     .join(', ');
 }
@@ -40,7 +41,7 @@ function VolumeSlider({ id }: { id: string }) {
         max={100}
         step={5}
         value={volume}
-        aria-label="Bu sekmenin ses düzeyi"
+        aria-label={tx('Bu sekmenin ses düzeyi')}
         onChange={(e) => useUI.getState().setVolume(id, Number(e.target.value))}
         className="min-w-0 flex-1 accent-[var(--kz-accent)]"
       />
@@ -66,12 +67,12 @@ export function TabStrip({ vertical = false }: { vertical?: boolean }) {
   /** Asked only when the pointer rests on a tab; nothing measures in the background. */
   const measure = (t: Tab) => {
     if (!isLive(t)) {
-      setMemory({ id: t.id, text: t.asleep ? 'Uyuyor: bellek kullanmıyor' : '' });
+      setMemory({ id: t.id, text: t.asleep ? tx('Uyuyor: bellek kullanmıyor') : '' });
       return;
     }
     const show = async () => {
       const bytes = await bridge.paneMemory(t.id);
-      if (bytes) setMemory({ id: t.id, text: `Bellek: yaklaşık ${Math.max(1, Math.round(bytes / 1_048_576))} MB` });
+      if (bytes) setMemory({ id: t.id, text: tx('Bellek: yaklaşık {0} MB', Math.max(1, Math.round(bytes / 1_048_576))) });
     };
     void show().catch(() => {});
   };
@@ -109,57 +110,57 @@ export function TabStrip({ vertical = false }: { vertical?: boolean }) {
     const s = useUI.getState();
     const inSplit = split.enabled && (split.left === t.id || split.right === t.id);
     return [
-      { label: t.pinned ? 'Sabitlemeyi kaldır' : 'Sekmeyi sabitle', icon: <PinIcon width={14} height={14} />, run: () => s.togglePin(t.id) },
+      { label: t.pinned ? tx('Sabitlemeyi kaldır') : tx('Sekmeyi sabitle'), icon: <PinIcon width={14} height={14} />, run: () => s.togglePin(t.id) },
       {
-        label: inSplit ? 'Bölünmüş görünümden çıkar' : 'Yan yana aç',
+        label: inSplit ? tx('Bölünmüş görünümden çıkar') : tx('Yan yana aç'),
         icon: <SplitIcon width={14} height={14} />,
         disabled: !inSplit && tabs.length < 2,
         run: () => (inSplit ? s.toggleSplit() : s.splitWith(t.id, 'right')),
       },
       {
-        label: t.muted ? 'Sesi aç' : 'Sekmeyi sessize al',
+        label: t.muted ? tx('Sesi aç') : tx('Sekmeyi sessize al'),
         icon: t.muted ? <VolumeIcon width={14} height={14} /> : <MuteIcon width={14} height={14} />,
         disabled: !t.url,
         run: () => s.toggleMute(t.id),
       },
       {
-        label: 'Etiket',
+        label: tx('Etiket'),
         separated: true,
         items: TAGS.map((tag) => ({
-          label: `Etiket: ${tag.label}`,
+          label: tx('Etiket: {0}', tag.label),
           icon: <span className="h-2.5 w-2.5 rounded-sm" style={{ background: tag.color }} />,
           checked: t.tag === tag.id,
           run: () => s.setTag(t.id, t.tag === tag.id ? null : tag.id),
         })),
       },
       {
-        label: 'Sekmeyi ertele',
+        label: tx('Sekmeyi ertele'),
         icon: <ClockIcon width={14} height={14} />,
         disabled: !t.url || t.isPrivate,
         items: snoozeChoices().map((c) => ({ label: c.label, run: () => void s.snooze(t.id, c.at) })),
       },
       {
-        label: 'Geri sayım',
+        label: tx('Geri sayım'),
         items: [
-          ...COUNTDOWNS.map((m) => ({ label: `${m} dakika sonra öne getir`, run: () => s.setAlarm(t.id, m) })),
-          { label: 'Geri sayımı durdur', disabled: t.alarmAt === null, separated: true, run: () => s.setAlarm(t.id, null) },
+          ...COUNTDOWNS.map((m) => ({ label: tx('{0} dakika sonra öne getir', m), run: () => s.setAlarm(t.id, m) })),
+          { label: tx('Geri sayımı durdur'), disabled: t.alarmAt === null, separated: true, run: () => s.setAlarm(t.id, null) },
         ],
       },
       {
-        label: 'Sekmeyi uyut',
+        label: tx('Sekmeyi uyut'),
         icon: <MoonIcon width={14} height={14} />,
         separated: true,
         disabled: !t.url || t.asleep || shown.includes(t.id),
         run: () => s.sleepTab(t.id),
       },
-      { label: 'Bu konudaki sekmeleri süpür', disabled: !t.url || tabs.length < 2, run: () => s.openSweep(t.id) },
-      { label: 'Hızlı Dok’a sabitle', disabled: !t.url || t.isPrivate, run: () => void s.pinToDock(t.id) },
-      { label: 'Diğer sekmeleri kapat', disabled: tabs.length < 2, run: () => s.closeOtherTabs(t.id) },
+      { label: tx('Bu konudaki sekmeleri süpür'), disabled: !t.url || tabs.length < 2, run: () => s.openSweep(t.id) },
+      { label: tx('Hızlı Dok’a sabitle'), disabled: !t.url || t.isPrivate, run: () => void s.pinToDock(t.id) },
+      { label: tx('Diğer sekmeleri kapat'), disabled: tabs.length < 2, run: () => s.closeOtherTabs(t.id) },
       {
-        label: t.url ? 'Bu sayfayı ayrı hesapla aç' : 'Ayrı hesapla sekme',
+        label: t.url ? tx('Bu sayfayı ayrı hesapla aç') : tx('Ayrı hesapla sekme'),
         items: CONTAINERS.map((c) => ({ label: openLabel(c), checked: t.container === c.id, run: () => void s.newTab({ url: t.url, container: c.id, after: t.id }) })),
       },
-      { label: 'Sekmeyi kapat', icon: <CloseIcon width={14} height={14} />, hint: 'Ctrl+W', run: () => s.closeTab(t.id) },
+      { label: tx('Sekmeyi kapat'), icon: <CloseIcon width={14} height={14} />, hint: 'Ctrl+W', run: () => s.closeTab(t.id) },
     ];
   };
 
@@ -224,13 +225,13 @@ export function TabStrip({ vertical = false }: { vertical?: boolean }) {
             {t.isPrivate ? <EyeOffIcon width={11} height={11} /> : t.asleep ? <MoonIcon width={11} height={11} /> : monogram(t)}
           </span>
           {!iconOnly && <span className="truncate">{t.title}</span>}
-          {!iconOnly && t.alarmAt !== null && <ClockIcon width={11} height={11} className="shrink-0 text-warn" aria-label="Geri sayım sürüyor" />}
+          {!iconOnly && t.alarmAt !== null && <ClockIcon width={11} height={11} className="shrink-0 text-warn" aria-label={tx('Geri sayım sürüyor')} />}
         </button>
         {!iconOnly && (t.playing || t.muted) && (
           <button
             type="button"
-            aria-label={t.muted ? `${t.title}: sesi aç` : `${t.title}: sessize al`}
-            title={t.muted ? 'Sesi aç' : 'Sessize al'}
+            aria-label={t.muted ? tx('{0}: sesi aç', t.title) : tx('{0}: sessize al', t.title)}
+            title={t.muted ? tx('Sesi aç') : tx('Sessize al')}
             onClick={() => useUI.getState().toggleMute(t.id)}
             className={`grid h-5 w-5 shrink-0 cursor-pointer place-items-center self-center rounded hover:bg-white/10 ${t.muted ? 'text-warn' : 'text-accent'}`}
           >
@@ -240,7 +241,7 @@ export function TabStrip({ vertical = false }: { vertical?: boolean }) {
         {!iconOnly && !t.pinned && (
           <button
             type="button"
-            aria-label={`${t.title} sekmesini kapat`}
+            aria-label={tx('{0} sekmesini kapat', t.title)}
             tabIndex={on ? 0 : -1}
             onClick={() => closeTab(t.id)}
             className={`mr-1 grid h-5 w-5 shrink-0 cursor-pointer place-items-center self-center rounded text-ink-faint hover:bg-white/10 hover:text-ink focus-visible:opacity-100 ${
@@ -272,14 +273,14 @@ export function TabStrip({ vertical = false }: { vertical?: boolean }) {
 
   const newButtons = (
     <div className={`flex shrink-0 items-center gap-0.5 px-1 ${vertical ? 'flex-wrap justify-center border-t border-line py-1' : ''}`}>
-      <IconButton label="Yeni sekme" hint="Ctrl+T" onClick={() => newTab()} className="h-7 min-w-7">
+      <IconButton label={tx('Yeni sekme')} hint="Ctrl+T" onClick={() => newTab()} className="h-7 min-w-7">
         <PlusIcon width={16} height={16} />
       </IconButton>
-      <IconButton label="Yeni gizli sekme" hint="Ctrl+Shift+N" onClick={() => newTab({ isPrivate: true })} className="h-7 min-w-7">
+      <IconButton label={tx('Yeni gizli sekme')} hint="Ctrl+Shift+N" onClick={() => newTab({ isPrivate: true })} className="h-7 min-w-7">
         <EyeOffIcon width={15} height={15} />
       </IconButton>
       {vertical && (
-        <IconButton label={narrow ? 'Sekme listesini genişlet' : 'Sekme listesini daralt'} onClick={() => setNarrow(!narrow)} className="h-7 min-w-7">
+        <IconButton label={narrow ? tx('Sekme listesini genişlet') : tx('Sekme listesini daralt')} onClick={() => setNarrow(!narrow)} className="h-7 min-w-7">
           <span aria-hidden="true">{narrow ? '»' : '«'}</span>
         </IconButton>
       )}
@@ -291,7 +292,7 @@ export function TabStrip({ vertical = false }: { vertical?: boolean }) {
       <div
         ref={list}
         role="tablist"
-        aria-label="Sekmeler"
+        aria-label={tx('Sekmeler')}
         aria-orientation={vertical ? 'vertical' : 'horizontal'}
         onKeyDown={onKey}
         className={`no-scrollbar flex min-w-0 items-stretch ${vertical ? 'min-h-0 flex-1 flex-col overflow-y-auto' : 'overflow-x-auto'}`}
@@ -307,7 +308,7 @@ export function TabStrip({ vertical = false }: { vertical?: boolean }) {
               type="button"
               data-flip={`group:${site}`}
               aria-expanded={!closed}
-              aria-label={`${site} grubu, ${members.length} sekme`}
+              aria-label={tx('{0} grubu, {1} sekme', site, members.length)}
               title={site}
               onClick={() => toggleFold(site)}
               className={`flex shrink-0 cursor-pointer items-center gap-1.5 border-line px-2 text-[11px] text-ink-dim hover:text-ink ${edge} ${vertical ? 'h-7' : ''}`}
@@ -328,7 +329,7 @@ export function TabStrip({ vertical = false }: { vertical?: boolean }) {
   return (
     <>
       {vertical ? (
-        <nav aria-label="Dikey sekmeler" className={`flex shrink-0 flex-col border-r border-line bg-obsidian ${narrow ? 'w-11' : 'w-52'}`}>
+        <nav aria-label={tx('Dikey sekmeler')} className={`flex shrink-0 flex-col border-r border-line bg-obsidian ${narrow ? 'w-11' : 'w-52'}`}>
           {body}
         </nav>
       ) : (
@@ -336,7 +337,7 @@ export function TabStrip({ vertical = false }: { vertical?: boolean }) {
       )}
       {menu && target && (
         <Menu
-          label={`${target.title} sekmesi`}
+          label={tx('{0} sekmesi', target.title)}
           at={menu}
           header={target.url ? <VolumeSlider id={target.id} /> : undefined}
           items={menuItems(target)}

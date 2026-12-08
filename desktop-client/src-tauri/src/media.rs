@@ -175,10 +175,10 @@ async fn run_ffmpeg(program: PathBuf, args: Vec<std::ffi::OsString>) -> CmdResul
 pub async fn convert_media(app: AppHandle, state: State<'_, AppState>, format: String) -> CmdResult<Option<String>> {
     let extension = output_extension(&format)?;
     let program = ffmpeg(&state)?;
-    let Some(source) = tools::pick_file(&app, "Ses veya video", &FILES).await else { return Ok(None) };
+    let Some(source) = tools::pick_file(&app, core_vault::lang::tr("Ses veya video"), &FILES).await else { return Ok(None) };
     let stem = source.file_stem().and_then(|n| n.to_str()).unwrap_or("medya");
     let name = tools::safe_name(stem, extension);
-    let Some(target) = tools::pick_save(&app, &name, "Ses veya video", extension).await else { return Ok(None) };
+    let Some(target) = tools::pick_save(&app, &name, core_vault::lang::tr("Ses veya video"), extension).await else { return Ok(None) };
     if target == source {
         return Err(CmdError::new("invalid_input", "choose another name for the result"));
     }
@@ -256,7 +256,7 @@ pub async fn media_download(
     };
     let program = if as_is { None } else { Some(ffmpeg(&state)?) };
     let stem = item.name.rsplit_once('.').map(|(s, _)| s).unwrap_or(&item.name);
-    let Some(target) = tools::pick_save(&app, &tools::safe_name(stem, ext), "Medya", ext).await else { return Ok(None) };
+    let Some(target) = tools::pick_save(&app, &tools::safe_name(stem, ext), core_vault::lang::tr("Medya"), ext).await else { return Ok(None) };
 
     match program {
         Some(program) => {

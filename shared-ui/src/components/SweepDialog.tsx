@@ -1,3 +1,4 @@
+import { tx } from '../lib/lang';
 import { useState } from 'react';
 import { useUI } from '../store';
 import { sweepable } from '../lib/sweep';
@@ -22,12 +23,12 @@ export function SweepDialog({ keep }: { keep: string }) {
 
   return (
     <Modal
-      title="Sekme süpürgesi"
-      description={main ? `“${main.title}” açık kalır; aynı konudaki sekmeler kapanır.` : undefined}
+      title={tx('Sekme süpürgesi')}
+      description={main ? tx('“{0}” açık kalır; aynı konudaki sekmeler kapanır.', main.title) : undefined}
       onClose={close}
     >
       {found.length === 0 ? (
-        <p className="text-[13px] text-ink-dim">Bu sekmeyle aynı konuda başka sekme bulunamadı.</p>
+        <p className="text-[13px] text-ink-dim">{tx('Bu sekmeyle aynı konuda başka sekme bulunamadı.')}</p>
       ) : (
         <>
           <ul className="max-h-64 space-y-1 overflow-y-auto">
@@ -41,15 +42,15 @@ export function SweepDialog({ keep }: { keep: string }) {
               </li>
             ))}
           </ul>
-          <p className="mt-2 text-xs text-ink-faint">Kapanan sekmeler Ctrl+Shift+T ile geri açılır.</p>
+          <p className="mt-2 text-xs text-ink-faint">{tx('Kapanan sekmeler Ctrl+Shift+T ile geri açılır.')}</p>
         </>
       )}
       <div className="mt-4 flex justify-end gap-2">
         <Button variant="quiet" onClick={close}>
-          Vazgeç
+          {tx('Vazgeç')}
         </Button>
         <Button variant="primary" disabled={chosen.length === 0} onClick={() => useUI.getState().runSweep(chosen.map((t) => t.id))}>
-          {chosen.length} sekmeyi kapat
+          {tx('{0} sekmeyi kapat', chosen.length)}
         </Button>
       </div>
     </Modal>

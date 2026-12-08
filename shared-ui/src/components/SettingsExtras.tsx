@@ -1,5 +1,6 @@
 // The decoy password and the list of snoozed tabs, inside Settings.
 
+import { tx, locale } from '../lib/lang';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useUI } from '../store';
 import { bridge } from '../lib/bridge';
@@ -22,9 +23,9 @@ export function DecoyVault() {
       await bridge.decoySet(password);
       setPassword('');
       setExists(true);
-      say('İkinci parola hazır. Kilit ekranında onu girince sıradan kasa açılır.');
+      say(tx('İkinci parola hazır. Kilit ekranında onu girince sıradan kasa açılır.'));
     } catch {
-      say('İkinci parola kaydedilemedi: ana parolanızdan farklı olmalı.');
+      say(tx('İkinci parola kaydedilemedi: ana parolanızdan farklı olmalı.'));
     }
     setBusy(false);
   };
@@ -32,27 +33,26 @@ export function DecoyVault() {
   return (
     <form onSubmit={save} className="flex flex-col gap-2 px-4 py-1">
       <p className="text-xs text-ink-dim">
-        İkinci bir parola, içinde yalnızca sıradan yer imleri olan ayrı bir kasa açar. Diski inceleyen biri ikinci bir kasa
-        olduğunu görebilir.
+        {tx('İkinci bir parola, içinde yalnızca sıradan yer imleri olan ayrı bir kasa açar. Diski inceleyen biri ikinci bir kasa olduğunu görebilir.')}
       </p>
       <Field
-        label={exists ? 'Yeni ikinci parola' : 'İkinci parola'}
+        label={exists ? tx('Yeni ikinci parola') : tx('İkinci parola')}
         type="password"
         autoComplete="new-password"
         value={password}
         onChange={(e) => setPassword(e.target.value)}
-        hint="En az 10 karakter"
+        hint={tx('En az 10 karakter')}
       />
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={busy || !passwordStrength(password).ok}>
-          {exists ? 'Değiştir' : 'İkinci parolayı kur'}
+          {exists ? tx('Değiştir') : tx('İkinci parolayı kur')}
         </Button>
         {exists && (
           <Button
             variant="quiet"
-            onClick={() => void bridge.decoyRemove().then(() => (setExists(false), say('İkinci kasa silindi.')), () => say('Silinemedi.'))}
+            onClick={() => void bridge.decoyRemove().then(() => (setExists(false), say(tx('İkinci kasa silindi.'))), () => say(tx('Silinemedi.')))}
           >
-            İkinci kasayı sil
+            {tx('İkinci kasayı sil')}
           </Button>
         )}
       </div>
@@ -62,7 +62,7 @@ export function DecoyVault() {
 
 export function SnoozedList() {
   const snoozed = useUI((s) => s.vault?.data.snoozed ?? []);
-  if (!snoozed.length) return <p className="px-4 py-1 text-xs text-ink-dim">Ertelenmiş sekme yok.</p>;
+  if (!snoozed.length) return <p className="px-4 py-1 text-xs text-ink-dim">{tx('Ertelenmiş sekme yok.')}</p>;
   return (
     <ul className="divide-y divide-line px-4">
       {snoozed.map((t) => (
@@ -70,11 +70,11 @@ export function SnoozedList() {
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[13px]">{t.title}</span>
             <span className="telemetry block text-ink-faint">
-              {new Date(t.wake_ms).toLocaleString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}
+              {new Date(t.wake_ms).toLocaleString(locale(), { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}
             </span>
           </span>
-          <Button variant="quiet" onClick={() => void useUI.getState().cancelSnooze(t.id)} aria-label={`${t.title} ertelemesini sil`}>
-            Sil
+          <Button variant="quiet" onClick={() => void useUI.getState().cancelSnooze(t.id)} aria-label={tx('{0} ertelemesini sil', t.title)}>
+            {tx('Sil')}
           </Button>
         </li>
       ))}

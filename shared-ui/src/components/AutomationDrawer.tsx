@@ -1,5 +1,6 @@
 // Watched values ("tell me when this changes") and macros (open a set of pages).
 
+import { tx, mark } from '../lib/lang';
 import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
 import { activeTab, useUI } from '../store';
 import { bridge, toCmdError } from '../lib/bridge';
@@ -16,10 +17,10 @@ const complain = (e: unknown) => {
 };
 
 const INTERVALS: [number, string][] = [
-  [15, '15 dakikada bir'],
-  [60, 'Saatte bir'],
-  [360, '6 saatte bir'],
-  [1440, 'Günde bir'],
+  [15, mark('15 dakikada bir')],
+  [60, mark('Saatte bir')],
+  [360, mark('6 saatte bir')],
+  [1440, mark('Günde bir')],
 ];
 
 const heading = 'telemetry px-4 pt-4 pb-1 text-ink-faint';
@@ -36,7 +37,7 @@ function WatchForm({ target, onDone }: { target: WatchTarget; onDone: () => void
     e.preventDefault();
     try {
       await bridge.watchersAdd({ url: target.url, selector: target.selector, value: target.value, label, every_min: every, only_drop: onlyDrop, webhook });
-      say('Takip başladı. Değişiklik olursa bildirim gelir.');
+      say(tx('Takip başladı. Değişiklik olursa bildirim gelir.'));
       onDone();
     } catch (err) {
       complain(err);
@@ -46,32 +47,32 @@ function WatchForm({ target, onDone }: { target: WatchTarget; onDone: () => void
   return (
     <form onSubmit={save} className="space-y-2 border-b border-line p-4">
       <p className="text-[13px]">
-        Şu anki değer: <strong>{target.value}</strong>
+        {tx('Şu anki değer:')}{' '}<strong>{target.value}</strong>
       </p>
-      <Field label="Takip adı" value={label} maxLength={80} onChange={(e) => setLabel(e.target.value)} data-autofocus />
+      <Field label={tx('Takip adı')} value={label} maxLength={80} onChange={(e) => setLabel(e.target.value)} data-autofocus />
       <label htmlFor={intervalId} className="block text-[13px] font-medium">
-        Ne sıklıkla bakılsın?
+        {tx('Ne sıklıkla bakılsın?')}
       </label>
       <select id={intervalId} className={inputClass} value={every} onChange={(e) => setEvery(Number(e.target.value))}>
         {INTERVALS.map(([minutes, text]) => (
           <option key={minutes} value={minutes}>
-            {text}
+            {tx(text)}
           </option>
         ))}
       </select>
-      <Switch label="Yalnız fiyat düşünce haber ver" checked={onlyDrop} onChange={setOnlyDrop} />
+      <Switch label={tx('Yalnız fiyat düşünce haber ver')} checked={onlyDrop} onChange={setOnlyDrop} />
       <Field
-        label="Kendi otomasyonunuzun adresi (isteğe bağlı, yalnız yerel ağ)"
-        placeholder="http://192.168.1.10:8123/…"
+        label={tx('Kendi otomasyonunuzun adresi (isteğe bağlı, yalnız yerel ağ)')}
+        placeholder={tx('http://192.168.1.10:8123/…')}
         value={webhook}
         onChange={(e) => setWebhook(e.target.value)}
       />
       <div className="flex justify-end gap-2">
         <Button variant="quiet" onClick={onDone}>
-          Vazgeç
+          {tx('Vazgeç')}
         </Button>
         <Button type="submit" variant="primary">
-          Takibi başlat
+          {tx('Takibi başlat')}
         </Button>
       </div>
     </form>
@@ -86,8 +87,8 @@ function Watchers() {
   useEffect(reload, [reload]);
 
   return (
-    <section aria-label="Değişim gözcüsü">
-      <h3 className={heading}>DEĞİŞİM GÖZCÜSÜ</h3>
+    <section aria-label={tx('Değişim gözcüsü')}>
+      <h3 className={heading}>{tx('DEĞİŞİM GÖZCÜSÜ')}</h3>
       {target ? (
         <WatchForm
           target={target}
@@ -98,13 +99,13 @@ function Watchers() {
         />
       ) : (
         <div className="px-4 pb-2">
-          <p className="mb-2 text-xs text-ink-dim">Sayfada fiyatı, stok yazısını veya bir sayıyı fareyle seçin, sonra aşağıdaki düğmeye basın.</p>
+          <p className="mb-2 text-xs text-ink-dim">{tx('Sayfada fiyatı, stok yazısını veya bir sayıyı fareyle seçin, sonra aşağıdaki düğmeye basın.')}</p>
           <Button disabled={!tab?.url?.startsWith('http')} onClick={() => void bridge.watchTarget(tab!.id).then(setTarget, complain)}>
-            Seçili değeri takip et
+            {tx('Seçili değeri takip et')}
           </Button>
         </div>
       )}
-      <ul aria-label="Takip edilenler">
+      <ul aria-label={tx('Takip edilenler')}>
         {list.map((w) => (
           <li key={w.id} className={row}>
             <div className="flex items-center gap-2">
@@ -115,10 +116,10 @@ function Watchers() {
               >
                 {w.label}
               </button>
-              <Button variant="quiet" aria-label={`${w.label} değerini şimdi denetle`} onClick={() => void bridge.watchersCheck(w.id).then(setList, complain)}>
-                Şimdi bak
+              <Button variant="quiet" aria-label={tx('{0} değerini şimdi denetle', w.label)} onClick={() => void bridge.watchersCheck(w.id).then(setList, complain)}>
+                {tx('Şimdi bak')}
               </Button>
-              <IconButton label={`${w.label} takibini bırak`} onClick={() => void bridge.watchersRemove(w.id).then(reload, complain)}>
+              <IconButton label={tx('{0} takibini bırak', w.label)} onClick={() => void bridge.watchersRemove(w.id).then(reload, complain)}>
                 <TrashIcon width={13} height={13} />
               </IconButton>
             </div>
@@ -134,7 +135,7 @@ function Watchers() {
         ))}
       </ul>
       <p className="px-4 pt-1 text-xs text-ink-faint">
-        Yalnız KUZGUN açık ve kasa kilitsizken bakılır; sayfa çerezleriniz olmadan istenir. Fiyatı sonradan yükleyen sitelerde takip kurulamaz.
+        {tx('Yalnız KUZGUN açık ve kasa kilitsizken bakılır; sayfa çerezleriniz olmadan istenir. Fiyatı sonradan yükleyen sitelerde takip kurulamaz.')}
       </p>
     </section>
   );
@@ -159,51 +160,51 @@ function Macros() {
       const vault = await bridge.macroSave({ name, urls, split, screen });
       useUI.setState({ vault });
       setName('');
-      say('Makro kaydedildi.');
+      say(tx('Makro kaydedildi.'));
     } catch (err) {
       complain(err);
     }
   };
 
   return (
-    <section aria-label="Makrolar">
-      <h3 className={heading}>MAKROLAR</h3>
+    <section aria-label={tx('Makrolar')}>
+      <h3 className={heading}>{tx('MAKROLAR')}</h3>
       <ul>
         {macros.map((m, i) => (
           <li key={m.name} className={`${row} flex items-center gap-2`}>
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[13px] font-medium">{m.name}</span>
               <span className="block text-xs text-ink-faint">
-                {m.urls.length} sayfa{m.split ? ' • yan yana' : ''}
-                {i < 9 ? ` • Alt+Shift+${i + 1}` : ''}
+                {tx('{0} sayfa', m.urls.length)}{m.split ? tx(' • yan yana') : ''}
+                {i < 9 ? tx(' • Alt+Shift+{0}', i + 1) : ''}
               </span>
             </span>
-            <Button aria-label={`${m.name} makrosunu çalıştır`} onClick={() => useUI.getState().runMacro(i)}>
-              Aç
+            <Button aria-label={tx('{0} makrosunu çalıştır', m.name)} onClick={() => useUI.getState().runMacro(i)}>
+              {tx('Aç')}
             </Button>
-            <IconButton label={`${m.name} makrosunu sil`} onClick={() => void bridge.macroRemove(m.name).then((vault) => useUI.setState({ vault }), complain)}>
+            <IconButton label={tx('{0} makrosunu sil', m.name)} onClick={() => void bridge.macroRemove(m.name).then((vault) => useUI.setState({ vault }), complain)}>
               <TrashIcon width={13} height={13} />
             </IconButton>
           </li>
         ))}
       </ul>
       <form onSubmit={save} className="space-y-2 px-4 pt-2 pb-4">
-        <Field label={`Açık ${urls.length} sayfayı makro olarak kaydet`} placeholder="Makro adı, örneğin Sabah" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} />
-        <Switch label="İlk iki sayfayı yan yana göster" checked={split} onChange={setSplit} />
+        <Field label={tx('Açık {0} sayfayı makro olarak kaydet', urls.length)} placeholder={tx('Makro adı, örneğin Sabah')} value={name} maxLength={40} onChange={(e) => setName(e.target.value)} />
+        <Switch label={tx('İlk iki sayfayı yan yana göster')} checked={split} onChange={setSplit} />
         <label htmlFor={screenId} className="block text-[13px] font-medium">
-          Pencere nereye açılsın?
+          {tx('Pencere nereye açılsın?')}
         </label>
         <select id={screenId} className={inputClass} value={screen} onChange={(e) => setScreen(e.target.value)}>
-          <option value="">Olduğu yerde kalsın</option>
+          <option value="">{tx('Olduğu yerde kalsın')}</option>
           {Array.from({ length: screens }, (_, i) => (
             <option key={i} value={String(i)}>
-              {i + 1}. ekranı kaplasın
+              {i + 1}{tx('. ekranı kaplasın')}
             </option>
           ))}
-          {screens > 1 && <option value="all">Bütün ekranlara yayılsın</option>}
+          {screens > 1 && <option value="all">{tx('Bütün ekranlara yayılsın')}</option>}
         </select>
         <Button type="submit" variant="primary" disabled={!name.trim() || urls.length === 0}>
-          Makroyu kaydet
+          {tx('Makroyu kaydet')}
         </Button>
       </form>
     </section>
@@ -212,7 +213,7 @@ function Macros() {
 
 export default function AutomationDrawer() {
   return (
-    <Drawer title="Takip ve makrolar" onClose={() => useUI.getState().setPanel(null)}>
+    <Drawer title={tx('Takip ve makrolar')} onClose={() => useUI.getState().setPanel(null)}>
       <div className="min-h-0 flex-1 overflow-y-auto">
         <Watchers />
         <Macros />

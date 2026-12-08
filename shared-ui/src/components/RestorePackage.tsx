@@ -1,5 +1,6 @@
 // First run on a new computer: bring the vault back from a recovery package.
 
+import { tx } from '../lib/lang';
 import { useState, type FormEvent } from 'react';
 import { useUI } from '../store';
 import { bridge } from '../lib/bridge';
@@ -19,23 +20,23 @@ export function RestorePackage() {
 
   return (
     <form onSubmit={submit} className="mt-6 border-t border-line pt-4">
-      <p className="mb-2 text-[13px] text-ink-dim">Daha önce kurtarma paketi aldıysanız, kasanızı ondan geri getirebilirsiniz.</p>
+      <p className="mb-2 text-[13px] text-ink-dim">{tx('Daha önce kurtarma paketi aldıysanız, kasanızı ondan geri getirebilirsiniz.')}</p>
       <Button variant="quiet" onClick={() => void bridge.recoveryPick().then((p) => p && setPath(p), () => {})}>
-        Kurtarma paketinden geri yükle
+        {tx('Kurtarma paketinden geri yükle')}
       </Button>
       {path && (
         <div className="mt-3 flex flex-col gap-2">
           <p className="break-all text-xs text-ink-faint">{path}</p>
           <Field
-            label="Paket parolası"
+            label={tx('Paket parolası')}
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             error={error ? errorText(error.code, error.message) : null}
           />
-          <p className="text-xs text-ink-dim">Geri yüklenen kasanın ana parolası da bu olur.</p>
+          <p className="text-xs text-ink-dim">{tx('Geri yüklenen kasanın ana parolası da bu olur.')}</p>
           <Button type="submit" variant="primary" disabled={!password || busy}>
-            {busy ? 'Geri yükleniyor…' : 'Kasayı geri yükle'}
+            {busy ? tx('Geri yükleniyor…') : tx('Kasayı geri yükle')}
           </Button>
         </div>
       )}

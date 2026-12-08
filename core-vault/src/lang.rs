@@ -1,0 +1,123 @@
+//! The few texts the shell and the page scripts show by themselves. The interface
+//! keeps its own dictionaries; this table covers what is drawn outside it: the page
+//! right-click menu, system file dialogs and text written into pages.
+//!
+//! The Turkish source is the key, as in the interface.
+
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+/// Interface languages. Turkish is the source and the default.
+pub const CODES: [&str; 6] = ["tr", "en", "de", "ru", "es", "fr"];
+
+/// Index into `CODES` of the language in use.
+static CURRENT: AtomicUsize = AtomicUsize::new(0);
+
+/// Choose the language; false when the code is not one of `CODES`.
+pub fn set(code: &str) -> bool {
+    CODES.iter().position(|c| *c == code).map(|index| CURRENT.store(index, Ordering::Relaxed)).is_some()
+}
+
+pub fn current() -> &'static str {
+    CODES[CURRENT.load(Ordering::Relaxed)]
+}
+
+/// `source` in the language in use.
+pub fn tr(source: &'static str) -> &'static str {
+    translate(current(), source)
+}
+
+/// `source` in `code`; the source itself for Turkish or an unknown text.
+pub fn translate(code: &str, source: &'static str) -> &'static str {
+    let Some(column) = CODES.iter().position(|c| *c == code).filter(|&i| i > 0) else { return source };
+    TABLE.iter().find(|(key, _)| *key == source).map_or(source, |(_, texts)| texts[column - 1])
+}
+
+/// Replace every quoted page text of a script (`'Tümü'`) with its translation.
+pub fn localize_script(script: &str, code: &str) -> String {
+    if code == "tr" {
+        return script.to_string();
+    }
+    PAGE_TEXTS.iter().fold(script.to_string(), |out, source| {
+        let text = translate(code, source).replace('\\', "\\\\").replace('\'', "\\'");
+        out.replace(&format!("'{source}'"), &format!("'{text}'"))
+    })
+}
+
+/// Texts that page scripts write into pages.
+const PAGE_TEXTS: [&str; 12] = [
+    "KUZGUN ARAMA",
+    "KUZGUN Arama",
+    "Sonuçlar cihazınızda yerel olarak işlenir",
+    "Kaynak: Google • reklam ve izleyici bağlantıları kaldırılır",
+    "Sonuç türü",
+    "Tümü",
+    "Görseller",
+    "Videolar",
+    "Haberler",
+    "Alışveriş",
+    "İçindekiler",
+    "İÇİNDEKİLER",
+];
+
+/// `(Turkish, [en, de, ru, es, fr])`.
+const TABLE: &[(&str, [&str; 5])] = &[
+    ("Bu öğeyi kalıcı gizle", ["Hide this item for good", "Dieses Element dauerhaft ausblenden", "Скрыть этот элемент навсегда", "Ocultar este elemento para siempre", "Masquer cet élément définitivement"]),
+    ("Sepete ekle", ["Add to basket", "In den Korb legen", "В корзину", "Añadir a la cesta", "Ajouter au panier"]),
+    ("KUZGUN eklentisi", ["KUZGUN extension", "KUZGUN-Erweiterung", "расширение KUZGUN", "extensión de KUZGUN", "extension KUZGUN"]),
+    ("KUZGUN kurtarma paketi", ["KUZGUN recovery package", "KUZGUN-Wiederherstellungspaket", "Пакет восстановления KUZGUN", "Paquete de recuperación de KUZGUN", "Paquet de secours KUZGUN"]),
+    ("Kurtarma paketi", ["Recovery package", "Wiederherstellungspaket", "Пакет восстановления", "Paquete de recuperación", "Paquet de secours"]),
+    ("Dosya", ["File", "Datei", "Файл", "Archivo", "Fichier"]),
+    ("Paketlenmemiş eklenti klasörü", ["Unpacked extension folder", "Ordner der entpackten Erweiterung", "Папка распакованного расширения", "Carpeta de extensión sin empaquetar", "Dossier de l’extension non empaquetée"]),
+    ("Eklenti arşivi", ["Extension archive", "Erweiterungsarchiv", "Архив расширения", "Archivo de extensión", "Archive d’extension"]),
+    ("Ses veya video", ["Audio or video", "Audio oder Video", "Аудио или видео", "Audio o vídeo", "Audio ou vidéo"]),
+    ("Altyazı", ["Subtitles", "Untertitel", "Субтитры", "Subtítulos", "Sous-titres"]),
+    ("Medya", ["Media", "Medien", "Медиа", "Multimedia", "Média"]),
+    ("Parola dışa aktarımı", ["Password export", "Passwortexport", "Экспорт паролей", "Exportación de contraseñas", "Export de mots de passe"]),
+    ("KUZGUN eşitleme paketi", ["KUZGUN sync package", "KUZGUN-Abgleichpaket", "Пакет синхронизации KUZGUN", "Paquete de sincronización de KUZGUN", "Paquet de synchronisation KUZGUN"]),
+    ("Telefona gönderilecek dosya", ["File to send to the phone", "Datei für das Telefon", "Файл для отправки на телефон", "Archivo para enviar al teléfono", "Fichier à envoyer au téléphone"]),
+    ("Görsel", ["Image", "Bild", "Изображение", "Imagen", "Image"]),
+    ("KUZGUN ARAMA", ["KUZGUN SEARCH", "KUZGUN SUCHE", "ПОИСК KUZGUN", "BÚSQUEDA KUZGUN", "RECHERCHE KUZGUN"]),
+    ("KUZGUN Arama", ["KUZGUN Search", "KUZGUN Suche", "Поиск KUZGUN", "Búsqueda KUZGUN", "Recherche KUZGUN"]),
+    ("Sonuçlar cihazınızda yerel olarak işlenir", ["Results are processed locally on your device", "Ergebnisse werden lokal auf Ihrem Gerät verarbeitet", "Результаты обрабатываются на вашем устройстве", "Los resultados se procesan en su equipo", "Les résultats sont traités sur votre appareil"]),
+    ("Kaynak: Google • reklam ve izleyici bağlantıları kaldırılır", ["Source: Google • advert and tracker links are removed", "Quelle: Google • Werbe- und Tracking-Links werden entfernt", "Источник: Google • рекламные и следящие ссылки убраны", "Fuente: Google • se quitan anuncios y enlaces de rastreo", "Source : Google • liens publicitaires et de suivi retirés"]),
+    ("Sonuç türü", ["Result type", "Ergebnisart", "Тип результатов", "Tipo de resultado", "Type de résultat"]),
+    ("Tümü", ["All", "Alle", "Все", "Todo", "Tout"]),
+    ("Görseller", ["Images", "Bilder", "Картинки", "Imágenes", "Images"]),
+    ("Videolar", ["Videos", "Videos", "Видео", "Vídeos", "Vidéos"]),
+    ("Haberler", ["News", "News", "Новости", "Noticias", "Actualités"]),
+    ("Alışveriş", ["Shopping", "Shopping", "Покупки", "Compras", "Achats"]),
+    ("İçindekiler", ["Contents", "Inhalt", "Содержание", "Índice", "Sommaire"]),
+    ("İÇİNDEKİLER", ["CONTENTS", "INHALT", "СОДЕРЖАНИЕ", "ÍNDICE", "SOMMAIRE"]),
+];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::page_scripts;
+
+    #[test]
+    fn turkish_is_the_source_and_every_listed_text_has_five_translations() {
+        assert_eq!(translate("tr", "Sepete ekle"), "Sepete ekle");
+        assert_eq!(translate("de", "Sepete ekle"), "In den Korb legen");
+        assert_eq!(translate("xx", "Sepete ekle"), "Sepete ekle");
+        assert!(!set("xx"));
+        for (key, texts) in TABLE {
+            assert!(texts.iter().all(|t| !t.is_empty()), "{key}");
+        }
+        for source in PAGE_TEXTS {
+            assert!(TABLE.iter().any(|(key, _)| *key == source), "{source}");
+        }
+    }
+
+    #[test]
+    fn every_page_text_is_found_in_a_page_script() {
+        let all = format!("{}{}", page_scripts::SEARCH_COCKPIT_JS, page_scripts::TOOLS_JS);
+        for source in PAGE_TEXTS {
+            assert!(all.contains(&format!("'{source}'")), "{source}");
+        }
+        let french = localize_script(&all, "fr");
+        assert!(french.contains("'Sommaire'"));
+        assert!(!french.contains("'İçindekiler'"));
+        assert!(french.contains("'Les résultats sont traités sur votre appareil'"));
+    }
+}

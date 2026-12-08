@@ -1,14 +1,27 @@
 // The three privacy levels offered at first run: each is a set of ordinary
 // settings the user can still change one by one.
 
+import { tx } from './lang';
 import type { Settings } from './types';
 
 export type PrivacyLevel = 'balanced' | 'strict' | 'ghost';
 
 export const LEVELS: { id: PrivacyLevel; label: string; hint: string }[] = [
-  { id: 'balanced', label: 'Dengeli', hint: 'Reklam ve izleyiciler engellenir, siteler alıştığınız gibi çalışır' },
-  { id: 'strict', label: 'Katı', hint: 'Aramalar DuckDuckGo ile yapılır, sayfalara önceden bağlanılmaz' },
-  { id: 'ghost', label: 'Hayalet', hint: 'Katı’ya ek olarak geçmiş, yazdıklarınız ve site alışkanlıklarınız hiç kaydedilmez' },
+  { id: 'balanced', get label() {
+    return tx('Dengeli');
+  }, get hint() {
+    return tx('Reklam ve izleyiciler engellenir, siteler alıştığınız gibi çalışır');
+  } },
+  { id: 'strict', get label() {
+    return tx('Katı');
+  }, get hint() {
+    return tx('Aramalar DuckDuckGo ile yapılır, sayfalara önceden bağlanılmaz');
+  } },
+  { id: 'ghost', get label() {
+    return tx('Hayalet');
+  }, get hint() {
+    return tx('Katı’ya ek olarak geçmiş, yazdıklarınız ve site alışkanlıklarınız hiç kaydedilmez');
+  } },
 ];
 
 /** What each level turns on or off; all three keep the shield and its guards on. */

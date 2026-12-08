@@ -700,6 +700,28 @@ pub fn migrate_bytes(plaintext: &[u8]) -> Result<Migrated> {
 mod tests {
     use super::*;
 
+    /// The mobile clients save the whole of `Settings` and `Theme`: a key they do not
+    /// know would silently go back to its default.
+    #[test]
+    fn the_mobile_models_mirror_every_setting() {
+        let android = include_str!("../../android-client/app/src/main/java/com/kuzgun/browser/model/VaultModels.kt");
+        let ios = include_str!("../../ios-client/Sources/KuzgunLogic/VaultModels.swift");
+        let settings = serde_json::to_value(Settings::default()).unwrap();
+        let theme = serde_json::to_value(Theme::default()).unwrap();
+        for key in settings.as_object().unwrap().keys().chain(theme.as_object().unwrap().keys()) {
+            let camel = key.split('_').enumerate().fold(String::new(), |mut out, (i, word)| {
+                let mut chars = word.chars();
+                match chars.next() {
+                    Some(first) if i > 0 => out.extend(first.to_uppercase().chain(chars)),
+                    _ => out.push_str(word),
+                }
+                out
+            });
+            assert!(android.contains(&format!("val {camel}:")), "Android lacks {key}");
+            assert!(ios.contains(&format!("var {camel}:")), "iOS lacks {key}");
+        }
+    }
+
     fn v1() -> Value {
         json!({
             "schema_version": 1,

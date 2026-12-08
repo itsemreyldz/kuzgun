@@ -1,3 +1,4 @@
+import { tx } from './lib/lang';
 import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { isLive, nextSleepAt, nextSuspendAt, useUI, visibleIds } from './store';
 import { bridge } from './lib/bridge';
@@ -48,12 +49,11 @@ function NativeRequired() {
   return (
     <main className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
       <img src="/kuzgun-icon.svg" alt="" width={56} height={56} />
-      <h1 className="text-lg font-semibold tracking-[0.18em]">KUZGUN</h1>
+      <h1 className="text-lg font-semibold tracking-[0.18em]">{tx('KUZGUN')}</h1>
       <p className="max-w-md text-[13px] text-ink-dim">
-        Bu arayüz yalnızca KUZGUN masaüstü uygulamasının içinde çalışır; kasa ve Kalkan cihazınızdaki yerel çekirdekte
-        yaşar. Lütfen uygulamayı başlatın.
+        {tx('Bu arayüz yalnızca KUZGUN masaüstü uygulamasının içinde çalışır; kasa ve Kalkan cihazınızdaki yerel çekirdekte yaşar. Lütfen uygulamayı başlatın.')}
       </p>
-      <p className="telemetry text-ink-faint">{TAGLINE}</p>
+      <p className="telemetry text-ink-faint">{tx(TAGLINE)}</p>
     </main>
   );
 }
@@ -211,7 +211,7 @@ function DropZones() {
             over === side ? 'border-accent bg-accent/10 text-ink' : 'border-line-strong text-ink-dim'
           }`}
         >
-          {side === 'left' ? 'Solda aç' : 'Sağda aç'}
+          {side === 'left' ? tx('Solda aç') : tx('Sağda aç')}
         </div>
       ))}
     </div>
@@ -359,12 +359,14 @@ export default function App() {
   }, [toast, showToast]);
 
   const mini = useUI((s) => s.mini);
+  const lang = useUI((s) => s.lang);
   // The panic screen only disguises an unlocked browser; other phases keep their own screens.
   const showDecoy = ghost && phase === 'unlocked';
 
   return (
     <div className={`h-full ${showDecoy ? 'ghost-mode' : ''}`}>
-      <div key={showDecoy ? 'decoy' : phase} className="kz-fade h-full">
+      {/* A new key repaints every text when the language changes. */}
+      <div key={`${showDecoy ? 'decoy' : phase}-${lang}`} className="kz-fade h-full">
         {showDecoy ? (
           <Framed light>
             <GhostDecoy />
@@ -376,7 +378,7 @@ export default function App() {
             {phase === 'booting' ? (
               <div className="flex h-full items-center justify-center">
                 <p className="telemetry text-ink-dim" role="status">
-                  KUZGUN BAŞLATILIYOR…
+                  {tx('KUZGUN BAŞLATILIYOR…')}
                 </p>
               </div>
             ) : phase === 'native_required' ? (

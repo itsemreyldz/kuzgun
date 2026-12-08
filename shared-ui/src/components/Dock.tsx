@@ -1,3 +1,4 @@
+import { tx } from '../lib/lang';
 import { useState } from 'react';
 import { useUI } from '../store';
 import { dockPaneId } from '../lib/dock';
@@ -19,12 +20,12 @@ export function Dock() {
 
   return (
     <>
-      <nav aria-label="Hızlı Dok" className="flex w-11 shrink-0 flex-col items-center gap-1.5 border-r border-line bg-surface py-2">
+      <nav aria-label={tx('Hızlı Dok')} className="flex w-11 shrink-0 flex-col items-center gap-1.5 border-r border-line bg-surface py-2">
         {apps.map((app) => (
           <button
             key={app.url}
             type="button"
-            aria-label={`${app.title} uygulamasını aç`}
+            aria-label={tx('{0} uygulamasını aç', app.title)}
             aria-pressed={app.url === open}
             title={app.title}
             onClick={() => useUI.getState().openDock(app.url)}
@@ -44,18 +45,18 @@ export function Dock() {
             label={menu.app.title}
             at={menu}
             onClose={() => setMenu(null)}
-            items={[{ label: "Dok'tan çıkar", run: () => void useUI.getState().unpinDock(menu.app.url) }]}
+            items={[{ label: tx('Dok\'tan çıkar'), run: () => void useUI.getState().unpinDock(menu.app.url) }]}
           />
         )}
       </nav>
       {shown && (
-        <section aria-label={`${shown.title} yan bölmesi`} className="flex w-[360px] max-w-[40%] shrink-0 flex-col border-r border-line">
+        <section aria-label={tx('{0} yan bölmesi', shown.title)} className="flex w-[360px] max-w-[40%] shrink-0 flex-col border-r border-line">
           <div className="flex h-7 shrink-0 items-center gap-1 border-b border-line bg-surface px-2 text-xs">
             <span className="min-w-0 flex-1 truncate">{shown.title}</span>
             <button
               type="button"
-              aria-label={`${shown.title} sayfasını sekmede aç`}
-              title="Sekmede aç"
+              aria-label={tx('{0} sayfasını sekmede aç', shown.title)}
+              title={tx('Sekmede aç')}
               onClick={() => {
                 useUI.getState().newTab({ url: shown.url });
                 useUI.getState().closeDock();
@@ -66,8 +67,8 @@ export function Dock() {
             </button>
             <button
               type="button"
-              aria-label="Yan bölmeyi kapat"
-              title="Kapat"
+              aria-label={tx('Yan bölmeyi kapat')}
+              title={tx('Kapat')}
               onClick={() => useUI.getState().closeDock()}
               className="grid h-5 w-5 cursor-pointer place-items-center rounded text-ink-dim hover:bg-white/10 hover:text-ink"
             >

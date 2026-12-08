@@ -160,7 +160,7 @@ pub async fn subtitle_file(app: tauri::AppHandle, state: State<'_, AppState>) ->
         return Err(CmdError::new("speech_unset", "no speech server is set up"));
     }
     let kinds = ["mp4", "webm", "mkv", "mp3", "wav", "m4a", "ogg"];
-    let Some(source) = tools::pick_file(&app, "Ses veya video", &kinds).await else { return Ok(None) };
+    let Some(source) = tools::pick_file(&app, core_vault::lang::tr("Ses veya video"), &kinds).await else { return Ok(None) };
     let io = |e: std::io::Error| CmdError::new("io", e.to_string());
     if std::fs::metadata(&source).map_err(io)?.len() > ai::MAX_AUDIO_BYTES as u64 {
         return Err(CmdError::new("invalid_input", "the file is larger than 100 MB"));
@@ -171,7 +171,7 @@ pub async fn subtitle_file(app: tauri::AppHandle, state: State<'_, AppState>) ->
     let srt = blocking(move || transcribe(&config, &audio, &file_name, mime, "srt")).await?;
     let stem = source.file_stem().and_then(|n| n.to_str()).unwrap_or("altyazi");
     let name = tools::safe_name(stem, "srt");
-    let Some(target) = tools::pick_save(&app, &name, "Altyazı", "srt").await else { return Ok(None) };
+    let Some(target) = tools::pick_save(&app, &name, core_vault::lang::tr("Altyazı"), "srt").await else { return Ok(None) };
     std::fs::write(&target, &srt).map_err(io)?;
     Ok(Some(Subtitles { path: target.display().to_string(), srt }))
 }

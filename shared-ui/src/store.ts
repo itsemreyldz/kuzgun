@@ -1,3 +1,4 @@
+import { isLang, loadLanguage, tx, locale, type Lang } from './lib/lang';
 import { create } from 'zustand';
 import { bridge, isNativeShell, requestAttention, setNativeTitle, toCmdError } from './lib/bridge';
 import { applyTheme } from './lib/theme';
@@ -29,6 +30,7 @@ import type {
   ShieldStats,
   ShortcutAction,
   Tab,
+  TabError,
   Theme,
   ThemePreset,
   ToolDialog,
@@ -45,10 +47,18 @@ export type PageMode = 'ruler' | 'cinema' | 'contents' | 'radar';
 export type PageModes = Partial<Record<PageMode, boolean>>;
 const MODE_TOOL: Record<PageMode, string> = { ruler: 'ruler', cinema: 'cinema', contents: 'toc', radar: 'radar' };
 const MODE_MISSING: Record<PageMode, string> = {
-  ruler: 'Okuma perdesi bu sayfada açılamadı.',
-  cinema: 'Bu sayfada görünen bir video yok.',
-  contents: 'Bu sayfada başlık bulunamadı.',
-  radar: 'Bu sayfada işaretlenecek başlık veya eşleşme yok.',
+  get ruler() {
+    return tx('Okuma perdesi bu sayfada açılamadı.');
+  },
+  get cinema() {
+    return tx('Bu sayfada görünen bir video yok.');
+  },
+  get contents() {
+    return tx('Bu sayfada başlık bulunamadı.');
+  },
+  get radar() {
+    return tx('Bu sayfada işaretlenecek başlık veya eşleşme yok.');
+  },
 };
 const MAX_CLOSED_TABS = 25;
 
@@ -88,7 +98,7 @@ export interface SummaryState {
 }
 
 const MAX_EVENTS = 200;
-const NEW_TAB_TITLE = 'Yeni Sekme';
+const newTabTitle = () => tx('Yeni Sekme');
 const RELEASES_URL = 'https://github.com/itsemreyldz/kuzgun/releases/latest';
 let tabCounter = 0;
 const newId = () => `t${Date.now().toString(36)}${(tabCounter++).toString(36)}`;
@@ -97,7 +107,7 @@ export function makeTab(over: Partial<Tab> & Pick<Tab, 'id'>): Tab {
   const url = over.url ?? '';
   return {
     url,
-    title: url ? titleFor(url) : NEW_TAB_TITLE,
+    title: url ? titleFor(url) : newTabTitle(),
     isPrivate: false,
     pinned: false,
     tag: null,
@@ -116,6 +126,9 @@ export function makeTab(over: Partial<Tab> & Pick<Tab, 'id'>): Tab {
 export interface UIState {
   phase: Phase;
   info: AppInfo | null;
+  /** Interface language. */
+  lang: Lang;
+  setLanguage: (lang: Lang) => Promise<void>;
   vault: VaultView | null;
   error: CmdError | null;
   busy: boolean;
@@ -338,6 +351,7 @@ const idlePulse: PulseStatus = { active: false, manual: false, detected: false }
 const initial = {
   phase: 'booting' as Phase,
   info: null,
+  lang: 'tr' as Lang,
   vault: null,
   error: null,
   busy: false,
@@ -385,6 +399,9 @@ export const activeTab = (s: Pick<UIState, 'tabs' | 'activeTabId'>): Tab | undef
   s.tabs.find((t) => t.id === s.activeTabId);
 
 /** A tab that owns a native page webview right now. */
+/** Errors KUZGUN raised itself to stop a page. */
+const HELD_BACK: TabError['code'][] = ['blocked', 'lookalike', 'insecure'];
+
 export const isLive = (t: Tab): boolean => !!t.url && !t.asleep && t.error?.code !== 'blocked' && t.error?.code !== 'lookalike';
 
 const canSleep = (t: Tab, visible: string[]): boolean => isLive(t) && !t.pinned && !t.isPrivate && !visible.includes(t.id);
@@ -618,11 +635,11 @@ export const useUI = create<UIState>((set, get) => {
     const settings = get().vault?.data.settings;
     if (!tab?.url || tab.isPrivate || !settings) return;
     if (settings.form_recovery) {
-      void bridge.paneFormRestore(id, tab.url).then((n) => n > 0 && set({ toast: 'Yarım kalan yazınız geri getirildi.' }), () => {});
+      void bridge.paneFormRestore(id, tab.url).then((n) => n > 0 && set({ toast: tx('Yarım kalan yazınız geri getirildi.') }), () => {});
     }
     if (settings.change_highlight && settings.save_history) {
       void bridge.pageChanges(id, tab.url).then(
-        (n) => n > 0 && set({ toast: `Son ziyaretinizden beri eklenen ${n} bölüm işaretlendi.` }),
+        (n) => n > 0 && set({ toast: tx('Son ziyaretinizden beri eklenen {0} bölüm işaretlendi.', n) }),
         () => {},
       );
     }
@@ -686,7 +703,10 @@ export const useUI = create<UIState>((set, get) => {
       }
       try {
         const [info, snap] = await Promise.all([bridge.appInfo(), bridge.vaultSnapshot()]);
-        set({ info });
+        const lang = isLang(info.lang) ? info.lang : 'tr';
+        // Before the first screen, so nothing flashes in another language.
+        await loadLanguage(lang);
+        set({ info, lang });
         subscribe();
         if (snap) {
           if (get().phase !== 'unlocked') enterBrowser(snap);
@@ -748,10 +768,10 @@ export const useUI = create<UIState>((set, get) => {
 
     async fillPersona() {
       const tab = activeTab(get());
-      if (!tab?.url) return get().showToast('Önce formun bulunduğu sayfayı açın.');
+      if (!tab?.url) return get().showToast(tx('Önce formun bulunduğu sayfayı açın.'));
       try {
         const filled = await bridge.personaFill(tab.id);
-        get().showToast(filled ? `Sahte kimlik dolduruldu (${filled} alan). Bu siteye hep aynı kişi görünürsünüz.` : 'Bu sayfada doldurulacak boş bir alan bulunamadı.');
+        get().showToast(filled ? tx('Sahte kimlik dolduruldu ({0} alan). Bu siteye hep aynı kişi görünürsünüz.', filled) : tx('Bu sayfada doldurulacak boş bir alan bulunamadı.'));
       } catch (e) {
         const err = toCmdError(e);
         get().showToast(errorText(err.code, err.message));
@@ -837,7 +857,7 @@ export const useUI = create<UIState>((set, get) => {
     openSweep(keep) {
       const id = keep ?? get().activeTabId;
       if (!id || !get().tabs.find((t) => t.id === id)?.url) {
-        set({ toast: 'Süpürge için önce ana sekmenizde bir sayfa açın.' });
+        set({ toast: tx('Süpürge için önce ana sekmenizde bir sayfa açın.') });
         return;
       }
       set({ ...closedOverlays, sweeping: id });
@@ -850,7 +870,7 @@ export const useUI = create<UIState>((set, get) => {
       set({ sweeping: null });
       if (keep) get().selectTab(keep);
       for (const id of ids) get().closeTab(id);
-      set({ toast: `${ids.length} sekme süpürüldü.` });
+      set({ toast: tx('{0} sekme süpürüldü.', ids.length) });
     },
 
     openDock(url) {
@@ -866,10 +886,10 @@ export const useUI = create<UIState>((set, get) => {
       const tab = get().tabs.find((t) => t.id === tabId);
       if (!tab?.url || tab.isPrivate) return;
       if ((get().vault?.data.dock.length ?? 0) >= 4 && !get().vault?.data.dock.some((a) => a.url === tab.url)) {
-        set({ toast: 'Hızlı Dok dolu: en çok dört uygulama. Birini sağ tıklayıp çıkarın.' });
+        set({ toast: tx('Hızlı Dok dolu: en çok dört uygulama. Birini sağ tıklayıp çıkarın.') });
         return;
       }
-      await vaultOp(() => bridge.dockAdd(tab.title, tab.url), 'Hızlı Dok’a sabitlendi.');
+      await vaultOp(() => bridge.dockAdd(tab.title, tab.url), tx('Hızlı Dok’a sabitlendi.'));
     },
 
     async unpinDock(url) {
@@ -973,7 +993,7 @@ export const useUI = create<UIState>((set, get) => {
     reopenTab() {
       const last = closed.pop();
       if (!last) {
-        set({ toast: 'Geri açılacak bir sekme yok.' });
+        set({ toast: tx('Geri açılacak bir sekme yok.') });
         return;
       }
       get().newTab({ url: last.url, tag: last.tag, after: last.after, container: last.container });
@@ -997,17 +1017,17 @@ export const useUI = create<UIState>((set, get) => {
       try {
         const selector = await bridge.paneTool<string>(id, 'hideLast');
         if (!selector) {
-          set({ toast: 'Bu öğe gizlenemiyor.' });
+          set({ toast: tx('Bu öğe gizlenemiyor.') });
           return;
         }
         // A private tab leaves no trace in the vault.
         if (tab.isPrivate) {
-          set({ toast: 'Öğe gizlendi. Gizli sekmede kalıcı olarak kaydedilmez.' });
+          set({ toast: tx('Öğe gizlendi. Gizli sekmede kalıcı olarak kaydedilmez.') });
           return;
         }
         const prefs = await bridge.sitePrefs(tab.url);
         const vault = await bridge.sitePrefsSet(tab.url, { ...prefs, hidden: [...prefs.hidden, selector] });
-        set({ vault, toast: 'Öğe bu sitede artık görünmeyecek. Sayfa araçlarından geri getirebilirsiniz.' });
+        set({ vault, toast: tx('Öğe bu sitede artık görünmeyecek. Sayfa araçlarından geri getirebilirsiniz.') });
       } catch (e) {
         fail(e);
       }
@@ -1105,7 +1125,7 @@ export const useUI = create<UIState>((set, get) => {
     goHome(id) {
       clearTimeout(visitTimers.get(id));
       visitTimers.delete(id);
-      patchTab(id, (t) => ({ ...t, url: '', title: NEW_TAB_TITLE, error: null, asleep: false, playing: false, dark: false }));
+      patchTab(id, (t) => ({ ...t, url: '', title: newTabTitle(), error: null, asleep: false, playing: false, dark: false }));
     },
 
     toggleMute(id) {
@@ -1142,11 +1162,11 @@ export const useUI = create<UIState>((set, get) => {
     async snooze(id, wakeMs) {
       const tab = get().tabs.find((t) => t.id === id);
       if (!tab?.url || tab.isPrivate) {
-        set({ toast: 'Gizli veya boş sekme ertelenemez.' });
+        set({ toast: tx('Gizli veya boş sekme ertelenemez.') });
         return;
       }
-      const when = new Date(wakeMs).toLocaleString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-      if (await vaultOp(() => bridge.snoozeTab(tab.url, tab.title, wakeMs), `Sekme ertelendi: ${when} tarihinde açılacak.`)) {
+      const when = new Date(wakeMs).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+      if (await vaultOp(() => bridge.snoozeTab(tab.url, tab.title, wakeMs), tx('Sekme ertelendi: {0} tarihinde açılacak.', when))) {
         get().closeTab(id);
       }
     },
@@ -1160,7 +1180,7 @@ export const useUI = create<UIState>((set, get) => {
           const woken = withDefaults(makeTab({ id: newId(), url: t.url, title: t.title || titleFor(t.url), asleep: true }));
           set((s) => ({ tabs: pinnedFirst([...s.tabs, woken]) }));
         }
-        if (tabs.length) set({ toast: tabs.length === 1 ? `Ertelenen sekme geri geldi: ${tabs[0]!.title}` : `${tabs.length} ertelenen sekme geri geldi.` });
+        if (tabs.length) set({ toast: tabs.length === 1 ? tx('Ertelenen sekme geri geldi: {0}', tabs[0]!.title) : tx('{0} ertelenen sekme geri geldi.', tabs.length) });
       } catch (e) {
         fail(e);
       }
@@ -1172,7 +1192,7 @@ export const useUI = create<UIState>((set, get) => {
 
     setAlarm(id, minutes) {
       patchTab(id, (t) => ({ ...t, alarmAt: minutes === null ? null : Date.now() + minutes * 60_000 }));
-      if (minutes !== null) set({ toast: `Geri sayım başladı: ${minutes} dakika.` });
+      if (minutes !== null) set({ toast: tx('Geri sayım başladı: {0} dakika.', minutes) });
     },
 
     fireAlarms() {
@@ -1184,7 +1204,7 @@ export const useUI = create<UIState>((set, get) => {
         get().switchSpace(space);
         patchTab(t.id, (x) => ({ ...x, alarmAt: null }));
         get().selectTab(t.id);
-        set({ toast: `Süre doldu: ${t.title}` });
+        set({ toast: tx('Süre doldu: {0}', t.title) });
       }
       if (due.length) void requestAttention();
     },
@@ -1230,13 +1250,13 @@ export const useUI = create<UIState>((set, get) => {
     async navigate(id, input) {
       const url = normalizeInput(input, searchBase(get().vault?.data.settings.search_cockpit ?? true));
       if (!url) {
-        set({ toast: 'Geçerli bir adres veya arama terimi girin.' });
+        set({ toast: tx('Geçerli bir adres veya arama terimi girin.') });
         return;
       }
       try {
         const verdict = await bridge.shieldCheck(url, null, 'document');
         if (verdict.action === 'block') {
-          set({ toast: `Kalkan engelledi: ${titleFor(url)}` });
+          set({ toast: tx('Kalkan engelledi: {0}', titleFor(url)) });
           // With no page to keep showing, explain what happened in the tab itself.
           patchTab(id, (t) => (t.url && !t.error ? t : { ...t, url, title: titleFor(url), error: { code: 'blocked', url } }));
           void get().pollShield();
@@ -1298,7 +1318,7 @@ export const useUI = create<UIState>((set, get) => {
           break;
         }
         case 'blocked':
-          set({ toast: `Kalkan engelledi: ${titleFor(ev.url)}` });
+          set({ toast: tx('Kalkan engelledi: {0}', titleFor(ev.url)) });
           patchTab(ev.id, (t) =>
             ev.current
               ? { ...t, url: ev.current, title: titleFor(ev.current) }
@@ -1334,7 +1354,9 @@ export const useUI = create<UIState>((set, get) => {
           break;
         }
         case 'loaded':
-          patchTab(ev.id, (t) => (t.error ? { ...t, error: null } : t));
+          // A finished load disproves a load error, never a warning: the page that was
+          // typed away from can finish after the next address was already stopped.
+          patchTab(ev.id, (t) => (t.error && !HELD_BACK.includes(t.error.code) ? { ...t, error: null } : t));
           forgetModes(ev.id);
           settle(ev.id);
           // The shell applies the saved light; a mode or the sunset may ask for more.
@@ -1354,7 +1376,7 @@ export const useUI = create<UIState>((set, get) => {
           void bridge.linkPreview(ev.id, ev.url, ev.x, ev.y).catch(() => {});
           break;
         case 'swapped':
-          set({ toast: 'Bir program kopyaladığınız ödeme adresini değiştirmeye çalıştı. Doğru adres panoya geri kondu; bilgisayarınızı taratın.' });
+          set({ toast: tx('Bir program kopyaladığınız ödeme adresini değiştirmeye çalıştı. Doğru adres panoya geri kondu; bilgisayarınızı taratın.') });
           break;
         case 'word':
           if (get().vault?.data.settings.dictionary) void import('./lib/aiSession').then((ai) => ai.defineWord(ev));
@@ -1362,7 +1384,7 @@ export const useUI = create<UIState>((set, get) => {
         case 'menu':
           if (ev.action === 'basket') {
             get().addToBasket([ev.value]);
-            set({ toast: 'Sepete eklendi.' });
+            set({ toast: tx('Sepete eklendi.') });
           } else {
             void get().hideElement(ev.id);
           }
@@ -1393,7 +1415,7 @@ export const useUI = create<UIState>((set, get) => {
           patchTab(ev.id, (t) => (t.playing === ev.playing ? t : { ...t, playing: ev.playing }));
           break;
         case 'refused':
-          set({ toast: `Tehlikeli dosya engellendi: "${ev.file_name}" belge gibi görünen bir program.` });
+          set({ toast: tx('Tehlikeli dosya engellendi: "{0}" belge gibi görünen bir program.', ev.file_name) });
           break;
       }
     },
@@ -1504,6 +1526,13 @@ export const useUI = create<UIState>((set, get) => {
 
     toggleGhost: () => get().setGhost(!get().ghost),
 
+    async setLanguage(lang) {
+      await loadLanguage(lang);
+      // Empty tabs carry a translated title.
+      set((s) => ({ lang, tabs: s.tabs.map((t) => (t.url ? t : { ...t, title: newTabTitle() })) }));
+      await bridge.langSet(lang).catch(fail);
+    },
+
     setThemeOpen: (open) => set(open ? { ...closedOverlays, themeOpen: true } : { themeOpen: false }),
     adoptVault: (vault) => {
       if (get().phase !== 'unlocked') return;
@@ -1564,7 +1593,7 @@ export const useUI = create<UIState>((set, get) => {
       if (macro.split && ids[1]) {
         set((s) => ({ split: { ...s.split, enabled: true, left: ids[0]!, right: ids[1]!, orientation: 'row' }, activeTabId: ids[0]! }));
       }
-      void bridge.windowPlace(macro.screen).catch(() => get().showToast('Pencere o ekrana taşınamadı.'));
+      void bridge.windowPlace(macro.screen).catch(() => get().showToast(tx('Pencere o ekrana taşınamadı.')));
     },
 
     toggleSplit() {
@@ -1606,7 +1635,7 @@ export const useUI = create<UIState>((set, get) => {
     async setSiteShield(url, enabled) {
       const site = siteOf(url);
       if (!site) return;
-      if (await vaultOp(() => bridge.shieldSetSite(url, enabled), `${site}: kalkan ${enabled ? 'açıldı' : 'kapatıldı'}.`)) {
+      if (await vaultOp(() => bridge.shieldSetSite(url, enabled), enabled ? tx('{0}: kalkan açıldı.', site) : tx('{0}: kalkan kapatıldı.', site))) {
         // Page scripts are fixed when a page is created, so reopen this site's pages.
         const ids = get().tabs.filter((t) => isLive(t) && siteOf(t.url) === site).map((t) => t.id);
         if (ids.length === 0) return;
@@ -1624,7 +1653,7 @@ export const useUI = create<UIState>((set, get) => {
       // A side panel: the page stays visible beside its summary.
       set({ ...closedOverlays, panel: 'summary' });
       if (!tab || !tab.url) {
-        set({ summary: { status: 'error', url: '', result: null, error: 'Özetlenecek bir sayfa açık değil.' } });
+        set({ summary: { status: 'error', url: '', result: null, error: tx('Özetlenecek bir sayfa açık değil.') } });
         return;
       }
       set({ summary: { status: 'loading', url: tab.url, result: null, error: null } });
@@ -1642,7 +1671,7 @@ export const useUI = create<UIState>((set, get) => {
     async bookmarkCurrent() {
       const tab = activeTab(get());
       if (!tab?.url) {
-        set({ toast: 'Yer imi eklenecek bir sayfa yok.' });
+        set({ toast: tx('Yer imi eklenecek bir sayfa yok.') });
         return;
       }
       const existing = get().vault?.data.bookmarks.find((b) => b.url === tab.url);
@@ -1655,10 +1684,10 @@ export const useUI = create<UIState>((set, get) => {
       await get().addBookmark(tab.title, tab.url);
     },
 
-    addBookmark: (title, url, folder = '') => vaultOp(() => bridge.addBookmark(title, url, folder), 'Yer imi kaydedildi.'),
+    addBookmark: (title, url, folder = '') => vaultOp(() => bridge.addBookmark(title, url, folder), tx('Yer imi kaydedildi.')),
     updateBookmark: (id, title, url, folder) => vaultOp(() => bridge.updateBookmark(id, title, url, folder)),
     async removeBookmark(id) {
-      await vaultOp(() => bridge.removeBookmark(id), 'Yer imi silindi.');
+      await vaultOp(() => bridge.removeBookmark(id), tx('Yer imi silindi.'));
     },
     createFolder: (name) => vaultOp(() => bridge.createFolder(name)),
     renameFolder: (from, to) => vaultOp(() => bridge.renameFolder(from, to)),
@@ -1671,7 +1700,7 @@ export const useUI = create<UIState>((set, get) => {
       await vaultOp(() => bridge.historyRemove(url));
     },
     async clearHistory() {
-      await vaultOp(() => bridge.historyClear(), 'Gezinme geçmişi temizlendi.');
+      await vaultOp(() => bridge.historyClear(), tx('Gezinme geçmişi temizlendi.'));
     },
 
     async refreshDownloads() {
@@ -1685,7 +1714,7 @@ export const useUI = create<UIState>((set, get) => {
 
     async downloadAction(id, action) {
       try {
-        if (action === 'save') set({ toast: `Kaydedildi: ${await bridge.downloadSave(id)}` });
+        if (action === 'save') set({ toast: tx('Kaydedildi: {0}', await bridge.downloadSave(id)) });
         else if (action === 'cancel') await bridge.downloadCancel(id);
         else if (action === 'remove') await bridge.downloadRemove(id);
         else await bridge.downloadReveal(id);
@@ -1700,7 +1729,7 @@ export const useUI = create<UIState>((set, get) => {
       thumbs.clear();
       // Close every page first so nothing is written back after the wipe.
       set({ ...closedOverlays, tabs: [], activeTabId: null, split: noSplit, summary: emptySummary, restore: null, dockOpen: null, dockLive: [], space: 'daily', parked: {}, news: null });
-      const ok = await vaultOp(() => bridge.sessionClear(clearHistory), 'Oturum temizlendi: çerezler, önbellek ve indirmeler silindi.');
+      const ok = await vaultOp(() => bridge.sessionClear(clearHistory), tx('Oturum temizlendi: çerezler, önbellek ve indirmeler silindi.'));
       savedSession = '';
       set({ events: [], lastSeq: 0, downloads: [] });
       get().newTab();
@@ -1728,7 +1757,7 @@ export const useUI = create<UIState>((set, get) => {
     async toggleForceDark() {
       const tab = activeTab(get());
       if (!tab?.url || tab.error) {
-        set({ toast: 'Gece modu için açık bir sayfa gerekli.' });
+        set({ toast: tx('Gece modu için açık bir sayfa gerekli.') });
         return;
       }
       const on = !tab.dark;
@@ -1738,8 +1767,8 @@ export const useUI = create<UIState>((set, get) => {
         set({
           toast:
             result === 'dark'
-              ? 'Bu sayfa zaten koyu; gece modu sonraki sayfalarda uygulanacak.'
-              : `Gece modu ${on ? 'açıldı' : 'kapatıldı'}.`,
+              ? tx('Bu sayfa zaten koyu; gece modu sonraki sayfalarda uygulanacak.')
+              : on ? tx('Gece modu açıldı.') : tx('Gece modu kapatıldı.'),
         });
       } catch (e) {
         fail(e);
@@ -1749,7 +1778,7 @@ export const useUI = create<UIState>((set, get) => {
     async readArea(lens = false) {
       const tab = activeTab(get());
       if (!tab || !isLive(tab) || tab.error) {
-        set({ toast: 'Metin okunacak bir sayfa açık değil.' });
+        set({ toast: tx('Metin okunacak bir sayfa açık değil.') });
         return;
       }
       set(closedOverlays);
@@ -1768,7 +1797,7 @@ export const useUI = create<UIState>((set, get) => {
         const text = await bridge.ocrRead(region);
         set({
           tool: null,
-          toast: text.trim() ? `Metin panoya kopyalandı (${text.length} karakter).` : 'Seçilen alanda metin bulunamadı.',
+          toast: text.trim() ? tx('Metin panoya kopyalandı ({0} karakter).', text.length) : tx('Seçilen alanda metin bulunamadı.'),
         });
       } catch (e) {
         set({ tool: null });
@@ -1779,7 +1808,7 @@ export const useUI = create<UIState>((set, get) => {
     async shareSelection() {
       const tab = activeTab(get());
       if (!tab?.url || !/^https?:/.test(tab.url)) {
-        set({ toast: 'Paylaşmak için açık bir web sayfası gerekli.' });
+        set({ toast: tx('Paylaşmak için açık bir web sayfası gerekli.') });
         return;
       }
       let quote = '';
@@ -1801,7 +1830,7 @@ export const useUI = create<UIState>((set, get) => {
     async screenshot(full) {
       const tab = activeTab(get());
       if (!tab || !isLive(tab) || tab.error) {
-        set({ toast: 'Görüntüsü alınacak bir sayfa açık değil.' });
+        set({ toast: tx('Görüntüsü alınacak bir sayfa açık değil.') });
         return;
       }
       set(closedOverlays);
@@ -1819,11 +1848,11 @@ export const useUI = create<UIState>((set, get) => {
       try {
         const text = await bridge.clipboardRead();
         if (!text) {
-          set({ toast: 'Panoda metin yok.' });
+          set({ toast: tx('Panoda metin yok.') });
           return;
         }
         await bridge.clipboardWrite(text);
-        set({ toast: 'Panodaki metin biçimsiz hale getirildi.' });
+        set({ toast: tx('Panodaki metin biçimsiz hale getirildi.') });
       } catch (e) {
         fail(e);
       }
@@ -1836,7 +1865,7 @@ export const useUI = create<UIState>((set, get) => {
     async showQr() {
       const tab = activeTab(get());
       if (!tab?.url) {
-        set({ toast: 'QR kodu için açık bir sayfa gerekli.' });
+        set({ toast: tx('QR kodu için açık bir sayfa gerekli.') });
         return;
       }
       let selected = '';
@@ -1855,14 +1884,14 @@ export const useUI = create<UIState>((set, get) => {
       try {
         const profile = await bridge.identityRotate();
         panes.invalidate();
-        set({ toast: `Yeni donanım profili: ${profile.id}. Çerezler ve site verileri silindi.` });
+        set({ toast: tx('Yeni donanım profili: {0}. Çerezler ve site verileri silindi.', profile.id) });
       } catch (e) {
         fail(e);
       }
     },
 
     setPins: (pins) => vaultOp(() => bridge.pinsSet(pins)),
-    addFeed: (url) => vaultOp(() => bridge.feedAdd(url), 'Haber akışı eklendi.'),
+    addFeed: (url) => vaultOp(() => bridge.feedAdd(url), tx('Haber akışı eklendi.')),
     removeFeed(url) {
       set({ news: null });
       return vaultOp(() => bridge.feedRemove(url));
@@ -1888,7 +1917,7 @@ export const useUI = create<UIState>((set, get) => {
         set({
           vault: view,
           tool: null,
-          toast: `${report.added} yer imi eklendi (${report.duplicates} zaten vardı, ${report.skipped} atlandı).`,
+          toast: tx('{0} yer imi eklendi ({1} zaten vardı, {2} atlandı).', report.added, report.duplicates, report.skipped),
         });
       } catch (e) {
         fail(e);
@@ -1907,7 +1936,7 @@ export const useUI = create<UIState>((set, get) => {
     async toggleGameMode() {
       const { pulse } = get();
       if (pulse.detected && !pulse.manual) {
-        set({ toast: 'Oyun algılandığı için mod açık. Otomatik algılamayı Ayarlar’dan kapatabilirsiniz.' });
+        set({ toast: tx('Oyun algılandığı için mod açık. Otomatik algılamayı Ayarlar’dan kapatabilirsiniz.') });
         return;
       }
       try {
@@ -1943,10 +1972,10 @@ export const useUI = create<UIState>((set, get) => {
         set({
           update: app,
           toast: app
-            ? `Yeni sürüm: ${app.version}`
+            ? tx('Yeni sürüm: {0}', app.version)
             : filters
-              ? `Filtre listesi güncellendi (${filters.rules} kural).`
-              : 'KUZGUN güncel.',
+              ? tx('Filtre listesi güncellendi ({0} kural).', filters.rules)
+              : tx('KUZGUN güncel.'),
         });
       } catch (e) {
         fail(e);

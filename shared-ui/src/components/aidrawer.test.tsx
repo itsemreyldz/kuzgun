@@ -56,8 +56,11 @@ describe('local assistant panel', () => {
     b.aiChat.mockRejectedValue({ code: 'ai_offline', message: 'x' });
     render(<AiDrawer />);
     await waitFor(() => expect(screen.getByTestId('ai-status').textContent).toContain('Model sunucusuna ulaşılamadı'));
-    await userEvent.click(screen.getByRole('button', { name: 'Koşulları tara' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Özetle' }));
     expect((await screen.findByRole('alert')).textContent).toContain('Model sunucusuna ulaşılamadı');
+    // The terms check still helps: it searches the page itself.
+    await userEvent.click(screen.getByRole('button', { name: 'Koşulları tara' }));
+    await waitFor(() => expect(screen.getByTestId('ai-answer').textContent).toContain('anahtar sözcük taraması'));
   });
 
   it('keeps a conversation per page and writes translations under the paragraphs', async () => {

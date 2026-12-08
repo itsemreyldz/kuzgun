@@ -28,6 +28,7 @@ yönlendirdiği** bağlantıların tamamı yazılıdır.
 | Takip ettiğiniz değerler değiştiğinde yazılan satırlar | Uygulama veri klasörü (`watch-events.jsonl`) | **Şifrelenmez**: kendi araçlarınız okuyabilsin diye. Takip adı, adres ve değer içerir. |
 | İş, Kişisel ve Alışveriş konteynerlerinin ve geçici sekmelerin çerez ve site verileri | Uygulama veri klasöründe konteyner başına ayrı profil | Windows kullanıcı hesabınız. Kasa ile **şifrelenmez**. "Oturumu Temizle" siler; geçici sekmeninki sekme kapanınca silinir. |
 | Tanımlarsanız USB anahtarının birim seri numarası ve adı | Uygulama veri klasörü (`usbkey.json`) | **Şifrelenmez**: kasa kilitliyken de tanınması gerekir. Anahtarı kaldırınca silinir. Belleğe hiçbir şey yazılmaz. |
+| Seçtiğiniz arayüz dili | Uygulama veri klasörü (`language.txt`) | **Şifrelenmez**: kilit ekranı da o dilde açılsın diye. Yalnız dil kodunu içerir. |
 | Kaydetmediğiniz indirmeler | Oturum önbelleği | Oturum temizlenince silinir. |
 | İndirip "Kaydet" dediğiniz dosyalar | Seçtiğiniz yer | KUZGUN artık yönetmez. |
 | Güncel engelleme listesi | Uygulama veri klasörü | İmzası doğrulanmış genel liste; kişisel veri içermez. |

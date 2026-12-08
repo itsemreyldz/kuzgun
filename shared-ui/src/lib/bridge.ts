@@ -1,3 +1,4 @@
+import { tx } from './lang';
 // Typed wrappers over the Tauri commands. This is the only module that
 // touches `@tauri-apps/api`; components and the store depend on this surface,
 // which keeps them testable without a native shell.
@@ -80,7 +81,7 @@ export function toCmdError(e: unknown): CmdError {
     const { code, message } = e as CmdError;
     return { code: String(code), message: String(message) };
   }
-  return { code: 'internal', message: typeof e === 'string' ? e : 'Bilinmeyen hata' };
+  return { code: 'internal', message: typeof e === 'string' ? e : tx('Bilinmeyen hata') };
 }
 
 async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
@@ -93,6 +94,7 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
 
 export const bridge = {
   appInfo: () => call<AppInfo>('app_info'),
+  langSet: (lang: string) => call<void>('lang_set', { lang }),
 
   vaultCreate: (password: string) => call<VaultView>('vault_create', { password }),
   vaultUnlock: (password: string) => call<VaultView>('vault_unlock', { password }),

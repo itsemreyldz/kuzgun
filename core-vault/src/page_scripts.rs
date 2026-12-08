@@ -18,7 +18,7 @@ pub const CODE_FILL_JS: &str = include_str!("page_scripts/code_fill.js");
 const LOGIN_FILL_JS: &str = include_str!("page_scripts/login_fill.js");
 /// Per-tab loudness; installed in every frame, does nothing until asked.
 pub const VOLUME_JS: &str = include_str!("page_scripts/volume.js");
-const TOOLS_JS: &str = include_str!("page_scripts/tools.js");
+pub(crate) const TOOLS_JS: &str = include_str!("page_scripts/tools.js");
 const CARD_FILL_JS: &str = include_str!("page_scripts/card_fill.js");
 pub const LOGIN_CAPTURE_JS: &str = include_str!("page_scripts/login_capture.js");
 
@@ -48,7 +48,7 @@ pub struct ToolsConfig {
 /// A call that installs the tools; `send` must be in scope where it is placed.
 pub fn tools_install(config: &ToolsConfig) -> String {
     let Ok(json) = serde_json::to_string(config) else { return String::new() };
-    format!("try {{ ({})(send, {json}); }} catch (_) {{}}", expression(TOOLS_JS))
+    format!("try {{ ({})(send, {json}); }} catch (_) {{}}", expression(&crate::lang::localize_script(TOOLS_JS, crate::lang::current())))
 }
 
 /// Fill the payment form of the page. Evaluates to `"ok"`, `"no_form"` or `"insecure"`.
@@ -105,7 +105,7 @@ pub fn bundle(cfg: &PageScriptConfig) -> String {
     .iter()
     .filter(|(on, _)| *on)
     // `try`: one script failing on an odd page must not stop the others.
-    .map(|(_, source)| format!("try {{ {source}({json}); }} catch (_) {{}}\n"))
+    .map(|(_, source)| format!("try {{ {}({json}); }} catch (_) {{}}\n", crate::lang::localize_script(source, crate::lang::current())))
     .collect()
 }
 

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PICK_DIR } from './hooks.mjs';
-import { paneKey, paneRead, session, shot, sleep, text, tool, typeAddress, until, visiblePanes } from './helpers.mjs';
+import { invoke, paneKey, paneRead, session, shot, sleep, text, tool, typeAddress, until, visiblePanes } from './helpers.mjs';
 import { startSite } from './server.mjs';
 
 const $ = (sel) => session.browser.$(sel);
@@ -81,6 +81,13 @@ describe('KUZGUN desktop — local assistant', function () {
     await shot('60-assistant');
     await click('button=Koşulları tara');
     await answer(/Yenileme/);
+
+    // With the server gone, the terms check searches the page itself.
+    const { local } = (await invoke('vault_snapshot')).data;
+    await invoke('local_config_set', { config: { ...local, ai_endpoint: 'http://127.0.0.1:9' } });
+    await click('button=Koşulları tara');
+    await answer(/anahtar sözcük taraması/);
+    await invoke('local_config_set', { config: local });
 
     await $('input[aria-label="Sayfayla ilgili soru"]').setValue('Ne yerler?');
     await click('button=Sor');

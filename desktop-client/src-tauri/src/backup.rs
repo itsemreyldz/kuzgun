@@ -20,7 +20,7 @@ fn write(path: PathBuf, bytes: &[u8]) -> CmdResult<Option<String>> {
 pub async fn recovery_save(app: AppHandle, state: State<'_, AppState>, password: String) -> CmdResult<Option<String>> {
     let password = SecureBytes::from_string(password);
     let sealed = state.with_vault(|v| Ok(recovery::full(v.data(), &v.dir().join("blobs"), password.expose())?))?;
-    let Some(path) = tools::pick_save(&app, "KUZGUN-kurtarma.kzr", "KUZGUN kurtarma paketi", "kzr").await else {
+    let Some(path) = tools::pick_save(&app, "KUZGUN-kurtarma.kzr", core_vault::lang::tr("KUZGUN kurtarma paketi"), "kzr").await else {
         return Ok(None);
     };
     write(path, &sealed)
@@ -45,7 +45,7 @@ pub async fn recovery_hide(app: AppHandle, state: State<'_, AppState>, password:
 
 #[tauri::command]
 pub async fn recovery_pick(app: AppHandle) -> Option<String> {
-    tools::pick_file(&app, "Kurtarma paketi", &["kzr", "png"]).await.map(|p| p.display().to_string())
+    tools::pick_file(&app, core_vault::lang::tr("Kurtarma paketi"), &["kzr", "png"]).await.map(|p| p.display().to_string())
 }
 
 /// Only onto a computer without a vault: nothing existing is ever overwritten.

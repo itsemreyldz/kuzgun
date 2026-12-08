@@ -1,14 +1,27 @@
 // Ambient modes (library, home, night) and the digital sunset: what they change,
 // as plain data. The store applies it.
 
+import { tx } from './lang';
 import { hostOf } from './url';
 
 export type Ambient = 'home' | 'library' | 'night';
 
 export const AMBIENTS: { id: Ambient; label: string; hint: string }[] = [
-  { id: 'library', label: 'Kütüphane', hint: 'Sesleri kapatır, dikkat dağıtan sekmeleri gizler, sayfaları okuma tonuna çeker' },
-  { id: 'home', label: 'Ev', hint: 'Her şey normal: sesler açık, bütün sekmeler görünür' },
-  { id: 'night', label: 'Gece', hint: 'Sesleri kısar, dikkat dağıtan sekmeleri gizler, sayfaları koyu ve sıcak gösterir' },
+  { id: 'library', get label() {
+    return tx('Kütüphane');
+  }, get hint() {
+    return tx('Sesleri kapatır, dikkat dağıtan sekmeleri gizler, sayfaları okuma tonuna çeker');
+  } },
+  { id: 'home', get label() {
+    return tx('Ev');
+  }, get hint() {
+    return tx('Her şey normal: sesler açık, bütün sekmeler görünür');
+  } },
+  { id: 'night', get label() {
+    return tx('Gece');
+  }, get hint() {
+    return tx('Sesleri kısar, dikkat dağıtan sekmeleri gizler, sayfaları koyu ve sıcak gösterir');
+  } },
 ];
 
 export const ambientOf = (id: Ambient) => AMBIENTS.find((a) => a.id === id)!;

@@ -60,6 +60,21 @@ public struct Settings: Codable, Equatable {
     public var verticalTabs: Bool
     public var groupTabs: Bool
     public var autoDuck: Bool
+    public var publicWifiShield: Bool
+    public var linkHints: Bool
+    public var mouseGestures: Bool
+    public var linkPreview: Bool
+    public var linkPreviewHover: Bool
+    public var formRecovery: Bool
+    public var videoMemory: Bool
+    public var clipboardGuard: Bool
+    public var dictionary: Bool
+    public var warmFilter: Int
+    public var webrtcGuard: Bool
+    public var autoDark: Bool
+    public var changeHighlight: Bool
+    public var sunsetAt: String
+    public var parcelCard: Bool
 
     enum CodingKeys: String, CodingKey {
         case autoUpdate = "auto_update", shieldEnabled = "shield_enabled"
@@ -73,6 +88,21 @@ public struct Settings: Codable, Equatable {
         case showStatusBar = "show_status_bar", stripTracking = "strip_tracking"
         case lookalikeWarning = "lookalike_warning", captureGuard = "capture_guard"
         case verticalTabs = "vertical_tabs", groupTabs = "group_tabs", autoDuck = "auto_duck"
+        case publicWifiShield = "public_wifi_shield"
+        case linkHints = "link_hints"
+        case mouseGestures = "mouse_gestures"
+        case linkPreview = "link_preview"
+        case linkPreviewHover = "link_preview_hover"
+        case formRecovery = "form_recovery"
+        case videoMemory = "video_memory"
+        case clipboardGuard = "clipboard_guard"
+        case dictionary = "dictionary"
+        case warmFilter = "warm_filter"
+        case webrtcGuard = "webrtc_guard"
+        case autoDark = "auto_dark"
+        case changeHighlight = "change_highlight"
+        case sunsetAt = "sunset_at"
+        case parcelCard = "parcel_card"
     }
 
     public init(autoUpdate: Bool = true, shieldEnabled: Bool = true, blockThirdPartyCookies: Bool = true,
@@ -81,7 +111,22 @@ public struct Settings: Codable, Equatable {
                 searchCockpit: Bool = true, cookieBanners: Bool = true, youtubeCleaner: Bool = true,
                 gameModeAuto: Bool = true, dpiOptimize: Bool = false, extensionsEnabled: Bool = false,
                 showStatusBar: Bool = true, stripTracking: Bool = true, lookalikeWarning: Bool = true,
-                captureGuard: Bool = true, verticalTabs: Bool = false, groupTabs: Bool = false, autoDuck: Bool = true) {
+                captureGuard: Bool = true, verticalTabs: Bool = false, groupTabs: Bool = false, autoDuck: Bool = true,
+                publicWifiShield: Bool = true,
+                linkHints: Bool = true,
+                mouseGestures: Bool = true,
+                linkPreview: Bool = true,
+                linkPreviewHover: Bool = false,
+                formRecovery: Bool = true,
+                videoMemory: Bool = true,
+                clipboardGuard: Bool = true,
+                dictionary: Bool = false,
+                warmFilter: Int = 0,
+                webrtcGuard: Bool = true,
+                autoDark: Bool = false,
+                changeHighlight: Bool = true,
+                sunsetAt: String = "",
+                parcelCard: Bool = false) {
         self.autoUpdate = autoUpdate; self.shieldEnabled = shieldEnabled
         self.blockThirdPartyCookies = blockThirdPartyCookies
         self.fingerprintGuard = fingerprintGuard; self.ghostDecoy = ghostDecoy
@@ -93,6 +138,21 @@ public struct Settings: Codable, Equatable {
         self.showStatusBar = showStatusBar; self.stripTracking = stripTracking
         self.lookalikeWarning = lookalikeWarning; self.captureGuard = captureGuard
         self.verticalTabs = verticalTabs; self.groupTabs = groupTabs; self.autoDuck = autoDuck
+        self.publicWifiShield = publicWifiShield
+        self.linkHints = linkHints
+        self.mouseGestures = mouseGestures
+        self.linkPreview = linkPreview
+        self.linkPreviewHover = linkPreviewHover
+        self.formRecovery = formRecovery
+        self.videoMemory = videoMemory
+        self.clipboardGuard = clipboardGuard
+        self.dictionary = dictionary
+        self.warmFilter = warmFilter
+        self.webrtcGuard = webrtcGuard
+        self.autoDark = autoDark
+        self.changeHighlight = changeHighlight
+        self.sunsetAt = sunsetAt
+        self.parcelCard = parcelCard
     }
 
     public init(from decoder: Decoder) throws {
@@ -119,6 +179,21 @@ public struct Settings: Codable, Equatable {
         verticalTabs = try c.decodeIfPresent(Bool.self, forKey: .verticalTabs) ?? false
         groupTabs = try c.decodeIfPresent(Bool.self, forKey: .groupTabs) ?? false
         autoDuck = try c.decodeIfPresent(Bool.self, forKey: .autoDuck) ?? true
+        publicWifiShield = try c.decodeIfPresent(Bool.self, forKey: .publicWifiShield) ?? true
+        linkHints = try c.decodeIfPresent(Bool.self, forKey: .linkHints) ?? true
+        mouseGestures = try c.decodeIfPresent(Bool.self, forKey: .mouseGestures) ?? true
+        linkPreview = try c.decodeIfPresent(Bool.self, forKey: .linkPreview) ?? true
+        linkPreviewHover = try c.decodeIfPresent(Bool.self, forKey: .linkPreviewHover) ?? false
+        formRecovery = try c.decodeIfPresent(Bool.self, forKey: .formRecovery) ?? true
+        videoMemory = try c.decodeIfPresent(Bool.self, forKey: .videoMemory) ?? true
+        clipboardGuard = try c.decodeIfPresent(Bool.self, forKey: .clipboardGuard) ?? true
+        dictionary = try c.decodeIfPresent(Bool.self, forKey: .dictionary) ?? false
+        warmFilter = try c.decodeIfPresent(Int.self, forKey: .warmFilter) ?? 0
+        webrtcGuard = try c.decodeIfPresent(Bool.self, forKey: .webrtcGuard) ?? true
+        autoDark = try c.decodeIfPresent(Bool.self, forKey: .autoDark) ?? false
+        changeHighlight = try c.decodeIfPresent(Bool.self, forKey: .changeHighlight) ?? true
+        sunsetAt = try c.decodeIfPresent(String.self, forKey: .sunsetAt) ?? ""
+        parcelCard = try c.decodeIfPresent(Bool.self, forKey: .parcelCard) ?? false
     }
 }
 

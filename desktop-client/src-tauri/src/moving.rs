@@ -218,7 +218,7 @@ pub async fn import_tabs(state: State<'_, AppState>, sources: Vec<String>) -> Cm
 #[tauri::command]
 pub async fn import_passwords_csv(app: AppHandle, state: State<'_, AppState>) -> CmdResult<Option<ImportResult>> {
     state.with_vault(|_| Ok(()))?;
-    let Some(path) = tools::pick_file(&app, "Parola dışa aktarımı", &["csv"]).await else { return Ok(None) };
+    let Some(path) = tools::pick_file(&app, core_vault::lang::tr("Parola dışa aktarımı"), &["csv"]).await else { return Ok(None) };
     let bytes = Zeroizing::new(
         read_small(&path, browser_move::MAX_CSV_BYTES).ok_or_else(|| CmdError::new("invalid_input", "the file cannot be read or is too large"))?,
     );

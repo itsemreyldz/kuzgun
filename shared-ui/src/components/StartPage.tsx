@@ -1,3 +1,4 @@
+import { tx } from '../lib/lang';
 import { ParcelCard } from './ParcelCard';
 import { containerHint, containerOf } from '../lib/containers';
 import { type FormEvent } from 'react';
@@ -13,7 +14,7 @@ export { quickLinks, type QuickLink } from './HomeCards';
 /** Search from the page itself. Typed addresses open as they would from the address bar. */
 function SearchBox({ tabId }: { tabId: string }) {
   const cockpit = useUI((s) => s.vault?.data.settings.search_cockpit ?? true);
-  const name = cockpit ? 'KUZGUN Arama' : 'DuckDuckGo ile ara';
+  const name = cockpit ? tx('KUZGUN Arama') : tx('DuckDuckGo ile ara');
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const query = String(new FormData(e.currentTarget).get('q') ?? '').trim();
@@ -33,7 +34,7 @@ function SearchBox({ tabId }: { tabId: string }) {
           className="h-10 w-full rounded-lg border border-line-strong bg-surface pl-9 pr-3 text-[13px] placeholder:text-ink-faint"
         />
       </div>
-      <Button type="submit">Ara</Button>
+      <Button type="submit">{tx('Ara')}</Button>
     </form>
   );
 }
@@ -51,14 +52,13 @@ export function StartPage({ tabId }: { tabId: string }) {
       <div className="flex h-full items-center justify-center overflow-y-auto bg-obsidian p-6" data-testid="start-page">
         <div className="max-w-md">
           <EyeOffIcon width={28} height={28} className="text-danger-ink" />
-          <h1 className="mt-3 text-lg font-semibold">Gizli sekme</h1>
+          <h1 className="mt-3 text-lg font-semibold">{tx('Gizli sekme')}</h1>
           <div className="my-4">
             <SearchBox tabId={tabId} />
           </div>
           {tab.container === 'temp' && <p className="mb-2 text-[13px]">{containerHint(containerOf('temp')!)}</p>}
           <p className="mt-1 text-[13px] text-ink-dim">
-            Bu sekme geçmişe ve oturum kaydına yazılmaz, ön-bağlantı kullanmaz. Çerezleri sekme kapanınca silinir. İnternet
-            servis sağlayıcınız ve ziyaret ettiğiniz siteler bağlantınızı yine görebilir.
+            {tx('Bu sekme geçmişe ve oturum kaydına yazılmaz, ön-bağlantı kullanmaz. Çerezleri sekme kapanınca silinir. İnternet servis sağlayıcınız ve ziyaret ettiğiniz siteler bağlantınızı yine görebilir.')}
           </p>
         </div>
       </div>
@@ -69,9 +69,9 @@ export function StartPage({ tabId }: { tabId: string }) {
     <div className="h-full overflow-y-auto bg-obsidian px-6 py-8" data-testid="start-page">
       <div className="mx-auto flex max-w-3xl flex-col gap-7">
         <header className="flex items-baseline justify-between gap-3">
-          <h1 className="text-lg font-semibold">Yeni sekme</h1>
+          <h1 className="text-lg font-semibold">{tx('Yeni sekme')}</h1>
           <p className="text-xs text-ink-faint">
-            Adres çubuğu <Kbd>Ctrl L</Kbd>
+            {tx('Adres çubuğu')}{' '}<Kbd>{'Ctrl L'}</Kbd>
           </p>
         </header>
 
@@ -81,21 +81,21 @@ export function StartPage({ tabId }: { tabId: string }) {
 
         {vault?.recovered && (
           <p role="status" className="rounded-lg border border-warn/40 bg-warn/10 px-3 py-2 text-[13px] text-warn">
-            Kasanın bir kopyası bozulmuştu; sağlam yedekten açıldı.
+            {tx('Kasanın bir kopyası bozulmuştu; sağlam yedekten açıldı.')}
           </p>
         )}
 
         {restore && (
-          <section aria-label="Neredeydim" className="flex items-center gap-3 rounded-lg border border-line-strong bg-surface py-2 pl-3 pr-2">
-            <h2 className="shrink-0 text-[13px] font-semibold">Neredeydim?</h2>
+          <section aria-label={tx('Neredeydim')} className="flex items-center gap-3 rounded-lg border border-line-strong bg-surface py-2 pl-3 pr-2">
+            <h2 className="shrink-0 text-[13px] font-semibold">{tx('Neredeydim?')}</h2>
             <p className="min-w-0 flex-1 truncate text-[13px] text-ink-dim" title={restore.map((t) => `${t.title} — ${shortUrl(t.url)}`).join('\n')}>
-              {sessionLine(restore)} • {restore.length} sekme
+              {tx('{0} • {1} sekme', sessionLine(restore), restore.length)}
             </p>
             <Button variant="quiet" onClick={() => useUI.getState().dismissRestore()}>
-              Temiz başla
+              {tx('Temiz başla')}
             </Button>
             <Button variant="primary" onClick={() => useUI.getState().restoreSession()}>
-              Devam et
+              {tx('Devam et')}
             </Button>
           </section>
         )}
@@ -112,29 +112,29 @@ export function StartPage({ tabId }: { tabId: string }) {
 
         <section aria-labelledby="privacy-h">
           <h2 id="privacy-h" className="telemetry mb-2 text-ink-faint">
-            KASA VE GİZLİLİK ÖZETİ
+            {tx('KASA VE GİZLİLİK ÖZETİ')}
           </h2>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <Stat label="ENGELLENEN" value={stats?.blocked_total ?? 0}>
-              {stats?.trackers ?? 0} izleyici • {stats?.ads ?? 0} reklam
+            <Stat label={tx('ENGELLENEN')} value={stats?.blocked_total ?? 0}>
+              {stats?.trackers ?? 0}{' '}{tx('izleyici •')}{' '}{stats?.ads ?? 0}{' '}{tx('reklam')}
             </Stat>
-            <Stat label="FİLTRE KURALI" value={stats?.rules ?? 0}>
-              {stats?.enabled === false ? 'Kalkan kapalı' : stats?.list_version ? `Liste v${stats.list_version}` : 'Kalkan açık'}
+            <Stat label={tx('FİLTRE KURALI')} value={stats?.rules ?? 0}>
+              {stats?.enabled === false ? tx('Kalkan kapalı') : stats?.list_version ? tx('Liste v{0}', stats.list_version) : tx('Kalkan açık')}
             </Stat>
-            <Stat label="YER İMİ" value={data?.bookmarks.length ?? 0}>
+            <Stat label={tx('YER İMİ')} value={data?.bookmarks.length ?? 0}>
               <button type="button" className="cursor-pointer text-accent hover:underline" onClick={() => useUI.getState().setPanel('bookmarks')}>
-                Yönet
+                {tx('Yönet')}
               </button>
             </Stat>
-            <Stat label="GEÇMİŞ KAYDI" value={data?.history.length ?? 0}>
+            <Stat label={tx('GEÇMİŞ KAYDI')} value={data?.history.length ?? 0}>
               <button type="button" className="cursor-pointer text-accent hover:underline" onClick={() => useUI.getState().setPanel('history')}>
-                {data?.settings.save_history === false ? 'Kayıt kapalı' : 'Görüntüle'}
+                {data?.settings.save_history === false ? tx('Kayıt kapalı') : tx('Görüntüle')}
               </button>
             </Stat>
           </div>
           <p className="mt-2 text-xs text-ink-faint">
-            Kasanız bu cihazda şifreli durur
-            {vault?.key_locked ? ' ve anahtarı diske hiç yazılmaz.' : '.'} Sunucu veya hesap yoktur.
+            {tx('Kasanız bu cihazda şifreli durur')}
+            {vault?.key_locked ? tx(' ve anahtarı diske hiç yazılmaz.') : '.'}{' '}{tx('Sunucu veya hesap yoktur.')}
           </p>
         </section>
       </div>

@@ -1,5 +1,6 @@
 // The offline bag: saved articles, with earlier copies of the same page kept.
 
+import { tx, locale } from '../lib/lang';
 import { useCallback, useEffect, useState } from 'react';
 import { activeTab, useUI } from '../store';
 import { bridge, toCmdError } from '../lib/bridge';
@@ -14,7 +15,7 @@ const complain = (e: unknown) => {
   const err = toCmdError(e);
   say(errorText(err.code, err.message));
 };
-const when = (ms: number) => new Date(ms).toLocaleString('tr-TR', { dateStyle: 'medium', timeStyle: 'short' });
+const when = (ms: number) => new Date(ms).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' });
 
 /** One entry per address; its copies newest first (the list arrives that way). */
 export function byPage(copies: SnapshotMeta[]): [string, SnapshotMeta[]][] {
@@ -25,7 +26,7 @@ export function byPage(copies: SnapshotMeta[]): [string, SnapshotMeta[]][] {
 
 function Reader({ article, onClose }: { article: Article; onClose: () => void }) {
   return (
-    <Modal title={article.title || hostOf(article.url)} description={`${hostOf(article.url)} • ${when(article.saved_ms)} tarihli kopya`} onClose={onClose} className="max-w-2xl">
+    <Modal title={article.title || hostOf(article.url)} description={tx('{0} • {1} tarihli kopya', hostOf(article.url), when(article.saved_ms))} onClose={onClose} className="max-w-2xl">
       <article className="mt-4 max-h-[60vh] space-y-3 overflow-y-auto text-[15px] leading-7">
         {article.blocks.map((b, i) =>
           /^h[1-4]$/.test(b.tag) ? (
@@ -45,7 +46,7 @@ function Reader({ article, onClose }: { article: Article; onClose: () => void })
       </article>
       <div className="mt-4 flex justify-end">
         <Button variant="primary" onClick={onClose}>
-          Kapat
+          {tx('Kapat')}
         </Button>
       </div>
     </Modal>
@@ -63,7 +64,7 @@ export default function BagDrawer() {
   const save = async () => {
     try {
       await bridge.bagSave(tab!.id);
-      say('Sayfa reklamsız haliyle çantaya kaydedildi.');
+      say(tx('Sayfa reklamsız haliyle çantaya kaydedildi.'));
       reload();
     } catch (e) {
       complain(e);
@@ -71,14 +72,14 @@ export default function BagDrawer() {
   };
 
   return (
-    <Drawer title="Çevrimdışı çanta" onClose={() => useUI.getState().setPanel(null)}>
+    <Drawer title={tx('Çevrimdışı çanta')} onClose={() => useUI.getState().setPanel(null)}>
       <div className="border-b border-line p-3">
         <Button variant="primary" className="w-full" disabled={!onPage} onClick={() => void save()}>
-          Bu sayfayı çantaya kaydet
+          {tx('Bu sayfayı çantaya kaydet')}
         </Button>
-        <p className="mt-2 text-xs text-ink-dim">Yalnız yazı saklanır, şifreli olarak. Aynı sayfayı yeniden kaydederseniz eski kopyası da durur.</p>
+        <p className="mt-2 text-xs text-ink-dim">{tx('Yalnız yazı saklanır, şifreli olarak. Aynı sayfayı yeniden kaydederseniz eski kopyası da durur.')}</p>
       </div>
-      <ul className="min-h-0 flex-1 overflow-y-auto" aria-label="Kaydedilen sayfalar">
+      <ul className="min-h-0 flex-1 overflow-y-auto" aria-label={tx('Kaydedilen sayfalar')}>
         {byPage(copies).map(([url, list]) => (
           <li key={url} className="border-b border-line px-4 py-2">
             <p className="truncate text-[13px] font-medium" title={url}>
@@ -93,9 +94,9 @@ export default function BagDrawer() {
                     className="min-w-0 flex-1 cursor-pointer truncate text-left text-xs text-ink-dim underline-offset-2 hover:underline"
                     onClick={() => void bridge.bagRead(c.id).then(setArticle, complain)}
                   >
-                    {when(c.saved_ms)} kopyasını oku
+                    {tx('{0} kopyasını oku', when(c.saved_ms))}
                   </button>
-                  <IconButton label={`${c.title || hostOf(url)} kopyasını sil`} onClick={() => void bridge.bagRemove(c.id).then(reload, complain)}>
+                  <IconButton label={tx('{0} kopyasını sil', c.title || hostOf(url))} onClick={() => void bridge.bagRemove(c.id).then(reload, complain)}>
                     <TrashIcon width={13} height={13} />
                   </IconButton>
                 </li>
@@ -103,7 +104,7 @@ export default function BagDrawer() {
             </ul>
           </li>
         ))}
-        {copies.length === 0 && <li className="p-4 text-[13px] text-ink-dim">Henüz kaydedilmiş sayfa yok.</li>}
+        {copies.length === 0 && <li className="p-4 text-[13px] text-ink-dim">{tx('Henüz kaydedilmiş sayfa yok.')}</li>}
       </ul>
       {article && <Reader article={article} onClose={() => setArticle(null)} />}
     </Drawer>

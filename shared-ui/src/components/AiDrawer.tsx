@@ -2,6 +2,7 @@
 // two-language reading, questions, captions and voice. Nothing leaves the
 // user's machines.
 
+import { tx } from '../lib/lang';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { activeTab, useUI } from '../store';
 import { bridge } from '../lib/bridge';
@@ -29,7 +30,7 @@ function Servers() {
     try {
       const found = await bridge.aiModels();
       setModels(found);
-      setStatus(found.length ? 'ready' : 'Sunucu açık ama yüklü model yok.');
+      setStatus(found.length ? 'ready' : tx('Sunucu açık ama yüklü model yok.'));
     } catch (e) {
       setModels([]);
       setStatus(session.failed(e));
@@ -57,24 +58,24 @@ function Servers() {
     <section className="border-b border-line pb-3">
       <div className="flex items-center gap-2">
         <p role="status" className="flex-1 text-xs text-ink-dim" data-testid="ai-status">
-          {status === 'checking' ? 'Model sunucusu aranıyor…' : status === 'ready' ? `Hazır: ${config.ai_model || models[0]}` : status}
+          {status === 'checking' ? tx('Model sunucusu aranıyor…') : status === 'ready' ? tx('Hazır: {0}', config.ai_model || models[0]) : status}
         </p>
         <Button variant="quiet" aria-expanded={open} onClick={() => setOpen(!open)}>
-          Sunucu ayarları
+          {tx('Sunucu ayarları')}
         </Button>
       </div>
       {open && (
         <form onSubmit={(e) => void save(e)} className="mt-2 flex flex-col gap-2">
           <Field
-            label="Model sunucusu"
-            hint="Ollama veya LM Studio gibi, bu bilgisayarda ya da kendi ağınızda çalışan bir sunucu."
+            label={tx('Model sunucusu')}
+            hint={tx('Ollama veya LM Studio gibi, bu bilgisayarda ya da kendi ağınızda çalışan bir sunucu.')}
             value={config.ai_endpoint}
             onChange={(e) => set({ ai_endpoint: e.target.value })}
           />
           <label className="flex flex-col gap-1.5 text-[13px] font-medium">
-            Model
+            {tx('Model')}
             <select className={inputClass} value={config.ai_model} onChange={(e) => set({ ai_model: e.target.value })}>
-              <option value="">Sunucudaki ilk model</option>
+              <option value="">{tx('Sunucudaki ilk model')}</option>
               {[...new Set([config.ai_model, ...models])].filter(Boolean).map((m) => (
                 <option key={m} value={m}>
                   {m}
@@ -83,13 +84,13 @@ function Servers() {
             </select>
           </label>
           <Field
-            label="Ses tanıma sunucusu"
-            hint="Altyazı ve sesli komut için; bilgisayarınızda çalışan bir Whisper sunucusu. Boşsa bu özellikler kapalıdır."
+            label={tx('Ses tanıma sunucusu')}
+            hint={tx('Altyazı ve sesli komut için; bilgisayarınızda çalışan bir Whisper sunucusu. Boşsa bu özellikler kapalıdır.')}
             value={config.speech_endpoint}
             onChange={(e) => set({ speech_endpoint: e.target.value })}
           />
-          <Field label="Ses tanıma modeli" value={config.speech_model} onChange={(e) => set({ speech_model: e.target.value })} />
-          <Button type="submit">Kaydet ve dene</Button>
+          <Field label={tx('Ses tanıma modeli')} value={config.speech_model} onChange={(e) => set({ speech_model: e.target.value })} />
+          <Button type="submit">{tx('Kaydet ve dene')}</Button>
         </form>
       )}
     </section>
@@ -110,7 +111,7 @@ function Dictate({ label, onText }: { label: string; onText: (text: string) => v
         recording.current = await record();
         setState('recording');
       } catch {
-        useAi.setState({ error: 'Mikrofona ulaşılamadı.' });
+        useAi.setState({ error: tx('Mikrofona ulaşılamadı.') });
       }
       return;
     }
@@ -129,7 +130,7 @@ function Dictate({ label, onText }: { label: string; onText: (text: string) => v
 
   return (
     <Button disabled={!speech || state === 'reading'} aria-pressed={state === 'recording'} onClick={() => void toggle()}>
-      {state === 'recording' ? 'Kaydı bitir' : state === 'reading' ? 'Yazıya dökülüyor…' : label}
+      {state === 'recording' ? tx('Kaydı bitir') : state === 'reading' ? tx('Yazıya dökülüyor…') : label}
     </Button>
   );
 }
@@ -161,26 +162,26 @@ function PageNotes({ url, title }: { url: string; title: string }) {
 
   return (
     <section>
-      <h3 className={heading}>BU SAYFANIN NOTLARI</h3>
+      <h3 className={heading}>{tx('BU SAYFANIN NOTLARI')}</h3>
       <ul className="space-y-1">
         {notes.map((n) => (
           <li key={n.id} className="flex items-start gap-2 rounded-md border border-line p-2 text-[13px]">
             <p className="min-w-0 flex-1 whitespace-pre-wrap break-words">{bodies[n.id]}</p>
-            <Button variant="quiet" aria-label={`Notu sil: ${n.title}`} onClick={() => void run(() => bridge.notesRemove(n.id))}>
-              Sil
+            <Button variant="quiet" aria-label={tx('Notu sil: {0}', n.title)} onClick={() => void run(() => bridge.notesRemove(n.id))}>
+              {tx('Sil')}
             </Button>
           </li>
         ))}
       </ul>
       <textarea
-        aria-label="Sayfa notu"
+        aria-label={tx('Sayfa notu')}
         className={`${inputClass} mt-2 min-h-16 py-2`}
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
-        placeholder="Bu sayfayla ilgili bir not"
+        placeholder={tx('Bu sayfayla ilgili bir not')}
       />
       <div className="mt-1 flex flex-wrap gap-2">
-        <Dictate label="Sesle yazdır" onText={(text) => setDraft((d) => (d ? `${d}\n${text}` : text))} />
+        <Dictate label={tx('Sesle yazdır')} onText={(text) => setDraft((d) => (d ? `${d}\n${text}` : text))} />
         <Button
           disabled={!draft.trim()}
           onClick={() =>
@@ -190,7 +191,7 @@ function PageNotes({ url, title }: { url: string; title: string }) {
             })
           }
         >
-          Notu kaydet
+          {tx('Notu kaydet')}
         </Button>
       </div>
     </section>
@@ -220,28 +221,28 @@ export default function AiDrawer() {
 
   const command = (text: string) => {
     const parsed = parseVoiceCommand(text);
-    setSaid(parsed ? `Anlaşıldı: “${text}”` : `Komut olarak anlaşılamadı: “${text}”`);
+    setSaid(parsed ? tx('Anlaşıldı: “{0}”', text) : tx('Komut olarak anlaşılamadı: “{0}”', text));
     if (parsed) session.runCommand(parsed);
   };
 
   return (
-    <Drawer title="Yerel yardımcı" onClose={() => useUI.getState().setPanel(null)}>
+    <Drawer title={tx('Yerel yardımcı')} onClose={() => useUI.getState().setPanel(null)}>
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
         <Servers />
 
-        <h3 className={heading}>BU SAYFA</h3>
+        <h3 className={heading}>{tx('BU SAYFA')}</h3>
         <div className="flex flex-wrap gap-2">
           <Button disabled={!idle} onClick={() => void session.summarize()}>
-            Özetle
+            {tx('Özetle')}
           </Button>
           <Button disabled={!idle} onClick={() => void session.checkTerms()}>
-            Koşulları tara
+            {tx('Koşulları tara')}
           </Button>
           <Button disabled={!idle} onClick={() => void session.translatePage()}>
-            İki dilli oku
+            {tx('İki dilli oku')}
           </Button>
           <Button variant="quiet" disabled={!idle} onClick={() => void session.clearTranslation()}>
-            Çeviriyi kaldır
+            {tx('Çeviriyi kaldır')}
           </Button>
         </div>
 
@@ -262,21 +263,21 @@ export default function AiDrawer() {
             <p className="max-h-60 overflow-y-auto whitespace-pre-wrap text-[13px]">{answer.text}</p>
             <div className="mt-2 flex flex-wrap gap-2">
               <Button variant="quiet" onClick={() => void bridge.clipboardWrite(answer.text)}>
-                Kopyala
+                {tx('Kopyala')}
               </Button>
-              {answer.title === 'Altyazı' && (
+              {answer.title === tx('Altyazı') && (
                 <Button variant="quiet" disabled={!!busy} onClick={() => void session.keyMoments(answer.text)}>
-                  Önemli anları çıkar
+                  {tx('Önemli anları çıkar')}
                 </Button>
               )}
               <Button variant="quiet" onClick={() => useAi.setState({ answer: null })}>
-                Kapat
+                {tx('Kapat')}
               </Button>
             </div>
           </section>
         )}
 
-        <h3 className={heading}>SAYFAYA SOR</h3>
+        <h3 className={heading}>{tx('SAYFAYA SOR')}</h3>
         <ul className="space-y-2" aria-live="polite">
           {turns.map((t, i) => (
             <li
@@ -289,41 +290,41 @@ export default function AiDrawer() {
           ))}
         </ul>
         <form onSubmit={send} className="mt-2 flex gap-2">
-          <input aria-label="Sayfayla ilgili soru" className={inputClass} value={asked} onChange={(e) => setAsked(e.target.value)} />
+          <input aria-label={tx('Sayfayla ilgili soru')} className={inputClass} value={asked} onChange={(e) => setAsked(e.target.value)} />
           <Button type="submit" disabled={!idle || !asked.trim()}>
-            Sor
+            {tx('Sor')}
           </Button>
         </form>
 
-        <h3 className={heading}>VİDEO VE SES</h3>
+        <h3 className={heading}>{tx('VİDEO VE SES')}</h3>
         <Switch
-          label="Canlı altyazı"
-          description="Sayfada oynayan videonun sözlerini altında gösterir."
+          label={tx('Canlı altyazı')}
+          description={tx('Sayfada oynayan videonun sözlerini altında gösterir.')}
           checked={!!captionsTab}
           disabled={!speech || (!url && !captionsTab)}
           onChange={(on) => void (on ? session.startCaptions(translateCaptions) : session.stopCaptions())}
         />
         <Switch
-          label="Altyazıyı Türkçeye çevir"
+          label={tx('Altyazıyı Türkçeye çevir')}
           checked={translateCaptions}
           disabled={!!captionsTab}
           onChange={setTranslateCaptions}
         />
         <Button disabled={!speech || !!busy} onClick={() => void session.subtitles()}>
-          Dosyadan altyazı çıkar
+          {tx('Dosyadan altyazı çıkar')}
         </Button>
 
-        <h3 className={heading}>SESLİ KOMUT</h3>
+        <h3 className={heading}>{tx('SESLİ KOMUT')}</h3>
         <p className="mb-2 text-xs text-ink-dim">
-          “Hava durumu ara”, “sayfayı özetle”, “yeni sekme”, “sekmeyi kapat”, “geri git” diyebilirsiniz.
+          {tx('“Hava durumu ara”, “sayfayı özetle”, “yeni sekme”, “sekmeyi kapat”, “geri git” diyebilirsiniz.')}
         </p>
-        <Dictate label="Komut söyle" onText={command} />
+        <Dictate label={tx('Komut söyle')} onText={command} />
         {said && (
           <p role="status" className="mt-1 text-xs text-ink-dim">
             {said}
           </p>
         )}
-        {!speech && <p className="mt-1 text-xs text-ink-dim">Ses özellikleri için sunucu ayarlarına bir ses tanıma sunucusu ekleyin.</p>}
+        {!speech && <p className="mt-1 text-xs text-ink-dim">{tx('Ses özellikleri için sunucu ayarlarına bir ses tanıma sunucusu ekleyin.')}</p>}
 
         {url && tab && <PageNotes url={url} title={tab.title} />}
       </div>

@@ -1,3 +1,4 @@
+import { tx } from '../lib/lang';
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { SPLIT_MAX, SPLIT_MIN, useUI } from '../store';
 import { panes } from '../lib/panes';
@@ -121,7 +122,7 @@ export function SplitViewManager() {
   return (
     <div ref={box} data-testid="pane-split" className={`flex min-h-0 flex-1 ${vertical ? 'flex-row' : 'flex-col'}`}>
       <section
-        aria-label="Birinci bölme"
+        aria-label={tx('Birinci bölme')}
         data-focused={activeId === left.id}
         className={frame(left.id)}
         style={{ flexBasis: `${split.ratio * 100}%`, flexGrow: 0, flexShrink: 0 }}
@@ -136,11 +137,11 @@ export function SplitViewManager() {
         role="separator"
         tabIndex={0}
         aria-orientation={vertical ? 'vertical' : 'horizontal'}
-        aria-label="Bölme genişliği"
+        aria-label={tx('Bölme genişliği')}
         aria-valuemin={Math.round(SPLIT_MIN * 100)}
         aria-valuemax={Math.round(SPLIT_MAX * 100)}
         aria-valuenow={pct}
-        aria-valuetext={`Birinci bölme yüzde ${pct}`}
+        aria-valuetext={tx('Birinci bölme yüzde {0}', pct)}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId);
           panes.suspend('drag', true); // a native page under the cursor would steal the drag
@@ -163,10 +164,10 @@ export function SplitViewManager() {
         />
       </div>
 
-      <section aria-label="İkinci bölme" data-focused={activeId === right.id} className={`${frame(right.id)} flex-1`}>
+      <section aria-label={tx('İkinci bölme')} data-focused={activeId === right.id} className={`${frame(right.id)} flex-1`}>
         <PaneHeader tab={right} focused={activeId === right.id}>
           <select
-            aria-label="İkinci bölmede gösterilecek sekme"
+            aria-label={tx('İkinci bölmede gösterilecek sekme')}
             value={right.id}
             onChange={(e) => showOnRight(e.target.value)}
             className="h-5 max-w-[40%] cursor-pointer rounded border border-line bg-obsidian px-1 text-[11px] text-ink"
@@ -181,7 +182,7 @@ export function SplitViewManager() {
           </select>
           <button
             type="button"
-            aria-label="Bölmeyi kapat"
+            aria-label={tx('Bölmeyi kapat')}
             onClick={() => useUI.getState().toggleSplit()}
             className="grid h-5 w-5 shrink-0 cursor-pointer place-items-center rounded text-ink-dim hover:bg-white/10 hover:text-ink"
           >

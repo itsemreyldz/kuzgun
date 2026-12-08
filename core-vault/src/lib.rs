@@ -32,6 +32,7 @@ pub mod feeds;
 pub mod filter_cache;
 pub mod identity;
 pub mod import;
+pub mod lang;
 pub mod library;
 pub mod memory;
 pub mod migrator;

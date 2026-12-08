@@ -1,3 +1,4 @@
+import { tx } from '../lib/lang';
 import { useEffect, useState } from 'react';
 import { useUI } from '../store';
 import { bridge } from '../lib/bridge';
@@ -35,10 +36,10 @@ export function ParcelCard({ tabId }: { tabId: string }) {
 
   if (!on || !parcel) return null;
   return (
-    <section aria-label="Kargo takibi" className="rounded-lg border border-line-strong bg-surface p-3">
+    <section aria-label={tx('Kargo takibi')} className="rounded-lg border border-line-strong bg-surface p-3">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="text-[13px] font-semibold">
-          Kargonuz mu? <span className="select-text font-mono font-normal">{parcel.number}</span>
+          {tx('Kargonuz mu?')}{' '}<span className="select-text font-mono font-normal">{parcel.number}</span>
         </h2>
         <Button
           variant="quiet"
@@ -47,14 +48,14 @@ export function ParcelCard({ tabId }: { tabId: string }) {
             setParcel(null);
           }}
         >
-          Gizle
+          {tx('Gizle')}
         </Button>
       </div>
-      <p className="mt-1 text-xs text-ink-dim">Numara panonuzda. Takip sayfası kendiliğinden doldurmazsa yapıştırın.</p>
+      <p className="mt-1 text-xs text-ink-dim">{tx('Numara panonuzda. Takip sayfası kendiliğinden doldurmazsa yapıştırın.')}</p>
       <div className="mt-2 flex flex-wrap gap-2">
         {parcel.carriers.map((c) => (
           <Button key={c.name} onClick={() => useUI.getState().navigate(tabId, c.url(parcel.number))}>
-            {c.name} sayfasını aç
+            {tx('{0} sayfasını aç', c.name)}
           </Button>
         ))}
       </div>

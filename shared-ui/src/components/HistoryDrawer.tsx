@@ -1,3 +1,4 @@
+import { tx, locale } from '../lib/lang';
 import { useMemo, useState } from 'react';
 import { useUI } from '../store';
 import { matches } from '../lib/suggest';
@@ -9,9 +10,9 @@ import { ClockIcon, CloseIcon } from './icons';
 
 export function dayLabel(ms: number, now = Date.now()): string {
   const midnight = new Date(now).setHours(0, 0, 0, 0);
-  if (ms >= midnight) return 'Bugün';
-  if (ms >= midnight - 86_400_000) return 'Dün';
-  return new Date(ms).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
+  if (ms >= midnight) return tx('Bugün');
+  if (ms >= midnight - 86_400_000) return tx('Dün');
+  return new Date(ms).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
 /** Visit history. Stored only inside the encrypted vault; one click clears it. */
@@ -34,21 +35,21 @@ export function HistoryDrawer() {
   }, [history, query]);
 
   return (
-    <Drawer title="Geçmiş" onClose={() => useUI.getState().setPanel(null)}>
+    <Drawer title={tx('Geçmiş')} onClose={() => useUI.getState().setPanel(null)}>
       <div className="space-y-2 border-b border-line p-3">
         <input
           type="search"
           data-autofocus
-          aria-label="Geçmişte ara"
-          placeholder="Geçmişte ara"
+          aria-label={tx('Geçmişte ara')}
+          placeholder={tx('Geçmişte ara')}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           className={inputClass}
         />
         {settings && (
           <Switch
-            label="Geçmişi kaydet"
-            description="Yalnızca şifreli kasada; gizli sekmeler hiç yazılmaz"
+            label={tx('Geçmişi kaydet')}
+            description={tx('Yalnızca şifreli kasada; gizli sekmeler hiç yazılmaz')}
             checked={settings.save_history}
             onChange={(v) => void useUI.getState().saveSettings({ ...settings, save_history: v })}
           />
@@ -57,8 +58,8 @@ export function HistoryDrawer() {
 
       <div className="min-h-0 flex-1 overflow-y-auto p-1">
         {days.length === 0 ? (
-          <Empty icon={<ClockIcon width={24} height={24} />} title={query ? 'Eşleşen kayıt yok' : 'Geçmiş boş'}>
-            {query ? 'Farklı bir arama deneyin.' : 'Ziyaret ettiğiniz sayfalar burada listelenir.'}
+          <Empty icon={<ClockIcon width={24} height={24} />} title={query ? tx('Eşleşen kayıt yok') : tx('Geçmiş boş')}>
+            {query ? tx('Farklı bir arama deneyin.') : tx('Ziyaret ettiğiniz sayfalar burada listelenir.')}
           </Empty>
         ) : (
           days.map((day) => (
@@ -76,7 +77,7 @@ export function HistoryDrawer() {
                         <span className="block truncate font-mono text-[11px] text-ink-faint">{shortUrl(h.url)}</span>
                       </span>
                     </button>
-                    <IconButton label={`${h.title || h.url} kaydını sil`} onClick={() => void useUI.getState().removeHistory(h.url)} className="mr-1 h-7 min-w-7">
+                    <IconButton label={tx('{0} kaydını sil', h.title || h.url)} onClick={() => void useUI.getState().removeHistory(h.url)} className="mr-1 h-7 min-w-7">
                       <CloseIcon width={14} height={14} />
                     </IconButton>
                   </li>
@@ -88,11 +89,11 @@ export function HistoryDrawer() {
       </div>
 
       <footer className="flex items-center justify-between gap-2 border-t border-line p-3">
-        <span className="telemetry text-ink-faint">{history?.length ?? 0} KAYIT</span>
+        <span className="telemetry text-ink-faint">{history?.length ?? 0}{' '}{tx('KAYIT')}</span>
         {confirm ? (
           <span className="flex gap-2">
             <Button variant="quiet" onClick={() => setConfirm(false)}>
-              Vazgeç
+              {tx('Vazgeç')}
             </Button>
             <Button
               variant="danger"
@@ -101,12 +102,12 @@ export function HistoryDrawer() {
                 void useUI.getState().clearHistory();
               }}
             >
-              Evet, hepsini sil
+              {tx('Evet, hepsini sil')}
             </Button>
           </span>
         ) : (
           <Button disabled={!history?.length} onClick={() => setConfirm(true)}>
-            Geçmişi temizle
+            {tx('Geçmişi temizle')}
           </Button>
         )}
       </footer>

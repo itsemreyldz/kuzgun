@@ -1,3 +1,4 @@
+import { tx } from '../lib/lang';
 import { useMemo, useState, type ReactElement } from 'react';
 import { useUI } from '../store';
 import { CATEGORY_LABEL } from '../i18n';
@@ -36,30 +37,30 @@ export function XRayOverlay() {
   if (!xray) return null;
   return (
         <aside
-          aria-label="X-Ray: engellenen izleyiciler"
+          aria-label={tx('X-Ray: engellenen izleyiciler')}
           className="glass kz-slide fixed bottom-[26px] right-0 top-[81px] z-40 flex w-[min(380px,100vw)] flex-col border-y-0 border-r-0"
         >
           <header className="flex items-center justify-between border-b border-line px-4 py-3">
             <div>
               <h2 className="telemetry flex items-center gap-2 text-danger-ink">
                 <span className="h-1.5 w-1.5 rounded-full bg-ghost" aria-hidden="true" />
-                X-RAY CANLI
+                {tx('X-RAY CANLI')}
               </h2>
               <p className="telemetry mt-0.5 text-ink-dim">
-                {stats?.blocked_total ?? 0} engellendi • {stats?.rules ?? 0} kural
+                {stats?.blocked_total ?? 0}{' '}{tx('engellendi •')}{' '}{stats?.rules ?? 0}{' '}{tx('kural')}
               </p>
             </div>
             <button
               type="button"
               onClick={() => setXray(false)}
-              aria-label="X-Ray’i kapat"
+              aria-label={tx('X-Ray’i kapat')}
               className="min-h-11 min-w-11 cursor-pointer rounded-md text-ink-dim hover:bg-white/10 hover:text-ink"
             >
               <CloseIcon className="mx-auto" />
             </button>
           </header>
 
-          <div className="flex flex-wrap gap-1.5 border-b border-line p-3" role="group" aria-label="Kategoriye göre süz">
+          <div className="flex flex-wrap gap-1.5 border-b border-line p-3" role="group" aria-label={tx('Kategoriye göre süz')}>
             <button
               type="button"
               aria-pressed={only === null}
@@ -68,7 +69,7 @@ export function XRayOverlay() {
                 only === null ? 'border-accent text-accent' : 'border-line text-ink-dim hover:text-ink'
               }`}
             >
-              TÜMÜ {events.length}
+              {tx('TÜMÜ {0}', events.length)}
             </button>
             {ALL.map((c) => (
               <button
@@ -90,9 +91,9 @@ export function XRayOverlay() {
             {shown.length === 0 ? (
               <li className="px-3 py-8 text-center text-sm text-ink-dim">
                 <ShieldIcon className="mx-auto mb-2 text-accent" width={28} height={28} />
-                Bu oturumda engellenen öğe yok.
+                {tx('Bu oturumda engellenen öğe yok.')}
                 <br />
-                Kalkan {stats?.enabled === false ? 'kapalı.' : 'aktif ve izliyor.'}
+                {tx('Kalkan')}{' '}{stats?.enabled === false ? tx('kapalı.') : tx('aktif ve izliyor.')}
               </li>
             ) : (
               shown.map((e) => (

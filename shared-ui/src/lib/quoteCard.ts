@@ -1,3 +1,4 @@
+import { tx } from './lang';
 // A picture of a quotation with its source, drawn on this device.
 
 const WIDTH = 1080;
@@ -49,7 +50,7 @@ export function drawCard({ quote, title, url }: Card): string {
 
   ctx.font = body;
   const short = quote.length > MAX_QUOTE ? `${quote.slice(0, MAX_QUOTE).trimEnd()}…` : quote;
-  const lines = wrap(`“${short.trim()}”`, WIDTH - PAD * 2, (s) => ctx.measureText(s).width);
+  const lines = wrap(tx('“{0}”', short.trim()), WIDTH - PAD * 2, (s) => ctx.measureText(s).width);
   canvas.width = WIDTH;
   canvas.height = PAD * 2 + lines.length * LINE + 130;
 

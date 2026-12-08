@@ -1,5 +1,6 @@
 // Extension manager. Loaded only when opened (React.lazy).
 
+import { tx } from '../lib/lang';
 import { useEffect, useRef, useState } from 'react';
 import { useUI } from '../store';
 import { bridge, toCmdError } from '../lib/bridge';
@@ -9,22 +10,54 @@ import { Button, Drawer, Empty, Modal, Switch } from './ui';
 import { PuzzleIcon } from './icons';
 
 const PERMISSIONS: Record<string, string> = {
-  storage: 'Kendi ayrı deposuna veri yazar',
-  unlimitedStorage: 'Deposunda sınırsız yer kullanır',
-  scripting: 'Sayfalara betik ekler',
-  activeTab: 'Tıkladığınızda geçerli sayfaya erişir',
-  tabs: 'Açık sekmelerin adres ve başlıklarını görür',
-  cookies: 'Çerezleri okur ve değiştirir',
-  webRequest: 'Ağ isteklerini görür',
-  declarativeNetRequest: 'Ağ isteklerini engeller veya yönlendirir',
-  webNavigation: 'Gezinmeleri izler',
-  history: 'Sayfa motorunun geçmişine erişir',
-  downloads: 'İndirmeleri yönetir',
-  clipboardRead: 'Panoyu okur (kopyaladığınız parolalar dahil)',
-  clipboardWrite: 'Panoya yazar',
-  notifications: 'Bildirim gösterir',
-  alarms: 'Zamanlanmış iş çalıştırır',
-  contextMenus: 'Sağ tık menüsüne öğe ekler',
+  get storage() {
+    return tx('Kendi ayrı deposuna veri yazar');
+  },
+  get unlimitedStorage() {
+    return tx('Deposunda sınırsız yer kullanır');
+  },
+  get scripting() {
+    return tx('Sayfalara betik ekler');
+  },
+  get activeTab() {
+    return tx('Tıkladığınızda geçerli sayfaya erişir');
+  },
+  get tabs() {
+    return tx('Açık sekmelerin adres ve başlıklarını görür');
+  },
+  get cookies() {
+    return tx('Çerezleri okur ve değiştirir');
+  },
+  get webRequest() {
+    return tx('Ağ isteklerini görür');
+  },
+  get declarativeNetRequest() {
+    return tx('Ağ isteklerini engeller veya yönlendirir');
+  },
+  get webNavigation() {
+    return tx('Gezinmeleri izler');
+  },
+  get history() {
+    return tx('Sayfa motorunun geçmişine erişir');
+  },
+  get downloads() {
+    return tx('İndirmeleri yönetir');
+  },
+  get clipboardRead() {
+    return tx('Panoyu okur (kopyaladığınız parolalar dahil)');
+  },
+  get clipboardWrite() {
+    return tx('Panoya yazar');
+  },
+  get notifications() {
+    return tx('Bildirim gösterir');
+  },
+  get alarms() {
+    return tx('Zamanlanmış iş çalıştırır');
+  },
+  get contextMenus() {
+    return tx('Sağ tık menüsüne öğe ekler');
+  },
 };
 
 const complain = (e: unknown) => {
@@ -33,9 +66,9 @@ const complain = (e: unknown) => {
 };
 
 function reach(e: ExtensionInfo): string {
-  if (e.all_sites) return 'Ziyaret ettiğiniz her sayfayı okuyabilir ve değiştirebilir; yazdığınız ve doldurduğunuz parolalar dahil.';
-  if (e.hosts.length) return 'Aşağıdaki sitelerde sayfaları okuyabilir ve değiştirebilir; oralarda yazdığınız ve doldurduğunuz parolalar dahil.';
-  return 'Kurulumda hiçbir siteye sürekli erişim istemiyor.';
+  if (e.all_sites) return tx('Ziyaret ettiğiniz her sayfayı okuyabilir ve değiştirebilir; yazdığınız ve doldurduğunuz parolalar dahil.');
+  if (e.hosts.length) return tx('Aşağıdaki sitelerde sayfaları okuyabilir ve değiştirebilir; oralarda yazdığınız ve doldurduğunuz parolalar dahil.');
+  return tx('Kurulumda hiçbir siteye sürekli erişim istemiyor.');
 }
 
 function Permissions({ entry }: { entry: ExtensionInfo }) {
@@ -43,7 +76,7 @@ function Permissions({ entry }: { entry: ExtensionInfo }) {
     <div className="space-y-2 text-[13px]">
       <p className={entry.hosts.length || entry.all_sites ? 'text-warn' : 'text-ink-dim'}>{reach(entry)}</p>
       {entry.hosts.length > 0 && (
-        <ul aria-label="Siteler" className="font-mono text-[11px] text-ink-dim">
+        <ul aria-label={tx('Siteler')} className="font-mono text-[11px] text-ink-dim">
           {entry.hosts.map((h) => (
             <li key={h} className="break-all">
               {h}
@@ -52,7 +85,7 @@ function Permissions({ entry }: { entry: ExtensionInfo }) {
         </ul>
       )}
       {entry.permissions.length > 0 && (
-        <ul aria-label="İzinler" className="space-y-0.5">
+        <ul aria-label={tx('İzinler')} className="space-y-0.5">
           {entry.permissions.map((p) => (
             <li key={p}>
               <code className="font-mono text-[11px]">{p}</code>
@@ -86,35 +119,35 @@ function Item({
         onChange={(v) => onChange(bridge.extensionsSetEnabled(entry.id, v))}
       />
       <details className="mt-1">
-        <summary className="cursor-pointer text-xs text-ink-dim hover:text-ink">İzinleri göster</summary>
+        <summary className="cursor-pointer text-xs text-ink-dim hover:text-ink">{tx('İzinleri göster')}</summary>
         <div className="mt-2">
           <Permissions entry={entry} />
         </div>
       </details>
       <div className="mt-2 flex justify-end gap-1">
         {entry.popup && (
-          <Button aria-label={`Aç: ${entry.name}`} disabled={!usable} onClick={() => open('popup')}>
-            Aç
+          <Button aria-label={tx('Aç: {0}', entry.name)} disabled={!usable} onClick={() => open('popup')}>
+            {tx('Aç')}
           </Button>
         )}
         {entry.options && (
-          <Button variant="quiet" aria-label={`Seçenekler: ${entry.name}`} disabled={!usable} onClick={() => open('options')}>
-            Seçenekler
+          <Button variant="quiet" aria-label={tx('Seçenekler: {0}', entry.name)} disabled={!usable} onClick={() => open('options')}>
+            {tx('Seçenekler')}
           </Button>
         )}
         {confirming ? (
           <Button
             variant="danger"
-            aria-label={`Kaldırmayı onayla: ${entry.name}`}
+            aria-label={tx('Kaldırmayı onayla: {0}', entry.name)}
             onClick={() => onChange(bridge.extensionsRemove(entry.id))}
             onBlur={() => setConfirming(false)}
             autoFocus
           >
-            Kaldır
+            {tx('Kaldır')}
           </Button>
         ) : (
-          <Button variant="quiet" aria-label={`Kaldır: ${entry.name}`} onClick={() => setConfirming(true)}>
-            Kaldır
+          <Button variant="quiet" aria-label={tx('Kaldır: {0}', entry.name)} onClick={() => setConfirming(true)}>
+            {tx('Kaldır')}
           </Button>
         )}
       </div>
@@ -148,16 +181,16 @@ export default function ExtensionsDrawer() {
       void bridge.extensionsDiscard();
     };
     return (
-      <Modal title={`${review.name} ${review.version} yüklensin mi?`} description={review.description || undefined} onClose={cancel} className="max-w-md">
+      <Modal title={tx('{0} {1} yüklensin mi?', review.name, review.version)} description={review.description || undefined} onClose={cancel} className="max-w-md">
         <div className="mt-4 space-y-3">
           <Permissions entry={review} />
           <p className="text-xs text-ink-dim">
-            Arşivlerin imzası doğrulanmaz ve eklentiler kendiliğinden güncellenmez. Yalnız güvendiğiniz kaynaktan yükleyin.
+            {tx('Arşivlerin imzası doğrulanmaz ve eklentiler kendiliğinden güncellenmez. Yalnız güvendiğiniz kaynaktan yükleyin.')}
           </p>
         </div>
         <div className="mt-5 flex justify-end gap-2">
           <Button variant="quiet" onClick={cancel} data-autofocus>
-            Vazgeç
+            {tx('Vazgeç')}
           </Button>
           <Button
             variant="primary"
@@ -167,7 +200,7 @@ export default function ExtensionsDrawer() {
               apply(bridge.extensionsInstall(id));
             }}
           >
-            Eklentiyi yükle
+            {tx('Eklentiyi yükle')}
           </Button>
         </div>
       </Modal>
@@ -175,49 +208,48 @@ export default function ExtensionsDrawer() {
   }
 
   return (
-    <Drawer title="Eklentiler" onClose={() => useUI.getState().setPanel(null)}>
+    <Drawer title={tx('Eklentiler')} onClose={() => useUI.getState().setPanel(null)}>
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
-        <section className="rounded-lg border border-dashed border-line-strong p-3" aria-label="Eklenti mağazası">
-          <p className="text-[13px] font-semibold">Eklenti Mağazası Geliştiriliyor (Yakında)</p>
-          <p className="mt-1 text-xs text-ink-dim">Şimdilik bir eklentiyi aşağıdan, bilgisayarınızdaki klasör veya arşivden yükleyebilirsiniz.</p>
+        <section className="rounded-lg border border-dashed border-line-strong p-3" aria-label={tx('Eklenti mağazası')}>
+          <p className="text-[13px] font-semibold">{tx('Eklenti Mağazası Geliştiriliyor (Yakında)')}</p>
+          <p className="mt-1 text-xs text-ink-dim">{tx('Şimdilik bir eklentiyi aşağıdan, bilgisayarınızdaki klasör veya arşivden yükleyebilirsiniz.')}</p>
         </section>
         <Switch
-          label="Eklenti desteği"
-          description="Manifest V3 eklentileri, yalnız sizin yükledikleriniz"
+          label={tx('Eklenti desteği')}
+          description={tx('Manifest V3 eklentileri, yalnız sizin yükledikleriniz')}
           checked={enabled}
           onChange={(v) => void useUI.getState().saveSettings({ ...settings, extensions_enabled: v })}
         />
         {installed && installed.running !== enabled && (
           <div className="flex min-h-11 items-center justify-between gap-3">
-            <span className="text-xs text-warn">Yeniden başlatınca geçerli olur</span>
-            <Button onClick={() => void bridge.appRelaunch()}>Şimdi yeniden başlat</Button>
+            <span className="text-xs text-warn">{tx('Yeniden başlatınca geçerli olur')}</span>
+            <Button onClick={() => void bridge.appRelaunch()}>{tx('Şimdi yeniden başlat')}</Button>
           </div>
         )}
         <div className="flex gap-2">
           <Button className="flex-1" disabled={!enabled} onClick={() => pick('folder')}>
-            Klasörden yükle
+            {tx('Klasörden yükle')}
           </Button>
           <Button className="flex-1" disabled={!enabled} onClick={() => pick('archive')}>
-            Arşivden yükle
+            {tx('Arşivden yükle')}
           </Button>
         </div>
         {installed?.items.length ? (
-          <ul className="space-y-2" aria-label="Yüklü eklentiler">
+          <ul className="space-y-2" aria-label={tx('Yüklü eklentiler')}>
             {installed.items.map((e) => (
               <Item key={e.id} entry={e} running={installed.running} onChange={apply} />
             ))}
           </ul>
         ) : (
           installed && (
-            <Empty icon={<PuzzleIcon width={24} height={24} />} title="Yüklü eklenti yok">
-              manifest.json içeren bir klasör ya da .zip / .crx arşivi seçin.
+            <Empty icon={<PuzzleIcon width={24} height={24} />} title={tx('Yüklü eklenti yok')}>
+              {tx('manifest.json içeren bir klasör ya da .zip / .crx arşivi seçin.')}
             </Empty>
           )
         )}
       </div>
       <p className="border-t border-line p-3 text-xs text-ink-dim">
-        Eklentiler şifreli kasaya ve KUZGUN arayüzüne erişemez; gizli sekmelerde çalışmaz. Her Chrome eklenti özelliği bu motorda
-        bulunmayabilir. Değişiklikten sonra açık sayfaları yenileyin.
+        {tx('Eklentiler şifreli kasaya ve KUZGUN arayüzüne erişemez; gizli sekmelerde çalışmaz. Her Chrome eklenti özelliği bu motorda bulunmayabilir. Değişiklikten sonra açık sayfaları yenileyin.')}
       </p>
     </Drawer>
   );

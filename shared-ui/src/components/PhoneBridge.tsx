@@ -1,3 +1,4 @@
+import { tx } from '../lib/lang';
 import { useEffect, useState, type DragEvent } from 'react';
 import { useUI } from '../store';
 import { bridge, toCmdError } from '../lib/bridge';
@@ -20,7 +21,7 @@ export function PhoneBridge() {
   useEffect(() => {
     const unlisten = bridge.onPhone((state) => {
       setOffer(null);
-      setStatus(state === 'sent' ? 'Telefon indirdi; bağlantı kapandı.' : 'Süre doldu; bağlantı kapandı.');
+      setStatus(state === 'sent' ? tx('Telefon indirdi; bağlantı kapandı.') : tx('Süre doldu; bağlantı kapandı.'));
     });
     return () => {
       void unlisten.then((stop) => stop());
@@ -36,7 +37,7 @@ export function PhoneBridge() {
       if (made) setOffer(made);
     } catch (e) {
       setStatus(
-        toCmdError(e).message.includes('too large') ? 'Dosya sürüklemek için çok büyük; “Dosya seç” ile gönderin.' : 'Aktarım hazırlanamadı.',
+        toCmdError(e).message.includes('too large') ? tx('Dosya sürüklemek için çok büyük; “Dosya seç” ile gönderin.') : tx('Aktarım hazırlanamadı.'),
       );
     }
   };
@@ -52,8 +53,8 @@ export function PhoneBridge() {
 
   return (
     <Modal
-      title="Telefon köprüsü"
-      description="Aynı Wi-Fi ağındaki telefonunuza dosya veya metin gönderin. Aktarım yerel ağınızda şifresizdir; ortak ağlarda gizli şeyler göndermeyin."
+      title={tx('Telefon köprüsü')}
+      description={tx('Aynı Wi-Fi ağındaki telefonunuza dosya veya metin gönderin. Aktarım yerel ağınızda şifresizdir; ortak ağlarda gizli şeyler göndermeyin.')}
       onClose={close}
       className="max-w-md"
     >
@@ -69,24 +70,24 @@ export function PhoneBridge() {
       >
         {offer ? (
           <div className="flex flex-col items-center gap-2 text-center">
-            <QrImage qr={offer.qr} label="Telefonla okutulacak QR kod" size={200} />
+            <QrImage qr={offer.qr} label={tx('Telefonla okutulacak QR kod')} size={200} />
             <p className="text-[13px] font-medium">
               {offer.name} • {sizeOf(offer.size)}
             </p>
             <p className="select-all break-all font-mono text-xs">{offer.url}</p>
             <p className="text-xs text-ink-dim">
-              Telefonun kamerasıyla okutun. Bir kez indirilince veya {Math.round(offer.expires_in / 60)} dakika sonra kapanır.
+              {tx('Telefonun kamerasıyla okutun. Bir kez indirilince veya {0} dakika sonra kapanır.', Math.round(offer.expires_in / 60))}
             </p>
           </div>
         ) : (
           <>
-            <p className="text-center text-[13px] text-ink-dim">Dosyayı veya seçtiğiniz metni buraya sürükleyin</p>
+            <p className="text-center text-[13px] text-ink-dim">{tx('Dosyayı veya seçtiğiniz metni buraya sürükleyin')}</p>
             <div className="mt-3 flex justify-center">
-              <Button onClick={() => void send(() => bridge.phonePick())}>Dosya seç</Button>
+              <Button onClick={() => void send(() => bridge.phonePick())}>{tx('Dosya seç')}</Button>
             </div>
             <textarea
-              aria-label="Telefona gönderilecek metin"
-              placeholder="ya da metni buraya yazın"
+              aria-label={tx('Telefona gönderilecek metin')}
+              placeholder={tx('ya da metni buraya yazın')}
               rows={3}
               value={text}
               onChange={(e) => setText(e.target.value)}
@@ -94,7 +95,7 @@ export function PhoneBridge() {
             />
             <div className="flex justify-end">
               <Button disabled={!text.trim()} onClick={() => void send(() => bridge.phoneText(text))}>
-                Metni gönder
+                {tx('Metni gönder')}
               </Button>
             </div>
           </>
@@ -113,11 +114,11 @@ export function PhoneBridge() {
               void bridge.phoneStop();
             }}
           >
-            Aktarımı iptal et
+            {tx('Aktarımı iptal et')}
           </Button>
         )}
         <Button variant="quiet" onClick={close} data-autofocus>
-          Kapat
+          {tx('Kapat')}
         </Button>
       </div>
     </Modal>

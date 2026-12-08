@@ -1,3 +1,5 @@
+import { LanguageSelect } from './LanguageSelect';
+import { tx, mark } from '../lib/lang';
 import { useMemo, useState, type FormEvent } from 'react';
 import { useUI } from '../store';
 import { RestorePackage } from './RestorePackage';
@@ -49,7 +51,7 @@ const DEFAULTS: Settings = {
   change_highlight: true,
 };
 
-const STEPS = ['Hoş geldiniz', 'Görünüm ve gizlilik', 'Ana parola'] as const;
+const STEPS = [mark('Hoş geldiniz'), mark('Görünüm ve gizlilik'), mark('Ana parola')] as const;
 
 const chip = (on: boolean) => `cursor-pointer rounded-md border px-3 py-2 text-sm ${on ? 'border-accent bg-accent/10' : 'border-line hover:bg-white/5'}`;
 
@@ -83,8 +85,8 @@ export function OnboardingWizard() {
     <main className="flex h-full items-center justify-center overflow-y-auto p-4">
       <div className="m-auto w-full max-w-xl rounded-lg border border-line bg-surface p-6 sm:p-8">
         <header className="mb-6">
-          <p className="telemetry text-accent">KUZGUN OS • KURULUM</p>
-          <ol className="mt-3 flex gap-2" aria-label="Kurulum adımları">
+          <p className="telemetry text-accent">{tx('KUZGUN OS • KURULUM')}</p>
+          <ol className="mt-3 flex gap-2" aria-label={tx('Kurulum adımları')}>
             {STEPS.map((name, i) => (
               <li
                 key={name}
@@ -95,7 +97,7 @@ export function OnboardingWizard() {
             ))}
           </ol>
           <p className="mt-2 text-xs text-ink-dim">
-            Adım {step + 1}/{STEPS.length} — {STEPS[step]}
+            {tx('Adım')}{' '}{step + 1}/{STEPS.length} — {tx(STEPS[step]!)}
           </p>
         </header>
 
@@ -104,30 +106,30 @@ export function OnboardingWizard() {
               <section aria-labelledby="ob-h0">
                 <img src="/kuzgun-icon.svg" alt="" width={48} height={48} className="mb-4" />
                 <h1 id="ob-h0" className="text-2xl font-semibold tracking-tight">
-                  {TAGLINE}
+                  {tx(TAGLINE)}
                 </h1>
                 <p className="telemetry mt-1 text-ink-dim">{TAGLINE_EN}</p>
-                <ul className="mt-6 space-y-4 text-sm text-ink-dim">
+                <div className="mt-4">
+                  <LanguageSelect />
+                </div>
+                <ul className="mt-4 space-y-4 text-sm text-ink-dim">
                   <li className="flex gap-3">
                     <LockIcon className="mt-0.5 shrink-0 text-accent" />
                     <span>
-                      <strong className="text-ink">Her şey cihazınızda.</strong> Kasanız güçlü şifrelemeyle
-                      yalnız bu bilgisayarda saklanır; sunucu, hesap veya veri toplama yoktur.
+                      <strong className="text-ink">{tx('Her şey cihazınızda.')}</strong>{' '}{tx('Kasanız güçlü şifrelemeyle yalnız bu bilgisayarda saklanır; sunucu, hesap veya veri toplama yoktur.')}
                     </span>
                   </li>
                   <li className="flex gap-3">
                     <ShieldIcon className="mt-0.5 shrink-0 text-accent" />
                     <span>
-                      <strong className="text-ink">Kalkan varsayılan açık.</strong> İzleyiciler, reklamlar, üçüncü
-                      taraf çerezler ve parmak izi denemeleri engellenir.
+                      <strong className="text-ink">{tx('Kalkan varsayılan açık.')}</strong>{' '}{tx('İzleyiciler, reklamlar, üçüncü taraf çerezler ve parmak izi denemeleri engellenir.')}
                     </span>
                   </li>
                   <li className="flex gap-3">
                     <EraserIcon className="mt-0.5 shrink-0 text-danger-ink" />
                     <span>
-                      <strong className="text-ink">Panik ekranı.</strong>{' '}
-                      <kbd className="rounded bg-white/10 px-1.5 font-mono text-xs">Ctrl+Shift+X</kbd> ile RAM’i
-                      yakın, arayüz saniyenin beşte birinde sıradan bir haber tarayıcısına dönüşsün.
+                      <strong className="text-ink">{tx('Panik ekranı.')}</strong>{' '}
+                      <kbd className="rounded bg-white/10 px-1.5 font-mono text-xs">{'Ctrl+Shift+X'}</kbd>{' '}{tx('ile RAM’i yakın, arayüz saniyenin beşte birinde sıradan bir haber tarayıcısına dönüşsün.')}
                     </span>
                   </li>
                 </ul>
@@ -138,11 +140,11 @@ export function OnboardingWizard() {
             {step === 1 && (
               <section aria-labelledby="ob-h1">
                 <h2 id="ob-h1" className="mb-2 text-xl font-semibold">
-                  Görünüm ve gizlilik
+                  {tx('Görünüm ve gizlilik')}
                 </h2>
-                <p className="mb-3 text-sm text-ink-dim">Dilediğiniz zaman Ayarlar’dan değiştirebilirsiniz.</p>
+                <p className="mb-3 text-sm text-ink-dim">{tx('Dilediğiniz zaman Ayarlar’dan değiştirebilirsiniz.')}</p>
                 <fieldset>
-                  <legend className="mb-2 text-sm font-medium">Tema</legend>
+                  <legend className="mb-2 text-sm font-medium">{tx('Tema')}</legend>
                   <div className="grid grid-cols-2 gap-2">
                     {THEMES.map(([id, name]) => (
                       <label key={id} className={`${chip(preset === id)} text-center`}>
@@ -157,13 +159,13 @@ export function OnboardingWizard() {
                             document.documentElement.dataset.theme = id;
                           }}
                         />
-                        {name}
+                        {tx(name)}
                       </label>
                     ))}
                   </div>
                 </fieldset>
                 <fieldset className="mt-4">
-                  <legend className="mb-2 text-sm font-medium">Gizlilik düzeyi</legend>
+                  <legend className="mb-2 text-sm font-medium">{tx('Gizlilik düzeyi')}</legend>
                   <div className="flex flex-col gap-2">
                     {LEVELS.map((l) => (
                       <label key={l.id} className={chip(levelOf(settings) === l.id)}>
@@ -175,35 +177,35 @@ export function OnboardingWizard() {
                   </div>
                 </fieldset>
                 <details className="mt-4">
-                  <summary className="cursor-pointer text-sm font-medium">Ayrıntıları göster</summary>
+                  <summary className="cursor-pointer text-sm font-medium">{tx('Ayrıntıları göster')}</summary>
                 <div className="divide-y divide-line">
                   <Switch
-                    label="Kalkan"
-                    description="Reklam ve izleyici engelleme"
+                    label={tx('Kalkan')}
+                    description={tx('Reklam ve izleyici engelleme')}
                     checked={settings.shield_enabled}
                     onChange={(v) => patch({ shield_enabled: v })}
                   />
                   <Switch
-                    label="Üçüncü taraf çerezleri engelle"
+                    label={tx('Üçüncü taraf çerezleri engelle')}
                     checked={settings.block_third_party_cookies}
                     onChange={(v) => patch({ block_third_party_cookies: v })}
                   />
                   <Switch
-                    label="Parmak izi koruması"
-                    description="Canvas, WebGL ve ses okumalarına gürültü ekler"
+                    label={tx('Parmak izi koruması')}
+                    description={tx('Canvas, WebGL ve ses okumalarına gürültü ekler')}
                     checked={settings.fingerprint_guard}
                     onChange={(v) => patch({ fingerprint_guard: v })}
                   />
                   <Switch
-                    label="Otomatik güncelleme"
-                    description="Ed25519 imzalı güncellemeler ve filtre listesi (önerilir)"
+                    label={tx('Otomatik güncelleme')}
+                    description={tx('Ed25519 imzalı güncellemeler ve filtre listesi (önerilir)')}
                     checked={settings.auto_update}
                     onChange={(v) => patch({ auto_update: v })}
                   />
                 </div>
                 <fieldset className="mt-4">
                   <legend className="mb-2 flex items-center gap-2 text-sm font-medium">
-                    <EyeIcon className="text-danger-ink" /> Panik ekranı kılığı
+                    <EyeIcon className="text-danger-ink" />{' '}{tx('Panik ekranı kılığı')}
                   </legend>
                   <div className="grid grid-cols-2 gap-2">
                     {(['news', 'weather'] as DecoyKind[]).map((k) => (
@@ -220,7 +222,7 @@ export function OnboardingWizard() {
                           checked={settings.ghost_decoy === k}
                           onChange={() => patch({ ghost_decoy: k })}
                         />
-                        {k === 'news' ? 'Haber tarayıcısı' : 'Hava durumu'}
+                        {k === 'news' ? tx('Haber tarayıcısı') : tx('Hava durumu')}
                       </label>
                     ))}
                   </div>
@@ -232,21 +234,20 @@ export function OnboardingWizard() {
             {step === 2 && (
               <form onSubmit={submit} aria-labelledby="ob-h2" noValidate>
                 <h2 id="ob-h2" className="mb-1 text-xl font-semibold">
-                  Ana parolanızı belirleyin
+                  {tx('Ana parolanızı belirleyin')}
                 </h2>
                 <p className="mb-4 text-sm text-ink-dim">
-                  Parola yalnızca bu cihazda kullanılır. <strong className="text-danger-ink">Kurtarma yolu yoktur</strong> —
-                  kaybederseniz kasa açılamaz.
+                  {tx('Parola yalnızca bu cihazda kullanılır.')}{' '}<strong className="text-danger-ink">{tx('Kurtarma yolu yoktur')}</strong>{' '}{tx('— kaybederseniz kasa açılamaz.')}
                 </p>
                 <div className="flex flex-col gap-4">
                   <Field
-                    label="Ana parola"
+                    label={tx('Ana parola')}
                     type={show ? 'text' : 'password'}
                     autoComplete="new-password"
                     autoFocus
                     value={pw}
                     onChange={(e) => setPw(e.target.value)}
-                    hint="En az 10 karakter. Uzun bir cümle en iyisidir."
+                    hint={tx('En az 10 karakter. Uzun bir cümle en iyisidir.')}
                   />
                   <div aria-live="polite">
                     <div className="flex gap-1" aria-hidden="true">
@@ -261,26 +262,26 @@ export function OnboardingWizard() {
                     </div>
                     {pw && (
                       <p className="mt-1 text-xs text-ink-dim">
-                        <span className="font-medium text-ink">{STRENGTH_LABEL[strength.score]}</span> —{' '}
+                        <span className="font-medium text-ink">{tx(STRENGTH_LABEL[strength.score]!)}</span> —{' '}
                         {STRENGTH_HINT[strength.hint]}
                       </p>
                     )}
                   </div>
                   <Field
-                    label="Parolayı doğrulayın"
+                    label={tx('Parolayı doğrulayın')}
                     type={show ? 'text' : 'password'}
                     autoComplete="new-password"
                     value={pw2}
                     onChange={(e) => setPw2(e.target.value)}
-                    error={mismatch ? 'Parolalar eşleşmiyor.' : null}
+                    error={mismatch ? tx('Parolalar eşleşmiyor.') : null}
                   />
                   <label className="flex min-h-9 cursor-pointer items-center gap-2 text-sm">
                     <input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} className="h-4 w-4 accent-[var(--kz-accent)]" />
-                    Parolayı göster
+                    {tx('Parolayı göster')}
                   </label>
                   <label className="flex cursor-pointer items-start gap-2 text-sm">
                     <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} className="mt-1 h-4 w-4 accent-[var(--kz-accent)]" />
-                    Parolamı kaybedersem verilerimin kurtarılamayacağını anlıyorum.
+                    {tx('Parolamı kaybedersem verilerimin kurtarılamayacağını anlıyorum.')}
                   </label>
                 </div>
                 {error && (
@@ -289,7 +290,7 @@ export function OnboardingWizard() {
                   </p>
                 )}
                 <Button type="submit" variant="primary" className="mt-6 w-full" disabled={!canCreate}>
-                  {busy ? 'Kasa oluşturuluyor…' : 'Kasayı oluştur'}
+                  {busy ? tx('Kasa oluşturuluyor…') : tx('Kasayı oluştur')}
                 </Button>
               </form>
             )}
@@ -297,11 +298,11 @@ export function OnboardingWizard() {
 
         <footer className="mt-6 flex justify-between gap-3">
           <Button variant="quiet" onClick={() => setStep((s) => Math.max(0, s - 1))} disabled={step === 0 || busy}>
-            Geri
+            {tx('Geri')}
           </Button>
           {step < STEPS.length - 1 && (
             <Button variant="primary" onClick={() => setStep((s) => s + 1)}>
-              {step === 0 ? 'Başla' : 'Devam'}
+              {step === 0 ? tx('Başla') : tx('Devam')}
             </Button>
           )}
         </footer>

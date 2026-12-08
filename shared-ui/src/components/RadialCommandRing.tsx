@@ -1,3 +1,4 @@
+import { tx } from '../lib/lang';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useUI } from '../store';
 import { clampCenter, OPEN_RING_EVENT, pickSegment, ringPositions, type Point } from '../lib/radial';
@@ -49,25 +50,25 @@ export function RadialCommandRing() {
   const items: Item[] = [
     {
       id: 'private',
-      label: 'Yeni Gizli Sekme',
+      label: tx('Yeni Gizli Sekme'),
       icon: <EyeOffIcon width={22} height={22} />,
       run: () => useUI.getState().newTab({ isPrivate: true }),
     },
     {
       id: 'summarize',
-      label: 'Sayfayı Özetle',
+      label: tx('Sayfayı Özetle'),
       icon: <SparkIcon width={24} height={24} />,
       run: () => void useUI.getState().summarize(),
     },
     {
       id: 'xray',
-      label: xray ? 'X-Ray Kapat' : 'X-Ray Aç',
+      label: xray ? tx('X-Ray Kapat') : tx('X-Ray Aç'),
       icon: <EyeIcon width={24} height={24} />,
       run: () => useUI.getState().toggleXray(),
     },
     {
       id: 'ghost',
-      label: 'Hayalet Mod (RAM Yak)',
+      label: tx('Hayalet Mod (RAM Yak)'),
       icon: <EraserIcon width={22} height={22} />,
       danger: true,
       run: () => void useUI.getState().setGhost(true),
@@ -204,7 +205,7 @@ export function RadialCommandRing() {
   return (
     <div data-ring className={`kz-fade fixed inset-0 z-[60] ${sticky ? '' : 'pointer-events-none'}`}>
       <div className="absolute inset-0 bg-black/50" aria-hidden="true" />
-      <div role="menu" aria-label="Komut halkası" onKeyDown={onMenuKey} className="absolute" style={{ left: open.center.x, top: open.center.y }}>
+      <div role="menu" aria-label={tx('Komut halkası')} onKeyDown={onMenuKey} className="absolute" style={{ left: open.center.x, top: open.center.y }}>
         <span
           aria-hidden="true"
           className="absolute rounded-full border border-line-strong"
@@ -237,7 +238,7 @@ export function RadialCommandRing() {
           style={{ top: RADIUS + 40 }}
           aria-live="polite"
         >
-          {hover >= 0 ? items[hover]?.label : sticky ? 'Bir komut seçin' : 'Bırakarak seçin'}
+          {hover >= 0 ? items[hover]?.label : sticky ? tx('Bir komut seçin') : tx('Bırakarak seçin')}
         </p>
       </div>
     </div>

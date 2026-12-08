@@ -570,8 +570,8 @@ pub async fn extensions_pick(app: AppHandle, state: State<'_, AppState>, kind: S
         return Err(CmdError::new("unsupported", "extensions are only available on Windows"));
     }
     let source = match kind.as_str() {
-        "folder" => tools::pick_folder(&app, "Paketlenmemiş eklenti klasörü").await,
-        _ => tools::pick_file(&app, "Eklenti arşivi", &["zip", "crx"]).await,
+        "folder" => tools::pick_folder(&app, core_vault::lang::tr("Paketlenmemiş eklenti klasörü")).await,
+        _ => tools::pick_file(&app, core_vault::lang::tr("Eklenti arşivi"), &["zip", "crx"]).await,
     };
     source.map(|path| state.extensions.stage(&path)).transpose()
 }
@@ -647,7 +647,7 @@ pub async fn extensions_open(app: AppHandle, state: State<'_, AppState>, id: Str
     let (follow, popup_link) = (link(&app), link(&app));
     let blank = tauri::Url::parse("about:blank").map_err(CmdError::internal)?;
     let mut builder = WebviewWindowBuilder::new(&app, POPUP, WebviewUrl::External(blank))
-        .title(format!("{} · KUZGUN eklentisi", entry.name))
+        .title(format!("{} · {}", entry.name, core_vault::lang::tr("KUZGUN eklentisi")))
         .inner_size(400.0, 600.0)
         .center()
         .additional_browser_args(&state.browser_args)

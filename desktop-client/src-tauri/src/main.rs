@@ -359,6 +359,8 @@ struct AppInfo {
     target: String,
     vault_exists: bool,
     unlocked: bool,
+    /// Interface language code.
+    lang: &'static str,
 }
 
 #[tauri::command]
@@ -371,7 +373,19 @@ fn app_info(state: State<'_, AppState>) -> AppInfo {
         target: core_vault::updater::current_target(),
         vault_exists: Vault::exists(state.vault_dir()),
         unlocked: state.vault.lock().is_some(),
+        lang: core_vault::lang::current(),
     }
+}
+
+/// Kept outside the vault so the first-run and lock screens use it too.
+const LANGUAGE_FILE: &str = "language.txt";
+
+#[tauri::command]
+fn lang_set(state: State<'_, AppState>, lang: String) -> CmdResult<()> {
+    if !core_vault::lang::set(&lang) {
+        return Err(CmdError::new("invalid_input", "unknown language"));
+    }
+    std::fs::write(state.data_dir.join(LANGUAGE_FILE), lang).map_err(CmdError::internal)
 }
 
 #[tauri::command]
@@ -1141,6 +1155,7 @@ macro_rules! app_handlers {
     ($($extra:tt)*) => {
         tauri::generate_handler![
             app_info,
+            lang_set,
             vault_exists,
             vault_create,
             vault_unlock,
@@ -1384,6 +1399,9 @@ fn main() {
             let (data_dir, portable) = resolve_data_dir(app.handle())?;
             std::fs::create_dir_all(&data_dir)?;
             containers::tidy_at_start(&data_dir);
+            if let Ok(code) = std::fs::read_to_string(data_dir.join(LANGUAGE_FILE)) {
+                core_vault::lang::set(code.trim());
+            }
             let shield = Arc::new(Shield::with_defaults());
             let serial = load_persisted_filters(&shield, &data_dir);
             // Off by default: nothing listens unless the user switched it on.

@@ -1,3 +1,4 @@
+import { tx } from '../lib/lang';
 import { useEffect, useState } from 'react';
 import { useUI } from '../store';
 import { bridge } from '../lib/bridge';
@@ -64,7 +65,7 @@ export function TabSwitcher() {
     <div className="fixed inset-0 z-50 grid place-items-center bg-obsidian/70 p-6" onMouseDown={() => useUI.getState().cancelSwitcher()}>
       <ul
         role="listbox"
-        aria-label="Açık sekmeler"
+        aria-label={tx('Açık sekmeler')}
         className="glass kz-pop grid max-h-[80vh] gap-2 overflow-y-auto rounded-xl p-3"
         style={{ gridTemplateColumns: `repeat(${Math.min(COLUMNS, switcher.ids.length)}, 11rem)` }}
       >
@@ -90,7 +91,7 @@ export function TabSwitcher() {
                   </span>
                 )}
                 <span className="block truncate px-2 pt-1 text-xs">{tab.title}</span>
-                <span className="block truncate px-2 pb-1.5 font-mono text-[10px] text-ink-faint">{tab.url ? shortUrl(tab.url) : 'yeni sekme'}</span>
+                <span className="block truncate px-2 pb-1.5 font-mono text-[10px] text-ink-faint">{tab.url ? shortUrl(tab.url) : tx('yeni sekme')}</span>
               </button>
             </li>
           );

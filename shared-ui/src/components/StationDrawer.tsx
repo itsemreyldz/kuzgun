@@ -1,6 +1,7 @@
 // The offline file station: join and split PDFs, convert pictures, convert
 // sound and video. Nothing is uploaded anywhere.
 
+import { tx } from '../lib/lang';
 import { useEffect, useState, type DragEvent } from 'react';
 import { useUI } from '../store';
 import { bridge, toCmdError } from '../lib/bridge';
@@ -75,21 +76,21 @@ function Pdf() {
     });
 
   return (
-    <section aria-label="PDF">
-      <h3 className={heading}>PDF BİRLEŞTİR VE AYIR</h3>
-      <Files label="PDF dosyalarını bırakın veya seçin" accept=".pdf,application/pdf" onFiles={(f) => setFiles((old) => [...old, ...f])} />
+    <section aria-label={tx('PDF')}>
+      <h3 className={heading}>{tx('PDF BİRLEŞTİR VE AYIR')}</h3>
+      <Files label={tx('PDF dosyalarını bırakın veya seçin')} accept=".pdf,application/pdf" onFiles={(f) => setFiles((old) => [...old, ...f])} />
       <ol className="mt-2 space-y-1">
         {files.map((f, i) => (
           <li key={`${f.name}-${i}`} className="flex items-center gap-1 text-[13px]">
             <span className="min-w-0 flex-1 truncate">{f.name}</span>
-            <Button variant="quiet" aria-label={`${f.name}: yukarı taşı`} disabled={i === 0} onClick={() => move(i, -1)}>
+            <Button variant="quiet" aria-label={tx('{0}: yukarı taşı', f.name)} disabled={i === 0} onClick={() => move(i, -1)}>
               ↑
             </Button>
-            <Button variant="quiet" aria-label={`${f.name}: aşağı taşı`} disabled={i === files.length - 1} onClick={() => move(i, 1)}>
+            <Button variant="quiet" aria-label={tx('{0}: aşağı taşı', f.name)} disabled={i === files.length - 1} onClick={() => move(i, 1)}>
               ↓
             </Button>
-            <Button variant="quiet" aria-label={`${f.name}: listeden çıkar`} onClick={() => setFiles((l) => l.filter((_, n) => n !== i))}>
-              Çıkar
+            <Button variant="quiet" aria-label={tx('{0}: listeden çıkar', f.name)} onClick={() => setFiles((l) => l.filter((_, n) => n !== i))}>
+              {tx('Çıkar')}
             </Button>
           </li>
         ))}
@@ -98,26 +99,26 @@ function Pdf() {
         <Button
           className="mt-2"
           disabled={busy}
-          onClick={() => void run(async () => bridge.pdfMerge(await Promise.all(files.map(toBase64))), 'Birleştirilen PDF kaydedildi.')}
+          onClick={() => void run(async () => bridge.pdfMerge(await Promise.all(files.map(toBase64))), tx('Birleştirilen PDF kaydedildi.'))}
         >
-          Birleştir ve kaydet
+          {tx('Birleştir ve kaydet')}
         </Button>
       )}
       {single && pages > 0 && (
         <div className="mt-2 flex items-end gap-2">
           <Field
             className="flex-1"
-            label="Alınacak sayfalar"
-            hint={`Belgede ${pages} sayfa var. Örnek: 1-3, 5`}
+            label={tx('Alınacak sayfalar')}
+            hint={tx('Belgede {0} sayfa var. Örnek: 1-3, 5', pages)}
             value={ranges}
             onChange={(e) => setRanges(e.target.value)}
           />
           <Button
             className="mb-5"
             disabled={busy || !ranges.trim()}
-            onClick={() => void run(async () => bridge.pdfExtract(await toBase64(single), ranges, stem(single.name)), 'Seçilen sayfalar kaydedildi.')}
+            onClick={() => void run(async () => bridge.pdfExtract(await toBase64(single), ranges, stem(single.name)), tx('Seçilen sayfalar kaydedildi.'))}
           >
-            Ayır
+            {tx('Ayır')}
           </Button>
         </div>
       )}
@@ -152,11 +153,11 @@ function Pictures() {
   };
 
   return (
-    <section aria-label="Görsel dönüştürücü">
-      <h3 className={heading}>GÖRSEL DÖNÜŞTÜR VE KÜÇÜLT</h3>
+    <section aria-label={tx('Görsel dönüştürücü')}>
+      <h3 className={heading}>{tx('GÖRSEL DÖNÜŞTÜR VE KÜÇÜLT')}</h3>
       <div className="flex gap-2">
         <label className="flex-1 text-xs text-ink-dim">
-          Biçim
+          {tx('Biçim')}
           <select className={inputClass} value={type} onChange={(e) => setType(e.target.value)}>
             {IMAGE_TYPES.map(([value, label]) => (
               <option key={value} value={value}>
@@ -166,17 +167,17 @@ function Pictures() {
           </select>
         </label>
         <label className="flex-1 text-xs text-ink-dim">
-          Kalite
+          {tx('Kalite')}
           <select className={inputClass} value={quality} disabled={type === 'image/png'} onChange={(e) => setQuality(Number(e.target.value))}>
-            <option value={92}>Yüksek</option>
-            <option value={80}>Dengeli</option>
-            <option value={60}>Küçük dosya</option>
+            <option value={92}>{tx('Yüksek')}</option>
+            <option value={80}>{tx('Dengeli')}</option>
+            <option value={60}>{tx('Küçük dosya')}</option>
           </select>
         </label>
         <label className="flex-1 text-xs text-ink-dim">
-          En uzun kenar
+          {tx('En uzun kenar')}
           <select className={inputClass} value={max} onChange={(e) => setMax(Number(e.target.value))}>
-            <option value={0}>Aynı kalsın</option>
+            <option value={0}>{tx('Aynı kalsın')}</option>
             <option value={2560}>2560</option>
             <option value={1600}>1600</option>
             <option value={800}>800</option>
@@ -184,7 +185,7 @@ function Pictures() {
         </label>
       </div>
       <div className="mt-2">
-        <Files label="Görselleri bırakın veya seçin" accept="image/*" onFiles={(f) => void convert(f)} />
+        <Files label={tx('Görselleri bırakın veya seçin')} accept="image/*" onFiles={(f) => void convert(f)} />
       </div>
       <ul className="mt-1 text-xs text-ink-dim" aria-live="polite">
         {results.map((r) => (
@@ -215,21 +216,21 @@ function Media() {
   };
 
   return (
-    <section aria-label="Ses ve video dönüştürücü">
-      <h3 className={heading}>SES VE VİDEO DÖNÜŞTÜR</h3>
+    <section aria-label={tx('Ses ve video dönüştürücü')}>
+      <h3 className={heading}>{tx('SES VE VİDEO DÖNÜŞTÜR')}</h3>
       {ready === false && (
         <p className="mb-2 text-xs text-ink-dim">
-          Bu iş için bilgisayarınızda ffmpeg gerekir (ücretsiz). Kurduysanız dosyasını gösterin.
+          {tx('Bu iş için bilgisayarınızda ffmpeg gerekir (ücretsiz). Kurduysanız dosyasını gösterin.')}
         </p>
       )}
       <div className="flex flex-wrap items-center gap-2">
         {ready === false && (
           <Button variant="quiet" disabled={busy} onClick={() => void run(async () => setReady(await bridge.ffmpegPick()))}>
-            ffmpeg’i seç
+            {tx('ffmpeg’i seç')}
           </Button>
         )}
         <label className="flex items-center gap-2 text-xs text-ink-dim">
-          Yeni biçim
+          {tx('Yeni biçim')}
           <select className={`${inputClass} !w-28`} value={format} onChange={(e) => setFormat(e.target.value)}>
             {['mp3', 'flac', 'wav', 'm4a', 'ogg', 'mp4', 'webm'].map((f) => (
               <option key={f} value={f}>
@@ -240,9 +241,9 @@ function Media() {
         </label>
         <Button
           disabled={!ready || busy}
-          onClick={() => void run(async () => void ((await bridge.convertMedia(format)) && toast('Dönüştürülen dosya kaydedildi.')))}
+          onClick={() => void run(async () => void ((await bridge.convertMedia(format)) && toast(tx('Dönüştürülen dosya kaydedildi.'))))}
         >
-          {busy ? 'Dönüştürülüyor…' : 'Dosya seç ve dönüştür'}
+          {busy ? tx('Dönüştürülüyor…') : tx('Dosya seç ve dönüştür')}
         </Button>
       </div>
     </section>
@@ -251,9 +252,9 @@ function Media() {
 
 export default function StationDrawer() {
   return (
-    <Drawer title="Dosya istasyonu" onClose={() => useUI.getState().setPanel(null)}>
+    <Drawer title={tx('Dosya istasyonu')} onClose={() => useUI.getState().setPanel(null)}>
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
-        <p className="text-xs text-ink-dim">Her şey bu bilgisayarda yapılır; dosyalar hiçbir yere yüklenmez.</p>
+        <p className="text-xs text-ink-dim">{tx('Her şey bu bilgisayarda yapılır; dosyalar hiçbir yere yüklenmez.')}</p>
         <Pdf />
         <Pictures />
         <Media />

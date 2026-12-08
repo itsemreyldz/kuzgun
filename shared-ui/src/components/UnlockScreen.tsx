@@ -1,3 +1,4 @@
+import { tx } from '../lib/lang';
 import { useEffect, useState, type FormEvent } from 'react';
 import { bridge } from '../lib/bridge';
 import { useUI } from '../store';
@@ -30,11 +31,11 @@ export function UnlockScreen() {
     <main className="flex h-full flex-col items-center justify-center gap-6 bg-obsidian p-4">
       <div className="w-full max-w-sm rounded-lg border border-line bg-surface p-6">
         <img src="/kuzgun-icon.svg" alt="" width={40} height={40} className="mb-4" />
-        <h1 className="text-lg font-semibold tracking-[0.18em]">KUZGUN</h1>
-        <p className="mb-5 text-sm text-ink-dim">{TAGLINE}</p>
+        <h1 className="text-lg font-semibold tracking-[0.18em]">{tx('KUZGUN')}</h1>
+        <p className="mb-5 text-sm text-ink-dim">{tx(TAGLINE)}</p>
         <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
           <Field
-            label="Ana parola"
+            label={tx('Ana parola')}
             type="password"
             autoComplete="current-password"
             autoFocus
@@ -43,11 +44,11 @@ export function UnlockScreen() {
             error={error ? errorText(error.code, error.message) : null}
           />
           <Button type="submit" variant="primary" disabled={!pw || busy}>
-            {busy ? 'Açılıyor…' : 'Kasayı aç'}
+            {busy ? tx('Açılıyor…') : tx('Kasayı aç')}
           </Button>
           {device && (
             <Button disabled={busy} onClick={() => void useUI.getState().unlockWithDevice()}>
-              Windows Hello ile aç
+              {tx('Windows Hello ile aç')}
             </Button>
           )}
         </form>

@@ -100,6 +100,7 @@ export const bridgeModule = {
   bridge: {
     paneHistory: fn(),
     appInfo: fn(),
+    langSet: fn(),
     vaultCreate: fn(),
     vaultUnlock: fn(),
     vaultLock: fn(),
@@ -310,6 +311,7 @@ export function resetBridgeMock() {
   b.shieldStats!.mockResolvedValue(STATS);
   b.shieldEventsSince!.mockResolvedValue([]);
   b.ghostBurn!.mockResolvedValue(undefined);
+  b.langSet!.mockResolvedValue(undefined);
   b.panesSync!.mockResolvedValue(undefined);
   b.onPaneEvent!.mockResolvedValue(() => {});
   b.vaultLock!.mockResolvedValue(undefined);

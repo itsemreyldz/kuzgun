@@ -33,7 +33,7 @@ function unlocked(tabs: Tab[], data: Partial<VaultData> = {}, activeTabId = tabs
 
 /** The whole app, already unlocked. */
 async function bootApp(data: Partial<VaultData> = {}) {
-  b.appInfo.mockResolvedValue({ name: 'KUZGUN', version: '0.1.0', portable: false, data_dir: 'C:/d', target: 'windows-x86_64', vault_exists: true, unlocked: true });
+  b.appInfo.mockResolvedValue({ name: 'KUZGUN', version: '0.1.0', portable: false, data_dir: 'C:/d', target: 'windows-x86_64', vault_exists: true, unlocked: true, lang: 'tr' });
   b.vaultSnapshot.mockResolvedValue(makeVault(data));
   render(<App />);
   await screen.findByTestId('browser');
@@ -134,7 +134,7 @@ describe('screens without a toolbar', () => {
     ['setup', { vault_exists: false, unlocked: false }, /Başla/],
     ['lock', { vault_exists: true, unlocked: false }, /Kasayı aç/],
   ])('the %s screen can be dragged and closed', async (_, state, action) => {
-    b.appInfo.mockResolvedValue({ name: 'KUZGUN', version: '0.1.0', portable: false, data_dir: 'C:/d', target: 'windows-x86_64', ...state });
+    b.appInfo.mockResolvedValue({ name: 'KUZGUN', version: '0.1.0', portable: false, data_dir: 'C:/d', target: 'windows-x86_64', lang: 'tr', ...state });
     const { container } = render(<App />);
     await screen.findByRole('button', { name: action }); // past the boot screen
     await userEvent.setup().click(within(await controls()).getByRole('button', { name: 'Pencereyi kapat' }));

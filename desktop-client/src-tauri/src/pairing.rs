@@ -233,7 +233,7 @@ pub struct Exported {
 pub async fn sync_export(app: AppHandle, state: State<'_, AppState>, changes_only: bool) -> CmdResult<Option<Exported>> {
     state.with_vault(|_| Ok(()))?;
     let name = format!("kuzgun.{}", sync::PACKAGE_EXTENSION);
-    let Some(path) = tools::pick_save(&app, &name, "KUZGUN eşitleme paketi", sync::PACKAGE_EXTENSION).await else {
+    let Some(path) = tools::pick_save(&app, &name, core_vault::lang::tr("KUZGUN eşitleme paketi"), sync::PACKAGE_EXTENSION).await else {
         return Ok(None);
     };
     let now = now_ms();
@@ -259,7 +259,7 @@ pub async fn sync_export(app: AppHandle, state: State<'_, AppState>, changes_onl
 /// Choose a package to import; the code is asked for afterwards.
 #[tauri::command]
 pub async fn sync_pick_package(app: AppHandle) -> Option<String> {
-    tools::pick_file(&app, "KUZGUN eşitleme paketi", &[sync::PACKAGE_EXTENSION]).await.map(|p| p.display().to_string())
+    tools::pick_file(&app, core_vault::lang::tr("KUZGUN eşitleme paketi"), &[sync::PACKAGE_EXTENSION]).await.map(|p| p.display().to_string())
 }
 
 #[tauri::command]

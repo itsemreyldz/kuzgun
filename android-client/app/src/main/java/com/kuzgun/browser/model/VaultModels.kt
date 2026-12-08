@@ -40,6 +40,21 @@ data class Settings(
     @SerialName("vertical_tabs") val verticalTabs: Boolean = false,
     @SerialName("group_tabs") val groupTabs: Boolean = false,
     @SerialName("auto_duck") val autoDuck: Boolean = true,
+    @SerialName("public_wifi_shield") val publicWifiShield: Boolean = true,
+    @SerialName("link_hints") val linkHints: Boolean = true,
+    @SerialName("mouse_gestures") val mouseGestures: Boolean = true,
+    @SerialName("link_preview") val linkPreview: Boolean = true,
+    @SerialName("link_preview_hover") val linkPreviewHover: Boolean = false,
+    @SerialName("form_recovery") val formRecovery: Boolean = true,
+    @SerialName("video_memory") val videoMemory: Boolean = true,
+    @SerialName("clipboard_guard") val clipboardGuard: Boolean = true,
+    @SerialName("dictionary") val dictionary: Boolean = false,
+    @SerialName("warm_filter") val warmFilter: Int = 0,
+    @SerialName("webrtc_guard") val webrtcGuard: Boolean = true,
+    @SerialName("auto_dark") val autoDark: Boolean = false,
+    @SerialName("change_highlight") val changeHighlight: Boolean = true,
+    @SerialName("sunset_at") val sunsetAt: String = "",
+    @SerialName("parcel_card") val parcelCard: Boolean = false,
 )
 
 @Serializable

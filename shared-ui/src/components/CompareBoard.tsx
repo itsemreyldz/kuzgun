@@ -1,3 +1,4 @@
+import { tx } from '../lib/lang';
 import { useState } from 'react';
 import { useUI } from '../store';
 import { bridge } from '../lib/bridge';
@@ -21,7 +22,7 @@ export function CompareBoard() {
     try {
       setProducts(await bridge.comparePages(chosen));
     } catch {
-      useUI.setState({ toast: 'Sayfalar okunamadı.' });
+      useUI.setState({ toast: tx('Sayfalar okunamadı.') });
     } finally {
       setBusy(false);
     }
@@ -32,17 +33,17 @@ export function CompareBoard() {
 
   return (
     <Modal
-      title="Karşılaştırma tahtası"
-      description="Seçtiğiniz sekmelerdeki ürün adı, fiyat ve özellikler yan yana dizilir. Bilgiler sayfanın kendi yazdığıdır."
+      title={tx('Karşılaştırma tahtası')}
+      description={tx('Seçtiğiniz sekmelerdeki ürün adı, fiyat ve özellikler yan yana dizilir. Bilgiler sayfanın kendi yazdığıdır.')}
       onClose={close}
       className={products ? 'max-w-4xl' : 'max-w-md'}
     >
       {!products ? (
         open.length < 2 ? (
-          <p className="mt-4 text-[13px] text-ink-dim">Karşılaştırmak için en az iki sayfa açık olmalı.</p>
+          <p className="mt-4 text-[13px] text-ink-dim">{tx('Karşılaştırmak için en az iki sayfa açık olmalı.')}</p>
         ) : (
           <fieldset className="mt-3 max-h-72 overflow-y-auto">
-            <legend className="sr-only">Karşılaştırılacak sekmeler</legend>
+            <legend className="sr-only">{tx('Karşılaştırılacak sekmeler')}</legend>
             {open.map((t) => (
               <label key={t.id} className="flex min-h-9 cursor-pointer items-center gap-2.5 text-[13px]">
                 <input
@@ -67,9 +68,9 @@ export function CompareBoard() {
                     {label}
                   </th>
                   {cells.map((cell, i) => (
-                    <td key={i} className={`px-2 py-1.5 ${label === 'Fiyat' && i === best ? 'font-semibold text-accent' : ''}`}>
+                    <td key={i} className={`px-2 py-1.5 ${label === tx('Fiyat') && i === best ? 'font-semibold text-accent' : ''}`}>
                       {cell || '—'}
-                      {label === 'Fiyat' && i === best && <span className="telemetry ml-2">EN UCUZ</span>}
+                      {label === tx('Fiyat') && i === best && <span className="telemetry ml-2">{tx('EN UCUZ')}</span>}
                     </td>
                   ))}
                 </tr>
@@ -80,18 +81,18 @@ export function CompareBoard() {
       )}
       <div className="mt-4 flex justify-end gap-2">
         <Button variant="quiet" onClick={close} data-autofocus>
-          Kapat
+          {tx('Kapat')}
         </Button>
         {products ? (
           <>
-            <Button onClick={() => setProducts(null)}>Sekmeleri değiştir</Button>
-            <Button variant="primary" onClick={() => void useUI.getState().copyText(rows.map((r) => r.join('\t')).join('\n'), 'Tablo kopyalandı.')}>
-              Tabloyu kopyala
+            <Button onClick={() => setProducts(null)}>{tx('Sekmeleri değiştir')}</Button>
+            <Button variant="primary" onClick={() => void useUI.getState().copyText(rows.map((r) => r.join('\t')).join('\n'), tx('Tablo kopyalandı.'))}>
+              {tx('Tabloyu kopyala')}
             </Button>
           </>
         ) : (
           <Button variant="primary" disabled={busy || chosen.length < 2} onClick={() => void compare()}>
-            Karşılaştır
+            {tx('Karşılaştır')}
           </Button>
         )}
       </div>

@@ -22,7 +22,7 @@ function unlocked(tabs: Tab[], data: Partial<VaultData> = {}) {
 }
 
 async function bootApp() {
-  b.appInfo.mockResolvedValue({ name: 'KUZGUN', version: '0.2.0', portable: false, data_dir: 'C:/d', target: 'windows-x86_64', vault_exists: true, unlocked: true });
+  b.appInfo.mockResolvedValue({ name: 'KUZGUN', version: '0.2.0', portable: false, data_dir: 'C:/d', target: 'windows-x86_64', vault_exists: true, unlocked: true, lang: 'tr' });
   b.vaultSnapshot.mockResolvedValue(makeVault());
   b.snoozeWakeDue.mockResolvedValue({ tabs: [], view: makeVault() });
   render(<App />);
@@ -87,6 +87,21 @@ describe('imitation addresses', () => {
     expect(b.lookalikeAllow).toHaveBeenCalledWith('https://paypa1.com/');
     expect(ui().tabs[0]!.error).toBeNull();
     expect(isLive(ui().tabs[0]!)).toBe(true);
+  });
+
+  // The page typed away from may finish loading after the next address was stopped.
+  it('keeps the warning when the previous page finishes late', () => {
+    unlocked([tab('a')]);
+    ui().applyPaneEvent({ kind: 'lookalike', id: 'a', url: 'https://paypa1.com/', shown: 'paypa1.com', imitates: 'paypal.com' });
+    ui().applyPaneEvent({ kind: 'loaded', id: 'a' });
+    expect(ui().tabs[0]!.error?.code).toBe('lookalike');
+    ui().applyPaneEvent({ kind: 'insecure', id: 'a', url: 'http://example.com/' });
+    ui().applyPaneEvent({ kind: 'loaded', id: 'a' });
+    expect(ui().tabs[0]!.error?.code).toBe('insecure');
+    // A failed load is disproved by one that completes.
+    ui().applyPaneEvent({ kind: 'load_error', id: 'a', url: 'http://example.com/', code: 'dns' });
+    ui().applyPaneEvent({ kind: 'loaded', id: 'a' });
+    expect(ui().tabs[0]!.error).toBeNull();
   });
 });
 

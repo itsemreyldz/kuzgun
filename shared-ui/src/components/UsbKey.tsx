@@ -1,3 +1,4 @@
+import { tx } from '../lib/lang';
 import { useEffect, useState } from 'react';
 import { useUI } from '../store';
 import { bridge } from '../lib/bridge';
@@ -20,37 +21,36 @@ export function UsbKey() {
       setDrives(null);
       await read();
     } catch {
-      useUI.setState({ toast: 'USB bellek kaydedilemedi; takılı olduğundan emin olun.' });
+      useUI.setState({ toast: tx('USB bellek kaydedilemedi; takılı olduğundan emin olun.') });
     }
   };
 
   return (
     <div className="py-1 text-[13px]">
       <p className="text-xs text-ink-dim">
-        Seçtiğiniz USB bellek çıkarıldığı anda KUZGUN kilitlenir ve simge durumuna küçülür; takınca pencere kilit ekranıyla geri gelir.
-        Belleğe hiçbir şey yazılmaz. Ana parolanız her zaman geçerlidir.
+        {tx('Seçtiğiniz USB bellek çıkarıldığı anda KUZGUN kilitlenir ve simge durumuna küçülür; takınca pencere kilit ekranıyla geri gelir. Belleğe hiçbir şey yazılmaz. Ana parolanız her zaman geçerlidir.')}
       </p>
       {key ? (
         <div className="mt-2 flex min-h-9 items-center justify-between gap-3">
           <span>
-            “{key.name}” anahtar olarak tanımlı • {key.present ? 'takılı' : 'takılı değil'}
+            {tx('“{0}” anahtar olarak tanımlı •', key.name)}{' '}{key.present ? tx('takılı') : tx('takılı değil')}
           </span>
-          <Button onClick={() => void choose(null)}>Anahtarı kaldır</Button>
+          <Button onClick={() => void choose(null)}>{tx('Anahtarı kaldır')}</Button>
         </div>
       ) : (
         <Button className="mt-2" onClick={() => void bridge.usbDrives().then(setDrives, () => setDrives([]))}>
-          USB bellek seç
+          {tx('USB bellek seç')}
         </Button>
       )}
       {!key && drives && (
-        <ul className="mt-2" aria-label="Takılı USB bellekler">
-          {drives.length === 0 && <li className="text-xs text-ink-faint">Takılı USB bellek bulunamadı.</li>}
+        <ul className="mt-2" aria-label={tx('Takılı USB bellekler')}>
+          {drives.length === 0 && <li className="text-xs text-ink-faint">{tx('Takılı USB bellek bulunamadı.')}</li>}
           {drives.map((d) => (
             <li key={d.serial} className="flex min-h-9 items-center justify-between gap-3">
               <span>
                 {d.name} ({d.letter}:)
               </span>
-              <Button onClick={() => void choose(d.serial)}>Anahtar yap</Button>
+              <Button onClick={() => void choose(d.serial)}>{tx('Anahtar yap')}</Button>
             </li>
           ))}
         </ul>

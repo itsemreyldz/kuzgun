@@ -432,7 +432,7 @@ pub async fn save_image(app: AppHandle, name: String, data: String) -> CmdResult
     let bytes = base64::engine::general_purpose::STANDARD.decode(data).map_err(|_| invalid())?;
     let kind = picture_kind(&bytes).ok_or_else(invalid)?;
     let name = safe_name(&name, kind);
-    let Some(path) = pick_save(&app, &name, "Görsel", kind).await else { return Ok(None) };
+    let Some(path) = pick_save(&app, &name, core_vault::lang::tr("Görsel"), kind).await else { return Ok(None) };
     std::fs::write(&path, bytes).map_err(|e| CmdError::new("io", e.to_string()))?;
     Ok(Some(path.display().to_string()))
 }

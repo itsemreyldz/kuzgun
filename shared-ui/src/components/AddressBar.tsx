@@ -1,3 +1,4 @@
+import { tx } from '../lib/lang';
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { activeTab, publicNetwork, useUI } from '../store';
 import { localAnswer, moneyAnswer, moneyQuery, type Answer } from '../lib/answers';
@@ -12,7 +13,13 @@ import { ShieldPopover } from './ShieldPopover';
 import { ClockIcon, GlobeIcon, ShieldIcon, StarIcon } from './icons';
 
 const PREFETCH_DELAY_MS = 120;
-const KIND_LABEL: Record<Suggestion['kind'], string> = { tab: 'SEKMEYE GEÇ', bookmark: 'YER İMİ', history: 'GEÇMİŞ' };
+const KIND_LABEL: Record<Suggestion['kind'], string> = { get tab() {
+    return tx('SEKMEYE GEÇ');
+  }, get bookmark() {
+    return tx('YER İMİ');
+  }, get history() {
+    return tx('GEÇMİŞ');
+  } };
 
 /** The address worth resolving ahead of Enter, or `null` (searches and partial words are not). */
 export function prefetchTarget(typed: string, best: Suggestion | undefined): string | null {
@@ -51,7 +58,7 @@ function useAnswer(typed: string): Answer | null {
           const answer = moneyAnswer(money, rates);
           if (current && answer) setRated({ typed, answer });
         },
-        () => current && setRated({ typed, answer: { text: 'Kur alınamadı', copy: '', note: 'İnternet bağlantınızı kontrol edin' } }),
+        () => current && setRated({ typed, answer: { text: tx('Kur alınamadı'), copy: '', note: tx('İnternet bağlantınızı kontrol edin') } }),
       );
     }, 250);
     return () => {
@@ -167,21 +174,21 @@ export function AddressBar() {
       >
         <button
           type="button"
-          aria-label="Kalkan denetimi"
+          aria-label={tx('Kalkan denetimi')}
           aria-expanded={shieldOpen}
-          title="Kalkan denetimi"
+          title={tx('Kalkan denetimi')}
           onClick={() => setShieldOpen(!shieldOpen)}
           className={`telemetry flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded px-1.5 ${
             protecting ? 'text-accent hover:bg-accent/10' : 'bg-warn/10 text-warn hover:bg-warn/20'
           }`}
         >
           <ShieldIcon width={13} height={13} />
-          {protecting ? 'SHIELD ON' : 'SHIELD OFF'}
+          {protecting ? tx('SHIELD ON') : tx('SHIELD OFF')}
           {blockedHere > 0 && <span className="rounded bg-white/10 px-1 text-ink">{blockedHere}</span>}
         </button>
         <span aria-hidden="true" className="h-4 w-px bg-line" />
         <label htmlFor="address-bar" className="sr-only">
-          Adres çubuğu
+          {tx('Adres çubuğu')}
         </label>
         <input
           ref={input}
@@ -203,16 +210,16 @@ export function AddressBar() {
             setIndex(-1);
           }}
           onKeyDown={onKey}
-          placeholder={tab?.isPrivate ? 'Gizli arama veya adres' : 'Ara veya adres gir'}
+          placeholder={tab?.isPrivate ? tx('Gizli arama veya adres') : tx('Ara veya adres gir')}
           autoComplete="off"
           spellCheck={false}
           className="h-full min-w-0 flex-1 bg-transparent px-1.5 font-mono text-xs outline-none placeholder:text-ink-faint"
         />
         <button
           type="button"
-          aria-label={bookmarked ? 'Yer imini düzenle' : 'Yer imi ekle'}
+          aria-label={bookmarked ? tx('Yer imini düzenle') : tx('Yer imi ekle')}
           aria-pressed={bookmarked}
-          title={`${bookmarked ? 'Yer imini düzenle' : 'Yer imi ekle'} (Ctrl+D)`}
+          title={tx('{0} (Ctrl+D)', bookmarked ? tx('Yer imini düzenle') : tx('Yer imi ekle'))}
           disabled={!tab?.url}
           onClick={() => void useUI.getState().bookmarkCurrent()}
           className={`grid h-6 w-6 shrink-0 cursor-pointer place-items-center rounded hover:bg-white/10 disabled:cursor-default disabled:opacity-30 ${
@@ -232,16 +239,16 @@ export function AddressBar() {
               // mousedown, not click: the input's blur would remove the list first
               onMouseDown={(e) => {
                 e.preventDefault();
-                void useUI.getState().copyText(answer.copy, 'Sonuç panoya kopyalandı.');
+                void useUI.getState().copyText(answer.copy, tx('Sonuç panoya kopyalandı.'));
               }}
               className="kz-spot flex min-h-9 w-full cursor-pointer items-center gap-2.5 rounded-md px-2 text-left hover:bg-white/[0.08]"
             >
               <span className="min-w-0 truncate font-mono text-sm text-accent">{answer.text}</span>
               <span className="min-w-0 flex-1 truncate text-[11px] text-ink-faint">{answer.note}</span>
-              <span className="telemetry shrink-0 text-ink-faint">KOPYALA</span>
+              <span className="telemetry shrink-0 text-ink-faint">{tx('KOPYALA')}</span>
             </button>
           )}
-        <ul id="address-suggestions" role="listbox" aria-label="Adres önerileri">
+        <ul id="address-suggestions" role="listbox" aria-label={tx('Adres önerileri')}>
           {suggestions.map((s, i) => (
             <li
               key={s.url}

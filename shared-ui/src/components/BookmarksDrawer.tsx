@@ -1,3 +1,4 @@
+import { tx } from '../lib/lang';
 import { useState, type FormEvent, type MouseEvent } from 'react';
 import { activeTab, useUI } from '../store';
 import { matches } from '../lib/suggest';
@@ -40,18 +41,18 @@ function EditForm({ bookmark, folders }: { bookmark: Bookmark; folders: string[]
     try {
       setCover(await toCover(await source()));
     } catch {
-      useUI.getState().showToast('Kapak görseli hazırlanamadı.');
+      useUI.getState().showToast(tx('Kapak görseli hazırlanamadı.'));
     }
   };
 
   return (
-    <form onSubmit={save} className="space-y-2 rounded-md border border-line-strong bg-obsidian p-3" aria-label="Yer imini düzenle">
-      <Field label="Başlık" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} autoFocus />
-      <Field label="Adres" value={url} onChange={(e) => setUrl(e.target.value)} />
+    <form onSubmit={save} className="space-y-2 rounded-md border border-line-strong bg-obsidian p-3" aria-label={tx('Yer imini düzenle')}>
+      <Field label={tx('Başlık')} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} autoFocus />
+      <Field label={tx('Adres')} value={url} onChange={(e) => setUrl(e.target.value)} />
       <label className="flex flex-col gap-1.5 text-[13px] font-medium">
-        Klasör
+        {tx('Klasör')}
         <select value={folder} onChange={(e) => setFolder(e.target.value)} className={inputClass}>
-          <option value="">Klasörsüz</option>
+          <option value="">{tx('Klasörsüz')}</option>
           {folders.map((f) => (
             <option key={f} value={f}>
               {f}
@@ -60,16 +61,16 @@ function EditForm({ bookmark, folders }: { bookmark: Bookmark; folders: string[]
         </select>
       </label>
       <label className="flex flex-col gap-1.5 text-[13px] font-medium">
-        Not
+        {tx('Not')}
         <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} rows={2} className={`${inputClass} h-auto py-1.5`} />
       </label>
       <div className="space-y-1.5">
-        <p className="text-[13px] font-medium">Kart kapağı</p>
-        {cover && <img src={cover} alt="Seçilen kapak" className="aspect-[8/5] w-40 rounded-md border border-line object-cover" />}
+        <p className="text-[13px] font-medium">{tx('Kart kapağı')}</p>
+        {cover && <img src={cover} alt={tx('Seçilen kapak')} className="aspect-[8/5] w-40 rounded-md border border-line object-cover" />}
         <div className="flex flex-wrap gap-1.5">
           <Button
             disabled={page?.url !== bookmark.url}
-            title="Yer imi şu an açık sayfaysa kullanılabilir"
+            title={tx('Yer imi şu an açık sayfaysa kullanılabilir')}
             onClick={() =>
               void fromPicture(async () => {
                 await panes.whenShown();
@@ -77,14 +78,14 @@ function EditForm({ bookmark, folders }: { bookmark: Bookmark; folders: string[]
               })
             }
           >
-            Sayfanın görüntüsünü kullan
+            {tx('Sayfanın görüntüsünü kullan')}
           </Button>
           <label className="inline-flex h-8 cursor-pointer items-center rounded-md border border-line-strong px-3 text-[13px] hover:bg-white/[0.08]">
-            Resim seç
+            {tx('Resim seç')}
             <input
               type="file"
               accept="image/*"
-              aria-label="Kapak resmi seç"
+              aria-label={tx('Kapak resmi seç')}
               className="sr-only"
               onChange={(e) => {
                 const file = e.target.files?.[0];
@@ -95,17 +96,17 @@ function EditForm({ bookmark, folders }: { bookmark: Bookmark; folders: string[]
           </label>
           {cover && (
             <Button variant="quiet" onClick={() => setCover('')}>
-              Kapağı kaldır
+              {tx('Kapağı kaldır')}
             </Button>
           )}
         </div>
       </div>
       <div className="flex justify-end gap-2">
         <Button variant="quiet" onClick={done}>
-          Vazgeç
+          {tx('Vazgeç')}
         </Button>
         <Button type="submit" variant="primary" disabled={!url.trim()}>
-          Kaydet
+          {tx('Kaydet')}
         </Button>
       </div>
     </form>
@@ -124,7 +125,7 @@ function FolderHeader({ name, count }: { name: string; count: number }) {
     return (
       <form onSubmit={rename} className="flex gap-1 px-2 py-1">
         <input
-          aria-label={`${name} klasörünün yeni adı`}
+          aria-label={tx('{0} klasörünün yeni adı', name)}
           value={renaming}
           maxLength={60}
           autoFocus
@@ -132,10 +133,10 @@ function FolderHeader({ name, count }: { name: string; count: number }) {
           className={inputClass}
         />
         <Button type="submit" variant="primary" disabled={!renaming.trim()}>
-          Adlandır
+          {tx('Adlandır')}
         </Button>
         <Button variant="quiet" onClick={() => setRenaming(null)}>
-          Vazgeç
+          {tx('Vazgeç')}
         </Button>
       </form>
     );
@@ -146,11 +147,11 @@ function FolderHeader({ name, count }: { name: string; count: number }) {
       <h3 className="telemetry flex-1 truncate text-ink-dim">
         {name} • {count}
       </h3>
-      <IconButton label={`${name} klasörünü yeniden adlandır`} onClick={() => setRenaming(name)} className="h-6 min-w-6">
+      <IconButton label={tx('{0} klasörünü yeniden adlandır', name)} onClick={() => setRenaming(name)} className="h-6 min-w-6">
         <EditIcon width={13} height={13} />
       </IconButton>
       <IconButton
-        label={`${name} klasörünü sil (yer imleri korunur)`}
+        label={tx('{0} klasörünü sil (yer imleri korunur)', name)}
         onClick={() => void useUI.getState().removeFolder(name)}
         className="h-6 min-w-6"
       >
@@ -183,7 +184,7 @@ function Cards({ items, folders, editing }: { items: Bookmark[]; folders: string
               <span className="line-clamp-2 min-h-[1.9rem] px-2 pb-1.5 text-[11px] text-ink-dim">{b.note || shortUrl(b.url)}</span>
             </button>
             <IconButton
-              label={`${b.title} yer imini düzenle`}
+              label={tx('{0} yer imini düzenle', b.title)}
               onClick={() => useUI.getState().setEditingBookmark(b.id)}
               className="absolute right-1 top-1 h-6 min-w-6 bg-obsidian/80"
             >
@@ -219,17 +220,17 @@ export function BookmarksDrawer() {
 
   return (
     <Drawer
-      title="Yer imleri"
+      title={tx('Yer imleri')}
       onClose={() => useUI.getState().setPanel(null)}
       actions={
         <>
-          <IconButton label="Bu sayfayı yer imlerine ekle" disabled={!tab?.url} onClick={() => void useUI.getState().bookmarkCurrent()}>
+          <IconButton label={tx('Bu sayfayı yer imlerine ekle')} disabled={!tab?.url} onClick={() => void useUI.getState().bookmarkCurrent()}>
             <PlusIcon width={16} height={16} />
           </IconButton>
-          <IconButton label="Kart görünümü" pressed={cards} onClick={() => setCards(!cards)}>
+          <IconButton label={tx('Kart görünümü')} pressed={cards} onClick={() => setCards(!cards)}>
             <GridIcon width={16} height={16} />
           </IconButton>
-          <IconButton label="Yeni klasör" onClick={() => setFolderName('')}>
+          <IconButton label={tx('Yeni klasör')} onClick={() => setFolderName('')}>
             <FolderIcon width={16} height={16} />
           </IconButton>
         </>
@@ -239,8 +240,8 @@ export function BookmarksDrawer() {
         <input
           type="search"
           data-autofocus
-          aria-label="Yer imlerinde ara"
-          placeholder="Yer imlerinde ara"
+          aria-label={tx('Yer imlerinde ara')}
+          placeholder={tx('Yer imlerinde ara')}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           className={inputClass}
@@ -248,8 +249,8 @@ export function BookmarksDrawer() {
         {folderName !== null && (
           <form onSubmit={addFolder} className="flex gap-1">
             <input
-              aria-label="Klasör adı"
-              placeholder="Klasör adı"
+              aria-label={tx('Klasör adı')}
+              placeholder={tx('Klasör adı')}
               value={folderName}
               maxLength={60}
               autoFocus
@@ -257,7 +258,7 @@ export function BookmarksDrawer() {
               className={inputClass}
             />
             <Button type="submit" variant="primary" disabled={!folderName.trim()}>
-              Oluştur
+              {tx('Oluştur')}
             </Button>
           </form>
         )}
@@ -265,12 +266,12 @@ export function BookmarksDrawer() {
 
       <div className="min-h-0 flex-1 overflow-y-auto p-1">
         {groups.length === 0 ? (
-          <Empty icon={<StarIcon width={24} height={24} />} title={query ? 'Eşleşen yer imi yok' : 'Henüz yer imi yok'}>
-            {query ? 'Farklı bir arama deneyin.' : 'Adres çubuğundaki yıldıza veya Ctrl+D’ye basın. Yer imleri kasanızda şifreli saklanır.'}
+          <Empty icon={<StarIcon width={24} height={24} />} title={query ? tx('Eşleşen yer imi yok') : tx('Henüz yer imi yok')}>
+            {query ? tx('Farklı bir arama deneyin.') : tx('Adres çubuğundaki yıldıza veya Ctrl+D’ye basın. Yer imleri kasanızda şifreli saklanır.')}
           </Empty>
         ) : (
           groups.map((g) => (
-            <section key={g.name || 'root'} aria-label={g.name || 'Klasörsüz yer imleri'}>
+            <section key={g.name || 'root'} aria-label={g.name || tx('Klasörsüz yer imleri')}>
               {g.name && <FolderHeader name={g.name} count={g.items.length} />}
               {cards ? <Cards items={g.items} folders={folders} editing={editing} /> : <ul>
                 {g.items.map((b) => (
@@ -288,10 +289,10 @@ export function BookmarksDrawer() {
                           <span className="block truncate text-[13px]">{b.title}</span>
                           <span className="block truncate font-mono text-[11px] text-ink-faint">{shortUrl(b.url)}</span>
                         </button>
-                        <IconButton label={`${b.title} yer imini düzenle`} onClick={() => useUI.getState().setEditingBookmark(b.id)} className="h-7 min-w-7">
+                        <IconButton label={tx('{0} yer imini düzenle', b.title)} onClick={() => useUI.getState().setEditingBookmark(b.id)} className="h-7 min-w-7">
                           <EditIcon width={14} height={14} />
                         </IconButton>
-                        <IconButton label={`${b.title} yer imini sil`} onClick={() => void useUI.getState().removeBookmark(b.id)} className="mr-1 h-7 min-w-7">
+                        <IconButton label={tx('{0} yer imini sil', b.title)} onClick={() => void useUI.getState().removeBookmark(b.id)} className="mr-1 h-7 min-w-7">
                           <CloseIcon width={14} height={14} />
                         </IconButton>
                       </div>
