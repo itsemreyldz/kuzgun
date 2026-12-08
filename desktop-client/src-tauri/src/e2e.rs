@@ -280,3 +280,21 @@ pub fn e2e_tray(app: AppHandle, id: String) -> CmdResult<()> {
 pub fn e2e_pressure(app: AppHandle) {
     crate::governor::tell(&app);
 }
+
+/// Press Alt+Space as a keyboard would. Only while KUZGUN holds the keys, so that the
+/// press cannot land in another program.
+#[tauri::command]
+pub fn e2e_launcher_keys() -> CmdResult<()> {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{keybd_event, KEYEVENTF_KEYUP, VK_MENU, VK_SPACE};
+    if !crate::launcher::listening() {
+        return Err(CmdError::new("internal", "the shortcut is not registered"));
+    }
+    // SAFETY: four plain key events.
+    unsafe {
+        keybd_event(VK_MENU.0 as u8, 0, Default::default(), 0);
+        keybd_event(VK_SPACE.0 as u8, 0, Default::default(), 0);
+        keybd_event(VK_SPACE.0 as u8, 0, KEYEVENTF_KEYUP, 0);
+        keybd_event(VK_MENU.0 as u8, 0, KEYEVENTF_KEYUP, 0);
+    }
+    Ok(())
+}

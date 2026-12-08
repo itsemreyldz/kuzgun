@@ -60,6 +60,7 @@ where
         vault.save()?;
     }
     tools::watch_games(app, state, vault.data().settings.game_mode_auto);
+    crate::launcher::apply(app, vault.data().settings.launcher);
     state.filter_serial.fetch_max(vault.data().filter_serial, Ordering::SeqCst);
     state.mirror_settings(&vault.data().settings);
     state.shield.set_exceptions(vault.data().shield_exceptions.iter().cloned());
@@ -108,6 +109,7 @@ pub(crate) fn vault_lock(app: AppHandle, state: State<'_, AppState>) {
     *state.vault.lock() = None;
     // It says "off" while locked: nothing about the reports shows.
     tray::relabel(&app);
+    crate::launcher::close(&app);
     *state.capture.lock() = None;
     *state.pending_login.lock() = None;
     state.copied.wipe();
@@ -166,6 +168,7 @@ pub(crate) fn vault_update_settings(app: AppHandle, state: State<'_, AppState>, 
         Ok(view(v))
     })?;
     state.mirror_settings(&settings);
+    crate::launcher::apply(&app, settings.launcher);
     #[cfg(windows)]
     let _ = app.run_on_main_thread(crate::webview2::reset_throttles);
     tools::watch_games(&app, &state, settings.game_mode_auto);

@@ -19,10 +19,12 @@ function CrashFrame({ children }: { children: ReactNode }) {
 
 const root = document.getElementById('root');
 if (!root) throw new Error('#root missing');
-createRoot(root).render(
-  <StrictMode>
-    <ModuleBoundary frame={(card) => <CrashFrame>{card}</CrashFrame>}>
-      <App />
-    </ModuleBoundary>
-  </StrictMode>,
-);
+const draw = (what: ReactNode) =>
+  createRoot(root).render(
+    <StrictMode>
+      <ModuleBoundary frame={(card) => <CrashFrame>{card}</CrashFrame>}>{what}</ModuleBoundary>
+    </StrictMode>,
+  );
+// The shell marks the small launcher window before any script runs.
+if ('__KZ_SPOTLIGHT__' in window) void import('./features/launcher/boot').then((m) => m.launcherElement()).then(draw);
+else draw(<App />);

@@ -200,6 +200,15 @@ const part: Dictionary = {
   "Yerleşik": "Integriert",
   "Önce bir web sayfası açın.": "Öffnen Sie zuerst eine Webseite.",
   "Kopyalandı.": "Kopiert.",
+  "Yer imi": "Lesezeichen",
+  "Yerel model düşünüyor…": "Das lokale Modell denkt nach…",
+  "Hızlı çubuk": "Schnellleiste",
+  "Hesap yazın (kasa kilitli)": "Rechnung eingeben (Tresor gesperrt)",
+  "Kasada ara, hesapla, çevir veya sor": "Tresor durchsuchen, rechnen, übersetzen, fragen",
+  "Çevir": "Übersetzen",
+  "Hızlı çubuk (Alt+Space)": "Schnellleiste (Alt+Space)",
+  "KUZGUN açıkken her yerden: kasada arama, hesap, çeviri. Windows’un pencere menüsü kısayolunu alır.": "Von überall, solange KUZGUN läuft: Suche, Rechnen, Übersetzen. Ersetzt das Fenstermenü-Kürzel.",
+  "Alt+Space başka bir programda kayıtlı; o programda kapatıp bu anahtarı yeniden açın.": "Ein anderes Programm belegt Alt+Space; dort abschalten und diesen Schalter erneut aktivieren.",
 };
 
 export default part;

@@ -46,7 +46,7 @@ pub(crate) fn start(app: &AppHandle) -> tauri::Result<()> {
         .on_menu_event(|app, event| act(app, event.id().as_ref()))
         .on_tray_icon_event(|tray, event| {
             if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
-                show(tray.app_handle());
+                crate::launcher::show_main(tray.app_handle());
             }
         });
     if let Some(icon) = app.default_window_icon() {
@@ -63,25 +63,17 @@ pub(crate) fn relabel(app: &AppHandle) {
     }
 }
 
-fn show(app: &AppHandle) {
-    if let Some(window) = app.get_webview_window(MAIN_LABEL) {
-        let _ = window.show();
-        let _ = window.unminimize();
-        let _ = window.set_focus();
-    }
-}
-
 pub(crate) fn act(app: &AppHandle, id: &str) {
     match id {
         // Through the event loop, so that copied secrets and unsaved downloads are wiped.
         "quit" => app.exit(0),
-        "show" => show(app),
+        "show" => crate::launcher::show_main(app),
         // Locking must not bring the window up in front of whoever is there.
         "lock" => {
             let _ = app.emit_to(MAIN_LABEL, EVT_TRAY, id);
         }
         other => {
-            show(app);
+            crate::launcher::show_main(app);
             let _ = app.emit_to(MAIN_LABEL, EVT_TRAY, other);
         }
     }

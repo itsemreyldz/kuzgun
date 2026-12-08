@@ -34,6 +34,8 @@ pub struct Settings {
     pub youtube_cleaner: bool,
     /// Turn game mode on by itself while a full-screen game runs.
     pub game_mode_auto: bool,
+    /// Alt+Space opens the quick launcher from anywhere (off: it is the Windows window menu).
+    pub launcher: bool,
     /// Route page traffic through the local DoH + TLS-fragmentation proxy.
     pub dpi_optimize: bool,
     /// Load the extensions the user installed (takes effect after a restart).
@@ -110,6 +112,7 @@ impl Default for Settings {
             cookie_banners: true,
             youtube_cleaner: true,
             game_mode_auto: true,
+            launcher: false,
             dpi_optimize: false,
             extensions_enabled: false,
             show_status_bar: true,

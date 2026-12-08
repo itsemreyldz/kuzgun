@@ -51,7 +51,9 @@ aldatıcı dosya adı), `records` (şifreli notlar, kartlar, ertelenen sekmeler)
 (gece araştırmacısının konuları, kaynak okuma, rapor istemi), `redact` (OCR sözcüklerinde TC kimlik, IBAN, kart,
 e-posta, telefon ve adres bulma), `proof` (sayfa kanıtının bildirimi, imzası ve denetimi), `models` (sabitlenmiş açık
 modeller ve donanıma göre öneri), `mesh` (iki cihaz arası açık kalan şifreli köprünün protokolü), `addons`
-(kapalı gelen yerleşik eklentiler: fiyat, odak, kaynakça, sızıntı, piyasa, tünel; sayfa betikleri `addons/*.js`).
+(kapalı gelen yerleşik eklentiler: fiyat, odak, kaynakça, sızıntı, piyasa, tünel; sayfa betikleri `addons/*.js`),
+`sdk` (üçüncü taraf araç/tema paketleri ve mağaza listesi; örnekler `store/`, dizin `node scripts/store-index.mjs`),
+`shares` (Shamir parçalarıyla parola kurtarma), `launcher` (hızlı çubuğun kasa araması).
 
 Kasa şeması değişince Android ve iOS modelleri de güncellenir; yoksa mobilde kaydetmek yeni ayarları siler.
 
@@ -78,7 +80,9 @@ Kasa şeması değişince Android ve iOS modelleri de güncellenir; yoksa mobild
   iş parçacığı), `studio.rs` (PDF işaretleme ve karartma), `devtools_desk.rs` (SQLite okuma, tek HTTP isteği, ekran
   okuma, kayıt yazma), `proof.rs` (kanıt dosyası), `model_hub.rs` (model indirme ve yerel motor), `mesh.rs` (cihaz
   köprüsü; pano yalnız anahtarı açıkken dinlenir), `addons.rs` (eklenti komutları; `addons/online.rs` internete
-soran ikisi), `panes/route.rs` (tünelli sayfanın motor ayarları).
+soran ikisi), `panes/route.rs` (tünelli sayfanın motor ayarları), `sandbox.rs` (dış araçların yorumlayıcısı:
+QuickJS ve wasmi), `sdk.rs` (paket ve mağaza komutları), `launcher.rs` (Alt+Space ve `spotlight` penceresi),
+`shares.rs` (kurtarma parçası komutları).
 * Sayfa betikleri webview oluşturulurken sabitlenir: ayar değişikliği yeni açılan sayfalarda geçerlidir.
 
 ### Bozulmaması gerekenler (her biri gerçek bir hatadan)
@@ -142,6 +146,11 @@ soran ikisi), `panes/route.rs` (tünelli sayfanın motor ayarları).
   kabuk komutu `refuse_tunnelled` ile başlar. Tünel testi WebDriver'sız koşar.
 * WebRTC anahtarı `--webrtc-ip-handling-policy`’dir; Chrome’daki `--force-` yazımını WebView2 yok sayar. Motor
   anahtarı eklerken etkisi gerçek pencerede ölçülür.
+* Üçüncü taraf kod yalnız `sandbox.rs` içinde çalışır; hiçbir webview’a verilmez ve ona G/Ç sağlayan işlev eklenmez.
+* `spotlight` penceresi yalnız `spotlight_*` komutlarını çağırabilir; yeni bir komut bu önekle ancak o pencereye
+  verilmek isteniyorsa adlandırılır. Parola o pencereye gitmez.
+* Ana pencere `get_window` ile aranır: içinde sayfa webview’ları varken `get_webview_window("main")` boş döner.
+* Parolanın başka biçimde kopyasını tutan her dosya `shares::forget_password_copies` içinde silinir.
 * Aynı anda iki pencere testi koşusu çalışmaz: ikisi de `e2e/run` klasörünü kullanır ve birbirini bozar.
 
 ## 3. Tasarım sistemi — "Executive Dark Pro"

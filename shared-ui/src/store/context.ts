@@ -102,6 +102,12 @@ export function makeContext(set: Set, get: Get) {
     void bridge.onNetwork((open) => set({ openWifi: open }));
     void bridge.onTray((action) => get().fromTray(action));
     void bridge.onOpened(() => void get().openHanded());
+    // The launcher window hands over what was chosen there.
+    void bridge.onSpotlight(({ url, panel }) => {
+      if (get().phase !== 'unlocked') return;
+      if (url) get().newTab({ url });
+      else if (panel) get().setPanel(panel);
+    });
     void bridge.onPasskey((news) => get().fromPasskey(news));
     void bridge.onPressure(() => void get().easeMemory());
     void bridge.networkOpen().then((open) => set({ openWifi: open === true }), () => {});

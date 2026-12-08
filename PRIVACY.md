@@ -15,7 +15,7 @@ yönlendirdiği** bağlantıların tamamı yazılıdır.
 
 | Veri | Nerede | Koruma |
 |---|---|---|
-| Yer imleri (notları ve kart kapaklarıyla), geçmiş, oturum, ertelenen sekmeler, Hızlı Dok listesi, ana sayfaya sabitlediğiniz siteler ve haber akışı adresleri, günlük engelleme sayıları, ayarlar, site istisnaları, kapanışta silinecek ve engellediğiniz adres listeleri, takma e-posta için verdiğiniz adres, siteler için yazdığınız CSS ve JavaScript, çalışma tuvali panoları (notlar, alıntılar, tablolar, adresler), kaydettiğiniz iş akışları, araştırma konuları ve son 30 raporu, yerleşik eklentilerin kayıtları (ürün fiyatları, kaynakça, bilgi kartları, odakta kapatılan siteler, okunan akış adresleri, portföyünüz, tünel adresleri), donanım profili tohumu | Kasa dosyası | Argon2id + XChaCha20-Poly1305. Ana parola kurtarılamaz. |
+| Yer imleri (notları ve kart kapaklarıyla), geçmiş, oturum, ertelenen sekmeler, Hızlı Dok listesi, ana sayfaya sabitlediğiniz siteler ve haber akışı adresleri, günlük engelleme sayıları, ayarlar, site istisnaları, kapanışta silinecek ve engellediğiniz adres listeleri, takma e-posta için verdiğiniz adres, siteler için yazdığınız CSS ve JavaScript, çalışma tuvali panoları (notlar, alıntılar, tablolar, adresler), kaydettiğiniz iş akışları, araştırma konuları ve son 30 raporu, yerleşik eklentilerin kayıtları (ürün fiyatları, kaynakça, bilgi kartları, odakta kapatılan siteler, okunan akış adresleri, portföyünüz, tünel adresleri), mağazadan veya dosyadan yüklediğiniz araç ve temalar, donanım profili tohumu | Kasa dosyası | Argon2id + XChaCha20-Poly1305. Ana parola kurtarılamaz. |
 | Kaydettiğiniz parolalar, kullanıcı adları, doğrulama anahtarları, şifreli notlar, ödeme kartları (güvenlik kodu saklanmaz), KUZGUN’da oluşturduğunuz passkey’ler ve kanıt dosyalarını imzalayan anahtar | Kasa dosyası | Aynı şifreleme. Kasa kilitliyken okunamaz. |
 | Kurarsanız ikinci (yanıltma) parolanın kasası | Ayrı bir kasa klasörü | Aynı şifreleme. Diski inceleyen biri ikinci bir kasa olduğunu görebilir. |
 | Dışa aktardığınız `.kuzgun-sync` dosyası | Seçtiğiniz yer | Tek seferlik kodla XChaCha20-Poly1305. Dosyayı KUZGUN silmez. |
@@ -25,6 +25,7 @@ yönlendirdiği** bağlantıların tamamı yazılıdır.
 | Açarsanız yerel hafıza: gizli sekme, parola alanı ve arama sonucu sayfaları dışında okuduğunuz sayfaların ve PDF’lerin yazısı (en çok 3000 sayfa). Varsayılan olarak kapalıdır | Kasa klasöründe sayfa başına bir şifreli dosya | Anahtar kasada durur; arama dizini yalnız bellekte kurulur. Geçmişten silinen sayfa hafızadan da silinir. |
 | Belge kasasına eklediğiniz dosyalar ve çantaya kaydettiğiniz sayfalar | Kasa klasöründe ayrı şifreli dosyalar | Her dosyanın kendi anahtarı vardır ve anahtar kasada durur. |
 | Açarsanız Windows Hello ile açma kaydı | Kasa klasörü | Ana parolanız, yalnız Windows doğrulamanızla üretilebilen bir anahtarla şifreli. Ayarlardan kapatınca silinir. |
+| Parola kurtarma parçaları kurarsanız: ana parolanız, parçaların oluşturduğu anahtarla şifreli (`recovery-shares.bin`) | Kasa klasörü | Yeterli sayıda parça olmadan açılamaz. Parçalar saklanmaz; yalnız oluştururken gösterilir. Parola değişince veya "geçersiz kıl" deyince silinir. |
 | Aldığınız kurtarma paketi (dosya veya resim) | Seçtiğiniz yer | Paket parolasıyla şifreli. KUZGUN silmez. |
 | Takip ettiğiniz değerler değiştiğinde yazılan satırlar | Uygulama veri klasörü (`watch-events.jsonl`) | **Şifrelenmez**: kendi araçlarınız okuyabilsin diye. Takip adı, adres ve değer içerir. |
 | İş, Kişisel ve Alışveriş konteynerlerinin ve geçici sekmelerin çerez ve site verileri | Uygulama veri klasöründe konteyner başına ayrı profil | Windows kullanıcı hesabınız. Kasa ile **şifrelenmez**. "Oturumu Temizle" siler; geçici sekmeninki sekme kapanınca silinir. |
@@ -70,6 +71,7 @@ yönlendirdiği** bağlantıların tamamı yazılıdır.
 | "Sızıntı denetimi"nde "Kayıtlı parolaları denetle" dediğinizde | `api.pwnedpasswords.com` (Have I Been Pwned) | IP adresiniz ve her parolanın SHA-1 özetinin yalnız ilk 5 karakteri; parola, kullanıcı adı ve site gönderilmez | Kullanmayın |
 | Akış okuyucuda akış eklerken veya "Yenile" dediğinizde | Eklediğiniz akışın sitesi | IP adresiniz ve istenen akış dosyası; çerez gönderilmez | Akışı kaldırın |
 | Bir sekmeyi veya çalışma alanını tünele bağladığınızda | Yazdığınız vekil sunucu (veya sizin çalıştırdığınız Tor) | O sekmelerin bütün sayfa trafiği; siteler sizin yerinize vekilin adresini görür | Tüneli kaldırın; eklenti varsayılan olarak kapalıdır |
+| Eklentiler → Mağaza’da "Mağazayı getir" dediğinizde ve bir paketi incelediğinizde | GitHub (`raw.githubusercontent.com`, projenin kendi deposu) | IP adresiniz ve istenen dosya. İnen paket, listedeki SHA-256 özetiyle denetlenir | Düğmeye basmayın |
 | Eklenti desteğini açıp eklenti yüklediğinizde | Eklentinin bağlandığı sunucular | Eklentinin gönderdikleri | Varsayılan olarak kapalıdır |
 
 Güncelleme dosyaları Ed25519 imzasıyla doğrulanır; imzasız veya değiştirilmiş dosya uygulanmaz.
@@ -109,6 +111,13 @@ Tünelli bir sekmenin sayfa trafiği ya vekilden geçer ya hiç çıkmaz; ad ç�
 UDP bağlantısı kurmaz. KUZGUN o sekme için kendisi bir şey istemez (bağlantı ön izlemesi, medya kaydetme,
 parçalı indirme, değer takibi ve yerel hafıza kapalıdır). Uygulamanın kendi istekleri (güncelleme, akışlar,
 piyasa, sızıntı denetimi) tünelden geçmez.
+
+Mağazadan veya dosyadan yüklenen araçlar tarayıcı motorunda değil, KUZGUN içindeki bir yorumlayıcıda çalışır:
+internete, dosyalara ve kasaya erişemez. "Sayfayı okur" yazan bir araç, açık sayfanın yazısını yalnız siz
+"Çalıştır" dediğinizde alır.
+
+Hızlı çubuk (Alt+Space) varsayılan olarak kapalıdır. Kasayı cihazda arar; parolayı yalnız siz seçince panoya
+kopyalar. "Çevir" ve "Yerel modele sor" yazdığınız metni yalnız sizin model sunucunuza gönderir.
 
 Sayfa ajanı ve iş akışları açık sayfaları cihazda okur; parola ve kart kutularını görmez. Bir öğeye basmadan
 veya bir kutuya yazmadan (ajan, bir adres açmadan da) önce sizden onay ister. Araştırma raporu hazır olunca

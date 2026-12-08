@@ -21,6 +21,8 @@ export interface Settings {
   cookie_banners: boolean;
   youtube_cleaner: boolean;
   game_mode_auto: boolean;
+  /** Alt+Space opens the quick launcher. */
+  launcher: boolean;
   dpi_optimize: boolean;
   /** Load the user's browser extensions (takes effect after a restart). */
   extensions_enabled: boolean;

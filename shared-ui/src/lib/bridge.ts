@@ -107,6 +107,7 @@ export interface HubStatus {
 
 import type { Addons, Flashcard, Holding, LeakReport, MarketData, PriceLook, Source, Tunnel } from '../features/addons/types';
 import type { SdkEntry, SdkMeta } from '../features/addons/sdkTypes';
+import type { LauncherContext, LauncherHit } from '../features/launcher/types';
 
 export interface MeshStatus {
   state: 'off' | 'waiting' | 'connected';
@@ -147,6 +148,15 @@ export const bridge = {
   onPressure: (cb: () => void): Promise<UnlistenFn> => listen('kuzgun://pressure', () => cb()),
   /** A tray menu entry the interface has to carry out. */
   onTray: (cb: (action: string) => void): Promise<UnlistenFn> => listen<string>('kuzgun://tray', (e) => cb(e.payload)),
+  launcherStatus: () => call<{ listening: boolean }>('launcher_status'),
+  spotlightContext: () => call<LauncherContext>('spotlight_context'),
+  spotlightSearch: (query: string) => call<LauncherHit[]>('spotlight_search', { query }),
+  spotlightOpen: (url: string) => call<void>('spotlight_open', { url }),
+  spotlightNotes: () => call<void>('spotlight_notes'),
+  spotlightCopy: (id: string) => call<number>('spotlight_copy', { id }),
+  spotlightAi: (translate: boolean, text: string) => call<string>('spotlight_ai', { translate, text }),
+  spotlightClose: () => call<void>('spotlight_close'),
+  onSpotlight: (cb: (to: { url?: string; panel?: 'records' }) => void): Promise<UnlistenFn> => listen<{ url?: string; panel?: 'records' }>('spotlight-open', (e) => cb(e.payload)),
   /** Files handed over by the operating system, taken once. */
   takeOpened: () => call<Opened[]>('take_opened'),
   onOpened: (cb: () => void): Promise<UnlistenFn> => listen('kuzgun://opened', () => cb()),

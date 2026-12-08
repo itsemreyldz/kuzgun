@@ -24,6 +24,7 @@ const DEFAULTS: Settings = {
   cookie_banners: true,
   youtube_cleaner: true,
   game_mode_auto: true,
+  launcher: false,
   dpi_optimize: false,
   extensions_enabled: false,
   show_status_bar: true,

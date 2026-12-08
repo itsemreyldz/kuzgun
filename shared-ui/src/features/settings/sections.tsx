@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { HelloSetting } from '../../components/HelloSetting';
 import { LanguageSelect } from '../../components/LanguageSelect';
+import { LauncherSetting } from '../../components/LauncherSetting';
 import { RecoverySetting } from '../../components/RecoverySetting';
 import { SharesSetting } from '../../components/SharesSetting';
 import { DecoyVault, SnoozedList } from '../../components/SettingsExtras';
@@ -143,6 +144,7 @@ export const SECTIONS: Section[] = [
     title: mark('Gezinme'),
     note: mark('Yeni açılan sayfalarda geçerli olur.'),
     rows: [
+      { kind: 'custom', id: 'launcher', label: mark('Hızlı çubuk (Alt+Space)'), render: () => <LauncherSetting /> },
       toggle('link_hints', mark('Klavyeyle bağlantı seçme'), mark('Sayfada "f" tuşuna basınca her bağlantının üstünde bir harf belirir')),
       toggle('mouse_gestures', mark('Fare hareketleri'), mark('Sağ tuşu basılı sürükleyin: sola geri, sağa ileri, aşağı-sağa sekmeyi kapatır')),
       toggle('link_preview', mark('Bağlantı ön izlemesi'), mark('Alt tuşuyla bir bağlantının üzerine gelince nereye gittiğini gösterir')),

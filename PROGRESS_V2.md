@@ -99,7 +99,16 @@ node --test "website/test/*.test.mjs" "scripts/test/*.test.mjs"
   DNS sızıntısı ayrıca paket izlemeyle ölçülmedi. Yahoo hisse ucu resmi değildir, bir gün kapanabilir. Piyasa
   ve sızıntı kaynakları pencere testinde çağrılmaz (2026-12-09'da bir kez elle doğrulandı). Fiyat radarı
   karar vermek için 7 ayrı gün kayıt ister.
-- [ ] Faz 12 — eklenti SDK ve mağaza, Alt+Space, Shamir kurtarma
+- [x] Faz 12 — eklenti SDK’sı (`store/README.md`) ve GitHub dosyalarından sunucusuz mağaza; ağ ve dosya erişimi
+  olmayan JS/Wasm kum havuzu; Alt+Space hızlı çubuk (arama, hesap, çeviri, yerel model); Shamir parçalarıyla
+  parola kurtarma (pencere testleri zp-sdk 5/5; gerçek Alt+Space tuşuyla).
+  **Bulunan eski hata:** sayfa açıkken KUZGUN’u yeniden başlatmak (veya tepsiden "göster") pencereyi öne
+  getirmiyordu; **yayımlanmış 1.0.x’te de** ikinci başlatma böyle. Burada düzeltildi, pencerede sınandı.
+  Sınırlar: mağaza adresi `main` dalıdır, 2.0 oraya gitmeden mağaza boş yanıt verir; paketler imzalı değil
+  (HTTPS + listedeki SHA-256); araç yalnız metin döndürür; Wasm örneği mağazada yok (birim testinde sınandı).
+  Hızlı çubuk kapalı gelir, bu oturumda kasa bir kez açıldıktan sonra çalışır, yalnız Windows’ta; çeviri ve soru
+  gerçek bir modelle denenmedi. Kurtarma parçaları yalnız bu bilgisayardaki kasayı açar (disk giderse kurtarma
+  paketi gerekir).
 - [ ] Faz 13 — dönen yedekler, `.kuzgun-vault`
 - [ ] Faz 14 — sekme uyutma, `kuzgun://health`
 - [ ] Faz 15 — güncelleme kartı, kanallar

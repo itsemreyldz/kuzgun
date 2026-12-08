@@ -32,6 +32,7 @@ export function makeVault(over: Partial<VaultView['data']> = {}): VaultView {
         cookie_banners: true,
         youtube_cleaner: true,
         game_mode_auto: true,
+        launcher: false,
         dpi_optimize: false,
         extensions_enabled: false,
         show_status_bar: true,
@@ -310,6 +311,15 @@ export const bridgeModule = {
     helloDisable: fn(),
     helloUnlock: fn(),
     sharesStatus: fn(),
+    launcherStatus: fn(),
+    spotlightContext: fn(),
+    spotlightSearch: fn(),
+    spotlightOpen: fn(),
+    spotlightNotes: fn(),
+    spotlightCopy: fn(),
+    spotlightAi: fn(),
+    spotlightClose: fn(),
+    onSpotlight: fn(),
     sharesCreate: fn(),
     sharesRemove: fn(),
     sharesRecover: fn(),
@@ -472,6 +482,8 @@ export function resetBridgeMock() {
   b.helloEnable!.mockResolvedValue(undefined);
   b.helloDisable!.mockResolvedValue(undefined);
   b.sharesStatus!.mockResolvedValue(null);
+  b.launcherStatus!.mockResolvedValue({ listening: false });
+  b.onSpotlight!.mockResolvedValue(() => {});
   b.sharesRemove!.mockResolvedValue(undefined);
   b.documentsList!.mockResolvedValue([]);
   b.bagList!.mockResolvedValue([]);

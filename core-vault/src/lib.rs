@@ -39,6 +39,7 @@ pub mod filter_cache;
 pub mod identity;
 pub mod import;
 pub mod lang;
+pub mod launcher;
 pub mod library;
 pub mod memory;
 pub mod mesh;

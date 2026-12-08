@@ -132,9 +132,12 @@ pub async fn sdk_run(app: AppHandle, state: State<'_, AppState>, id: String, val
 }
 
 fn store_url(file: &str) -> (String, bool) {
+    // Test builds may be pointed at a store on this computer.
     #[cfg(feature = "e2e")]
-    if let Ok(base) = std::env::var("KUZGUN_E2E_STORE") {
-        return (format!("{base}{file}"), false);
+    if let Some(dir) = std::env::var_os("KUZGUN_E2E_PICK_DIR") {
+        if let Ok(base) = std::fs::read_to_string(std::path::Path::new(&dir).join("store.txt")) {
+            return (format!("{}{file}", base.trim()), false);
+        }
     }
     (format!("{}{file}", sdk::STORE_URL), true)
 }

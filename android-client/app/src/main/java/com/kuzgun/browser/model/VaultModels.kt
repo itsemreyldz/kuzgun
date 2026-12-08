@@ -31,6 +31,7 @@ data class Settings(
     @SerialName("cookie_banners") val cookieBanners: Boolean = true,
     @SerialName("youtube_cleaner") val youtubeCleaner: Boolean = true,
     @SerialName("game_mode_auto") val gameModeAuto: Boolean = true,
+    val launcher: Boolean = false,
     @SerialName("dpi_optimize") val dpiOptimize: Boolean = false,
     @SerialName("extensions_enabled") val extensionsEnabled: Boolean = false,
     @SerialName("show_status_bar") val showStatusBar: Boolean = true,

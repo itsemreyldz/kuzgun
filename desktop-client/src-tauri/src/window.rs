@@ -2,6 +2,17 @@
 
 use super::*;
 
+/// Where KUZGUN's own windows keep their profile; `None` for the default folder.
+pub(crate) fn interface_profile(app: &AppHandle, state: &AppState) -> tauri::Result<Option<std::path::PathBuf>> {
+    Ok(if state.extensions_on {
+        // Extensions run on pages; they must not share a profile with this UI.
+        let base = if state.portable { state.data_dir.clone() } else { app.path().app_local_data_dir()? };
+        Some(base.join("webview-ui"))
+    } else {
+        state.portable.then(|| state.data_dir.join("webview"))
+    })
+}
+
 pub(super) fn build_main_window(app: &AppHandle, state: &AppState) -> tauri::Result<()> {
     let shield = state.shield.clone();
     let dev = cfg!(debug_assertions);
@@ -23,12 +34,8 @@ pub(super) fn build_main_window(app: &AppHandle, state: &AppState) -> tauri::Res
         .initialization_script("Object.freeze(Object.prototype);")
         .initialization_script_for_all_frames(shield.fingerprint_guard_script())
         .on_navigation(move |url| navigation_allowed(url, dev, &shield));
-    if state.extensions_on {
-        // Extensions run on pages; they must not share a profile with this UI.
-        let base = if state.portable { state.data_dir.clone() } else { app.path().app_local_data_dir()? };
-        builder = builder.data_directory(base.join("webview-ui"));
-    } else if state.portable {
-        builder = builder.data_directory(state.data_dir.join("webview"));
+    if let Some(folder) = interface_profile(app, state)? {
+        builder = builder.data_directory(folder);
     }
     let window = builder.build()?;
     #[cfg(windows)]

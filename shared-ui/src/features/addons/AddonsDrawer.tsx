@@ -50,7 +50,7 @@ export default function AddonsDrawer() {
   const tool = CATALOG.find((a) => a.id === open && data?.on.includes(a.id));
 
   return (
-    <Drawer title={tool ? tx(tool.name) : tx('Yerleşik eklentiler')} onClose={() => useUI.getState().setPanel(null)}>
+    <Drawer title={tool ? tx(tool.name) : others ? tx('Mağaza') : tx('Yerleşik eklentiler')} onClose={() => useUI.getState().setPanel(null)}>
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
         {tool ? (
           <>

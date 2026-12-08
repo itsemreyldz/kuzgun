@@ -44,6 +44,7 @@ mod gamer;
 mod governor;
 mod guards;
 mod hello;
+mod launcher;
 mod local_ai;
 mod local_files;
 mod media;
@@ -391,7 +392,10 @@ fn only_the_shell(
     handler: impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static,
 ) -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
     move |invoke| {
-        if invoke.message.webview_ref().label() != "main" {
+        let from = invoke.message.webview_ref().label();
+        // The launcher window may call its own commands and nothing else.
+        let allowed = from == "main" || (from == launcher::LABEL && invoke.message.command().starts_with("spotlight_"));
+        if !allowed {
             invoke.resolver.reject("forbidden");
             return true;
         }
@@ -408,10 +412,7 @@ fn single_instance(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri:
     }
     builder.plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
         local_files::received_while_running(app, args, Path::new(&cwd));
-        if let Some(w) = app.get_webview_window("main") {
-            let _ = w.unminimize();
-            let _ = w.set_focus();
-        }
+        launcher::show_main(app);
     }))
 }
 
@@ -481,6 +482,7 @@ fn main() {
             // An extension window must not keep KUZGUN running once its own window is gone.
             tauri::RunEvent::WindowEvent { label, event: tauri::WindowEvent::Destroyed, .. } if label == panes::MAIN_LABEL => {
                 extensions::close_popup(app);
+                launcher::close(app);
             }
             // Unsaved downloads and copied secrets do not outlive the session.
             tauri::RunEvent::Exit => {
