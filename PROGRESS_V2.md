@@ -61,7 +61,16 @@ node --test "website/test/*.test.mjs" "scripts/test/*.test.mjs"
   sınanmadı; canlı kart yalnız %100’de, tamamen ekranda ve üstü açıkken görünür, en çok dördü yüklüdür, tuvalden
   çıkınca kapanır ve kart içinde gidilen adres saklanmaz; PDF alıntısı yapıştırılarak girilir (“Seçimi tuvale ekle”
   PDF görüntüleyicisinde sınanmadı); panolar eşitlenmez ve mobilde görünmez.
-- [ ] Faz 8 — sayfa ajanı, gece araştırmacısı, iş akışı oluşturucu
+- [x] Faz 8 — sayfa ajanı (okur; basma, yazma ve adres açma onay kartıyla), adım adım iş akışları (sürükle veya
+  oklarla sırala), gece araştırmacısı (kaynakçalı rapor, tepside durum satırı).
+  Sınırlar: ajan yalnız yerine geçen bir model sunucusuyla sınandı, gerçek bir modelin görevi başarma oranı
+  ölçülmedi; en çok 12 adım; çerçeve (iframe) ve gölge DOM içini görmez; kart kutuları tür, `autocomplete` ve ada
+  bakılarak elenir, alışılmadık adlı bir kutu kaçabilir; topladığı tablo çalışma tuvaline eklenir (ürün
+  karşılaştırma tablosuna değil). İş akışında döngü ve koşul yoktur, öğeler adıyla bulunur, her basma ve yazma
+  onay istediği için gözetimsiz çalışmaz; sürükle-bırak yalnız arayüz testinde sınandı. Araştırmacı arama motoru
+  taramaz, yalnız verilen adresleri okur; KUZGUN açık, kasa kilitsiz ve model sunucusu çalışıyor olmalı; metnini
+  JavaScript ile kuran sayfalar ve PDF kaynaklar okunamaz; boşta algılama, Windows bildirimi ve tepsi satırı
+  pencere testinde sınanmadı (test derlemesi bilgisayarı hep boşta sayar); akışlar ve raporlar eşitlenmez.
 - [ ] Faz 9 — PDF ve geliştirici stüdyosu
 - [ ] Faz 10 — yerel model merkezi, mesh/swarm
 - [ ] Faz 11 — 10 yerleşik eklenti, sekme bazlı ağ tüneli

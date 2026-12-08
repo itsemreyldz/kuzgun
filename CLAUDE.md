@@ -47,7 +47,8 @@ kutusu, YouTube, gece modu, giriş formu doldurma/okuma), `passwords` (kayıtlar
 aldatıcı dosya adı), `records` (şifreli notlar, kartlar, ertelenen sekmeler), `rates` (TCMB kur dosyası), `browser_move`
 (diğer tarayıcıdan taşıma), `feeds` (haber akışı), `compare` (ürün sayfası okuma), `lang` (kabuk metinleri),
 `privacy` (kapanışta silinecek siteler, siteye özel engellenen adresler, takma e-posta, passkey kayıtları),
-`recall` (yerel hafıza: sayfa başına şifreli dosya, doğal dil sorgusu), `diff` (iki metnin satır farkı), `boards` (çalışma tuvali panoları).
+`recall` (yerel hafıza: sayfa başına şifreli dosya, doğal dil sorgusu), `diff` (iki metnin satır farkı), `boards` (çalışma tuvali panoları), `workflows` (kayıtlı iş akışları), `research`
+(gece araştırmacısının konuları, kaynak okuma, rapor istemi).
 
 Kasa şeması değişince Android ve iOS modelleri de güncellenir; yoksa mobilde kaydetmek yeni ayarları siler.
 
@@ -70,7 +71,8 @@ Kasa şeması değişince Android ve iOS modelleri de güncellenir; yoksa mobild
   seferlik dosya sunucusu), `tray.rs` (sistem tepsisi), `governor.rs` (düşük bellek bildirimi), `shred.rs`
   (sekme kapanınca site verisi silme), `wall.rs` (sayfanın istek listesi), `alias.rs` (kayıt formu),
   `passkeys.rs` (kasadaki anahtarlarla sanal doğrulayıcı), `recall.rs` (sayfa metnini saklama; bellekte SQLite
-  FTS5 dizini).
+  FTS5 dizini), `agent.rs` (sayfa ajanının tek komutu), `research.rs` (gece araştırmacısı; yalnız açık konu varken
+  iş parçacığı).
 * Sayfa betikleri webview oluşturulurken sabitlenir: ayar değişikliği yeni açılan sayfalarda geçerlidir.
 
 ### Bozulmaması gerekenler (her biri gerçek bir hatadan)
@@ -117,6 +119,10 @@ Kasa şeması değişince Android ve iOS modelleri de güncellenir; yoksa mobild
   `run_quietly` ile koşar.
 * Yerel sayfa taşıyan arayüz öğesine CSS geçişi verilmez (`transition-property: none`): "hareketi azalt" kuralı her
   öğeye 0,01 ms geçiş verdiği için taşımadan hemen sonra ölçülen kutu eski yerinde okunur.
+* Sayfa ajanı ve iş akışları basmadan, yazmadan (ajan, adres açmadan da) önce her seferinde onay ister; onaylanan
+  öğe sayfada adı, türü, adresi ve sitesiyle yeniden doğrulanır. Parola ve kart kutuları listelenmez ve doldurulmaz.
+* Gece araştırmacısının raporu yalnız çalışmaya başladığı açık kasaya yazılır: kilitleme veya kasa değişimi eldeki
+  işi geçersiz kılar (yanıltma kasasına asıl kasanın raporu düşmez).
 * Aynı anda iki pencere testi koşusu çalışmaz: ikisi de `e2e/run` klasörünü kullanır ve birbirini bozar.
 
 ## 3. Tasarım sistemi — "Executive Dark Pro"

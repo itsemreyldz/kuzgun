@@ -45,6 +45,22 @@ ${xref}
 %%EOF`;
 }
 
+/** The stand-in agent: look at the table, try to order, order once more, report. */
+function agentTurn(messages) {
+  const done = messages.filter((m) => m.role === 'assistant').length;
+  const order = messages.map((m) => /(\d+)\. \[button\] Sipariş ver/.exec(m.content)).find(Boolean)?.[1];
+  const press = { do: 'click', tab: 1, ref: Number(order) };
+  const turns = [
+    { do: 'tables', tab: 1 },
+    { do: 'controls', tab: 1 },
+    press,
+    press,
+    { do: 'table', title: 'Fiyatlar', rows: [['Ürün', 'Fiyat'], ['Çay', '90 TL']] },
+    { do: 'answer', text: 'Sipariş işi bitti.' },
+  ];
+  return JSON.stringify(turns[done] ?? turns.at(-1));
+}
+
 export async function startSite() {
   const hits = [];
   // What the stand-in speech server "hears".
@@ -83,6 +99,20 @@ export async function startSite() {
         '<!doctype html><meta charset="utf-8"><title>Dosyalar</title><img src="/resim.php?n=1" alt=""><img src="/favicon.ico" alt=""><audio src="/ton.wav" preload="none" controls></audio>',
       );
     }
+    // A shop with a price table, a note box and a button that places an order.
+    if (url.pathname === '/siparis') {
+      return send(
+        'text/html; charset=utf-8',
+        `<!doctype html><meta charset="utf-8"><title>Sipariş Sayfası</title>
+         <table><tr><th>Ürün</th><th>Fiyat</th></tr><tr><td>Çay</td><td class="fiyat">90 TL</td></tr></table>
+         <label>Not <input id="not"></label><input type="password" aria-label="Parola">
+         <button id="ver">Sipariş ver</button>
+         <script>let n = 0; document.getElementById('ver').onclick = () => { document.title = 'Sipariş ' + ++n; };</script>`,
+      );
+    }
+    if (url.pathname === '/cay-haberi') {
+      return send('text/html; charset=utf-8', '<!doctype html><meta charset="utf-8"><title>Çay haberi</title><article><p>Çay 90 lira oldu.</p></article>');
+    }
     if (url.pathname === '/resim.php') {
       return send('image/svg+xml', '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="48"><rect width="64" height="48" fill="teal"/></svg>');
     }
@@ -113,6 +143,8 @@ export async function startSite() {
         let content = `Yanıt: ${last}`;
         if (system.includes('Her parçayı Türkçeye çevir')) content = [...last.matchAll(/\[\[(\d+)\]\]/g)].map((m) => `[[${m[1]}]] TR ${m[1]}`).join('\n');
         else if (system.includes('maddeyle özetle')) content = '- Yerel özet';
+        else if (system.includes('"do":"controls"')) content = agentTurn(messages);
+        else if (system.includes('günlük rapor')) content = last.includes('Çay 90 lira') ? 'Çay 90 lira oldu [1].' : 'Kaynakta bilgi yok.';
         else if (system.includes('tam 3 satır')) content = '1) Paylaşım\n2) Yenileme\n3) Ücret';
         else if (system.includes('cümledeki anlamını')) content = 'Sözcüğün anlamı.';
         else if (system.includes('önemli en çok 8 anı')) content = '0:00 — Başlangıç';
