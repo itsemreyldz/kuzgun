@@ -329,16 +329,16 @@ describe('KUZGUN desktop — work spaces and background pages', function () {
     await onPage(`${site.url}second`);
     // Empty start tabs are not kept when a space is left.
     const before = (await tabNames()).filter((n) => !n.startsWith('Yeni Sekme'));
-    await palette('Çalışma alanına geç: İş / Geliştirme');
+    await palette('Çalışma alanına geç: İş');
     await until('a fresh space', async () => (await tabNames()).join('|') === 'Yeni Sekme');
     await until('the other pages closed', async () => !(await urls()).includes(`${site.url}second`));
     await typeAddress(`${site.url}makale`);
     await onPage(`${site.url}makale`);
-    assert.match(await (await $('[aria-label="Çalışma alanı: İş / Geliştirme"]')).getText(), /İş/);
+    assert.match(await (await $('[aria-label="Çalışma alanı: İş"]')).getText(), /İş/);
     await shot('alan-is');
 
-    await click('[aria-label="Çalışma alanı: İş / Geliştirme"]');
-    await click('//div[@role="menu"]//button[.//span[normalize-space()="Günlük"]]');
+    await click('[aria-label="Çalışma alanı: İş"]');
+    await click('//div[@role="menu"]//button[.//span[normalize-space()="Kişisel"]]');
     await until('the same tabs again', async () => (await tabNames()).length === before.length);
     await onPage(`${site.url}second`);
     assert.ok(!(await urls()).includes(`${site.url}makale`));
@@ -351,12 +351,12 @@ describe('KUZGUN desktop — work spaces and background pages', function () {
     await onPage(`${site.url}fiyat`);
     assert.ok((await tabNames()).every((n) => n.includes('gizli')), (await tabNames()).join('|'));
     const history = (await invoke('vault_snapshot')).data.history.map((h) => h.url);
-    await palette('Çalışma alanına geç: Günlük');
+    await palette('Çalışma alanına geç: Kişisel');
     await onPage(`${site.url}second`);
     assert.ok(!(await urls()).includes(`${site.url}fiyat`) || history.includes(`${site.url}fiyat`));
     await palette('Çalışma alanına geç: Gizli Hayalet Pencere');
     await until('an empty ghost window', async () => (await tabNames()).length === 1 && (await visiblePanes()).length === 0);
-    await palette('Çalışma alanına geç: Günlük');
+    await palette('Çalışma alanına geç: Kişisel');
     await onPage(`${site.url}second`);
   });
 

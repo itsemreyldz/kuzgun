@@ -97,8 +97,8 @@ describe('work spaces', () => {
   it('close with the vault and are reachable from the palette', async () => {
     unlocked([tab('a')]);
     const names = paletteItems().map((i) => i.title);
-    expect(names).toContain('Çalışma alanına geç: İş / Geliştirme');
-    expect(names).not.toContain('Çalışma alanına geç: Günlük');
+    for (const name of ['İş', 'Okul', 'Araştırma', 'Oyun']) expect(names).toContain(`Çalışma alanına geç: ${name}`);
+    expect(names).not.toContain('Çalışma alanına geç: Kişisel');
     act(() => ui().switchSpace('work'));
     await act(() => ui().lock());
     expect([ui().space, ui().parked]).toEqual(['daily', {}]);

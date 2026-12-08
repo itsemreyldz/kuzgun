@@ -103,6 +103,22 @@ fn session_keeps_only_web_tabs_and_valid_tags() {
 }
 
 #[test]
+fn session_remembers_which_work_space_a_tab_was_in() {
+    let mut d = data();
+    let tab = |space: &str| SessionTab {
+        space: space.into(),
+        container: String::new(),
+        url: "https://a.example/".into(),
+        title: "A".into(),
+        pinned: false,
+        tag: None,
+    };
+    set_session(&mut d, ["work", "school", "research", "game", "daily", "x"].map(tab).to_vec());
+    let kept: Vec<&str> = d.session.iter().map(|t| t.space.as_str()).collect();
+    assert_eq!(kept, ["work", "school", "research", "game", "", ""]);
+}
+
+#[test]
 fn changes_are_timestamped_and_deletions_marked() {
     let mut d = data();
     let id = add_bookmark(&mut d, "A", "https://a.example/", "İş", 10).unwrap();

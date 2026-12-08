@@ -201,7 +201,7 @@ const MAX_COVER_LEN: usize = 60_000;
 pub const MAX_DOCK_APPS: usize = 4;
 const KEPT_DAYS: u32 = 14;
 /// Work spaces besides the everyday one.
-const SPACES: [&str; 3] = ["work", "research", "game"];
+const SPACES: [&str; 4] = ["work", "school", "research", "game"];
 /// Containers kept between sessions (temporary tabs are never saved).
 const CONTAINERS: [&str; 3] = ["work", "personal", "shopping"];
 

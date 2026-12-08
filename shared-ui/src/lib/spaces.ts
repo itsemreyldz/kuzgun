@@ -3,29 +3,26 @@
 import { tx } from './lang';
 import type { SessionTab, Tab } from './types';
 
-export type SpaceId = 'daily' | 'work' | 'research' | 'game' | 'ghost';
+export type SpaceId = 'daily' | 'work' | 'school' | 'research' | 'game' | 'ghost';
 
-export const SPACES: { id: SpaceId; label: string; short: string }[] = [
-  { id: 'daily', get label() {
-    return tx('Günlük');
-  }, get short() {
-    return tx('Günlük');
-  } },
-  { id: 'work', get label() {
-    return tx('İş / Geliştirme');
-  }, get short() {
-    return tx('İş');
-  } },
-  { id: 'research', get label() {
-    return tx('Borsa / Araştırma');
-  }, get short() {
-    return tx('Araştırma');
-  } },
-  { id: 'game', get label() {
-    return tx('Oyun');
-  }, get short() {
-    return tx('Oyun');
-  } },
+/** Named when asked, so the name follows the language. */
+const named = (id: SpaceId, name: () => string) => ({
+  id,
+  get label() {
+    return name();
+  },
+  get short() {
+    return name();
+  },
+});
+
+/** `daily` is the everyday space a tab is in unless the user says otherwise. */
+export const SPACES = [
+  named('daily', () => tx('Kişisel')),
+  named('work', () => tx('İş')),
+  named('school', () => tx('Okul')),
+  named('research', () => tx('Araştırma')),
+  named('game', () => tx('Oyun')),
 ];
 
 /** A space of private tabs only; leaving it closes all of them. */

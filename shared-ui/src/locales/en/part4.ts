@@ -94,6 +94,7 @@ const part: Dictionary = {
   "Bu bölüm beklenmedik biçimde durdu. KUZGUN çalışmaya devam ediyor.": "This part stopped unexpectedly. KUZGUN keeps running.",
   "Modülü Yeniden Başlat": "Restart this part",
   "Modül durdu": "Part stopped",
+  "Okul": "School",
 };
 
 export default part;
