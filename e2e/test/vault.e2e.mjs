@@ -154,6 +154,11 @@ describe('KUZGUN desktop — device sync', function () {
     const code = /[0-9A-Z]{5}(-[0-9A-Z]{5}){3}/.exec(shown)[0];
     await shot('33-sync-offer');
 
+    // The other device finds this one by the name on the screen.
+    const name = /KUZGUN-[0-9A-F]{4}/.exec(shown)[0];
+    const found = await peer.call('sync_discover');
+    assert.equal(found.find((d) => d.name.toUpperCase() === name)?.address, address);
+
     const report = await peer.call('sync_connect', { target: address, code }).then((r) => r.report);
     assert.equal(report.passwords_added, 2);
     await until('this device reports it', async () => /Eşitlendi\..*1 parola eklendi/.test(await text(`${DRAWER} [role="status"]`)));

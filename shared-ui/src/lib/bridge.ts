@@ -253,6 +253,7 @@ export const bridge = {
 
   syncHostStart: () => call<SyncOffer>('sync_host_start'),
   syncHostStop: () => call<void>('sync_host_stop'),
+  syncDiscover: () => call<{ name: string; address: string }[]>('sync_discover'),
   syncConnect: (target: string, code: string) => call<Synced>('sync_connect', { target, code }),
   syncExport: (changesOnly: boolean) => call<ExportedPackage | null>('sync_export', { changesOnly }),
   syncPickPackage: () => call<string | null>('sync_pick_package'),

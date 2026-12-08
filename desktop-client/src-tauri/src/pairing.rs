@@ -5,7 +5,7 @@
 //! stops after one successful exchange, after [`MAX_FAILURES`] failed ones,
 //! after [`HOST_SECONDS`], on cancel and when the vault is locked.
 
-use crate::{now_ms, tools, AppState, CmdError, CmdResult, VaultView};
+use crate::{nearby, now_ms, tools, AppState, CmdError, CmdResult, VaultView};
 use core_vault::{
     sync::{self, SyncReport},
     Error as CoreError,
@@ -31,6 +31,8 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(6);
 /// A running pairing window; dropping it (or sending) closes the listener.
 pub struct Host {
     stop: mpsc::Sender<()>,
+    /// Withdrawn when the window closes.
+    _announcement: Option<nearby::Announcement>,
 }
 
 impl Host {
@@ -48,6 +50,8 @@ struct SyncEvent {
 
 #[derive(Serialize)]
 pub struct Offer {
+    /// The name other devices see while searching.
+    name: String,
     address: String,
     code: String,
     link: String,
@@ -147,7 +151,11 @@ pub async fn sync_host_start(app: AppHandle, state: State<'_, AppState>) -> CmdR
     let port = address.port();
     let code = sync::new_code()?;
     let link = sync::pairing_link(address, &code);
+    let mark = core_vault::crypto::random_bytes::<2>()?;
+    let name = format!("KUZGUN-{:02X}{:02X}", mark[0], mark[1]);
+    let announcement = nearby::announce(&name, address);
     let offer = Offer {
+        name,
         address: address.to_string(),
         code: code.to_string(),
         qr: tools::qr_matrix(&link).map_err(CmdError::internal)?,
@@ -168,7 +176,7 @@ pub async fn sync_host_start(app: AppHandle, state: State<'_, AppState>) -> CmdR
         let _ = TcpStream::connect_timeout(&SocketAddr::from((Ipv4Addr::LOCALHOST, port)), CONNECT_TIMEOUT);
     });
     std::thread::spawn(move || host_loop(app, listener, code, closed));
-    *state.sync_host.lock() = Some(Host { stop });
+    *state.sync_host.lock() = Some(Host { stop, _announcement: announcement });
     Ok(offer)
 }
 
@@ -187,6 +195,13 @@ pub fn sync_host_stop(state: State<'_, AppState>) {
 pub struct Synced {
     report: SyncReport,
     view: VaultView,
+}
+
+/// Devices on this network that are waiting to be paired.
+#[tauri::command]
+pub async fn sync_discover(state: State<'_, AppState>) -> CmdResult<Vec<nearby::Device>> {
+    state.with_vault(|_| Ok(()))?;
+    tauri::async_runtime::spawn_blocking(nearby::search).await.map_err(CmdError::internal)
 }
 
 /// Join another device's pairing window.

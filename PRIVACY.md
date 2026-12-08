@@ -50,6 +50,8 @@ yönlendirdiği** bağlantıların tamamı yazılıdır.
 | Açılıştan kısa süre sonra ve 6 saatte bir | GitHub (sürüm ve filtre listesi) | IP adresiniz ve istek bilgisi | Ayarlar → Otomatik güncelleme |
 | Ağ optimizasyonunu açtığınızda | Cloudflare (1.1.1.1), yanıt vermezse Google (8.8.8.8) | Gezdiğiniz alan adları (şifreli DNS sorgusu) | Varsayılan olarak kapalıdır |
 | "Eşleştirme kodu oluştur" dediğinizde (en çok 5 dakika) | Aynı yerel ağdaki cihazlar | Bu bilgisayarın bir bağlantı noktasını dinlediği; veri yalnız kodu bilen cihaza, şifreli gider | İptal edin veya paneli kapatın |
+| Eşleştirme kodu açıkken | Yerel ağınızdaki herkes (mDNS duyurusu) | Rastgele bir KUZGUN adı, yerel IP adresiniz ve kapı numarası; bilgisayar adınız gönderilmez | Paneli kapatın |
+| "Yakındaki cihazları bul" dediğinizde | Yerel ağınız (mDNS araması) | KUZGUN eşitlemesi arandığı | Kullanmayın |
 | "Bağlan ve eşitle" dediğinizde | Girdiğiniz yerel ağ adresi | IP adresiniz ve uçtan uca şifreli eşitleme verisi | Kullanmayın |
 | Eklenti desteğini açıp eklenti yüklediğinizde | Eklentinin bağlandığı sunucular | Eklentinin gönderdikleri | Varsayılan olarak kapalıdır |
 
@@ -91,13 +93,19 @@ yöneticisi formları arka planda okumaz. Kopyaladığınız kullanıcı adı, p
 ve bulut panosuna alınmaz ve 30 saniye sonra silinir; bu süre içinde bilgisayarınızdaki başka
 uygulamalar panoyu okuyabilir.
 
-Eşitleme yalnız siz başlattığınızda çalışır. Yer imleri, klasörler, parolalar, ayarlar, tema ve
-Kalkan istisnaları gider; geçmiş ve açık sekmeler gitmez.
+Eşitleme yalnız siz başlattığınızda ve karşı ekrandaki kodu yazdığınızda çalışır. Yer imleri,
+klasörler, parolalar, ayarlar, tema, Kalkan istisnaları ve açık sekmelerin adresleri gider (gizli ve
+konteyner sekmeleri hariç); geçmiş gitmez. Ağdaki bağlantı X25519 ve ML-KEM-768 ile birlikte
+şifrelenir.
 
-## Yer imi içe aktarma
+## Başka tarayıcıdan geçiş
 
-Yalnızca siz isterseniz, Chrome, Edge ve Brave'in yer imi dosyaları okunur. Parola, çerez ve
-geçmiş okunmaz.
+Yalnızca siz isterseniz, Chrome, Edge, Brave ve Firefox'un yer imi ve açık sekme dosyaları okunur.
+Çerez ve geçmiş aktarılmaz. Diğer tarayıcının parola deposu açılmaz; parolalar yalnız o tarayıcıdan
+sizin dışa aktarıp seçtiğiniz CSV dosyasından alınır.
+
+Kopyalanan kargo numarası kartı açıksa pano yalnız yeni sekme sayfası göründüğünde okunur ve
+içeriği bir yere gönderilmez.
 
 ## KUZGUN'un denetleyemedikleri
 

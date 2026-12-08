@@ -37,6 +37,7 @@ lopdf = { version = "0.48.0", default-features = false }
 tauri-plugin-notification = "2"
 scraper = "0.29.0"
 rusqlite = { version = "0.37", features = ["bundled"] }
+mdns-sd = "0.22.1"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

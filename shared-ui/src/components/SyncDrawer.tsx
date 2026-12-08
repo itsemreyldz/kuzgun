@@ -31,6 +31,7 @@ export function describeReport(r: SyncReport): string {
     [r.passwords_added, 'parola eklendi'],
     [r.passwords_updated, 'parola güncellendi'],
     [r.passwords_removed, 'parola silindi'],
+    [r.tabs.length, 'açık sekme alındı'],
   ];
   const flags: [boolean, string][] = [
     [r.folders_changed, 'klasörler güncellendi'],
@@ -49,6 +50,9 @@ interface Notice {
 
 const heading = 'telemetry text-ink-faint';
 
+/** Pages from the other device arrive as tabs that are not loaded yet. */
+const openTheirs = (r: SyncReport) => useUI.getState().addAsleep(r.tabs);
+
 /** Copied through the shell, so it is cleared from the clipboard again. */
 const copy = (text: string, what: string) =>
   void bridge.passwordsCopyText(text).then(
@@ -65,12 +69,14 @@ export default function SyncDrawer() {
   const [changesOnly, setChangesOnly] = useState(false);
   const [exported, setExported] = useState<ExportedPackage | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
+  const [nearby, setNearby] = useState<{ name: string; address: string }[] | null>(null);
   const [packageCode, setPackageCode] = useState('');
 
   useEffect(() => {
     const finished = (e: SyncEvent) => {
       setOffer(null);
       if (e.state === 'done' && e.report) {
+        openTheirs(e.report);
         setNotice({ ok: true, text: `Eşitlendi. ${describeReport(e.report)}` });
         void bridge.vaultSnapshot().then((view) => view && useUI.getState().adoptVault(view));
       } else {
@@ -101,13 +107,21 @@ export default function SyncDrawer() {
     }
   };
 
-  const host = () => run(async () => setOffer(await bridge.syncHostStart()));
+  const host = () =>
+    run(async () => {
+      await useUI.getState().flushSession();
+      setOffer(await bridge.syncHostStart());
+    });
+
+  const search = () => run(async () => setNearby(await bridge.syncDiscover()));
 
   const connect = (event: FormEvent) => {
     event.preventDefault();
     void run(async () => {
+      await useUI.getState().flushSession();
       const { report, view } = await bridge.syncConnect(target.trim(), code.trim());
       useUI.getState().adoptVault(view);
+      openTheirs(report);
       setNotice({ ok: true, text: `Eşitlendi. ${describeReport(report)}` });
     });
   };
@@ -117,6 +131,7 @@ export default function SyncDrawer() {
     void run(async () => {
       const { report, view } = await bridge.syncImport(picked!, packageCode.trim());
       useUI.getState().adoptVault(view);
+      openTheirs(report);
       setPicked(null);
       setPackageCode('');
       setNotice({ ok: true, text: `Paket içe aktarıldı. ${describeReport(report)}` });
@@ -147,7 +162,7 @@ export default function SyncDrawer() {
               <p className="telemetry text-ink-faint">ADRES</p>
               <p className="font-mono text-[13px]">{offer.address}</p>
               <p className="text-xs text-ink-dim">
-                Diğer cihaza bağlantıyı yapıştırın veya adresle kodu yazın. Kod bir kez kullanılır ve {Math.round(offer.expires_in / 60)} dakika
+                Diğer cihazda “Yakındaki cihazları bul” ile <strong className="font-mono">{offer.name}</strong> adını seçip kodu yazın; bağlantıyı yapıştırmak da olur. Kod bir kez kullanılır ve {Math.round(offer.expires_in / 60)} dakika
                 geçerlidir. Windows güvenlik duvarı izin isteyebilir. KUZGUN masaüstü QR kodunu kamerayla okumaz.
               </p>
               <div className="flex justify-end gap-2">
@@ -172,6 +187,22 @@ export default function SyncDrawer() {
 
         <form className="space-y-2.5" onSubmit={connect}>
           <h3 className={heading}>AYNI AĞDA • DİĞER CİHAZA BAĞLAN</h3>
+          <Button type="button" className="w-full" disabled={busy} onClick={() => void search()}>
+            Yakındaki cihazları bul
+          </Button>
+          {nearby && (
+            <ul aria-label="Yakındaki cihazlar" className="space-y-1">
+              {nearby.length === 0 && <li className="text-xs text-ink-dim">Bekleyen cihaz bulunamadı. Diğer cihazda eşleştirme kodu açık olmalı.</li>}
+              {nearby.map((d) => (
+                <li key={d.name} className="flex min-h-9 items-center justify-between gap-2 text-[13px]">
+                  <span className="font-mono">{d.name}</span>
+                  <Button type="button" aria-pressed={target === d.address} onClick={() => setTarget(d.address)}>
+                    {target === d.address ? "Seçildi" : "Seç"}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
           <Field
             label="Bağlantı veya adres"
             placeholder="kuzgun-sync://… veya 192.168.1.5:50000"
@@ -196,7 +227,12 @@ export default function SyncDrawer() {
             <Button
               className="flex-1"
               disabled={busy}
-              onClick={() => void run(async () => setExported(await bridge.syncExport(changesOnly)))}
+              onClick={() =>
+              void run(async () => {
+                await useUI.getState().flushSession();
+                setExported(await bridge.syncExport(changesOnly));
+              })
+            }
             >
               Paketi dışa aktar
             </Button>

@@ -7,7 +7,7 @@ use crate::import::ImportReport;
 use crate::migrator::VaultData;
 use crate::passwords::{self, CredentialInput};
 use crate::{Error, Result};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{BTreeMap, HashSet};
 use zeroize::Zeroizing;
@@ -17,7 +17,7 @@ pub const MAX_SESSION_BYTES: u64 = 64 * 1024 * 1024;
 /// More open tabs than this are left behind.
 pub const MAX_TABS: usize = 100;
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OpenTab {
     pub url: String,
     pub title: String,

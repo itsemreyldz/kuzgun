@@ -11,6 +11,9 @@
 //! History, open tabs, the hardware-profile seed and the switches that describe
 //! one device (auto-update, network proxy, extensions) are never sent.
 
+use crate::browser_move::{self, OpenTab};
+use ml_kem::{Decapsulate, DecapsulationKey768, Encapsulate, EncapsulationKey768, KeyExport, TryKeyInit};
+use x25519_dalek::{PublicKey, StaticSecret};
 use crate::crypto::{self, random_bytes};
 use crate::library::{self, fold, site_of};
 use crate::memory::SecureKey;
@@ -26,7 +29,10 @@ use zeroize::Zeroizing;
 pub const PACKAGE_EXTENSION: &str = "kuzgun-sync";
 const FORMAT: u32 = 1;
 const PACKAGE_MAGIC: &[u8; 8] = b"KZSYNC01";
-const WIRE_MAGIC: &[u8; 4] = b"KZS1";
+const WIRE_MAGIC: &[u8; 4] = b"KZS2";
+/// ML-KEM-768 public key and ciphertext sizes.
+const KEM_KEY_BYTES: usize = 1184;
+const KEM_CT_BYTES: usize = 1088;
 const LINK_SCHEME: &str = "kuzgun-sync://";
 /// Crockford base32: no I, L, O or U to misread.
 const ALPHABET: &[u8; 32] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
@@ -52,6 +58,9 @@ pub struct Snapshot {
     pub settings_updated_ms: u64,
     pub theme: Option<Theme>,
     pub theme_updated_ms: u64,
+    /// Pages open on the sending device.
+    #[serde(default)]
+    pub tabs: Vec<OpenTab>,
 }
 
 /// What a merge changed on this side.
@@ -67,6 +76,8 @@ pub struct SyncReport {
     pub exceptions_changed: bool,
     pub settings_changed: bool,
     pub theme_changed: bool,
+    /// Pages open on the other device that are not in this session.
+    pub tabs: Vec<OpenTab>,
 }
 
 impl SyncReport {
@@ -102,6 +113,16 @@ pub fn snapshot(data: &VaultData, since_ms: u64, now_ms: u64) -> Snapshot {
         settings_updated_ms: data.settings_updated_ms,
         theme: (all || data.theme_updated_ms >= since_ms).then(|| data.theme.clone()),
         theme_updated_ms: data.theme_updated_ms,
+        tabs: if all {
+            data.session
+                .iter()
+                .filter(|t| t.container.is_empty())
+                .take(browser_move::MAX_TABS)
+                .map(|t| OpenTab { url: t.url.clone(), title: t.title.clone() })
+                .collect()
+        } else {
+            Vec::new()
+        },
         bookmarks,
         marks,
     }
@@ -294,6 +315,13 @@ pub fn merge(data: &mut VaultData, incoming: Snapshot, now_ms: u64) -> SyncRepor
         data.settings = merged;
         data.settings_updated_ms = settings_at;
     }
+    report.tabs = incoming
+        .tabs
+        .into_iter()
+        .filter(|t| t.url.starts_with("https://") || t.url.starts_with("http://"))
+        .filter(|t| !data.session.iter().any(|s| s.url == t.url))
+        .take(browser_move::MAX_TABS)
+        .collect();
     let theme_at = incoming.theme_updated_ms.min(now_ms);
     if let Some(Ok(theme)) = incoming.theme.filter(|_| theme_at > data.theme_updated_ms).map(Theme::validated) {
         report.theme_changed = theme != data.theme;
@@ -402,18 +430,24 @@ pub fn parse_target(target: &str, code: &str) -> Result<(SocketAddr, Zeroizing<S
     Ok((address, normalize_code(code)?))
 }
 
-/// Keys for one connection: both sides' random nonces keep sessions apart.
-fn session_keys(code: &str, client_nonce: &[u8; 32], host_nonce: &[u8; 32]) -> Result<(SecureKey, SecureKey)> {
+/// Keys for one connection. They need the one-time code and both halves of the
+/// hybrid exchange: X25519 (classical) and ML-KEM-768 (quantum resistant), so
+/// recorded traffic stays closed unless both are broken. The hash of everything
+/// said in the open binds the keys to this very conversation.
+fn session_keys(code: &str, x25519: &[u8; 32], kem: &[u8], hello: &[u8], reply: &[u8]) -> Result<(SecureKey, SecureKey)> {
     let code = normalize_code(code)?;
-    let mut input = Zeroizing::new(Vec::with_capacity(CODE_LEN + 64));
+    let mut input = Zeroizing::new(Vec::with_capacity(CODE_LEN + 96));
     input.extend_from_slice(code.as_bytes());
-    input.extend_from_slice(client_nonce);
-    input.extend_from_slice(host_nonce);
+    input.extend_from_slice(x25519);
+    input.extend_from_slice(kem);
+    let mut transcript = blake3::Hasher::new();
+    transcript.update(hello).update(reply);
+    input.extend_from_slice(transcript.finalize().as_bytes());
     let key = |context: &str| {
         let bytes = Zeroizing::new(blake3::derive_key(context, &input));
         SecureKey::from_slice(bytes.as_slice())
     };
-    Ok((key("KUZGUN sync v1 client to host")?, key("KUZGUN sync v1 host to client")?))
+    Ok((key("KUZGUN sync v2 client to host")?, key("KUZGUN sync v2 host to client")?))
 }
 
 fn send(stream: &mut impl Write, key: &SecureKey, label: &[u8], plain: &[u8]) -> Result<()> {
@@ -435,14 +469,26 @@ fn receive(stream: &mut impl Read, key: &SecureKey, label: &[u8], limit: usize) 
     crypto::decrypt(key, &sealed, label)
 }
 
+const BAD_EXCHANGE: Error = Error::Corrupted("the key exchange did not match");
+
 /// Client side: prove the code, send `mine`, receive the host's vault.
 pub fn request<S: Read + Write>(stream: &mut S, code: &str, mine: &Snapshot) -> Result<Snapshot> {
-    let client_nonce = random_bytes::<32>()?;
+    let secret = StaticSecret::from(random_bytes::<32>()?);
+    let kem = DecapsulationKey768::from_seed(random_bytes::<64>()?.into());
+    // nonce || X25519 public key || ML-KEM public key
+    let mut hello = random_bytes::<32>()?.to_vec();
+    hello.extend_from_slice(PublicKey::from(&secret).as_bytes());
+    hello.extend_from_slice(&kem.encapsulation_key().to_bytes());
     stream.write_all(WIRE_MAGIC)?;
-    stream.write_all(&client_nonce)?;
-    let mut host_nonce = [0u8; 32];
-    stream.read_exact(&mut host_nonce)?;
-    let (up, down) = session_keys(code, &client_nonce, &host_nonce)?;
+    stream.write_all(&hello)?;
+    stream.flush()?;
+    // nonce || X25519 public key || ML-KEM ciphertext
+    let mut reply = vec![0u8; 64 + KEM_CT_BYTES];
+    stream.read_exact(&mut reply)?;
+    let theirs: [u8; 32] = reply[32..64].try_into().map_err(|_| BAD_EXCHANGE)?;
+    let shared = secret.diffie_hellman(&PublicKey::from(theirs));
+    let sealed = Zeroizing::new(kem.decapsulate_slice(&reply[64..]).map_err(|_| BAD_EXCHANGE)?);
+    let (up, down) = session_keys(code, shared.as_bytes(), sealed.as_slice(), &hello, &reply)?;
     send(stream, &up, b"hello", b"KUZGUN")?;
     receive(stream, &down, b"ready", MAX_HELLO)?;
     send(stream, &up, b"snapshot", &encode(mine)?)?;
@@ -461,12 +507,20 @@ pub fn serve<S: Read + Write>(
     if &magic != WIRE_MAGIC {
         return Err(Error::Corrupted("not a KUZGUN sync client"));
     }
-    let mut client_nonce = [0u8; 32];
-    stream.read_exact(&mut client_nonce)?;
-    let host_nonce = random_bytes::<32>()?;
-    stream.write_all(&host_nonce)?;
+    let mut hello = vec![0u8; 64 + KEM_KEY_BYTES];
+    stream.read_exact(&mut hello)?;
+    let theirs: [u8; 32] = hello[32..64].try_into().map_err(|_| BAD_EXCHANGE)?;
+    let key = EncapsulationKey768::new_from_slice(&hello[64..]).map_err(|_| BAD_EXCHANGE)?;
+    let (ciphertext, kem) = key.encapsulate();
+    let kem = Zeroizing::new(kem);
+    let secret = StaticSecret::from(random_bytes::<32>()?);
+    let mut reply = random_bytes::<32>()?.to_vec();
+    reply.extend_from_slice(PublicKey::from(&secret).as_bytes());
+    reply.extend_from_slice(&ciphertext);
+    stream.write_all(&reply)?;
     stream.flush()?;
-    let (up, down) = session_keys(code, &client_nonce, &host_nonce)?;
+    let shared = secret.diffie_hellman(&PublicKey::from(theirs));
+    let (up, down) = session_keys(code, shared.as_bytes(), kem.as_slice(), &hello, &reply)?;
     receive(stream, &up, b"hello", MAX_HELLO)?;
     send(stream, &down, b"ready", b"KUZGUN")?;
     let incoming = decode(&receive(stream, &up, b"snapshot", MAX_MESSAGE)?)?;
@@ -485,6 +539,27 @@ mod tests {
 
     fn login(title: &str, url: &str, user: &str, pass: &str) -> CredentialInput {
         CredentialInput { title: title.into(), url: url.into(), username: user.into(), password: pass.into(), ..Default::default() }
+    }
+
+    #[test]
+    fn open_pages_travel_and_only_the_new_ones_are_offered() {
+        let page = |url: &str| crate::migrator::SessionTab { url: url.into(), title: "t".into(), pinned: false, tag: None, space: String::new(), container: String::new() };
+        let mut here = VaultData { session: vec![page("https://ortak.example/")], ..Default::default() };
+        let there = VaultData { session: vec![page("https://ortak.example/"), page("https://yeni.example/"), page("chrome://x")], ..Default::default() };
+        let report = push(&there, &mut here);
+        assert_eq!(report.tabs.iter().map(|t| t.url.as_str()).collect::<Vec<_>>(), ["https://yeni.example/"]);
+        assert_eq!(here.session.len(), 1, "the interface opens them; the merge does not");
+        assert!(snapshot(&there, 5, 1_000).tabs.is_empty(), "a changes-only package carries no pages");
+    }
+
+    #[test]
+    fn the_hybrid_sizes_are_the_ones_on_the_wire() {
+        let kem = DecapsulationKey768::from_seed([7u8; 64].into());
+        let public = kem.encapsulation_key().to_bytes();
+        assert_eq!(public.len(), KEM_KEY_BYTES);
+        let (ciphertext, secret) = kem.encapsulation_key().encapsulate();
+        assert_eq!(ciphertext.len(), KEM_CT_BYTES);
+        assert_eq!(kem.decapsulate_slice(&ciphertext).unwrap(), secret);
     }
 
     /// Send everything `from` has into `to`.
@@ -767,10 +842,13 @@ mod tests {
         });
         let mut stream = TcpStream::connect(addr).unwrap();
         use std::io::{Read, Write};
-        stream.write_all(b"KZS1").unwrap();
-        stream.write_all(&[7u8; 32]).unwrap();
-        let mut nonce = [0u8; 32];
-        stream.read_exact(&mut nonce).unwrap();
+        // A well-formed hello from someone without the code, then a huge message.
+        let kem = DecapsulationKey768::from_seed([9u8; 64].into());
+        stream.write_all(WIRE_MAGIC).unwrap();
+        stream.write_all(&[7u8; 64]).unwrap();
+        stream.write_all(&kem.encapsulation_key().to_bytes()).unwrap();
+        let mut reply = [0u8; 64 + KEM_CT_BYTES];
+        stream.read_exact(&mut reply).unwrap();
         stream.write_all(&u32::MAX.to_be_bytes()).unwrap();
         assert!(matches!(server.join().unwrap(), Err(Error::Corrupted(_))));
     }

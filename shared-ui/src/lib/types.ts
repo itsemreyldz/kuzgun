@@ -497,9 +497,13 @@ export interface SyncReport {
   exceptions_changed: boolean;
   settings_changed: boolean;
   theme_changed: boolean;
+  /** Pages open on the other device that are not open here. */
+  tabs: OpenTab[];
 }
 
 export interface SyncOffer {
+  /** What other devices see while searching. */
+  name: string;
   address: string;
   code: string;
   link: string;

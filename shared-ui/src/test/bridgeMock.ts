@@ -236,6 +236,7 @@ export const bridgeModule = {
     passwordsCaptureDiscard: fn(),
     syncHostStart: fn(),
     syncHostStop: fn(),
+    syncDiscover: fn(),
     syncConnect: fn(),
     syncExport: fn(),
     syncPickPackage: fn(),

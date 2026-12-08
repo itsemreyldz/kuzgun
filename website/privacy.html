@@ -62,6 +62,8 @@
 <tr><td>Açılıştan kısa süre sonra ve 6 saatte bir</td><td>GitHub (sürüm ve filtre listesi)</td><td>IP adresiniz ve istek bilgisi</td><td>Ayarlar → Otomatik güncelleme</td></tr>
 <tr><td>Ağ optimizasyonunu açtığınızda</td><td>Cloudflare (1.1.1.1), yanıt vermezse Google (8.8.8.8)</td><td>Gezdiğiniz alan adları (şifreli DNS sorgusu)</td><td>Varsayılan olarak kapalıdır</td></tr>
 <tr><td>&quot;Eşleştirme kodu oluştur&quot; dediğinizde (en çok 5 dakika)</td><td>Aynı yerel ağdaki cihazlar</td><td>Bu bilgisayarın bir bağlantı noktasını dinlediği; veri yalnız kodu bilen cihaza, şifreli gider</td><td>İptal edin veya paneli kapatın</td></tr>
+<tr><td>Eşleştirme kodu açıkken</td><td>Yerel ağınızdaki herkes (mDNS duyurusu)</td><td>Rastgele bir KUZGUN adı, yerel IP adresiniz ve kapı numarası; bilgisayar adınız gönderilmez</td><td>Paneli kapatın</td></tr>
+<tr><td>&quot;Yakındaki cihazları bul&quot; dediğinizde</td><td>Yerel ağınız (mDNS araması)</td><td>KUZGUN eşitlemesi arandığı</td><td>Kullanmayın</td></tr>
 <tr><td>&quot;Bağlan ve eşitle&quot; dediğinizde</td><td>Girdiğiniz yerel ağ adresi</td><td>IP adresiniz ve uçtan uca şifreli eşitleme verisi</td><td>Kullanmayın</td></tr>
 <tr><td>Eklenti desteğini açıp eklenti yüklediğinizde</td><td>Eklentinin bağlandığı sunucular</td><td>Eklentinin gönderdikleri</td><td>Varsayılan olarak kapalıdır</td></tr>
 </tbody>
@@ -76,9 +78,10 @@
 <p>Belge görüntüleme bellekte yapılır; diske okunur bir kopya yalnız &quot;Kopya&quot; dediğinizde yazılır. Sahte kimlik cihazda üretilir ve yalnız siz istediğinizde forma yazılır. Hesap kapatma adresleri cihazdaki sabit bir listeden gelir. Değişiklik bildirimi Windows bildirim merkezinde görünür.</p>
 <h2>Parola yöneticisi, pano ve eşitleme</h2>
 <p>&quot;Doldur&quot; dediğinizde parola yalnız kayıtlı olduğu adresteki sayfaya yazılır. Ödeme kartı yalnız siz istediğinizde ve yalnız güvenli sayfalara doldurulur. &quot;Bu sayfadaki girişi kaydet&quot; dediğinizde sayfadaki giriş formu bir kez okunur; siz onaylamadan kaydedilmez. Parola yöneticisi formları arka planda okumaz. Kopyaladığınız kullanıcı adı, parola ve kodlar Windows pano geçmişine ve bulut panosuna alınmaz ve 30 saniye sonra silinir; bu süre içinde bilgisayarınızdaki başka uygulamalar panoyu okuyabilir.</p>
-<p>Eşitleme yalnız siz başlattığınızda çalışır. Yer imleri, klasörler, parolalar, ayarlar, tema ve Kalkan istisnaları gider; geçmiş ve açık sekmeler gitmez.</p>
-<h2>Yer imi içe aktarma</h2>
-<p>Yalnızca siz isterseniz, Chrome, Edge ve Brave'in yer imi dosyaları okunur. Parola, çerez ve geçmiş okunmaz.</p>
+<p>Eşitleme yalnız siz başlattığınızda ve karşı ekrandaki kodu yazdığınızda çalışır. Yer imleri, klasörler, parolalar, ayarlar, tema, Kalkan istisnaları ve açık sekmelerin adresleri gider (gizli ve konteyner sekmeleri hariç); geçmiş gitmez. Ağdaki bağlantı X25519 ve ML-KEM-768 ile birlikte şifrelenir.</p>
+<h2>Başka tarayıcıdan geçiş</h2>
+<p>Yalnızca siz isterseniz, Chrome, Edge, Brave ve Firefox'un yer imi ve açık sekme dosyaları okunur. Çerez ve geçmiş aktarılmaz. Diğer tarayıcının parola deposu açılmaz; parolalar yalnız o tarayıcıdan sizin dışa aktarıp seçtiğiniz CSV dosyasından alınır.</p>
+<p>Kopyalanan kargo numarası kartı açıksa pano yalnız yeni sekme sayfası göründüğünde okunur ve içeriği bir yere gönderilmez.</p>
 <h2>KUZGUN'un denetleyemedikleri</h2>
 <ul>
 <li>Sayfalar Microsoft Edge <strong>WebView2</strong> çalışma zamanıyla çizilir. Bu bileşenin davranışı ve güncellemeleri Microsoft'un koşullarına ve Windows ayarlarınıza tabidir.</li>

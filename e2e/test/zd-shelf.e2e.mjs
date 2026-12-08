@@ -110,13 +110,13 @@ describe('KUZGUN desktop — cards, dock, sweeper and weekly count', function ()
 
   it('keeps this week’s blocked count in the vault', async () => {
     await openTab(`${site.url}`, 'Kuzgun Test Sayfası');
-    await until('something blocked', async () => (await invoke('weekly_summary')) > 0, { timeout: 20000 });
+    await until('something blocked', async () => (await invoke('privacy_summary')).week > 0, { timeout: 20000 });
     await sleep(1500);
-    const before = await invoke('weekly_summary');
+    const before = (await invoke('privacy_summary')).week;
     await click('[aria-label="Kasayı kilitle"]');
     await unlock(PASSWORD);
     // Written once: neither lost nor counted twice.
-    assert.equal(await invoke('weekly_summary'), before);
+    assert.equal((await invoke('privacy_summary')).week, before);
     await click('[aria-label="Yeni sekme"]');
     await until('weekly card', async () => /BUGÜN KORUNAN GİZLİLİK[\s\S]*TAHMİNİ/.test(await text('[data-testid="start-page"]')), { timeout: 15000 });
     await shot('hafta');

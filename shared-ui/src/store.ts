@@ -295,6 +295,8 @@ export interface UIState {
   importBookmarks: (sources: string[]) => Promise<void>;
   /** Add tabs brought from another browser, not yet loaded. */
   addAsleep: (pages: { url: string; title: string }[]) => void;
+  /** Write the open tabs into the vault now (before they are sent to another device). */
+  flushSession: () => Promise<void>;
   /** The network in use has no password. */
   openWifi: boolean;
   /** Open an unencrypted page held back on an open network. */
@@ -1872,6 +1874,8 @@ export const useUI = create<UIState>((set, get) => {
         fail(e);
       }
     },
+
+    flushSession: () => saveSessionNow(),
 
     addAsleep(pages) {
       const made = pages.map((p) => withDefaults(makeTab({ id: newId(), url: p.url, ...(p.title ? { title: p.title } : {}), asleep: true })));

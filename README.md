@@ -86,10 +86,10 @@ Aşağıdaki görsellerin tümü çalışan uygulamadan, boş bir deneme kasası
 
 **Sunucusuz cihaz eşitleme**
 
-* Aynı ağdaki iki bilgisayar tek seferlik bir kodla doğrudan eşleşir, ya da şifreli bir
-  `.kuzgun-sync` dosyası taşırsınız (XChaCha20-Poly1305). Sunucu ve hesap yoktur.
-* Yer imleri, klasörler, parolalar, ayarlar, tema ve Kalkan istisnaları eşitlenir; geçmiş ve sekmeler
-  gönderilmez. Aynı kayıt iki yerde değiştiyse yeni olan kalır.
+* Aynı ağdaki iki bilgisayar birbirini bulur ve ekrandaki tek seferlik kodla doğrudan eşleşir
+  (X25519 + ML-KEM-768), ya da şifreli bir `.kuzgun-sync` dosyası taşırsınız. Sunucu ve hesap yoktur.
+* Yer imleri, klasörler, parolalar, ayarlar, tema, Kalkan istisnaları ve açık sekmeler eşitlenir;
+  geçmiş gönderilmez. Aynı kayıt iki yerde değiştiyse yeni olan kalır.
 
 **Eklentiler**
 
@@ -183,9 +183,10 @@ Aşağıdakiler geliştirme dalındadır; yukarıdaki indirme bağlantılarında
 
 * Şimdilik yalnızca **Windows**. Android ve iOS klasörleri iskelet aşamasındadır; parola yöneticisi
   ve eşitleme ekranları orada yoktur.
-* Eşitleme **kendiliğinden çalışmaz**: her seferinde siz başlatırsınız. Diğer cihaz otomatik
-  bulunmaz (bağlantı veya adres girilir) ve KUZGUN, QR kodunu kamerayla okumaz.
-* Parola yöneticisi formları kendiliğinden doldurmaz ve başka tarayıcılardan parola aktarmaz.
+* Eşitleme **kendiliğinden çalışmaz**: her seferinde siz başlatır ve kodu yazarsınız. KUZGUN, QR
+  kodunu kamerayla okumaz.
+* Parola yöneticisi formları kendiliğinden doldurmaz; başka tarayıcıdan parolalar yalnız onun CSV
+  dışa aktarımıyla alınır.
 * Eklentiler için **mağaza ve otomatik güncelleme yoktur**, arşiv imzaları doğrulanmaz ve her Chrome
   eklenti özelliği çalışmayabilir. Bir siteye erişim verdiğiniz eklenti, orada yazdığınız veya
   doldurduğunuz parolaları da okuyabilir.
@@ -281,10 +282,11 @@ All images below come from the running app, with an empty throw-away vault.
 
 **Serverless device sync**
 
-* Two computers on the same network pair directly with a one-time code, or you carry an encrypted
-  `.kuzgun-sync` file across (XChaCha20-Poly1305). No server, no account.
-* Bookmarks, folders, passwords, settings, theme and Shield exceptions are synced; history and tabs
-  are not sent. If a record changed on both sides, the newer one wins.
+* Two computers on the same network find each other and pair directly with the one-time code on
+  screen (X25519 + ML-KEM-768), or you carry an encrypted `.kuzgun-sync` file across. No server, no
+  account.
+* Bookmarks, folders, passwords, settings, theme, Shield exceptions and open tabs are synced; history
+  is not sent. If a record changed on both sides, the newer one wins.
 
 **Extensions**
 
@@ -378,10 +380,10 @@ The following is on the development branch; it is **not** in the v0.2.0 download
 
 * **Windows only** for now. The Android and iOS folders are skeletons; they have no password manager or
   sync screens.
-* Sync is **not automatic**: you start it each time. The other device is not discovered for you (you
-  enter the link or address), and KUZGUN does not scan the QR code with a camera.
-* The password manager does not fill forms by itself and does not import passwords from other
-  browsers.
+* Sync is **not automatic**: you start it each time and type the code. KUZGUN does not scan the QR
+  code with a camera.
+* The password manager does not fill forms by itself; passwords move from another browser only
+  through its CSV export.
 * Extensions have **no store and no automatic updates**, archive signatures are not verified, and not
   every Chrome extension feature works. An extension you give access to a site can also read the
   passwords typed or filled there.

@@ -47,6 +47,7 @@ mod pairing;
 mod containers;
 mod home;
 mod mini;
+mod nearby;
 mod network;
 mod moving;
 mod panes;
@@ -1248,6 +1249,7 @@ macro_rules! app_handlers {
             passwords::passwords_capture_discard,
             pairing::sync_host_start,
             pairing::sync_host_stop,
+            pairing::sync_discover,
             pairing::sync_connect,
             pairing::sync_export,
             pairing::sync_pick_package,

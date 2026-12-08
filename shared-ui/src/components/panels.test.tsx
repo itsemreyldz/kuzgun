@@ -32,6 +32,7 @@ const meta = (over: Partial<CredentialMeta> = {}): CredentialMeta => ({
 });
 
 const report = (over: Partial<SyncReport> = {}): SyncReport => ({
+  tabs: [],
   bookmarks_added: 0,
   bookmarks_updated: 0,
   bookmarks_removed: 0,
@@ -237,6 +238,7 @@ describe('device sync', () => {
     });
     b.syncHostStop.mockResolvedValue(undefined);
     b.syncHostStart.mockResolvedValue({
+      name: 'KUZGUN-7F3A',
       address: '192.168.1.20:50123',
       code: 'ABCDE-FGHJK-MNPQR-STVWX',
       link: 'kuzgun-sync://192.168.1.20:50123#ABCDE-FGHJK-MNPQR-STVWX',
@@ -275,6 +277,21 @@ describe('device sync', () => {
     render(<SyncDrawer />);
     await act(async () => hear({ state: 'expired', report: null }));
     expect(await screen.findByRole('alert')).toHaveTextContent('süresi doldu');
+  });
+
+  it('picks a nearby device and brings its open pages along unloaded', async () => {
+    unlocked();
+    const user = userEvent.setup();
+    b.syncDiscover.mockResolvedValue([{ name: 'KUZGUN-7F3A', address: '192.168.1.20:50123' }]);
+    b.syncConnect.mockResolvedValue({ report: report({ tabs: [{ url: 'https://oteki.example/', title: 'Öteki' }] }), view: makeVault() });
+    render(<SyncDrawer />);
+    await user.click(screen.getByRole('button', { name: 'Yakındaki cihazları bul' }));
+    await user.click(await screen.findByRole('button', { name: 'Seç' }));
+    await user.type(screen.getByRole('textbox', { name: /Kod/ }), 'ABCDE');
+    await user.click(screen.getByRole('button', { name: 'Bağlan ve eşitle' }));
+    expect(b.syncConnect).toHaveBeenCalledWith('192.168.1.20:50123', 'ABCDE');
+    expect(await screen.findByRole('status')).toHaveTextContent('1 açık sekme alındı');
+    expect(s().tabs.some((t) => t.url === 'https://oteki.example/' && t.asleep)).toBe(true);
   });
 
   it('connects to another device and reports what changed', async () => {
