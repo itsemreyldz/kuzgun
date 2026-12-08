@@ -1301,7 +1301,9 @@ export const useUI = create<UIState>((set, get) => {
           }));
           break;
         case 'audio':
-          patchTab(ev.id, (t) => (t.playing === ev.playing && t.muted === ev.muted ? t : { ...t, playing: ev.playing, muted: ev.muted }));
+          // Only KUZGUN mutes a page, so the engine's `muted` just echoes an order of
+          // ours (a tab's own choice, or a silent mode) and is not taken as a choice.
+          patchTab(ev.id, (t) => (t.playing === ev.playing ? t : { ...t, playing: ev.playing }));
           break;
         case 'refused':
           set({ toast: `Tehlikeli dosya engellendi: "${ev.file_name}" belge gibi görünen bir program.` });

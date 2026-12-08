@@ -72,7 +72,30 @@ describe('KUZGUN desktop — work spaces and background pages', function () {
     await grid.waitForExist({ reverse: true, timeout: 5000 });
   });
 
+  it('silences, hides distracting tabs and warms pages in an ambient mode', async () => {
+    const reading = await openTab(`${site.url}makale`);
+    await click('[aria-label="Yeni sekme"]');
+    await typeAddress('https://www.youtube.com/');
+    await until('the video tab is named', async () => (await tabNames()).some((n) => /youtube/i.test(n)), { timeout: 30000 });
+    const count = (await tabNames()).length;
+    await palette('Ortam modu: Kütüphane');
+    await until('the video tab leaves the strip', async () => (await tabNames()).length === count - 1);
+    await onPage(`${site.url}makale`);
+    assert.match(await (await $('[aria-label="Ortam: Kütüphane"]')).getText(), /1 gizli/);
+    const warm = () => paneRead(reading.label, "document.querySelector('[data-kz-warm]')?.style.opacity || ''");
+    await until('warm light', async () => (await warm()) === '0.12');
+    await until('engine muted', () => invoke('e2e_pane_muted', { id: id(reading) }));
+    await shot('ortam-kutuphane');
+
+    await palette('Ortam modu: Ev');
+    await until('every tab again', async () => (await tabNames()).length === count);
+    await until('light gone', async () => (await warm()) === '');
+    await until('engine unmuted', async () => !(await invoke('e2e_pane_muted', { id: id(reading) })));
+  });
+
   it('gives each work space its own tabs and unloads the ones left behind', async () => {
+    await click(`[data-tab="${id(daily)}"]`);
+    await onPage(`${site.url}second`);
     // Empty start tabs are not kept when a space is left.
     const before = (await tabNames()).filter((n) => !n.startsWith('Yeni Sekme'));
     await palette('Çalışma alanına geç: İş / Geliştirme');

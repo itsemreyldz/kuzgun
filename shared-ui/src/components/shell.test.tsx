@@ -181,6 +181,15 @@ describe('ambient modes and the digital sunset', () => {
     expect(bridge.paneSetAudio).toHaveBeenLastCalledWith(expect.any(String), false, 100);
   });
 
+  it('does not take the engine echo of its own silence as the user muting', () => {
+    unlocked([tab('a')]);
+    act(() => ui().setAmbient('library'));
+    act(() => ui().applyPaneEvent({ kind: 'audio', id: 'a', playing: false, muted: true }));
+    act(() => ui().setAmbient('home'));
+    expect(ui().tabs[0]!.muted).toBe(false);
+    expect(bridge.paneSetAudio).toHaveBeenLastCalledWith('a', false, 100);
+  });
+
   it('turns pages dark at night and back afterwards', () => {
     unlocked([tab('a')]);
     act(() => ui().setAmbient('night'));
