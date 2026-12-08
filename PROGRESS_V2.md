@@ -147,10 +147,11 @@ node --test "website/test/*.test.mjs" "scripts/test/*.test.mjs"
 
 ## Bilinen engeller ve bu bilgisayarın durumu
 
-`node scripts/doctor.mjs` güncel durumu verir. 2026-12-08'de:
+`node scripts/doctor.mjs` güncel durumu verir. 2026-12-09'da:
 
-- JDK, Android SDK/NDK ve FFmpeg **kurulu değil**. Faz 19–20'den önce kurulum için kullanıcıya sorulur
-  (Android SDK lisansı kabulü gerekir).
+- JDK 17 kurulu (Eclipse Adoptium; `JAVA_HOME` ayarlı değil), Rust Android hedefleri kurulu. Android SDK/NDK,
+  Gradle, cargo-ndk ve FFmpeg **kurulu değil**; kurulum için kullanıcıya soruldu (Android SDK lisansı kabulü
+  gerekir). Faz 18–20 buna bağlı.
 - `android-client/` çalışan bir uygulama değil, UniFFI iskeletidir. Tauri'nin çoklu-webview özelliği
   mobilde yoktur; Faz 18–19 için sayfa görünümü Android tarafında ayrıca yazılmalıdır.
 - Kasa SQLite değil, atomik A/B şifreli dosyadır ve öyle kalır. SQLCipher bu bilgisayarda derlenemiyor (OpenSSL
