@@ -50,7 +50,7 @@ describe('dictionaries', () => {
 
 describe('wording', () => {
   // Model prompts and the stories of the decoy screen are long on purpose.
-  const shown = [...sources((file) => !/\/(ai\.ts|GhostDecoy\.tsx)$/.test(file))];
+  const shown = [...sources((file) => !/\/(ai\.ts|agent\.ts|GhostDecoy\.tsx)$/.test(file))];
 
   it('keeps every text short enough to read at a glance', () => {
     expect(shown.filter((s) => s.length > 120)).toEqual([]);

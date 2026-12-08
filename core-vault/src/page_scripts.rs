@@ -22,6 +22,7 @@ pub const VOLUME_JS: &str = include_str!("page_scripts/volume.js");
 pub const PAGE_FILES_JS: &str = include_str!("page_scripts/page_files.js");
 pub(crate) const TOOLS_JS: &str = include_str!("page_scripts/tools.js");
 const CARD_FILL_JS: &str = include_str!("page_scripts/card_fill.js");
+const AGENT_JS: &str = include_str!("page_scripts/agent.js");
 pub const LOGIN_CAPTURE_JS: &str = include_str!("page_scripts/login_capture.js");
 
 /// The file's function expression without its trailing semicolon, ready to call.
@@ -51,6 +52,11 @@ pub struct ToolsConfig {
 pub fn tools_install(config: &ToolsConfig) -> String {
     let Ok(json) = serde_json::to_string(config) else { return String::new() };
     format!("try {{ ({})(send, {json}); }} catch (_) {{}}", expression(&crate::lang::localize_script(TOOLS_JS, crate::lang::current())))
+}
+
+/// One request of the page agent (`agent.js`): the operation and its argument as JSON.
+pub fn agent(op: &str, args: &serde_json::Value) -> String {
+    format!("{}({}, {args})", expression(AGENT_JS), serde_json::Value::from(op))
 }
 
 /// Fill the payment form of the page. Evaluates to `"ok"`, `"no_form"` or `"insecure"`.

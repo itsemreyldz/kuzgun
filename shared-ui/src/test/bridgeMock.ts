@@ -222,6 +222,7 @@ export const bridgeModule = {
     sitePrefs: fn(),
     sitePrefsSet: fn(),
     focusReady: fn(),
+    agentPage: fn(),
     boardsList: fn(),
     boardSave: fn(),
     boardRemove: fn(),

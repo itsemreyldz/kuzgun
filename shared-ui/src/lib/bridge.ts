@@ -383,6 +383,7 @@ export const bridge = {
   sitePrefs: (url: string) => call<SitePrefs>('site_prefs', { url }),
   sitePrefsSet: (url: string, prefs: SitePrefs) => call<VaultView>('site_prefs_set', { url, prefs }),
   focusReady: (url: string) => call<boolean>('focus_ready', { url }),
+  agentPage: <T,>(pane: string, op: string, args: object) => call<T>('agent_page', { pane, op, args }),
   boardsList: () => call<Board[]>('boards_list'),
   boardSave: (board: Board) => call<void>('board_save', { board }),
   boardRemove: (id: string) => call<void>('board_remove', { id }),

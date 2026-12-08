@@ -220,6 +220,7 @@ macro_rules! app_handlers {
             pagetools::site_prefs,
             pagetools::site_prefs_set,
             pagetools::focus_ready,
+            agent::agent_page,
             vault_records::boards_list,
             vault_records::board_save,
             vault_records::board_remove,

@@ -83,6 +83,7 @@ export function paletteItems(): PaletteItem[] {
   cmd(tx('Sepet (topla ve sürükle)'), () => s.setPanel('basket'));
   cmd(tx('Çevrimdışı çanta (sayfayı sakla, eski kopyaları oku)'), () => s.setPanel('bag'));
   cmd(tx('Yerel hafıza (okuduklarınızda arayın)'), () => s.setPanel('memory'));
+  cmd(tx('Sayfa ajanı'), () => s.setPanel('agent'));
   cmd(tx('Takip ve makrolar (fiyat gözcüsü, çoklu sayfa)'), () => s.setPanel('auto'));
   s.vault?.data.macros.forEach((m, i) => cmd(tx('Makro: {0}', m.name), () => s.runMacro(i), i < 9 ? `Alt ⇧ ${i + 1}` : undefined));
   cmd(tx('Panodaki biçimi temizle'), () => void s.plainClipboard());

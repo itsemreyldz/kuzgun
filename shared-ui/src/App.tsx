@@ -46,6 +46,7 @@ const StationDrawer = lazy(() => import('./components/StationDrawer'));
 const BasketDrawer = lazy(() => import('./components/BasketDrawer'));
 const BagDrawer = lazy(() => import('./components/BagDrawer'));
 const MemoryDrawer = lazy(() => import('./features/memory/MemoryDrawer'));
+const AgentDrawer = lazy(() => import('./features/agent/AgentDrawer'));
 const AutomationDrawer = lazy(() => import('./components/AutomationDrawer'));
 
 function NativeRequired() {
@@ -276,6 +277,7 @@ function Overlays() {
         {panel === 'basket' && <BasketDrawer />}
         {panel === 'bag' && <BagDrawer />}
         {panel === 'memory' && <MemoryDrawer />}
+        {panel === 'agent' && <AgentDrawer />}
         {panel === 'auto' && <AutomationDrawer />}
       </Suspense>
       </ModuleBoundary>

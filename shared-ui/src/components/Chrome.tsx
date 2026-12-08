@@ -208,6 +208,7 @@ function MoreButton() {
       { label: tx('Sayfayı özetle'), icon: <SparkIcon width={14} height={14} />, run: () => void s.summarize() },
       { label: tx('Okuma görünümü'), icon: <NoteIcon width={14} height={14} />, run: () => s.toggleReading() },
       { label: tx('Yerel yardımcı'), icon: <SparkIcon width={14} height={14} />, run: () => s.setPanel('ai') },
+      { label: tx('Sayfa ajanı'), icon: <SparkIcon width={14} height={14} />, run: () => s.setPanel('agent') },
       { label: tx('Medya ve sesli dinle'), icon: <VolumeIcon width={14} height={14} />, run: () => s.setPanel('media') },
       { label: tx('Sepet'), icon: <FolderIcon width={14} height={14} />, run: () => s.setPanel('basket') },
       { label: tx('Çevrimdışı çanta'), icon: <FolderIcon width={14} height={14} />, run: () => s.setPanel('bag') },
