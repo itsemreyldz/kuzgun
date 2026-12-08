@@ -178,6 +178,8 @@ export interface PaneSpec {
   private: boolean;
   container?: string;
   rect: PaneRect | null;
+  /** The latest `kept` mark heard for this tab. */
+  kept?: number;
 }
 
 /** Same names as `Shortcut` in src-tauri/src/shortcuts.rs. */
@@ -220,6 +222,8 @@ export type PaneEvent =
   | { kind: 'lookalike'; id: string; url: string; shown: string; imitates: string | null }
   | { kind: 'audio'; id: string; playing: boolean; muted: boolean }
   | { kind: 'refused'; id: string; file_name: string }
+  | { kind: 'local_link'; id: string }
+  | { kind: 'kept'; id: string; url: string; mark: number }
   | { kind: 'gesture'; id: string; gesture: 'back' | 'forward' | 'close' }
   /** The user wants to know where a link leads; x/y are relative to the pane. */
   | { kind: 'peek'; id: string; url: string; x: number; y: number }

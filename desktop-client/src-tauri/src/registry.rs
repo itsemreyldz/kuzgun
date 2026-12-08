@@ -50,6 +50,7 @@ macro_rules! app_handlers {
             download_cancel,
             download_resume,
             download_hash,
+            local_files::take_opened,
             fetching::download_url,
             fetching::download_split,
             media::page::page_files,

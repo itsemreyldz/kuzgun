@@ -9,7 +9,16 @@ import { ROOT, session, shot, sleep, until, views } from './helpers.mjs';
 
 const APP_SRC = join(ROOT, '..', 'target', 'debug', 'kuzgun-desktop.exe');
 const RUN_DIR = join(ROOT, 'run');
-const APP = join(RUN_DIR, 'kuzgun-desktop.exe');
+export const APP = join(RUN_DIR, 'kuzgun-desktop.exe');
+/**
+ * Processes of the test copy only, never a KUZGUN the developer is using. The
+ * path reaches PowerShell through the environment, so no quoting can break it.
+ */
+const ours = (then) =>
+  execFileSync('powershell', ['-NoProfile', '-Command', `Get-Process kuzgun-desktop -ErrorAction SilentlyContinue | Where-Object { $_.Path -like (Join-Path $env:KZ_RUN_DIR '*') } | ${then}; exit 0`], {
+    encoding: 'utf8',
+    env: { ...process.env, KZ_RUN_DIR: RUN_DIR },
+  }).trim();
 const EDGE_DRIVER = join(ROOT, 'drivers', 'msedgedriver.exe');
 const PORT = 4444;
 
@@ -48,8 +57,7 @@ export async function startApp() {
   });
   // No setWindowSize: msedgedriver emulates the viewport instead of resizing the window, which would
   // desynchronise CSS pixels from the native webview bounds this suite compares them with.
-  const out = execFileSync('powershell', ['-NoProfile', '-Command', "(Get-Process kuzgun-desktop | Select -First 1).Id"], { encoding: 'utf8' });
-  session.pid = Number(out.trim());
+  session.pid = Number(ours('Select-Object -First 1 -ExpandProperty Id'));
   if (!session.pid) throw new Error('app process not found');
 }
 
@@ -64,17 +72,14 @@ export async function unlock(password) {
 /** Close the app, start it again and open the vault. */
 export async function restart(password) {
   await session.browser.deleteSession();
-  await until(
-    'app closed',
-    () => !execFileSync('tasklist', ['/FI', 'IMAGENAME eq kuzgun-desktop.exe'], { encoding: 'utf8' }).includes('kuzgun-desktop.exe'),
-    { timeout: 20000, interval: 500 },
-  );
+  await until('app closed', () => !ours('Select-Object -ExpandProperty Id'), { timeout: 20000, interval: 500 });
   await startApp();
   await unlock(password);
 }
 
 function killStragglers() {
-  for (const name of ['kuzgun-desktop.exe', 'msedgedriver.exe', 'tauri-driver.exe']) {
+  ours('Stop-Process -Force');
+  for (const name of ['msedgedriver.exe', 'tauri-driver.exe']) {
     try {
       execFileSync('taskkill', ['/F', '/IM', name, '/T'], { stdio: 'ignore' });
     } catch {

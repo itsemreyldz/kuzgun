@@ -155,6 +155,7 @@ const part: Dictionary = {
   "Öneriyi kapat": "Fermer la suggestion",
   "Kopyalanan bağlantıyı öner": "Proposer les liens copiés",
   "KUZGUN’a döndüğünüzde panodaki web adresini açmayı önerir": "Au retour dans KUZGUN, propose d’ouvrir l’adresse du presse-papiers",
+  "Yalnız sizin açtığınız dosya gösterilir; bağlantıdaki dosya açılmadı.": "Seul le fichier que vous avez ouvert est affiché ; le fichier lié n’a pas été ouvert.",
 };
 
 export default part;

@@ -96,6 +96,22 @@ export function sessionSlice(ctx: Context) {
       }
     },
 
+    async openHanded() {
+      // Behind the lock or the panic screen they wait in the shell.
+      if (get().phase !== 'unlocked' || get().ghost) return;
+      const handed = (await bridge.takeOpened().catch(() => null)) ?? [];
+      for (const item of handed) {
+        if (item.kind === 'package') {
+          set({ syncFile: item.path });
+          get().setPanel('sync');
+          continue;
+        }
+        const blank = get().tabs.find((t) => t.id === get().activeTabId && !t.url && !t.view);
+        get().newTab({ url: item.url });
+        if (blank) get().closeTab(blank.id);
+      }
+    },
+
     fromTray(action) {
       const s = get();
       if (s.phase !== 'unlocked' || s.welcome) return;

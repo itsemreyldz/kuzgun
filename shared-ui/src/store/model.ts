@@ -57,6 +57,7 @@ export const initial = {
   busy: false,
   toast: null,
   ghost: false,
+  syncFile: null,
   dockOpen: null,
   dockLive: [] as string[],
   switcher: null,

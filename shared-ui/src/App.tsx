@@ -87,7 +87,7 @@ function usePaneTabs() {
   const live = phase === 'unlocked' && !ghost;
   useEffect(() => {
     // A sleeping or blocked tab sends no address: its webview is discarded.
-    const pages = tabs.map((t) => ({ id: t.id, url: isLive(t) ? t.url : '', isPrivate: t.isPrivate, container: t.container }));
+    const pages = tabs.map((t) => ({ id: t.id, url: isLive(t) ? t.url : '', isPrivate: t.isPrivate, container: t.container, kept: t.kept }));
     // Pinned apps the user opened keep their page until they are unpinned.
     const apps = dock.map((url) => ({ id: dockPaneId(url), url, isPrivate: false }));
     panes.setTabs(live ? [...pages, ...apps] : []);
@@ -309,6 +309,7 @@ function Browser() {
     void useUI.getState().pollShield();
     void useUI.getState().refreshDownloads();
     void useUI.getState().wakeSnoozed();
+    void useUI.getState().openHanded();
   }, []);
 
   return (

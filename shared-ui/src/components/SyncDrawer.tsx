@@ -84,6 +84,13 @@ export default function SyncDrawer() {
   const [picked, setPicked] = useState<string | null>(null);
   const [nearby, setNearby] = useState<{ name: string; address: string }[] | null>(null);
   const [packageCode, setPackageCode] = useState('');
+  const handed = useUI((s) => s.syncFile);
+  // A package opened from the file manager arrives already chosen.
+  useEffect(() => {
+    if (!handed) return;
+    setPicked(handed);
+    useUI.setState({ syncFile: null });
+  }, [handed]);
 
   useEffect(() => {
     const finished = (e: SyncEvent) => {

@@ -96,6 +96,10 @@ Kasa şeması değişince Android ve iOS modelleri de güncellenir; yoksa mobild
   sayfaya gerçek bir tuş vuruşu göndermelidir.
 * Yeniden başlatma `request_restart` ile yapılır: ana iş parçacığında `restart` çıkış olayını atlar ve
   kopyalanan parola panoda kalır.
+* İndirmeye dönüşen adres için geç gelen `panes_sync` indirmeyi ikinci kez başlatır: sekmenin `kept` işareti
+  adresiyle **aynı güncellemede** değişir ve kabuk daha eski işaretli istekle gezinmez.
+* Diskteki dosyayı yalnız işletim sisteminin KUZGUN'a verdiği yol açar (`local_files.rs`); `file:` adresi
+  adres çubuğundan veya sayfadan açılmaz.
 
 ## 3. Tasarım sistemi — "Executive Dark Pro"
 

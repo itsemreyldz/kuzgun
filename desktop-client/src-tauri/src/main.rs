@@ -41,6 +41,7 @@ mod governor;
 mod guards;
 mod hello;
 mod local_ai;
+mod local_files;
 mod media;
 mod station;
 mod ocr;
@@ -386,7 +387,8 @@ fn single_instance(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri:
     if std::env::var_os("KUZGUN_E2E_SECOND_INSTANCE").is_some() {
         return builder;
     }
-    builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+    builder.plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
+        local_files::received_while_running(app, args, Path::new(&cwd));
         if let Some(w) = app.get_webview_window("main") {
             let _ = w.unminimize();
             let _ = w.set_focus();
@@ -395,6 +397,7 @@ fn single_instance(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri:
 }
 
 fn main() {
+    local_files::receive(std::env::args_os().map(|a| a.to_string_lossy().into_owned()), &std::env::current_dir().unwrap_or_default());
     single_instance(tauri::Builder::default())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())

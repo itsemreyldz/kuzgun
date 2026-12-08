@@ -44,6 +44,11 @@
     ],
     "createUpdaterArtifacts": true,
     "category": "Utility",
+    "fileAssociations": [
+      { "ext": ["pdf"], "name": "KUZGUN PDF", "description": "PDF", "role": "Viewer" },
+      { "ext": ["html", "htm"], "name": "KUZGUN HTML", "description": "HTML", "role": "Viewer" },
+      { "ext": ["kuzgun-vault"], "name": "KUZGUN Vault", "description": "KUZGUN", "role": "Editor" }
+    ],
     "shortDescription": "KUZGUN — Zero Trace. Pure Speed.",
     "longDescription": "KUZGUN is a local-first, end-to-end encrypted, serverless browser OS. İz Bırakma. Görünmez Kal.",
     "copyright": "© KUZGUN",

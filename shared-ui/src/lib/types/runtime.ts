@@ -91,6 +91,9 @@ export interface PageFile {
   height: number;
 }
 
+/** A file the operating system handed to KUZGUN. */
+export type Opened = { kind: 'page'; url: string } | { kind: 'package'; path: string };
+
 /** Why a tab shows an error screen instead of its page. */
 export interface TabError {
   code: 'dns' | 'connect' | 'timeout' | 'offline' | 'certificate' | 'engine' | 'blocked' | 'lookalike' | 'insecure';
@@ -132,6 +135,8 @@ export interface Tab {
   volume: number;
   /** When this tab's countdown ends (ms), if one is running. */
   alarmAt: number | null;
+  /** Mark of its last address that became a download (see the `kept` pane event). */
+  kept?: number;
 }
 
 /** Game mode ("Gamer Pulse"): on by the switch, or because a full-screen game runs. */

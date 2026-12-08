@@ -82,6 +82,8 @@ export interface UIState {
   xray: boolean;
   themeOpen: boolean;
   panel: Panel | null;
+  /** A package file waiting for the import panel. */
+  syncFile: string | null;
   paletteOpen: boolean;
   shieldOpen: boolean;
   clearOpen: boolean;
@@ -115,6 +117,8 @@ export interface UIState {
   toggleReading: (id?: string) => void;
   /** An entry of the tray menu. */
   fromTray: (action: string) => void;
+  /** Open what the operating system handed to KUZGUN. */
+  openHanded: () => Promise<void>;
   unlock: (password: string) => Promise<boolean>;
   unlockWithDevice: () => Promise<void>;
   restoreVault: (path: string, password: string) => Promise<void>;

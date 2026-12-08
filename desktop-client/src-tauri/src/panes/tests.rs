@@ -11,11 +11,11 @@ fn rect(x: f64) -> PaneRect {
 }
 
 fn spec(id: &str, u: &str, r: Option<PaneRect>) -> PaneSpec {
-    PaneSpec { id: id.into(), url: u.into(), private: false, container: String::new(), rect: r }
+    PaneSpec { id: id.into(), url: u.into(), private: false, container: String::new(), rect: r, kept: 0 }
 }
 
 fn entry(u: &str, shown: bool, r: Option<PaneRect>) -> PaneEntry {
-    PaneEntry { url: u.into(), committed: u.into(), blocked: None, private: false, container: String::new(), shown, rect: r }
+    PaneEntry { url: u.into(), committed: u.into(), blocked: None, private: false, container: String::new(), shown, rect: r, kept: 0 }
 }
 
 // ── validation ──
@@ -193,9 +193,24 @@ fn a_navigation_that_became_a_download_does_not_reload_the_page() {
     // The engine announced "/file", then turned it into a download.
     let mut live = HashMap::new();
     live.insert("a".to_string(), entry("https://a.example/file", true, Some(rect(0.0))));
-    live.get_mut("a").unwrap().keep_document("https://a.example/".into());
+    live.get_mut("a").unwrap().keep_document("https://a.example/".into(), 7);
     let ui = [spec("a", "https://a.example/", Some(rect(0.0)))];
     assert!(plan(&live, &ui, FALLBACK).is_empty());
+}
+
+#[test]
+fn a_late_echo_of_a_download_address_does_not_start_it_again() {
+    let mut live = HashMap::new();
+    live.insert("a".to_string(), entry("https://a.example/file", true, Some(rect(0.0))));
+    live.get_mut("a").unwrap().keep_document("https://a.example/".into(), 7);
+    // Sent before the interface had heard that the address became a download,
+    // also when the address was a redirect on the way there.
+    for stale in ["https://a.example/file", "https://a.example/link"] {
+        assert!(plan(&live, &[spec("a", stale, Some(rect(0.0)))], FALLBACK).is_empty(), "{stale}");
+    }
+    // Asked for again on purpose, after hearing of it.
+    let again = PaneSpec { kept: 7, ..spec("a", "https://a.example/file", Some(rect(0.0))) };
+    assert_eq!(plan(&live, &[again], FALLBACK), vec![Op::Navigate { id: "a".into(), url: "https://a.example/file".into() }]);
 }
 
 #[test]

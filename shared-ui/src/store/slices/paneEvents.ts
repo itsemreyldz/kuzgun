@@ -14,8 +14,12 @@ export function paneEventsSlice(ctx: Context) {
   const { set, get, patchTab, fail, forgetModes, settle } = ctx;
   return {
     applyPaneEvent(ev) {
+      // Address and mark change in one step, whatever is on screen: the shell ignores
+      // wishes older than the mark, so the old address must never travel with it.
+      if (ev.kind === 'kept') patchTab(ev.id, (t) => ({ ...t, url: ev.url, title: t.url === ev.url ? t.title : titleFor(ev.url), kept: ev.mark }));
       if (get().ghost && ev.kind !== 'ghost') return;
       switch (ev.kind) {
+        case 'kept':
         case 'location':
           // The page moved on its own (link, redirect, script): follow it without re-navigating.
           patchTab(ev.id, (t) => (t.url === ev.url ? t : { ...t, url: ev.url, title: titleFor(ev.url), reading: false, error: null }));
@@ -125,6 +129,9 @@ export function paneEventsSlice(ctx: Context) {
           // Only KUZGUN mutes a page, so the engine's `muted` just echoes an order of
           // ours (a tab's own choice, or a silent mode) and is not taken as a choice.
           patchTab(ev.id, (t) => (t.playing === ev.playing ? t : { ...t, playing: ev.playing }));
+          break;
+        case 'local_link':
+          set({ toast: tx('Yalnız sizin açtığınız dosya gösterilir; bağlantıdaki dosya açılmadı.') });
           break;
         case 'refused':
           set({ toast: tx('Tehlikeli dosya engellendi: "{0}" belge gibi görünen bir program.', ev.file_name) });

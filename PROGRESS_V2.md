@@ -27,7 +27,14 @@ node --test "website/test/*.test.mjs" "scripts/test/*.test.mjs"
 - [x] Faz 3 — okuma modu, bölünmüş ekran, çalışma alanları, kaynak yöneticisi (pencere testleri 147/147; düşük
   bellek bildirimi testte taklit edildi, CPU eşiği izlenmez; sesli okuma ve model çevirisi gerçek ses/modelle
   değil taklitleriyle sınandı; izleyici ve indekslemenin dondurulması Faz 6’da bu olaya bağlanacak)
-- [ ] Faz 4 — indirme yöneticisi, medya yakalayıcı, pano kapsülü, dosya ilişkileri
+- [x] Faz 4 — indirme yöneticisi, medya yakalayıcı, pano kapsülü, dosya ilişkileri (pencere testleri 155/155).
+  Sınırlar: parçalı indirme KUZGUN'un kendi indiricisidir ve çerez göndermez (oturum isteyen dosya motorda kalır);
+  aynı sekmede aynı adresten iki indirme birden koparsa motorun devam olayı hangisine ait olduğunu söylemez,
+  zorlanmış denemede ikisi de başarısız oldu; ağ değişince sürdürme gerçek bir ağ değişikliğiyle sınanmadı; sayfa
+  dosyaları arka plan görsellerini ve oturum isteyenleri kapsamaz; pano kapsülünün odaklanması taklit olayla
+  sınandı; dosya ilişkileri yalnız kurulumlu sürümde yazılır ve kurulum çalıştırılıp çift tıklamayla denenmedi
+  (testler ikinci örneğe dosya yolu verir). Sağ tuş halkası testi bir tam koşuda bir kez zaman aşımına uğradı,
+  nedeni bulunmadı.
 - [ ] Faz 5 — parmak izi gürültüsü, kapanışta silme, takma kimlik/passkey, istek duvarı
 - [ ] Faz 6 — yerel anlamsal hafıza, sayfa değişiklik dedektifi
 - [ ] Faz 7 — çalışma tuvali, DOM cerrahı, kural stüdyosu

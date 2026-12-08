@@ -1,6 +1,7 @@
 //! What a page may ask for, and which webviews must be made, moved or closed.
 
 use super::*;
+use crate::local_files;
 
 /// Content-area box in logical (CSS) pixels, relative to the window's client area.
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
@@ -30,6 +31,9 @@ pub struct PaneSpec {
     #[serde(default)]
     pub container: String,
     pub rect: Option<PaneRect>,
+    /// The latest [`PaneEvent::Kept`] mark the interface had heard of for this tab.
+    #[serde(default)]
+    pub kept: u32,
 }
 
 /// Messages from panes to the UI.
@@ -37,6 +41,8 @@ pub struct PaneSpec {
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum PaneEvent {
     Location { id: String, url: String },
+    /// A navigation became a download (or nothing at all): the pane still shows `url`.
+    Kept { id: String, url: String, mark: u32 },
     Title { id: String, title: String },
     /// A navigation the shield refused. `current` is the URL the pane still shows ("" if none).
     Blocked { id: String, url: String, current: String },
@@ -61,6 +67,8 @@ pub enum PaneEvent {
     Audio { id: String, playing: bool, muted: bool },
     /// A download whose name hides what it runs was refused.
     Refused { id: String, file_name: String },
+    /// A link to a file on the disk that the user has not opened.
+    LocalLink { id: String },
     /// A mouse gesture: `back`, `forward` or `close`.
     Gesture { id: String, gesture: String },
     /// The user wants to know where a link leads (coordinates inside the pane).
@@ -112,7 +120,8 @@ pub fn validate(specs: Vec<PaneSpec>, dev: bool) -> Result<Vec<PaneSpec>, String
                 return Err("url too long".into());
             }
             let u = Url::parse(&s.url).map_err(|_| "invalid url".to_string())?;
-            if !matches!(u.scheme(), "http" | "https") || u.host_str().is_none() || is_app_origin(&u, dev) {
+            let web = matches!(u.scheme(), "http" | "https") && u.host_str().is_some() && !is_app_origin(&u, dev);
+            if !web && !local_files::allowed(&u) {
                 return Err("url not allowed in a page pane".into());
             }
             s.url = u.to_string();
@@ -200,6 +209,7 @@ pub fn decide_navigation(url: &Url, token: &str, dev: bool, shield: &Shield) -> 
             }
         }
         "blob" => NavDecision::Allow,
+        "file" if local_files::allowed(url) => NavDecision::Allow,
         CMD_SCHEME => parse_command(url, token).map_or(NavDecision::Block, NavDecision::Command),
         "http" | "https" => {
             if is_app_origin(url, dev) {
@@ -262,14 +272,17 @@ pub struct PaneEntry {
     pub container: String,
     pub shown: bool,
     pub rect: Option<PaneRect>,
+    /// Mark of the last navigation that did not replace the document.
+    pub kept: u32,
 }
 
 impl PaneEntry {
     /// The last navigation did not replace the document: forget its address, or the
     /// next sync would "navigate back" and reload the page under the user.
-    pub fn keep_document(&mut self, document: String) {
+    pub fn keep_document(&mut self, document: String, mark: u32) {
         self.url = document.clone();
         self.committed = document;
+        self.kept = mark;
     }
 }
 
@@ -314,7 +327,9 @@ pub fn plan(existing: &HashMap<String, PaneEntry>, specs: &[PaneSpec], fallback:
                 create(&mut ops);
             }
             Some(e) => {
-                if s.url != e.url && e.blocked.as_deref() != Some(s.url.as_str()) {
+                // A wish sent before the interface heard of a download would start it again.
+                let late = s.kept < e.kept;
+                if !late && s.url != e.url && e.blocked.as_deref() != Some(s.url.as_str()) {
                     ops.push(Op::Navigate { id: s.id.clone(), url: s.url.clone() });
                 }
                 match s.rect {
@@ -354,6 +369,7 @@ pub fn commit(entries: &mut HashMap<String, PaneEntry>, op: &Op) {
                     container: container.clone(),
                     shown: *show,
                     rect: Some(*rect),
+                    kept: 0,
                 },
             );
         }

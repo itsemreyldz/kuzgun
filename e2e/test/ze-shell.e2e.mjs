@@ -3,8 +3,10 @@
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
-import { PICK_DIR } from './hooks.mjs';
+import { APP, PICK_DIR } from './hooks.mjs';
 import { cdp, ROOT, text, invoke, paneKey, paneRead, panes, session, shot, sleep, tabNames, typeAddress, until, views, visiblePanes, closeSettings } from './helpers.mjs';
 import { startSite } from './server.mjs';
 
@@ -171,6 +173,56 @@ describe('KUZGUN desktop — work spaces and background pages', function () {
     await onPage(copied);
     await until('the offer is gone and the page is back up', async () => !(await (await $(offer)).isExisting()) && (await visiblePanes()).some((v) => v.url === copied && v.y === top));
     await invoke('clipboard_write', { text: 'kuzgun' });
+  });
+
+  it('opens a file the system hands over, and that local page gets nothing extra', async () => {
+    const secret = join(PICK_DIR, 'komsu.html');
+    writeFileSync(secret, '<title>Komşu</title>gizli');
+    const file = join(PICK_DIR, 'yerel sayfa.html');
+    writeFileSync(file, '<!doctype html><meta charset="utf-8"><title>Yerel Sayfa</title>yerel');
+    // What a double click does: a second KUZGUN that passes the path on and leaves.
+    execFileSync(APP, [file], { env: { ...process.env, KUZGUN_PORTABLE: '1' }, timeout: 20000 });
+    const url = pathToFileURL(file).href;
+    const page = await onPage(url);
+    assert.equal(page.title, 'Yerel Sayfa');
+    await paneRead(
+      page.label,
+      `(window.__got = {},
+        window.__TAURI_INTERNALS__.invoke('vault_snapshot').then(() => (window.__got.ipc = 'ALLOWED'), () => (window.__got.ipc = 'refused')),
+        fetch('${pathToFileURL(secret).href}').then(() => (window.__got.file = 'READ'), () => (window.__got.file = 'refused')), true)`,
+    );
+    const got = await until('answered', async () => {
+      const now = await paneRead(page.label, 'window.__got');
+      return now?.ipc && now.file && now;
+    });
+    assert.deepEqual(got, { ipc: 'refused', file: 'refused' });
+    // A neighbouring file was not handed over: the page cannot go there.
+    await paneRead(page.label, `(location.href = '${pathToFileURL(secret).href}', true)`);
+    await until('told why', async () => /Yalnız sizin açtığınız dosya gösterilir/.test(await text('[aria-live="polite"]')), { timeout: 8000 });
+    assert.ok((await visiblePanes()).some((v) => v.url === url), 'the page stays');
+    await shot('yerel-dosya');
+  });
+
+  it('shows a handed PDF in the engine viewer and offers a handed package for import', async () => {
+    // A one-page document without a cross-reference table: viewers rebuild it.
+    const pdf = join(PICK_DIR, 'belge.pdf');
+    writeFileSync(pdf, '%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF');
+    const hand = (file) => execFileSync(APP, [file], { env: { ...process.env, KUZGUN_PORTABLE: '1' }, timeout: 20000 });
+    const before = (await invoke('downloads_list')).length;
+    hand(pdf);
+    const url = pathToFileURL(pdf).href;
+    const page = await onPage(url);
+    await sleep(2000);
+    assert.ok((await visiblePanes()).some((v) => v.url === url), 'the document stays on screen');
+    assert.equal((await invoke('downloads_list')).length, before, 'it is shown, not downloaded');
+    assert.equal(await paneRead(page.label, 'document.contentType'), 'application/pdf');
+    await shot('yerel-pdf');
+
+    const pack = join(PICK_DIR, 'yedek.kuzgun-vault');
+    writeFileSync(pack, 'not a real package');
+    hand(pack);
+    await until('the import panel names the file', async () => (await text('aside[role="dialog"]')).includes('yedek.kuzgun-vault'), { timeout: 10000 });
+    await $('[aria-label="Paneli kapat"]').click();
   });
 
   it('shrinks to a corner strip and returns to the same size', async () => {

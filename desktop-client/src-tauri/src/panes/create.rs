@@ -130,6 +130,11 @@ pub(super) fn handle_navigation(
             held => return hold_navigation(app, entries, id, url.as_str(), held),
         }
     }
+    // Not the Shield's doing: the page stays and the user is told why.
+    if url.scheme() == "file" && !crate::local_files::allowed(url) {
+        emit(app, &PaneEvent::LocalLink { id: id.to_string() });
+        return false;
+    }
     match decide_navigation(url, token, cfg!(debug_assertions), shield) {
         NavDecision::Allow => {
             if is_page_url(url.as_str()) {
@@ -379,9 +384,13 @@ pub(super) fn install_hooks(
             emit(&event_app, &event)
         }),
         document_kept: Box::new(move |document| {
+            // One count for the whole run: a pane made anew never starts behind the interface.
+            static MARKS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+            let mark = MARKS.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
             if let Some(e) = kept_entries.lock().get_mut(&kept_id) {
-                e.keep_document(document);
+                e.keep_document(document, mark);
             }
+            mark
         }),
         shield_changed: Box::new(move || crate::shield_changed(&shield_app)),
         downloads_changed: Box::new(move || crate::downloads_changed(&download_app)),
