@@ -45,7 +45,14 @@ node --test "website/test/*.test.mjs" "scripts/test/*.test.mjs"
   kasa açık olduğu için verilir. Burner Persona 1.0’da vardı ("Sahte kimlikle doldur"). Bir tam koşuda sayfadayken
   Ctrl+Shift+X testi zaman aşımına uğrayıp sonrakileri de düşürdü; tek başına tekrarlanan koşularda geçti, nedeni
   bulunmadı.
-- [ ] Faz 6 — yerel anlamsal hafıza, sayfa değişiklik dedektifi
+- [x] Faz 6 — yerel hafıza (varsayılan kapalı), çanta kopyasını şimdiki sayfayla karşılaştırma, gözcüde renkli
+  fark (pencere testleri 164/164, ardından eklenen PDF ve anlam araması testi hafıza grubuyla birlikte geçti).
+  Sınırlar: anlam araması yalnız kullanıcının gömme modeliyle yapılır ve taklit sunucuyla sınandı, benzerlik eşiği
+  gerçek bir modele göre ayarlanmadı; metin sayfa açıldıktan kısa süre sonra bir kez okunur; web PDF’i çerezsiz
+  yeniden istenir, taranmış (resim) PDF okunamaz; parola alanı olmayan hesap sayfaları da saklanabilir; bellekteki
+  dizin kilitte bırakılır ama SQLite’ın belleği sıfırlanmaz; hafıza eşitlenmez ve yedeğe girmez; zaman ifadesi
+  olarak yalnız bugün, dün, bu hafta ve geçen hafta anlaşılır; oyun veya düşük bellekte gözcünün ve saklamanın
+  beklemesi sınanmadı, işlemci yükü izlenmez.
 - [ ] Faz 7 — çalışma tuvali, DOM cerrahı, kural stüdyosu
 - [ ] Faz 8 — sayfa ajanı, gece araştırmacısı, iş akışı oluşturucu
 - [ ] Faz 9 — PDF ve geliştirici stüdyosu

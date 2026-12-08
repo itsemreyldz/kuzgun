@@ -8,6 +8,43 @@ export const FILE_BODY = 'KUZGUN indirme doğrulaması\n'.repeat(2000);
 export const RANGED_BODY = Buffer.alloc(12 * 1024 * 1024);
 for (let i = 0; i < RANGED_BODY.length; i += 4) RANGED_BODY.writeUInt32LE(i, i);
 
+/** A one-page PDF holding these ASCII lines. */
+function pdfOf(lines) {
+  const text = `BT /F1 9 Tf 40 760 Td ${lines.map((l) => `(${l}) Tj 0 -14 Td`).join(' ')} ET`;
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+    `<< /Length ${text.length} >>
+stream
+${text}
+endstream`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+  ];
+  // Line breaks inside template literals are single LF bytes whatever the file uses.
+  let out = `%PDF-1.4
+`;
+  const starts = objects.map((body, i) => {
+    const at = out.length;
+    out += `${i + 1} 0 obj
+${body}
+endobj
+`;
+    return at;
+  });
+  const xref = out.length;
+  out += `xref
+0 ${objects.length + 1}
+0000000000 65535 f 
+${starts.map((at) => `${String(at).padStart(10, '0')} 00000 n 
+`).join('')}`;
+  return `${out}trailer
+<< /Size ${objects.length + 1} /Root 1 0 R >>
+startxref
+${xref}
+%%EOF`;
+}
+
 export async function startSite() {
   const hits = [];
   // What the stand-in speech server "hears".
@@ -15,6 +52,8 @@ export async function startSite() {
   const asked = [];
   // The price a watched shop page shows; tests change it.
   const shop = { price: '1.299,90 TL' };
+  // The last line of an article; tests change it.
+  const story = { news: 'Paket fiyatı 120 TL olarak duyuruldu.' };
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://x');
     const host = (req.headers.host ?? '').split(':')[0];
@@ -63,6 +102,11 @@ export async function startSite() {
           }
           return json({ text: speech.text });
         }
+        if (url.pathname === '/v1/embeddings') {
+          // Coffee in any words points one way, everything else the other.
+          const { input } = JSON.parse(Buffer.concat(parts).toString('utf8'));
+          return json({ data: [{ embedding: /kahve|espresso/i.test(input) ? [1, 0] : [0, 1] }] });
+        }
         const { messages } = JSON.parse(Buffer.concat(parts).toString('utf8'));
         const system = messages[0].content;
         const last = messages.at(-1).content;
@@ -106,6 +150,17 @@ export async function startSite() {
         '<!doctype html><meta charset="utf-8"><title>Üyelik Sayfası</title>' +
           '<form onsubmit="return false"><input id="ad" name="ad" placeholder="Adınız"><input id="soyad" name="soyad" placeholder="Soyadınız">' +
           '<input id="eposta" type="email" name="eposta"><input id="kod" autocomplete="one-time-code"><input id="dosya" type="file"></form>',
+      );
+    } else if (url.pathname === '/belge.pdf') {
+      send('application/pdf', pdfOf(Array(14).fill('Turk kahvesi cezvede agir ateste pisirilir ve telvesiyle sunulur.')));
+    } else if (url.pathname.startsWith('/yazi')) {
+      // Long enough to be worth remembering; each address has its own telling word.
+      const word = { '/yazi': 'portafiltre', '/yazi-gizli': 'zencefilli', '/yazi-parola': 'kakuleli' }[url.pathname] ?? 'sade';
+      const body = `Kahve demlerken ${word} kullanmak tadı değiştirir. Suyun sıcaklığı ve öğütme ayarı da önemlidir. `.repeat(8);
+      send(
+        'text/html; charset=utf-8',
+        `<!doctype html><meta charset="utf-8"><title>Demleme Notları</title><article><h1>Demleme Notları</h1><p>${body}</p><p>${story.news}</p></article>` +
+          (url.pathname === '/yazi-parola' ? '<input type="password">' : ''),
       );
     } else if (url.pathname === '/fiyat') {
       send(
@@ -344,6 +399,7 @@ export async function startSite() {
     shop,
     asked,
     count: (path) => hits.filter((h) => h.path === path).length,
+    story,
     close: () => new Promise((resolve) => (server.closeAllConnections(), server.close(resolve))),
   };
 }

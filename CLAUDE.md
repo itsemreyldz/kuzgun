@@ -46,7 +46,8 @@ kutusu, YouTube, gece modu, giriş formu doldurma/okuma), `passwords` (kayıtlar
 `sync` (birleştirme, şifreli paket, yerel ağ protokolü), `protect` (takip eki temizleme, taklit adres,
 aldatıcı dosya adı), `records` (şifreli notlar, kartlar, ertelenen sekmeler), `rates` (TCMB kur dosyası), `browser_move`
 (diğer tarayıcıdan taşıma), `feeds` (haber akışı), `compare` (ürün sayfası okuma), `lang` (kabuk metinleri),
-`privacy` (kapanışta silinecek siteler, siteye özel engellenen adresler, takma e-posta, passkey kayıtları).
+`privacy` (kapanışta silinecek siteler, siteye özel engellenen adresler, takma e-posta, passkey kayıtları),
+`recall` (yerel hafıza: sayfa başına şifreli dosya, doğal dil sorgusu), `diff` (iki metnin satır farkı).
 
 Kasa şeması değişince Android ve iOS modelleri de güncellenir; yoksa mobilde kaydetmek yeni ayarları siler.
 
@@ -68,7 +69,8 @@ Kasa şeması değişince Android ve iOS modelleri de güncellenir; yoksa mobild
   `usbkey.rs`, `nearby.rs` (yerel ağda cihaz bulma), `mini.rs`, `containers.rs`, `phone.rs` (QR ile tek
   seferlik dosya sunucusu), `tray.rs` (sistem tepsisi), `governor.rs` (düşük bellek bildirimi), `shred.rs`
   (sekme kapanınca site verisi silme), `wall.rs` (sayfanın istek listesi), `alias.rs` (kayıt formu),
-  `passkeys.rs` (kasadaki anahtarlarla sanal doğrulayıcı).
+  `passkeys.rs` (kasadaki anahtarlarla sanal doğrulayıcı), `recall.rs` (sayfa metnini saklama; bellekte SQLite
+  FTS5 dizini).
 * Sayfa betikleri webview oluşturulurken sabitlenir: ayar değişikliği yeni açılan sayfalarda geçerlidir.
 
 ### Bozulmaması gerekenler (her biri gerçek bir hatadan)
@@ -109,6 +111,8 @@ Kasa şeması değişince Android ve iOS modelleri de güncellenir; yoksa mobild
   penceresi açılır.
 * Site verisi silinirken bir adresin hatası diğerlerini durdurmaz (motor `www.127.0.0.1` gibi adresi
   reddeder). Açılıştaki silme, yanıltma kasası işareti konduktan sonra çalışır.
+* Yerel hafıza varsayılan olarak kapalıdır; gizli sekme, parola alanı olan sayfa ve arama sonucu saklanmaz.
+  Arama dizini diske yazılmaz.
 * Aynı anda iki pencere testi koşusu çalışmaz: ikisi de `e2e/run` klasörünü kullanır ve birbirini bozar.
 
 ## 3. Tasarım sistemi — "Executive Dark Pro"
