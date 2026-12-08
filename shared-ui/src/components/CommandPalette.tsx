@@ -100,6 +100,8 @@ export function paletteItems(): PaletteItem[] {
     cmd(tab.dark ? 'Gece modunu kapat' : 'Gece modunu aç', () => void s.toggleForceDark(), 'Alt D');
     cmd('Alandan metin oku (OCR)', () => void s.readArea(), 'Alt S');
     cmd('QR kod ile aktar', () => void s.showQr(), 'Alt Q');
+  cmd('Telefona dosya veya metin gönder', () => s.openTool({ kind: 'phone' }));
+  cmd('Karşılaştırma tahtası', () => s.openTool({ kind: 'compare' }));
     cmd('Sihirli mercek (alanı seçip çevir)', () => void s.readArea(true));
     cmd('Sahte kimlikle formu doldur', () => void s.fillPersona());
     cmd('Temiz paylaş (alıntı görseli, temiz bağlantı)', () => void s.shareSelection());

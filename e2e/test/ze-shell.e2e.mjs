@@ -216,6 +216,54 @@ describe('KUZGUN desktop — work spaces and background pages', function () {
     await until('the chip leaves', async () => !/AÇIK AĞ/.test(await text('footer')));
   });
 
+  it('puts two product pages side by side', async () => {
+    const first = await openTab(`${site.url}urun-a`);
+    await openTab(`${site.url}urun-b`);
+    const products = await invoke('compare_pages', { ids: [id(first), 'yok'] });
+    assert.deepEqual([products[0].title, products[0].price, products[0].features], ['Kulaklık A', '1299.90', [['Pil', '30 saat']]]);
+    assert.equal(products[1], null);
+
+    await palette('Karşılaştırma tahtası');
+    const dialog = '[role="dialog"][aria-modal="true"]';
+    await $(dialog).waitForDisplayed({ timeout: 5000 });
+    // Leave only the two product pages ticked.
+    await session.browser.execute(() => {
+      for (const label of document.querySelectorAll('[role="dialog"] fieldset label')) {
+        const box = label.querySelector('input');
+        if (box.checked && !/Kulaklık/.test(label.textContent)) box.click();
+      }
+      for (const label of document.querySelectorAll('[role="dialog"] fieldset label')) {
+        const box = label.querySelector('input');
+        if (!box.checked && /Kulaklık/.test(label.textContent)) box.click();
+      }
+    });
+    await click('//button[normalize-space()="Karşılaştır"]');
+    await until('the table', async () => /999\.00 TRY\s*EN UCUZ/.test(await text(dialog)));
+    await shot('karsilastirma');
+    await click('//button[normalize-space()="Kapat"]');
+  });
+
+  it('hands a file to a phone exactly once', async () => {
+    await palette('Telefona dosya veya metin gönder');
+    const dialog = '[role="dialog"][aria-modal="true"]';
+    await $(dialog).waitForDisplayed({ timeout: 5000 });
+    // A real drop on the window: the bytes travel to the shell.
+    await session.browser.execute(() => {
+      const data = new DataTransfer();
+      data.items.add(new File(['telefona merhaba'], 'Şiir.txt'));
+      document.querySelector('[data-testid="phone-drop"]').dispatchEvent(new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true }));
+    });
+    await $(`${dialog} svg[aria-label="Telefonla okutulacak QR kod"]`).waitForDisplayed({ timeout: 10000 });
+    const address = /http:\/\/127\.0\.0\.1:\d+\/[0-9a-f]{24}/.exec(await text(dialog))[0];
+    await shot('telefon');
+    const reply = await fetch(address);
+    assert.equal(await reply.text(), 'telefona merhaba');
+    assert.match(reply.headers.get('content-disposition'), /%C5%9Eiir\.txt/);
+    await until('reported', async () => /Telefon indirdi/.test(await text(dialog)));
+    await assert.rejects(fetch(address), 'the door is shut');
+    await click('//button[normalize-space()="Kapat"]');
+  });
+
   it('gives each work space its own tabs and unloads the ones left behind', async () => {
     await click(`[data-tab="${id(daily)}"]`);
     await onPage(`${site.url}second`);

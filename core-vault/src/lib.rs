@@ -26,6 +26,7 @@ pub mod ai;
 pub mod automation;
 pub mod blobs;
 pub mod browser_move;
+pub mod compare;
 pub mod crypto;
 pub mod feeds;
 pub mod filter_cache;

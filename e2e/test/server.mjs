@@ -87,6 +87,14 @@ export async function startSite() {
           shop.price +
           '</span></div>',
       );
+    } else if (url.pathname === '/urun-a' || url.pathname === '/urun-b') {
+      const a = url.pathname === '/urun-a';
+      const data = { '@type': 'Product', name: a ? 'Kulaklık A' : 'Kulaklık B', offers: { price: a ? '1299.90' : '999.00', priceCurrency: 'TRY' } };
+      send(
+        'text/html; charset=utf-8',
+        `<!doctype html><meta charset="utf-8"><title>${data.name} Sayfası</title><script type="application/ld+json">${JSON.stringify(data)}</script>` +
+          `<table><tr><th>Pil:</th><td>${a ? 30 : 20} saat</td></tr></table>`,
+      );
     } else if (url.pathname === '/akis.xml') {
       send(
         'application/rss+xml; charset=utf-8',

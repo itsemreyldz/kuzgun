@@ -118,6 +118,12 @@ export const bridgeModule = {
     insecureAllow: fn(),
     networkOpen: fn(),
     onNetwork: fn(),
+    comparePages: fn(),
+    phonePick: fn(),
+    phoneDrop: fn(),
+    phoneText: fn(),
+    phoneStop: fn(),
+    onPhone: fn(),
     usbDrives: fn(),
     usbKeyStatus: fn(),
     usbKeySet: fn(),
@@ -332,6 +338,8 @@ export function resetBridgeMock() {
   b.onOpenUrl!.mockResolvedValue(() => {});
   b.onNetwork!.mockResolvedValue(() => {});
   b.onUsbKey!.mockResolvedValue(() => {});
+  b.onPhone!.mockResolvedValue(() => {});
+  b.phoneStop!.mockResolvedValue(undefined);
   b.networkOpen!.mockResolvedValue(false);
   b.onSync!.mockResolvedValue(() => {});
   b.syncHostStop!.mockResolvedValue(undefined);

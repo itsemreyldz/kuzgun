@@ -11,6 +11,8 @@ import { drawCard } from '../lib/quoteCard';
 import ShotEditor from './ShotEditor';
 import { Button, inputClass, Modal, useDialogFocus } from './ui';
 import { QrImage } from './QrImage';
+import { PhoneBridge } from './PhoneBridge';
+import { CompareBoard } from './CompareBoard';
 
 export { qrPath } from './QrImage';
 
@@ -429,6 +431,10 @@ function RedactDialog() {
 
 export default function ToolDialogs({ tool }: { tool: ToolDialog }) {
   switch (tool.kind) {
+    case 'phone':
+      return <PhoneBridge />;
+    case 'compare':
+      return <CompareBoard />;
     case 'import':
       return <ImportDialog />;
     case 'qr':

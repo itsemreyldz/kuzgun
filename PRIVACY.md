@@ -46,6 +46,7 @@ yönlendirdiği** bağlantıların tamamı yazılıdır.
 | Bir değeri takibe aldığınızda (seçtiğiniz sıklıkta, yalnız KUZGUN açık ve kasa kilitsizken) | Takip ettiğiniz sayfanın sitesi | IP adresiniz ve istenen sayfa; çerez gönderilmez | Takibi silin |
 | Takibe kendi otomasyon adresinizi yazdıysanız | Yalnız bu bilgisayar veya yerel ağınızdaki o adres | Takip adı, sayfa adresi, eski ve yeni değer | Adresi boş bırakın |
 | Ana sayfada "Haberleri getir" dediğinizde veya akış eklerken | Eklediğiniz haber akışının sitesi | IP adresiniz ve istenen akış dosyası; çerez gönderilmez | Akışı kaldırın veya düğmeye basmayın |
+| "Telefon köprüsü"nde bir dosya veya metin hazırladığınızda | Yerel ağınızda QR adresini açan cihaz | Seçtiğiniz dosya veya metin, **şifresiz** (HTTP). Rastgele adresli tek indirmedir ve en çok 5 dakika açıktır | Paneli kapatın |
 | "Sayfayı Özetle" dediğinizde | Açık sayfanın sitesi | Sayfa yeniden istenir; özet cihazda çıkarılır | Kullanmayın |
 | Açılıştan kısa süre sonra ve 6 saatte bir | GitHub (sürüm ve filtre listesi) | IP adresiniz ve istek bilgisi | Ayarlar → Otomatik güncelleme |
 | Ağ optimizasyonunu açtığınızda | Cloudflare (1.1.1.1), yanıt vermezse Google (8.8.8.8) | Gezdiğiniz alan adları (şifreli DNS sorgusu) | Varsayılan olarak kapalıdır |

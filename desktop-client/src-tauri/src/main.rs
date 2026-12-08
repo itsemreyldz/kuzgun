@@ -52,6 +52,7 @@ mod network;
 mod moving;
 mod panes;
 mod passwords;
+mod phone;
 mod proxy;
 mod shelf;
 mod shortcuts;
@@ -437,6 +438,7 @@ fn vault_lock(app: AppHandle, state: State<'_, AppState>) {
     *state.pending_login.lock() = None;
     state.copied.wipe();
     pairing::stop_host(&state);
+    phone::stop();
     extensions::close_popup(&app);
     state.pulse.set_manual(false);
     tools::watch_games(&app, &state, false);
@@ -842,6 +844,7 @@ fn burn_traces(app: &AppHandle, state: &AppState) {
     state.panes.guards.forget();
     state.forms.clear();
     media::forget();
+    phone::stop();
     state.copied.wipe();
     extensions::close_popup(app);
     panes::clear_all_data(app);
@@ -1317,6 +1320,11 @@ macro_rules! app_handlers {
             local_ai::ai_chat,
             local_ai::ai_transcribe,
             pagetools::pane_tool,
+            pagetools::compare_pages,
+            phone::phone_pick,
+            phone::phone_drop,
+            phone::phone_text,
+            phone::phone_stop,
             pagetools::pane_form_restore,
             pagetools::site_prefs,
             pagetools::site_prefs_set,

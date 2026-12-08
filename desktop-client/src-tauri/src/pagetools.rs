@@ -3,7 +3,7 @@
 //! text kept in memory, per-site preferences and the copied-address guard.
 
 use crate::{panes, tools, AppState, CmdError, CmdResult, VaultView};
-use core_vault::{
+use core_vault::{compare, 
     ai, library,
     migrator::VaultData,
     page_scripts::ToolsConfig,
@@ -74,6 +74,17 @@ pub fn call(wv: &tauri::Webview, name: &str, args: &[Value]) -> CmdResult<Value>
 
 fn page(app: &AppHandle, id: &str) -> CmdResult<tauri::Webview> {
     panes::webview(app, id).ok_or_else(|| CmdError::new("not_found", "the page is not open"))
+}
+
+/// What each chosen page says about its product, in the given order.
+#[tauri::command]
+pub async fn compare_pages(app: AppHandle, state: State<'_, AppState>, ids: Vec<String>) -> CmdResult<Vec<Option<compare::Product>>> {
+    state.with_vault(|_| Ok(()))?;
+    Ok(ids
+        .iter()
+        .take(6)
+        .map(|id| page(&app, id).and_then(|wv| tools::evaluate_quietly(&wv, compare::PRODUCT_FACTS, false)).ok().map(compare::product))
+        .collect())
 }
 
 #[tauri::command]

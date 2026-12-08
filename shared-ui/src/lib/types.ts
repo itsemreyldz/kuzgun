@@ -340,6 +340,24 @@ export interface News {
   failed: string[];
 }
 
+/** What a product page says about itself. */
+export interface Product {
+  title: string;
+  price: string;
+  currency: string;
+  rating: string;
+  features: [string, string][];
+}
+
+/** One thing waiting for the phone. */
+export interface PhoneOffer {
+  url: string;
+  name: string;
+  size: number;
+  qr: QrMatrix;
+  expires_in: number;
+}
+
 /** A removable drive that can serve as a key. */
 export interface UsbDrive {
   serial: number;
@@ -573,6 +591,8 @@ export interface Region {
 /** The power tool whose window is open. */
 export type ToolDialog =
   | { kind: 'import' }
+  | { kind: 'phone' }
+  | { kind: 'compare' }
   | { kind: 'qr'; text: string; selection: boolean }
   | { kind: 'ocr'; image: string; lens?: string }
   | { kind: 'share'; quote: string; title: string; url: string }
