@@ -4,6 +4,7 @@
 use crate::{now_ms, tools, AppState, CmdError, CmdResult};
 use core_vault::addons::{self, Addons, Flashcard, Source};
 use core_vault::{automation, protect};
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, State};
 
 #[tauri::command]
@@ -14,6 +15,9 @@ pub async fn addons_get(state: State<'_, AppState>) -> CmdResult<Addons> {
 #[tauri::command]
 pub async fn addons_set(state: State<'_, AppState>, id: String, on: bool) -> CmdResult<Addons> {
     state.edit(|d| addons::set_on(d, &id, on))?;
+    if id == "focus" && !on {
+        state.panes.guards.set_focus(None);
+    }
     addons_get(state).await
 }
 
@@ -23,6 +27,42 @@ pub async fn addon_read(app: AppHandle, state: State<'_, AppState>, tab: String,
     state.with_vault(|v| Ok(addons::require(v.data(), &id)?))?;
     let script = addons::page_script(&id).ok_or_else(|| CmdError::new("not_found", "this add-on reads no pages"))?;
     tools::evaluate_quietly(&tools::page(&app, &tab)?, script, false)
+}
+
+#[tauri::command]
+pub async fn addon_focus_sites(state: State<'_, AppState>, sites: Vec<String>) -> CmdResult<Addons> {
+    state.edit(|d| {
+        addons::require(d, "focus")?;
+        addons::set_blocked(d, &sites);
+        Ok(())
+    })?;
+    addons_get(state).await
+}
+
+#[derive(serde::Serialize)]
+pub struct FocusStart {
+    until_ms: u64,
+    /// For each address asked about: is it closed now?
+    closed: Vec<bool>,
+}
+
+/// Start (or restart) a session of `minutes`; `open` are the addresses on screen now.
+#[tauri::command]
+pub async fn addon_focus_start(state: State<'_, AppState>, minutes: u32, open: Vec<String>) -> CmdResult<FocusStart> {
+    let sites = state.with_vault(|v| {
+        addons::require(v.data(), "focus")?;
+        Ok(v.data().addons.blocked.clone())
+    })?;
+    let minutes = u64::from(minutes.clamp(1, 180));
+    let now = Instant::now();
+    let until_ms = now_ms() + minutes * 60_000;
+    state.panes.guards.set_focus(Some((now + Duration::from_secs(minutes * 60), sites)));
+    Ok(FocusStart { until_ms, closed: open.iter().map(|url| state.panes.guards.closed_by_focus(url, now)).collect() })
+}
+
+#[tauri::command]
+pub fn addon_focus_stop(state: State<'_, AppState>) {
+    state.panes.guards.set_focus(None);
 }
 
 #[derive(serde::Serialize)]

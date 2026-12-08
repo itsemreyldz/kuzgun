@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AddonsDrawer from './AddonsDrawer';
 import Prices from './Prices';
+import { resetFocusForTests, startFocus, useFocus } from './focusSession';
+import { NOISES, samples } from './noise';
 import { lookAtPrice } from './priceLook';
 import pricesScript from '../../../../core-vault/src/addons/prices.js?raw';
 import citeScript from '../../../../core-vault/src/addons/cite.js?raw';
@@ -18,12 +20,13 @@ import { resetBridgeMock } from '../../test/bridgeMock';
 vi.mock('../../lib/bridge', async () => (await import('../../test/bridgeMock')).bridgeModule);
 
 const b = vi.mocked(bridge);
-const none = { on: [] as string[], sources: [], cards: [], prices: [] };
+const none = { on: [] as string[], sources: [], cards: [], prices: [], blocked: [] };
 
 beforeEach(() => {
   resetBridgeMock();
   resetUIForTests();
   resetAddonsForTests();
+  resetFocusForTests();
 });
 
 const article: Source = {
@@ -134,6 +137,42 @@ describe('price radar', () => {
     expect(new Function(`return (\n${pricesScript}\n)`)()).toMatchObject({ title: 'Kulaklık', price: '899.90', currency: 'TRY', claimed: '1.499,00 TL' });
     document.head.innerHTML = '';
     document.body.innerHTML = '';
+  });
+});
+
+describe('deep focus', () => {
+  it('holds the closed tabs, then lets them go at the break', async () => {
+    vi.useFakeTimers();
+    useUI.setState({ phase: 'unlocked', tabs: [{ id: 'a', url: 'https://x.com/', error: null }, { id: 'b', url: 'https://a.example/', error: null }] as never, dockLive: ['https://x.com/m'], dockOpen: 'https://x.com/m' });
+    b.addonFocusStart.mockResolvedValue({ until_ms: Date.now() + 60_000, closed: [true, false, true] });
+    await startFocus(1);
+    expect(b.addonFocusStart).toHaveBeenCalledWith(1, ['https://x.com/', 'https://a.example/', 'https://x.com/m']);
+    expect(useUI.getState().tabs.map((t) => t.error?.code)).toEqual(['focus', undefined]);
+    expect(useUI.getState().dockOpen).toBeNull();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(useFocus.getState().phase).toBe('break');
+    expect(useUI.getState().tabs[0]!.error).toBeNull();
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    expect(useFocus.getState().phase).toBe('idle');
+    vi.useRealTimers();
+  });
+
+  it('ends with the lock', async () => {
+    useUI.setState({ phase: 'unlocked', tabs: [], dockLive: [] });
+    b.addonFocusStart.mockResolvedValue({ until_ms: Date.now() + 60_000, closed: [] });
+    await startFocus(1);
+    useUI.setState({ phase: 'locked' });
+    expect(useFocus.getState().phase).toBe('idle');
+  });
+
+  it('makes noise within range that loops without a step', () => {
+    let n = 0;
+    const random = () => ((n = (n * 16807 + 1) % 2147483647) % 1000) / 1000;
+    for (const kind of NOISES) {
+      const out = samples(kind, 4000, random);
+      expect(out.every((v) => v >= -1 && v <= 1)).toBe(true);
+      expect(Math.abs(out[3999]! - out[0]!)).toBeLessThan(1e-3);
+    }
   });
 });
 

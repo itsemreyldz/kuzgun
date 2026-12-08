@@ -233,6 +233,7 @@ pub(super) fn hold_navigation(app: &AppHandle, entries: &Mutex<HashMap<String, P
             },
         ),
         Verdict::Insecure => emit(app, &PaneEvent::Insecure { id: id.to_string(), url: url.to_string() }),
+        Verdict::Focus => emit(app, &PaneEvent::FocusHeld { id: id.to_string(), url: url.to_string() }),
         Verdict::Pass => {}
     }
     false

@@ -38,7 +38,7 @@ fn cards_are_not_added_twice() {
 
 #[test]
 fn a_script_exists_only_for_page_add_ons() {
-    for id in IDS {
+    for id in ["prices", "cite", "traps", "cards"] {
         assert!(page_script(id).is_some(), "{id}");
     }
     assert!(page_script("nope").is_none());
@@ -78,4 +78,18 @@ fn a_day_keeps_its_lowest_price_and_a_new_currency_starts_over() {
     assert!(observe(&mut data, "https://a.example/y", "x", "TRY", f64::NAN, 0.0, 1).is_none());
     forget(&mut data, "https://a.example/urun#baska");
     assert!(data.addons.prices.is_empty());
+}
+
+#[test]
+fn a_listed_site_closes_its_subdomains_and_nothing_that_only_looks_like_it() {
+    let mut data = VaultData::default();
+    set_blocked(&mut data, &["https://www.YouTube.com/watch?v=1".into(), "youtube.com".into(), "yok".into(), " x.com ".into()]);
+    assert_eq!(data.addons.blocked, ["youtube.com", "x.com"]);
+    let list = &data.addons.blocked;
+    for url in ["https://youtube.com/", "https://m.youtube.com/a", "http://www.youtube.com./", "https://X.com"] {
+        assert!(blocks(list, url), "{url}");
+    }
+    for url in ["https://notyoutube.com/", "https://youtube.com.tr/", "https://a.example/?u=youtube.com", "kuzgun://settings", "nonsense"] {
+        assert!(!blocks(list, url), "{url}");
+    }
 }

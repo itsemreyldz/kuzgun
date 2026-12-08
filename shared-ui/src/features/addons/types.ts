@@ -46,4 +46,5 @@ export interface Addons {
   sources: Source[];
   cards: Flashcard[];
   prices: Tracked[];
+  blocked: string[];
 }

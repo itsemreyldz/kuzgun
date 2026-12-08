@@ -52,6 +52,7 @@ import { GHOST_SPACE, SPACES, spaceOf } from '../lib/spaces';
 import { StatusPill } from './StatusPill';
 import RecordingChip from '../features/studio/RecordingChip';
 import BridgeChip from '../features/mesh/BridgeChip';
+import FocusChip from '../features/addons/FocusChip';
 
 function WindowControls({ light = false }: { light?: boolean }) {
   const [maxed, setMaxed] = useState(false);
@@ -512,6 +513,7 @@ export function StatusBar() {
       <OpenWifiChip />
       <RecordingChip />
       <BridgeChip />
+      <FocusChip />
       <span className="telemetry shrink-0 text-ink-faint" data-testid="tab-count">
         {tx('{0} SEKME', tabs.length)}{asleep ? tx(' • {0} UYUYOR', asleep) : ''}
       </span>

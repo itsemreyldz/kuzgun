@@ -219,6 +219,7 @@ export type PaneEvent =
   | { kind: 'loaded'; id: string }
   | { kind: 'load_error'; id: string; url: string; code: TabError['code'] }
   | { kind: 'insecure'; id: string; url: string }
+  | { kind: 'focus_held'; id: string; url: string }
   | { kind: 'lookalike'; id: string; url: string; shown: string; imitates: string | null }
   | { kind: 'audio'; id: string; playing: boolean; muted: boolean }
   | { kind: 'refused'; id: string; file_name: string }

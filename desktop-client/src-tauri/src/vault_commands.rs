@@ -126,6 +126,7 @@ pub(crate) fn vault_lock(app: AppHandle, state: State<'_, AppState>) {
     recall::close();
     state.decoy_session.store(false, Ordering::SeqCst);
     state.panes.guards.forget();
+    state.panes.guards.set_focus(None);
     state.forms.clear();
     media::forget();
     state.panes.guards.set(true, true);

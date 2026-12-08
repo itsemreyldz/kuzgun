@@ -124,6 +124,9 @@ export function paneEventsSlice(ctx: Context) {
             error: { code: 'lookalike', url: ev.url, shown: ev.shown, imitates: ev.imitates },
           }));
           break;
+        case 'focus_held':
+          patchTab(ev.id, (t) => ({ ...t, url: ev.url, title: titleFor(ev.url), error: { code: 'focus', url: ev.url } }));
+          break;
         case 'insecure':
           patchTab(ev.id, (t) => ({ ...t, url: ev.url, title: titleFor(ev.url), error: { code: 'insecure', url: ev.url } }));
           break;

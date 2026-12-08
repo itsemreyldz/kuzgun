@@ -8,6 +8,7 @@ import { Button, Drawer, Switch } from '../../components/ui';
 import { Skeleton } from '../panel/parts';
 import { useUI } from '../../store';
 import { CATALOG } from './catalog';
+import { stopFocus } from './focusSession';
 import { keep, loadAddons, useAddons } from './state';
 
 export const complain = (e: unknown) => {
@@ -20,7 +21,13 @@ function List({ on }: { on: string[] }) {
     <ul className="space-y-3" data-testid="addon-list">
       {CATALOG.map((a) => (
         <li key={a.id} className="space-y-1.5 rounded-md border border-line p-2.5">
-          <Switch label={tx(a.name)} description={tx(a.about)} checked={on.includes(a.id)} onChange={(v) => void bridge.addonsSet(a.id, v).then(keep, complain)} />
+          <Switch label={tx(a.name)} description={tx(a.about)} checked={on.includes(a.id)} onChange={(v) =>
+              void bridge.addonsSet(a.id, v).then((data) => {
+                keep(data);
+                // The shell has ended any session; the clock and the sound go too.
+                if (a.id === 'focus' && !v) void stopFocus().catch(complain);
+              }, complain)
+            } />
           {on.includes(a.id) && (
             <Button className="w-full" onClick={() => useAddons.setState({ open: a.id })}>
               {tx('Aç: {0}', tx(a.name))}

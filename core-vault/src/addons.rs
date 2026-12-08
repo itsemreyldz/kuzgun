@@ -5,13 +5,15 @@ use crate::migrator::VaultData;
 use crate::{Error, Result};
 use serde::{Deserialize, Serialize};
 
+mod focus;
 mod prices;
 mod study;
+pub use focus::*;
 pub use prices::*;
 pub use study::*;
 
 /// Every built-in add-on that exists.
-pub const IDS: [&str; 4] = ["prices", "cite", "traps", "cards"];
+pub const IDS: [&str; 5] = ["prices", "focus", "cite", "traps", "cards"];
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Addons {
@@ -24,6 +26,9 @@ pub struct Addons {
     pub cards: Vec<Flashcard>,
     #[serde(default)]
     pub prices: Vec<Tracked>,
+    /// Sites closed during a focus session.
+    #[serde(default)]
+    pub blocked: Vec<String>,
 }
 
 pub fn is_on(data: &VaultData, id: &str) -> bool {

@@ -22,6 +22,8 @@ pub enum Verdict {
     Warn(Lookalike),
     /// Unencrypted page on a network anyone can listen to.
     Insecure,
+    /// The site is closed while a focus session runs.
+    Focus,
 }
 
 pub struct Guards {
@@ -35,6 +37,8 @@ pub struct Guards {
     allowed: Mutex<HashSet<String>>,
     /// Pane id → the address it was last cleaned to, and when.
     cleaned: Mutex<HashMap<String, (String, Instant)>>,
+    /// A running focus session: when it ends and what it closes.
+    focus: Mutex<Option<(Instant, Vec<String>)>>,
 }
 
 impl Default for Guards {
@@ -48,6 +52,7 @@ impl Default for Guards {
             plain: Mutex::default(),
             allowed: Mutex::default(),
             cleaned: Mutex::default(),
+            focus: Mutex::default(),
         }
     }
 }
@@ -101,7 +106,18 @@ impl Guards {
         self.cleaned.lock().clear();
     }
 
+    pub fn set_focus(&self, session: Option<(Instant, Vec<String>)>) {
+        *self.focus.lock() = session;
+    }
+
+    pub fn closed_by_focus(&self, url: &str, now: Instant) -> bool {
+        self.focus.lock().as_ref().is_some_and(|(end, sites)| now < *end && core_vault::addons::blocks(sites, url))
+    }
+
     pub fn judge(&self, pane: &str, url: &str, now: Instant) -> Verdict {
+        if self.closed_by_focus(url, now) {
+            return Verdict::Focus;
+        }
         if self.lookalike.load(Ordering::Relaxed) {
             if let Some(found) = protect::lookalike(url) {
                 if !host_of(url).is_some_and(|h| self.allowed.lock().contains(&h)) {
@@ -141,6 +157,19 @@ mod tests {
         assert_eq!(g.judge("t2", dirty, now), Verdict::Clean("https://a.example/p".into()), "per tab");
         assert!(matches!(g.judge("t1", dirty, now + LOOP_WINDOW), Verdict::Clean(_)), "a later click is cleaned again");
         assert_eq!(g.judge("t1", "https://a.example/p?id=1", now), Verdict::Pass);
+    }
+
+    #[test]
+    fn a_focus_session_closes_its_sites_until_it_ends() {
+        let g = Guards::default();
+        let now = Instant::now();
+        let end = now + Duration::from_secs(60);
+        g.set_focus(Some((end, vec!["x.com".into()])));
+        assert_eq!(g.judge("t", "https://x.com/a", now), Verdict::Focus);
+        assert_eq!(g.judge("t", "https://a.example/", now), Verdict::Pass);
+        assert_eq!(g.judge("t", "https://x.com/a", end), Verdict::Pass);
+        g.set_focus(None);
+        assert_eq!(g.judge("t", "https://x.com/a", now), Verdict::Pass);
     }
 
     #[test]

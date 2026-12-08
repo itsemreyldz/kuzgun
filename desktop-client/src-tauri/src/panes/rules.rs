@@ -63,6 +63,8 @@ pub enum PaneEvent {
     Lookalike { id: String, url: String, shown: String, imitates: Option<String> },
     /// An unencrypted page was held back on an open network.
     Insecure { id: String, url: String },
+    /// A site closed by the running focus session.
+    FocusHeld { id: String, url: String },
     /// The page started or stopped making sound, or was muted.
     Audio { id: String, playing: bool, muted: bool },
     /// A download whose name hides what it runs was refused.

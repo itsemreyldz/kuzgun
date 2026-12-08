@@ -1,5 +1,6 @@
 import { tx } from '../lib/lang';
 import { useUI } from '../store';
+import { stopFocus } from '../features/addons/focusSession';
 import { hostOf } from '../lib/url';
 import { shortUrl } from '../lib/telemetry';
 import type { Tab, TabError } from '../lib/types';
@@ -45,6 +46,14 @@ export const ERROR_COPY: Record<TabError['code'], { title: string; body: string 
   }, get body() {
     return tx('Adres bir izleyici, reklam veya zararlı içerik listesinde.');
   } },
+  focus: {
+    get title() {
+      return tx('Odak sürüyor');
+    },
+    get body() {
+      return tx('Bu siteyi odak oturumu boyunca kapattınız.');
+    },
+  },
   insecure: {
     get title() {
     return tx('Parolasız ağda şifresiz sayfa');
@@ -159,6 +168,7 @@ export function ErrorPage({ tab }: { tab: Tab }) {
   if (error.code === 'insecure') return <InsecureWarning tab={tab} />;
   const copy = ERROR_COPY[error.code];
   const blocked = error.code === 'blocked';
+  const held = error.code === 'focus';
 
   const allowSite = async () => {
     const s = useUI.getState();
@@ -176,9 +186,13 @@ export function ErrorPage({ tab }: { tab: Tab }) {
         <p className="mt-1 text-[13px] text-ink-dim">{copy.body}</p>
         <p className="mt-3 break-all rounded-md border border-line bg-surface px-3 py-2 font-mono text-xs text-ink-dim">{shortUrl(error.url, 160)}</p>
         <div className="mt-4 flex flex-wrap gap-2">
-          <Button variant="primary" onClick={() => void useUI.getState().pageAction('reload')}>
-            {tx('Yeniden dene')}
-          </Button>
+          {held ? (
+            <Button onClick={() => void stopFocus()}>{tx('Odağı bitir ve aç')}</Button>
+          ) : (
+            <Button variant="primary" onClick={() => void useUI.getState().pageAction('reload')}>
+              {tx('Yeniden dene')}
+            </Button>
+          )}
           {blocked && <Button onClick={() => void allowSite()}>{tx('{0} için Kalkanı kapat ve aç', hostOf(error.url))}</Button>}
           <Button variant="quiet" onClick={() => useUI.getState().focusAddress()}>
             {tx('Başka bir adres gir')}

@@ -96,7 +96,7 @@ export type Opened = { kind: 'page'; url: string } | { kind: 'package'; path: st
 
 /** Why a tab shows an error screen instead of its page. */
 export interface TabError {
-  code: 'dns' | 'connect' | 'timeout' | 'offline' | 'certificate' | 'engine' | 'blocked' | 'lookalike' | 'insecure';
+  code: 'dns' | 'connect' | 'timeout' | 'offline' | 'certificate' | 'engine' | 'blocked' | 'lookalike' | 'insecure' | 'focus';
   url: string;
   /** Imitation warning: the address as it reads, and the site it imitates. */
   shown?: string;
