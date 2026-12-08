@@ -89,7 +89,7 @@ fn migrated_output_round_trips_through_bytes() {
 
 #[test]
 fn future_zero_missing_and_malformed_versions_are_rejected() {
-    assert!(matches!(migrate(json!({ "schema_version": 9 })), Err(Error::UnsupportedVersion(9))));
+    assert!(matches!(migrate(json!({ "schema_version": 10 })), Err(Error::UnsupportedVersion(10))));
     assert!(matches!(
         migrate(json!({ "schema_version": 99999999999u64 })),
         Err(Error::UnsupportedVersion(_))
@@ -175,6 +175,7 @@ fn a_1_0_vault_keeps_asking_about_the_last_session_and_shows_every_module() {
     assert!(m.data.settings.vertical_tabs, "existing settings are preserved");
     assert!(!m.data.settings.restore_session && m.data.settings.home_hidden.is_empty());
     assert!(m.data.settings.download_limit_kbps == 0 && m.data.settings.clipboard_links);
+    assert!(m.data.shred_sites.is_empty() && m.data.blocked_hosts.is_empty() && m.data.alias_address.is_empty() && m.data.passkeys.is_empty());
 }
 
 #[test]

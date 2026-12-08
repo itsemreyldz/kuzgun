@@ -20,6 +20,7 @@
 
 use crate::crypto::blake3_hex;
 use crate::passwords::Credential;
+use crate::privacy::{BlockedHost, Passkey};
 use crate::automation::{Macro, Watcher};
 use crate::records::{Card, Document, SecureNote, Snapshot};
 use crate::sites::SitePrefs;
@@ -31,7 +32,7 @@ use std::collections::HashSet;
 mod steps;
 pub use steps::{Migrated, migrate, migrate_bytes};
 
-pub const CURRENT_SCHEMA: u32 = 8;
+pub const CURRENT_SCHEMA: u32 = 9;
 
 /// Factory theme of schema 2; vaults still carrying it move to the new default.
 const V2_THEME: (&str, &str) = ("#00FFB4", "#FF2A5F");
@@ -429,6 +430,17 @@ pub struct VaultData {
     /// Daily totals for the weekly summary; the last two weeks only.
     #[serde(default)]
     pub blocked_days: Vec<DayCount>,
+    /// Sites whose cookies and storage go when their last tab closes.
+    #[serde(default)]
+    pub shred_sites: Vec<String>,
+    #[serde(default)]
+    pub blocked_hosts: Vec<BlockedHost>,
+    /// The user's own mail address, for aliases of it.
+    #[serde(default)]
+    pub alias_address: String,
+    /// Never part of [`VaultData::public_view`] (private keys).
+    #[serde(default)]
+    pub passkeys: Vec<Passkey>,
 }
 
 /// Fingerprints of a page's paragraphs, to mark what was added since.
@@ -471,6 +483,10 @@ impl Default for VaultData {
             blocked_days: Vec::new(),
             pins: Vec::new(),
             feeds: Vec::new(),
+            shred_sites: Vec::new(),
+            blocked_hosts: Vec::new(),
+            alias_address: String::new(),
+            passkeys: Vec::new(),
         }
     }
 }
@@ -562,6 +578,10 @@ impl VaultData {
             blocked_days: Vec::new(),
             pins: self.pins.clone(),
             feeds: self.feeds.clone(),
+            shred_sites: self.shred_sites.clone(),
+            blocked_hosts: self.blocked_hosts.clone(),
+            alias_address: self.alias_address.clone(),
+            passkeys: Vec::new(),
         }
     }
 }

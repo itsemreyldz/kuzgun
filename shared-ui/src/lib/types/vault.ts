@@ -144,6 +144,11 @@ export interface VaultData {
   dock: DockApp[];
   pins?: PinnedSite[];
   feeds?: PinnedSite[];
+  /** Sites whose data goes when their last tab closes. */
+  shred_sites?: string[];
+  /** Request hosts refused on a site. */
+  blocked_hosts?: { site: string; host: string }[];
+  alias_address?: string;
 }
 
 export interface SnoozedTab {
