@@ -11,11 +11,11 @@ fn rect(x: f64) -> PaneRect {
 }
 
 fn spec(id: &str, u: &str, r: Option<PaneRect>) -> PaneSpec {
-    PaneSpec { id: id.into(), url: u.into(), private: false, container: String::new(), rect: r, kept: 0 }
+    PaneSpec { id: id.into(), url: u.into(), private: false, container: String::new(), tunnel: String::new(), rect: r, kept: 0 }
 }
 
 fn entry(u: &str, shown: bool, r: Option<PaneRect>) -> PaneEntry {
-    PaneEntry { url: u.into(), committed: u.into(), blocked: None, private: false, container: String::new(), shown, rect: r, kept: 0 }
+    PaneEntry { url: u.into(), committed: u.into(), blocked: None, private: false, container: String::new(), tunnel: String::new(), shown, rect: r, kept: 0 }
 }
 
 // ── validation ──
@@ -139,9 +139,9 @@ fn first_sync_creates_visible_and_hidden_panes() {
     assert_eq!(
         ops,
         vec![
-            Op::Create { id: "a".into(), url: "https://a.example/".into(), private: false, container: String::new(), rect: rect(0.0), show: true },
+            Op::Create { id: "a".into(), url: "https://a.example/".into(), private: false, container: String::new(), tunnel: String::new(), rect: rect(0.0), show: true },
             // hidden tabs are created at the last known content rect, then hidden
-            Op::Create { id: "b".into(), url: "https://b.example/".into(), private: false, container: String::new(), rect: rect(7.0), show: false },
+            Op::Create { id: "b".into(), url: "https://b.example/".into(), private: false, container: String::new(), tunnel: String::new(), rect: rect(7.0), show: false },
         ]
     );
 }
@@ -260,7 +260,7 @@ fn history_actions_map_to_fixed_scripts() {
 #[test]
 fn commit_tracks_state() {
     let mut m = HashMap::new();
-    let create = Op::Create { id: "a".into(), url: "https://a.example/".into(), private: true, container: String::new(), rect: rect(0.0), show: false };
+    let create = Op::Create { id: "a".into(), url: "https://a.example/".into(), private: true, container: String::new(), tunnel: String::new(), rect: rect(0.0), show: false };
     commit(&mut m, &create);
     assert!(m["a"].private && !m["a"].shown && m["a"].committed.is_empty());
     commit(&mut m, &Op::Show { id: "a".into() });
@@ -288,4 +288,16 @@ fn events_serialise_with_a_kind_tag() {
     assert_eq!(serde_json::to_string(&open).unwrap(), r#"{"kind":"open_tab","id":"a","url":"u"}"#);
     let failed = PaneEvent::LoadError { id: "a".into(), url: "u".into(), code: "dns".into() };
     assert_eq!(serde_json::to_string(&failed).unwrap(), r#"{"kind":"load_error","id":"a","url":"u","code":"dns"}"#);
+}
+
+#[test]
+fn a_page_whose_tunnel_changes_is_made_anew() {
+    let mut have = HashMap::new();
+    have.insert("a".to_string(), entry("https://a.example/", true, Some(rect(0.0))));
+    let mut through = spec("a", "https://a.example/", Some(rect(0.0)));
+    through.tunnel = "t1".into();
+    let ops = plan(&have, &[through.clone()], rect(0.0));
+    assert!(matches!(&ops[..], [Op::Close { .. }, Op::Create { tunnel, .. }] if tunnel == "t1"), "{ops:?}");
+    through.tunnel = "../x".into();
+    assert!(validate(vec![through], false).is_err());
 }

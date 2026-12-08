@@ -8,16 +8,18 @@ use serde::{Deserialize, Serialize};
 mod focus;
 mod leaks;
 mod market;
+mod tunnel;
 mod prices;
 mod study;
 pub use focus::*;
 pub use leaks::*;
 pub use market::*;
+pub use tunnel::*;
 pub use prices::*;
 pub use study::*;
 
 /// Every built-in add-on that exists.
-pub const IDS: [&str; 9] = ["prices", "market", "focus", "feeds", "design", "leaks", "cite", "traps", "cards"];
+pub const IDS: [&str; 10] = ["prices", "market", "focus", "feeds", "design", "leaks", "cite", "traps", "cards", "tunnel"];
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Addons {
@@ -41,6 +43,11 @@ pub struct Addons {
     /// Show the market strip under the pages.
     #[serde(default)]
     pub strip: bool,
+    #[serde(default)]
+    pub tunnels: Vec<Tunnel>,
+    /// Work space → tunnel every tab of it goes through.
+    #[serde(default)]
+    pub space_tunnels: std::collections::BTreeMap<String, String>,
 }
 
 pub fn is_on(data: &VaultData, id: &str) -> bool {

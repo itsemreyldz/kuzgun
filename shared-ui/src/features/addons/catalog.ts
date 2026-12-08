@@ -19,5 +19,6 @@ export const CATALOG: AddonInfo[] = [
   { id: 'leaks', name: mark('Sızıntı denetimi'), about: mark('Kayıtlı parolalar bilinen sızıntılarda var mı?'), view: lazy(() => import('./Leaks')) },
   { id: 'cite', name: mark('Kaynakça üreteci'), about: mark('Sayfadan APA, MLA, IEEE ve BibTeX kaynağı.'), view: lazy(() => import('./Cite')) },
   { id: 'traps', name: mark('Tuzak avcısı'), about: mark('Hazır işaretli kutu, geri sayım, kendiliğinden yenilenen abonelik.'), view: lazy(() => import('./Traps')) },
+  { id: 'tunnel', name: mark('Sekme tüneli'), about: mark('Sekmeyi veya çalışma alanını SOCKS5, HTTP vekili ya da Tor’dan geçirir.'), view: lazy(() => import('./Tunnel')) },
   { id: 'cards', name: mark('Bilgi kartları'), about: mark('Sayfadan soru kartı çıkarır, CSV olarak verir.'), view: lazy(() => import('./Cards')) },
 ];

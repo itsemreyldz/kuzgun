@@ -6,6 +6,10 @@ import Prices from './Prices';
 import Feeds from './Feeds';
 import Leaks from './Leaks';
 import Market from './Market';
+import Tunnel from './Tunnel';
+import { routeOf, setTabTunnel, spaceTunnel } from './tunnelRoute';
+import { buildSpecs, panes } from '../../lib/panes';
+import { sessionOf } from '../../store/model';
 import { measure, toHex, toHsl } from './designMath';
 import designScript from '../../../../core-vault/src/addons/design.js?raw';
 import { resetFocusForTests, startFocus, useFocus } from './focusSession';
@@ -25,7 +29,7 @@ import { makeVault, resetBridgeMock } from '../../test/bridgeMock';
 vi.mock('../../lib/bridge', async () => (await import('../../test/bridgeMock')).bridgeModule);
 
 const b = vi.mocked(bridge);
-const none = { on: [] as string[], sources: [], cards: [], prices: [], blocked: [], read: [], holdings: [], strip: false };
+const none = { on: [] as string[], sources: [], cards: [], prices: [], blocked: [], read: [], holdings: [], strip: false, tunnels: [], space_tunnels: {} };
 
 beforeEach(() => {
   resetBridgeMock();
@@ -238,6 +242,61 @@ describe('market and leaks', () => {
     render(<Leaks />);
     await user.click(screen.getByRole('button', { name: 'Kayıtlı parolaları denetle' }));
     expect(await screen.findByRole('list', { name: 'Sızmış parolalar' })).toHaveTextContent('7 kez');
+  });
+});
+
+describe('tab tunnels', () => {
+  const tor = { id: 't1', name: 'Tor', address: 'socks5://127.0.0.1:9050' };
+  const open = (space_tunnels: Record<string, string> = {}) => {
+    useUI.setState({ phase: 'unlocked', space: 'daily', tabs: [], activeTabId: null, vault: makeVault({ addons: { on: ['tunnel'], space_tunnels } }) });
+    return useUI.getState().newTab({ url: 'https://a.example/', tunnel: 't1' });
+  };
+  const tabs = () => useUI.getState().tabs;
+
+  it('carries the tunnel to links, reopening and the saved session', () => {
+    const first = open();
+    const link = useUI.getState().newTab({ url: 'https://b.example/', from: first, after: first });
+    expect(tabs().find((t) => t.id === link)?.tunnel).toBe('t1');
+    expect(useUI.getState().newTab({}) && tabs().at(-1)?.tunnel).toBeUndefined();
+    expect(sessionOf(tabs()).filter((t) => t.tunnel === 't1')).toHaveLength(2);
+    useUI.getState().closeTab(link);
+    useUI.getState().reopenTab();
+    expect(tabs().find((t) => t.url === 'https://b.example/')?.tunnel).toBe('t1');
+  });
+
+  it('is not snoozed, as a woken tab would lose its route', async () => {
+    const first = open();
+    await useUI.getState().snooze(first, Date.now() + 60_000);
+    expect(b.snoozeTab).not.toHaveBeenCalled();
+    expect(useUI.getState().toast).toBe('Tünelli sekme ertelenemez.');
+  });
+
+  it('changes a route by opening the page in a new tab', () => {
+    const first = open();
+    setTabTunnel(first, '');
+    expect(tabs().map((t) => [t.url, t.tunnel])).toEqual([['https://a.example/', undefined]]);
+    expect(tabs()[0]!.id).not.toBe(first);
+  });
+
+  it('sends a work space’s tunnel with every page in it', () => {
+    open({ daily: 't1' });
+    expect(spaceTunnel(useUI.getState())).toBe('t1');
+    expect(routeOf(useUI.getState(), {})).toBe('t1');
+    expect(routeOf(useUI.getState(), { tunnel: 't2' })).toBe('t2');
+    panes.setTabs([{ id: 'x', url: 'https://a.example/', isPrivate: false, tunnel: 't1' }]);
+    expect(buildSpecs()[0]).toMatchObject({ tunnel: 't1' });
+    panes.reset();
+  });
+
+  it('offers Tor and shows a routing whose tunnel is gone', async () => {
+    const user = userEvent.setup();
+    open({ daily: 'gone' });
+    useAddons.setState({ data: { ...none, on: ['tunnel'] } });
+    b.addonTunnelsSet.mockResolvedValue({ ...none, on: ['tunnel'], tunnels: [tor] });
+    render(<Tunnel />);
+    expect(screen.getByLabelText('Çalışma alanının tüneli')).toHaveDisplayValue('Silinmiş tünel');
+    await user.click(screen.getByRole('button', { name: 'Tor ekle' }));
+    expect(b.addonTunnelsSet.mock.calls[0]![0]).toMatchObject([{ name: 'Tor', address: 'socks5://127.0.0.1:9050' }]);
   });
 });
 

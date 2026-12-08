@@ -198,6 +198,11 @@ impl Downloads {
         self.inner.lock().items.iter().find(|i| i.id == id).and_then(|i| Some((i.job.clone()?, i.path.clone())))
     }
 
+    /// The tab a download came from; empty for KUZGUN's own.
+    pub fn pane_of(&self, id: u64) -> String {
+        self.inner.lock().items.iter().find(|i| i.id == id).map_or_else(String::new, |i| i.pane.clone())
+    }
+
     /// Address and size of a running download that a page started.
     pub fn page_source(&self, id: u64) -> Option<(String, u64)> {
         let inner = self.inner.lock();

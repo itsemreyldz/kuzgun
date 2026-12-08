@@ -268,7 +268,8 @@ fn browser_args(data_dir: &Path, dpi_port: Option<u16>) -> String {
     }
     if !data_dir.join("webrtc.open").exists() {
         // Video calls keep working, but never learn the addresses of the local network.
-        args.push_str(" --force-webrtc-ip-handling-policy=default_public_interface_only");
+        // The engine ignores Chrome's `--force-` spelling of this switch (see zn-tunnel).
+        args.push_str(" --webrtc-ip-handling-policy=default_public_interface_only");
     }
     // Test builds record from a synthetic microphone, never the real one, and a
     // screen capture gets KUZGUN's own test window, never the real screen.

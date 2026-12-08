@@ -177,6 +177,7 @@ export interface PaneSpec {
   url: string;
   private: boolean;
   container?: string;
+  tunnel?: string;
   rect: PaneRect | null;
   /** The latest `kept` mark heard for this tab. */
   kept?: number;

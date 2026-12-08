@@ -10,7 +10,7 @@ fn login(title: &str, url: &str, user: &str, pass: &str) -> CredentialInput {
 
 #[test]
 fn open_pages_travel_and_only_the_new_ones_are_offered() {
-    let page = |url: &str| crate::migrator::SessionTab { url: url.into(), title: "t".into(), pinned: false, tag: None, space: String::new(), container: String::new() };
+    let page = |url: &str| crate::migrator::SessionTab { url: url.into(), title: "t".into(), pinned: false, tag: None, space: String::new(), container: String::new(), tunnel: String::new() };
     let mut here = VaultData { session: vec![page("https://ortak.example/")], ..Default::default() };
     let there = VaultData { session: vec![page("https://ortak.example/"), page("https://yeni.example/"), page("chrome://x")], ..Default::default() };
     let report = push(&there, &mut here);

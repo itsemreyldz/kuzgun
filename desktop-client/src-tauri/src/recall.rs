@@ -86,7 +86,7 @@ pub async fn recall_keep(app: AppHandle, state: State<'_, AppState>, pane: Strin
         let settings = &v.data().settings;
         Ok((settings.recall && settings.save_history, v.data().local.clone()))
     })?;
-    if !wanted || state.pulse.active() || governor::strained() {
+    if !wanted || state.pulse.active() || governor::strained() || state.panes.tunnelled(&pane) {
         return Ok(false);
     }
     let Some(wv) = panes::webview(&app, &pane) else { return Ok(false) };

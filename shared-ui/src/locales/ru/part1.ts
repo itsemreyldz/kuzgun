@@ -187,7 +187,7 @@ const part: Dictionary = {
   "Ayarlar": "Настройки",
   "Diğer araçlar": "Другие инструменты",
   "{0} sekme": "Вкладок: {0}",
-  "Çalışma alanı: {0}": "Рабочая область: {0}",
+  "Çalışma alanı: {0}": "Пространство: {0}",
   "Çalışma alanları": "Рабочие области",
   "Gizlenen sekmeleri göster": "Показать скрытые вкладки",
   "Gün batımı": "Закат",

@@ -72,6 +72,12 @@ export interface LeakReport {
   found: { id: string; title: string; username: string; seen: number }[];
 }
 
+export interface Tunnel {
+  id: string;
+  name: string;
+  address: string;
+}
+
 export interface Addons {
   on: string[];
   sources: Source[];
@@ -81,4 +87,6 @@ export interface Addons {
   read: string[];
   holdings: Holding[];
   strip: boolean;
+  tunnels: Tunnel[];
+  space_tunnels: Record<string, string>;
 }

@@ -135,6 +135,7 @@ fn save_all(shield: &Shield, urls: &[String], page: &Url, folder: &Path) -> Save
 
 #[tauri::command]
 pub async fn page_files_save(app: AppHandle, state: State<'_, AppState>, id: String, urls: Vec<String>) -> CmdResult<Option<Saved>> {
+    state.panes.refuse_tunnelled(&id)?;
     let (_, page) = current_page(&app, &id)?;
     let listed = LISTED.lock().get(&id).filter(|(of, _)| of == without_fragment(page.as_str())).map(|(_, l)| l.clone());
     let listed = listed.ok_or_else(|| CmdError::new("not_found", "list the page's files first"))?;

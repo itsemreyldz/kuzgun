@@ -88,6 +88,7 @@ fn session_keeps_only_web_tabs_and_valid_tags() {
     let tab = |url: &str, tag: Option<&str>| SessionTab {
         space: String::new(),
         container: String::new(),
+        tunnel: String::new(),
         url: url.into(),
         title: "t".repeat(500),
         pinned: true,
@@ -108,6 +109,7 @@ fn session_remembers_which_work_space_a_tab_was_in() {
     let tab = |space: &str| SessionTab {
         space: space.into(),
         container: String::new(),
+        tunnel: String::new(),
         url: "https://a.example/".into(),
         title: "A".into(),
         pinned: false,

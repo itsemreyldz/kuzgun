@@ -47,6 +47,7 @@ use tauri::{
     webview::WebviewBuilder, AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Url, WebviewUrl,
 };
 
+mod route;
 mod rules;
 use rules::*;
 pub use rules::{PaneRect, PaneSpec, PaneEvent, validate, PaneCommand, NavDecision, decide_navigation, Popup, popup_decision, PaneEntry, Op, plan, commit};
@@ -89,6 +90,8 @@ pub struct Panes {
     /// Muted state and loudness (percent) per tab; kept while a tab sleeps.
     audio: Arc<Mutex<HashMap<String, AudioLevel>>>,
     pub guards: Arc<Guards>,
+    /// Tabs whose page was last made with a tunnel; remembered after it closes.
+    routed: Mutex<HashSet<String>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -121,6 +124,24 @@ impl Panes {
             audio.insert(id.to_string(), level);
         }
         Ok(())
+    }
+
+    /// Whether KUZGUN must not fetch anything itself on behalf of tab `id`.
+    pub fn tunnelled(&self, id: &str) -> bool {
+        self.routed.lock().contains(id)
+    }
+
+    /// Refuse an action that would go around a tab's tunnel.
+    pub fn refuse_tunnelled(&self, id: &str) -> CmdResult<()> {
+        if self.tunnelled(id) {
+            return Err(CmdError::new("tunnelled", "not available for a tunnelled tab"));
+        }
+        Ok(())
+    }
+
+    /// Tabs with a live tunnelled page.
+    pub fn tunnelled_pages(&self) -> Vec<String> {
+        self.entries.lock().iter().filter(|(_, e)| !e.tunnel.is_empty()).map(|(id, _)| id.clone()).collect()
     }
 
     /// `(tab id, address)` of every live page.
@@ -175,7 +196,7 @@ fn page_profile<R: tauri::Runtime>(builder: WebviewBuilder<R>, state: &AppState)
 
 /// An open page that is not private, if there is one.
 pub fn public_page(app: &AppHandle, state: &AppState) -> Option<tauri::Webview> {
-    let id = state.panes.entries.lock().iter().find(|(_, e)| !e.private && e.container.is_empty()).map(|(id, _)| id.clone())?;
+    let id = state.panes.entries.lock().iter().find(|(_, e)| !e.private && e.container.is_empty() && e.tunnel.is_empty()).map(|(id, _)| id.clone())?;
     webview(app, &id)
 }
 
@@ -343,7 +364,7 @@ pub fn audible(app: &AppHandle, state: &AppState) -> Vec<String> {
 fn execute(app: &AppHandle, state: &AppState, op: &Op) -> Result<(), String> {
     let webview = |id: &str| app.get_webview(&label(id)).ok_or_else(|| format!("pane {id} missing"));
     match op {
-        Op::Create { id, url, private, container, rect, show } => create_pane(app, state, id, url, (*private, container), *rect, *show),
+        Op::Create { id, url, private, container, tunnel, rect, show } => create_pane(app, state, id, url, (*private, container, tunnel), *rect, *show),
         Op::Navigate { id, url } => {
             let u = Url::parse(url).map_err(|e| e.to_string())?;
             webview(id)?.navigate(u).map_err(|e| e.to_string())

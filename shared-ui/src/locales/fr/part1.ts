@@ -187,7 +187,7 @@ const part: Dictionary = {
   "Ayarlar": "Réglages",
   "Diğer araçlar": "Autres outils",
   "{0} sekme": "{0} onglets",
-  "Çalışma alanı: {0}": "Espace de travail : {0}",
+  "Çalışma alanı: {0}": "Espace : {0}",
   "Çalışma alanları": "Espaces de travail",
   "Gizlenen sekmeleri göster": "Afficher les onglets masqués",
   "Gün batımı": "Coucher du soleil",

@@ -267,6 +267,7 @@ pub async fn media_download(
     url: String,
     format: String,
 ) -> CmdResult<Option<String>> {
+    state.panes.refuse_tunnelled(&id)?;
     // Only what this page itself asked for can be saved.
     let item = found(&id, &page)
         .into_iter()

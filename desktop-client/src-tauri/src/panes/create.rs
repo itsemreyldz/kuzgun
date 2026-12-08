@@ -244,7 +244,7 @@ pub(super) fn create_pane(
     state: &AppState,
     id: &str,
     url: &str,
-    (private, container): (bool, &str),
+    (private, container, tunnel): (bool, &str, &str),
     rect: PaneRect,
     show: bool,
 ) -> Result<(), String> {
@@ -267,8 +267,29 @@ pub(super) fn create_pane(
     // Windows: start empty so the engine hooks are in place before the first request.
     let initial = if cfg!(windows) { Url::parse("about:blank").map_err(|e| e.to_string())? } else { parsed };
 
+    let decoy = state.decoy_session.load(std::sync::atomic::Ordering::SeqCst);
+    // A tunnelled page loads through its proxy or not at all.
+    let route = if tunnel.is_empty() {
+        state.panes.routed.lock().remove(id);
+        None
+    } else {
+        state.panes.routed.lock().insert(id.to_string());
+        match state.with_vault(|v| Ok(core_vault::addons::tunnel_address(v.data(), tunnel))) {
+            Ok(Some(address)) => Some(address),
+            _ => {
+                emit(app, &PaneEvent::LoadError { id: id.to_string(), url: url.to_string(), code: "tunnel".into() });
+                return Ok(());
+            }
+        }
+    };
     let mut builder = page_profile(WebviewBuilder::new(label(id), WebviewUrl::External(initial)), state);
-    let own = containers::folder(&state.data_dir, container, id, state.decoy_session.load(std::sync::atomic::Ordering::SeqCst));
+    let own = match &route {
+        Some(address) => {
+            builder = builder.additional_browser_args(&route::engine_args(&state.browser_args, address));
+            Some(containers::tunnel_folder(&state.data_dir, container, id, address, decoy))
+        }
+        None => containers::folder(&state.data_dir, container, id, decoy),
+    };
     if let Some(folder) = &own {
         // Extensions belong to the everyday profile.
         builder = builder.data_directory(folder.clone()).browser_extensions_enabled(false);

@@ -1,6 +1,7 @@
 import { tx } from './lib/lang';
 import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { isLive, nextSleepAt, nextSuspendAt, useUI, visibleIds } from './store';
+import { spaceTunnel } from './features/addons/tunnelRoute';
 import { bridge } from './lib/bridge';
 import { installSpotlight } from './lib/spotlight';
 import { TabStrip } from './components/TabStrip';
@@ -91,15 +92,17 @@ function usePaneTabs() {
   const ghost = useUI((s) => s.ghost);
   const dock = useUI((s) => s.dockLive);
   const cards = useUI((s) => s.canvasPages);
+  // Everything shown in a tunnelled work space goes through its tunnel.
+  const around = useUI(spaceTunnel);
   const live = phase === 'unlocked' && !ghost;
   useEffect(() => {
     // A sleeping or blocked tab sends no address: its webview is discarded.
-    const pages = tabs.map((t) => ({ id: t.id, url: isLive(t) ? t.url : '', isPrivate: t.isPrivate, container: t.container, kept: t.kept }));
+    const pages = tabs.map((t) => ({ id: t.id, url: isLive(t) ? t.url : '', isPrivate: t.isPrivate, container: t.container, tunnel: t.tunnel || around, kept: t.kept }));
     // Pinned apps the user opened keep their page until they are unpinned.
-    const apps = dock.map((url) => ({ id: dockPaneId(url), url, isPrivate: false }));
-    const boards = cards.map((c) => ({ ...c, isPrivate: false }));
+    const apps = dock.map((url) => ({ id: dockPaneId(url), url, isPrivate: false, tunnel: around }));
+    const boards = cards.map((c) => ({ ...c, isPrivate: false, tunnel: around }));
     panes.setTabs(live ? [...pages, ...apps, ...boards] : []);
-  }, [tabs, dock, cards, live]);
+  }, [tabs, dock, cards, around, live]);
 }
 
 /** One timer for the next tab that becomes due, instead of polling. */

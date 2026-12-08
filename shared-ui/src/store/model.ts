@@ -107,9 +107,9 @@ export const activeTab = (s: Pick<UIState, 'tabs' | 'activeTabId'>): Tab | undef
 
 /** A tab that owns a native page webview right now. */
 /** Errors KUZGUN raised itself to stop a page. */
-export const HELD_BACK: TabError['code'][] = ['blocked', 'lookalike', 'insecure', 'focus'];
+export const HELD_BACK: TabError['code'][] = ['blocked', 'lookalike', 'insecure', 'focus', 'tunnel'];
 
-export const isLive = (t: Tab): boolean => !!t.url && !t.asleep && !['blocked', 'lookalike', 'focus'].includes(t.error?.code ?? '');
+export const isLive = (t: Tab): boolean => !!t.url && !t.asleep && !['blocked', 'lookalike', 'focus', 'tunnel'].includes(t.error?.code ?? '');
 
 export const canSleep = (t: Tab, visible: string[]): boolean => isLive(t) && !t.pinned && !t.isPrivate && !visible.includes(t.id);
 
@@ -138,7 +138,7 @@ export function nextSleepAt(s: Pick<UIState, 'tabs' | 'split' | 'activeTabId' | 
 export function sessionOf(tabs: Tab[]): SessionTab[] {
   return tabs
     .filter((t) => !t.isPrivate && t.url)
-    .map((t) => ({ url: t.url, title: t.title, pinned: t.pinned, tag: t.tag, ...(t.container ? { container: t.container } : {}) }));
+    .map((t) => ({ url: t.url, title: t.title, pinned: t.pinned, tag: t.tag, ...(t.container ? { container: t.container } : {}), ...(t.tunnel ? { tunnel: t.tunnel } : {}) }));
 }
 
 /** The session of every work space, each tab marked with where it belongs. */

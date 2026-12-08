@@ -234,6 +234,8 @@ macro_rules! app_handlers {
             addons::addon_holdings_set,
             addons::addon_market,
             addons::addon_leaks,
+            addons::addon_tunnels_set,
+            addons::addon_tunnel_space,
             addons::addon_feed_read,
             addons::addon_focus_sites,
             addons::addon_focus_start,

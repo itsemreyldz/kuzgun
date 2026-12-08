@@ -181,8 +181,8 @@ export async function startStandalone(password, { name = 'standalone', env = {},
     restart,
     evaluate: (expression) => shell.evaluate(expression),
     /** Open `url` in a native page and return a handle once a page of `host` exists. */
-    async open(url, host) {
-      await call('panes_sync', { panes: [{ id: 'standalone', url, private: false, rect: { x: 0, y: 81, w: 1200, h: 700 } }] });
+    async open(url, host, extra = {}) {
+      await call('panes_sync', { panes: [{ id: 'standalone', url, private: false, rect: { x: 0, y: 81, w: 1200, h: 700 }, ...extra }] });
       const target = await until(`page on ${host}`, async () => (await targets()).find((t) => new URL(t.url).hostname.includes(host)), { timeout: 30000 });
       const page = await connect(target.webSocketDebuggerUrl);
       return {

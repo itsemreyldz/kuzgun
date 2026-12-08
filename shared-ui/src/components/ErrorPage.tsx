@@ -1,6 +1,7 @@
 import { tx } from '../lib/lang';
 import { useUI } from '../store';
 import { stopFocus } from '../features/addons/focusSession';
+import { openWithoutTunnel } from '../features/addons/tunnelRoute';
 import { hostOf } from '../lib/url';
 import { shortUrl } from '../lib/telemetry';
 import type { Tab, TabError } from '../lib/types';
@@ -45,6 +46,11 @@ export const ERROR_COPY: Record<TabError['code'], { title: string; body: string 
     return tx('Kalkan bu adresi engelledi');
   }, get body() {
     return tx('Adres bir izleyici, reklam veya zararlı içerik listesinde.');
+  } },
+  tunnel: { get title() {
+    return tx('Tünel açılamıyor');
+  }, get body() {
+    return tx('Bu sayfa bir tünele bağlı; tünel silinmiş veya eklenti kapalı. Sayfa doğrudan açılmadı.');
   } },
   focus: {
     get title() {
@@ -169,6 +175,7 @@ export function ErrorPage({ tab }: { tab: Tab }) {
   const copy = ERROR_COPY[error.code];
   const blocked = error.code === 'blocked';
   const held = error.code === 'focus';
+  const noRoute = error.code === 'tunnel';
 
   const allowSite = async () => {
     const s = useUI.getState();
@@ -188,6 +195,13 @@ export function ErrorPage({ tab }: { tab: Tab }) {
         <div className="mt-4 flex flex-wrap gap-2">
           {held ? (
             <Button onClick={() => void stopFocus()}>{tx('Odağı bitir ve aç')}</Button>
+          ) : noRoute ? (
+            <>
+              <Button variant="primary" onClick={() => void useUI.getState().pageAction('reload')}>
+                {tx('Yeniden dene')}
+              </Button>
+              <Button onClick={() => void openWithoutTunnel(tab.id)}>{tx('Tüneli kaldır ve aç')}</Button>
+            </>
           ) : (
             <Button variant="primary" onClick={() => void useUI.getState().pageAction('reload')}>
               {tx('Yeniden dene')}

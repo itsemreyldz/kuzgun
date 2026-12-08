@@ -1,8 +1,8 @@
 //! The built-in add-ons in the shell. Every command that acts for one asks first
 //! whether it is switched on.
 
-use crate::{now_ms, tools, AppState, CmdError, CmdResult};
-use core_vault::addons::{self, Addons, Flashcard, Holding, Source};
+use crate::{now_ms, panes, tools, AppState, CmdError, CmdResult, VaultView};
+use core_vault::addons::{self, Addons, Flashcard, Holding, Source, Tunnel};
 use core_vault::{automation, protect};
 use std::time::{Duration, Instant};
 
@@ -15,10 +15,13 @@ pub async fn addons_get(state: State<'_, AppState>) -> CmdResult<Addons> {
 }
 
 #[tauri::command]
-pub async fn addons_set(state: State<'_, AppState>, id: String, on: bool) -> CmdResult<Addons> {
+pub async fn addons_set(app: AppHandle, state: State<'_, AppState>, id: String, on: bool) -> CmdResult<Addons> {
     state.edit(|d| addons::set_on(d, &id, on))?;
     if id == "focus" && !on {
         state.panes.guards.set_focus(None);
+    }
+    if id == "tunnel" {
+        remake_tunnelled(&app, &state)?;
     }
     addons_get(state).await
 }
@@ -59,6 +62,34 @@ pub async fn addon_leaks(state: State<'_, AppState>) -> CmdResult<online::Leaks>
         Ok(addons::leak_queries(v.data()))
     })?;
     tauri::async_runtime::spawn_blocking(move || online::leaks(addons::RANGE_URL, true, queries)).await.map_err(CmdError::internal)?
+}
+
+/// Pages that were using a tunnel are made again, to use what it is now.
+fn remake_tunnelled(app: &AppHandle, state: &AppState) -> CmdResult<()> {
+    panes::reset(app, state, Some(state.panes.tunnelled_pages()))
+}
+
+#[tauri::command]
+pub async fn addon_tunnels_set(app: AppHandle, state: State<'_, AppState>, tunnels: Vec<Tunnel>) -> CmdResult<Addons> {
+    state.edit(|d| {
+        addons::require(d, "tunnel")?;
+        addons::set_tunnels(d, tunnels)
+    })?;
+    remake_tunnelled(&app, &state)?;
+    addons_get(state).await
+}
+
+#[tauri::command]
+pub async fn addon_tunnel_space(state: State<'_, AppState>, space: String, tunnel: String) -> CmdResult<VaultView> {
+    // Ending a routing must work even with the add-on switched off.
+    Ok(state
+        .edit(|d| {
+            if !tunnel.is_empty() {
+                addons::require(d, "tunnel")?;
+            }
+            addons::set_space_tunnel(d, &space, &tunnel)
+        })?
+        .1)
 }
 
 #[tauri::command]

@@ -108,6 +108,9 @@ pub struct SessionTab {
     /// Account container the tab opens in; empty = the everyday profile.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub container: String,
+    /// Tunnel the tab goes through; empty = as its work space says.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub tunnel: String,
 }
 
 /// Choices that make sense on this computer only; never synced.
@@ -451,7 +454,7 @@ impl VaultData {
             topics: Vec::new(),
             reports: Vec::new(),
             proof_key: String::new(),
-            addons: Addons { on: self.addons.on.clone(), strip: self.addons.strip, ..Addons::default() },
+            addons: Addons { on: self.addons.on.clone(), strip: self.addons.strip, space_tunnels: self.addons.space_tunnels.clone(), ..Addons::default() },
         }
     }
 }

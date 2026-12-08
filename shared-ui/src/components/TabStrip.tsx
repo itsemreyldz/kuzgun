@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from
 import { hiddenIds, useUI, visibleIds } from '../store';
 import { useHoverCard } from '../features/tabs/HoverCard';
 import { containerOf, CONTAINERS, openLabel } from '../lib/containers';
+import { spaceTunnel } from '../features/addons/tunnelRoute';
 import { useFlip } from '../lib/flip';
 import { groupTabs } from '../lib/groups';
 import { snoozeChoices } from '../lib/snooze';
@@ -22,10 +23,10 @@ export function monogram(tab: Pick<Tab, 'url' | 'title'>): string {
   return (source.trim()[0] ?? '·').toLocaleUpperCase(locale());
 }
 
-function tabLabel(t: Tab): string {
+function tabLabel(t: Tab, routed: boolean): string {
   const tag = tagOf(t.tag);
   const box = containerOf(t.container);
-  return [t.title, t.pinned && tx('sabitlenmiş'), box && tx('{0} konteyneri', box.label), t.isPrivate && tx('gizli'), tag && tx('{0} etiketi', tag.label), t.asleep && tx('uyuyor')]
+  return [t.title, t.pinned && tx('sabitlenmiş'), box && tx('{0} konteyneri', box.label), t.isPrivate && tx('gizli'), routed && tx('tünelli'), tag && tx('{0} etiketi', tag.label), t.asleep && tx('uyuyor')]
     .filter(Boolean)
     .join(', ');
 }
@@ -55,6 +56,7 @@ export function TabStrip({ vertical = false }: { vertical?: boolean }) {
   const hidden = useUI((s) => hiddenIds(s).join(' '));
   const activeId = useUI((s) => s.activeTabId);
   const split = useUI((s) => s.split);
+  const around = useUI(spaceTunnel);
   const grouping = useUI((s) => !!s.vault?.data.settings.group_tabs);
   const selectTab = useUI((s) => s.selectTab);
   const closeTab = useUI((s) => s.closeTab);
@@ -194,7 +196,7 @@ export function TabStrip({ vertical = false }: { vertical?: boolean }) {
           role="tab"
           data-tab={t.id}
           aria-selected={on}
-          aria-label={tabLabel(t)}
+          aria-label={tabLabel(t, !!(t.tunnel || around))}
           tabIndex={on ? 0 : -1}
           onClick={() => selectTab(t.id)}
           className={`flex min-w-0 flex-1 cursor-pointer items-center gap-2 focus-visible:-outline-offset-2 ${
@@ -217,6 +219,7 @@ export function TabStrip({ vertical = false }: { vertical?: boolean }) {
             {t.isPrivate ? <EyeOffIcon width={11} height={11} /> : t.asleep ? <MoonIcon width={11} height={11} /> : t.view ? <GearIcon width={11} height={11} /> : monogram(t)}
           </span>
           {!iconOnly && <span className="truncate">{t.title}</span>}
+          {!iconOnly && (t.tunnel || around) && <span aria-hidden="true" className="telemetry shrink-0 text-accent">{tx('TÜNEL')}</span>}
           {!iconOnly && t.alarmAt !== null && <ClockIcon width={11} height={11} className="shrink-0 text-warn" aria-label={tx('Geri sayım sürüyor')} />}
         </button>
         {!iconOnly && (t.playing || t.muted) && (

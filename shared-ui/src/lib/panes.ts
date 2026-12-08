@@ -15,6 +15,7 @@ export interface PaneTab {
   url: string;
   isPrivate: boolean;
   container?: string;
+  tunnel?: string;
   kept?: number;
 }
 
@@ -36,6 +37,7 @@ export function buildSpecs(): PaneSpec[] {
     url: t.url,
     private: t.isPrivate,
     ...(t.container ? { container: t.container } : {}),
+    ...(t.tunnel ? { tunnel: t.tunnel } : {}),
     rect: covered ? null : (rects.get(t.id) ?? null),
     ...(t.kept ? { kept: t.kept } : {}),
   }));

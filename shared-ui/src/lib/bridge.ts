@@ -104,7 +104,7 @@ export interface HubStatus {
   running: string | null;
 }
 
-import type { Addons, Flashcard, Holding, LeakReport, MarketData, PriceLook, Source } from '../features/addons/types';
+import type { Addons, Flashcard, Holding, LeakReport, MarketData, PriceLook, Source, Tunnel } from '../features/addons/types';
 
 export interface MeshStatus {
   state: 'off' | 'waiting' | 'connected';
@@ -437,6 +437,8 @@ export const bridge = {
   addonHoldingsSet: (holdings: Holding[], strip: boolean) => call<Addons>('addon_holdings_set', { holdings, strip }),
   addonMarket: () => call<MarketData>('addon_market'),
   addonLeaks: () => call<LeakReport>('addon_leaks'),
+  addonTunnelsSet: (tunnels: Tunnel[]) => call<Addons>('addon_tunnels_set', { tunnels }),
+  addonTunnelSpace: (space: string, tunnel: string) => call<VaultView>('addon_tunnel_space', { space, tunnel }),
   addonFeedRead: (urls: string[]) => call<Addons>('addon_feed_read', { urls }),
   addonFocusSites: (sites: string[]) => call<Addons>('addon_focus_sites', { sites }),
   addonFocusStart: (minutes: number, open: string[]) => call<{ until_ms: number; closed: boolean[] }>('addon_focus_start', { minutes, open }),

@@ -128,6 +128,7 @@ export interface SessionTab {
   /** Work space id; absent = everyday browsing. */
   space?: string;
   container?: ContainerId;
+  tunnel?: string;
   url: string;
   title: string;
   pinned: boolean;
@@ -150,7 +151,7 @@ export interface VaultData {
   local: LocalConfig;
   macros: Macro[];
   /** Only which built-in add-ons are on; their data stays behind commands. */
-  addons?: { on: string[]; strip?: boolean };
+  addons?: { on: string[]; strip?: boolean; space_tunnels?: Record<string, string> };
   dock: DockApp[];
   pins?: PinnedSite[];
   feeds?: PinnedSite[];

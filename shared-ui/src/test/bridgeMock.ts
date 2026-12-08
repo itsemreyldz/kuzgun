@@ -248,6 +248,8 @@ export const bridgeModule = {
     addonHoldingsSet: fn(),
     addonMarket: fn(),
     addonLeaks: fn(),
+    addonTunnelsSet: fn(),
+    addonTunnelSpace: fn(),
     addonFeedRead: fn(),
     addonFocusSites: fn(),
     addonFocusStart: fn(),

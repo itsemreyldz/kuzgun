@@ -187,7 +187,7 @@ const part: Dictionary = {
   "Ayarlar": "Ajustes",
   "Diğer araçlar": "Más herramientas",
   "{0} sekme": "{0} pestañas",
-  "Çalışma alanı: {0}": "Espacio de trabajo: {0}",
+  "Çalışma alanı: {0}": "Espacio: {0}",
   "Çalışma alanları": "Espacios de trabajo",
   "Gizlenen sekmeleri göster": "Mostrar pestañas ocultas",
   "Gün batımı": "Atardecer",

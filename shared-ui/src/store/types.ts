@@ -34,6 +34,7 @@ export interface ClosedTab {
   url: string;
   tag: string | null;
   container?: ContainerId;
+  tunnel?: string;
   /** Id of the tab it sat after. */
   after: string | undefined;
 }
@@ -131,7 +132,7 @@ export interface UIState {
   fromPasskey: (news: PasskeyNews) => void;
   lock: () => Promise<void>;
 
-  newTab: (opts?: { isPrivate?: boolean; url?: string; after?: string; tag?: string | null; from?: string; container?: ContainerId; view?: Tab['view'] }) => string;
+  newTab: (opts?: { isPrivate?: boolean; url?: string; after?: string; tag?: string | null; from?: string; container?: ContainerId; tunnel?: string; view?: Tab['view'] }) => string;
   /** Show `kuzgun://settings`: the tab that already has it, or this blank one, or a new one. */
   openSettings: () => void;
   /** The same for `kuzgun://canvas`. */

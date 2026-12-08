@@ -225,6 +225,7 @@ fn fetch_preview(shield: &Shield, target: &str, page: &str) -> CmdResult<(Url, P
 /// Show where a link leads in a bubble inside the page.
 #[tauri::command]
 pub async fn link_preview(app: AppHandle, state: State<'_, AppState>, id: String, url: String, x: f64, y: f64) -> CmdResult<()> {
+    state.panes.refuse_tunnelled(&id)?;
     let from = state
         .panes
         .pages()

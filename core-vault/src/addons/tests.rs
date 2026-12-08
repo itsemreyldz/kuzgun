@@ -139,3 +139,36 @@ fn reads_the_public_price_answers() {
     assert_eq!(parse_stock(&stock("GBp"), &rates).map(|(lira, _)| lira), Some(100.0));
     assert_eq!(parse_stock(&stock("XXX"), &rates), None);
 }
+
+#[test]
+fn a_proxy_address_cannot_smuggle_engine_switches() {
+    for (given, kept) in [("socks5://127.0.0.1:9050", "socks5://127.0.0.1:9050"), (" SOCKS5://Tor.Local:9150/ ", "socks5://tor.local:9150"), ("http://10.0.0.2:8080", "http://10.0.0.2:8080"), ("https://[::1]:443", "https://[::1]:443")] {
+        assert_eq!(proxy_address(given).as_deref(), Some(kept), "{given}");
+    }
+    for bad in ["127.0.0.1:9050", "ftp://a:1", "socks4://a:1", "http://user:pass@a:1", "http://a:1/path", "http://a:0", "http://a:70000", "http://a", "http://a b:1", "http://a:1 --remote-debugging-port=1", "http://a\":1", "http://-a:1", "direct://", "http://[zz]:1"] {
+        assert_eq!(proxy_address(bad), None, "{bad}");
+    }
+}
+
+#[test]
+fn a_lost_tunnel_never_becomes_a_direct_connection() {
+    let mut data = VaultData::default();
+    let tor = Tunnel { id: "t1".into(), name: " Tor ".into(), address: "socks5://127.0.0.1:9050".into() };
+    set_tunnels(&mut data, vec![tor.clone()]).unwrap();
+    assert!(set_tunnels(&mut data, vec![tor.clone(), tor.clone()]).is_err());
+    assert!(set_tunnels(&mut data, vec![Tunnel { id: "../x".into(), ..tor.clone() }]).is_err());
+    assert_eq!(data.addons.tunnels[0].name, "Tor");
+    assert_eq!(tunnel_address(&data, "t1"), None, "the add-on is off");
+    set_on(&mut data, "tunnel", true).unwrap();
+    assert_eq!(tunnel_address(&data, "t1").as_deref(), Some("socks5://127.0.0.1:9050"));
+
+    assert!(set_space_tunnel(&mut data, "work", "nope").is_err());
+    assert!(set_space_tunnel(&mut data, "attic", "t1").is_err());
+    set_space_tunnel(&mut data, "work", "t1").unwrap();
+    set_tunnels(&mut data, vec![]).unwrap();
+    // The assignment stays, and stands for "do not load".
+    assert_eq!(data.addons.space_tunnels.get("work").map(String::as_str), Some("t1"));
+    assert_eq!(tunnel_address(&data, "t1"), None);
+    set_space_tunnel(&mut data, "work", "").unwrap();
+    assert!(data.addons.space_tunnels.is_empty());
+}

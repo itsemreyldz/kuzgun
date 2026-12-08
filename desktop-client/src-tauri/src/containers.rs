@@ -1,6 +1,7 @@
 //! Account containers and temporary tabs: pages whose cookies and storage live in
 //! their own profile folder, apart from the everyday one.
 
+use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -27,6 +28,21 @@ pub fn folder(data_dir: &Path, container: &str, tab: &str, decoy: bool) -> Optio
     } else {
         None
     }
+}
+
+/// The profile folder of a tunnelled page. Pages that share an engine must share
+/// its switches, so every proxy address has its own. All of it lies under the
+/// throw-away folder: nothing of a tunnel survives the next start.
+pub fn tunnel_folder(data_dir: &Path, container: &str, tab: &str, address: &str, decoy: bool) -> PathBuf {
+    let digest: String = Sha256::digest(address.as_bytes()).iter().take(8).map(|b| format!("{b:02x}")).collect();
+    let who = match container {
+        // A temporary tab shares with no other.
+        TEMPORARY => tab,
+        "" => "day",
+        kept => kept,
+    };
+    let side = if decoy { "b" } else { "a" };
+    data_dir.join(ROOT).join(TEMPORARY).join("tunnel").join(format!("{side}-{who}-{digest}"))
 }
 
 /// Delete a folder the engine may still be letting go of: a few tries, then stop.
@@ -90,6 +106,19 @@ mod tests {
         assert_eq!(folder(dir, "work", "t1", false), folder(dir, "work", "t2", false));
         assert_ne!(folder(dir, "work", "t1", false), folder(dir, "work", "t1", true));
         assert_ne!(folder(dir, "temp", "t1", false), folder(dir, "temp", "t2", false));
+    }
+
+    #[test]
+    fn every_proxy_and_kind_of_tab_has_its_own_throw_away_folder() {
+        let dir = Path::new("data");
+        let tor = |c: &str, t: &str, address: &str, decoy| tunnel_folder(dir, c, t, address, decoy);
+        let one = tor("", "t1", "socks5://127.0.0.1:9050", false);
+        assert!(one.starts_with(dir.join(ROOT).join(TEMPORARY)));
+        assert_eq!(one, tor("", "t2", "socks5://127.0.0.1:9050", false));
+        for other in [tor("", "t1", "socks5://127.0.0.1:9150", false), tor("work", "t1", "socks5://127.0.0.1:9050", false), tor("", "t1", "socks5://127.0.0.1:9050", true)] {
+            assert_ne!(one, other);
+        }
+        assert_ne!(tor("temp", "t1", "http://a:1", false), tor("temp", "t2", "http://a:1", false));
     }
 
     #[test]

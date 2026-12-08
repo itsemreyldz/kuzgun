@@ -157,6 +157,8 @@ pub struct Target {
 #[tauri::command]
 pub async fn watch_target(app: AppHandle, state: State<'_, AppState>, pane: String) -> CmdResult<Target> {
     state.with_vault(|_| Ok(()))?;
+    // A watch is fetched by KUZGUN later, past any tunnel.
+    state.panes.refuse_tunnelled(&pane)?;
     let wv = panes::webview(&app, &pane).ok_or_else(|| CmdError::new("not_found", "the page is not open"))?;
     let url = wv.url().map_err(CmdError::internal)?.to_string();
     let title = wv.url().ok().and_then(|u| u.host_str().map(str::to_string)).unwrap_or_default();

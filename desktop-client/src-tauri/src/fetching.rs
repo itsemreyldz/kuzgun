@@ -86,6 +86,7 @@ pub(crate) async fn download_url(app: AppHandle, state: State<'_, AppState>, url
 pub(crate) async fn download_split(app: AppHandle, state: State<'_, AppState>, id: u64) -> CmdResult<u64> {
     let refused = || CmdError::new("no_ranges", "this download cannot be split");
     let (url, total) = state.downloads.page_source(id).ok_or_else(refused)?;
+    state.panes.refuse_tunnelled(&state.downloads.pane_of(id))?;
     let found = look(&app, Url::parse(&url).map_err(|_| refused())?).await?;
     // Without the page's cookies the server may answer with something else.
     if !found.ranged || (total > 0 && found.total != total) {

@@ -34,6 +34,9 @@ export function tabsSlice(ctx: Context) {
       const tab = withDefaults(makeTab({ id, url: opts.url ?? '', isPrivate, tag: opts.tag ?? null }));
       if (opts.from) tab.from = opts.from;
       if (opts.container) tab.container = opts.container;
+      // An address that came from a tunnelled tab stays in that tunnel.
+      const route = opts.tunnel ?? (opts.url ? get().tabs.find((t) => t.id === (opts.from ?? opts.after))?.tunnel : undefined);
+      if (route) tab.tunnel = route;
       if (opts.view) {
         tab.view = opts.view;
         tab.title = viewTitle(opts.view);
@@ -71,7 +74,7 @@ export function tabsSlice(ctx: Context) {
       if (index < 0) return;
       const gone = before.tabs[index]!;
       if (gone.url && !gone.isPrivate) {
-        memo.closed = [...memo.closed, { url: gone.url, tag: gone.tag, container: gone.container, after: before.tabs[index - 1]?.id }].slice(-MAX_CLOSED_TABS);
+        memo.closed = [...memo.closed, { url: gone.url, tag: gone.tag, container: gone.container, tunnel: gone.tunnel, after: before.tabs[index - 1]?.id }].slice(-MAX_CLOSED_TABS);
       }
       forgetModes(id);
       thumbs.forget(id);
@@ -232,7 +235,7 @@ export function tabsSlice(ctx: Context) {
         set({ toast: tx('Geri açılacak bir sekme yok.') });
         return;
       }
-      get().newTab({ url: last.url, tag: last.tag, after: last.after, container: last.container });
+      get().newTab({ url: last.url, tag: last.tag, after: last.after, container: last.container, tunnel: last.tunnel ?? '' });
     },
 
     async setPageMode(mode, on, term) {
@@ -399,6 +402,11 @@ export function tabsSlice(ctx: Context) {
       const tab = get().tabs.find((t) => t.id === id);
       if (!tab?.url || tab.isPrivate) {
         set({ toast: tx('Gizli veya boş sekme ertelenemez.') });
+        return;
+      }
+      // A woken tab would open in whatever space is on screen, tunnel or not.
+      if (tab.tunnel || get().vault?.data.addons?.space_tunnels?.[get().space]) {
+        set({ toast: tx('Tünelli sekme ertelenemez.') });
         return;
       }
       const when = new Date(wakeMs).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });

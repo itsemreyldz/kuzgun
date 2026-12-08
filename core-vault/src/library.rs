@@ -395,6 +395,7 @@ pub fn set_session(data: &mut VaultData, tabs: Vec<SessionTab>) {
             tag: t.tag.filter(|g| valid_tag(g)),
             space: if SPACES.contains(&t.space.as_str()) { t.space } else { String::new() },
             container: if CONTAINERS.contains(&t.container.as_str()) { t.container } else { String::new() },
+            tunnel: if crate::addons::tunnel_id_ok(&t.tunnel) { t.tunnel } else { String::new() },
             ..t
         })
         .collect();
@@ -467,6 +468,7 @@ mod card_tests {
             tag: None,
             space: space.into(),
             container: String::new(),
+            tunnel: String::new(),
         };
         set_session(&mut data, vec![tab("work"), tab("ghost"), tab("yok"), tab("")]);
         let kept: Vec<&str> = data.session.iter().map(|t| t.space.as_str()).collect();

@@ -40,6 +40,9 @@ export const ERRORS: Record<string, string> = {
   get locked() {
     return tx('Kasa kilitli.');
   },
+  get tunnelled() {
+    return tx('Tünelli sekmede KUZGUN kendisi indirme veya sorgulama yapmaz.');
+  },
   get no_ranges() {
     return tx('Sunucu bu dosyayı parçalı vermiyor; indirme eskisi gibi sürüyor.');
   },

@@ -96,7 +96,7 @@ export type Opened = { kind: 'page'; url: string } | { kind: 'package'; path: st
 
 /** Why a tab shows an error screen instead of its page. */
 export interface TabError {
-  code: 'dns' | 'connect' | 'timeout' | 'offline' | 'certificate' | 'engine' | 'blocked' | 'lookalike' | 'insecure' | 'focus';
+  code: 'dns' | 'connect' | 'timeout' | 'offline' | 'certificate' | 'engine' | 'blocked' | 'lookalike' | 'insecure' | 'focus' | 'tunnel';
   url: string;
   /** Imitation warning: the address as it reads, and the site it imitates. */
   shown?: string;
@@ -111,6 +111,8 @@ export interface Tab {
   suspended?: boolean;
   /** Account container or temporary profile (see `lib/containers`). */
   container?: ContainerId;
+  /** Tunnel of this tab alone; its work space may set one too. */
+  tunnel?: string;
   /** One of KUZGUN's own pages (`kuzgun://…`) instead of a site; `url` stays empty. */
   view?: 'settings' | 'canvas' | 'studio';
   /** The reading view stands where the page was. */

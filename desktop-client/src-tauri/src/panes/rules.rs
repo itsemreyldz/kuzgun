@@ -30,6 +30,9 @@ pub struct PaneSpec {
     /// Account container or temporary profile; empty = the everyday one.
     #[serde(default)]
     pub container: String,
+    /// Tunnel the page must go through; empty = none.
+    #[serde(default)]
+    pub tunnel: String,
     pub rect: Option<PaneRect>,
     /// The latest [`PaneEvent::Kept`] mark the interface had heard of for this tab.
     #[serde(default)]
@@ -109,7 +112,7 @@ pub fn validate(specs: Vec<PaneSpec>, dev: bool) -> Result<Vec<PaneSpec>, String
     let mut seen = std::collections::HashSet::new();
     let mut out = Vec::with_capacity(specs.len());
     for mut s in specs {
-        if !valid_id(&s.id) || !seen.insert(s.id.clone()) || !containers::known(&s.container) {
+        if !valid_id(&s.id) || !seen.insert(s.id.clone()) || !containers::known(&s.container) || !(s.tunnel.is_empty() || core_vault::addons::tunnel_id_ok(&s.tunnel)) {
             return Err("invalid or duplicate pane id".into());
         }
         if let Some(r) = s.rect {
@@ -272,6 +275,7 @@ pub struct PaneEntry {
     pub blocked: Option<String>,
     pub private: bool,
     pub container: String,
+    pub tunnel: String,
     pub shown: bool,
     pub rect: Option<PaneRect>,
     /// Mark of the last navigation that did not replace the document.
@@ -290,7 +294,7 @@ impl PaneEntry {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Op {
-    Create { id: String, url: String, private: bool, container: String, rect: PaneRect, show: bool },
+    Create { id: String, url: String, private: bool, container: String, tunnel: String, rect: PaneRect, show: bool },
     Navigate { id: String, url: String },
     Place { id: String, rect: PaneRect },
     Show { id: String },
@@ -318,13 +322,14 @@ pub fn plan(existing: &HashMap<String, PaneEntry>, specs: &[PaneSpec], fallback:
                 url: s.url.clone(),
                 private: s.private,
                 container: s.container.clone(),
+                tunnel: s.tunnel.clone(),
                 rect: s.rect.unwrap_or(fallback),
                 show: s.rect.is_some(),
             })
         };
         match existing.get(&s.id) {
             None => create(&mut ops),
-            Some(e) if e.private != s.private || e.container != s.container => {
+            Some(e) if e.private != s.private || e.container != s.container || e.tunnel != s.tunnel => {
                 closes.push(Op::Close { id: s.id.clone() });
                 create(&mut ops);
             }
@@ -360,7 +365,7 @@ pub fn plan(existing: &HashMap<String, PaneEntry>, specs: &[PaneSpec], fallback:
 /// navigation callbacks fired during execution find the entry).
 pub fn commit(entries: &mut HashMap<String, PaneEntry>, op: &Op) {
     match op {
-        Op::Create { id, url, private, container, rect, show } => {
+        Op::Create { id, url, private, container, tunnel, rect, show } => {
             entries.insert(
                 id.clone(),
                 PaneEntry {
@@ -369,6 +374,7 @@ pub fn commit(entries: &mut HashMap<String, PaneEntry>, op: &Op) {
                     blocked: None,
                     private: *private,
                     container: container.clone(),
+                    tunnel: tunnel.clone(),
                     shown: *show,
                     rect: Some(*rect),
                     kept: 0,
