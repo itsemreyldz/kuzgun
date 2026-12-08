@@ -35,7 +35,16 @@ node --test "website/test/*.test.mjs" "scripts/test/*.test.mjs"
   sınandı; dosya ilişkileri yalnız kurulumlu sürümde yazılır ve kurulum çalıştırılıp çift tıklamayla denenmedi
   (testler ikinci örneğe dosya yolu verir). Sağ tuş halkası testi bir tam koşuda bir kez zaman aşımına uğradı,
   nedeni bulunmadı.
-- [ ] Faz 5 — parmak izi gürültüsü, kapanışta silme, takma kimlik/passkey, istek duvarı
+- [x] Faz 5 — parmak izi gürültüsü, kapanışta silme, takma kimlik/passkey, istek duvarı, taklit adres (pencere
+  testleri 160/160). Sınırlar: gürültü ayrı "Sıkı/Hayalet" kipi olmadığı için tüm sekmelerde uygulanır ve sayfa
+  işçilerine (worker) ulaşmaz; kapanışta silme HTTP önbelleğini ve bölümlenmiş üçüncü taraf depolamayı kapsamaz,
+  üst alan adının çerezlerini de siler, açılıştaki silme gerçek bir kapat-aç ile sınanmadı; istek sayıları yalnız
+  bellekte durur ve kullanıcı engelleri X-Ray listesine yazılmaz; takma e-posta artı işaretli adresi kabul eden
+  sağlayıcı ister (kendi adresi yoksa üretilen .invalid adresi posta almaz), gerçek sitelerde denenmedi; passkey
+  yalnız Windows’ta, yerel bir sayfayla sınandı, cihazlar arası eşitlenmez ve siteye "kullanıcı doğrulandı" bilgisi
+  kasa açık olduğu için verilir. Burner Persona 1.0’da vardı ("Sahte kimlikle doldur"). Bir tam koşuda sayfadayken
+  Ctrl+Shift+X testi zaman aşımına uğrayıp sonrakileri de düşürdü; tek başına tekrarlanan koşularda geçti, nedeni
+  bulunmadı.
 - [ ] Faz 6 — yerel anlamsal hafıza, sayfa değişiklik dedektifi
 - [ ] Faz 7 — çalışma tuvali, DOM cerrahı, kural stüdyosu
 - [ ] Faz 8 — sayfa ajanı, gece araştırmacısı, iş akışı oluşturucu
@@ -60,8 +69,9 @@ node --test "website/test/*.test.mjs" "scripts/test/*.test.mjs"
   (Android SDK lisansı kabulü gerekir).
 - `android-client/` çalışan bir uygulama değil, UniFFI iskeletidir. Tauri'nin çoklu-webview özelliği
   mobilde yoktur; Faz 18–19 için sayfa görünümü Android tarafında ayrıca yazılmalıdır.
-- Kasa bugün SQLite değil, atomik A/B şifreli dosyadır. İstekteki SQLite/SQLCipher maddeleri
-  (Kural 6, 8, 25, Faz 6) Faz 6'da karara bağlanır.
+- Kasa SQLite değil, atomik A/B şifreli dosyadır ve öyle kalır. SQLCipher bu bilgisayarda derlenemiyor (OpenSSL
+  için gereken Perl modülleri yok). Faz 6’nın arama dizini bellekte çalışan SQLite (FTS5) olacak ve diske kasanın
+  kendi şifrelemesiyle yazılacak; diskte düz metin veritabanı oluşmayacağı için Kural 8’in WAL maddesi uygulanmaz.
 
 ## Yalnız gerçek cihazda doğrulanabilecekler
 

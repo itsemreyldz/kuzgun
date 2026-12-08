@@ -45,7 +45,8 @@ parçalama ve DoH iletileri), `page_scripts` (sayfalara enjekte edilen betikler:
 kutusu, YouTube, gece modu, giriş formu doldurma/okuma), `passwords` (kayıtlar, üretici, TOTP),
 `sync` (birleştirme, şifreli paket, yerel ağ protokolü), `protect` (takip eki temizleme, taklit adres,
 aldatıcı dosya adı), `records` (şifreli notlar, kartlar, ertelenen sekmeler), `rates` (TCMB kur dosyası), `browser_move`
-(diğer tarayıcıdan taşıma), `feeds` (haber akışı), `compare` (ürün sayfası okuma), `lang` (kabuk metinleri).
+(diğer tarayıcıdan taşıma), `feeds` (haber akışı), `compare` (ürün sayfası okuma), `lang` (kabuk metinleri),
+`privacy` (kapanışta silinecek siteler, siteye özel engellenen adresler, takma e-posta, passkey kayıtları).
 
 Kasa şeması değişince Android ve iOS modelleri de güncellenir; yoksa mobilde kaydetmek yeni ayarları siler.
 
@@ -65,7 +66,9 @@ Kasa şeması değişince Android ve iOS modelleri de güncellenir; yoksa mobild
   korumaları), `daily.rs` (sekme sesi, ekran görüntüsü koruması, kur, yanıltma kasası),
   `vault_records.rs` (not, kart, erteleme komutları), `moving.rs`, `home.rs`, `network.rs` (açık Wi-Fi),
   `usbkey.rs`, `nearby.rs` (yerel ağda cihaz bulma), `mini.rs`, `containers.rs`, `phone.rs` (QR ile tek
-  seferlik dosya sunucusu), `tray.rs` (sistem tepsisi), `governor.rs` (düşük bellek bildirimi).
+  seferlik dosya sunucusu), `tray.rs` (sistem tepsisi), `governor.rs` (düşük bellek bildirimi), `shred.rs`
+  (sekme kapanınca site verisi silme), `wall.rs` (sayfanın istek listesi), `alias.rs` (kayıt formu),
+  `passkeys.rs` (kasadaki anahtarlarla sanal doğrulayıcı).
 * Sayfa betikleri webview oluşturulurken sabitlenir: ayar değişikliği yeni açılan sayfalarda geçerlidir.
 
 ### Bozulmaması gerekenler (her biri gerçek bir hatadan)
@@ -100,6 +103,13 @@ Kasa şeması değişince Android ve iOS modelleri de güncellenir; yoksa mobild
   adresiyle **aynı güncellemede** değişir ve kabuk daha eski işaretli istekle gezinmez.
 * Diskteki dosyayı yalnız işletim sisteminin KUZGUN'a verdiği yol açar (`local_files.rs`); `file:` adresi
   adres çubuğundan veya sayfadan açılmaz.
+
+* Passkey doğrulayıcısı yalnız kullanıcı istediğinde tek sekmeye takılır ve kullanım, siteden ayrılma, kilit
+  veya süre dolunca sökülür. Testte doğrulayıcı takılı değilken `credentials.get` çağrılmaz: gerçek Windows
+  penceresi açılır.
+* Site verisi silinirken bir adresin hatası diğerlerini durdurmaz (motor `www.127.0.0.1` gibi adresi
+  reddeder). Açılıştaki silme, yanıltma kasası işareti konduktan sonra çalışır.
+* Aynı anda iki pencere testi koşusu çalışmaz: ikisi de `e2e/run` klasörünü kullanır ve birbirini bozar.
 
 ## 3. Tasarım sistemi — "Executive Dark Pro"
 
