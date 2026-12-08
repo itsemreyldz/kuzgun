@@ -34,6 +34,7 @@ use crate::sites::SitePrefs;
 use crate::{Error, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
+use crate::addons::Addons;
 use std::collections::HashSet;
 
 mod settings;
@@ -41,7 +42,7 @@ mod steps;
 pub use settings::*;
 pub use steps::{Migrated, migrate, migrate_bytes};
 
-pub const CURRENT_SCHEMA: u32 = 13;
+pub const CURRENT_SCHEMA: u32 = 14;
 
 /// Factory theme of schema 2; vaults still carrying it move to the new default.
 const V2_THEME: (&str, &str) = ("#00FFB4", "#FF2A5F");
@@ -293,6 +294,9 @@ pub struct VaultData {
     /// [`VaultData::public_view`] (private key).
     #[serde(default)]
     pub proof_key: String,
+    /// Built-in add-ons: which are on and what they keep.
+    #[serde(default)]
+    pub addons: Addons,
 }
 
 /// Fingerprints of a page's paragraphs, to mark what was added since.
@@ -345,6 +349,7 @@ impl Default for VaultData {
             topics: Vec::new(),
             reports: Vec::new(),
             proof_key: String::new(),
+            addons: Addons::default(),
         }
     }
 }
@@ -446,6 +451,7 @@ impl VaultData {
             topics: Vec::new(),
             reports: Vec::new(),
             proof_key: String::new(),
+            addons: Addons { on: self.addons.on.clone(), ..Addons::default() },
         }
     }
 }

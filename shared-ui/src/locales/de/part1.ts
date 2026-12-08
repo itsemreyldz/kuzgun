@@ -413,7 +413,7 @@ const part: Dictionary = {
   "Siteler": "Websites",
   "İzinler": "Berechtigungen",
   "İzinleri göster": "Berechtigungen zeigen",
-  "Aç: {0}": "Einschalten: {0}",
+  "Aç: {0}": "Öffnen: {0}",
   "Seçenekler: {0}": "Optionen: {0}",
   "Seçenekler": "Optionen",
   "Kaldırmayı onayla: {0}": "Entfernen bestätigen: {0}",

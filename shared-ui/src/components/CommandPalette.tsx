@@ -96,6 +96,7 @@ export function paletteItems(): PaletteItem[] {
   }
   cmd(tx('Cihaz Eşitleme'), () => s.setPanel('sync'));
   cmd(tx('Eklentiler'), () => s.setPanel('extensions'));
+  cmd(tx('Yerleşik eklentiler'), () => s.setPanel('addons'));
   cmd(tx('Ayarlar'), () => s.openSettings());
   cmd(tx('Çalışma tuvali'), () => s.openCanvas());
   cmd(tx('Stüdyo'), () => s.openStudio());

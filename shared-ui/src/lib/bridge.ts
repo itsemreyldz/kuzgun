@@ -104,6 +104,8 @@ export interface HubStatus {
   running: string | null;
 }
 
+import type { Addons, Flashcard, Source } from '../features/addons/types';
+
 export interface MeshStatus {
   state: 'off' | 'waiting' | 'connected';
   clip: boolean;
@@ -429,6 +431,13 @@ export const bridge = {
   hubStart: (id: string) => call<HubStatus>('hub_start', { id }),
   hubStop: () => call<HubStatus>('hub_stop'),
   onHub: (cb: (p: { id: string; done: number; total: number }) => void): Promise<UnlistenFn> => listen<{ id: string; done: number; total: number }>('kuzgun://hub', (e) => cb(e.payload)),
+  addonsGet: () => call<Addons>('addons_get'),
+  addonsSet: (id: string, on: boolean) => call<Addons>('addons_set', { id, on }),
+  addonRead: (tab: string, id: string) => call<unknown>('addon_read', { tab, id }),
+  addonSourceSave: (source: Source) => call<Addons>('addon_source_save', { source }),
+  addonSourceRemove: (url: string) => call<Addons>('addon_source_remove', { url }),
+  addonCardsAdd: (cards: Flashcard[]) => call<Addons>('addon_cards_add', { cards }),
+  addonCardRemove: (front: string, back: string) => call<Addons>('addon_card_remove', { front, back }),
   meshHost: () => call<Omit<SyncOffer, 'name'>>('mesh_host'),
   meshJoin: (target: string, code: string) => call<MeshStatus>('mesh_join', { target, code }),
   meshStatus: () => call<MeshStatus>('mesh_status'),

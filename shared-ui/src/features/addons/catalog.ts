@@ -1,0 +1,17 @@
+// The built-in add-ons: what each is called, and its tool, loaded only when opened.
+
+import { lazy, type ComponentType, type LazyExoticComponent } from 'react';
+import { mark } from '../../lib/lang';
+
+export interface AddonInfo {
+  id: string;
+  name: string;
+  about: string;
+  view: LazyExoticComponent<ComponentType>;
+}
+
+export const CATALOG: AddonInfo[] = [
+  { id: 'cite', name: mark('Kaynakça üreteci'), about: mark('Sayfadan APA, MLA, IEEE ve BibTeX kaynağı.'), view: lazy(() => import('./Cite')) },
+  { id: 'traps', name: mark('Tuzak avcısı'), about: mark('Hazır işaretli kutu, geri sayım, kendiliğinden yenilenen abonelik.'), view: lazy(() => import('./Traps')) },
+  { id: 'cards', name: mark('Bilgi kartları'), about: mark('Sayfadan soru kartı çıkarır, CSV olarak verir.'), view: lazy(() => import('./Cards')) },
+];

@@ -41,6 +41,7 @@ const PasswordsDrawer = lazy(() => import('./components/PasswordsDrawer'));
 const RecordsDrawer = lazy(() => import('./components/RecordsDrawer'));
 const SyncDrawer = lazy(() => import('./components/SyncDrawer'));
 const ExtensionsDrawer = lazy(() => import('./components/ExtensionsDrawer'));
+const AddonsDrawer = lazy(() => import('./features/addons/AddonsDrawer'));
 const PageToolsDrawer = lazy(() => import('./components/PageToolsDrawer'));
 const AiDrawer = lazy(() => import('./components/AiDrawer'));
 const MediaDrawer = lazy(() => import('./components/MediaDrawer'));
@@ -272,6 +273,7 @@ function Overlays() {
         {panel === 'records' && <RecordsDrawer />}
         {panel === 'sync' && <SyncDrawer />}
         {panel === 'extensions' && <ExtensionsDrawer />}
+        {panel === 'addons' && <AddonsDrawer />}
         {panel === 'page' && <PageToolsDrawer />}
         {panel === 'ai' && <AiDrawer />}
         {panel === 'media' && <MediaDrawer />}

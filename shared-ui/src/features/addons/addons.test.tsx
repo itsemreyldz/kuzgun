@@ -1,0 +1,118 @@
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import AddonsDrawer from './AddonsDrawer';
+import citeScript from '../../../../core-vault/src/addons/cite.js?raw';
+import trapsScript from '../../../../core-vault/src/addons/traps.js?raw';
+import { cardsFrom, parseCards, toCsv } from './flash';
+import { format, parseName } from './citeFormat';
+import { resetAddonsForTests, useAddons } from './state';
+import type { Source } from './types';
+import { bridge } from '../../lib/bridge';
+import { resetUIForTests } from '../../store';
+import { resetBridgeMock } from '../../test/bridgeMock';
+
+vi.mock('../../lib/bridge', async () => (await import('../../test/bridgeMock')).bridgeModule);
+
+const b = vi.mocked(bridge);
+const none = { on: [] as string[], sources: [], cards: [] };
+
+beforeEach(() => {
+  resetBridgeMock();
+  resetUIForTests();
+  resetAddonsForTests();
+});
+
+const article: Source = {
+  url: 'https://dergi.example/y',
+  title: 'Kuzgunların belleği',
+  authors: ['Ayşe Nur Yılmaz', 'Demir, Can'],
+  published: '2025-03-05',
+  accessed: '2026-12-08',
+  site: 'Dergi',
+  journal: 'Kuş Bilimi',
+  volume: '12',
+  issue: '3',
+  pages: '45-60',
+  publisher: '',
+  doi: '10.1000/xyz',
+};
+
+describe('citations', () => {
+  it('reads names written either way', () => {
+    expect(parseName('Ada Lovelace')).toEqual({ given: 'Ada', family: 'Lovelace' });
+    expect(parseName('Lovelace, Ada')).toEqual({ given: 'Ada', family: 'Lovelace' });
+  });
+
+  it('formats a journal article in four styles', () => {
+    expect(format(article, 'APA')).toBe('Yılmaz, A. N., & Demir, C. (2025, March 5). Kuzgunların belleği. Kuş Bilimi, 12(3), 45-60. https://doi.org/10.1000/xyz');
+    expect(format(article, 'MLA')).toBe('Yılmaz, Ayşe Nur, and Can Demir. "Kuzgunların belleği." Kuş Bilimi, vol. 12, no. 3, 5 Mar. 2025, pp. 45-60, https://doi.org/10.1000/xyz. Accessed 8 Dec. 2026.');
+    expect(format(article, 'IEEE')).toBe('A. N. Yılmaz and C. Demir, "Kuzgunların belleği," Kuş Bilimi, vol. 12, no. 3, pp. 45-60, Mar. 5, 2025. doi: 10.1000/xyz.');
+    expect(format(article, 'BibTeX')).toContain('@article{yilmaz2025kuzgunlarin,\n  author = {Yılmaz, Ayşe Nur and Demir, Can}');
+    expect(format(article, 'BibTeX')).toContain('pages = {45--60}');
+  });
+
+  it('copes with a page that names nobody and no date', () => {
+    const page: Source = { ...article, authors: [], published: '', journal: '', volume: '', issue: '', pages: '', doi: '' };
+    expect(format(page, 'APA')).toBe('Kuzgunların belleği. (n.d.). Dergi. https://dergi.example/y');
+    expect(format(page, 'BibTeX')).toMatch(/^@misc\{dergikuzgunlarin,/);
+  });
+});
+
+describe('flashcards', () => {
+  it('blanks a figure or a name, and gives nothing for chatter', () => {
+    const cards = cardsFrom('Dünyanın en yüksek dağı olan zirve 8849 metre yüksekliğindedir. Bu eseri yıllar sonra Orhan Pamuk yeniden yorumlamıştır. Evet, öyle.');
+    expect(cards).toEqual([
+      { front: 'Dünyanın en yüksek dağı olan zirve _____ metre yüksekliğindedir.', back: '8849' },
+      { front: 'Bu eseri yıllar sonra _____ yeniden yorumlamıştır.', back: 'Orhan Pamuk' },
+    ]);
+    expect(cardsFrom('kısa')).toEqual([]);
+  });
+
+  it('takes only question | answer lines from a model', () => {
+    expect(parseCards('Elbette!\n1. Başkent neresi? | Ankara\n- bozuk satır')).toEqual([{ front: 'Başkent neresi?', back: 'Ankara' }]);
+  });
+
+  it('writes a CSV a spreadsheet will not run', () => {
+    expect(toCsv([{ front: '=1+1', back: 'a "b"', url: '' }])).toBe('"\'=1+1","a ""b""",""\r\n');
+  });
+});
+
+describe('page scripts', () => {
+  const run = (source: string) => new Function(`return (
+${source}
+)`)();
+
+  it('finds a box the page ticked, a renewal and a countdown', () => {
+    document.body.innerHTML = `
+      <label><input type="checkbox" checked> E-bülten ve kampanya iletisi almak istiyorum</label>
+      <label><input type="checkbox" checked> Beni hatırla</label>
+      <p>Aboneliğiniz iptal edilene kadar her ay otomatik olarak yenilenir.</p>
+      <div>Kalan süre: 04:59</div>
+      <p style="display:none">Only 2 left</p>`;
+    expect(run(trapsScript).map((f: { kind: string }) => f.kind)).toEqual(['preticked', 'renewal', 'countdown']);
+  });
+
+  it('reads what an article says about itself', () => {
+    document.head.innerHTML = `<title>Sekme</title><meta name="citation_title" content="Asıl başlık"><meta name="citation_author" content="Yılmaz, Ayşe">
+      <meta name="citation_publication_date" content="2025/3/5"><meta name="citation_doi" content="doi:10.1000/xyz">`;
+    expect(run(citeScript)).toMatchObject({ title: 'Asıl başlık', authors: ['Yılmaz, Ayşe'], published: '2025-03-05', doi: '10.1000/xyz' });
+    document.head.innerHTML = '';
+    document.body.innerHTML = '';
+  });
+});
+
+describe('add-on panel', () => {
+  it('shows a tool only once it is switched on', async () => {
+    const user = userEvent.setup();
+    b.addonsGet.mockResolvedValue(none);
+    b.addonsSet.mockResolvedValue({ ...none, on: ['traps'] });
+    useAddons.setState({ open: 'traps' });
+    render(<AddonsDrawer />);
+    const list = await screen.findByTestId('addon-list');
+    expect(list).toHaveTextContent('Tuzak avcısı');
+    await user.click(screen.getByRole('switch', { name: 'Tuzak avcısı' }));
+    expect(b.addonsSet).toHaveBeenCalledWith('traps', true);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Bu sayfayı tara' })).toBeDisabled());
+  });
+});

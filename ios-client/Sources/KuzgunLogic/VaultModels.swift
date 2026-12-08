@@ -14,7 +14,7 @@ public struct VaultData: Codable, Equatable {
         case hardwareSeed = "hardware_seed"
     }
 
-    public init(schemaVersion: Int = 13, settings: Settings = Settings(), theme: Theme = Theme(),
+    public init(schemaVersion: Int = 14, settings: Settings = Settings(), theme: Theme = Theme(),
                 bookmarks: [Bookmark] = [], filterSerial: UInt64 = 0, hardwareSeed: UInt32 = 0) {
         self.schemaVersion = schemaVersion; self.settings = settings; self.theme = theme
         self.bookmarks = bookmarks; self.filterSerial = filterSerial; self.hardwareSeed = hardwareSeed
@@ -23,7 +23,7 @@ public struct VaultData: Codable, Equatable {
     // Forward compatible: unknown keys are ignored, absent sections fall back to defaults.
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        schemaVersion = try c.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 13
+        schemaVersion = try c.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 14
         settings = try c.decodeIfPresent(Settings.self, forKey: .settings) ?? Settings()
         theme = try c.decodeIfPresent(Theme.self, forKey: .theme) ?? Theme()
         bookmarks = try c.decodeIfPresent([Bookmark].self, forKey: .bookmarks) ?? []
