@@ -338,7 +338,7 @@ function RotateDialog() {
   return (
     <Modal
       title={tx('Yeni donanım profili')}
-      description={tx('User-Agent markası, işlemci, bellek, ekran, grafik kartı ve canvas gürültüsü birlikte, tutarlı biçimde değişir.')}
+      description={tx('Sitelere bildirilen tarayıcı kimliği, işlemci, bellek, ekran ve grafik kartı birlikte, tutarlı biçimde değişir.')}
       onClose={close}
       className="max-w-md"
     >

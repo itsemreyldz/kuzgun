@@ -189,7 +189,7 @@ describe('RadialCommandRing', () => {
       'Yeni Gizli Sekme',
       'Sayfayı Özetle',
       'X-Ray Aç',
-      'Hayalet Mod (RAM Yak)',
+      'Hayalet Mod (bellekten sil)',
     ]);
 
     mouse('pointerMove', 500, 300); // straight up → "Yeni Gizli Sekme"

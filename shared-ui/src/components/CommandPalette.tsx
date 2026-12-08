@@ -99,7 +99,7 @@ export function paletteItems(): PaletteItem[] {
   cmd(tx('X-Ray aç/kapat'), () => s.toggleXray());
   if (tab?.url) {
     cmd(tab.dark ? tx('Gece modunu kapat') : tx('Gece modunu aç'), () => void s.toggleForceDark(), 'Alt D');
-    cmd(tx('Alandan metin oku (OCR)'), () => void s.readArea(), 'Alt S');
+    cmd(tx('Ekrandaki alandan metin oku'), () => void s.readArea(), 'Alt S');
     cmd(tx('QR kod ile aktar'), () => void s.showQr(), 'Alt Q');
   cmd(tx('Telefona dosya veya metin gönder'), () => s.openTool({ kind: 'phone' }));
   cmd(tx('Karşılaştırma tahtası'), () => s.openTool({ kind: 'compare' }));
@@ -119,7 +119,7 @@ export function paletteItems(): PaletteItem[] {
   cmd(tx('Geçmişi temizle'), () => void s.clearHistory());
   cmd(tx('Oturumu Temizle'), () => s.setClearOpen(true));
   cmd(tx('Güncellemeleri denetle'), () => void s.checkUpdates());
-  cmd(tx('Panik ekranı (RAM yak)'), () => void s.setGhost(true), tx('Ctrl ⇧ X'));
+  cmd(tx('Panik ekranı (bellekten sil)'), () => void s.setGhost(true), tx('Ctrl ⇧ X'));
   cmd(tx('Kasayı kilitle'), () => void s.lock());
 
   if (data) {

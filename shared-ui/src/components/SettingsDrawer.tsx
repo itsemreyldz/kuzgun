@@ -177,7 +177,7 @@ export function SettingsDrawer() {
             onChange={(v) => set({ dpi_optimize: v })}
           />
           <p className="py-2 text-xs text-ink-dim">
-            {tx('Açıkken alan adları Cloudflare (1.1.1.1) veya Google (8.8.8.8) DoH hizmetine sorulur. VPN değildir; IP adresinizi gizlemez.')}
+            {tx('Açıkken site adresleri Cloudflare (1.1.1.1) veya Google (8.8.8.8) hizmetine şifreli olarak sorulur. VPN değildir; IP adresinizi gizlemez.')}
           </p>
           {proxied !== null && proxied !== settings.dpi_optimize && (
             <div className="flex min-h-11 items-center justify-between gap-3" role="status">

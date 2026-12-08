@@ -231,7 +231,7 @@ describe('identity tools', () => {
     expect(s().tool).toEqual({ kind: 'rotate' });
 
     const titles = paletteItems().map((i) => i.title);
-    for (const title of ['Yeni Donanım Profili Üret', '@kuzgun.invalid Geçici E-Posta Üret', 'Gece modunu aç', 'Alandan metin oku (OCR)', 'QR kod ile aktar', 'Oyun Modunu aç']) {
+    for (const title of ['Yeni Donanım Profili Üret', '@kuzgun.invalid Geçici E-Posta Üret', 'Gece modunu aç', 'Ekrandaki alandan metin oku', 'QR kod ile aktar', 'Oyun Modunu aç']) {
       expect(titles).toContain(title);
     }
   });

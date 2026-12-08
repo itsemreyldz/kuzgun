@@ -39,7 +39,8 @@ Slogan: *"İz Bırakma. Görünmez Kal."* / *"Zero Trace. Pure Speed."*
 parçalama ve DoH iletileri), `page_scripts` (sayfalara enjekte edilen betikler: arama kokpiti, çerez
 kutusu, YouTube, gece modu, giriş formu doldurma/okuma), `passwords` (kayıtlar, üretici, TOTP),
 `sync` (birleştirme, şifreli paket, yerel ağ protokolü), `protect` (takip eki temizleme, taklit adres,
-aldatıcı dosya adı), `records` (şifreli notlar, kartlar, ertelenen sekmeler), `rates` (TCMB kur dosyası).
+aldatıcı dosya adı), `records` (şifreli notlar, kartlar, ertelenen sekmeler), `rates` (TCMB kur dosyası), `browser_move`
+(diğer tarayıcıdan taşıma), `feeds` (haber akışı), `compare` (ürün sayfası okuma), `lang` (kabuk metinleri).
 
 Kasa şeması değişince Android ve iOS modelleri de güncellenir; yoksa mobilde kaydetmek yeni ayarları siler.
 
@@ -57,11 +58,19 @@ Kasa şeması değişince Android ve iOS modelleri de güncellenir; yoksa mobild
   `passwords.rs` (parola komutları, pano temizleme), `pairing.rs` (eşitleme; kapı yalnız panel açıkken),
   `extensions.rs` (MV3 eklenti deposu ve açılır penceresi), `guards.rs` (gezinme öncesi adres
   korumaları), `daily.rs` (sekme sesi, ekran görüntüsü koruması, kur, yanıltma kasası),
-  `vault_records.rs` (not, kart, erteleme komutları).
+  `vault_records.rs` (not, kart, erteleme komutları), `moving.rs`, `home.rs`, `network.rs` (açık Wi-Fi),
+  `usbkey.rs`, `nearby.rs` (yerel ağda cihaz bulma), `mini.rs`, `containers.rs`, `phone.rs` (QR ile tek
+  seferlik dosya sunucusu).
 * Sayfa betikleri webview oluşturulurken sabitlenir: ayar değişikliği yeni açılan sayfalarda geçerlidir.
 
 ### Bozulmaması gerekenler (her biri gerçek bir hatadan)
 
+* `window.__kz` sayfa betiklerince de çağrılabilir: üzerindeki hiçbir şey kabuğa mesaj göndermez.
+* KUZGUN’un kendi çalıştırdığı betik `tools::run_quietly` / `evaluate_quietly` ile koşar; `eval` sayfada
+  kullanıcı hareketi sayılır.
+* Arayüzün CSP’si `data:` adresine bile `fetch` yaptırmaz.
+* Sayfanın geç gelen "yüklendi" olayı, sonraki adresi durduran uyarıyı silmez.
+* Mobil istemciler `Settings` ve `Theme`’i bütün olarak yazar: yeni ayar iki modele de eklenir (testi var).
 * Tauri'nin `freezePrototype` ayarı **açılmaz**: tüm web sitelerini de dondurur (Google araması 404
   verir). Dondurma yalnız ana pencerenin başlangıç betiğindedir.
 * Gece modu CSS `filter` ile renk çevirmez; motorun otomatik koyu kipini kullanır.

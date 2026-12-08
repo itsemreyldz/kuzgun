@@ -55,6 +55,6 @@ test('the roadmap marks nothing unreleased as shipped', () => {
   const roadmap = JSON.parse(read('roadmap.json'));
   assert.deepEqual(
     roadmap.items.map((i) => [i.title.split(' — ')[0], i.status]),
-    [['Günlük kullanım güncellemesi', 'active'], ['Wormhole P2P', 'planned'], ['KUZGUN Mind', 'planned'], ['Gömülü Tor', 'planned']],
+    [['KUZGUN 1.0', 'shipped'], ['Wormhole P2P', 'planned'], ['KUZGUN Mind', 'planned'], ['Gömülü Tor', 'planned']],
   );
 });

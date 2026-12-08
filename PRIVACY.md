@@ -1,6 +1,6 @@
 # Gizlilik Politikası — KUZGUN
 
-Son güncelleme: 7 Aralık 2026
+Son güncelleme: 8 Aralık 2026
 
 ## Kısaca
 

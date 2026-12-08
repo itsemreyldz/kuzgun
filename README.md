@@ -12,10 +12,10 @@
 
 ### [Web sitesi · Website](https://kuzgun.itsemreyldz.workers.dev)
 
-**İndir · Download (v0.2.0)**<br>
-[Kurulum · Installer (.exe)](https://github.com/itsemreyldz/kuzgun/releases/download/v0.2.0/KUZGUN_0.2.0_x64-setup.exe) ·
-[MSI](https://github.com/itsemreyldz/kuzgun/releases/download/v0.2.0/KUZGUN_0.2.0_x64_tr-TR.msi) ·
-[Taşınabilir · Portable (.zip)](https://github.com/itsemreyldz/kuzgun/releases/download/v0.2.0/KUZGUN-portable-0.2.0.zip) ·
+**İndir · Download (v1.0.0)**<br>
+[Kurulum · Installer (.exe)](https://github.com/itsemreyldz/kuzgun/releases/download/v1.0.0/KUZGUN_1.0.0_x64-setup.exe) ·
+[MSI](https://github.com/itsemreyldz/kuzgun/releases/download/v1.0.0/KUZGUN_1.0.0_x64_tr-TR.msi) ·
+[Taşınabilir · Portable (.zip)](https://github.com/itsemreyldz/kuzgun/releases/download/v1.0.0/KUZGUN-portable-1.0.0.zip) ·
 [Tüm sürümler · All releases](https://github.com/itsemreyldz/kuzgun/releases)
 
 **[ [Türkçe](#türkçe) | [English](#english) ]**
@@ -35,7 +35,8 @@ arada bir KUZGUN sunucusu yoktur.
 
 ### Ekran görüntüleri
 
-Aşağıdaki görsellerin tümü çalışan uygulamadan, boş bir deneme kasasıyla alınmıştır.
+Aşağıdaki görsellerin tümü çalışan uygulamadan, boş bir deneme kasasıyla alınmıştır (0.2 sürümünden;
+1.0 ile görünümde temalar ve yeni düğmeler eklendi).
 
 **Şifreli kasa ve araçlar:** kasayı açma, komut paleti, geçici adres, Kalkan kartı, araç menüsü
 
@@ -114,21 +115,26 @@ indirmeler kısılır ve **GAMER PULSE AKTİF** rozeti görünür. Algılama ola
 * Bölünmüş görünüm, X-Ray engelleme izleyicisi, yerel sayfa özeti, komut paleti, sağ tuşu basılı
   tutunca açılan komut halkası ve **panik ekranı**
 
-### Sıradaki sürümde (henüz yayımlanmadı)
+### 1.0 ile gelenler
 
-Aşağıdakiler geliştirme dalındadır; yukarıdaki indirme bağlantılarındaki v0.2.0'da **yoktur**.
-
-* **Görünüm:** dört tema, cam yüzeyler, sayfayı daraltan yan paneller, durum çubuğunu gizleme
-* **Sekmeler:** dikey sekmeler ve site grupları, sürükleyerek yan yana açma, sekmeyi erteleme ve geri
-  sayım
-* **Ses:** sekme başına susturma ve ses düzeyi; yeni bir sekme ses verince eskileri kısılır
-* **Adres çubuğu:** hesap, birim, renk ve döviz (Merkez Bankası kuru) cevabı
+* **Altı dil:** Türkçe, English, Deutsch, Русский, Español, Français; ayarlardan seçince hemen değişir.
+* **Görünüm:** dört tema, cam yüzeyler, sayfayı daraltan yan paneller, 30 saniyelik açılış sihirbazı ve
+  gizlilik düzeyleri.
+* **Sekmeler:** dikey sekmeler ve site grupları, sürükleyerek yan yana açma, Ctrl+Tab küçük resimleri,
+  erteleme, geri sayım, çalışma alanları, ayrı hesaplar için konteyner sekmeleri, hızlı dok.
+* **Ana sayfa:** sabitlenen siteler, istek üzerine haber akışı, hızlı not; başka tarayıcıdan yer imi,
+  açık sekme ve (CSV ile) parola taşıma.
+* **Adres çubuğu:** hesap, birim, renk ve döviz (Merkez Bankası kuru) cevabı.
 * **Koruma:** takip eklerini silme, taklit adres uyarısı, çift uzantılı dosyaları engelleme, parola
-  ekranlarını ekran görüntüsünden gizleme
-* **Kasa:** şifreli notlar, ödeme kartı doldurma (güvenlik kodu saklanmaz), zayıf ve tekrarlanan
-  parola denetimi, ikinci parolayla açılan yanıltma kasası
-* **Araçlar:** hassas bilgileri gizleme, "Siteyi onar", KUZGUN Arama'nın tüm Google sonuç
-  sekmelerinde çalışması
+  ekranlarını ekran görüntüsünden gizleme, parolasız Wi-Fi'de ek önlem, USB bellekle fiziksel anahtar.
+* **Kasa:** şifreli notlar ve belgeler, ödeme kartı doldurma (güvenlik kodu saklanmaz), parola analizi,
+  yanıltma kasası, Windows Hello, kurtarma paketi.
+* **Medya:** resim içinde resim, video ve ses indirme, sesli okuma, sinema modu, görsel dönüştürücü, PDF
+  ve medya istasyonu.
+* **Yerel yardımcı:** kendi bilgisayarınızdaki model sunucusuyla (Ollama, LM Studio vb.) özet, soru-cevap,
+  iki dilli okuma, koşul taraması; ses tanıma sunucusuyla altyazı ve sesli komut.
+* **Sayfa araçları:** öğe gizleyici, çevrimdışı çanta, değer takipçisi, makrolar, tam sayfa görüntü, form
+  kurtarma, fare hareketleri, ürün karşılaştırma, QR ile telefona dosya gönderme.
 
 ### Mimari
 
@@ -183,13 +189,19 @@ Aşağıdakiler geliştirme dalındadır; yukarıdaki indirme bağlantılarında
 
 * Şimdilik yalnızca **Windows**. Android ve iOS klasörleri iskelet aşamasındadır; parola yöneticisi
   ve eşitleme ekranları orada yoktur.
-* Eşitleme **kendiliğinden çalışmaz**: her seferinde siz başlatır ve kodu yazarsınız. KUZGUN, QR
-  kodunu kamerayla okumaz.
+* Eşitleme **kendiliğinden çalışmaz**: her seferinde siz başlatır ve kodu yazarsınız. 0.2 sürümüyle ağ
+  üzerinden eşleşmez; iki bilgisayarı da güncelleyin.
 * Parola yöneticisi formları kendiliğinden doldurmaz; başka tarayıcıdan parolalar yalnız onun CSV
   dışa aktarımıyla alınır.
+* Yerel yardımcı, altyazı ve sesli komut için sunucuyu **siz** kurarsınız; KUZGUN model içermez. HLS
+  yayınları ve MP3/FLAC dönüştürme için kendi `ffmpeg` programınız gerekir.
+* QR ile telefona gönderme yerel ağda **şifresizdir**; güvenmediğiniz ağda kullanmayın.
+* Windows Hello penceresi, USB bellek anahtarı, açık Wi-Fi algılama, iki bilgisayar arasında cihaz bulma,
+  gerçek `ffmpeg` ve gerçek bir telefonla aktarım yalnız yerine geçen düzeneklerle sınandı; gerçek
+  donanımda denenmedi.
 * Eklentiler için **mağaza ve otomatik güncelleme yoktur**, arşiv imzaları doğrulanmaz ve her Chrome
   eklenti özelliği çalışmayabilir. Bir siteye erişim verdiğiniz eklenti, orada yazdığınız veya
-  doldurduğunuz parolaları da okuyabilir.
+  doldurduğunuz parolaları da okuyabilir. Konteyner sekmelerinde eklentiler çalışmaz.
 * Parmak izi koruması izlenmeyi zorlaştırır ama **anonimlik sağlamaz**; IP adresiniz gizlenmez.
 * Videonun içine gömülü sponsor bölümleri atlanmaz.
 
@@ -226,11 +238,13 @@ KUZGUN is a **local-first, serverless, telemetry-free** desktop browser for Wind
 account; your bookmarks, history, passwords and settings stay in an encrypted vault on your device. Updates
 and the filter list are signed static files on GitHub Releases, with no KUZGUN server in between.
 
-The interface is in Turkish, and the screenshots show it as it is.
+The interface is available in Turkish, English, German, Russian, Spanish and French; the screenshots
+show it in Turkish.
 
 ### Screenshots
 
-All images below come from the running app, with an empty throw-away vault.
+All images below come from the running app, with an empty throw-away vault (taken with 0.2; 1.0 added
+themes and new buttons).
 
 **Encrypted vault and tools:** unlocking, command palette, throw-away address, Shield card, tool menu
 
@@ -313,19 +327,27 @@ event-based.
 * Split view, X-Ray blocking monitor, on-device page summary, command palette, a command ring on
   holding the right mouse button, and a **panic screen**
 
-### In the next version (not released yet)
+### New in 1.0
 
-The following is on the development branch; it is **not** in the v0.2.0 downloads linked above.
-
-* **Look:** four themes, glass surfaces, side panels that narrow the page, a status bar you can hide
-* **Tabs:** vertical tabs and per-site groups, drag a tab to split the view, snoozing and countdowns
-* **Sound:** mute and volume per tab; older tabs are turned down when a newer one starts playing
-* **Address bar:** sums, units, colours and currency (central bank rates) answered as you type
+* **Six languages:** Türkçe, English, Deutsch, Русский, Español, Français; the change is immediate.
+* **Look:** four themes, glass surfaces, side panels that narrow the page, a 30-second first-run wizard
+  with privacy levels.
+* **Tabs:** vertical tabs and per-site groups, drag to split the view, Ctrl+Tab thumbnails, snoozing,
+  countdowns, work spaces, container tabs for separate accounts, a quick dock.
+* **New tab page:** pinned sites, a news feed on request, a quick note; move bookmarks, open tabs and (by
+  CSV) passwords from another browser.
+* **Address bar:** sums, units, colours and currency (Turkish central bank rates) answered as you type.
 * **Protection:** tracking parameters removed, imitation-address warning, double-extension downloads
-  blocked, password screens hidden from screenshots
-* **Vault:** encrypted notes, payment card filling (no security code stored), weak and reused password
-  check, a decoy vault behind a second password
-* **Tools:** sensitive-text redaction, "Repair this site", and KUZGUN Search on every Google result tab
+  blocked, password screens hidden from screenshots, extra care on password-less Wi-Fi, a USB stick as a
+  physical key.
+* **Vault:** encrypted notes and documents, payment card filling (no security code stored), password
+  check, a decoy vault, Windows Hello, a recovery package.
+* **Media:** picture-in-picture, video and audio download, read aloud, cinema mode, image converter, a PDF
+  and media station.
+* **Local assistant:** with a model server on your own computer (Ollama, LM Studio and the like):
+  summaries, questions, bilingual reading, terms check; with a speech server: captions and voice commands.
+* **Page tools:** element hider, offline bag, value watcher, macros, full-page capture, form recovery,
+  mouse gestures, product comparison, sending a file to your phone by QR code.
 
 ### Architecture
 
@@ -380,13 +402,19 @@ The following is on the development branch; it is **not** in the v0.2.0 download
 
 * **Windows only** for now. The Android and iOS folders are skeletons; they have no password manager or
   sync screens.
-* Sync is **not automatic**: you start it each time and type the code. KUZGUN does not scan the QR
-  code with a camera.
+* Sync is **not automatic**: you start it each time and type the code. It cannot pair over the network
+  with 0.2; update both computers.
 * The password manager does not fill forms by itself; passwords move from another browser only
   through its CSV export.
+* The local assistant, captions and voice commands need a server **you** run; KUZGUN ships no model. HLS
+  streams and MP3/FLAC conversion need your own `ffmpeg`.
+* Sending to a phone by QR code is **not encrypted** on the local network; do not use it on a network you
+  do not trust.
+* The Windows Hello prompt, the USB key, open Wi-Fi detection, device discovery between two computers,
+  a real `ffmpeg` and a transfer to a real phone were tested against stand-ins only, not on real hardware.
 * Extensions have **no store and no automatic updates**, archive signatures are not verified, and not
   every Chrome extension feature works. An extension you give access to a site can also read the
-  passwords typed or filled there.
+  passwords typed or filled there. Extensions do not run in container tabs.
 * Fingerprinting protection makes tracking harder but **does not make you anonymous**; your IP
   address is not hidden.
 * Sponsor segments embedded in a video are not skipped.

@@ -129,7 +129,7 @@ export function OnboardingWizard() {
                     <EraserIcon className="mt-0.5 shrink-0 text-danger-ink" />
                     <span>
                       <strong className="text-ink">{tx('Panik ekranı.')}</strong>{' '}
-                      <kbd className="rounded bg-white/10 px-1.5 font-mono text-xs">{'Ctrl+Shift+X'}</kbd>{' '}{tx('ile RAM’i yakın, arayüz saniyenin beşte birinde sıradan bir haber tarayıcısına dönüşsün.')}
+                      <kbd className="rounded bg-white/10 px-1.5 font-mono text-xs">{'Ctrl+Shift+X'}</kbd>{' '}{tx('ile bellekteki izleri silin, arayüz saniyenin beşte birinde sıradan bir haber tarayıcısına dönüşsün.')}
                     </span>
                   </li>
                 </ul>
@@ -192,7 +192,7 @@ export function OnboardingWizard() {
                   />
                   <Switch
                     label={tx('Parmak izi koruması')}
-                    description={tx('Canvas, WebGL ve ses okumalarına gürültü ekler')}
+                    description={tx('Sitelerin cihazınızı tanımak için yaptığı çizim ve ses ölçümlerini bozar')}
                     checked={settings.fingerprint_guard}
                     onChange={(v) => patch({ fingerprint_guard: v })}
                   />

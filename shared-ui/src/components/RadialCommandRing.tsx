@@ -68,7 +68,7 @@ export function RadialCommandRing() {
     },
     {
       id: 'ghost',
-      label: tx('Hayalet Mod (RAM Yak)'),
+      label: tx('Hayalet Mod (bellekten sil)'),
       icon: <EraserIcon width={22} height={22} />,
       danger: true,
       run: () => void useUI.getState().setGhost(true),

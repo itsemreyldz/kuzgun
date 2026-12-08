@@ -1,7 +1,7 @@
 {
   "name": "kuzgun-e2e",
   "private": true,
-  "version": "0.2.0",
+  "version": "1.0.0",
   "type": "module",
   "description": "End-to-end suite: the real KUZGUN desktop app driven through tauri-driver + msedgedriver + WebdriverIO.",
   "scripts": {

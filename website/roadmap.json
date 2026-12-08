@@ -1,10 +1,10 @@
 {
-  "updated": "2026-12-07",
+  "updated": "2026-12-08",
   "items": [
     {
-      "title": "Günlük kullanım güncellemesi",
-      "status": "active",
-      "summary": "Dört tema, dikey sekmeler, sekme sesi, adres çubuğunda hesap ve kur, şifreli notlar ve kartlar, taklit adres uyarısı, takip eklerini temizleme. Henüz indirilebilir sürümde yok."
+      "title": "KUZGUN 1.0",
+      "status": "shipped",
+      "summary": "Altı dil, dört tema, dikey sekmeler ve çalışma alanları, konteyner sekmeleri, şifreli notlar ve belgeler, kendi sunucunuzla çalışan yerel yardımcı, taklit adres uyarısı ve medya araçları."
     },
     {
       "title": "Wormhole P2P",
@@ -14,7 +14,7 @@
     {
       "title": "KUZGUN Mind — Yerel AI",
       "status": "planned",
-      "summary": "Sayfa özeti ve soru-cevap için cihazda çalışan bir model. Metin buluta gönderilmez."
+      "summary": "Bugün yardımcı sizin çalıştırdığınız bir sunucuyla konuşur. Planlanan, KUZGUN içinde çalışan bir model; metin buluta gönderilmez."
     },
     {
       "title": "Gömülü Tor",
