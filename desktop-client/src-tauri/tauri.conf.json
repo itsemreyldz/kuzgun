@@ -57,7 +57,9 @@
     ],
     "windows": {
       "wix": {
-        "language": "tr-TR"
+        "language": "tr-TR",
+        "bannerPath": "installer/banner.bmp",
+        "dialogImagePath": "installer/dialog.bmp"
       },
       "nsis": {
         "installMode": "both",
@@ -67,6 +69,8 @@
         ],
         "displayLanguageSelector": true,
         "installerIcon": "icons/icon.ico",
+        "headerImage": "installer/header.bmp",
+        "sidebarImage": "installer/sidebar.bmp",
         "compression": "lzma"
       }
     },
