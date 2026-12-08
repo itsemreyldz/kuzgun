@@ -328,7 +328,7 @@ const part: Dictionary = {
   "Akışın adı": "Name des Ablaufs",
   "Adımlar": "Schritte",
   "Adım ekle": "Schritt hinzufügen",
-  "Çalıştır": "Starten",
+  "Çalıştır": "Ausführen",
   "Yeni araştırma raporu: {0}": "Neuer Recherchebericht: {0}",
   "KAYNAKLAR": "QUELLEN",
   "Raporu sil": "Bericht löschen",

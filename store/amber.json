@@ -1,0 +1,14 @@
+{
+  "id": "amber",
+  "name": "Amber",
+  "version": "1.0.0",
+  "author": "KUZGUN",
+  "description": "Sıcak koyu zemin, amber vurgu; akşam okuması için.",
+  "kind": "theme",
+  "colors": {
+    "accent": "#FBBF24",
+    "background": "#120D08",
+    "surface": "#1A130C",
+    "raised": "#241B11"
+  }
+}

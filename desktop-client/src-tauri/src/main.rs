@@ -68,6 +68,8 @@ mod passwords;
 mod phone;
 mod proof;
 mod proxy;
+mod sandbox;
+mod sdk;
 mod shares;
 mod shelf;
 mod shortcuts;

@@ -1,7 +1,7 @@
 // What every slice of the store works with.
 import { tx } from '../lib/lang';
 import { bridge, toCmdError } from '../lib/bridge';
-import { applyTheme } from '../lib/theme';
+import { applyVaultTheme } from '../lib/theme';
 import { savedSpace } from '../lib/spaces';
 import { errorText } from '../i18n';
 import { type SessionTab, type Tab, type VaultView } from '../lib/types';
@@ -73,7 +73,7 @@ export function makeContext(set: Set, get: Get) {
 
   /** Fresh browser after unlocking: pinned tabs come back, the rest is offered. */
   const enterBrowser = (vault: VaultView) => {
-    applyTheme(vault.data.theme);
+    applyVaultTheme(vault.data);
     const session = vault.data.session;
     memo.savedSession = JSON.stringify(session);
     const offered = session.filter((t) => !t.pinned);

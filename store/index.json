@@ -1,0 +1,59 @@
+{
+  "packages": [
+    {
+      "id": "amber",
+      "name": "Amber",
+      "version": "1.0.0",
+      "author": "KUZGUN",
+      "description": "Sıcak koyu zemin, amber vurgu; akşam okuması için.",
+      "kind": "theme",
+      "file": "amber.json",
+      "sha256": "b6a5177af3ebc522fce8fba1105ed53619d089003359badae8d4840ccc83f503",
+      "size": 300
+    },
+    {
+      "id": "gece-mavisi",
+      "name": "Gece mavisi",
+      "version": "1.0.0",
+      "author": "KUZGUN",
+      "description": "Lacivert zemin, açık mavi vurgu.",
+      "kind": "theme",
+      "file": "gece-mavisi.json",
+      "sha256": "d7e9691e4651dfc619c43ca58e4c615ca342f1b10b00c00ba93502452c62974a",
+      "size": 292
+    },
+    {
+      "id": "kdv",
+      "name": "KDV hesaplayıcı",
+      "version": "1.0.0",
+      "author": "KUZGUN",
+      "description": "KDV hariç veya dahil tutardan matrahı, vergiyi ve toplamı hesaplar.",
+      "kind": "tool",
+      "file": "kdv.json",
+      "sha256": "5388dfbf844b5ada85f5eb4170de02adfc9afd97418e8268b64c79befe25561a",
+      "size": 1246
+    },
+    {
+      "id": "metin",
+      "name": "Metin dönüştürücü",
+      "version": "1.0.0",
+      "author": "KUZGUN",
+      "description": "Türkçe harfleri doğru çevirir: büyük, küçük, başlık ve adres biçimi.",
+      "kind": "tool",
+      "file": "metin.json",
+      "sha256": "60e2f7dc5188522193ec5f1664a8ea1605bb1d63330824b4029dbeb76b3312b3",
+      "size": 1235
+    },
+    {
+      "id": "okuma",
+      "name": "Okuma süresi",
+      "version": "1.0.0",
+      "author": "KUZGUN",
+      "description": "Açık sayfanın sözcük sayısını, okuma süresini ve en sık sözcüklerini söyler.",
+      "kind": "tool",
+      "file": "okuma.json",
+      "sha256": "72c2613f3a9a04e1c22212cb1084e063c92aeae2d2d81e964ee4f56aaf8921a1",
+      "size": 743
+    }
+  ]
+}

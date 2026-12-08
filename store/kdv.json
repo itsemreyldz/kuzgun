@@ -1,0 +1,37 @@
+{
+  "id": "kdv",
+  "name": "KDV hesaplayıcı",
+  "version": "1.0.0",
+  "author": "KUZGUN",
+  "description": "KDV hariç veya dahil tutardan matrahı, vergiyi ve toplamı hesaplar.",
+  "kind": "tool",
+  "fields": [
+    {
+      "id": "amount",
+      "label": "Tutar",
+      "kind": "text"
+    },
+    {
+      "id": "rate",
+      "label": "KDV oranı (%)",
+      "kind": "choice",
+      "options": [
+        "20",
+        "10",
+        "1"
+      ],
+      "value": "20"
+    },
+    {
+      "id": "direction",
+      "label": "Hesap yönü",
+      "kind": "choice",
+      "options": [
+        "KDV hariç tutardan",
+        "KDV dahil tutardan"
+      ],
+      "value": "KDV hariç tutardan"
+    }
+  ],
+  "code": "function run(i) {\n  const typed = String(i.amount).trim().replace(/\\./g, '').replace(',', '.');\n  const amount = Number(typed);\n  if (!typed || !Number.isFinite(amount)) return 'Bir tutar yazın.';\n  const rate = Number(i.rate) / 100;\n  const net = i.direction === 'KDV dahil tutardan' ? amount / (1 + rate) : amount;\n  const money = (n) => n.toFixed(2).replace('.', ',').replace(/\\B(?=(\\d{3})+(?!\\d))/g, '.');\n  return `Matrah: ${money(net)}\\nKDV (%${i.rate}): ${money(net * rate)}\\nToplam: ${money(net * (1 + rate))}`;\n}"
+}

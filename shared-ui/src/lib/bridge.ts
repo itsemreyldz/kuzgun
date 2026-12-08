@@ -106,6 +106,7 @@ export interface HubStatus {
 }
 
 import type { Addons, Flashcard, Holding, LeakReport, MarketData, PriceLook, Source, Tunnel } from '../features/addons/types';
+import type { SdkEntry, SdkMeta } from '../features/addons/sdkTypes';
 
 export interface MeshStatus {
   state: 'off' | 'waiting' | 'connected';
@@ -436,6 +437,14 @@ export const bridge = {
   hubStart: (id: string) => call<HubStatus>('hub_start', { id }),
   hubStop: () => call<HubStatus>('hub_stop'),
   onHub: (cb: (p: { id: string; done: number; total: number }) => void): Promise<UnlistenFn> => listen<{ id: string; done: number; total: number }>('kuzgun://hub', (e) => cb(e.payload)),
+  sdkList: () => call<SdkMeta[]>('sdk_list'),
+  sdkCheck: (text: string) => call<SdkMeta>('sdk_check', { text }),
+  sdkInstall: (text: string) => call<VaultView>('sdk_install', { text }),
+  sdkRemove: (id: string) => call<VaultView>('sdk_remove', { id }),
+  sdkTheme: (id: string) => call<VaultView>('sdk_theme', { id }),
+  sdkRun: (id: string, values: Record<string, string>, tab: string | null) => call<string>('sdk_run', { id, values, tab }),
+  sdkStore: () => call<SdkEntry[]>('sdk_store'),
+  sdkStoreGet: (id: string) => call<string>('sdk_store_get', { id }),
   addonsGet: () => call<Addons>('addons_get'),
   addonsSet: (id: string, on: boolean) => call<Addons>('addons_set', { id, on }),
   addonRead: (tab: string, id: string) => call<unknown>('addon_read', { tab, id }),

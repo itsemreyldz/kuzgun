@@ -1,6 +1,6 @@
 // The built-in add-ons: a list with switches, and the tool that is open.
 
-import { Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { tx } from '../../lib/lang';
 import { bridge, toCmdError } from '../../lib/bridge';
 import { errorText } from '../../i18n';
@@ -10,6 +10,8 @@ import { useUI } from '../../store';
 import { CATALOG } from './catalog';
 import { stopFocus } from './focusSession';
 import { keep, loadAddons, useAddons } from './state';
+
+const Store = lazy(() => import('./Store'));
 
 export const complain = (e: unknown) => {
   const err = toCmdError(e);
@@ -42,6 +44,7 @@ function List({ on }: { on: string[] }) {
 export default function AddonsDrawer() {
   const data = useAddons((s) => s.data);
   const open = useAddons((s) => s.open);
+  const [others, setOthers] = useState(false);
   useEffect(() => void loadAddons().catch(complain), []);
   // A switched-off add-on does not open, whoever asked.
   const tool = CATALOG.find((a) => a.id === open && data?.on.includes(a.id));
@@ -58,10 +61,25 @@ export default function AddonsDrawer() {
               <tool.view />
             </Suspense>
           </>
-        ) : data ? (
-          <List on={data.on} />
         ) : (
-          <Skeleton label={tx('Yükleniyor…')} />
+          <>
+            <div role="tablist" aria-label={tx('Eklenti türü')} className="flex gap-2">
+              {[false, true].map((store) => (
+                <Button key={String(store)} role="tab" aria-selected={others === store} variant={others === store ? 'primary' : 'quiet'} className="flex-1" onClick={() => setOthers(store)}>
+                  {store ? tx('Mağaza') : tx('Yerleşik')}
+                </Button>
+              ))}
+            </div>
+            {others ? (
+              <Suspense fallback={<Skeleton label={tx('Yükleniyor…')} />}>
+                <Store />
+              </Suspense>
+            ) : data ? (
+              <List on={data.on} />
+            ) : (
+              <Skeleton label={tx('Yükleniyor…')} />
+            )}
+          </>
         )}
       </div>
     </Drawer>

@@ -1,0 +1,12 @@
+{
+  "id": "okuma",
+  "name": "Okuma süresi",
+  "version": "1.0.0",
+  "author": "KUZGUN",
+  "description": "Açık sayfanın sözcük sayısını, okuma süresini ve en sık sözcüklerini söyler.",
+  "kind": "tool",
+  "reads": [
+    "page"
+  ],
+  "code": "function run(i) {\n  const words = i.page.text.split(/[^0-9A-Za-zÀ-ɏЀ-ӿ]+/).filter(Boolean);\n  const count = {};\n  for (const w of words) if (w.length > 3) { const k = w.toLowerCase(); count[k] = (count[k] || 0) + 1; }\n  const top = Object.entries(count).sort((a, b) => b[1] - a[1]).slice(0, 8);\n  return `${i.page.title}\\n${words.length} sözcük, yaklaşık ${Math.max(1, Math.round(words.length / 200))} dakika\\n\\n` + top.map(([w, n]) => `${w}: ${n}`).join('\\n');\n}"
+}

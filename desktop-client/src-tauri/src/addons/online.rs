@@ -11,7 +11,7 @@ use std::time::Duration;
 const TIMEOUT: Duration = Duration::from_secs(12);
 const MAX_ANSWER: u64 = 4 * 1024 * 1024;
 
-fn get(url: &str, https_only: bool, padded: bool) -> Option<String> {
+pub(super) fn get(url: &str, https_only: bool, padded: bool) -> Option<String> {
     let config = ureq::Agent::config_builder().timeout_global(Some(TIMEOUT)).https_only(https_only).max_redirects(0).build();
     let mut request = ureq::Agent::new_with_config(config).get(url).header("user-agent", "Mozilla/5.0 (compatible; KUZGUN)");
     // Answers of one size, so that their length says nothing about the question.

@@ -1,0 +1,14 @@
+{
+  "id": "gece-mavisi",
+  "name": "Gece mavisi",
+  "version": "1.0.0",
+  "author": "KUZGUN",
+  "description": "Lacivert zemin, açık mavi vurgu.",
+  "kind": "theme",
+  "colors": {
+    "accent": "#38BDF8",
+    "background": "#08101F",
+    "surface": "#0E1830",
+    "raised": "#162240"
+  }
+}

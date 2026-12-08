@@ -55,6 +55,7 @@ pub mod quick_unlock;
 pub mod rates;
 pub mod recall;
 pub mod records;
+pub mod sdk;
 pub mod recovery;
 pub mod shares;
 pub mod shield;

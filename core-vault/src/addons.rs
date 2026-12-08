@@ -48,6 +48,11 @@ pub struct Addons {
     /// Work space → tunnel every tab of it goes through.
     #[serde(default)]
     pub space_tunnels: std::collections::BTreeMap<String, String>,
+    /// Installed third-party tools and themes (`crate::sdk`).
+    #[serde(default)]
+    pub packages: Vec<crate::sdk::Package>,
+    #[serde(default)]
+    pub look: Option<crate::sdk::Look>,
 }
 
 pub fn is_on(data: &VaultData, id: &str) -> bool {

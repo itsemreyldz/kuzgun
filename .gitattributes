@@ -1,0 +1,2 @@
+# The store pins each package by size and SHA-256: the bytes must be the same everywhere.
+store/*.json text eol=lf

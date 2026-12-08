@@ -454,7 +454,7 @@ impl VaultData {
             topics: Vec::new(),
             reports: Vec::new(),
             proof_key: String::new(),
-            addons: Addons { on: self.addons.on.clone(), strip: self.addons.strip, space_tunnels: self.addons.space_tunnels.clone(), ..Addons::default() },
+            addons: Addons { on: self.addons.on.clone(), strip: self.addons.strip, space_tunnels: self.addons.space_tunnels.clone(), look: self.addons.look.clone(), ..Addons::default() },
         }
     }
 }

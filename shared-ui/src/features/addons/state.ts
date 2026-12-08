@@ -10,7 +10,7 @@ export const useAddons = create<{ data: Addons | null; open: string | null }>(()
 /** Which add-ons are on also travels in the vault view: page events ask it. */
 export const keep = (data: Addons) => {
   useAddons.setState({ data });
-  useUI.setState((s) => (s.vault ? { vault: { ...s.vault, data: { ...s.vault.data, addons: { on: data.on, strip: data.strip, space_tunnels: data.space_tunnels } } } } : {}));
+  useUI.setState((s) => (s.vault ? { vault: { ...s.vault, data: { ...s.vault.data, addons: { on: data.on, strip: data.strip, space_tunnels: data.space_tunnels, look: data.look } } } } : {}));
 };
 
 export const loadAddons = () => bridge.addonsGet().then(keep);

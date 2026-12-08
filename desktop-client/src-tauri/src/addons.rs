@@ -11,7 +11,13 @@ use tauri::{AppHandle, State};
 
 #[tauri::command]
 pub async fn addons_get(state: State<'_, AppState>) -> CmdResult<Addons> {
-    state.with_vault(|v| Ok(v.data().addons.clone()))
+    // Package code stays in the shell.
+    state.with_vault(|v| Ok(Addons { packages: Vec::new(), ..v.data().addons.clone() }))
+}
+
+/// One small file from the internet (also what the store asks with).
+pub(crate) fn get(url: &str, https_only: bool) -> Option<String> {
+    online::get(url, https_only, false)
 }
 
 #[tauri::command]

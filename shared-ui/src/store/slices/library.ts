@@ -1,7 +1,7 @@
 // Settings, the Shield, bookmarks, history and downloads.
 import { loadLanguage, tx } from '../../lib/lang';
 import { bridge, setNativeTitle, toCmdError } from '../../lib/bridge';
-import { applyTheme } from '../../lib/theme';
+import { applyVaultTheme } from '../../lib/theme';
 import { thumbs } from '../../lib/thumbs';
 import { panes } from '../../lib/panes';
 import { siteOf } from '../../lib/site';
@@ -68,7 +68,7 @@ export function librarySlice(ctx: Context) {
     setThemeOpen: (open) => set(open ? { ...closedOverlays, themeOpen: true } : { themeOpen: false }),
     adoptVault: (vault) => {
       if (get().phase !== 'unlocked') return;
-      applyTheme(vault.data.theme);
+      applyVaultTheme(vault.data);
       set({ vault });
     },
     setPanel: (panel) => {
@@ -85,7 +85,7 @@ export function librarySlice(ctx: Context) {
     async saveTheme(theme) {
       try {
         const view = await bridge.updateTheme(theme);
-        applyTheme(view.data.theme);
+        applyVaultTheme(view.data);
         set({ vault: view, error: null });
         return true;
       } catch (e) {

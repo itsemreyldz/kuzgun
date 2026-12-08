@@ -106,6 +106,18 @@ export const ERRORS: Record<string, string> = {
   get no_upload_box() {
     return tx('Bu sayfada dosya yükleme kutusu bulunamadı. Dosyayı sayfaya sürükleyebilirsiniz.');
   },
+  get tool_timeout() {
+    return tx('Araç çok uzun sürdü ve durduruldu.');
+  },
+  get tool_memory() {
+    return tx('Araç çok fazla bellek istedi ve durduruldu.');
+  },
+  get tool_output() {
+    return tx('Aracın yanıtı gösterilemeyecek kadar uzun.');
+  },
+  get tool_page() {
+    return tx('Önce bir web sayfası açın.');
+  },
   get share_typo() {
     return tx('Parçalardan biri yanlış yazılmış.');
   },

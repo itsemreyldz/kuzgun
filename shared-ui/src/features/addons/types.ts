@@ -79,6 +79,7 @@ export interface Tunnel {
 }
 
 export interface Addons {
+  look?: { id: string; colors: { accent: string; background: string; surface: string; raised: string } } | null;
   on: string[];
   sources: Source[];
   cards: Flashcard[];

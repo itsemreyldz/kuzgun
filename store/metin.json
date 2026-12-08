@@ -1,0 +1,28 @@
+{
+  "id": "metin",
+  "name": "Metin dönüştürücü",
+  "version": "1.0.0",
+  "author": "KUZGUN",
+  "description": "Türkçe harfleri doğru çevirir: büyük, küçük, başlık ve adres biçimi.",
+  "kind": "tool",
+  "fields": [
+    {
+      "id": "text",
+      "label": "Metin",
+      "kind": "long"
+    },
+    {
+      "id": "how",
+      "label": "Biçim",
+      "kind": "choice",
+      "options": [
+        "BÜYÜK HARF",
+        "küçük harf",
+        "Baş Harfler Büyük",
+        "Adres için (slug)"
+      ],
+      "value": "BÜYÜK HARF"
+    }
+  ],
+  "code": "const up = (s) => s.replace(/i/g, 'İ').replace(/ı/g, 'I').toUpperCase();\nconst down = (s) => s.replace(/İ/g, 'i').replace(/I/g, 'ı').toLowerCase();\nfunction run(i) {\n  const text = String(i.text);\n  if (i.how === 'BÜYÜK HARF') return up(text);\n  if (i.how === 'küçük harf') return down(text);\n  if (i.how === 'Baş Harfler Büyük') return down(text).replace(/(^|\\s)(\\S)/g, (_, gap, first) => gap + up(first));\n  const plain = { ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u', â: 'a', î: 'i', û: 'u' };\n  return down(text).replace(/[çğıöşüâîû]/g, (c) => plain[c]).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');\n}"
+}

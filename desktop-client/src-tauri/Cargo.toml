@@ -39,6 +39,9 @@ tauri-plugin-notification = "2"
 scraper = "0.29.0"
 rusqlite = { version = "0.37", features = ["bundled", "serialize"] }
 mdns-sd = "0.22.1"
+rquickjs = "0.15"
+# "validate" is what makes Module::new check untrusted modules; the text format stays off.
+wasmi = { version = "2", default-features = false, features = ["std", "stable", "validate", "auto-dispatch"] }
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -85,3 +88,4 @@ windows-core = "0.62"
 [dev-dependencies]
 tempfile = "3.27.0"
 tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread"] }
+wat = "1"
