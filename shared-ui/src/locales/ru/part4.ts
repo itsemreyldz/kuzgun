@@ -82,6 +82,15 @@ const part: Dictionary = {
   "Hızlı eylemler": "Быстрые действия",
   "Sayfayı düzenle": "Настроить",
   "Gösterilecek bölümler": "Показываемые разделы",
+  "{0} indirme": "Загрузок: {0}",
+  "İniyor • {0}": "Загрузка • {0}",
+  "İniyor %{0} • {1}": "Загрузка {0}% • {1}",
+  "Canlı altyazı açık": "Субтитры включены",
+  "Sayaç {0} • {1}": "Таймер {0} • {1}",
+  "Ses çalıyor • {0}": "Звук • {0}",
+  "Oyun modu açık": "Игровой режим",
+  "Süren işler: {0}": "Выполняется: {0}",
+  "Süren işler": "Выполняется",
 };
 
 export default part;

@@ -48,6 +48,7 @@ import {
   FolderIcon,
 } from './icons';
 import { GHOST_SPACE, SPACES, spaceOf } from '../lib/spaces';
+import { StatusPill } from './StatusPill';
 
 function WindowControls({ light = false }: { light?: boolean }) {
   const [maxed, setMaxed] = useState(false);
@@ -419,6 +420,7 @@ export function TopBar() {
 
         <AddressBar />
 
+        <StatusPill />
         {statusHidden && <UpdateButton />}
 
         <AccountButton />

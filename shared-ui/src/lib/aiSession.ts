@@ -2,7 +2,7 @@
 // one of these features is used; nothing here runs by itself.
 
 import { tx } from './lang';
-import { create } from 'zustand';
+import { useAi, type Answer } from './aiState';
 import { activeTab, useUI } from '../store';
 import { errorText } from '../i18n';
 import { bridge, toCmdError } from './bridge';
@@ -11,25 +11,7 @@ import * as ai from './ai';
 import { scanTerms } from './termsScan';
 import type { PaneEvent, Region } from './types';
 
-export interface Answer {
-  tabId: string;
-  title: string;
-  text: string;
-  /** Found by KUZGUN's own word scan, without a model. */
-  scanned?: boolean;
-}
-
-interface Session {
-  /** What is being worked on, for the status line; null when idle. */
-  busy: string | null;
-  error: string | null;
-  answer: Answer | null;
-  /** Conversation per tab, forgotten when that tab shows another page. */
-  chats: Record<string, { url: string; turns: ai.Turn[] }>;
-  captionsTab: string | null;
-}
-
-export const useAi = create<Session>(() => ({ busy: null, error: null, answer: null, chats: {}, captionsTab: null }));
+export { useAi, type Answer };
 
 const ask: ai.Ask = (messages) => bridge.aiChat(messages);
 
