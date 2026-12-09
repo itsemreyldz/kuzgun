@@ -529,7 +529,7 @@ describe('bookmarks and per-site shield', () => {
   });
 
   it('only one overlay is open at a time', () => {
-    useUI.getState().setPanel('history');
+    useUI.getState().setPanel('bookmarks');
     useUI.getState().setPalette(true);
     expect(useUI.getState()).toMatchObject({ panel: null, paletteOpen: true });
     useUI.getState().setShieldOpen(true);

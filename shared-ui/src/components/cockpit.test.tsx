@@ -40,6 +40,7 @@ async function bootApp(data: Partial<VaultData> = {}) {
   return userEvent.setup();
 }
 
+const activeView = () => useUI.getState().tabs.find((t) => t.id === useUI.getState().activeTabId)?.view;
 const bm = (id: string, title: string, url: string, folder = '') => ({ id, title, url, folder, created_ms: 1 });
 const visit = (url: string, title: string) => ({ url, title, last_visit_ms: Date.now(), visits: 3 });
 
@@ -350,8 +351,8 @@ describe('drawers', () => {
   it('history: clearing asks once, then wipes', async () => {
     b.historyClear.mockResolvedValue(makeVault());
     const user = await bootApp({ history: [visit('https://docs.example/', 'Belgeler')] });
-    act(() => useUI.getState().setPanel('history'));
-    const drawer = screen.getByRole('dialog', { name: 'Geçmiş' });
+    act(() => useUI.getState().openHistory());
+    const drawer = await screen.findByTestId('history-page');
     expect(within(drawer).getByRole('region', { name: 'Bugün' })).toHaveTextContent('Belgeler');
     await user.click(within(drawer).getByRole('button', { name: 'Geçmişi temizle' }));
     expect(b.historyClear).not.toHaveBeenCalled();
@@ -365,8 +366,8 @@ describe('drawers', () => {
     b.downloadsList.mockResolvedValue([item]);
     b.downloadSave.mockResolvedValue('C:/Downloads/rapor.pdf');
     const user = await bootApp();
-    act(() => useUI.getState().setPanel('downloads'));
-    const drawer = screen.getByRole('dialog', { name: 'İndirmeler' });
+    act(() => useUI.getState().openDownloads());
+    const drawer = await screen.findByTestId('downloads-page');
     expect(await within(drawer).findByText('rapor.pdf')).toBeInTheDocument();
     expect(drawer).toHaveTextContent('2,0 KB');
     await user.click(within(drawer).getByRole('button', { name: 'Kaydet' }));
@@ -425,7 +426,7 @@ describe('start and error pages', () => {
     expect(within(page).getByRole('region', { name: 'HIZLI NOT' })).toBeInTheDocument();
 
     await user.click(within(page).getByRole('button', { name: 'İndirmeler' }));
-    expect(useUI.getState().panel).toBe('downloads');
+    expect(activeView()).toBe('downloads');
   });
 
   it('reopens the previous session by itself when asked to', async () => {

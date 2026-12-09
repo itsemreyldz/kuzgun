@@ -73,7 +73,6 @@ export function librarySlice(ctx: Context) {
     },
     setPanel: (panel) => {
       set(panel ? { ...closedOverlays, panel } : { panel: null, editingBookmark: null });
-      if (panel === 'downloads') void get().refreshDownloads();
     },
     setPalette: (open) => set(open ? { ...closedOverlays, paletteOpen: true } : { paletteOpen: false }),
     setShieldOpen: (open) => {

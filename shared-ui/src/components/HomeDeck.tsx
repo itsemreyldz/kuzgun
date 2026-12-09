@@ -21,7 +21,7 @@ const ACTIONS: [typeof KeyIcon, string, (s: UIState) => void][] = [
   [EyeOffIcon, mark('Gizli sekme'), (s) => s.newTab({ isPrivate: true })],
   [KeyIcon, mark('Parolalar'), (s) => s.setPanel('passwords')],
   [NoteIcon, mark('Notlar'), (s) => s.setPanel('records')],
-  [DownloadIcon, mark('İndirmeler'), (s) => s.setPanel('downloads')],
+  [DownloadIcon, mark('İndirmeler'), (s) => s.openDownloads()],
   [SearchIcon, mark('Tüm komutlar'), (s) => s.setPalette(true)],
   [GearIcon, mark('Ayarlar'), (s) => s.openSettings()],
 ];

@@ -114,7 +114,7 @@ export interface Tab {
   /** Tunnel of this tab alone; its work space may set one too. */
   tunnel?: string;
   /** One of KUZGUN's own pages (`kuzgun://…`) instead of a site; `url` stays empty. */
-  view?: 'settings' | 'canvas' | 'studio' | 'health';
+  view?: 'settings' | 'canvas' | 'studio' | 'health' | 'history' | 'downloads';
   /** The reading view stands where the page was. */
   reading?: boolean;
   url: string;

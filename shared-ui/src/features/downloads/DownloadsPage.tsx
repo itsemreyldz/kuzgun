@@ -1,12 +1,13 @@
 import { useState } from 'react';
-import { tx } from '../lib/lang';
-import { activeTab, useUI } from '../store';
-import { bridge, toCmdError } from '../lib/bridge';
-import { KIND_LABELS, kindOf, type Kind } from '../lib/downloadKinds';
-import { errorText } from '../i18n';
-import type { DownloadItem, DownloadState } from '../lib/types';
-import { Button, Drawer, Empty, inputClass } from './ui';
-import { DownloadIcon } from './icons';
+import { tx } from '../../lib/lang';
+import { activeTab, useUI } from '../../store';
+import { bridge, toCmdError } from '../../lib/bridge';
+import { KIND_LABELS, kindOf, type Kind } from '../../lib/downloadKinds';
+import { errorText } from '../../i18n';
+import type { DownloadItem, DownloadState } from '../../lib/types';
+import { Button, Empty, inputClass } from '../../components/ui';
+import { PageFrame } from '../../components/PageFrame';
+import { DownloadIcon } from '../../components/icons';
 
 const STATE_LABEL: Record<DownloadState, string> = {
   get active() {
@@ -125,7 +126,12 @@ function Row({ d }: { d: DownloadItem }) {
   const [hash, setHash] = useState('');
   const running = d.state === 'active' || d.state === 'interrupted';
   const act = useUI((s) => s.downloadAction);
-  const page = useUI((s) => (activeTab(s)?.url?.startsWith('http') ? activeTab(s)!.id : null));
+  // The page a file can go to: the one in front, or, from this page's own tab, the one it was opened from.
+  const page = useUI((s) => {
+    const here = activeTab(s);
+    const target = here?.view === 'downloads' ? s.tabs.find((t) => t.id === here.from) : here;
+    return target?.url?.startsWith('http') ? target.id : null;
+  });
   const percent = d.total > 0 ? Math.floor((d.received / d.total) * 100) : null;
   const usable = d.state === 'ready' || d.state === 'saved';
   const upload = async () => {
@@ -213,8 +219,8 @@ function Row({ d }: { d: DownloadItem }) {
   );
 }
 
-/** Zero-trace downloads: files wait in a session cache until the user keeps them. */
-export function DownloadsDrawer() {
+/** `kuzgun://downloads`: zero-trace downloads; files wait in a session cache until the user keeps them. */
+export default function DownloadsPage() {
   const downloads = useUI((s) => s.downloads);
   const [only, setOnly] = useState<Kind | null>(null);
   const kinds = [...new Set(downloads.map((d) => kindOf(d.file_name)))];
@@ -222,7 +228,7 @@ export function DownloadsDrawer() {
   const chosen = only && kinds.includes(only) ? only : null;
   const shown = chosen ? downloads.filter((d) => kindOf(d.file_name) === chosen) : downloads;
   return (
-    <Drawer title={tx('İndirmeler')} onClose={() => useUI.getState().setPanel(null)}>
+    <PageFrame title={tx('İndirmeler')} testId="downloads-page">
       {kinds.length > 1 && (
         <div role="group" aria-label={tx('Dosya türü')} className="flex flex-wrap gap-1 border-b border-line px-3 py-2">
           {[null, ...kinds].map((kind) => (
@@ -256,6 +262,6 @@ export function DownloadsDrawer() {
       <p className="border-t border-line p-3 text-xs text-ink-dim">
         {tx('Dosyayı yükleme kutusuna sürükleyebilirsiniz. Kaydetmedikleriniz ve bu liste, temizlikte ve kapanışta silinir.')}
       </p>
-    </Drawer>
+    </PageFrame>
   );
 }

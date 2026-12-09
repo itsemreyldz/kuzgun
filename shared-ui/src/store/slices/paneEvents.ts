@@ -9,6 +9,7 @@ import { type UIState } from '../types';
 import { HELD_BACK, publicNetwork } from '../model';
 import { dressPage, needsDressing, scheduleVisit } from '../effects';
 import { type Context } from '../context';
+import { heardPlaying } from '../audioDebounce';
 
 export function paneEventsSlice(ctx: Context) {
   const { set, get, patchTab, fail, forgetModes, settle } = ctx;
@@ -135,6 +136,18 @@ export function paneEventsSlice(ctx: Context) {
           // Only KUZGUN mutes a page, so the engine's `muted` just echoes an order of
           // ours (a tab's own choice, or a silent mode) and is not taken as a choice.
           patchTab(ev.id, (t) => (t.playing === ev.playing ? t : { ...t, playing: ev.playing }));
+          heardPlaying(ev.id, ev.playing);
+          break;
+        case 'fullscreen':
+          // Only the page in front may take the window; the rest of the interface steps aside.
+          if (ev.on) {
+            if (get().activeTabId !== ev.id || get().fullscreen === ev.id) break;
+            set({ fullscreen: ev.id });
+            void bridge.windowFullscreen(true)?.catch(() => {});
+          } else if (get().fullscreen === ev.id) {
+            set({ fullscreen: null });
+            void bridge.windowFullscreen(false)?.catch(() => {});
+          }
           break;
         case 'local_link':
           set({ toast: tx('Yalnız sizin açtığınız dosya gösterilir; bağlantıdaki dosya açılmadı.') });

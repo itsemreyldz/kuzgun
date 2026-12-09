@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { DownloadsDrawer } from '../../components/DownloadsDrawer';
+import DownloadsPage from './DownloadsPage';
 import { bridge } from '../../lib/bridge';
 import { kindOf } from '../../lib/downloadKinds';
 import type { DownloadItem } from '../../lib/types';
@@ -23,8 +23,8 @@ const file = (id: number, file_name: string, over: Partial<DownloadItem> = {}): 
 });
 
 const show = (...downloads: DownloadItem[]) => {
-  useUI.setState({ downloads, panel: 'downloads' });
-  render(<DownloadsDrawer />);
+  useUI.setState({ downloads });
+  render(<DownloadsPage />);
 };
 const names = () => within(screen.getByRole('list', { name: 'İndirme listesi' })).getAllByRole('listitem').map((li) => li.querySelector('p')!.textContent);
 

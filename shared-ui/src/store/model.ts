@@ -9,7 +9,7 @@ import { type Phase, type PageModes, type SplitState, MAX_LIVE_PAGES, type Summa
 import { memo } from './memo';
 
 export const newTabTitle = () => tx('Yeni Sekme');
-const VIEW_TITLES = { settings: mark('Ayarlar'), canvas: mark('Çalışma tuvali'), studio: mark('Stüdyo'), health: mark('Sistem Durumu') };
+const VIEW_TITLES = { settings: mark('Ayarlar'), canvas: mark('Çalışma tuvali'), studio: mark('Stüdyo'), health: mark('Sistem Durumu'), history: mark('Geçmiş'), downloads: mark('İndirmeler') };
 export const viewTitle = (view: NonNullable<Tab['view']>) => tx(VIEW_TITLES[view]);
 export const RELEASES_URL = 'https://github.com/itsemreyldz/kuzgun/releases/latest';
 export const newId = () => `t${Date.now().toString(36)}${(memo.tabCounter++).toString(36)}`;
@@ -51,6 +51,8 @@ export const closedOverlays = {
 export const idlePulse: PulseStatus = { active: false, manual: false, detected: false };
 
 export const initial = {
+  /** The tab whose page is full screen (see `fullscreen` in the store types). */
+  fullscreen: null as string | null,
   phase: 'booting' as Phase,
   info: null,
   lang: 'tr' as Lang,

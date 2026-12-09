@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { restart } from './hooks.mjs';
-import { invoke, paneKey, panes, paneRead, ROOT, session, shot, sleep, tabNames, text, tool, typeAddress, until, visiblePanes, closeSettings, typeInPalette } from './helpers.mjs';
+import { invoke, paneKey, panes, paneRead, ROOT, session, shot, sleep, tabNames, text, tool, typeAddress, until, visiblePanes, closeSettings, typeInPalette, closeOwnPage } from './helpers.mjs';
 import { createHash } from 'node:crypto';
 import { RANGED_BODY, startSite } from './server.mjs';
 import { startStandalone } from './standalone.mjs';
@@ -342,8 +342,8 @@ describe('KUZGUN desktop — download centre', function () {
   it('holds the speed limit chosen in the download panel', async () => {
     const limit = async (value) => {
       await $('[aria-label^="İndirmeler"]').click();
-      await $('aside[role="dialog"] select').selectByAttribute('value', value);
-      await $('[aria-label="Paneli kapat"]').click();
+      await $('[data-testid="downloads-page"] select').selectByAttribute('value', value);
+      await closeOwnPage('downloads-page');
     };
     await limit('2048');
     const start = Date.now();

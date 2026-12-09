@@ -288,6 +288,8 @@ fn events_serialise_with_a_kind_tag() {
     assert_eq!(serde_json::to_string(&open).unwrap(), r#"{"kind":"open_tab","id":"a","url":"u"}"#);
     let failed = PaneEvent::LoadError { id: "a".into(), url: "u".into(), code: "dns".into() };
     assert_eq!(serde_json::to_string(&failed).unwrap(), r#"{"kind":"load_error","id":"a","url":"u","code":"dns"}"#);
+    let full = PaneEvent::Fullscreen { id: "a".into(), on: true };
+    assert_eq!(serde_json::to_string(&full).unwrap(), r#"{"kind":"fullscreen","id":"a","on":true}"#);
 }
 
 #[test]

@@ -44,6 +44,13 @@ useUI.subscribe((s, prev) => {
   if (s.vault !== prev.vault && darkSites(s.vault) !== darkSites(prev.vault)) for (const t of s.tabs) dressPage(t.id);
   // Anything that needs the full window brings it back.
   if (s.mini && (s.phase !== 'unlocked' || s.ghost || s.panel || s.paletteOpen || s.tool || s.activeTabId !== prev.activeTabId)) s.setMini(false);
+  // Full screen ends with the tab being in front: another tab, a closed tab, a lock.
+  if (s.fullscreen && (s.activeTabId !== s.fullscreen || s.phase !== 'unlocked' || !s.tabs.some((t) => t.id === s.fullscreen))) {
+    const id = s.fullscreen;
+    useUI.setState({ fullscreen: null });
+    void bridge.windowFullscreen(false)?.catch(() => {});
+    if (s.tabs.some((t) => t.id === id)) void bridge.paneExitFullscreen(id)?.catch(() => {});
+  }
   // However the OCR window closes, the picture of the page is dropped.
   if (prev.tool?.kind === 'ocr' && s.tool !== prev.tool) void bridge.ocrDiscard()?.catch(() => {});
 });

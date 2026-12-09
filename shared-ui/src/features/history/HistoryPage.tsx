@@ -1,12 +1,13 @@
-import { tx, locale } from '../lib/lang';
+import { tx, locale } from '../../lib/lang';
 import { useMemo, useState } from 'react';
-import { useUI } from '../store';
-import { matches } from '../lib/suggest';
-import { clock, shortUrl } from '../lib/telemetry';
-import type { HistoryEntry } from '../lib/types';
-import { openUrl } from './BookmarksDrawer';
-import { Button, Drawer, Empty, IconButton, inputClass, Switch } from './ui';
-import { ClockIcon, CloseIcon } from './icons';
+import { useUI } from '../../store';
+import { matches } from '../../lib/suggest';
+import { clock, shortUrl } from '../../lib/telemetry';
+import type { HistoryEntry } from '../../lib/types';
+import { openUrl } from '../../components/BookmarksDrawer';
+import { Button, Empty, IconButton, inputClass, Switch } from '../../components/ui';
+import { PageFrame } from '../../components/PageFrame';
+import { ClockIcon, CloseIcon } from '../../components/icons';
 
 export function dayLabel(ms: number, now = Date.now()): string {
   const midnight = new Date(now).setHours(0, 0, 0, 0);
@@ -15,8 +16,8 @@ export function dayLabel(ms: number, now = Date.now()): string {
   return new Date(ms).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
-/** Visit history. Stored only inside the encrypted vault; one click clears it. */
-export function HistoryDrawer() {
+/** `kuzgun://history`: visits, stored only inside the encrypted vault; one click clears them. */
+export default function HistoryPage() {
   const history = useUI((s) => s.vault?.data.history);
   const settings = useUI((s) => s.vault?.data.settings);
   const [query, setQuery] = useState('');
@@ -35,7 +36,7 @@ export function HistoryDrawer() {
   }, [history, query]);
 
   return (
-    <Drawer title={tx('Geçmiş')} onClose={() => useUI.getState().setPanel(null)}>
+    <PageFrame title={tx('Geçmiş')} testId="history-page">
       <div className="space-y-2 border-b border-line p-3">
         <input
           type="search"
@@ -111,6 +112,6 @@ export function HistoryDrawer() {
           </Button>
         )}
       </footer>
-    </Drawer>
+    </PageFrame>
   );
 }

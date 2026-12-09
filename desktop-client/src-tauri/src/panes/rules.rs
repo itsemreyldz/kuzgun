@@ -87,6 +87,8 @@ pub enum PaneEvent {
     Menu { id: String, action: String, value: String },
     /// The page at `url` started playing something that can be saved.
     Media { id: String, url: String },
+    /// An element of the page (a video) went full screen, or left it.
+    Fullscreen { id: String, on: bool },
 }
 
 // ───────────────────────────── validation ─────────────────────────────

@@ -41,12 +41,15 @@ describe('screen readers', () => {
     expect(screen.getAllByRole('tablist').length).toBeGreaterThan(0);
     expect(unnamed()).toEqual([]);
 
-    for (const [panel, title] of [['bookmarks', 'Yer imleri'], ['history', 'Geçmiş'], ['downloads', 'İndirmeler']] as const) {
-      useUI.getState().setPanel(panel);
-      await screen.findByRole('heading', { name: title });
-      expect(unnamed(), panel).toEqual([]);
-    }
+    useUI.getState().setPanel('bookmarks');
+    await screen.findByRole('heading', { name: 'Yer imleri' });
+    expect(unnamed(), 'bookmarks').toEqual([]);
     useUI.getState().setPanel(null);
+    for (const [open, title] of [[() => useUI.getState().openHistory(), 'Geçmiş'], [() => useUI.getState().openDownloads(), 'İndirmeler']] as const) {
+      open();
+      await screen.findByRole('heading', { name: title });
+      expect(unnamed(), title).toEqual([]);
+    }
     useUI.getState().openSettings();
     await screen.findByTestId('settings');
     expect(unnamed(), 'settings').toEqual([]);

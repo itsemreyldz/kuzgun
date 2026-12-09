@@ -10,6 +10,7 @@ import { MODE_TOOL, MODE_MISSING, MAX_CLOSED_TABS, type UIState } from '../types
 import { newTabTitle, viewTitle, newId, makeTab, noSplit, closedOverlays, visibleIds, activeTab, canSleep, SUSPEND_AFTER_MS, canSuspend, pinnedFirst, enforceLiveLimit } from '../model';
 import { hiddenIds, visitTimers, scheduleVisit, shredClosed } from '../effects';
 import { type Context } from '../context';
+import { forgetAudio } from '../audioDebounce';
 import { memo } from '../memo';
 
 export function tabsSlice(ctx: Context) {
@@ -70,6 +71,22 @@ export function tabsSlice(ctx: Context) {
       showView('health');
     },
 
+    openHistory() {
+      showView('history');
+    },
+
+    openDownloads() {
+      showView('downloads');
+      void get().refreshDownloads();
+    },
+
+    toggleView(view) {
+      const here = activeTab(get());
+      if (here?.view === view) return get().closeTab(here.id);
+      if (view === 'history') get().openHistory();
+      else get().openDownloads();
+    },
+
     closeTab(id) {
       clearTimeout(visitTimers.get(id));
       visitTimers.delete(id);
@@ -81,6 +98,7 @@ export function tabsSlice(ctx: Context) {
         memo.closed = [...memo.closed, { url: gone.url, tag: gone.tag, container: gone.container, tunnel: gone.tunnel, after: before.tabs[index - 1]?.id }].slice(-MAX_CLOSED_TABS);
       }
       forgetModes(id);
+      forgetAudio(id);
       thumbs.forget(id);
       shredClosed(before, gone);
       const tabs = before.tabs.filter((t) => t.id !== id);

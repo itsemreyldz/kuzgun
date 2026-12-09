@@ -67,8 +67,8 @@ export function paletteItems(): PaletteItem[] {
   }
   cmd(s.split.enabled ? tx('Bölünmüş görünümü kapat') : tx('Bölünmüş görünüm'), () => s.toggleSplit());
   cmd(tx('Yer imlerini aç'), () => s.setPanel('bookmarks'), 'Ctrl B');
-  cmd(tx('Geçmişi aç'), () => s.setPanel('history'), 'Ctrl H');
-  cmd(tx('İndirmeleri aç'), () => s.setPanel('downloads'), 'Ctrl J');
+  cmd(tx('Geçmişi aç'), () => s.openHistory(), 'Ctrl H');
+  cmd(tx('İndirmeleri aç'), () => s.openDownloads(), 'Ctrl J');
   cmd(tx('Parolalar'), () => s.setPanel('passwords'));
   cmd(tx('Notlar, kartlar, belgeler'), () => s.setPanel('records'));
   cmd(tx('Hassas bilgileri gizle (metin temizleyici)'), () => s.openTool({ kind: 'redact' }));

@@ -8,7 +8,7 @@ import { type News, type PasskeyNews, type PinnedSite, type AppInfo, type AppUpd
 
 export type Phase = 'booting' | 'native_required' | 'onboarding' | 'locked' | 'unlocked';
 export type SplitOrientation = 'row' | 'col';
-export type Panel = 'bookmarks' | 'history' | 'downloads' | 'passwords' | 'records' | 'sync' | 'extensions' | 'page' | 'ai' | 'media' | 'station' | 'basket' | 'bag' | 'auto' | 'memory' | 'agent' | 'summary' | 'addons';
+export type Panel = 'bookmarks' | 'passwords' | 'records' | 'sync' | 'extensions' | 'page' | 'ai' | 'media' | 'station' | 'basket' | 'bag' | 'auto' | 'memory' | 'agent' | 'summary' | 'addons';
 
 /** Reading aids that are on inside a tab's page; gone when the page changes. */
 export type PageMode = 'ruler' | 'cinema' | 'contents' | 'radar';
@@ -86,6 +86,8 @@ export interface UIState {
   /** A package file waiting for the import panel. */
   syncFile: string | null;
   paletteOpen: boolean;
+  /** The tab whose page is full screen: the interface steps aside and the window follows. */
+  fullscreen: string | null;
   shieldOpen: boolean;
   clearOpen: boolean;
   tool: ToolDialog | null;
@@ -146,6 +148,12 @@ export interface UIState {
   openStudio: () => void;
   /** The same for `kuzgun://health`. */
   openHealth: () => void;
+  /** The same for `kuzgun://history`. */
+  openHistory: () => void;
+  /** The same for `kuzgun://downloads`; the list is refreshed. */
+  openDownloads: () => void;
+  /** Open the page, or close its tab when it is the one in view (the shortcut and the toolbar button). */
+  toggleView: (view: 'history' | 'downloads') => void;
   closeTab: (id: string) => void;
   /** Bring back the most recently closed tab (never a private one). */
   reopenTab: () => void;

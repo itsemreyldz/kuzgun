@@ -13,6 +13,8 @@ const SettingsPage = lazy(() => import('../features/settings/SettingsPage'));
 const CanvasPage = lazy(() => import('../features/canvas/CanvasPage'));
 const StudioPage = lazy(() => import('../features/studio/StudioPage'));
 const HealthPage = lazy(() => import('../features/health/HealthPage'));
+const HistoryPage = lazy(() => import('../features/history/HistoryPage'));
+const DownloadsPage = lazy(() => import('../features/downloads/DownloadsPage'));
 const ReaderView = lazy(() => import('../features/reader/ReaderView'));
 import { CloseIcon } from './icons';
 
@@ -54,12 +56,21 @@ export function NativePane({ id }: { id: string }) {
   );
 }
 
+const OWN_PAGES: Record<NonNullable<Tab['view']>, ReactNode> = {
+  settings: <SettingsPage />,
+  canvas: <CanvasPage />,
+  studio: <StudioPage />,
+  health: <HealthPage />,
+  history: <HistoryPage />,
+  downloads: <DownloadsPage />,
+};
+
 function Page({ tab }: { tab: Tab }) {
   if (tab.error) return <ErrorPage tab={tab} />;
   if (tab.view) {
     return (
       <ModuleBoundary>
-        <Suspense fallback={null}>{tab.view === 'canvas' ? <CanvasPage /> : tab.view === 'studio' ? <StudioPage /> : tab.view === 'health' ? <HealthPage /> : <SettingsPage />}</Suspense>
+        <Suspense fallback={null}>{OWN_PAGES[tab.view]}</Suspense>
       </ModuleBoundary>
     );
   }

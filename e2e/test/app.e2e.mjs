@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { besidePanel, evalInPane, invoke, paneKey, panes, paneRead, placeholderRects, popupRead, ROOT, session, shot, sleep, tabMenu, tabNames, text, tool, typeAddress, until, views, visiblePanes } from './helpers.mjs';
+import { besidePanel, evalInPane, invoke, paneKey, panes, paneRead, placeholderRects, popupRead, ROOT, session, shot, sleep, tabMenu, tabNames, text, tool, typeAddress, until, views, visiblePanes, closeOwnPage } from './helpers.mjs';
 import { FILE_BODY, startSite } from './server.mjs';
 
 const $ = (sel) => session.browser.$(sel);
@@ -492,7 +492,7 @@ describe('KUZGUN desktop — shield, privacy and browser features (local site)',
     assert.ok((await tabNames()).includes('Kuzgun Test Sayfası'), `the tab keeps its title: ${await tabNames()}`);
 
     await $('[aria-label^="İndirmeler"]').click();
-    const drawer = 'aside[role="dialog"]';
+    const drawer = '[data-testid="downloads-page"]';
     await until('download finished', async () => /GEÇİCİ \(KAPANINCA SİLİNİR\)/i.test(await text(drawer)), { timeout: 15000 });
     const saved = join(ROOT, 'run', 'KuzgunData', 'Downloads', 'kuzgun-rapor.txt');
     assert.equal(existsSync(saved), false, 'nothing is written to the download folder on its own');
@@ -500,7 +500,7 @@ describe('KUZGUN desktop — shield, privacy and browser features (local site)',
     await $('button=Kaydet').click();
     await until('file saved', () => existsSync(saved), { timeout: 10000 });
     assert.equal(readFileSync(saved, 'utf8'), FILE_BODY);
-    await $('[aria-label="Paneli kapat"]').click();
+    await closeOwnPage('downloads-page');
     await until('page visible again', local);
     await sleep(1000);
     assert.equal(site.count('/ok.js'), loads, 'a download never reloads the page underneath');
@@ -583,8 +583,8 @@ describe('KUZGUN desktop — shield, privacy and browser features (local site)',
     await until('one blank tab left', async () => (await tabNames()).join('|') === 'Yeni Sekme', { timeout: 15000 });
     assert.equal((await panes()).length, 0);
     await $('[aria-label^="İndirmeler"]').click();
-    await until('download list empty', async () => /indirme yok/.test(await text('aside[role="dialog"]')));
-    await $('[aria-label="Paneli kapat"]').click();
+    await until('download list empty', async () => /indirme yok/.test(await text('[data-testid="downloads-page"]')));
+    await closeOwnPage('downloads-page');
     assert.ok(existsSync(join(ROOT, 'run', 'KuzgunData', 'Downloads', 'kuzgun-rapor.txt')), 'saved files are the user’s');
   });
 });

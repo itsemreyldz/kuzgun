@@ -45,6 +45,22 @@ pub fn window_capture_guard(app: AppHandle, on: bool) -> CmdResult<()> {
     Ok(())
 }
 
+/// A page went full screen (or left it): the window follows, so the taskbar goes too.
+#[tauri::command]
+pub fn window_fullscreen(app: AppHandle, on: bool) -> CmdResult<()> {
+    use tauri::Manager;
+    let window = app.get_window(panes::MAIN_LABEL).ok_or_else(|| CmdError::internal("main window missing"))?;
+    window.set_fullscreen(on).map_err(CmdError::internal)
+}
+
+/// Ask a page to leave full screen (another tab was brought forward, or the tab was closed).
+#[tauri::command]
+pub fn pane_exit_fullscreen(app: AppHandle, id: String) -> CmdResult<()> {
+    let wv = tools::page(&app, &id)?;
+    tools::run_quietly(&wv, "document.fullscreenElement && document.exitFullscreen()".into());
+    Ok(())
+}
+
 /// Read the clipboard, only when the user asks to clean up what is on it.
 #[tauri::command]
 pub async fn clipboard_read() -> CmdResult<String> {

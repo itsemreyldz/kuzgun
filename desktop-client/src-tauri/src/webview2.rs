@@ -34,7 +34,7 @@ use webview2_com::{
     BrowserExtensionEnableCompletedHandler, BrowserExtensionRemoveCompletedHandler, BytesReceivedChangedEventHandler,
     CallDevToolsProtocolMethodCompletedHandler, CapturePreviewCompletedHandler, ClearBrowsingDataCompletedHandler,
     DevToolsProtocolEventReceivedEventHandler,
-    ContextMenuRequestedEventHandler, CustomItemSelectedEventHandler, PrintToPdfCompletedHandler,
+    ContainsFullScreenElementChangedEventHandler, ContextMenuRequestedEventHandler, CustomItemSelectedEventHandler, PrintToPdfCompletedHandler,
     ProfileAddBrowserExtensionCompletedHandler, ProfileGetBrowserExtensionsCompletedHandler,
     DownloadStartingEventHandler, ExecuteScriptCompletedHandler, FocusChangedEventHandler, PermissionRequestedEventHandler,
     IsDocumentPlayingAudioChangedEventHandler, IsMutedChangedEventHandler,
@@ -192,6 +192,7 @@ pub fn attach_and_load(
         downloads(&core, &hooks)?;
         load_state(&core, &hooks)?;
         sound(&core, &hooks)?;
+        fullscreen(&core, &hooks)?;
         page_menu(&core, &environment_version, &hooks)?;
         if let Some(profile) = &hooks.identity {
             let version = wide_string(|p| environment_version.BrowserVersionString(p))?;
@@ -394,6 +395,23 @@ unsafe fn sound(core: &ICoreWebView2, hooks: &Shared) -> windows_core::Result<()
         &mut token,
     )?;
     core8.add_IsMutedChanged(&IsMutedChangedEventHandler::create(Box::new(move |_, _| report())), &mut token)
+}
+
+/// Tell the UI when an element of this page goes full screen or leaves it (nothing polls).
+/// The page is a child view: the window has to give it the whole area, and the UI does that.
+unsafe fn fullscreen(core: &ICoreWebView2, hooks: &Shared) -> windows_core::Result<()> {
+    let hooks = hooks.clone();
+    let mut token = 0i64;
+    core.add_ContainsFullScreenElementChanged(
+        &ContainsFullScreenElementChangedEventHandler::create(Box::new(move |sender, _| {
+            let Some(sender) = sender else { return Ok(()) };
+            let mut on = BOOL::default();
+            sender.ContainsFullScreenElement(&mut on)?;
+            (hooks.emit)(PaneEvent::Fullscreen { id: hooks.id.clone(), on: on.as_bool() });
+            Ok(())
+        })),
+        &mut token,
+    )
 }
 
 /// KUZGUN's own window may use the microphone: it only records after a button

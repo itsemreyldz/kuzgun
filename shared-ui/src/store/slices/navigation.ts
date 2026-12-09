@@ -53,6 +53,8 @@ export function navigationSlice(ctx: Context) {
       if (/^kuzgun:\/\/settings\/?$/i.test(input.trim())) return get().openSettings();
       if (/^kuzgun:\/\/canvas\/?$/i.test(input.trim())) return get().openCanvas();
       if (/^kuzgun:\/\/studio\/?$/i.test(input.trim())) return get().openStudio();
+      if (/^kuzgun:\/\/history\/?$/i.test(input.trim())) return get().openHistory();
+      if (/^kuzgun:\/\/downloads\/?$/i.test(input.trim())) return get().openDownloads();
       const url = normalizeInput(input, searchBase(get().vault?.data.settings.search_cockpit ?? true));
       if (!url) {
         set({ toast: tx('Geçerli bir adres veya arama terimi girin.') });
@@ -150,10 +152,10 @@ export function navigationSlice(ctx: Context) {
           toggle('bookmarks');
           break;
         case 'history':
-          toggle('history');
+          s.toggleView('history');
           break;
         case 'downloads':
-          toggle('downloads');
+          s.toggleView('downloads');
           break;
         case 'palette':
           s.setPalette(!s.paletteOpen);

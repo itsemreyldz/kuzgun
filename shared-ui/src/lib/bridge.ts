@@ -380,6 +380,10 @@ export const bridge = {
   /** Visit an address despite the imitation warning (until restart). */
   lookalikeAllow: (url: string) => call<void>('lookalike_allow', { url }),
   windowCaptureGuard: (on: boolean) => call<void>('window_capture_guard', { on }),
+  /** The window follows a page that went full screen. */
+  windowFullscreen: (on: boolean) => call<void>('window_fullscreen', { on }),
+  /** Ask a page to leave full screen. */
+  paneExitFullscreen: (id: string) => call<void>('pane_exit_fullscreen', { id }),
   clipboardRead: () => call<string>('clipboard_read'),
   exchangeRates: () => call<Rates>('exchange_rates'),
   decoyStatus: () => call<boolean>('decoy_status'),

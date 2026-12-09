@@ -207,6 +207,12 @@ export async function closeSettings() {
   await b().$('[data-testid="settings"]').waitForExist({ reverse: true, timeout: 5000 });
 }
 
+/** History and Downloads are tabs of their own: close the one in view, which goes back to where it was opened. */
+export async function closeOwnPage(testId) {
+  await b().keys(['Control', 'w']);
+  await b().$(`[data-testid="${testId}"]`).waitForExist({ reverse: true, timeout: 5000 });
+}
+
 /** Pick an entry of a tab's context menu (index in strip order); more names walk into submenus. */
 export async function tabMenu(index, ...names) {
   await beforeMenu();

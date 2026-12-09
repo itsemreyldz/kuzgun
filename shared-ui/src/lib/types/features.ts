@@ -210,6 +210,8 @@ export type ShortcutAction =
 
 /** Messages from native page webviews (`kuzgun://pane`). */
 export type PaneEvent =
+  /** An element of the page went full screen, or left it. */
+  | { kind: 'fullscreen'; id: string; on: boolean }
   | { kind: 'location'; id: string; url: string }
   | { kind: 'title'; id: string; title: string }
   /** The shield refused a navigation; `current` is what the pane still shows ('' = nothing). */

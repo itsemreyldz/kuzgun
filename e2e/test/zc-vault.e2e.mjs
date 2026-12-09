@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PICK_DIR, unlock } from './hooks.mjs';
-import { invoke, paneRead, session, shot, sleep, text, tool, typeAddress, until, visiblePanes, closeSettings, typeInPalette } from './helpers.mjs';
+import { invoke, paneRead, session, shot, sleep, text, tool, typeAddress, until, visiblePanes, closeSettings, typeInPalette, closeOwnPage } from './helpers.mjs';
 import { startSite } from './server.mjs';
 
 const PASSWORD = 'Zq7!mTr-4Vx#Lw9pRb2';
@@ -99,10 +99,10 @@ describe('KUZGUN desktop — vault and data', function () {
   it('hands a finished download to the page’s upload box', async () => {
     await typeAddress(`${site.url}file`);
     await palette('İndirmeleri aç');
-    await until('download finished', async () => /KAPANINCA SİLİNİR/.test(await text('aside[role="dialog"]')), { timeout: 20000 });
+    await until('download finished', async () => /KAPANINCA SİLİNİR/.test(await text('[data-testid="downloads-page"]')), { timeout: 20000 });
     await click('[aria-label="kuzgun-rapor.txt dosyasını sayfaya yükle"]');
     await until('file in the upload box', async () => (await paneRead(page.label, 'document.getElementById("dosya").files[0]?.name')) === 'kuzgun-rapor.txt');
-    await closePanel();
+    await closeOwnPage('downloads-page');
   });
 
   it('writes recovery packages, one of them inside a picture', async () => {

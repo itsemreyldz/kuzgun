@@ -31,7 +31,7 @@ export function activities({ downloads, tabs, pulse, busy, captions, listening, 
     const sized = active.every((d) => d.total > 0);
     const percent = sized ? Math.floor((100 * active.reduce((n, d) => n + d.received, 0)) / active.reduce((n, d) => n + d.total, 0)) : null;
     const what = active.length === 1 ? active[0]!.file_name : tx('{0} indirme', active.length);
-    out.push({ label: percent === null ? tx('İniyor • {0}', what) : tx('İniyor %{0} • {1}', percent, what), run: () => ui().setPanel('downloads') });
+    out.push({ label: percent === null ? tx('İniyor • {0}', what) : tx('İniyor %{0} • {1}', percent, what), run: () => ui().openDownloads() });
   }
   if (update) out.push({ label: tx('Yeni Güncelleme Hazır (v{0})', update), run: () => useUI.setState({ updateHiddenUntil: 0 }) });
   if (busy) out.push({ label: busy, run: () => ui().setPanel('ai') });

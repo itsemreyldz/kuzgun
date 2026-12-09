@@ -109,7 +109,7 @@ describe('status pill', () => {
     expect(screen.getByRole('menuitem', { name: 'Sayfa özetleniyor…' })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: 'Ses çalıyor • Şarkı' })).toBeInTheDocument();
     await user.click(screen.getByRole('menuitem', { name: /rapor\.pdf/ }));
-    expect(useUI.getState().panel).toBe('downloads');
+    expect(useUI.getState().tabs.find((t) => t.id === useUI.getState().activeTabId)?.view).toBe('downloads');
   });
 
   it('does not offer to switch off a game it found by itself', async () => {

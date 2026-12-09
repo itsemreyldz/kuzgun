@@ -131,7 +131,7 @@ export function StartPage({ tabId }: { tabId: string }) {
               </button>
             </Stat>
             <Stat label={tx('GEÇMİŞ KAYDI')} value={data?.history.length ?? 0}>
-              <button type="button" className="cursor-pointer text-accent hover:underline" onClick={() => useUI.getState().setPanel('history')}>
+              <button type="button" className="cursor-pointer text-accent hover:underline" onClick={() => useUI.getState().openHistory()}>
                 {data?.settings.save_history === false ? tx('Kayıt kapalı') : tx('Görüntüle')}
               </button>
             </Stat>

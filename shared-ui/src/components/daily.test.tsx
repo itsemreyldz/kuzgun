@@ -181,7 +181,7 @@ describe('screen capture protection', () => {
     expect(b.windowCaptureGuard).not.toHaveBeenCalled();
     act(() => ui().setPanel('records'));
     expect(b.windowCaptureGuard).toHaveBeenLastCalledWith(true);
-    act(() => ui().setPanel('history'));
+    act(() => ui().setPanel('bookmarks'));
     expect(b.windowCaptureGuard).toHaveBeenLastCalledWith(false);
     act(() => void ui().newTab({ isPrivate: true }));
     expect(b.windowCaptureGuard).toHaveBeenLastCalledWith(true);

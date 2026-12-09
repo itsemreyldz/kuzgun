@@ -398,6 +398,8 @@ export const bridgeModule = {
     paneSetAudio: fn(),
     lookalikeAllow: fn(),
     windowCaptureGuard: fn(),
+    windowFullscreen: fn(),
+    paneExitFullscreen: fn(),
     clipboardRead: fn(),
     exchangeRates: fn(),
     decoyStatus: fn(),

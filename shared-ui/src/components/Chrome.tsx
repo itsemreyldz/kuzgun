@@ -1,6 +1,7 @@
 import { tx } from '../lib/lang';
 import { useEffect, useState } from 'react';
 import { activeTab, hiddenIds, isLive, publicNetwork, useUI } from '../store';
+import { hearing, useHeld } from '../store/audioDebounce';
 import { bridge, windowControls } from '../lib/bridge';
 import { pastSignIn } from '../lib/accounts';
 import { AMBIENTS, ambientOf } from '../lib/ambient';
@@ -120,9 +121,10 @@ export function TitleStrip({ light = false }: { light?: boolean }) {
 /** Shown only while there is something to do with sound or video. */
 function MediaButton() {
   const panel = useUI((s) => s.panel);
+  const held = useHeld();
   const relevant = useUI((s) => {
     const tab = activeTab(s);
-    return s.tabs.some((t) => t.playing) || (!!tab && (s.mediaPages[tab.id]?.includes(tab.url) ?? false));
+    return s.tabs.some((t) => hearing(t, held)) || (!!tab && (s.mediaPages[tab.id]?.includes(tab.url) ?? false));
   });
   if (!relevant && panel !== 'media') return null;
   return (
@@ -166,7 +168,7 @@ function AccountButton() {
 
 function DownloadsButton() {
   const downloads = useUI((s) => s.downloads);
-  const panel = useUI((s) => s.panel);
+  const shown = useUI((s) => activeTab(s)?.view === 'downloads');
   const active = downloads.filter((d) => d.state === 'active');
   const ready = downloads.filter((d) => d.state === 'ready').length;
   const known = active.filter((d) => d.total > 0);
@@ -178,8 +180,8 @@ function DownloadsButton() {
     <IconButton
       label={active.length ? tx('İndirmeler: {0} sürüyor{1}', active.length, percent === null ? '' : tx(', yüzde {0}', percent)) : tx('İndirmeler')}
       hint="Ctrl+J"
-      pressed={panel === 'downloads'}
-      onClick={() => useUI.getState().setPanel(panel === 'downloads' ? null : 'downloads')}
+      pressed={shown}
+      onClick={() => useUI.getState().toggleView('downloads')}
       className={`relative ${badge ? 'px-1.5' : ''}`}
     >
       <DownloadIcon width={16} height={16} />
@@ -206,7 +208,7 @@ function MoreButton() {
     const s = useUI.getState();
     return [
       { label: tx('Yer imleri'), icon: <StarIcon width={14} height={14} />, hint: 'Ctrl+B', run: () => s.setPanel('bookmarks') },
-      { label: tx('Geçmiş'), icon: <ClockIcon width={14} height={14} />, hint: 'Ctrl+H', run: () => s.setPanel('history') },
+      { label: tx('Geçmiş'), icon: <ClockIcon width={14} height={14} />, hint: 'Ctrl+H', run: () => s.openHistory() },
       { label: tx('X-Ray aç/kapat'), icon: <EyeIcon width={14} height={14} />, checked: xray, separated: true, run: () => s.toggleXray() },
       { label: tx('Sayfa araçları'), icon: <ScanIcon width={14} height={14} />, run: () => s.setPanel('page') },
       { label: tx('Sayfayı özetle'), icon: <SparkIcon width={14} height={14} />, run: () => void s.summarize() },

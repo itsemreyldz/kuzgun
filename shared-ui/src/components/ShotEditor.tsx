@@ -96,7 +96,7 @@ export default function ShotEditor({ image, name }: { image: string; name: strin
               () => {
                 toast(tx('Görüntü indirme rafında; istediğiniz yükleme kutusuna sürükleyin.'));
                 close();
-                useUI.getState().setPanel('downloads');
+                useUI.getState().openDownloads();
               },
               () => toast(tx('Görüntü rafa konulamadı.')),
             )

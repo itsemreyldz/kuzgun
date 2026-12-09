@@ -6,7 +6,7 @@ import { HelloSetting } from './HelloSetting';
 import { UnlockScreen } from './UnlockScreen';
 import PasswordsDrawer from './PasswordsDrawer';
 import { TopBar } from './Chrome';
-import { DownloadsDrawer } from './DownloadsDrawer';
+import DownloadsPage from '../features/downloads/DownloadsPage';
 import { RecoverySetting } from './RecoverySetting';
 import { RestorePackage } from './RestorePackage';
 import { StartPage } from './StartPage';
@@ -183,7 +183,7 @@ describe('download shelf and recovery', () => {
   it('drags a finished file and hands it to the upload box', async () => {
     unlocked([tab('a')]);
     useUI.setState({ downloads: [item] });
-    render(<DownloadsDrawer />);
+    render(<DownloadsPage />);
     const row = screen.getByRole('listitem');
     expect(row).toHaveAttribute('draggable', 'true');
     fireEvent.dragStart(row);

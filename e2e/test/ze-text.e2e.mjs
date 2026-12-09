@@ -170,6 +170,8 @@ describe('KUZGUN desktop — every text fits', function () {
         await palette(name(surface));
         await look(surface);
         await session.browser.keys('Escape');
+        // History and Downloads are tabs of their own now: they close like a tab does.
+        if (await session.browser.execute(() => !!document.querySelector('[data-testid="history-page"], [data-testid="downloads-page"]'))) await session.browser.keys(['Control', 'w']);
         await until(`${surface} closed`, () => session.browser.execute(() => !document.querySelector('[role="dialog"]')), { timeout: 5000 });
       }
 

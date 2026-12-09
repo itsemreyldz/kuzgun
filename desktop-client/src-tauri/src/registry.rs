@@ -170,6 +170,8 @@ macro_rules! app_handlers {
             usbkey::usb_key_status,
             usbkey::usb_key_set,
             daily::window_capture_guard,
+            daily::window_fullscreen,
+            daily::pane_exit_fullscreen,
             daily::clipboard_read,
             daily::exchange_rates,
             daily::decoy_status,

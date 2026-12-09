@@ -1,6 +1,7 @@
 import { tx, locale } from '../lib/lang';
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { hiddenIds, useUI, visibleIds } from '../store';
+import { hearing, useHeld } from '../store/audioDebounce';
 import { useHoverCard } from '../features/tabs/HoverCard';
 import { containerOf, CONTAINERS, openLabel } from '../lib/containers';
 import { spaceTunnel } from '../features/addons/tunnelRoute';
@@ -29,6 +30,33 @@ function tabLabel(t: Tab, routed: boolean): string {
   return [t.title, t.pinned && tx('sabitlenmiş'), box && tx('{0} konteyneri', box.label), t.isPrivate && tx('gizli'), routed && tx('tünelli'), tag && tx('{0} etiketi', tag.label), t.asleep && tx('uyuyor')]
     .filter(Boolean)
     .join(', ');
+}
+
+/**
+ * The speaker (or muted speaker) of a tab. It lives in a slot of fixed width that opens and
+ * closes smoothly, and lets go 1.5 s after the sound stops, so the tab beside it does not jump.
+ */
+function AudioSlot({ tab: t }: { tab: Tab }) {
+  const shown = useHeld((s) => hearing(t, s)) || t.muted;
+  return (
+    <span
+      data-testid={`audio-slot-${t.id}`}
+      aria-hidden={shown ? undefined : true}
+      style={{ width: shown ? 20 : 0, opacity: shown ? 1 : 0 }}
+      className="flex shrink-0 self-center overflow-hidden transition-[width,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
+    >
+      <button
+        type="button"
+        tabIndex={shown ? 0 : -1}
+        aria-label={t.muted ? tx('{0}: sesi aç', t.title) : tx('{0}: sessize al', t.title)}
+        title={t.muted ? tx('Sesi aç') : tx('Sessize al')}
+        onClick={() => useUI.getState().toggleMute(t.id)}
+        className={`grid h-5 w-5 min-w-5 shrink-0 cursor-pointer place-items-center rounded hover:bg-white/10 ${t.muted ? 'text-warn' : 'text-accent'}`}
+      >
+        {t.muted ? <MuteIcon width={12} height={12} /> : <VolumeIcon width={12} height={12} />}
+      </button>
+    </span>
+  );
 }
 
 export function TabStrip({ vertical = false }: { vertical?: boolean }) {
@@ -202,17 +230,7 @@ export function TabStrip({ vertical = false }: { vertical?: boolean }) {
           {!iconOnly && (t.tunnel || around) && <span aria-hidden="true" className="telemetry shrink-0 text-accent">{tx('TÜNEL')}</span>}
           {!iconOnly && t.alarmAt !== null && <ClockIcon width={11} height={11} className="shrink-0 text-warn" aria-label={tx('Geri sayım sürüyor')} />}
         </button>
-        {!iconOnly && (t.playing || t.muted) && (
-          <button
-            type="button"
-            aria-label={t.muted ? tx('{0}: sesi aç', t.title) : tx('{0}: sessize al', t.title)}
-            title={t.muted ? tx('Sesi aç') : tx('Sessize al')}
-            onClick={() => useUI.getState().toggleMute(t.id)}
-            className={`grid h-5 w-5 shrink-0 cursor-pointer place-items-center self-center rounded hover:bg-white/10 ${t.muted ? 'text-warn' : 'text-accent'}`}
-          >
-            {t.muted ? <MuteIcon width={12} height={12} /> : <VolumeIcon width={12} height={12} />}
-          </button>
-        )}
+        {!iconOnly && <AudioSlot tab={t} />}
         {!iconOnly && !t.pinned && (
           <button
             type="button"

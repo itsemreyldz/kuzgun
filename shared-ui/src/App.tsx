@@ -11,9 +11,7 @@ import { useRecording } from './features/studio/capture';
 import { useMesh } from './features/mesh/state';
 import { ClearSessionDialog } from './components/ClearSessionDialog';
 import { CommandPalette } from './components/PalettePopup';
-import { DownloadsDrawer } from './components/DownloadsDrawer';
 import { GhostDecoy } from './components/GhostDecoy';
-import { HistoryDrawer } from './components/HistoryDrawer';
 
 import { RadialCommandRing } from './components/RadialCommandRing';
 import { SplitViewManager } from './components/SplitViewManager';
@@ -254,8 +252,6 @@ function Overlays() {
       >
       {panel === 'summary' && <SummaryPanel />}
       {panel === 'bookmarks' && <BookmarksDrawer />}
-      {panel === 'history' && <HistoryDrawer />}
-      {panel === 'downloads' && <DownloadsDrawer />}
 
       <Suspense fallback={null}>
         {panel === 'passwords' && <PasswordsDrawer />}
@@ -301,6 +297,8 @@ function Browser() {
   useDueTimers();
   const panel = useUI((s) => s.panel);
   const vertical = useUI((s) => !!s.vault?.data.settings.vertical_tabs);
+  // A page that went full screen has the window to itself; the interface comes back when it leaves.
+  const full = useUI((s) => s.fullscreen !== null);
   // While the screen is recorded the bar stays, hidden or not: it says so.
   const recording = useRecording((s) => s.since !== null);
   const bridged = useMesh((s) => s.state === 'connected');
@@ -317,25 +315,25 @@ function Browser() {
 
   return (
     <div className="flex h-full flex-col" data-testid="browser" style={{ '--kz-status': showStatus ? '26px' : '0px' } as CSSProperties}>
-      <TopBar />
-      <UpdateCard />
-      <ClipboardCapsule />
+      {!full && <TopBar />}
+      {!full && <UpdateCard />}
+      {!full && <ClipboardCapsule />}
       <div className="flex min-h-0 flex-1">
-        {vertical && <TabStrip vertical />}
-        <Dock />
+        {vertical && !full && <TabStrip vertical />}
+        {!full && <Dock />}
         <main className="relative flex min-h-0 min-w-0 flex-1 flex-col" style={panel ? { marginRight: 'var(--kz-drawer)' } : undefined}>
           <SplitViewManager />
           <DropZones />
         </main>
       </div>
-      {market && (
+      {market && !full && (
         <Suspense fallback={<div className="h-6 shrink-0" />}>
           <MarketStrip />
         </Suspense>
       )}
-      {showStatus && <StatusBar />}
+      {showStatus && !full && <StatusBar />}
       {/* Notices need a strip of their own: native pages would cover them. */}
-      {noticeOnly && <div className="h-[26px] shrink-0" />}
+      {noticeOnly && !full && <div className="h-[26px] shrink-0" />}
       <Overlays />
     </div>
   );
