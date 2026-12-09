@@ -156,12 +156,15 @@ pub async fn decoy_set(state: State<'_, AppState>, password: String) -> CmdResul
 }
 
 #[tauri::command]
-pub fn decoy_remove(state: State<'_, AppState>) -> CmdResult<()> {
-    state.with_vault(|_| Ok(()))?;
-    if !in_decoy(&state) && Vault::exists(state.decoy_dir()) {
-        std::fs::remove_dir_all(state.decoy_dir()).map_err(CmdError::internal)?;
-    }
-    Ok(())
+pub async fn decoy_remove(app: AppHandle) -> CmdResult<()> {
+    crate::vault_commands::off_main(&app, |state| {
+        state.with_vault(|_| Ok(()))?;
+        if !in_decoy(state) && Vault::exists(state.decoy_dir()) {
+            std::fs::remove_dir_all(state.decoy_dir()).map_err(CmdError::internal)?;
+        }
+        Ok(())
+    })
+    .await
 }
 
 #[cfg(test)]

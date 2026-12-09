@@ -139,6 +139,20 @@ pub async fn e2e_views(app: AppHandle) -> CmdResult<Vec<NativeView>> {
         .collect()
 }
 
+/// How long the main thread takes to run something handed to it right now, in microseconds.
+/// A command that runs on that thread keeps every window and page waiting; this measures the wait.
+#[tauri::command]
+pub async fn e2e_main_ping(app: AppHandle) -> CmdResult<u64> {
+    let started = std::time::Instant::now();
+    let (done, reply) = tokio::sync::oneshot::channel();
+    app.run_on_main_thread(move || {
+        let _ = done.send(());
+    })
+    .map_err(|e| CmdError::internal(e.to_string()))?;
+    reply.await.map_err(|e| CmdError::internal(e.to_string()))?;
+    Ok(started.elapsed().as_micros() as u64)
+}
+
 /// Run a script inside a page pane (to drive the same in-page code paths a real user triggers).
 #[tauri::command]
 pub async fn e2e_pane_eval(app: AppHandle, id: String, script: String) -> CmdResult<()> {

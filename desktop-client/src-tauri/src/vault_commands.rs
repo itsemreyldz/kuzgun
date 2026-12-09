@@ -142,9 +142,10 @@ pub(crate) fn vault_lock(app: AppHandle, state: State<'_, AppState>) {
     state.panes.guards.set_public_shield(true);
 }
 
+/// Copies the whole vault view, which a big vault makes long enough to freeze the windows: off the main thread.
 #[tauri::command]
-pub(crate) fn vault_snapshot(state: State<'_, AppState>) -> Option<VaultView> {
-    state.vault.lock().as_ref().map(view)
+pub(crate) async fn vault_snapshot(app: AppHandle) -> Option<VaultView> {
+    tauri::async_runtime::spawn_blocking(move || app.state::<AppState>().vault.lock().as_ref().map(view)).await.ok().flatten()
 }
 
 #[tauri::command]
@@ -167,14 +168,27 @@ pub(crate) async fn vault_change_password(state: State<'_, AppState>, new_passwo
     Ok(out)
 }
 
+/// Run vault work on a thread of its own. A command that is not `async` runs on the main thread,
+/// which draws every window and runs every page: a vault save there holds all of them still.
+pub(crate) async fn off_main<T: Send + 'static>(app: &AppHandle, work: impl FnOnce(&AppState) -> CmdResult<T> + Send + 'static) -> CmdResult<T> {
+    let app = app.clone();
+    tauri::async_runtime::spawn_blocking(move || work(&app.state::<AppState>())).await.map_err(CmdError::internal)?
+}
+
 #[tauri::command]
-pub(crate) fn vault_update_settings(app: AppHandle, state: State<'_, AppState>, settings: Settings) -> CmdResult<VaultView> {
-    let out = state.with_vault(|v| {
-        library::apply_settings(v.data_mut(), settings.clone(), now_ms());
-        v.save()?;
-        Ok(view(v))
-    })?;
-    state.mirror_settings(&settings);
+pub(crate) async fn vault_update_settings(app: AppHandle, state: State<'_, AppState>, settings: Settings) -> CmdResult<VaultView> {
+    let saved = settings.clone();
+    let out = off_main(&app, move |state| {
+        let out = state.with_vault(|v| {
+            library::apply_settings(v.data_mut(), saved.clone(), now_ms());
+            v.save()?;
+            Ok(view(v))
+        })?;
+        // Marker files and the download limit are written here too: they are disk work as well.
+        state.mirror_settings(&saved);
+        Ok(out)
+    })
+    .await?;
     crate::launcher::apply(&app, settings.launcher);
     #[cfg(windows)]
     let _ = app.run_on_main_thread(crate::webview2::reset_throttles);
@@ -184,24 +198,30 @@ pub(crate) fn vault_update_settings(app: AppHandle, state: State<'_, AppState>, 
 }
 
 #[tauri::command]
-pub(crate) fn vault_update_theme(state: State<'_, AppState>, theme: Theme) -> CmdResult<VaultView> {
+pub(crate) async fn vault_update_theme(app: AppHandle, theme: Theme) -> CmdResult<VaultView> {
     let theme = theme.validated()?;
-    state.with_vault(|v| {
-        library::apply_theme(v.data_mut(), theme, now_ms());
-        v.save()?;
-        Ok(view(v))
+    off_main(&app, move |state| {
+        state.with_vault(|v| {
+            library::apply_theme(v.data_mut(), theme, now_ms());
+            v.save()?;
+            Ok(view(v))
+        })
     })
+    .await
 }
 
 #[tauri::command]
-pub(crate) fn vault_set_ghost_decoy(state: State<'_, AppState>, decoy: DecoyKind) -> CmdResult<VaultView> {
-    state.with_vault(|v| {
-        let mut settings = v.data().settings.clone();
-        settings.ghost_decoy = decoy;
-        library::apply_settings(v.data_mut(), settings, now_ms());
-        v.save()?;
-        Ok(view(v))
+pub(crate) async fn vault_set_ghost_decoy(app: AppHandle, decoy: DecoyKind) -> CmdResult<VaultView> {
+    off_main(&app, move |state| {
+        state.with_vault(|v| {
+            let mut settings = v.data().settings.clone();
+            settings.ghost_decoy = decoy;
+            library::apply_settings(v.data_mut(), settings, now_ms());
+            v.save()?;
+            Ok(view(v))
+        })
     })
+    .await
 }
 
 // ───────────────────────────── library: bookmarks, history, session ─────────────────────────────
@@ -261,14 +281,17 @@ pub(crate) async fn vault_remove_folder(state: State<'_, AppState>, name: String
 
 /// Returns only the touched entry: this runs on every page load.
 #[tauri::command]
-pub(crate) async fn history_record(state: State<'_, AppState>, url: String, title: String) -> CmdResult<Option<HistoryEntry>> {
-    state.with_vault(|v| {
-        let entry = library::record_visit(v.data_mut(), &url, &title, now_ms());
-        if entry.is_some() {
-            v.save()?;
-        }
-        Ok(entry)
+pub(crate) async fn history_record(app: AppHandle, url: String, title: String) -> CmdResult<Option<HistoryEntry>> {
+    off_main(&app, move |state| {
+        state.with_vault(|v| {
+            let entry = library::record_visit(v.data_mut(), &url, &title, now_ms());
+            if entry.is_some() {
+                v.save()?;
+            }
+            Ok(entry)
+        })
     })
+    .await
 }
 
 #[tauri::command]
@@ -289,14 +312,17 @@ pub(crate) async fn history_clear(state: State<'_, AppState>) -> CmdResult<Vault
 }
 
 #[tauri::command]
-pub(crate) async fn session_save(state: State<'_, AppState>, tabs: Vec<SessionTab>) -> CmdResult<()> {
+pub(crate) async fn session_save(app: AppHandle, state: State<'_, AppState>, tabs: Vec<SessionTab>) -> CmdResult<()> {
     let blocked = state.take_blocked();
-    state.edit(|d| {
-        library::set_session(d, tabs);
-        library::count_blocked(d, today(), blocked);
+    off_main(&app, move |state| {
+        state.edit(|d| {
+            library::set_session(d, tabs);
+            library::count_blocked(d, today(), blocked);
+            Ok(())
+        })?;
         Ok(())
-    })?;
-    Ok(())
+    })
+    .await
 }
 
 #[tauri::command]

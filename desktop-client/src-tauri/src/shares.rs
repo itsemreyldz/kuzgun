@@ -44,10 +44,13 @@ pub async fn shares_create(state: State<'_, AppState>, password: String, needed:
 }
 
 #[tauri::command]
-pub fn shares_remove(state: State<'_, AppState>) -> CmdResult<()> {
-    state.with_vault(|_| Ok(()))?;
-    let _ = fs::remove_file(folder(&state).join(shares::FILE));
-    Ok(())
+pub async fn shares_remove(app: tauri::AppHandle) -> CmdResult<()> {
+    crate::vault_commands::off_main(&app, |state| {
+        state.with_vault(|_| Ok(()))?;
+        let _ = fs::remove_file(folder(state).join(shares::FILE));
+        Ok(())
+    })
+    .await
 }
 
 fn explain(error: CoreError) -> CmdError {

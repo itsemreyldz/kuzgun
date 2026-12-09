@@ -1,7 +1,7 @@
 //! Third-party tools and themes (`core_vault::sdk`): install, run in the sandbox, and
 //! the store, which is asked only when the user opens it.
 
-use crate::{sandbox, tools, view, AppState, CmdError, CmdResult, VaultView};
+use crate::{sandbox, tools, vault_commands::off_main, view, AppState, CmdError, CmdResult, VaultView};
 use core_vault::sdk::{self, Colors, Entry, Field, FieldKind, Kind, Package};
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -57,22 +57,25 @@ fn change(state: &AppState, edit: impl FnOnce(&mut core_vault::migrator::VaultDa
 }
 
 #[tauri::command]
-pub fn sdk_install(state: State<'_, AppState>, text: String) -> CmdResult<VaultView> {
+pub async fn sdk_install(app: AppHandle, text: String) -> CmdResult<VaultView> {
     let package = sdk::parse(text.as_bytes())?;
-    change(&state, |d| sdk::install(d, package))
+    off_main(&app, move |state| change(state, |d| sdk::install(d, package))).await
 }
 
 #[tauri::command]
-pub fn sdk_remove(state: State<'_, AppState>, id: String) -> CmdResult<VaultView> {
-    change(&state, |d| {
-        sdk::remove(d, &id);
-        Ok(())
+pub async fn sdk_remove(app: AppHandle, id: String) -> CmdResult<VaultView> {
+    off_main(&app, move |state| {
+        change(state, |d| {
+            sdk::remove(d, &id);
+            Ok(())
+        })
     })
+    .await
 }
 
 #[tauri::command]
-pub fn sdk_theme(state: State<'_, AppState>, id: String) -> CmdResult<VaultView> {
-    change(&state, |d| sdk::use_theme(d, &id))
+pub async fn sdk_theme(app: AppHandle, id: String) -> CmdResult<VaultView> {
+    off_main(&app, move |state| change(state, |d| sdk::use_theme(d, &id))).await
 }
 
 /// What a tool receives: its fields by name, and the open page if it asked for it.
