@@ -43,7 +43,9 @@ import com.kuzgun.browser.read
 import com.kuzgun.browser.removeDocument
 import com.kuzgun.browser.saveOffline
 import com.kuzgun.browser.setDeck
-import com.kuzgun.browser.setDeviceSheet
+import com.kuzgun.browser.clearSiteData
+import com.kuzgun.browser.setMenu
+import com.kuzgun.browser.setSettings
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoView
 
@@ -57,6 +59,8 @@ interface Phone {
     /** Asked when the user looks for updates: so a new version can be announced. */
     fun allowNotices()
     fun shakeToShred(on: Boolean)
+    /** The screen is built again, so every text is drawn in the language just chosen. */
+    fun restart()
 }
 
 @Composable
@@ -69,27 +73,19 @@ fun BrowserScreen(vm: KuzgunViewModel, state: UiState, phone: Phone) {
     val wide = LocalConfiguration.current.screenWidthDp >= 768
     val bare = state.fullScreen || state.pictureInPicture
 
-    BackHandler { if (!vm.goBack()) phone.exit() }
+    // Settings has its own back handling; the page's back button is for the page.
+    BackHandler(enabled = !state.settings) { if (!vm.goBack()) phone.exit() }
 
     val actions = CapsuleActions(
         go = vm::navigate,
         back = { vm.goBack() },
-        reload = { vm.reload() },
         cycle = vm::cycleTab,
         deck = { vm.setDeck(true) },
         voice = phone::voice,
-        newTab = { vm.addTab(false) },
-        summarize = vm::summarize,
-        xray = vm::toggleXray,
-        ring = { vm.openRing(content.width / 2f, content.height / 2f) },
-        ghost = { vm.setGhost(true) },
-        lock = vm::lock,
-        more = { vm.setDeviceSheet(true) },
-        scanQr = phone::scanQr,
-        scanDocument = phone::scanDocument,
+        menu = { vm.setMenu(true) },
     )
 
-    Column(Modifier.fillMaxSize().background(Kz.Black).then(if (bare) Modifier else Modifier.systemBarsPadding().imePadding())) {
+    if (!state.settings) Column(Modifier.fillMaxSize().background(Kz.Black).then(if (bare) Modifier else Modifier.systemBarsPadding().imePadding())) {
         if (wide && !bare) Capsule(state, actions)
         if (tab?.loading == true && !bare) LinearProgressIndicator(Modifier.fillMaxWidth(), color = LocalKz.current.accent, trackColor = Kz.Black)
 
@@ -138,19 +134,49 @@ fun BrowserScreen(vm: KuzgunViewModel, state: UiState, phone: Phone) {
         DocumentList(list, onRead = { vm.read(it.id, it.name) }, onRemove = vm::removeDocument, onScan = phone::scanDocument, onClose = vm::closeDocuments)
     }
     state.reading?.let { DocumentReader(it, vm::closeReading) }
-    if (state.deviceSheet) {
-        DeviceSheet(
-            vm.prefs, vm.quickUnlock.enabled, vm.updates.current, state.update,
-            DeviceActionsList(
+    if (state.menu) {
+        MenuSheet(
+            xrayOn = state.xray,
+            hasPage = tab?.url?.isNotEmpty() == true,
+            actions = MenuActions(
+                newTab = { vm.addTab(false) },
+                newPrivateTab = { vm.addTab(true) },
+                reload = { vm.reload() },
+                summarize = vm::summarize,
+                xray = vm::toggleXray,
+                ring = { vm.openRing(content.width / 2f, content.height / 2f) },
+                voice = phone::voice,
+                scanQr = phone::scanQr,
+                scanDocument = phone::scanDocument,
                 saveOffline = vm::saveOffline,
                 documents = vm::openDocuments,
-                theme = { vm.setThemeOpen(true) },
-                defaultBrowser = phone::defaultBrowser,
+                ghost = { vm.setGhost(true) },
+                lock = vm::lock,
+                settings = { vm.setSettings(true) },
+                close = { vm.setMenu(false) },
+            ),
+        )
+    }
+    if (state.settings) {
+        SettingsScreen(
+            vm.prefs, state.vault?.settings, vm.quickUnlock.enabled, vm.updates.current, state.update,
+            SettingsActions(
+                close = { vm.setSettings(false) },
+                chooseEngine = { vm.prefs.searchEngine = it },
+                chooseLanguage = { code ->
+                    vm.prefs.language = code
+                    com.kuzgun.browser.model.Lang.choose(code.ifEmpty { com.kuzgun.browser.model.Lang.phone() })
+                    phone.restart()
+                },
+                saveSettings = vm::saveSettings,
+                lock = vm::lock,
                 forgetBiometric = vm.quickUnlock::forget,
+                clearSiteData = vm::clearSiteData,
+                theme = { vm.setSettings(false); vm.setThemeOpen(true) },
                 dataSaver = { vm.prefs.dataSaver = it; vm.engine.setDataSaver(it); vm.reload() },
                 shake = phone::shakeToShred,
+                defaultBrowser = phone::defaultBrowser,
                 checkUpdate = { phone.allowNotices(); vm.checkUpdate(asked = true) },
-                close = { vm.setDeviceSheet(false) },
             ),
         )
     }

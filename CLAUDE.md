@@ -177,6 +177,11 @@ QuickJS ve wasmi), `sdk.rs` (paket ve mağaza komutları), `launcher.rs` (Alt+Sp
   `scripts/promo/capture.mjs` bitirirken görünmez bir pikseli oynatır. `startStandalone` kendi klasörünü siler;
   ham klipler başka klasörde (`e2e/run/promo-clips`) durur.
 * Hayalet Mod ve kilit çalan sesi de susturur; kilit ekranı bildirimi sayfanın adını göstermez.
+* GeckoView sayfa, GPU ve çökme yardımcısı süreçlerini ayrı süreçte başlatır ve her biri `KuzgunApp.onCreate`'i çalıştırır:
+  çekirdek, motor ve WorkManager yalnız ana süreçte kurulur (`isMainProcess`). Yoksa her içerik süreci ölür, uygulama açılır
+  ama hiçbir sayfa yüklenmez; birim testi ve lint bunu yakalamaz, gerçek cihazda arama yapılıp `adb logcat -b crash` okunur.
+* Android'de Ayarlar açıkken sayfa görünümü hiç çizilmez: GeckoView yüzeyi Compose öğelerinin üstünde kalabilir.
+  Alt çubukta en fazla üç düğme vardır (geri, sekmeler, menü); yeni özellik menüye veya Ayarlar'a girer.
 * Üretilen Kotlin bağları Android 8'de çalışmalıdır (`core-vault/uniffi.toml`); FFI değişince
   `cd android-client && ./gradlew testDebugUnitTest lintDebug` koşar.
 * Eller serbest dinlemede yalnız "Kuzgun" ile başlayan cümle işlenir; duyulan başka söz aramaya dönüşemez.

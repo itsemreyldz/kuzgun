@@ -73,7 +73,9 @@ data class UiState(
     val summary: SummaryState = SummaryState.Idle,
     /** The card deck of open tabs. */
     val deck: Boolean = false,
-    val deviceSheet: Boolean = false,
+    /** The menu sheet and the full-screen settings. */
+    val menu: Boolean = false,
+    val settings: Boolean = false,
     val documents: List<DocumentRecord>? = null,
     val reading: OpenDocument? = null,
     val listening: Boolean = false,
@@ -222,7 +224,7 @@ class KuzgunViewModel(application: Application) : AndroidViewModel(application),
 
     fun navigate(input: String) {
         val tab = _state.value.activeTab ?: return
-        val url = Input.normalize(input)
+        val url = Input.normalize(input, Input.engine(prefs.searchEngine).url)
         if (url == null) {
             toast(tx("Geçerli bir adres veya arama terimi girin."))
             return

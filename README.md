@@ -158,7 +158,7 @@ indirmeler kısılır ve **GAMER PULSE AKTİF** rozeti görünür. Algılama ola
   yerleşik eklenti, eklenti SDK'sı, Alt+Space hızlı çubuk, Shamir parçalarıyla parola kurtarma.
 * **Kasa:** son 5 sağlam anlık görüntü, tek `.kuzgun-vault` dosyasıyla taşıma, `kuzgun://health` sistem durumu.
 * **Yalnız parmak iziyle açılan kasa:** Windows PIN'i kabul edilmez (Android'de yalnız `BIOMETRIC_STRONG`).
-* **Android uygulaması** (`android-client/`, Kotlin + GeckoView): alt kapsül, kart destesi, arka planda oynatma ve
+* **Android uygulaması** (`android-client/`, Kotlin + GeckoView): tek satırlık alt çubuk (geri, adres/arama, sekmeler, menü), tam ekran Ayarlar (arama motoru, biyometrik kilit, çerez ve site verisi temizleme, tema, dil), kart destesi, arka planda oynatma ve
   yüzen pencere, sallayarak imha, belge tarama, çevrimdışı sayfalar, veri tasarrufu, altı dil, varsayılan tarayıcı
   seçimi, uygulama içi güncelleme.
 
@@ -425,7 +425,7 @@ event-based.
   disabled, add-on SDK, Alt+Space quick bar, password recovery with Shamir shares.
 * **Vault:** the last 5 healthy snapshots, one `.kuzgun-vault` file to move everything, `kuzgun://health` system status.
 * **Fingerprint-only quick unlock:** the Windows PIN is refused (Android: `BIOMETRIC_STRONG` only).
-* **Android app** (`android-client/`, Kotlin + GeckoView): bottom capsule, tab deck, background playback and
+* **Android app** (`android-client/`, Kotlin + GeckoView): one-line bottom bar (back, address/search, tabs, menu), full-screen settings (search engine, biometric lock, clearing cookies and site data, theme, language), tab deck, background playback and
   picture-in-picture, shake to wipe, document scanning, offline pages, data saver, six languages, default-browser
   role, in-app updates.
 

@@ -40,6 +40,18 @@ class LangTest {
         Lang.load(json, "tr")
     }
 
+    @Test
+    fun theChosenLanguageIsUsedFromNowOn() {
+        Lang.load(json, "tr")
+        Lang.choose("de")
+        assertEquals("Seite 3", tx("Sayfa %s", "3"))
+        Lang.choose("en")
+        assertEquals("Page 3", tx("Sayfa %s", "3"))
+        Lang.choose("tr")
+        assertEquals("Sayfa 3", tx("Sayfa %s", "3"))
+        assertEquals(listOf("tr") + Lang.OTHERS, Lang.CHOICES.map { it.first })
+    }
+
     private fun blanks(text: String) = Regex("%s").findAll(text).count()
 
     private companion object {

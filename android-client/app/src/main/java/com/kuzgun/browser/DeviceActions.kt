@@ -29,7 +29,14 @@ fun KuzgunViewModel.cycleTab(step: Int) {
 
 fun KuzgunViewModel.setDeck(open: Boolean) = _state.update { it.copy(deck = open) }
 
-fun KuzgunViewModel.setDeviceSheet(open: Boolean) = _state.update { it.copy(deviceSheet = open) }
+fun KuzgunViewModel.setMenu(open: Boolean) = _state.update { it.copy(menu = open) }
+
+fun KuzgunViewModel.setSettings(open: Boolean) = _state.update { it.copy(settings = open, menu = false) }
+
+fun KuzgunViewModel.clearSiteData() {
+    engine.clearSiteData()
+    toast(tx("Çerezler ve site verileri silindi."))
+}
 
 /** Written the moment KUZGUN leaves the screen: Android may end the app at any time after. */
 fun KuzgunViewModel.saveSession() {

@@ -6,6 +6,20 @@ import java.net.URLEncoder
 /** Address-bar rules, identical to shared-ui/src/lib/url.ts. */
 object Input {
     const val SEARCH_URL = "https://duckduckgo.com/?q="
+
+    /** The engines the address bar can search with; the first one is the default. */
+    class Engine(val id: String, val name: String, val url: String)
+
+    val ENGINES = listOf(
+        Engine("duckduckgo", "DuckDuckGo", SEARCH_URL),
+        Engine("startpage", "Startpage", "https://www.startpage.com/do/search?q="),
+        Engine("brave", "Brave Search", "https://search.brave.com/search?q="),
+        Engine("qwant", "Qwant", "https://www.qwant.com/?q="),
+        Engine("google", "Google", "https://www.google.com/search?q="),
+        Engine("bing", "Bing", "https://www.bing.com/search?q="),
+    )
+
+    fun engine(id: String): Engine = ENGINES.firstOrNull { it.id == id } ?: ENGINES.first()
     const val MIN_PASSWORD_LENGTH = 10
 
     private val domain = Regex(
@@ -24,17 +38,17 @@ object Input {
      * Typed text → an http(s) URL or a search query. `javascript:`, `file:`
      * and every other scheme are treated as search text, never navigated.
      */
-    fun normalize(raw: String): String? {
+    fun normalize(raw: String, searchUrl: String = SEARCH_URL): String? {
         val text = raw.trim()
         if (text.isEmpty()) return null
         if (httpScheme.containsMatchIn(text)) return parseHttp(text)
-        if (anyScheme.containsMatchIn(text) && !hostPort.containsMatchIn(text)) return search(text)
+        if (anyScheme.containsMatchIn(text) && !hostPort.containsMatchIn(text)) return search(text, searchUrl)
         if (local.matches(text)) return parseHttp("http://$text")
         if (!text.any(Char::isWhitespace) && domain.matches(text)) return parseHttp("https://$text")
-        return search(text)
+        return search(text, searchUrl)
     }
 
-    private fun search(text: String) = SEARCH_URL + URLEncoder.encode(text, "UTF-8").replace("+", "%20")
+    private fun search(text: String, searchUrl: String) = searchUrl + URLEncoder.encode(text, "UTF-8").replace("+", "%20")
 
     private fun parseHttp(candidate: String): String? = try {
         val u = URI(candidate)

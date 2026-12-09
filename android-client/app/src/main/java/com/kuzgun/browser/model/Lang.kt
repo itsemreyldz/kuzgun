@@ -12,13 +12,29 @@ import kotlinx.serialization.json.jsonPrimitive
 object Lang {
     val OTHERS = listOf("en", "de", "ru", "es", "fr")
 
+    /** What the language picker offers: code and the language's own name. */
+    val CHOICES = listOf("tr" to "Türkçe", "en" to "English", "de" to "Deutsch", "ru" to "Русский", "es" to "Español", "fr" to "Français")
+
     private var table: Map<String, List<String>> = emptyMap()
     private var column = -1
 
-    /** [language] is the phone's; anything we do not speak gets English. */
+    /** [language] is the user's choice or else the phone's; anything we do not speak gets English. */
     fun load(json: String, language: String) {
         table = Json.parseToJsonElement(json).jsonObject.mapValues { (_, v) -> v.jsonArray.map { it.jsonPrimitive.content } }
+        choose(language)
+    }
+
+    /** The language of the texts shown: capital letters must follow it (Turkish has a dotted capital İ). */
+    var locale: java.util.Locale = java.util.Locale.getDefault()
+        private set
+
+    /** The phone's own language code. */
+    fun phone(): String = java.util.Locale.getDefault().language
+
+    /** Switches the language of every text shown from now on. */
+    fun choose(language: String) {
         column = if (language == "tr") -1 else OTHERS.indexOf(language).coerceAtLeast(0)
+        locale = java.util.Locale.forLanguageTag(if (column < 0) "tr" else OTHERS[column])
     }
 
     fun text(turkish: String): String = if (column < 0) turkish else table[turkish]?.getOrNull(column) ?: turkish

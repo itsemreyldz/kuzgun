@@ -43,7 +43,7 @@ fun Glass(
 @Composable
 fun Mono(text: String, modifier: Modifier = Modifier, color: Color = Kz.InkDim) {
     Text(
-        text = text.uppercase(java.util.Locale.getDefault()),
+        text = text.uppercase(com.kuzgun.browser.model.Lang.locale),
         modifier = modifier,
         color = color,
         fontFamily = FontFamily.Monospace,

@@ -168,6 +168,8 @@ class MainActivity : FragmentActivity(), Phone {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 
+    override fun restart() = recreate()
+
     override fun shakeToShred(on: Boolean) {
         vm.prefs.shakeToShred = on
         if (on) shake.start() else shake.stop()

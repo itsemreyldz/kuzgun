@@ -143,10 +143,14 @@ node --test "website/test/*.test.mjs" "scripts/test/*.test.mjs"
   Windows PIN’iyle de imza atabilir; arayüzdeki JavaScript dizgeleri bellekten silinemez; iOS kodu derlenmedi.
   Android: yalnız `BIOMETRIC_STRONG`, Keystore (StrongBox/TEE), yeni parmak izi eklenince geçersiz; gerçek
   telefonda **denenmedi**.
-- [x] Faz 18 — Android: alt kapsül (kaydırma, uzun basınca ses), 3D kart destesi, arka planda oynatma ve yüzen
+- [x] Faz 18 — Android: tek satırlık alt çubuk (geri, adres/arama, sekmeler, menü; sekme düğmesinde kaydırma ve uzun basınçla ses), menü sayfası, tam ekran Ayarlar (arama motoru, biyometrik kilit, çerez ve site verisi temizleme, tema, dil), 3D kart destesi, arka planda oynatma ve yüzen
   pencere, sallayarak imha, QR/belge tarama, şifreli çevrimdışı sayfa, veri tasarrufu, altı dil. Derlenir, 26 birim
   testi ve lint temiz.
-  Sınırlar: **gerçek cihazda yalnız açılış denendi** (Samsung S26 Ultra, arm64): ilk derleme açılışta çöküyordu
+  İkinci çöküş (telefonda arama sayfa açmıyordu): GeckoView sayfa, GPU ve çökme yardımcısı süreçlerini ayrı başlatır ve
+  her biri `KuzgunApp.onCreate`'i çalıştırır; orada WorkManager kurulu olmadığından her içerik süreci ölüyordu.
+  `onCreate` artık ana süreç dışında hemen döner. Gerçek cihazda arama (DuckDuckGo ve Brave sonuç sayfaları), menü,
+  Ayarlar, arama motoru ve dil değişimi, çerez temizleme denendi.
+  Sınırlar: **gerçek cihazda yalnız şunlar denendi** (Samsung S26 Ultra, arm64): açılış, kurulum, arama, menü, Ayarlar; ilk derleme açılışta çöküyordu
   (R8, WorkManager'ın Room veritabanı kurucusunu silmişti; `proguard-rules.pro`'ya koruma kuralı eklendi), düzeltilen
   APK kurulum ekranını gösteriyor. Dokunma hareketleri, medya servisi, kamera, ses tanıma, biyometri ve veri tasarrufu
   eklentisi gerçek cihazda hâlâ denenmedi; öykünücü kurulmadı. Sesli komut yalnız

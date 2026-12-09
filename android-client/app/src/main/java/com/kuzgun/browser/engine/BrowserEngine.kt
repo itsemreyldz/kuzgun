@@ -137,6 +137,14 @@ class BrowserEngine(private val app: Application, private val core: KuzgunCore) 
         runtime().storageController.clearData(StorageController.ClearFlags.ALL)
     }
 
+    /** Cookies, site storage and caches of every site; tabs stay open. */
+    fun clearSiteData() {
+        runtime().storageController.clearData(
+            StorageController.ClearFlags.COOKIES or StorageController.ClearFlags.DOM_STORAGES or
+                StorageController.ClearFlags.NETWORK_CACHE or StorageController.ClearFlags.IMAGE_CACHE,
+        )
+    }
+
     /** Stops whatever is playing: the decoy and a switched-off background must be quiet. */
     fun silence() {
         val tab = playingTab ?: return

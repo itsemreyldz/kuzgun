@@ -58,6 +58,23 @@ class InputTest {
         assertNull(Input.passwordProblem("kuzgun-kuzgun-kuzgun-kuzgun")) // long enough to override the common-word rule
     }
 
+    @Test fun searchGoesToTheChosenEngine() {
+        val brave = Input.engine("brave")
+        assertEquals("https://search.brave.com/search?q=kuzgun%20tarayici", Input.normalize("kuzgun tarayici", brave.url))
+        assertEquals("https://www.google.com/search?q=a%26b", Input.normalize("a&b", Input.engine("google").url))
+        // An address stays an address, whatever engine is chosen.
+        assertEquals("https://example.com", Input.normalize("example.com", brave.url))
+        // Other schemes are searched for, never opened.
+        assertTrue(Input.normalize("javascript:alert(1)", brave.url)!!.startsWith(brave.url))
+    }
+
+    @Test fun anUnknownEngineFallsBackToTheDefault() {
+        assertEquals(Input.ENGINES.first().id, Input.engine("").id)
+        assertEquals(Input.SEARCH_URL, Input.engine("nope").url)
+        assertEquals(Input.ENGINES.size, Input.ENGINES.map { it.id }.toSet().size)
+        Input.ENGINES.forEach { assertTrue(it.name, it.url.startsWith("https://") && it.url.endsWith("=")) }
+    }
+
     @Test fun passwordLengthCountsCodePoints() {
         // 9 emoji = 9 code points (18 UTF-16 units): still too short.
         assertNotNull(Input.passwordProblem("😀😁😂🤣😃😄😅😆😉"))

@@ -22,6 +22,16 @@ class DevicePrefs(context: Context) {
         get() = prefs.getBoolean("beta_channel", false)
         set(value) = prefs.edit().putBoolean("beta_channel", value).apply()
 
+    /** The id of the search engine in [com.kuzgun.browser.model.Input.ENGINES]. */
+    var searchEngine: String
+        get() = prefs.getString("search_engine", "").orEmpty()
+        set(value) = prefs.edit().putString("search_engine", value).apply()
+
+    /** A language code from [com.kuzgun.browser.model.Lang]; empty follows the phone. */
+    var language: String
+        get() = prefs.getString("language", "").orEmpty()
+        set(value) = prefs.edit().putString("language", value).apply()
+
     /** The version the user has already been told about. */
     var notifiedVersion: String
         get() = prefs.getString("notified_version", "").orEmpty()
