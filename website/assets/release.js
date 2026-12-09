@@ -9,6 +9,11 @@ const KINDS = [
   { kind: 'setup', label: 'Kurulum programı (.exe)', match: /-setup\.exe$/i },
   { kind: 'msi', label: 'Windows Installer paketi (.msi)', match: /\.msi$/i },
   { kind: 'portable', label: 'Taşınabilir sürüm (.zip)', match: /portable.*\.zip$/i },
+  // Android: one file per processor type. Files signed with a one-time key end in "_temporary-key.apk"
+  // and are not listed.
+  { kind: 'apk-arm64', label: 'Android, arm64 (çoğu telefon)', match: /_arm64\.apk$/i },
+  { kind: 'apk-armv7', label: 'Android, armv7 (eski 32 bit telefonlar)', match: /_armv7\.apk$/i },
+  { kind: 'apk-x86_64', label: 'Android, x86_64 (öykünücü, ChromeOS)', match: /_x86_64\.apk$/i },
 ];
 const OWN_DOWNLOADS = `https://github.com/${REPO}/releases/download/`.toLowerCase();
 

@@ -7,15 +7,19 @@
 [![Son sürüm / Latest release](https://img.shields.io/github/v/release/itsemreyldz/kuzgun?label=release&color=10B981&style=flat-square)](https://github.com/itsemreyldz/kuzgun/releases/latest)
 [![AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-10B981?style=flat-square)](LICENSE)
 ![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-111419?style=flat-square)
+![Android 8+](https://img.shields.io/badge/Android-8%2B-111419?style=flat-square&logo=android&logoColor=white)
 ![Rust](https://img.shields.io/badge/Rust-111419?style=flat-square&logo=rust&logoColor=white)
 ![Tauri v2](https://img.shields.io/badge/Tauri_v2-111419?style=flat-square&logo=tauri&logoColor=white)
 
 ### [Web sitesi · Website](https://kuzgun.itsemreyldz.workers.dev)
 
-**İndir · Download (v1.0.1)**<br>
-[Kurulum · Installer (.exe)](https://github.com/itsemreyldz/kuzgun/releases/download/v1.0.1/KUZGUN_1.0.1_x64-setup.exe) ·
-[MSI](https://github.com/itsemreyldz/kuzgun/releases/download/v1.0.1/KUZGUN_1.0.1_x64_tr-TR.msi) ·
-[Taşınabilir · Portable (.zip)](https://github.com/itsemreyldz/kuzgun/releases/download/v1.0.1/KUZGUN-portable-1.0.1.zip) ·
+**İndir · Download (v2.0.0)**<br>
+**Windows:** [Kurulum · Installer (.exe)](https://github.com/itsemreyldz/kuzgun/releases/download/v2.0.0/KUZGUN_2.0.0_x64-setup.exe) ·
+[MSI](https://github.com/itsemreyldz/kuzgun/releases/download/v2.0.0/KUZGUN_2.0.0_x64_tr-TR.msi) ·
+[Taşınabilir · Portable (.zip)](https://github.com/itsemreyldz/kuzgun/releases/download/v2.0.0/KUZGUN-portable-2.0.0.zip)<br>
+**Android:** [arm64 (çoğu telefon · most phones)](https://github.com/itsemreyldz/kuzgun/releases/download/v2.0.0/KUZGUN_2.0.0_arm64.apk) ·
+[armv7 (32 bit)](https://github.com/itsemreyldz/kuzgun/releases/download/v2.0.0/KUZGUN_2.0.0_armv7.apk) ·
+[x86_64](https://github.com/itsemreyldz/kuzgun/releases/download/v2.0.0/KUZGUN_2.0.0_x86_64.apk)<br>
 [Tüm sürümler · All releases](https://github.com/itsemreyldz/kuzgun/releases)
 
 **[ [Türkçe](#türkçe) | [English](#english) ]**
@@ -28,7 +32,7 @@
 
 ## Türkçe
 
-KUZGUN, Windows için **yerel öncelikli, sunucusuz ve telemetrisiz** bir masaüstü tarayıcısıdır.
+KUZGUN, Windows ve Android için **yerel öncelikli, sunucusuz ve telemetrisiz** bir tarayıcıdır.
 Hesap açmazsınız; yer imleriniz, geçmişiniz, parolalarınız ve ayarlarınız cihazınızdaki şifreli kasada durur.
 Güncellemeler ve filtre listesi GitHub Releases üzerindeki imzalı statik dosyalardan gelir;
 arada bir KUZGUN sunucusu yoktur.
@@ -64,6 +68,32 @@ alınmıştır.
 <tr>
 <td><img src="docs/media/gecici-adres.png" alt="Geçici e-posta adresi penceresi"><br><sub>Geçici adres üretici (gelen kutusu yoktur)</sub></td>
 <td><img src="docs/media/gamer-pulse.png" alt="Oyun modu açıkken yeni sekme"><br><sub>Oyun modu açık</sub></td>
+</tr>
+</table>
+
+### KUZGUN 2.0: tanıtım videoları
+
+Videolar çalışan uygulamanın kendi penceresinden kaydedildi (`node scripts/render-promo-videos.mjs`); ekranda başka
+bir şey yoktur. Ajan gösterilerindeki yanıtlar gerçek bir yapay zekâ modelinden değil, uygulamayı denemek için
+yazılmış yerel bir örnek sunucudandır. Videolarda ses yoktur.
+
+| | |
+|---|---|
+| [![Tanıtım filmi](website/assets/videos/kuzgun-v2-hero-trailer.jpg)](assets/videos/kuzgun-v2-hero-trailer.mp4)<br>**Tanıtım filmi** · 57 sn · 16:9 · 1080p60 | [![Yapay zekâ, ajan ve tuval](website/assets/videos/kuzgun-v2-ai-canvas-demo.jpg)](assets/videos/kuzgun-v2-ai-canvas-demo.mp4)<br>**Yapay zekâ, ajan ve tuval** · 30 sn |
+| [![Gizlilik ve biyometrik kasa](website/assets/videos/kuzgun-v2-privacy-biometric.jpg)](assets/videos/kuzgun-v2-privacy-biometric.mp4)<br>**Gizlilik ve biyometrik kasa** · 25 sn | [![Dikey kısa video](website/assets/videos/kuzgun-v2-vertical-reel.jpg)](assets/videos/kuzgun-v2-vertical-reel.mp4)<br>**Dikey kısa video** · 29 sn · 9:16 |
+
+<table>
+<tr>
+<td width="50%"><img src="website/assets/shots/kalkan.png" alt="Kalkan denetimi"><br><sub>Kalkan denetimi ve otomatik silme</sub></td>
+<td width="50%"><img src="website/assets/shots/xray.png" alt="X-Ray paneli"><br><sub>X-Ray: engellenen istekler</sub></td>
+</tr>
+<tr>
+<td><img src="website/assets/shots/ajan.png" alt="Sayfa ajanı"><br><sub>Sayfa ajanı: adımlar ve sonuç (örnek model)</sub></td>
+<td><img src="website/assets/shots/tuval.png" alt="Çalışma tuvali"><br><sub>Çalışma tuvali</sub></td>
+</tr>
+<tr>
+<td><img src="website/assets/shots/yan-yana.png" alt="Yan yana görünüm"><br><sub>Yan yana görünüm</sub></td>
+<td><img src="website/assets/shots/biyometrik-kasa.png" alt="Parmak iziyle aç ayarı"><br><sub>Parmak iziyle aç ayarı (PIN tek başına yetmez)</sub></td>
 </tr>
 </table>
 
@@ -115,6 +145,23 @@ indirmeler kısılır ve **GAMER PULSE AKTİF** rozeti görünür. Algılama ola
 * Bölünmüş görünüm, X-Ray engelleme izleyicisi, yerel sayfa özeti, komut paleti, sağ tuşu basılı
   tutunca açılan komut halkası ve **panik ekranı**
 
+### 2.0 ile gelenler
+
+* **Çalışma tuvali** (`kuzgun://canvas`): canlı web, not, alıntı ve tablo kartları, bağlantı çizgileri; panolar kasada.
+* **Sayfa ajanı, iş akışları, gece araştırmacısı:** kendi modelinizle çalışır; okumak serbesttir, basmak, yazmak ve
+  adres açmak her seferinde onay ister. Parola ve kart kutuları ajana görünmez.
+* **X-Ray ve istek duvarı**, siteye özel **otomatik silme** (sekme kapanınca çerez ve yerel veri), parmak izi
+  gürültüsü, takma kimlik, passkey, taklit adres.
+* **Yerel hafıza** (kapalı gelir), PDF işaretleme ve karartma, tablo okuyucu, API istasyonu, ekran kaydı, imzalı
+  sayfa kanıtı.
+* **Model merkezi** (sabit adres, boyut ve SHA-256 ile indirme), iki cihaz arası şifreli köprü, 10 kapalı gelen
+  yerleşik eklenti, eklenti SDK'sı, Alt+Space hızlı çubuk, Shamir parçalarıyla parola kurtarma.
+* **Kasa:** son 5 sağlam anlık görüntü, tek `.kuzgun-vault` dosyasıyla taşıma, `kuzgun://health` sistem durumu.
+* **Yalnız parmak iziyle açılan kasa:** Windows PIN'i kabul edilmez (Android'de yalnız `BIOMETRIC_STRONG`).
+* **Android uygulaması** (`android-client/`, Kotlin + GeckoView): alt kapsül, kart destesi, arka planda oynatma ve
+  yüzen pencere, sallayarak imha, belge tarama, çevrimdışı sayfalar, veri tasarrufu, altı dil, varsayılan tarayıcı
+  seçimi, uygulama içi güncelleme.
+
 ### 1.0 ile gelenler
 
 * **Altı dil:** Türkçe, English, Deutsch, Русский, Español, Français; ayarlardan seçince hemen değişir.
@@ -158,12 +205,19 @@ indirmeler kısılır ve **GAMER PULSE AKTİF** rozeti görünür. Algılama ola
 | Kurulum sihirbazı | `KUZGUN_<sürüm>_x64-setup.exe` | Çoğu kullanıcı |
 | Kurumsal paket | `KUZGUN_<sürüm>_x64_tr-TR.msi` | Windows Installer ile dağıtım yapanlar |
 | Taşınabilir | `KUZGUN-portable-<sürüm>.zip` | Kurulumsuz kullanım: veri uygulamanın klasöründe kalır |
+| Android (arm64) | `KUZGUN_<sürüm>_arm64.apk` | Çoğu telefon |
+| Android (armv7) | `KUZGUN_<sürüm>_armv7.apk` | Eski 32 bit telefonlar |
+| Android (x86_64) | `KUZGUN_<sürüm>_x86_64.apk` | Öykünücü, ChromeOS |
 
 * **Doğrulama:** indirdiğiniz dosyanın özetini `SHA256SUMS.txt` ile karşılaştırın:
   `Get-FileHash .\dosya -Algorithm SHA256`
 * **SmartScreen:** dosyalar henüz bir Windows kod imzalama sertifikasıyla imzalı değildir. Uyarı
   çıkarsa önce özeti doğrulayın, ardından **Ek bilgi → Yine de çalıştır** deyin.
 * **Gereksinim:** 64 bit Windows 10/11 ve Microsoft Edge WebView2 çalışma zamanı.
+* **Android:** 8.0 ve üstü. APK'yı açarken "bilinmeyen kaynaklardan yükleme" izni istenir; mağaza yoktur. Uygulama
+  güncellemeyi indirmeden önce paket adını ve imzayı denetler; bu yüzden bir sürümün APK'ları hep aynı anahtarla
+  imzalanır. İmzası "geçici anahtar" olan (`…_temporary-key.apk`) bir derleme sonradan güncellenemez, kaldırılıp
+  yeniden kurulur.
 
 ### Klavye kısayolları
 
@@ -187,8 +241,13 @@ indirmeler kısılır ve **GAMER PULSE AKTİF** rozeti görünür. Algılama ola
 
 ### Bilinmesi gerekenler
 
-* Şimdilik yalnızca **Windows**. Android ve iOS klasörleri iskelet aşamasındadır; parola yöneticisi
-  ve eşitleme ekranları orada yoktur.
+* **Windows ve Android.** iOS klasörü iskelet aşamasındadır (bu bilgisayarda derlenemedi). Android uygulaması ilk kez
+  yayımlanıyor: bir telefonda açılıp kurulum ekranına kadar denendi; parmak izi, dokunma hareketleri, medya servisi,
+  kamera, ses tanıma, veri tasarrufu eklentisi ve uygulama içi güncelleme gerçek cihazda henüz denenmedi.
+* Sayfa ajanı, iş akışları ve gece araştırmacısı yalnız örnek bir model sunucusuyla sınandı; gerçek bir modelin görevi
+  başarma oranı ölçülmedi. Model merkezinin yerel motoru hiç indirilip çalıştırılmadı.
+* Parmak iziyle açma, bu bilgisayarda parmak izi okuyucu olmadığı için gerçek parmakla denenmedi; iki cihaz arası
+  köprü ve eşitleme iki ayrı makinede denenmedi.
 * Eşitleme **kendiliğinden çalışmaz**: her seferinde siz başlatır ve kodu yazarsınız. 0.2 sürümüyle ağ
   üzerinden eşleşmez; iki bilgisayarı da güncelleyin.
 * Parola yöneticisi formları kendiliğinden doldurmaz; başka tarayıcıdan parolalar yalnız onun CSV
@@ -234,7 +293,7 @@ Ayrıntılar: [LICENSE](LICENSE) · [Gizlilik](PRIVACY.md) · [Kullanım şartla
 
 ## English
 
-KUZGUN is a **local-first, serverless, telemetry-free** desktop browser for Windows. There is no
+KUZGUN is a **local-first, serverless, telemetry-free** browser for Windows and Android. There is no
 account; your bookmarks, history, passwords and settings stay in an encrypted vault on your device. Updates
 and the filter list are signed static files on GitHub Releases, with no KUZGUN server in between.
 
@@ -272,6 +331,32 @@ bookmarks.
 <tr>
 <td><img src="docs/media/gecici-adres.png" alt="Throw-away e-mail address dialog"><br><sub>Throw-away address generator (it has no inbox)</sub></td>
 <td><img src="docs/media/gamer-pulse.png" alt="New tab with game mode on"><br><sub>Game mode on</sub></td>
+</tr>
+</table>
+
+### KUZGUN 2.0: promo videos
+
+The videos were recorded from the running app's own window (`node scripts/render-promo-videos.mjs`); nothing else is on
+screen. The agent's answers in the demos come from a small local stand-in server written to try the app, not from a
+real AI model. The videos have no sound.
+
+| | |
+|---|---|
+| [![Hero trailer](website/assets/videos/kuzgun-v2-hero-trailer.jpg)](assets/videos/kuzgun-v2-hero-trailer.mp4)<br>**Hero trailer** · 57 s · 16:9 · 1080p60 | [![AI, agent and canvas](website/assets/videos/kuzgun-v2-ai-canvas-demo.jpg)](assets/videos/kuzgun-v2-ai-canvas-demo.mp4)<br>**AI, agent and canvas** · 30 s |
+| [![Privacy and biometric vault](website/assets/videos/kuzgun-v2-privacy-biometric.jpg)](assets/videos/kuzgun-v2-privacy-biometric.mp4)<br>**Privacy and biometric vault** · 25 s | [![Vertical reel](website/assets/videos/kuzgun-v2-vertical-reel.jpg)](assets/videos/kuzgun-v2-vertical-reel.mp4)<br>**Vertical reel** · 29 s · 9:16 |
+
+<table>
+<tr>
+<td width="50%"><img src="website/assets/shots/kalkan.png" alt="Shield card"><br><sub>Shield card and auto-shred</sub></td>
+<td width="50%"><img src="website/assets/shots/xray.png" alt="X-Ray panel"><br><sub>X-Ray: blocked requests</sub></td>
+</tr>
+<tr>
+<td><img src="website/assets/shots/ajan.png" alt="Page agent"><br><sub>Page agent: steps and result (stand-in model)</sub></td>
+<td><img src="website/assets/shots/tuval.png" alt="Work canvas"><br><sub>Work canvas</sub></td>
+</tr>
+<tr>
+<td><img src="website/assets/shots/yan-yana.png" alt="Split view"><br><sub>Split view</sub></td>
+<td><img src="website/assets/shots/biyometrik-kasa.png" alt="Unlock with fingerprint setting"><br><sub>Unlock with fingerprint (a PIN alone is not enough)</sub></td>
 </tr>
 </table>
 
@@ -327,6 +412,23 @@ event-based.
 * Split view, X-Ray blocking monitor, on-device page summary, command palette, a command ring on
   holding the right mouse button, and a **panic screen**
 
+### New in 2.0
+
+* **Work canvas** (`kuzgun://canvas`): live web, note, quote and table cards with connecting lines; boards live in the vault.
+* **Page agent, workflows, night researcher:** runs on your own model; reading is free, while pressing, typing and
+  opening an address each ask for your approval every time. Password and card fields are never shown to the agent.
+* **X-Ray and request wall**, per-site **auto-shred** (cookies and local data when the tab closes), fingerprint
+  noise, burner identity, passkeys, look-alike address warnings.
+* **Local memory** (off by default), PDF marking and redaction, table reader, API station, screen recording, signed
+  page proof.
+* **Model hub** (fixed address, size and SHA-256), encrypted device-to-device bridge, 10 built-in add-ons that ship
+  disabled, add-on SDK, Alt+Space quick bar, password recovery with Shamir shares.
+* **Vault:** the last 5 healthy snapshots, one `.kuzgun-vault` file to move everything, `kuzgun://health` system status.
+* **Fingerprint-only quick unlock:** the Windows PIN is refused (Android: `BIOMETRIC_STRONG` only).
+* **Android app** (`android-client/`, Kotlin + GeckoView): bottom capsule, tab deck, background playback and
+  picture-in-picture, shake to wipe, document scanning, offline pages, data saver, six languages, default-browser
+  role, in-app updates.
+
 ### New in 1.0
 
 * **Six languages:** Türkçe, English, Deutsch, Русский, Español, Français; the change is immediate.
@@ -371,12 +473,19 @@ event-based.
 | Setup wizard | `KUZGUN_<version>_x64-setup.exe` | Most people |
 | Enterprise package | `KUZGUN_<version>_x64_tr-TR.msi` | Deployment with Windows Installer |
 | Portable | `KUZGUN-portable-<version>.zip` | No installation: data stays in the app's own folder |
+| Android (arm64) | `KUZGUN_<version>_arm64.apk` | Most phones |
+| Android (armv7) | `KUZGUN_<version>_armv7.apk` | Older 32-bit phones |
+| Android (x86_64) | `KUZGUN_<version>_x86_64.apk` | Emulators, ChromeOS |
 
 * **Verify:** compare the digest of your download with `SHA256SUMS.txt`:
   `Get-FileHash .\file -Algorithm SHA256`
 * **SmartScreen:** the files are not yet signed with a Windows code-signing certificate. If you get
   the warning, check the digest first, then choose **More info → Run anyway**.
 * **Requirements:** 64-bit Windows 10/11 and the Microsoft Edge WebView2 runtime.
+* **Android:** 8.0 and later. Opening the APK asks for "install unknown apps" permission; there is no store. The app
+  checks the package name and the signature before it installs an update, so all APKs of a release are signed with the
+  same key. A build signed with a one-time key (`…_temporary-key.apk`) cannot be updated in place: remove it and
+  install again.
 
 ### Keyboard shortcuts
 
@@ -400,8 +509,14 @@ event-based.
 
 ### Good to know
 
-* **Windows only** for now. The Android and iOS folders are skeletons; they have no password manager or
-  sync screens.
+* **Windows and Android.** The iOS folder is a skeleton (it could not be built on the development computer). The
+  Android app is shipping for the first time: it was opened on one phone and tried as far as the setup screen; fingerprint,
+  touch gestures, the media service, camera, speech recognition, the data-saver extension and in-app updates have not
+  been tried on a real device yet.
+* The page agent, workflows and night researcher were tested only with a stand-in model server; how often a real
+  model completes a task was not measured. The model hub's local engine was never downloaded and run.
+* Unlocking with a fingerprint was not tried with a real finger (the development computer has no fingerprint reader);
+  the device-to-device bridge and sync were not tried on two separate machines.
 * Sync is **not automatic**: you start it each time and type the code. It cannot pair over the network
   with 0.2; update both computers.
 * The password manager does not fill forms by itself; passwords move from another browser only

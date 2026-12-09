@@ -27,7 +27,7 @@ test('every local reference exists and nothing is loaded from elsewhere', () => 
   for (const page of pages) {
     const html = read(page);
     // Scripts, styles, images and icons are all our own files.
-    for (const [, url] of html.matchAll(/(?:<script[^>]*src|<img[^>]*src|<link[^>]*href)="([^"]+)"/g)) {
+    for (const [, url] of html.matchAll(/(?:<script[^>]*src|<img[^>]*src|<link[^>]*href|<source[^>]*src|<video[^>]*poster)="([^"]+)"/g)) {
       assert.doesNotMatch(url, /^(https?:)?\/\//, `${page}: remote resource ${url}`);
       assert.ok(existsSync(join(site, url)), `${page}: missing ${url}`);
     }
@@ -55,6 +55,6 @@ test('the roadmap marks nothing unreleased as shipped', () => {
   const roadmap = JSON.parse(read('roadmap.json'));
   assert.deepEqual(
     roadmap.items.map((i) => [i.title.split(' — ')[0], i.status]),
-    [['KUZGUN 1.0', 'shipped'], ['Wormhole P2P', 'planned'], ['KUZGUN Mind', 'planned'], ['Gömülü Tor', 'planned']],
+    [['KUZGUN 1.0', 'shipped'], ['KUZGUN 2.0', 'active'], ['Wormhole P2P', 'planned'], ['KUZGUN Mind', 'planned'], ['Gömülü Tor', 'planned']],
   );
 });

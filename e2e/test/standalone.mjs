@@ -180,6 +180,8 @@ export async function startStandalone(password, { name = 'standalone', env = {},
     waitFor,
     restart,
     evaluate: (expression) => shell.evaluate(expression),
+    /** A raw DevTools command to KUZGUN's own screen (keys, screenshots). */
+    send: (method, params) => shell.send(method, params),
     /** Open `url` in a native page and return a handle once a page of `host` exists. */
     async open(url, host, extra = {}) {
       await call('panes_sync', { panes: [{ id: 'standalone', url, private: false, rect: { x: 0, y: 81, w: 1200, h: 700 }, ...extra }] });

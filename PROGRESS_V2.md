@@ -146,15 +146,25 @@ node --test "website/test/*.test.mjs" "scripts/test/*.test.mjs"
 - [x] Faz 18 — Android: alt kapsül (kaydırma, uzun basınca ses), 3D kart destesi, arka planda oynatma ve yüzen
   pencere, sallayarak imha, QR/belge tarama, şifreli çevrimdışı sayfa, veri tasarrufu, altı dil. Derlenir, 26 birim
   testi ve lint temiz.
-  Sınırlar: **telefonda veya öykünücüde hiç çalıştırılmadı** (öykünücü kurulmadı): dokunma hareketleri, medya
-  servisi, kamera, ses tanıma, biyometri ve veri tasarrufu eklentisi gerçek cihazda denenmelidir. Sesli komut yalnız
+  Sınırlar: **gerçek cihazda yalnız açılış denendi** (Samsung S26 Ultra, arm64): ilk derleme açılışta çöküyordu
+  (R8, WorkManager'ın Room veritabanı kurucusunu silmişti; `proguard-rules.pro`'ya koruma kuralı eklendi), düzeltilen
+  APK kurulum ekranını gösteriyor. Dokunma hareketleri, medya servisi, kamera, ses tanıma, biyometri ve veri tasarrufu
+  eklentisi gerçek cihazda hâlâ denenmedi; öykünücü kurulmadı. Sesli komut yalnız
   cihaz içi tanımayla çalışır (Android 12+). FLAG_SECURE her zaman açıktır. PDF üzerinde işaretleme telefonda yok.
 - [x] Faz 19 — Android’de varsayılan tarayıcı seçilebilir (`http`/`https`, `ROLE_BROWSER`), ekrandan ayrılırken
   sekmeler kasaya yazılır; `node scripts/build-apk.mjs` üç işlemci için imzalı APK üretir; yayın iş akışına APK
   işi eklendi (anahtar tanımlı değilse tek seferlik anahtar).
   Sınırlar: iş akışı **hiç koşmadı** (push yapılmadı); kalıcı imza anahtarı oluşturulmadı (uygulamanın kimliği
-  olacağı için sizin üretmeniz gerekir); APK telefonda denenmedi.
-- [ ] Faz 20 — tanıtım videoları, site, README, final doğrulama
+  olacağı için sizin üretmeniz gerekir); APK telefonda yalnız açılıp kurulum ekranına kadar denendi (`adb install`).
+- [x] Faz 20 — tanıtım videoları (`node scripts/render-promo-videos.mjs`: gerçek pencereyi FFmpeg `gfxcapture` ile
+  kaydeder, `assets/videos/` ve `website/assets/videos/` altına dört video yazar), yeni ekran görüntüleri
+  (`website/assets/shots/`), site ve README'de 2.0 özellikleri, videolar, Windows ve Android indirme bağlantıları,
+  siteye APK indirme türleri. v1.0.0 etiketinden gerçek bir kasa üretilip `core-vault/tests/v1_0_0_vault.rs` ile
+  yeni sürümde açıldı.
+  Sınırlar: videolar sessizdir; ajan sahneleri gerçek bir model değil yerel örnek sunucuyla çekildi (altyazıda
+  yazar); "biyometrik kasa" sahnesi ayar satırını gösterir, parmak okutma görüntüsü yoktur (bu bilgisayarda okuyucu
+  yok); videolar yalnız Windows penceresindedir, Android ekranı `FLAG_SECURE` yüzünden kaydedilemez; README'deki
+  2.0.0 indirme bağlantıları sürüm yayımlanana kadar çalışmaz (etiket atılmadı, gönderim yapılmadı).
 
 ## Bilinen engeller ve bu bilgisayarın durumu
 

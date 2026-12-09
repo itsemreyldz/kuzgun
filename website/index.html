@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; font-src 'self'; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>KUZGUN — İz Bırakma. Görünmez Kal.</title>
-<meta name="description" content="Yerel öncelikli, şifreli kasalı, sunucusuz ve telemetrisiz Windows tarayıcısı.">
+<meta name="description" content="Yerel öncelikli, şifreli kasalı, sunucusuz ve telemetrisiz Windows ve Android tarayıcısı.">
 <link rel="icon" href="assets/kuzgun-icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="assets/style.css">
 <script type="module" src="assets/app.js"></script>
@@ -16,6 +16,7 @@
 <header class="top">
   <a class="brand" href="index.html"><img src="assets/kuzgun-icon.svg" alt="" width="24" height="24">KUZGUN</a>
   <nav aria-label="Site">
+    <a href="#yenilikler">2.0</a>
     <a href="#ozellikler">Özellikler</a>
     <a href="#karsilastirma">Karşılaştırma</a>
     <a href="#indir">İndir</a>
@@ -25,11 +26,45 @@
 
 <main id="content">
   <section class="hero">
-    <p class="label">Zero Trace. Pure Speed.</p>
+    <p class="label">KUZGUN 2.0 · Zero Trace. Pure Speed.</p>
     <h1>İz bırakma. Görünmez kal.</h1>
-    <p class="lead">KUZGUN, sunucusu ve hesabı olmayan bir Windows tarayıcısıdır. Yer imleriniz, geçmişiniz ve parolalarınız cihazınızdaki şifreli kasada kalır; geliştiricilere hiçbir veri gönderilmez.</p>
-    <p class="actions"><a class="button primary" href="#indir">Windows için indir</a><a class="button" href="https://github.com/itsemreyldz/kuzgun">Kaynak kodu (AGPL-3.0)</a></p>
+    <p class="lead">KUZGUN, sunucusu ve hesabı olmayan bir Windows ve Android tarayıcısıdır. Yer imleriniz, geçmişiniz ve parolalarınız cihazınızdaki şifreli kasada kalır; geliştiricilere hiçbir veri gönderilmez.</p>
+    <p class="actions"><a class="button primary" href="#indir">Windows ve Android için indir</a><a class="button" href="https://github.com/itsemreyldz/kuzgun">Kaynak kodu (AGPL-3.0)</a></p>
     <img class="shot" src="assets/cockpit.png" width="1280" height="800" alt="KUZGUN'un yeni sekme ekranı: adres çubuğu, hızlı erişim, kasa ve gizlilik özeti">
+  </section>
+
+  <section id="yenilikler" aria-labelledby="yenilikler-baslik">
+    <h2 id="yenilikler-baslik">KUZGUN 2.0</h2>
+    <p class="muted">Videolar çalışan uygulamanın kendi penceresinden kaydedildi; ekranda başka hiçbir şey yok. Ajan gösterilerindeki yanıtlar gerçek bir yapay zekâ modelinden değil, uygulamayı denemek için yazılmış yerel bir örnek sunucudan gelir. Videolarda ses yoktur ve oynatılana kadar yüklenmez.</p>
+    <ul class="grid videos">
+      <li class="card video-card"><video controls preload="none" playsinline width="1920" height="1080" poster="assets/videos/kuzgun-v2-hero-trailer.jpg" aria-label="Tanıtım filmi (57 sn)"><source src="assets/videos/kuzgun-v2-hero-trailer.mp4" type="video/mp4"></video><h3>Tanıtım filmi (57 sn)</h3><p class="muted">Kasa, Kalkan, X-Ray, çalışma tuvali ve sayfa ajanı bir arada.</p></li>
+      <li class="card video-card"><video controls preload="none" playsinline width="1920" height="1080" poster="assets/videos/kuzgun-v2-ai-canvas-demo.jpg" aria-label="Yapay zekâ, ajan ve tuval (30 sn)"><source src="assets/videos/kuzgun-v2-ai-canvas-demo.mp4" type="video/mp4"></video><h3>Yapay zekâ, ajan ve tuval (30 sn)</h3><p class="muted">Ajan okur, basmadan önce sorar; sonuç tuvale eklenir.</p></li>
+      <li class="card video-card"><video controls preload="none" playsinline width="1920" height="1080" poster="assets/videos/kuzgun-v2-privacy-biometric.jpg" aria-label="Gizlilik ve biyometrik kasa (25 sn)"><source src="assets/videos/kuzgun-v2-privacy-biometric.mp4" type="video/mp4"></video><h3>Gizlilik ve biyometrik kasa (25 sn)</h3><p class="muted">Kalkan, X-Ray, otomatik silme ve yalnız parmak iziyle açılan kasa ayarı.</p></li>
+      <li class="card video-card"><video controls preload="none" playsinline width="1080" height="1920" poster="assets/videos/kuzgun-v2-vertical-reel.jpg" aria-label="Dikey kısa video (29 sn)"><source src="assets/videos/kuzgun-v2-vertical-reel.mp4" type="video/mp4"></video><h3>Dikey kısa video (29 sn)</h3><p class="muted">Telefon ekranı için 9:16 kesit.</p></li>
+    </ul>
+
+    <h3>Ekran görüntüleri</h3>
+    <ul class="grid shots">
+      <li><figure><img src="assets/shots/kalkan.png" width="1920" height="1080" loading="lazy" alt="Kalkan denetimi: bu sitede Kalkan, kapanınca otomatik silme ve engellenen istekler"><figcaption class="muted">Kalkan denetimi ve otomatik silme</figcaption></figure></li>
+      <li><figure><img src="assets/shots/xray.png" width="1920" height="1080" loading="lazy" alt="X-Ray paneli: engellenen altı isteğin listesi"><figcaption class="muted">X-Ray: engellenen istekler</figcaption></figure></li>
+      <li><figure><img src="assets/shots/ajan.png" width="1920" height="1080" loading="lazy" alt="Sayfa ajanı: yaptığı adımlar, sipariş sonucu ve topladığı tablo"><figcaption class="muted">Sayfa ajanı: adımlar ve sonuç</figcaption></figure></li>
+      <li><figure><img src="assets/shots/tuval.png" width="1920" height="1080" loading="lazy" alt="Çalışma tuvali: canlı web kartı ve not kartı"><figcaption class="muted">Çalışma tuvali</figcaption></figure></li>
+      <li><figure><img src="assets/shots/yan-yana.png" width="1920" height="1080" loading="lazy" alt="Yan yana görünüm: iki sayfa bir arada"><figcaption class="muted">Yan yana görünüm</figcaption></figure></li>
+      <li><figure><img src="assets/shots/biyometrik-kasa.png" width="1920" height="1080" loading="lazy" alt="Ayarlarda Parmak iziyle aç satırı: PIN tek başına yetmez"><figcaption class="muted">Parmak iziyle aç ayarı</figcaption></figure></li>
+    </ul>
+
+    <h3>Yenilikler</h3>
+    <ul class="grid three">
+      <li class="card"><h3>Çalışma tuvali</h3><p class="muted">Canlı web, not, alıntı ve tablo kartlarını bağlantı çizgileriyle bir panoya koyun. Panolar şifreli kasada durur.</p></li>
+      <li class="card"><h3>Sayfa ajanı</h3><p class="muted">Kendi modelinizle çalışır. Okumak serbesttir; basmak, yazmak ve adres açmak her seferinde onayınızı ister. Parola ve kart kutularını göremez.</p></li>
+      <li class="card"><h3>X-Ray ve istek duvarı</h3><p class="muted">Bir sayfanın engellenen ve geçen isteklerini türüne göre canlı görün.</p></li>
+      <li class="card"><h3>Otomatik silme</h3><p class="muted">Siteye özel: sekme kapanınca o sitenin çerezleri ve yerel verisi silinir. Açılışta da silinir.</p></li>
+      <li class="card"><h3>PIN'siz biyometrik kasa</h3><p class="muted">Hızlı açılış yalnız parmak iziyle çalışır; Windows PIN'i kabul edilmez. Ana parola her zaman geçerlidir.</p></li>
+      <li class="card"><h3>Android uygulaması</h3><p class="muted">Alt kapsül, kart destesi, arka planda oynatma, belge tarama, çevrimdışı sayfalar, altı dil. Yalnız doğrudan APK; mağaza yok.</p></li>
+      <li class="card"><h3>Model merkezi</h3><p class="muted">Açık modeller sabit adres, boyut ve SHA-256 ile indirilir; dinamik liste yoktur. İsteğe bağlı ve kapalı gelir.</p></li>
+      <li class="card"><h3>Kasa anlık görüntüleri</h3><p class="muted">Son beş sağlam kopya tutulur. Kasa bozulursa kendiliğinden döner; tek <code>.kuzgun-vault</code> dosyasıyla taşınır.</p></li>
+      <li class="card"><h3>Sistem durumu</h3><p class="muted">Sekme ve motor süreci başına bellek ve işlemci; tek tıkla uyutma ve arka plan işini durdurma.</p></li>
+    </ul>
   </section>
 
   <section id="ozellikler" aria-labelledby="ozellikler-baslik">
@@ -74,7 +109,7 @@
           <tr><th scope="row">Cihazlar arası eşitleme</th><td class="own">Elle: yerel ağ veya şifreli dosya</td><td>Var</td><td>Var</td><td>Var</td><td>Var</td></tr>
           <tr><th scope="row">Eklenti desteği</th><td class="own">Sınırlı: yerel MV3, mağaza yok</td><td>Var</td><td>Var</td><td>Var</td><td>Var</td></tr>
           <tr><th scope="row">Parola yöneticisi</th><td class="own">Var, elle doldurma</td><td>Var</td><td>Var</td><td>Var</td><td>Var</td></tr>
-          <tr><th scope="row">Platformlar</th><td class="own">Windows</td><td>Masaüstü ve mobil</td><td>Masaüstü ve mobil</td><td>Masaüstü ve mobil</td><td>Masaüstü ve mobil</td></tr>
+          <tr><th scope="row">Platformlar</th><td class="own">Windows ve Android</td><td>Masaüstü ve mobil</td><td>Masaüstü ve mobil</td><td>Masaüstü ve mobil</td><td>Masaüstü ve mobil</td></tr>
         </tbody>
       </table>
     </div>
@@ -90,6 +125,7 @@
 
   <section id="indir" aria-labelledby="indir-baslik">
     <h2 id="indir-baslik">İndir</h2>
+    <p class="muted">Windows için kurulum programı, MSI ve taşınabilir sürüm; Android için işlemci türüne göre APK (çoğu telefonda arm64). Android’de APK’yı açarken “bilinmeyen kaynaklardan yükleme” izni istenir; KUZGUN güncellemeyi indirmeden önce paket adını ve imzayı denetler.</p>
     <div id="download-body" aria-live="polite">
       <p>Son sürüm bilgisi alınıyor…</p>
     </div>

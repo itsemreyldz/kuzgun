@@ -39,6 +39,25 @@ test('lists the three downloads with the digest GitHub computed', () => {
   ]);
 });
 
+test('lists one Android file per processor type, but never one signed with a one-time key', () => {
+  const r = describeRelease(
+    release({
+      assets: [
+        asset('KUZGUN_2.0.0_arm64.apk', { digest: `sha256:${HASH('1')}` }),
+        asset('KUZGUN_2.0.0_armv7.apk', { digest: `sha256:${HASH('2')}` }),
+        asset('KUZGUN_2.0.0_x86_64.apk', { digest: `sha256:${HASH('3')}` }),
+        asset('KUZGUN_2.0.0_arm64_temporary-key.apk'),
+      ],
+    }),
+  );
+  assert.deepEqual(r.files.map((f) => [f.kind, f.name, f.sha256]), [
+    ['apk-arm64', 'KUZGUN_2.0.0_arm64.apk', HASH('1')],
+    ['apk-armv7', 'KUZGUN_2.0.0_armv7.apk', HASH('2')],
+    ['apk-x86_64', 'KUZGUN_2.0.0_x86_64.apk', HASH('3')],
+  ]);
+  assert.equal(describeRelease(release({ assets: [asset('KUZGUN_2.0.0_arm64_temporary-key.apk')] })), null);
+});
+
 test('falls back to the checksum list in the release notes', () => {
   const body = `Notlar\n\n\`\`\`\n${HASH('D')} *KUZGUN_0.2.0_x64-setup.exe\r\n${HASH('e')}  KUZGUN-portable-0.2.0.zip\n\`\`\`\n`;
   const r = describeRelease(release({ body, assets: [asset('KUZGUN_0.2.0_x64-setup.exe'), asset('KUZGUN-portable-0.2.0.zip'), asset('KUZGUN_0.2.0_x64_tr-TR.msi')] }));

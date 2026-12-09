@@ -27,7 +27,7 @@ Slogan: *"İz Bırakma. Görünmez Kal."* / *"Zero Trace. Pure Speed."*
 | `shared-ui/` | React 19 + TypeScript + Tailwind 4 + zustand arayüzü |
 | `e2e/` | Gerçek WebView2 penceresini süren WebdriverIO testleri |
 | `website/` | Bağımsız statik tanıtım sitesi (derleme yok, uzaktan kaynak yok) |
-| `scripts/` | `audit.mjs` (commit öncesi tarama), `doctor.mjs` (ortam denetimi) |
+| `scripts/` | `audit.mjs` (commit öncesi tarama), `doctor.mjs` (ortam denetimi), `render-promo-videos.mjs` (tanıtım videoları; `scripts/promo/`) |
 | `.github/workflows/release.yml` | `v*` etiketiyle derle, imzala, GitHub Releases'a yükle |
 | `android-client/` | Kotlin + Compose + GeckoView uygulaması (`node scripts/build-apk.mjs`); metinler `tx()` ile, sözlük `assets/lang.json` |
 | `ios-client/` | UniFFI iskeleti (bu makinede derlenemez) |
@@ -170,6 +170,12 @@ QuickJS ve wasmi), `sdk.rs` (paket ve mağaza komutları), `launcher.rs` (Alt+Sp
 * Testin sentetik (CDP) tuşları motorun kısayol kancasından geçmez, yalnız sayfa betiğine ulaşır: atanmış
   kısayol gerçek tuşla (`e2e_ctrl_press`) denenir.
 * Android'de biyometri yalnız `BIOMETRIC_STRONG`'dur; `DEVICE_CREDENTIAL` eklenmez.
+* Android sürüm derlemesinde R8, Room/WorkManager'ın `*_Impl.<init>` kurucusunu siler ve uygulama açılışta çöker:
+  `proguard-rules.pro`'daki koruma kuralları kalır. Birim testi ve lint bunu yakalamaz; sürüm APK'sı gerçek cihazda
+  açılıp `adb logcat` ile bakılır. Tek seferlik anahtarlı APK sonradan güncellenemez (`adb install -r` imza hatası verir).
+* Tanıtım videosu kaydında değişmeyen pencere kare göndermez ve FFmpeg `q`'yu kareyi beklerken uygulamaz:
+  `scripts/promo/capture.mjs` bitirirken görünmez bir pikseli oynatır. `startStandalone` kendi klasörünü siler;
+  ham klipler başka klasörde (`e2e/run/promo-clips`) durur.
 * Hayalet Mod ve kilit çalan sesi de susturur; kilit ekranı bildirimi sayfanın adını göstermez.
 * Üretilen Kotlin bağları Android 8'de çalışmalıdır (`core-vault/uniffi.toml`); FFI değişince
   `cd android-client && ./gradlew testDebugUnitTest lintDebug` koşar.

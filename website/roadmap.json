@@ -1,10 +1,15 @@
 {
-  "updated": "2026-12-08",
+  "updated": "2026-12-09",
   "items": [
     {
       "title": "KUZGUN 1.0",
       "status": "shipped",
       "summary": "Altı dil, dört tema, dikey sekmeler ve çalışma alanları, konteyner sekmeleri, şifreli notlar ve belgeler, kendi sunucunuzla çalışan yerel yardımcı, taklit adres uyarısı ve medya araçları."
+    },
+    {
+      "title": "KUZGUN 2.0",
+      "status": "active",
+      "summary": "Çalışma tuvali, sayfa ajanı, X-Ray, siteye özel otomatik silme, yalnız parmak iziyle açılan kasa ve ilk Android uygulaması. Henüz yayımlanmadı."
     },
     {
       "title": "Wormhole P2P",
