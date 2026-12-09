@@ -170,6 +170,25 @@ node --test "website/test/*.test.mjs" "scripts/test/*.test.mjs"
   yok); videolar yalnız Windows penceresindedir, Android ekranı `FLAG_SECURE` yüzünden kaydedilemez; README'deki
   2.0.0 indirme bağlantıları sürüm yayımlanana kadar çalışmaz (etiket atılmadı, gönderim yapılmadı).
 
+## 2.0.1 (dal `feature/v2.0.1`, gönderilmedi, etiket atılmadı)
+
+Plan: `docs/superpowers/plans/2026-12-09-kuzgun-2.0.1.md`. Menü/komut paleti ayrı popup penceresi, tam ekran, sayfa çökmesi
+kurtarma, ana iş parçacığından kasa yazımı, QR ile eşitleme, Pure White / Obsidian / sisteme uy, sıvı cam, hap adres çubuğu,
+kompakt çubuk, sekme genel bakışı, yer imi çubuğu, otomatik kasa kilidi (oturum dahil), pano temizleme seçenekleri,
+çalışma alanı başına ayarlar, ses güçlendirici (%300), KUZGUN Drop (PC ↔ Android), Android: adres çubuğunda kaydırma,
+AMOLED gece modu, "İmha Et ve Çık", simge gizleme.
+
+Doğrulananlar (bu bilgisayarda): `cargo test --workspace`, clippy, vitest 764/764, typecheck, `scripts/audit.mjs`,
+`node --test` 22/22, Android `testDebugUnitTest` + `lintDebug`, gerçek WebView2 penceresinde tam e2e (227 geçti; kalan
+1 eski bir testti ve düzeltildi, sonra 64/64). Android sürüm APK'sı (R8 açık) S26 Ultra'ya kuruldu, açıldı, `adb logcat -b crash`
+boş.
+
+Doğrulanamayanlar: Drop ile gerçek PC ↔ telefon aktarımı (çekirdek, FFI ve masaüstü kutusu soket testleriyle; arayüz vitest ile
+sınandı); Android'de adres çubuğu kaydırma, AMOLED, İmha Et ve Çık, simge gizleme ve ekran kapalıyken arka plan sesi gerçek
+cihazda elle denenmedi (uygulama `FLAG_SECURE` olduğu için ekran görüntüsü ve uiautomator içeriği göremez); açılış 200 ms
+hedefine ulaşmadı (kilit ekranı 287 ms, motorun pencere kurulumu ~215 ms); popup e2e testleri başka bir uygulama öne geçerse
+kendiliğinden kapanan popup yüzünden bilgisayar kullanılırken sahte hata verebilir.
+
 ## Bilinen engeller ve bu bilgisayarın durumu
 
 `node scripts/doctor.mjs` güncel durumu verir. 2026-12-09'da:
