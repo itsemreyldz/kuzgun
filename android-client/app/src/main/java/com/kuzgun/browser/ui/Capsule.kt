@@ -163,6 +163,8 @@ private fun AddressField(tab: Tab?, listening: Boolean, actions: CapsuleActions,
                     do {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
                         event.changes.firstOrNull { it.id == down.id }?.let { moved += it.positionChange() }
+                        // Once it is a drag, the field must not see it as a tap: it would take focus and open the keyboard.
+                        if (Gestures.isDrag(moved.x, moved.y, viewConfiguration.touchSlop)) event.changes.forEach { it.consume() }
                     } while (event.changes.any { it.pressed })
                     Gestures.barSwipe(moved.x, moved.y, width)?.let { now.cycle(it) }
                 }

@@ -22,6 +22,9 @@ object Gestures {
         else -> -1
     }
 
+    /** Whether a touch that has moved by (`dx`, `dy`) is a drag rather than a tap, given the system's touch [slop]. */
+    fun isDrag(dx: Float, dy: Float, slop: Float): Boolean = dx * dx + dy * dy > slop * slop
+
     /** The tab [step] places from [current], going round at the ends. */
     fun neighbour(ids: List<String>, current: String?, step: Int): String? {
         val at = ids.indexOf(current)
