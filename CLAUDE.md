@@ -51,7 +51,7 @@ aldatıcı dosya adı), `records` (şifreli notlar, kartlar, ertelenen sekmeler)
 `recall` (yerel hafıza: sayfa başına şifreli dosya, doğal dil sorgusu), `diff` (iki metnin satır farkı), `boards` (çalışma tuvali panoları), `workflows` (kayıtlı iş akışları), `research`
 (gece araştırmacısının konuları, kaynak okuma, rapor istemi), `redact` (OCR sözcüklerinde TC kimlik, IBAN, kart,
 e-posta, telefon ve adres bulma), `proof` (sayfa kanıtının bildirimi, imzası ve denetimi), `models` (sabitlenmiş açık
-modeller ve donanıma göre öneri), `mesh` (iki cihaz arası açık kalan şifreli köprünün protokolü), `addons`
+modeller ve donanıma göre öneri), `mesh` (iki cihaz arası açık kalan şifreli köprünün protokolü; `mesh/handoff` KUZGUN Drop: sekme, metin ve dosya gönderme kuralları), `addons`
 (kapalı gelen yerleşik eklentiler: fiyat, odak, kaynakça, sızıntı, piyasa, tünel; sayfa betikleri `addons/*.js`),
 `sdk` (üçüncü taraf araç/tema paketleri ve mağaza listesi; örnekler `store/`, dizin `node scripts/store-index.mjs`),
 `report` (kişisel veri çıkarılan hata raporu), `shares` (Shamir parçalarıyla parola kurtarma), `launcher` (hızlı çubuğun kasa araması), `rollback` (önceki sürüme
@@ -85,7 +85,7 @@ Kasa şeması değişince Android ve iOS modelleri de güncellenir; yoksa mobild
   köprüsü; pano yalnız anahtarı açıkken dinlenir), `addons.rs` (eklenti komutları; `addons/online.rs` internete
 soran ikisi), `panes/route.rs` (tünelli sayfanın motor ayarları), `sandbox.rs` (dış araçların yorumlayıcısı:
 QuickJS ve wasmi), `sdk.rs` (paket ve mağaza komutları), `launcher.rs` (Alt+Space ve `spotlight` penceresi),
-`shares.rs` (kurtarma parçası komutları), `health.rs` (süreç ölçümü, arka plan işini durdurma, hata raporu).
+`shares.rs` (kurtarma parçası komutları), `health.rs` (süreç ölçümü, arka plan işini durdurma, hata raporu), `popup.rs` (menü ve komut paleti pencereleri), `autolock.rs` (otomatik kasa kilidi, `session.bin`), `appearance.rs` (tema kipi işareti), `tint.rs` (site rengi), `mesh/dropbox.rs` (KUZGUN Drop gelen kutusu).
 * Sayfa betikleri webview oluşturulurken sabitlenir: ayar değişikliği yeni açılan sayfalarda geçerlidir.
 
 ### Bozulmaması gerekenler (her biri gerçek bir hatadan)
@@ -185,6 +185,49 @@ QuickJS ve wasmi), `sdk.rs` (paket ve mağaza komutları), `launcher.rs` (Alt+Sp
 * Üretilen Kotlin bağları Android 8'de çalışmalıdır (`core-vault/uniffi.toml`); FFI değişince
   `cd android-client && ./gradlew testDebugUnitTest lintDebug` koşar.
 * Eller serbest dinlemede yalnız "Kuzgun" ile başlayan cümle işlenir; duyulan başka söz aramaya dönüşemez.
+
+### 2.0.1'de eklenenler (her biri gerçek bir hatadan veya bir kararından)
+
+* Menüler ve komut paleti **ayrı popup pencereleridir** (`popup.rs`) ve canlı sayfanın üstünde açılır; sayfa gizlenmez.
+  Her popup'ın seri numarası vardır: yerini başkası almış popup'ın geç gelen `closed` olayı yenisini kapatmaz. Popup
+  yalnız `popup_*` komutlarını çağırabilir. Modal'lar (`Modal`, Kalkan, QR, öneriler) `usePaneSuspend` ile sayfa yerine
+  sayfanın **resmini** koyar (`freeze.ts`); resim bir kez alınır.
+* Geçmiş ve İndirilenler panel değil, `kuzgun://history` / `kuzgun://downloads` sekmeleridir; İndirilenler sayfaya yüklemeyi
+  açıldığı sayfa (`tab.from`) üzerinden yapar, çünkü etkin sekme görünümün kendisidir.
+* Sayfa tam ekrana girince (`ContainsFullScreenElementChanged`) üst çubuk, dock, dikey sekmeler ve durum çubuğu gizlenir;
+  `fullscreen` durumu `initial` içindedir, `closedOverlays` içinde **değil** (yoksa sekme açmak sayfayı tam ekrandan çıkarmadan
+  durumu sıfırlar). Sekme değişimi, kilit veya çıkış tam ekranı bitirir.
+* Sayfa süreci çökerse sekme 'crashed' / donarsa 'frozen' hata kodunu alır; yeniden yükleme yerel `ICoreWebView2::Reload`
+  iledir (ölü süreç `location.reload()` çalıştıramaz). `pane_end_renderer` **async** kalır: senkron komut ana iş parçacığında
+  `with_webview` + `recv_timeout` ile 3 sn kilitlenir. Tarayıcı süreci kaybı sekme başına bildirilmez.
+* Ana iş parçacığını tutan iş yapılmaz: sıcak yoldaki kasa kaydı (`history_record`, `session_save`) `spawn_blocking`'dedir;
+  `vault_snapshot` büyük kasada ana iş parçacığını 9 ms tutuyordu (1,1 ms'ye indirildi).
+* Kamera yalnız KUZGUN'un kendi penceresine açıktır (`webview2::allow_own_media`, QR okuma); sayfa webview'larının medya
+  istekleri reddedilir. Android'de kamera izni yalnız tarayıcı açılınca istenir; GeckoView sayfa isteklerini açıkça reddeder.
+* Tema kipleri (Pure White / Obsidian / sisteme uy) renkleri `ink`, `line`, `wash`, `warn`, `accent-ink`, `on-accent` ve yüzey
+  belirteçleriyle verir; bileşenlerde `white/NN` yazılmaz (açık kipte `wash` siyaha döner). Kip, ilk boyamadan önce
+  `appearance.rs` işaret dosyasından okunur. Sayfa webview'larına arka plan rengi verilmez. Tema paketleri yalnız koyu görünümü boyar.
+* Site rengi yalnız `<meta name="theme-color">` etiketinden okunur (`tint.rs`); sayfanın pikseli örneklenmez, popup'lar boyanmaz.
+* Üst alan yüksekliği ölçülür (`--kz-top`, `useTopHeight`); çekmeceler sabit piksel kullanmaz. Tek satırlı çubukta sığmayan
+  araçlar Diğer menüsüne taşınır. Sekme genişliği en az 120 px'tir ve yatay kayar.
+* Otomatik kilit: "oturum" seçeneğinde ana parola Windows DPAPI ile `session.bin` içine mühürlenir (aynı Windows kullanıcısı
+  kasayı parolasız açar, ayar bunu açıkça söyler). Elle kilit, Hayalet Mod kilidi ve geri alma mührü siler; sonraki parola
+  girişinde yeniden mühürlenir; yanıltma kasası asla mühürlenmez; `session.bin` `recovery::full` içine girmez. Boşta kilit tek
+  uyuyan iş parçacığıdır (`GetLastInputInfo`, döngü yok). Pano temizleme "hiç" ise kilitte ve çıkışta da temizlenmez.
+* Çalışma alanı "ayrı oturumlar" `ws-<alan>` kapsayıcısıdır (kendi WebView2 veri klasörü); gizli sekmeler ve hesap kapsayıcılı
+  sekmeler taşınmaz. Ayarı açıp kapamak o alanın sekmelerini yeniden yükler.
+* Ses güçlendirici (en çok %300) yalnız sayfanın **okuyabildiği** medyayı (aynı kaynak, blob, MediaStream, CORS) Web Audio
+  `GainNode`'una bağlar: başka sitenin izinsiz medyası bağlanınca susar, bu yüzden %100'ün üstüne çıkmaz. Bir kez bağlanan öğe
+  bağlı kalır (öğenin tek kaynak düğümü olur). Test, sayfaya gerçek tuş vuruşu göndermelidir.
+* KUZGUN Drop (`mesh/handoff`, `mesh/dropbox.rs`, `ffi/droplink.rs`) mevcut köprüyü kullanır: yeni dinleyici/port yoktur.
+  Gelen sekme açılmaz, metin kopyalanmaz, dosya kaydedilmez — kullanıcı karar verir; dosya yalnız kabulden sonra, geçici adla
+  yazılır ve tamamlanınca adını alır (200 MiB, 512 KiB parça, en çok 20 bekleyen öğe); yalnız http(s) adresi sekme olarak gider
+  ve alıcı bir kez daha denetler. uniffi'nin `AutoCloseable.close()`'u ile çakışmasın diye FFI yöntemi `hang_up`'tır.
+* `cargo test -p core-vault --features uniffi` FFI testlerini de koşar (özelliksiz koşuda atlanırlar).
+* Android: adres çubuğunda yatay kaydırma (genişliğin ≥ %25'i) sekme değiştirir ama yalnız alan odakta değilken (yoksa imleç
+  ve seçim bozulur); AMOLED gece modu CSS `filter` ile **çevirmez**: motora koyu kip istenir, yalnız zaten koyu arka planlar saf
+  siyah olur (`assets/amoled/night.js`); "İmha Et ve Çık" boş sekme listesini kaydedip kasayı kilitler; simgeyi gizleme
+  `LauncherEntry` takma adını kapatır (uygulama Ayarlar > Uygulamalar, bağlantı veya paylaşım menüsünden açılır).
 
 ## 3. Tasarım sistemi — "Executive Dark Pro"
 

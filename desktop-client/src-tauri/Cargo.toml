@@ -13,7 +13,7 @@ name = "kuzgun-desktop"
 path = "src/main.rs"
 
 [dependencies]
-core-vault = { version = "2.0.0", path = "../../core-vault" }
+core-vault = { version = "2.0.1", path = "../../core-vault" }
 parking_lot = "0.13.0"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.156"

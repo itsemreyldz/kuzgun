@@ -13,13 +13,13 @@
 
 ### [Web sitesi · Website](https://kuzgun.itsemreyldz.workers.dev)
 
-**İndir · Download (v2.0.0)**<br>
-**Windows:** [Kurulum · Installer (.exe)](https://github.com/itsemreyldz/kuzgun/releases/download/v2.0.0/KUZGUN_2.0.0_x64-setup.exe) ·
-[MSI](https://github.com/itsemreyldz/kuzgun/releases/download/v2.0.0/KUZGUN_2.0.0_x64_tr-TR.msi) ·
-[Taşınabilir · Portable (.zip)](https://github.com/itsemreyldz/kuzgun/releases/download/v2.0.0/KUZGUN-portable-2.0.0.zip)<br>
-**Android:** [arm64 (çoğu telefon · most phones)](https://github.com/itsemreyldz/kuzgun/releases/download/v2.0.0/KUZGUN_2.0.0_arm64.apk) ·
-[armv7 (32 bit)](https://github.com/itsemreyldz/kuzgun/releases/download/v2.0.0/KUZGUN_2.0.0_armv7.apk) ·
-[x86_64](https://github.com/itsemreyldz/kuzgun/releases/download/v2.0.0/KUZGUN_2.0.0_x86_64.apk)<br>
+**İndir · Download (v2.0.1)**<br>
+**Windows:** [Kurulum · Installer (.exe)](https://github.com/itsemreyldz/kuzgun/releases/download/v2.0.1/KUZGUN_2.0.1_x64-setup.exe) ·
+[MSI](https://github.com/itsemreyldz/kuzgun/releases/download/v2.0.1/KUZGUN_2.0.1_x64_tr-TR.msi) ·
+[Taşınabilir · Portable (.zip)](https://github.com/itsemreyldz/kuzgun/releases/download/v2.0.1/KUZGUN-portable-2.0.1.zip)<br>
+**Android:** [arm64 (çoğu telefon · most phones)](https://github.com/itsemreyldz/kuzgun/releases/download/v2.0.1/KUZGUN_2.0.1_arm64.apk) ·
+[armv7 (32 bit)](https://github.com/itsemreyldz/kuzgun/releases/download/v2.0.1/KUZGUN_2.0.1_armv7.apk) ·
+[x86_64](https://github.com/itsemreyldz/kuzgun/releases/download/v2.0.1/KUZGUN_2.0.1_x86_64.apk)<br>
 [Tüm sürümler · All releases](https://github.com/itsemreyldz/kuzgun/releases)
 
 **[ [Türkçe](#türkçe) | [English](#english) ]**
