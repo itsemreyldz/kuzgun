@@ -305,3 +305,15 @@ fn a_page_whose_tunnel_changes_is_made_anew() {
     through.tunnel = "../x".into();
     assert!(validate(vec![through], false).is_err());
 }
+
+#[test]
+fn a_tab_may_be_made_louder_than_the_page_but_only_up_to_three_times() {
+    assert_eq!(volume_script(300), "window.__kzVolume && window.__kzVolume(3)");
+    assert_eq!(volume_script(150), "window.__kzVolume && window.__kzVolume(1.5)");
+    assert_eq!(volume_script(0), "window.__kzVolume && window.__kzVolume(0)");
+    // Nothing a caller passes can go past 3.
+    assert_eq!(volume_script(u16::MAX), "window.__kzVolume && window.__kzVolume(3)");
+    let panes = Panes::default();
+    assert!(panes.set_audio("tab1", AudioLevel { muted: false, volume: 300 }).is_ok());
+    assert!(panes.set_audio("tab1", AudioLevel { muted: false, volume: 301 }).is_err());
+}

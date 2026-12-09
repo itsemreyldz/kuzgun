@@ -60,6 +60,18 @@ describe('tab sound', () => {
     expect(b.paneSetAudio).toHaveBeenLastCalledWith('a', false, 35);
   });
 
+  it('turns a tab up to three times the page’s own loudness and no further, and puts it back after a reload', () => {
+    unlocked([tab('a')]);
+    ui().setVolume('a', 250);
+    expect(ui().tabs[0]!.volume).toBe(250);
+    expect(b.paneSetAudio).toHaveBeenLastCalledWith('a', false, 250);
+    ui().setVolume('a', 900);
+    expect(ui().tabs[0]!.volume).toBe(300);
+    expect(b.paneSetAudio).toHaveBeenLastCalledWith('a', false, 300);
+    ui().setVolume('a', -20);
+    expect(ui().tabs[0]!.volume).toBe(0);
+  });
+
   it('keeps the page’s own volume while scaling what is heard', () => {
     const own = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'volume')!;
     const heard = (el: HTMLMediaElement) => own.get!.call(el) as number;

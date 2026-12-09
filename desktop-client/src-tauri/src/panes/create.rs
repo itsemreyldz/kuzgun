@@ -397,8 +397,9 @@ pub(super) fn install_hooks(
                     pagetools::refresh(&event_app.state::<AppState>(), &wv, &url);
                     crate::tint::read(&event_app, id);
                 }
+                // Anything but the page's own loudness is put back, louder or quieter.
                 let volume = levels.lock().get(id).map(|a| a.volume);
-                if let (Some(volume), Some(wv)) = (volume.filter(|v| *v < 100), webview(&event_app, id)) {
+                if let (Some(volume), Some(wv)) = (volume.filter(|v| *v != 100), webview(&event_app, id)) {
                     crate::tools::run_quietly(&wv, volume_script(volume));
                 }
             }

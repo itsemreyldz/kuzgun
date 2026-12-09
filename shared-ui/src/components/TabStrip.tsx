@@ -4,6 +4,7 @@ import { hiddenIds, useUI, visibleIds } from '../store';
 import { hearing, useHeld } from '../store/audioDebounce';
 import { useHoverCard } from '../features/tabs/HoverCard';
 import { containerOf, CONTAINERS, openLabel } from '../lib/containers';
+import { BOOST_STEP, MAX_VOLUME } from '../lib/volume';
 import { spaceTunnel } from '../features/addons/tunnelRoute';
 import { useFlip } from '../lib/flip';
 import { groupTabs } from '../lib/groups';
@@ -337,7 +338,7 @@ export function TabStrip({ vertical = false }: { vertical?: boolean }) {
         <Menu
           label={tx('{0} sekmesi', target.title)}
           at={menu}
-          slider={target.url ? { label: tx('Bu sekmenin ses düzeyi'), value: target.volume ?? 100, max: 100, step: 5, onChange: (v) => useUI.getState().setVolume(target.id, v) } : undefined}
+          slider={target.url ? { label: tx('Bu sekmenin ses düzeyi'), value: target.volume ?? 100, max: MAX_VOLUME, step: BOOST_STEP, onChange: (v) => useUI.getState().setVolume(target.id, v) } : undefined}
           items={menuItems(target)}
           onClose={() => setMenu(null)}
         />

@@ -8,7 +8,7 @@ use std::{sync::atomic::Ordering, time::Duration};
 use tauri::{AppHandle, State};
 
 #[tauri::command]
-pub async fn pane_set_audio(app: AppHandle, state: State<'_, AppState>, id: String, muted: bool, volume: u8) -> CmdResult<()> {
+pub async fn pane_set_audio(app: AppHandle, state: State<'_, AppState>, id: String, muted: bool, volume: u16) -> CmdResult<()> {
     panes::set_audio(&app, &state, &id, muted, volume)
 }
 

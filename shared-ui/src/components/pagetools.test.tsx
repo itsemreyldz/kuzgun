@@ -112,6 +112,18 @@ describe('page tools panel', () => {
     expect(b.sitePrefsSet.mock.lastCall?.[1].hidden).toEqual(['.bar']);
   });
 
+  it('offers video speeds from a quarter slower to four times faster and saves the chosen one for the site', async () => {
+    unlocked([tab('a')]);
+    b.sitePrefs.mockResolvedValue(prefs());
+    const user = userEvent.setup();
+    render(<PageToolsDrawer />);
+    const speed = await screen.findByLabelText('Video hızı');
+    const offered = [...(speed as HTMLSelectElement).options].map((o) => o.value);
+    expect(offered).toEqual(['0', '75', '125', '150', '175', '200', '250', '300', '400']);
+    await user.selectOptions(speed, '400');
+    expect(b.sitePrefsSet).toHaveBeenLastCalledWith('https://a.example/', prefs({ video_speed: 400 }));
+  });
+
   it('keeps nothing for a private tab', () => {
     unlocked([tab('p', { isPrivate: true })]);
     render(<PageToolsDrawer />);

@@ -97,7 +97,8 @@ pub struct Panes {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct AudioLevel {
     pub muted: bool,
-    pub volume: u8,
+    /// Percent of the page's own loudness: 0 to `MAX_VOLUME`, where more than 100 is the booster.
+    pub volume: u16,
 }
 
 impl Default for AudioLevel {
@@ -106,15 +107,18 @@ impl Default for AudioLevel {
     }
 }
 
+/// The loudest a tab can be made: three times what the page asks for.
+pub const MAX_VOLUME: u16 = 300;
+
 /// The fixed call that applies a loudness; only a number is spliced in.
-fn volume_script(percent: u8) -> String {
-    format!("window.__kzVolume && window.__kzVolume({})", f64::from(percent.min(100)) / 100.0)
+fn volume_script(percent: u16) -> String {
+    format!("window.__kzVolume && window.__kzVolume({})", f64::from(percent.min(MAX_VOLUME)) / 100.0)
 }
 
 impl Panes {
     /// Remember how loud tab `id` should be.
     fn set_audio(&self, id: &str, level: AudioLevel) -> CmdResult<()> {
-        if !valid_id(id) || level.volume > 100 {
+        if !valid_id(id) || level.volume > MAX_VOLUME {
             return Err(CmdError::new("invalid_input", "invalid pane id or volume"));
         }
         let mut audio = self.audio.lock();
@@ -167,7 +171,7 @@ impl Panes {
 }
 
 /// Mute a tab and set its loudness, now and after it reloads.
-pub fn set_audio(app: &AppHandle, state: &AppState, id: &str, muted: bool, volume: u8) -> CmdResult<()> {
+pub fn set_audio(app: &AppHandle, state: &AppState, id: &str, muted: bool, volume: u16) -> CmdResult<()> {
     state.panes.set_audio(id, AudioLevel { muted, volume })?;
     if let Some(wv) = webview(app, id) {
         #[cfg(windows)]

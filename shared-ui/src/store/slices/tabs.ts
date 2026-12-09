@@ -12,6 +12,7 @@ import { hiddenIds, visitTimers, scheduleVisit, shredClosed } from '../effects';
 import { type Context } from '../context';
 import { forgetAudio } from '../audioDebounce';
 import { memo } from '../memo';
+import { clampVolume } from '../../lib/volume';
 
 export function tabsSlice(ctx: Context) {
   const { set, get, patchTab, fail, vaultOp, withDefaults, forgetModes } = ctx;
@@ -394,7 +395,7 @@ export function tabsSlice(ctx: Context) {
     },
 
     setVolume(id, volume) {
-      const next = Math.round(Math.min(100, Math.max(0, volume)));
+      const next = clampVolume(volume);
       patchTab(id, (t) => ({ ...t, volume: next, muted: next === 0 ? t.muted : false }));
     },
 
