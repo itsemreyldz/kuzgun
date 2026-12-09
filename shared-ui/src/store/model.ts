@@ -39,6 +39,7 @@ export const noSplit: SplitState = { enabled: false, left: null, right: null, ra
 export const closedOverlays = {
   xray: false,
   themeOpen: false,
+  overviewOpen: false,
   panel: null,
   paletteOpen: false,
   shieldOpen: false,

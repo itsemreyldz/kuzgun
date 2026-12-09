@@ -26,6 +26,10 @@ const part: Dictionary = {
   "Panel bulanıklığı": "Размытие панелей",
   "Araç çubuğu site rengini alsın": "Панель берёт цвет сайта",
   "Sayfanın kendi bildirdiği renk araç çubuğuna hafifçe karışır; yazılar okunur kalır.": "Цвет, указанный страницей, слегка подмешивается в панель; текст остаётся читаемым.",
+  "Tek satırlı araç çubuğu": "Однострочная панель",
+  "Sekmeler ve adres çubuğu tek satırda olur; az kullanılan araçlar “Diğer araçlar” menüsüne girer": "Вкладки и адресная строка в одной строке; редкие инструменты уходят в меню «Другие инструменты»",
+  "Tüm sekmeleri göster": "Показать все вкладки",
+  "Sekme özeti": "Обзор вкладок",
 };
 
 export default part;

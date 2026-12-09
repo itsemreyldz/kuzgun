@@ -11,6 +11,7 @@ import { GHOST_SPACE, SPACES } from '../lib/spaces';
 import { shortUrl } from '../lib/telemetry';
 import { openUrl } from './BookmarksDrawer';
 import { openRing } from './RadialCommandRing';
+import { openTabOverview } from './TabOverview';
 import { Kbd, useDialogFocus } from './ui';
 
 export { searchPalette };
@@ -101,6 +102,7 @@ export function paletteItems(): PaletteItem[] {
   cmd(tx('Çalışma tuvali'), () => s.openCanvas());
   cmd(tx('Stüdyo'), () => s.openStudio());
   cmd(tx('Sistem Durumu'), () => s.openHealth());
+  cmd(tx('Tüm sekmeleri göster'), () => void openTabOverview());
   cmd(tx('Kalkan denetimi'), () => s.setShieldOpen(true));
   cmd(tx('X-Ray aç/kapat'), () => s.toggleXray());
   if (tab?.url) {
@@ -125,6 +127,7 @@ export function paletteItems(): PaletteItem[] {
   if (s.restore) cmd(tx('Oturumu Geri Yükle'), () => s.restoreSession());
   cmd(tx('Komut halkası'), () => openRing());
   cmd(tx('Tema Stüdyosu'), () => s.setThemeOpen(true));
+  cmd(tx('Tüm sekmeleri göster'), () => void openTabOverview());
   cmd(tx('Geçmişi temizle'), () => void s.clearHistory());
   cmd(tx('Oturumu Temizle'), () => s.setClearOpen(true));
   cmd(tx('Güncellemeleri denetle'), () => void s.checkUpdates());

@@ -26,6 +26,10 @@ const part: Dictionary = {
   "Panel bulanıklığı": "Desenfoque de paneles",
   "Araç çubuğu site rengini alsın": "La barra toma el color del sitio",
   "Sayfanın kendi bildirdiği renk araç çubuğuna hafifçe karışır; yazılar okunur kalır.": "El color que indica la página se mezcla suavemente en la barra; el texto sigue legible.",
+  "Tek satırlı araç çubuğu": "Barra de una línea",
+  "Sekmeler ve adres çubuğu tek satırda olur; az kullanılan araçlar “Diğer araçlar” menüsüne girer": "Las pestañas y la barra de direcciones comparten una línea; las herramientas poco usadas pasan al menú «Más herramientas»",
+  "Tüm sekmeleri göster": "Mostrar todas las pestañas",
+  "Sekme özeti": "Resumen de pestañas",
 };
 
 export default part;

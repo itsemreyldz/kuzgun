@@ -26,6 +26,10 @@ const part: Dictionary = {
   "Panel bulanıklığı": "Panel blur",
   "Araç çubuğu site rengini alsın": "Toolbar takes the site colour",
   "Sayfanın kendi bildirdiği renk araç çubuğuna hafifçe karışır; yazılar okunur kalır.": "The colour a page names blends gently into the toolbar; text stays readable.",
+  "Tek satırlı araç çubuğu": "One-line toolbar",
+  "Sekmeler ve adres çubuğu tek satırda olur; az kullanılan araçlar “Diğer araçlar” menüsüne girer": "Tabs and the address bar share one line; rarely used tools move into the More menu",
+  "Tüm sekmeleri göster": "Show all tabs",
+  "Sekme özeti": "Tab overview",
 };
 
 export default part;

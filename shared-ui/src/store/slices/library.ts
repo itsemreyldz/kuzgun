@@ -65,6 +65,7 @@ export function librarySlice(ctx: Context) {
       await bridge.langSet(lang).catch(fail);
     },
 
+    setOverviewOpen: (open) => set(open ? { ...closedOverlays, overviewOpen: true } : { overviewOpen: false }),
     setThemeOpen: (open) => set(open ? { ...closedOverlays, themeOpen: true } : { themeOpen: false }),
     adoptVault: (vault) => {
       if (get().phase !== 'unlocked') return;

@@ -91,6 +91,60 @@ describe('the toolbar wearing the site colour', () => {
   });
 });
 
+describe('the compact bar', () => {
+  const compactVault = (on: boolean) => ({ settings: { ...makeVault().data.settings, compact_bar: on } });
+  const rowOf = (el: HTMLElement) => el.closest('[data-tauri-drag-region]');
+
+  it('is two rows by default: tabs above, address below', () => {
+    unlocked([tab('a', 'https://site.example/')]);
+    const { container } = render(<TopBar />);
+    expect(container.querySelector('header')).not.toHaveAttribute('data-compact');
+    expect(rowOf(screen.getByRole('combobox'))).toBeNull();
+  });
+
+  it('puts the address bar on the tab row when asked: one thin line', () => {
+    unlocked([tab('a', 'https://site.example/')], compactVault(true));
+    const { container } = render(<TopBar />);
+    expect(container.querySelector('header')).toHaveAttribute('data-compact', 'true');
+    const row = rowOf(screen.getByRole('combobox'))!;
+    expect(row).not.toBeNull();
+    expect(within(row as HTMLElement).getByRole('tablist')).toBeInTheDocument();
+    expect(within(row as HTMLElement).getByRole('button', { name: 'Geri' })).toBeInTheDocument();
+    expect(within(row as HTMLElement).getByRole('group', { name: 'Pencere denetimleri' })).toBeInTheDocument();
+  });
+
+  it('loses no tool: the ones that no longer fit are in the More menu', async () => {
+    unlocked([tab('a', 'https://site.example/')], compactVault(true));
+    const user = userEvent.setup();
+    render(<TopBar />);
+    for (const name of ['Bölünmüş görünüm', 'Tema Stüdyosu', 'Oyun Modu', 'Oturumu Temizle']) expect(screen.queryByRole('button', { name })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Diğer araçlar' }));
+    const menu = await screen.findByRole('menu', { name: 'Diğer araçlar' });
+    // The two switches are checkable entries.
+    for (const name of ['Bölünmüş görünüm', 'Oyun Modu']) expect(within(menu).getByRole('menuitemcheckbox', { name })).toBeInTheDocument();
+    for (const name of ['Tema Stüdyosu', 'Oturumu Temizle']) expect(within(menu).getByRole('menuitem', { name })).toBeInTheDocument();
+    await user.click(within(menu).getByRole('menuitem', { name: 'Tema Stüdyosu' }));
+    expect(useUI.getState().themeOpen).toBe(true);
+  });
+
+  it('keeps the lock, the passwords and the search on the line', () => {
+    unlocked([tab('a', 'https://site.example/')], compactVault(true));
+    render(<TopBar />);
+    for (const name of ['Kasayı kilitle', 'Parolalar', 'Komut paleti']) expect(screen.getByRole('button', { name })).toBeInTheDocument();
+  });
+});
+
+describe('the address bar', () => {
+  it('is a centred pill, not a full-width box', () => {
+    unlocked([tab('a', 'https://site.example/')]);
+    render(<TopBar />);
+    const form = screen.getByRole('search');
+    expect(form.className).toContain('rounded-full');
+    expect(form.parentElement!.className).toMatch(/max-w-2xl/);
+    expect(form.parentElement!.className).toContain('mx-auto');
+  });
+});
+
 describe('window chrome', () => {
   it('has a drag strip with the emblem, the tabs and the custom window controls', async () => {
     unlocked([tab('a')]);

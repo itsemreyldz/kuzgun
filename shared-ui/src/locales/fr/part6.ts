@@ -26,6 +26,10 @@ const part: Dictionary = {
   "Panel bulanıklığı": "Flou des panneaux",
   "Araç çubuğu site rengini alsın": "La barre prend la couleur du site",
   "Sayfanın kendi bildirdiği renk araç çubuğuna hafifçe karışır; yazılar okunur kalır.": "La couleur indiquée par la page se mêle doucement à la barre ; le texte reste lisible.",
+  "Tek satırlı araç çubuğu": "Barre sur une ligne",
+  "Sekmeler ve adres çubuğu tek satırda olur; az kullanılan araçlar “Diğer araçlar” menüsüne girer": "Les onglets et la barre d'adresse tiennent sur une ligne ; les outils rares passent dans le menu « Autres outils »",
+  "Tüm sekmeleri göster": "Afficher tous les onglets",
+  "Sekme özeti": "Aperçu des onglets",
 };
 
 export default part;

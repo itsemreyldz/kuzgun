@@ -173,11 +173,11 @@ export function AddressBar() {
   const bookmarked = !!tab?.url && !!vault?.bookmarks.some((b) => b.url === tab.url);
 
   return (
-    <div className="relative min-w-0 flex-1">
+    <div className="relative mx-auto w-full min-w-0 max-w-2xl flex-1">
       <form
         onSubmit={submit}
         role="search"
-        className="flex h-8 items-center gap-1 rounded-md border border-line bg-obsidian pl-1 pr-0.5 focus-within:border-line-strong"
+        className="flex h-8 items-center gap-1 rounded-full border border-line bg-obsidian pl-1.5 pr-1 focus-within:border-line-strong"
       >
         <button
           type="button"

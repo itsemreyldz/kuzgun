@@ -38,7 +38,7 @@ export function XRayOverlay() {
   return (
         <aside
           aria-label={tx('X-Ray: engellenen izleyiciler')}
-          className="glass kz-slide fixed bottom-[26px] right-0 top-[81px] z-40 flex w-[min(380px,100vw)] flex-col border-y-0 border-r-0"
+          className="glass kz-slide fixed bottom-[26px] right-0 top-[var(--kz-top,81px)] z-40 flex w-[min(380px,100vw)] flex-col border-y-0 border-r-0"
         >
           <header className="flex items-center justify-between border-b border-line px-4 py-3">
             <div>

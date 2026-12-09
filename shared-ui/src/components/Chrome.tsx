@@ -1,5 +1,6 @@
 import { tx } from '../lib/lang';
 import { useEffect, useState } from 'react';
+import { useTopHeight } from './useTopHeight';
 import { activeTab, hiddenIds, isLive, publicNetwork, useUI } from '../store';
 import { hearing, useHeld } from '../store/audioDebounce';
 import { bridge, windowControls } from '../lib/bridge';
@@ -8,47 +9,34 @@ import { AMBIENTS, ambientOf } from '../lib/ambient';
 import { CONTAINERS, openLabel } from '../lib/containers';
 import { AddressBar } from './AddressBar';
 import { Menu, type MenuItem } from './Menu';
-import { openRing } from './RadialCommandRing';
+import { MoreButton } from './MoreMenu';
 import { TabStrip } from './TabStrip';
 import { IconButton, Kbd, Telemetry } from './ui';
 import {
   BackIcon,
-  ClockIcon,
   CloseIcon,
-  NoteIcon,
   DownloadIcon,
   EraserIcon,
-  EyeIcon,
   EyeOffIcon,
   ForwardIcon,
   GamepadIcon,
   GearIcon,
   GridIcon,
-  ActivityIcon,
   GlobeIcon,
   KeyIcon,
-  PuzzleIcon,
-  SyncIcon,
   UserIcon,
   LockIcon,
   MaximizeIcon,
   MinimizeIcon,
   MoonIcon,
-  MoreIcon,
   PaletteIcon,
   PipIcon,
   PlusIcon,
-  QrIcon,
   RefreshIcon,
   RestoreIcon,
-  RingIcon,
-  ScanIcon,
   SearchIcon,
-  SparkIcon,
   SplitIcon,
-  StarIcon,
   VolumeIcon,
-  FolderIcon,
 } from './icons';
 import { GHOST_SPACE, SPACES, spaceOf } from '../lib/spaces';
 import { StatusPill } from './StatusPill';
@@ -200,60 +188,6 @@ function DownloadsButton() {
   );
 }
 
-function MoreButton() {
-  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
-  const xray = useUI((s) => s.xray);
-  const dark = useUI((s) => activeTab(s)?.dark ?? false);
-
-  const items = (): MenuItem[] => {
-    const s = useUI.getState();
-    return [
-      { label: tx('Yer imleri'), icon: <StarIcon width={14} height={14} />, hint: 'Ctrl+B', run: () => s.setPanel('bookmarks') },
-      { label: tx('Geçmiş'), icon: <ClockIcon width={14} height={14} />, hint: 'Ctrl+H', run: () => s.openHistory() },
-      { label: tx('X-Ray aç/kapat'), icon: <EyeIcon width={14} height={14} />, checked: xray, separated: true, run: () => s.toggleXray() },
-      { label: tx('Sayfa araçları'), icon: <ScanIcon width={14} height={14} />, run: () => s.setPanel('page') },
-      { label: tx('Sayfayı özetle'), icon: <SparkIcon width={14} height={14} />, run: () => void s.summarize() },
-      { label: tx('Okuma görünümü'), icon: <NoteIcon width={14} height={14} />, run: () => s.toggleReading() },
-      { label: tx('Yerel yardımcı'), icon: <SparkIcon width={14} height={14} />, run: () => s.setPanel('ai') },
-      { label: tx('Sayfa ajanı'), icon: <SparkIcon width={14} height={14} />, run: () => s.setPanel('agent') },
-      { label: tx('Medya ve sesli dinle'), icon: <VolumeIcon width={14} height={14} />, run: () => s.setPanel('media') },
-      { label: tx('Sepet'), icon: <FolderIcon width={14} height={14} />, run: () => s.setPanel('basket') },
-      { label: tx('Çevrimdışı çanta'), icon: <FolderIcon width={14} height={14} />, run: () => s.setPanel('bag') },
-      { label: tx('Yerel hafıza'), icon: <ClockIcon width={14} height={14} />, run: () => s.setPanel('memory') },
-      { label: tx('Çalışma tuvali'), icon: <GridIcon width={14} height={14} />, run: () => s.openCanvas() },
-      { label: tx('Stüdyo'), icon: <GridIcon width={14} height={14} />, run: () => s.openStudio() },
-      { label: tx('Sistem Durumu'), icon: <ActivityIcon width={14} height={14} />, run: () => s.openHealth() },
-      { label: tx('Takip ve makrolar'), icon: <FolderIcon width={14} height={14} />, run: () => s.setPanel('auto') },
-      { label: tx('Dosya istasyonu'), icon: <PuzzleIcon width={14} height={14} />, run: () => s.setPanel('station') },
-      { label: tx('Ekran görüntüsü'), icon: <ScanIcon width={14} height={14} />, run: () => void s.screenshot(false) },
-      { label: tx('Komut halkası'), icon: <RingIcon width={14} height={14} />, run: () => openRing() },
-      { label: tx('Gece modu (bu sekme)'), icon: <MoonIcon width={14} height={14} />, hint: 'Alt+D', checked: dark, separated: true, run: () => void s.toggleForceDark() },
-      { label: tx('Alandan metin oku'), icon: <ScanIcon width={14} height={14} />, hint: 'Alt+S', run: () => void s.readArea() },
-      { label: tx('QR ile aktar'), icon: <QrIcon width={14} height={14} />, hint: 'Alt+Q', run: () => void s.showQr() },
-      { label: tx('Cihaz Eşitleme'), icon: <SyncIcon width={14} height={14} />, separated: true, run: () => s.setPanel('sync') },
-      { label: tx('Eklentiler'), icon: <PuzzleIcon width={14} height={14} />, run: () => s.setPanel('extensions') },
-      { label: tx('Ayarlar'), icon: <GearIcon width={14} height={14} />, run: () => s.openSettings() },
-    ];
-  };
-
-  return (
-    <>
-      <IconButton
-        label={tx('Diğer araçlar')}
-        aria-haspopup="menu"
-        aria-expanded={!!at}
-        onClick={(e) => {
-          const r = e.currentTarget.getBoundingClientRect();
-          setAt({ x: r.right - 208, y: r.bottom + 4 });
-        }}
-      >
-        <MoreIcon width={16} height={16} />
-      </IconButton>
-      {at && <Menu label={tx('Diğer araçlar')} at={at} items={items()} onClose={() => setAt(null)} />}
-    </>
-  );
-}
-
 /** The spaces as menu entries, with how many tabs each one holds. */
 function spaceItems(): MenuItem[] {
   const s = useUI.getState();
@@ -391,106 +325,141 @@ function UpdateButton() {
 
 /**
  * Frameless window chrome. Row 1: emblem, tabs, window controls (the empty part
- * drags the window). Row 2: navigation, address capsule, tools.
- * It all lives above the native page webviews, so they can never cover it.
- * Fixed height (36 + 44 + 1 = 81px): drawers start right below it.
+ * drags the window). Row 2: navigation, address pill, tools. The compact bar is Row 1
+ * alone, the address pill on the tab row and the tools that do not fit in the More menu.
+ * It all lives above the native page webviews, so they can never cover it. Its height
+ * is measured (see `useTopHeight`): drawers start right below it.
  */
 export function TopBar() {
-  const tab = useUI(activeTab);
   const tabCount = useUI((s) => s.tabs.length);
   const split = useUI((s) => s.split.enabled);
   const paletteOpen = useUI((s) => s.paletteOpen);
   const themeOpen = useUI((s) => s.themeOpen);
-  const pageAction = useUI((s) => s.pageAction);
   const gameMode = useUI((s) => s.pulse.active);
   const passwordsOpen = useUI((s) => s.panel === 'passwords');
-  const hasPage = Boolean(tab?.url);
   const vertical = useUI((s) => !!s.vault?.data.settings.vertical_tabs);
+  const compact = useUI((s) => !!s.vault?.data.settings.compact_bar);
   const statusHidden = useUI((s) => s.vault?.data.settings.show_status_bar === false);
   const siteTint = useSiteTint();
+  const header = useTopHeight();
+
+  const navigation = <NavigationButtons />;
+  const status = (
+    <>
+      <StatusPill />
+      {statusHidden && <UpdateButton />}
+    </>
+  );
+  const account = (
+    <>
+      <AccountButton />
+      <MediaButton />
+      <DownloadsButton />
+    </>
+  );
+  const everyday = (
+    <>
+      <IconButton label={tx('Parolalar')} pressed={passwordsOpen} onClick={() => useUI.getState().setPanel(passwordsOpen ? null : 'passwords')}>
+        <KeyIcon width={16} height={16} />
+      </IconButton>
+      <IconButton label={tx('Komut paleti')} hint="Ctrl+K" pressed={paletteOpen} onClick={() => useUI.getState().setPalette(!paletteOpen)} className="px-1.5">
+        <SearchIcon width={15} height={15} />
+        <span className="hidden lg:inline">
+          <Kbd>{'Ctrl K'}</Kbd>
+        </span>
+      </IconButton>
+    </>
+  );
+  const lock = (
+    <IconButton label={tx('Kasayı kilitle')} onClick={() => void useUI.getState().lock()}>
+      <LockIcon width={16} height={16} />
+    </IconButton>
+  );
 
   return (
-    <header className="relative z-50 shrink-0 border-b border-line bg-obsidian transition-colors duration-300" style={siteTint}>
-      <div data-tauri-drag-region className="flex h-9 items-stretch border-b border-line">
+    <header
+      ref={header}
+      data-compact={compact || undefined}
+      className="relative z-50 shrink-0 border-b border-line bg-obsidian transition-colors duration-300 ease-[var(--kz-spring)]"
+      style={siteTint}
+    >
+      <div data-tauri-drag-region className={`flex h-9 items-stretch ${compact ? '' : 'border-b border-line'}`}>
         <Launcher />
         <SpaceSwitcher />
         <AmbientChip />
+        {compact && <div className="flex shrink-0 items-center px-1">{navigation}</div>}
         {!vertical && <TabStrip />}
-        <div data-tauri-drag-region className="min-w-8 flex-1" />
+        {compact ? (
+          <div className="flex min-w-0 shrink-0 basis-[min(30vw,22rem)] items-center gap-1 px-1">
+            <AddressBar />
+          </div>
+        ) : (
+          <div data-tauri-drag-region className="min-w-8 flex-1" />
+        )}
+        {compact && (
+          <div className="flex shrink-0 items-center gap-0.5 pr-1">
+            {status}
+            {account}
+            {everyday}
+            <MoreButton compact />
+            {lock}
+          </div>
+        )}
         <WindowControls />
       </div>
 
-      <div className="flex h-11 items-center gap-1 bg-surface px-2">
-        <div className="flex items-center" role="group" aria-label={tx('Gezinme')}>
-          <IconButton label={tx('Geri')} disabled={!hasPage || !!tab?.error} onClick={() => void pageAction('back')}>
-            <BackIcon width={16} height={16} />
+      {!compact && (
+        <div className="flex h-11 items-center gap-1 bg-surface px-2">
+          {navigation}
+          <AddressBar />
+          {status}
+          {account}
+          {everyday}
+          <IconButton label={tx('Bölünmüş görünüm')} pressed={split} disabled={tabCount < 1} onClick={() => useUI.getState().toggleSplit()}>
+            <SplitIcon width={16} height={16} />
           </IconButton>
-          <IconButton label={tx('İleri')} disabled={!hasPage || !!tab?.error} onClick={() => void pageAction('forward')}>
-            <ForwardIcon width={16} height={16} />
+          <IconButton label={tx('Oyun Modu')} pressed={gameMode} onClick={() => void useUI.getState().toggleGameMode()}>
+            <GamepadIcon width={16} height={16} />
           </IconButton>
-          <IconButton label={tx('Yenile')} hint="Ctrl+R" disabled={!hasPage} onClick={() => void pageAction('reload')}>
-            <RefreshIcon width={16} height={16} />
+          <IconButton label={tx('Tema Stüdyosu')} pressed={themeOpen} onClick={() => useUI.getState().setThemeOpen(true)}>
+            <PaletteIcon width={16} height={16} />
           </IconButton>
+          <MoreButton />
+          <span aria-hidden="true" className="mx-1 h-5 w-px bg-line" />
+          <button
+            type="button"
+            aria-label={tx('Oturumu Temizle')}
+            title={tx('Oturumu Temizle: çerezler, önbellek, indirmeler')}
+            onClick={() => useUI.getState().setClearOpen(true)}
+            className="flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-ghost/40 px-2 text-xs font-medium text-danger-ink hover:bg-ghost/10"
+          >
+            <EraserIcon width={15} height={15} />
+            <span className="hidden xl:inline">{tx('Oturumu Temizle')}</span>
+          </button>
+          {lock}
         </div>
-
-        <AddressBar />
-
-        <StatusPill />
-        {statusHidden && <UpdateButton />}
-
-        <AccountButton />
-        <MediaButton />
-        <DownloadsButton />
-        <IconButton
-          label={tx('Parolalar')}
-          pressed={passwordsOpen}
-          onClick={() => useUI.getState().setPanel(passwordsOpen ? null : 'passwords')}
-        >
-          <KeyIcon width={16} height={16} />
-        </IconButton>
-        <IconButton
-          label={tx('Komut paleti')}
-          hint="Ctrl+K"
-          pressed={paletteOpen}
-          onClick={() => useUI.getState().setPalette(!paletteOpen)}
-          className="px-1.5"
-        >
-          <SearchIcon width={15} height={15} />
-          <span className="hidden lg:inline">
-            <Kbd>{'Ctrl K'}</Kbd>
-          </span>
-        </IconButton>
-        <IconButton
-          label={tx('Bölünmüş görünüm')}
-          pressed={split}
-          disabled={tabCount < 1}
-          onClick={() => useUI.getState().toggleSplit()}
-        >
-          <SplitIcon width={16} height={16} />
-        </IconButton>
-        <IconButton label={tx('Oyun Modu')} pressed={gameMode} onClick={() => void useUI.getState().toggleGameMode()}>
-          <GamepadIcon width={16} height={16} />
-        </IconButton>
-        <IconButton label={tx('Tema Stüdyosu')} pressed={themeOpen} onClick={() => useUI.getState().setThemeOpen(true)}>
-          <PaletteIcon width={16} height={16} />
-        </IconButton>
-        <MoreButton />
-        <span aria-hidden="true" className="mx-1 h-5 w-px bg-line" />
-        <button
-          type="button"
-          aria-label={tx('Oturumu Temizle')}
-          title={tx('Oturumu Temizle: çerezler, önbellek, indirmeler')}
-          onClick={() => useUI.getState().setClearOpen(true)}
-          className="flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-ghost/40 px-2 text-xs font-medium text-danger-ink hover:bg-ghost/10"
-        >
-          <EraserIcon width={15} height={15} />
-          <span className="hidden xl:inline">{tx('Oturumu Temizle')}</span>
-        </button>
-        <IconButton label={tx('Kasayı kilitle')} onClick={() => void useUI.getState().lock()}>
-          <LockIcon width={16} height={16} />
-        </IconButton>
-      </div>
+      )}
     </header>
+  );
+}
+
+/** Back, forward, reload. */
+function NavigationButtons() {
+  const tab = useUI(activeTab);
+  const pageAction = useUI((s) => s.pageAction);
+  const hasPage = Boolean(tab?.url);
+  return (
+    <div className="flex items-center" role="group" aria-label={tx('Gezinme')}>
+      <IconButton label={tx('Geri')} disabled={!hasPage || !!tab?.error} onClick={() => void pageAction('back')}>
+        <BackIcon width={16} height={16} />
+      </IconButton>
+      <IconButton label={tx('İleri')} disabled={!hasPage || !!tab?.error} onClick={() => void pageAction('forward')}>
+        <ForwardIcon width={16} height={16} />
+      </IconButton>
+      <IconButton label={tx('Yenile')} hint="Ctrl+R" disabled={!hasPage} onClick={() => void pageAction('reload')}>
+        <RefreshIcon width={16} height={16} />
+      </IconButton>
+    </div>
   );
 }
 

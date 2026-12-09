@@ -82,6 +82,8 @@ export interface UIState {
   ghost: boolean;
   xray: boolean;
   themeOpen: boolean;
+  /** The grid of every open tab. */
+  overviewOpen: boolean;
   panel: Panel | null;
   /** A package file waiting for the import panel. */
   syncFile: string | null;
@@ -245,6 +247,7 @@ export interface UIState {
   /** The shell changed the vault (device sync): show it. */
   adoptVault: (view: VaultView) => void;
   setThemeOpen: (open: boolean) => void;
+  setOverviewOpen: (open: boolean) => void;
   setPanel: (panel: Panel | null) => void;
   setPalette: (open: boolean) => void;
   setShieldOpen: (open: boolean) => void;

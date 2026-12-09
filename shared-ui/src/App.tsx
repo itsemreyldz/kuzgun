@@ -18,6 +18,7 @@ import { SplitViewManager } from './components/SplitViewManager';
 import { Dock } from './components/Dock';
 import { SweepDialog } from './components/SweepDialog';
 import { TabSwitcher } from './components/TabSwitcher';
+import { TabOverview } from './components/TabOverview';
 import { thumbs } from './lib/thumbs';
 import { MiniBar } from './components/MiniBar';
 import { sunsetState } from './lib/ambient';
@@ -241,6 +242,7 @@ function Overlays() {
       <XRayOverlay />
       {sweeping && <SweepDialog keep={sweeping} />}
       <TabSwitcher />
+      <TabOverview />
       <ThemeStudioModal />
       <ModuleBoundary
         key={panel ?? 'none'}

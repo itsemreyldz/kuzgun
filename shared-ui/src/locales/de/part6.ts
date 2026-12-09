@@ -26,6 +26,10 @@ const part: Dictionary = {
   "Panel bulanıklığı": "Panel-Unschärfe",
   "Araç çubuğu site rengini alsın": "Symbolleiste übernimmt die Seitenfarbe",
   "Sayfanın kendi bildirdiği renk araç çubuğuna hafifçe karışır; yazılar okunur kalır.": "Die von der Seite genannte Farbe mischt sich leicht in die Symbolleiste; Text bleibt lesbar.",
+  "Tek satırlı araç çubuğu": "Einzeilige Symbolleiste",
+  "Sekmeler ve adres çubuğu tek satırda olur; az kullanılan araçlar “Diğer araçlar” menüsüne girer": "Tabs und Adressleiste teilen sich eine Zeile; selten genutzte Werkzeuge wandern ins Menü „Weitere Werkzeuge“",
+  "Tüm sekmeleri göster": "Alle Tabs anzeigen",
+  "Sekme özeti": "Tab-Übersicht",
 };
 
 export default part;

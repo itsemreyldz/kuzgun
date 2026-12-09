@@ -13,7 +13,8 @@ import { hostOf } from '../lib/url';
 import type { Tab } from '../lib/types';
 import { Menu, type MenuItem } from './Menu';
 import { IconButton } from './ui';
-import { ClockIcon, CloseIcon, EyeOffIcon, GearIcon, MoonIcon, MuteIcon, PinIcon, PlusIcon, SplitIcon, VolumeIcon } from './icons';
+import { openTabOverview } from './TabOverview';
+import { ClockIcon, CloseIcon, EyeOffIcon, GearIcon, GridIcon, MoonIcon, MuteIcon, PinIcon, PlusIcon, SplitIcon, VolumeIcon } from './icons';
 
 /** Minutes offered for a tab countdown. */
 const COUNTDOWNS = [5, 15, 25, 60];
@@ -196,7 +197,7 @@ export function TabStrip({ vertical = false }: { vertical?: boolean }) {
         onClickCapture={hover.close}
         onAuxClick={(e) => e.button === 1 && !t.pinned && closeTab(t.id)}
         className={`kz-tab kz-spot group flex items-stretch border-line ${edge} ${
-          vertical ? 'h-8 shrink-0' : iconOnly ? 'w-10 shrink-0' : 'w-48 min-w-24 shrink'
+          vertical ? 'h-8 shrink-0' : iconOnly ? 'w-10 shrink-0' : 'w-48 min-w-[120px] shrink'
         } ${on ? 'bg-surface' : shown.includes(t.id) ? 'bg-wash/[0.04]' : 'hover:bg-wash/[0.03]'}`}
       >
         <button
@@ -268,6 +269,9 @@ export function TabStrip({ vertical = false }: { vertical?: boolean }) {
     <div className={`flex shrink-0 items-center gap-0.5 px-1 ${vertical ? 'flex-wrap justify-center border-t border-line py-1' : ''}`}>
       <IconButton label={tx('Yeni sekme')} hint="Ctrl+T" onClick={() => newTab()} className="h-7 min-w-7">
         <PlusIcon width={16} height={16} />
+      </IconButton>
+      <IconButton label={tx('Tüm sekmeleri göster')} onClick={() => void openTabOverview()} className="h-7 min-w-7">
+        <GridIcon width={15} height={15} />
       </IconButton>
       <IconButton label={tx('Yeni gizli sekme')} hint="Ctrl+Shift+N" onClick={() => newTab({ isPrivate: true })} className="h-7 min-w-7">
         <EyeOffIcon width={15} height={15} />

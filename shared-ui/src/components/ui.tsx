@@ -317,7 +317,7 @@ export function Drawer({
         ref={box}
         role="dialog"
         aria-labelledby={id}
-        className="glass kz-slide fixed bottom-[var(--kz-status,26px)] right-0 top-[81px] z-40 flex w-[var(--kz-drawer)] flex-col border-y-0 border-r-0"
+        className="glass kz-slide fixed bottom-[var(--kz-status,26px)] right-0 top-[var(--kz-top,81px)] z-40 flex w-[var(--kz-drawer)] flex-col border-y-0 border-r-0"
       >
         <header className="flex min-h-11 items-center gap-2 border-b border-line pl-4 pr-2">
           {icon && <span className="text-accent">{icon}</span>}
