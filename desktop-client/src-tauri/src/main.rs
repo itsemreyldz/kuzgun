@@ -70,6 +70,7 @@ mod passkeys;
 mod recall;
 mod research;
 mod passwords;
+mod popup;
 mod phone;
 mod proof;
 mod proxy;
@@ -414,8 +415,10 @@ fn only_the_shell(
 ) -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
     move |invoke| {
         let from = invoke.message.webview_ref().label();
-        // The launcher window may call its own commands and nothing else.
-        let allowed = from == "main" || (from == launcher::LABEL && invoke.message.command().starts_with("spotlight_"));
+        // The launcher and popup windows may call their own commands and nothing else.
+        let allowed = from == "main"
+            || (from == launcher::LABEL && invoke.message.command().starts_with("spotlight_"))
+            || (from == popup::LABEL && popup::may_call(invoke.message.command()));
         if !allowed {
             invoke.resolver.reject("forbidden");
             return true;
@@ -506,6 +509,7 @@ fn main() {
             tauri::RunEvent::WindowEvent { label, event: tauri::WindowEvent::Destroyed, .. } if label == panes::MAIN_LABEL => {
                 extensions::close_popup(app);
                 launcher::close(app);
+                popup::close(app);
             }
             tauri::RunEvent::Exit => leaving(app),
             _ => {}

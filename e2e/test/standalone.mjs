@@ -7,7 +7,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:
 import { join } from 'node:path';
 import { ROOT, sleep, until } from './helpers.mjs';
 
-function connect(url) {
+export function connect(url) {
   const ws = new WebSocket(url);
   const waiting = new Map();
   let id = 0;

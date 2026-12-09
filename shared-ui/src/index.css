@@ -305,3 +305,15 @@ body {
     --kz-glass-a: 1 !important;
   }
 }
+
+/* The popup window is transparent: the menu inside it is the only thing drawn. */
+:root[data-popup],
+:root[data-popup] body {
+  background: transparent;
+}
+/* A window cannot blur what lies behind it, so a popup's surface is solid rather than glass. */
+:root[data-popup] .glass {
+  background: var(--kz-raised);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}

@@ -106,6 +106,7 @@ import type { Addons, Flashcard, Holding, LeakReport, MarketData, PriceLook, Sou
 import type { SdkEntry, SdkMeta } from '../features/addons/sdkTypes';
 import type { LauncherContext, LauncherHit } from '../features/launcher/types';
 import type { Fault, Health } from '../features/health/types';
+import type { PopupAnchor, PopupContext, PopupKind } from './popupTypes';
 import { isNativeShell } from './nativeShell';
 
 export interface MeshStatus {
@@ -159,6 +160,13 @@ export const bridge = {
   spotlightCopy: (id: string) => call<number>('spotlight_copy', { id }),
   spotlightAi: (translate: boolean, text: string) => call<string>('spotlight_ai', { translate, text }),
   spotlightClose: () => call<void>('spotlight_close'),
+  popupOpen: (kind: PopupKind, anchor: PopupAnchor, payload: unknown) => call<void>('popup_open', { kind, anchor, payload }),
+  popupClose: () => call<void>('popup_close'),
+  popupFit: (height: number) => call<void>('popup_fit', { height }),
+  popupContext: () => call<PopupContext>('popup_context'),
+  popupAction: (action: unknown) => call<void>('popup_action', { action }),
+  onPopupAction: (cb: (action: unknown) => void): Promise<UnlistenFn> => listen<unknown>('kuzgun://popup-action', (e) => cb(e.payload)),
+  onPopupClosed: (cb: () => void): Promise<UnlistenFn> => listen('kuzgun://popup-closed', () => cb()),
   onSpotlight: (cb: (to: { url?: string; panel?: 'records' }) => void): Promise<UnlistenFn> => listen<{ url?: string; panel?: 'records' }>('spotlight-open', (e) => cb(e.payload)),
   /** Files handed over by the operating system, taken once. */
   takeOpened: () => call<Opened[]>('take_opened'),

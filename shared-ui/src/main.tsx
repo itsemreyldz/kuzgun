@@ -27,6 +27,7 @@ const draw = (what: ReactNode) =>
     </StrictMode>,
   );
 watchFaults();
-// The shell marks the small launcher window before any script runs.
+// The shell marks the small launcher and popup windows before any script runs.
 if ('__KZ_SPOTLIGHT__' in window) void import('./features/launcher/boot').then((m) => m.launcherElement()).then(draw);
+else if ('__KZ_POPUP__' in window) void import('./popup/boot').then((p) => p.popupElement()).then(draw);
 else draw(<App />);

@@ -334,6 +334,13 @@ export const bridgeModule = {
     spotlightAi: fn(),
     spotlightClose: fn(),
     onSpotlight: fn(),
+    popupOpen: fn(),
+    popupClose: fn(),
+    popupContext: fn(),
+    popupFit: fn(),
+    popupAction: fn(),
+    onPopupAction: fn(),
+    onPopupClosed: fn(),
     sharesCreate: fn(),
     sharesRemove: fn(),
     sharesRecover: fn(),
@@ -506,6 +513,12 @@ export function resetBridgeMock() {
   b.healthReport!.mockResolvedValue('KUZGUN error report');
   b.healthReportSave!.mockResolvedValue(null);
   b.onSpotlight!.mockResolvedValue(() => {});
+  b.popupOpen!.mockResolvedValue(undefined);
+  b.popupClose!.mockResolvedValue(undefined);
+  b.popupFit!.mockResolvedValue(undefined);
+  b.popupAction!.mockResolvedValue(undefined);
+  b.onPopupAction!.mockResolvedValue(() => {});
+  b.onPopupClosed!.mockResolvedValue(() => {});
   b.sharesRemove!.mockResolvedValue(undefined);
   b.documentsList!.mockResolvedValue([]);
   b.bagList!.mockResolvedValue([]);

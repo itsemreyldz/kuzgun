@@ -38,6 +38,9 @@ pub(super) fn build_main_window(app: &AppHandle, state: &AppState) -> tauri::Res
         builder = builder.data_directory(folder);
     }
     let window = builder.build()?;
+    // A popup is anchored to the main window: moving or resizing it takes the anchor away.
+    let handle = app.clone();
+    window.on_window_event(move |event| crate::popup::follow_main(&handle, event));
     #[cfg(windows)]
     window.with_webview(|platform| webview2::allow_own_microphone(&platform))?;
     #[cfg(not(windows))]

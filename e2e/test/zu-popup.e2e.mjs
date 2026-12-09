@@ -1,0 +1,109 @@
+// Menus float in a window of their own, so the page under them is never hidden.
+// Runs without WebDriver (msedgedriver forces every webview into one profile folder).
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { sleep, until } from './helpers.mjs';
+import { connect, startStandalone } from './standalone.mjs';
+
+const PASSWORD = 'Zq7!mTr-4Vx#Lw9pRb2';
+const PORT = 9377;
+let app;
+let site;
+let sitePort;
+
+const views = () => app.call('e2e_views');
+const view = async (label) => (await views()).find((v) => v.label === label);
+
+/** The DevTools handle of the popup window, once it exists. */
+async function popupPage() {
+  const handle = await until(
+    'the popup page',
+    async () => {
+      const all = await (await fetch(`http://127.0.0.1:${PORT}/json`)).json();
+      for (const t of all.filter((t) => t.type === 'page' && t.url.includes('tauri.localhost'))) {
+        const page = await connect(t.webSocketDebuggerUrl);
+        if (await page.evaluate("'__KZ_POPUP__' in window").catch(() => false)) return page;
+        page.close();
+      }
+      return null;
+    },
+    { timeout: 30000, interval: 500 },
+  );
+  return handle;
+}
+
+const open = (kind, payload) => app.call('popup_open', { kind, anchor: { x: 20, y: 70, w: 30, h: 30 }, payload });
+const MENU = { label: 'Deneme menüsü', items: [{ id: 'a', label: 'Birinci' }, { id: 'b', label: 'İkinci' }] };
+
+describe('KUZGUN desktop — the popup window', function () {
+  this.timeout(180000);
+
+  before(async () => {
+    site = createServer((_, res) => {
+      res.writeHead(200, { 'content-type': 'text/html' });
+      res.end('<!doctype html><meta charset="utf-8"><title>sayfa</title><body style="background:#fff">canlı sayfa</body>');
+    });
+    sitePort = await new Promise((done) => site.listen(0, '127.0.0.1', () => done(site.address().port)));
+    app = await startStandalone(PASSWORD, { name: 'popup', port: PORT });
+    await app.call('panes_sync', { panes: [{ id: 'standalone', url: `http://127.0.0.1:${sitePort}/`, private: false, rect: { x: 0, y: 81, w: 1000, h: 600 } }] });
+    await until('the page is shown', async () => (await view('pane-standalone'))?.visible, { timeout: 30000 });
+  });
+
+  after(() => {
+    app?.stop();
+    site?.closeAllConnections();
+    site?.close();
+  });
+
+  it('opens a menu above the page without hiding the page', async () => {
+    const before = await view('pane-standalone');
+    await open('menu', MENU);
+    const page = await popupPage();
+    try {
+      await until('the menu is drawn', () => page.evaluate("!!document.querySelector('[role=menu]') && document.body.innerText.includes('Birinci')"), { timeout: 15000 });
+      const popup = await view('popup');
+      assert.ok(popup?.visible, 'the popup window is shown');
+      const after = await view('pane-standalone');
+      assert.equal(after.visible, true, 'the page is still shown');
+      assert.deepEqual([after.x, after.y, after.w, after.h], [before.x, before.y, before.w, before.h], 'and has not moved');
+    } finally {
+      page.close();
+    }
+  });
+
+  it('reports the chosen line to the main window and goes away', async () => {
+    await app.evaluate(`(() => {
+      window.__got = [];
+      const id = window.__TAURI_INTERNALS__.transformCallback((e) => window.__got.push(e.payload));
+      return window.__TAURI_INTERNALS__.invoke('plugin:event|listen', { event: 'kuzgun://popup-action', target: { kind: 'Any' }, handler: id });
+    })()`);
+    await sleep(600); // the close of the first test's popup must not count as a fresh click
+    await open('menu', MENU);
+    const page = await popupPage();
+    try {
+      await until('the menu is drawn', () => page.evaluate("document.body.innerText.includes('İkinci')"), { timeout: 15000 });
+      await page.evaluate("[...document.querySelectorAll('[role=menuitem]')].find((b) => b.textContent.includes('İkinci')).click()");
+    } finally {
+      page.close();
+    }
+    await until('the choice arrived', async () => (await app.evaluate('window.__got.length')) === 1, { timeout: 10000 });
+    assert.deepEqual(await app.evaluate('window.__got[0]'), { do: 'menu', id: 'b' });
+    await until('the popup is gone', async () => !(await view('popup')), { timeout: 10000 });
+    assert.equal((await view('pane-standalone')).visible, true);
+  });
+
+  it('refuses every other command from the popup window', async () => {
+    await sleep(600);
+    await open('menu', MENU);
+    const page = await popupPage();
+    try {
+      const refused = await page.evaluate(`window.__TAURI_INTERNALS__.invoke('vault_snapshot').then(() => 'allowed', (e) => String(e?.message ?? e))`);
+      assert.match(refused, /forbidden/);
+      const allowed = await page.evaluate(`window.__TAURI_INTERNALS__.invoke('popup_context').then((c) => c.kind, () => 'refused')`);
+      assert.equal(allowed, 'menu');
+    } finally {
+      page.close();
+      await app.call('popup_close');
+    }
+  });
+});

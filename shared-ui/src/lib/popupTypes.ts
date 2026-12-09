@@ -1,0 +1,41 @@
+import type { Lang } from './lang';
+import type { Theme } from './types';
+
+/** What may float above the pages. Mirrors `PopupKind` in `popup.rs`. */
+export type PopupKind = 'menu' | 'workspaces' | 'overflow' | 'palette' | 'tabpreview' | 'qr' | 'shield';
+
+/** A box in the main window's content, in CSS pixels. */
+export interface PopupAnchor {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface PopupContext {
+  kind: PopupKind | null;
+  payload: unknown;
+  lang: Lang;
+  theme: Theme | null;
+}
+
+/** One line of a menu as the popup draws it: plain data, so it can cross to another window. */
+export interface MenuNode {
+  id: string;
+  label: string;
+  /** Static SVG markup of one of KUZGUN's own icons. */
+  icon?: string;
+  hint?: string;
+  checked?: boolean;
+  disabled?: boolean;
+  separated?: boolean;
+  items?: MenuNode[];
+}
+
+export interface MenuPayload {
+  label: string;
+  items: MenuNode[];
+}
+
+/** What a popup tells the main window. A closed set: the main window only acts on these. */
+export type PopupAction = { do: 'menu'; id: string };
