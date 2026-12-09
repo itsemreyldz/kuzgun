@@ -80,7 +80,7 @@ function EditForm({ bookmark, folders }: { bookmark: Bookmark; folders: string[]
           >
             {tx('Sayfanın görüntüsünü kullan')}
           </Button>
-          <label className="inline-flex h-8 cursor-pointer items-center rounded-md border border-line-strong px-3 text-[13px] hover:bg-white/[0.08]">
+          <label className="inline-flex h-8 cursor-pointer items-center rounded-md border border-line-strong px-3 text-[13px] hover:bg-wash/[0.08]">
             {tx('Resim seç')}
             <input
               type="file"
@@ -176,7 +176,7 @@ function Cards({ items, folders, editing }: { items: Bookmark[]; folders: string
               {b.cover ? (
                 <img src={b.cover} alt="" className="aspect-[8/5] w-full object-cover" />
               ) : (
-                <span aria-hidden="true" className="grid aspect-[8/5] w-full place-items-center bg-white/[0.05] font-mono text-lg font-semibold text-ink-dim">
+                <span aria-hidden="true" className="grid aspect-[8/5] w-full place-items-center bg-wash/[0.05] font-mono text-lg font-semibold text-ink-dim">
                   {monogram(b)}
                 </span>
               )}
@@ -279,7 +279,7 @@ export function BookmarksDrawer() {
                     {editing === b.id ? (
                       <EditForm bookmark={b} folders={folders} />
                     ) : (
-                      <div className="group flex items-center rounded-md hover:bg-white/[0.05]">
+                      <div className="group flex items-center rounded-md hover:bg-wash/[0.05]">
                         <button
                           type="button"
                           onClick={(e) => openUrl(b.url, e)}

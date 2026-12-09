@@ -13,7 +13,7 @@ import { LEVELS, levelOf, withLevel } from '../../lib/privacyLevel';
 import type { DecoyKind, Settings, ThemePreset } from '../../lib/types';
 import { Emblem } from '../brand/Brand';
 
-const chip = (on: boolean) => `kz-spot cursor-pointer rounded-md border px-3 py-2 text-sm ${on ? 'border-accent bg-accent/10' : 'border-line hover:bg-white/5'}`;
+const chip = (on: boolean) => `kz-spot cursor-pointer rounded-md border px-3 py-2 text-sm ${on ? 'border-accent bg-accent/10' : 'border-line hover:bg-wash/5'}`;
 const rise = (order: number): CSSProperties => ({ animationDelay: `${order * 90}ms` });
 
 export interface Choices {
@@ -53,7 +53,7 @@ export function WelcomeStep() {
           <EraserIcon className="mt-0.5 shrink-0 text-danger-ink" />
           <span>
             <strong className="text-ink">{tx('Panik ekranı.')}</strong>{' '}
-            <kbd className="rounded bg-white/10 px-1.5 font-mono text-xs">{'Ctrl+Shift+X'}</kbd>{' '}{tx('ile bellekteki izleri silin, arayüz saniyenin beşte birinde sıradan bir haber tarayıcısına dönüşsün.')}
+            <kbd className="rounded bg-wash/10 px-1.5 font-mono text-xs">{'Ctrl+Shift+X'}</kbd>{' '}{tx('ile bellekteki izleri silin, arayüz saniyenin beşte birinde sıradan bir haber tarayıcısına dönüşsün.')}
           </span>
         </li>
       </ul>

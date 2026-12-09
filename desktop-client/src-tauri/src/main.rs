@@ -30,6 +30,7 @@ use tauri::{AppHandle, Emitter, Manager, State, Url, WebviewWindowBuilder};
 use tauri_plugin_updater::UpdaterExt;
 
 mod addons;
+mod appearance;
 mod agent;
 mod alias;
 mod backup;

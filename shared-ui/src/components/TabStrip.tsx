@@ -51,7 +51,7 @@ function AudioSlot({ tab: t }: { tab: Tab }) {
         aria-label={t.muted ? tx('{0}: sesi aç', t.title) : tx('{0}: sessize al', t.title)}
         title={t.muted ? tx('Sesi aç') : tx('Sessize al')}
         onClick={() => useUI.getState().toggleMute(t.id)}
-        className={`grid h-5 w-5 min-w-5 shrink-0 cursor-pointer place-items-center rounded hover:bg-white/10 ${t.muted ? 'text-warn' : 'text-accent'}`}
+        className={`grid h-5 w-5 min-w-5 shrink-0 cursor-pointer place-items-center rounded hover:bg-wash/10 ${t.muted ? 'text-warn' : 'text-accent'}`}
       >
         {t.muted ? <MuteIcon width={12} height={12} /> : <VolumeIcon width={12} height={12} />}
       </button>
@@ -197,7 +197,7 @@ export function TabStrip({ vertical = false }: { vertical?: boolean }) {
         onAuxClick={(e) => e.button === 1 && !t.pinned && closeTab(t.id)}
         className={`kz-tab kz-spot group flex items-stretch border-line ${edge} ${
           vertical ? 'h-8 shrink-0' : iconOnly ? 'w-10 shrink-0' : 'w-48 min-w-24 shrink'
-        } ${on ? 'bg-surface' : shown.includes(t.id) ? 'bg-white/[0.04]' : 'hover:bg-white/[0.03]'}`}
+        } ${on ? 'bg-surface' : shown.includes(t.id) ? 'bg-wash/[0.04]' : 'hover:bg-wash/[0.03]'}`}
       >
         <button
           type="button"
@@ -214,7 +214,7 @@ export function TabStrip({ vertical = false }: { vertical?: boolean }) {
           <span
             aria-hidden="true"
             className={`grid h-4 w-4 shrink-0 place-items-center rounded font-mono text-[10px] font-semibold ${
-              t.isPrivate ? 'bg-ghost/20 text-danger-ink' : 'bg-white/10 text-ink'
+              t.isPrivate ? 'bg-ghost/20 text-danger-ink' : 'bg-wash/10 text-ink'
             }`}
             style={
               containerOf(t.container)
@@ -237,7 +237,7 @@ export function TabStrip({ vertical = false }: { vertical?: boolean }) {
             aria-label={tx('{0} sekmesini kapat', t.title)}
             tabIndex={on ? 0 : -1}
             onClick={() => closeTab(t.id)}
-            className={`mr-1 grid h-5 w-5 shrink-0 cursor-pointer place-items-center self-center rounded text-ink-faint hover:bg-white/10 hover:text-ink focus-visible:opacity-100 ${
+            className={`mr-1 grid h-5 w-5 shrink-0 cursor-pointer place-items-center self-center rounded text-ink-faint hover:bg-wash/10 hover:text-ink focus-visible:opacity-100 ${
               on ? '' : 'opacity-0 group-hover:opacity-100'
             }`}
           >

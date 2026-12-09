@@ -27,7 +27,7 @@ function Files({ label, accept, onFiles }: { label: string; accept: string; onFi
     <label
       onDragOver={(e) => e.preventDefault()}
       onDrop={drop}
-      className="block cursor-pointer rounded-md border border-dashed border-line-strong p-3 text-center text-xs text-ink-dim hover:bg-white/5"
+      className="block cursor-pointer rounded-md border border-dashed border-line-strong p-3 text-center text-xs text-ink-dim hover:bg-wash/5"
     >
       {label}
       <input

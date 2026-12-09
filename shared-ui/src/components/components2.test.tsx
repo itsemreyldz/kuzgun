@@ -152,6 +152,38 @@ describe('ThemeStudioModal', () => {
     expect(useUI.getState().vault?.data.theme.accent).toBe('#FFB400');
   });
 
+  it('offers Pure White, Obsidian and Follow system, previews the pick and saves it', async () => {
+    const user = userEvent.setup();
+    b.updateTheme.mockImplementation(async (theme) => makeVault({ theme }));
+    render(<ThemeStudioModal />);
+    const modes = within(await screen.findByRole('group', { name: 'Tema modu' }));
+    expect(modes.getByRole('button', { name: 'Obsidyen' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(modes.getByRole('button', { name: 'Saf Beyaz' }));
+    expect(modes.getByRole('button', { name: 'Saf Beyaz' })).toHaveAttribute('aria-pressed', 'true');
+    expect(document.documentElement.dataset.mode).toBe('light');
+    await user.click(screen.getByRole('button', { name: 'Kaydet' }));
+    await waitFor(() => expect(b.updateTheme).toHaveBeenCalledWith(expect.objectContaining({ mode: 'light' })));
+    expect(useUI.getState().vault?.data.theme.mode).toBe('light');
+  });
+
+  it('puts the dark look back when the Pure White preview is discarded', async () => {
+    const user = userEvent.setup();
+    render(<ThemeStudioModal />);
+    await user.click(await screen.findByRole('button', { name: 'Saf Beyaz' }));
+    expect(document.documentElement.dataset.mode).toBe('light');
+    await user.keyboard('{Escape}');
+    expect(document.documentElement.dataset.mode).toBe('dark');
+    expect(b.updateTheme).not.toHaveBeenCalled();
+  });
+
+  it('says the dark tones only show in the dark look', async () => {
+    const user = userEvent.setup();
+    render(<ThemeStudioModal />);
+    expect(screen.queryByText('Yalnızca koyu görünümde geçerlidir.')).toBeNull();
+    await user.click(await screen.findByRole('button', { name: 'Saf Beyaz' }));
+    expect(screen.getByText('Yalnızca koyu görünümde geçerlidir.')).toBeInTheDocument();
+  });
+
   it('flags low contrast against the obsidian background', async () => {
     const user = userEvent.setup();
     render(<ThemeStudioModal />);

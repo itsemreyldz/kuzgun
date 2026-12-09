@@ -15,10 +15,10 @@ import { CloseIcon } from './icons';
 type BtnVariant = 'primary' | 'secondary' | 'danger' | 'quiet';
 
 const VARIANTS: Record<BtnVariant, string> = {
-  primary: 'bg-accent text-black font-semibold hover:brightness-110 active:brightness-95',
-  secondary: 'border border-line bg-white/[0.04] text-ink hover:bg-white/[0.09] hover:border-line-strong',
+  primary: 'bg-accent text-on-accent font-semibold hover:brightness-110 active:brightness-95',
+  secondary: 'border border-line bg-wash/[0.04] text-ink hover:bg-wash/[0.09] hover:border-line-strong',
   danger: 'bg-ghost text-white font-semibold hover:brightness-110 active:brightness-95',
-  quiet: 'text-ink-dim hover:text-ink hover:bg-white/[0.07]',
+  quiet: 'text-ink-dim hover:text-ink hover:bg-wash/[0.07]',
 };
 
 export function Button({
@@ -57,7 +57,7 @@ export function IconButton({
       title={hint ? `${label} (${hint})` : label}
       aria-pressed={pressed}
       className={`kz-spot inline-flex h-8 min-w-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-md transition-colors duration-150 disabled:cursor-default disabled:opacity-35 ${
-        pressed ? 'bg-accent/15 text-accent' : 'text-ink-dim enabled:hover:bg-white/[0.08] enabled:hover:text-ink'
+        pressed ? 'bg-accent/15 text-accent' : 'text-ink-dim enabled:hover:bg-wash/[0.08] enabled:hover:text-ink'
       } ${className}`}
       {...rest}
     >
@@ -128,13 +128,13 @@ export function Switch({
         disabled={disabled}
         onClick={() => onChange(!checked)}
         className={`relative h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-40 ${
-          checked ? 'bg-accent' : 'bg-white/15'
+          checked ? 'bg-accent' : 'bg-wash/15'
         }`}
       >
         <span
           aria-hidden="true"
           className={`absolute left-0.5 top-0.5 h-4 w-4 rounded-full transition-transform duration-150 ${
-            checked ? 'translate-x-4 bg-black' : 'bg-white'
+            checked ? 'translate-x-4 bg-on-accent' : 'bg-white'
           }`}
         />
       </button>
@@ -143,7 +143,7 @@ export function Switch({
 }
 
 export const Kbd = ({ children }: { children: ReactNode }) => (
-  <kbd className="rounded border border-line bg-white/[0.04] px-1 font-mono text-[10px] text-ink-dim">{children}</kbd>
+  <kbd className="rounded border border-line bg-wash/[0.04] px-1 font-mono text-[10px] text-ink-dim">{children}</kbd>
 );
 
 /** `KASA ŞİFRELİ • 12 İSTEK ENGELLENDİ` */

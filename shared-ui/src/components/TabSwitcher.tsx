@@ -86,7 +86,7 @@ export function TabSwitcher() {
                 {picture ? (
                   <img src={picture} alt="" className="aspect-[8/5] w-full object-cover" />
                 ) : (
-                  <span aria-hidden="true" className="grid aspect-[8/5] w-full place-items-center bg-white/[0.05] font-mono text-lg font-semibold text-ink-dim">
+                  <span aria-hidden="true" className="grid aspect-[8/5] w-full place-items-center bg-wash/[0.05] font-mono text-lg font-semibold text-ink-dim">
                     {tab.isPrivate ? <EyeOffIcon width={20} height={20} /> : monogram(tab)}
                   </span>
                 )}

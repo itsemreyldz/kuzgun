@@ -36,7 +36,7 @@ export function MiniBar() {
               setPaused(!play);
               void ui().mediaToggle(tab.id, play);
             }}
-            className="h-8 shrink-0 cursor-pointer rounded-md border border-line px-2 text-xs hover:bg-white/[0.08]"
+            className="h-8 shrink-0 cursor-pointer rounded-md border border-line px-2 text-xs hover:bg-wash/[0.08]"
           >
             {paused || !tab.playing ? tx('Oynat') : tx('Duraklat')}
           </button>

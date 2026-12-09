@@ -41,7 +41,7 @@ export default function MenuKind({ payload, onChoose }: { payload: MenuPayload; 
           type="button"
           role="menuitem"
           onClick={() => setSub(null)}
-          className="flex min-h-8 w-full cursor-pointer items-center gap-2.5 rounded-md border-b border-line px-2.5 text-left text-[13px] text-ink-dim hover:bg-white/[0.08]"
+          className="flex min-h-8 w-full cursor-pointer items-center gap-2.5 rounded-md border-b border-line px-2.5 text-left text-[13px] text-ink-dim hover:bg-wash/[0.08]"
         >
           <span className="w-4 shrink-0" aria-hidden="true">‹</span>
           {tx('Geri')}
@@ -75,7 +75,7 @@ export default function MenuKind({ payload, onChoose }: { payload: MenuPayload; 
           disabled={it.disabled}
           aria-haspopup={it.items ? 'menu' : undefined}
           onClick={() => (it.items ? setSub(it) : onChoose(it.id))}
-          className={`flex min-h-8 w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-left text-[13px] hover:bg-white/[0.08] focus-visible:bg-white/[0.08] disabled:cursor-default disabled:opacity-40 ${
+          className={`flex min-h-8 w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-left text-[13px] hover:bg-wash/[0.08] focus-visible:bg-wash/[0.08] disabled:cursor-default disabled:opacity-40 ${
             it.separated ? 'mt-1 border-t border-line pt-1' : ''
           }`}
         >

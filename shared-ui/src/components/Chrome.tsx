@@ -73,7 +73,7 @@ function WindowControls({ light = false }: { light?: boolean }) {
   }, []);
 
   const base = `grid w-11 cursor-pointer place-items-center transition-colors duration-150 focus-visible:-outline-offset-2 ${light ? 'text-stone-600' : 'text-ink-dim'}`;
-  const hover = light ? 'hover:bg-black/10 hover:text-stone-900' : 'hover:bg-white/10 hover:text-ink';
+  const hover = light ? 'hover:bg-black/10 hover:text-stone-900' : 'hover:bg-wash/10 hover:text-ink';
   return (
     <div className="flex shrink-0 items-stretch" role="group" aria-label={tx('Pencere denetimleri')}>
       {!light && unlocked && (
@@ -191,7 +191,7 @@ function DownloadsButton() {
         </span>
       )}
       {percent !== null && (
-        <span aria-hidden="true" className="absolute inset-x-1 bottom-0.5 h-px bg-white/10">
+        <span aria-hidden="true" className="absolute inset-x-1 bottom-0.5 h-px bg-wash/10">
           <span className="block h-px origin-left bg-accent" style={{ transform: `scaleX(${percent / 100})` }} />
         </span>
       )}
@@ -285,7 +285,7 @@ function SpaceSwitcher() {
           const r = e.currentTarget.getBoundingClientRect();
           setAt({ x: r.left, y: r.bottom + 4 });
         }}
-        className={`flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-1.5 text-[11px] hover:bg-white/[0.08] ${
+        className={`flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-1.5 text-[11px] hover:bg-wash/[0.08] ${
           space === 'ghost' ? 'text-danger-ink' : space === 'daily' ? 'text-ink-faint' : 'text-accent'
         }`}
       >
@@ -327,7 +327,7 @@ function AmbientChip() {
           const r = e.currentTarget.getBoundingClientRect();
           setAt({ x: r.left, y: r.bottom + 4 });
         }}
-        className="flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-1.5 text-[11px] text-warn hover:bg-white/[0.08]"
+        className="flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-1.5 text-[11px] text-warn hover:bg-wash/[0.08]"
       >
         <span>{label}</span>
         {hidden > 0 && <span className="text-ink-faint">{tx('{0} gizli', hidden)}</span>}
@@ -382,7 +382,7 @@ function UpdateButton() {
   const portable = useUI((s) => s.info?.portable ?? false);
   if (!update) return null;
   return (
-    <button type="button" onClick={() => void useUI.getState().installUpdate()} className="telemetry h-5 shrink-0 cursor-pointer rounded bg-accent px-2 font-semibold text-black">
+    <button type="button" onClick={() => void useUI.getState().installUpdate()} className="telemetry h-5 shrink-0 cursor-pointer rounded bg-accent px-2 font-semibold text-on-accent">
       {portable ? tx('v{0} YAYINDA — İNDİR', update.version) : tx('v{0} HAZIR — YÜKLE', update.version)}
     </button>
   );

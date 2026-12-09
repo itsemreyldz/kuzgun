@@ -78,7 +78,7 @@ export default function Feeds() {
       <ul aria-label={tx('Başlıklar')} className="space-y-1">
         {items.map((i) => (
           <li key={i.url}>
-            <button type="button" onClick={() => open(i.url)} className="w-full cursor-pointer rounded-md p-1.5 text-left hover:bg-white/[0.06]">
+            <button type="button" onClick={() => open(i.url)} className="w-full cursor-pointer rounded-md p-1.5 text-left hover:bg-wash/[0.06]">
               <span className={`block text-[13px] break-words ${seen.has(i.url) ? 'text-ink-faint' : 'font-medium'}`}>{i.title}</span>
               <span className="telemetry block text-ink-faint">{i.feed}</span>
             </button>

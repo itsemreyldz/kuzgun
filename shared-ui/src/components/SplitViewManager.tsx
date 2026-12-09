@@ -92,7 +92,7 @@ function PaneHeader({ tab, focused, children }: { tab: Tab; focused: boolean; ch
     <div className={`flex h-7 shrink-0 items-center gap-2 border-b border-line px-2 text-xs ${focused ? 'bg-raised text-ink' : 'bg-surface text-ink-dim'}`}>
       <button type="button" onClick={() => useUI.getState().selectTab(tab.id)} className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left">
         <span
-          className={`h-1.5 w-1.5 shrink-0 rounded-full ${tab.isPrivate ? 'bg-ghost' : focused ? 'bg-accent' : 'bg-white/25'}`}
+          className={`h-1.5 w-1.5 shrink-0 rounded-full ${tab.isPrivate ? 'bg-ghost' : focused ? 'bg-accent' : 'bg-wash/25'}`}
           aria-hidden="true"
         />
         <span className="truncate">{tab.title}</span>
@@ -226,7 +226,7 @@ export function SplitViewManager() {
             type="button"
             aria-label={tx('Bölmeyi kapat')}
             onClick={() => useUI.getState().toggleSplit()}
-            className="grid h-5 w-5 shrink-0 cursor-pointer place-items-center rounded text-ink-dim hover:bg-white/10 hover:text-ink"
+            className="grid h-5 w-5 shrink-0 cursor-pointer place-items-center rounded text-ink-dim hover:bg-wash/10 hover:text-ink"
           >
             <CloseIcon width={12} height={12} />
           </button>

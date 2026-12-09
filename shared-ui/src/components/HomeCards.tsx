@@ -102,7 +102,7 @@ export function QuickAccess() {
                   title={pinned ? tx('Sürükleyerek veya Alt+ok tuşlarıyla sıralayın') : undefined}
                   className="flex h-full w-full cursor-pointer flex-col gap-2 rounded-lg border border-line bg-surface p-3 text-left transition-colors hover:border-line-strong hover:bg-raised"
                 >
-                  <span aria-hidden="true" className="grid h-7 w-7 place-items-center rounded-md bg-white/[0.08] font-mono text-xs font-semibold">
+                  <span aria-hidden="true" className="grid h-7 w-7 place-items-center rounded-md bg-wash/[0.08] font-mono text-xs font-semibold">
                     {monogram(l)}
                   </span>
                   <span className="min-w-0 max-w-full">
@@ -115,7 +115,7 @@ export function QuickAccess() {
                   aria-label={`${pinned ? tx('Sabitlemeyi kaldır') : tx('Sabitle')}: ${l.title}`}
                   aria-pressed={pinned}
                   onClick={() => save(pinned ? pins.filter((p) => p.url !== l.url) : [...pins, { url: l.url, title: l.title }])}
-                  className="absolute right-1.5 top-1.5 cursor-pointer rounded px-1.5 py-0.5 text-[11px] text-ink-dim opacity-0 hover:bg-white/[0.08] focus-visible:opacity-100 group-hover:opacity-100"
+                  className="absolute right-1.5 top-1.5 cursor-pointer rounded px-1.5 py-0.5 text-[11px] text-ink-dim opacity-0 hover:bg-wash/[0.08] focus-visible:opacity-100 group-hover:opacity-100"
                 >
                   {pinned ? tx('Kaldır') : tx('Sabitle')}
                 </button>

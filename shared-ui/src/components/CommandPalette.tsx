@@ -227,7 +227,7 @@ export function CommandPaletteInPage() {
                 aria-selected={i === index}
                 onClick={() => run(item)}
                 onMouseMove={() => index !== i && setIndex(i)}
-                className={`flex min-h-8 cursor-pointer items-center gap-3 rounded-md px-2.5 text-[13px] ${i === index ? 'bg-white/[0.09]' : ''}`}
+                className={`flex min-h-8 cursor-pointer items-center gap-3 rounded-md px-2.5 text-[13px] ${i === index ? 'bg-wash/[0.09]' : ''}`}
               >
                 <span className="min-w-0 truncate">{item.title}</span>
                 <span className="min-w-0 flex-1 truncate text-right font-mono text-[11px] text-ink-faint">{item.detail}</span>

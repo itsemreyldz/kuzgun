@@ -127,6 +127,8 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
 export const bridge = {
   appInfo: () => call<AppInfo>('app_info'),
   langSet: (lang: string) => call<void>('lang_set', { lang }),
+  /** The look on screen: the shell keeps the choice for the next start and recolours its window. */
+  shellTheme: (mode: string, light: boolean) => call<void>('shell_theme', { mode, light }),
 
   vaultCreate: (password: string) => call<VaultView>('vault_create', { password }),
   vaultUnlock: (password: string) => call<VaultView>('vault_unlock', { password }),

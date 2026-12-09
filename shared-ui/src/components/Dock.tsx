@@ -34,7 +34,7 @@ export function Dock() {
               setMenu({ app, x: e.clientX, y: e.clientY });
             }}
             className={`grid h-8 w-8 cursor-pointer place-items-center rounded-md font-mono text-xs font-semibold transition-colors ${
-              app.url === open ? 'bg-accent/20 text-ink ring-1 ring-accent' : 'bg-white/[0.08] text-ink-dim hover:text-ink'
+              app.url === open ? 'bg-accent/20 text-ink ring-1 ring-accent' : 'bg-wash/[0.08] text-ink-dim hover:text-ink'
             }`}
           >
             {monogram(app)}
@@ -61,7 +61,7 @@ export function Dock() {
                 useUI.getState().newTab({ url: shown.url });
                 useUI.getState().closeDock();
               }}
-              className="grid h-5 w-5 cursor-pointer place-items-center rounded text-ink-dim hover:bg-white/10 hover:text-ink"
+              className="grid h-5 w-5 cursor-pointer place-items-center rounded text-ink-dim hover:bg-wash/10 hover:text-ink"
             >
               <PlusIcon width={12} height={12} />
             </button>
@@ -70,7 +70,7 @@ export function Dock() {
               aria-label={tx('Yan bölmeyi kapat')}
               title={tx('Kapat')}
               onClick={() => useUI.getState().closeDock()}
-              className="grid h-5 w-5 cursor-pointer place-items-center rounded text-ink-dim hover:bg-white/10 hover:text-ink"
+              className="grid h-5 w-5 cursor-pointer place-items-center rounded text-ink-dim hover:bg-wash/10 hover:text-ink"
             >
               <CloseIcon width={12} height={12} />
             </button>

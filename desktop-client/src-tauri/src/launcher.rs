@@ -51,7 +51,7 @@ fn open(app: &AppHandle) -> tauri::Result<()> {
         .skip_taskbar(true)
         .focused(true)
         .content_protected(guarded)
-        .background_color(tauri::window::Color(9, 9, 11, 255))
+        .background_color(crate::appearance::startup_background(&state.data_dir))
         // WebView2 requires the same arguments and profile as the main window's.
         .additional_browser_args(&state.browser_args)
         .initialization_script("Object.freeze(Object.prototype); window.__KZ_SPOTLIGHT__ = true;")

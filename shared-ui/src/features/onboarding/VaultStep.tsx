@@ -56,7 +56,7 @@ export function VaultStep({ create }: { create: (password: string, hello: boolea
         <div aria-live="polite">
           <div className="flex gap-1" aria-hidden="true">
             {[1, 2, 3, 4].map((n) => (
-              <span key={n} className={`h-1.5 flex-1 rounded-full ${pw && strength.score >= n ? (strength.ok ? 'bg-accent' : 'bg-ghost') : 'bg-white/10'}`} />
+              <span key={n} className={`h-1.5 flex-1 rounded-full ${pw && strength.score >= n ? (strength.ok ? 'bg-accent' : 'bg-ghost') : 'bg-wash/10'}`} />
             ))}
           </div>
           {pw && (

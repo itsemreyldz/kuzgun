@@ -34,7 +34,7 @@ export function SweepDialog({ keep }: { keep: string }) {
           <ul className="max-h-64 space-y-1 overflow-y-auto">
             {found.map((t) => (
               <li key={t.id}>
-                <label className="flex cursor-pointer items-center gap-2 rounded px-1 py-0.5 text-[13px] hover:bg-white/[0.05]">
+                <label className="flex cursor-pointer items-center gap-2 rounded px-1 py-0.5 text-[13px] hover:bg-wash/[0.05]">
                   <input type="checkbox" checked={!spared.has(t.id)} onChange={() => toggle(t.id)} />
                   <span className="min-w-0 flex-1 truncate">{t.title}</span>
                   <span className="max-w-[40%] truncate font-mono text-[11px] text-ink-faint">{shortUrl(t.url)}</span>

@@ -5,6 +5,7 @@ import { TitleStrip } from './components/Chrome';
 import { ModuleBoundary } from './components/ModuleBoundary';
 import { usePaneSuspend } from './lib/panes';
 import { watchFaults } from './lib/faults';
+import { tellShellTheTheme } from './lib/shellTheme';
 import './index.css';
 
 /** The last line of defence: a frameless window must still be movable and closable. */
@@ -30,4 +31,7 @@ watchFaults();
 // The shell marks the small launcher and popup windows before any script runs.
 if ('__KZ_SPOTLIGHT__' in window) void import('./features/launcher/boot').then((m) => m.launcherElement()).then(draw);
 else if ('__KZ_POPUP__' in window) void import('./popup/boot').then((p) => p.popupElement()).then(draw);
-else draw(<App />);
+else {
+  tellShellTheTheme();
+  draw(<App />);
+}

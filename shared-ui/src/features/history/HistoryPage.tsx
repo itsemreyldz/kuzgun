@@ -68,7 +68,7 @@ export default function HistoryPage() {
               <h3 className="telemetry px-2 pt-3 text-ink-dim">{day.label}</h3>
               <ul>
                 {day.items.map((h) => (
-                  <li key={h.url} className="flex items-center rounded-md hover:bg-white/[0.05]">
+                  <li key={h.url} className="flex items-center rounded-md hover:bg-wash/[0.05]">
                     <button type="button" onClick={(e) => openUrl(h.url, e)} className="flex min-w-0 flex-1 cursor-pointer items-baseline gap-2 px-2 py-1.5 text-left">
                       <time className="shrink-0 font-mono text-[10px] text-ink-faint" dateTime={new Date(h.last_visit_ms).toISOString()}>
                         {clock(h.last_visit_ms).slice(0, 5)}

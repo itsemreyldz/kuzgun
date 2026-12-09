@@ -84,7 +84,7 @@ export default function SettingsPage() {
                 type="button"
                 aria-current={!query && current === s.id ? 'true' : undefined}
                 onClick={() => go(s.id)}
-                className="w-full cursor-pointer rounded-md px-2.5 py-1.5 text-left text-[13px] whitespace-nowrap text-ink-dim hover:bg-white/5 hover:text-ink aria-[current]:bg-white/8 aria-[current]:text-ink"
+                className="w-full cursor-pointer rounded-md px-2.5 py-1.5 text-left text-[13px] whitespace-nowrap text-ink-dim hover:bg-wash/5 hover:text-ink aria-[current]:bg-wash/8 aria-[current]:text-ink"
               >
                 {tx(s.title)}
               </button>

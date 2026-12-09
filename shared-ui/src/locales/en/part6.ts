@@ -18,6 +18,11 @@ const part: Dictionary = {
   "Kamerayı kapat": "Close camera",
   "Bu QR kodu bir köprü kodu değil.": "This QR code is not a bridge code.",
   "Köprü QR kodunu okut": "Scan bridge QR code",
+  "Tema modu": "Theme mode",
+  "Saf Beyaz": "Pure White",
+  "Obsidyen": "Obsidian",
+  "Sistemi izle": "Follow system",
+  "Yalnızca koyu görünümde geçerlidir.": "Applies to the dark look only.",
 };
 
 export default part;

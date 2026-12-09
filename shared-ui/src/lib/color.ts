@@ -22,6 +22,23 @@ export function contrastRatio(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
+/** `hex` mixed `share` (0-1) of the way towards black. */
+export function darken(hex: string, share: number): string {
+  if (!isHexColor(hex)) return hex;
+  const n = parseInt(hex.slice(1), 16);
+  const part = (shift: number) => Math.round(((n >> shift) & 255) * (1 - share));
+  return '#' + [16, 8, 0].map((shift) => part(shift).toString(16).padStart(2, '0')).join('').toUpperCase();
+}
+
+/** `accent`, darkened just enough to read as text (4.5:1) on every one of `surfaces`. */
+export function legibleOn(accent: string, surfaces: readonly string[]): string {
+  for (let share = 0; share < 1; share += 0.02) {
+    const colour = darken(accent, share);
+    if (surfaces.every((surface) => contrastRatio(colour, surface) >= 4.5)) return colour;
+  }
+  return '#000000';
+}
+
 /** Black or white, whichever reads better on `bg`. */
 export function readableOn(bg: string): '#000000' | '#ffffff' {
   return contrastRatio(bg, '#000000') >= contrastRatio(bg, '#ffffff') ? '#000000' : '#ffffff';

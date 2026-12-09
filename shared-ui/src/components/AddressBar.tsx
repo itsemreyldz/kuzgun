@@ -191,7 +191,7 @@ export function AddressBar() {
         >
           <ShieldIcon width={13} height={13} />
           {protecting ? tx('SHIELD ON') : tx('SHIELD OFF')}
-          {blockedHere > 0 && <span className="rounded bg-white/10 px-1 text-ink">{blockedHere}</span>}
+          {blockedHere > 0 && <span className="rounded bg-wash/10 px-1 text-ink">{blockedHere}</span>}
         </button>
         <span aria-hidden="true" className="h-4 w-px bg-line" />
         <label htmlFor="address-bar" className="sr-only">
@@ -229,7 +229,7 @@ export function AddressBar() {
           title={tx('{0} (Ctrl+D)', bookmarked ? tx('Yer imini düzenle') : tx('Yer imi ekle'))}
           disabled={!tab?.url}
           onClick={() => void useUI.getState().bookmarkCurrent()}
-          className={`grid h-6 w-6 shrink-0 cursor-pointer place-items-center rounded hover:bg-white/10 disabled:cursor-default disabled:opacity-30 ${
+          className={`grid h-6 w-6 shrink-0 cursor-pointer place-items-center rounded hover:bg-wash/10 disabled:cursor-default disabled:opacity-30 ${
             bookmarked ? 'text-warn' : 'text-ink-dim'
           }`}
         >
@@ -248,7 +248,7 @@ export function AddressBar() {
                 e.preventDefault();
                 void useUI.getState().copyText(answer.copy, tx('Sonuç panoya kopyalandı.'));
               }}
-              className="kz-spot flex min-h-9 w-full cursor-pointer items-center gap-2.5 rounded-md px-2 text-left hover:bg-white/[0.08]"
+              className="kz-spot flex min-h-9 w-full cursor-pointer items-center gap-2.5 rounded-md px-2 text-left hover:bg-wash/[0.08]"
             >
               <span className="min-w-0 truncate font-mono text-sm text-accent">{answer.text}</span>
               <span className="min-w-0 flex-1 truncate text-[11px] text-ink-faint">{answer.note}</span>
@@ -268,7 +268,7 @@ export function AddressBar() {
                 choose(s);
               }}
               onMouseEnter={() => setIndex(i)}
-              className={`flex min-h-8 cursor-pointer items-center gap-2.5 rounded-md px-2 ${i === index ? 'bg-white/[0.08]' : ''}`}
+              className={`flex min-h-8 cursor-pointer items-center gap-2.5 rounded-md px-2 ${i === index ? 'bg-wash/[0.08]' : ''}`}
             >
               <span aria-hidden="true" className="text-ink-faint">
                 {s.kind === 'bookmark' ? <StarIcon width={13} height={13} /> : s.kind === 'history' ? <ClockIcon width={13} height={13} /> : <GlobeIcon width={13} height={13} />}

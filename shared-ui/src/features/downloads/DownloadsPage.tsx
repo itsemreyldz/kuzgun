@@ -170,7 +170,7 @@ function Row({ d }: { d: DownloadItem }) {
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={percent ?? undefined}
-            className="h-1 flex-1 overflow-hidden rounded-full bg-white/10"
+            className="h-1 flex-1 overflow-hidden rounded-full bg-wash/10"
           >
             <div className="h-full origin-left bg-accent" style={{ transform: `scaleX(${(percent ?? 100) / 100})`, opacity: percent === null ? 0.35 : 1 }} />
           </div>

@@ -143,7 +143,7 @@ export default function DataReader() {
       <label
         onDragOver={(e) => e.preventDefault()}
         onDrop={drop}
-        className="block cursor-pointer rounded-md border border-dashed border-line-strong p-3 text-center text-[13px] text-ink-dim hover:bg-white/5"
+        className="block cursor-pointer rounded-md border border-dashed border-line-strong p-3 text-center text-[13px] text-ink-dim hover:bg-wash/5"
       >
         {loaded ? loaded.title : tx('CSV, JSON, SQLite veya Markdown dosyası seçin veya sürükleyin')}
         <input

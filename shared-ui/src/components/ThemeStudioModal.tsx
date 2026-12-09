@@ -1,9 +1,9 @@
 import { tx, mark } from '../lib/lang';
 import { useEffect, useState } from 'react';
 import { useUI } from '../store';
-import { contrastRatio, isHexColor, PRESETS, readableOn } from '../lib/color';
-import { applyTheme } from '../lib/theme';
-import type { Theme, ThemePreset } from '../lib/types';
+import { contrastRatio, isHexColor, legibleOn, PRESETS, readableOn } from '../lib/color';
+import { applyTheme, LIGHT_SURFACES, resolvedMode } from '../lib/theme';
+import type { Theme, ThemeMode, ThemePreset } from '../lib/types';
 import { Button, Modal } from './ui';
 
 /** The four looks: name, background and surface swatch. */
@@ -14,20 +14,30 @@ export const THEMES: [ThemePreset, string, string, string][] = [
   ['oled', mark('Saf OLED Siyah'), '#000000', '#0C0C0E'],
 ];
 
+/** The look: Pure White, Obsidian (the dark tones below), or whichever the system has. */
+const MODES: [ThemeMode, string][] = [
+  ['light', mark('Saf Beyaz')],
+  ['obsidian', mark('Obsidyen')],
+  ['system', mark('Sistemi izle')],
+];
+
 function ColorRow({
   label,
   value,
   onChange,
   min = 4.5,
+  light = false,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   /** 4.5 for text colours, 3 for fills and icons (WCAG 2.2). */
   min?: number;
+  /** Pure White shows the colour darkened until it reads (applyTheme); the ratio is of what is shown. */
+  light?: boolean;
 }) {
   const valid = isHexColor(value);
-  const ratio = valid ? contrastRatio(value, '#09090B') : 0;
+  const ratio = valid ? (light ? contrastRatio(legibleOn(value, LIGHT_SURFACES), LIGHT_SURFACES[2]) : contrastRatio(value, '#09090B')) : 0;
   return (
     <div className="flex flex-col gap-1.5">
       <span className="text-sm font-medium">{label}</span>
@@ -100,7 +110,27 @@ export function ThemeStudioModal() {
           >
             <div className="mt-4">
               <fieldset className="mb-4">
+                <legend className="mb-2 text-sm font-medium">{tx('Tema modu')}</legend>
+                <div className="grid grid-cols-3 gap-2">
+                  {MODES.map(([mode, name]) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      aria-pressed={draft.mode === mode}
+                      onClick={() => setDraft({ ...draft, mode })}
+                      className={`kz-spot flex min-h-9 cursor-pointer items-center justify-center rounded-md border px-2 text-sm ${
+                        draft.mode === mode ? 'border-accent bg-accent/10' : 'border-line hover:bg-wash/5'
+                      }`}
+                    >
+                      {tx(name)}
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
+
+              <fieldset className="mb-4">
                 <legend className="mb-2 text-sm font-medium">{tx('Görünüm')}</legend>
+                {draft.mode !== 'obsidian' && <p className="mb-2 text-xs text-ink-faint">{tx('Yalnızca koyu görünümde geçerlidir.')}</p>}
                 <div className="grid grid-cols-2 gap-2">
                   {THEMES.map(([preset, name, bg, raised]) => (
                     <button
@@ -109,7 +139,7 @@ export function ThemeStudioModal() {
                       aria-pressed={draft.preset === preset}
                       onClick={() => setDraft({ ...draft, preset })}
                       className={`kz-spot flex min-h-9 cursor-pointer items-center gap-2 rounded-md border px-3 text-sm ${
-                        draft.preset === preset ? 'border-accent bg-accent/10' : 'border-line hover:bg-white/5'
+                        draft.preset === preset ? 'border-accent bg-accent/10' : 'border-line hover:bg-wash/5'
                       }`}
                     >
                       <span className="h-4 w-6 rounded border border-line-strong" style={{ background: `linear-gradient(135deg, ${bg} 50%, ${raised} 50%)` }} aria-hidden="true" />
@@ -131,7 +161,7 @@ export function ThemeStudioModal() {
                         aria-pressed={on}
                         onClick={() => setDraft({ ...draft, accent: p.accent, ghost_accent: p.ghost })}
                         className={`flex min-h-9 cursor-pointer items-center gap-2 rounded-md border px-3 text-sm ${
-                          on ? 'border-accent bg-accent/10' : 'border-line hover:bg-white/5'
+                          on ? 'border-accent bg-accent/10' : 'border-line hover:bg-wash/5'
                         }`}
                       >
                         <span className="h-4 w-4 rounded-full" style={{ background: p.accent }} aria-hidden="true" />
@@ -144,7 +174,7 @@ export function ThemeStudioModal() {
               </fieldset>
 
               <div className="space-y-4">
-                <ColorRow label={tx('Vurgu (Kalkan, hız)')} value={draft.accent} onChange={(v) => setDraft({ ...draft, accent: v })} />
+                <ColorRow light={resolvedMode(draft.mode) === 'light'} label={tx('Vurgu (Kalkan, hız)')} value={draft.accent} onChange={(v) => setDraft({ ...draft, accent: v })} />
                 <ColorRow min={3} label={tx('Tehlike / panik')} value={draft.ghost_accent} onChange={(v) => setDraft({ ...draft, ghost_accent: v })} />
                 <div className="flex flex-col gap-1.5">
                   <label htmlFor="glass-range" className="flex justify-between text-sm font-medium">

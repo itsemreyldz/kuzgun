@@ -27,7 +27,7 @@ pub(super) fn build_main_window(app: &AppHandle, state: &AppState) -> tauri::Res
         .find(|w| w.label == "main")
         .ok_or(tauri::Error::WindowNotFound)?;
     let mut builder = WebviewWindowBuilder::from_config(app, cfg)?
-        .background_color(tauri::window::Color(9, 9, 11, 255))
+        .background_color(crate::appearance::startup_background(&state.data_dir))
         .additional_browser_args(&state.browser_args)
         // Hardens the shell's own UI only. Tauri's `freezePrototype` setting would freeze every
         // website too, which breaks ordinary page code (Google's search ends in a 404).

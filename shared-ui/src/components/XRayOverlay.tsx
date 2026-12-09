@@ -54,7 +54,7 @@ export function XRayOverlay() {
               type="button"
               onClick={() => setXray(false)}
               aria-label={tx('X-Ray’i kapat')}
-              className="min-h-11 min-w-11 cursor-pointer rounded-md text-ink-dim hover:bg-white/10 hover:text-ink"
+              className="min-h-11 min-w-11 cursor-pointer rounded-md text-ink-dim hover:bg-wash/10 hover:text-ink"
             >
               <CloseIcon className="mx-auto" />
             </button>

@@ -8,6 +8,7 @@ macro_rules! app_handlers {
         tauri::generate_handler![
             app_info,
             lang_set,
+            appearance::shell_theme,
             vault_exists,
             vault_create,
             vault_unlock,

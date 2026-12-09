@@ -120,7 +120,7 @@ export function OnboardingWizard() {
           <p className="telemetry text-accent">{tx('KUZGUN OS • KURULUM')}</p>
           <ol className="mt-3 flex gap-2" aria-label={tx('Kurulum adımları')}>
             {STEPS.map((name, i) => (
-              <li key={name} aria-current={i === step ? 'step' : undefined} className={`h-1.5 flex-1 rounded-full ${i <= step ? 'bg-accent' : 'bg-white/10'}`} title={tx(name)} />
+              <li key={name} aria-current={i === step ? 'step' : undefined} className={`h-1.5 flex-1 rounded-full ${i <= step ? 'bg-accent' : 'bg-wash/10'}`} title={tx(name)} />
             ))}
           </ol>
           <p className="mt-2 text-xs text-ink-dim">
