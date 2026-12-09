@@ -141,9 +141,10 @@ export async function startStandalone(password, { name = 'standalone', env = {},
 
   /**
    * Start again and open the vault. `press` makes the app restart itself (its own button);
-   * without it the process is ended and started anew.
+   * without it the process is ended and started anew. `open: false` leaves the lock screen alone
+   * (a vault left as a session opens by itself).
    */
-  const restart = async (press) => {
+  const restart = async (press, { open = true } = {}) => {
     const old = pids();
     if (press) {
       forgetPorts();
@@ -158,7 +159,7 @@ export async function startStandalone(password, { name = 'standalone', env = {},
       launch();
     }
     await attach();
-    await unlock();
+    if (open) await unlock();
   };
 
   try {

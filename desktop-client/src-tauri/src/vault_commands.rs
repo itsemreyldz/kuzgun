@@ -69,6 +69,7 @@ where
     *state.vault.lock() = Some(vault);
     watcher::refresh(app, state);
     research::refresh(app, state);
+    crate::autolock::rearm(app);
     Ok(out)
 }
 
@@ -82,6 +83,7 @@ pub(crate) async fn vault_create(app: AppHandle, state: State<'_, AppState>, pas
 #[tauri::command]
 pub(crate) async fn vault_unlock(app: AppHandle, state: State<'_, AppState>, password: String) -> CmdResult<VaultView> {
     let pw = SecureBytes::from_string(password);
+    let remembered = zeroize::Zeroizing::new(pw.expose().to_vec());
     // A waiting fingerprint request must not answer after the password has.
     crate::hello::superseded();
     let decoy = state.decoy_dir();
@@ -97,6 +99,7 @@ pub(crate) async fn vault_unlock(app: AppHandle, state: State<'_, AppState>, pas
     })
     .await?;
     state.decoy_session.store(used_decoy.load(Ordering::SeqCst), Ordering::SeqCst);
+    crate::autolock::after_unlock(&state, Some(&remembered));
     if !used_decoy.load(Ordering::SeqCst) {
         let dir = state.vault_dir();
         tauri::async_runtime::spawn_blocking(move || crate::hello::forget_unusable(&dir)).await.map_err(CmdError::internal)?;
@@ -109,6 +112,8 @@ pub(crate) async fn vault_unlock(app: AppHandle, state: State<'_, AppState>, pas
 #[tauri::command]
 pub(crate) fn vault_lock(app: AppHandle, state: State<'_, AppState>) {
     // Dropping the Vault zeroizes and unlocks its key.
+    crate::autolock::stop();
+    crate::autolock::forget(&state.vault_dir());
     state.keep_blocked_count();
     state.watch.stop();
     state.research.stop();
@@ -195,6 +200,8 @@ pub(crate) async fn vault_update_settings(app: AppHandle, state: State<'_, AppSt
     let _ = app.run_on_main_thread(crate::webview2::reset_throttles);
     tools::watch_games(&app, &state, settings.game_mode_auto);
     tools::pulse_changed(&app);
+    crate::autolock::rearm(&app);
+    crate::autolock::after_unlock(&state, None);
     Ok(out)
 }
 

@@ -50,6 +50,24 @@ describe('KUZGUN desktop — account containers', function () {
     assert.equal(await cookie('shop1'), '', 'another container starts signed out');
   });
 
+  it('keeps the sign-ins of a work space that asked for it apart from the account containers and the rest', async () => {
+    await add('space1', 'ws-work');
+    await read('space1', "document.cookie = 'alan=is; max-age=600'");
+    await add('space2', 'ws-work');
+    assert.equal(await cookie('space2'), 'alan=is', 'the same space is one profile');
+    await add('space3', 'ws-school');
+    assert.equal(await cookie('space3'), '', 'another space starts signed out');
+    assert.equal(await cookie('work2'), 'hesap=is', 'the account container of the same name is another profile');
+    assert.equal(await cookie('everyday'), 'hesap=gunluk', 'and the everyday one is untouched');
+    await add('space4', 'ws-work');
+    assert.equal(await cookie('space4'), 'alan=is');
+    assert.ok(existsSync(join(ROOT, 'run', 'containers', 'KuzgunData', 'containers', 'a', 'ws-work')));
+    await drop('space1');
+    await drop('space2');
+    await drop('space3');
+    await drop('space4');
+  });
+
   it('forgets a temporary tab the moment it is closed', async () => {
     await add('temp1', 'temp');
     assert.equal(await cookie('temp1'), '');

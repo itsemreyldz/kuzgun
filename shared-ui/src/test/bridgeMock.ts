@@ -326,6 +326,8 @@ export const bridgeModule = {
     helloEnable: fn(),
     helloDisable: fn(),
     helloUnlock: fn(),
+    sessionUnlock: fn(),
+    sessionEnable: fn(),
     sharesStatus: fn(),
     healthSnapshot: fn(),
     healthStop: fn(),

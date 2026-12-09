@@ -71,11 +71,28 @@ describe('KUZGUN desktop — password manager', function () {
     await shot('31-passwords');
   });
 
+  /** How long a copied secret stays: the setting a new vault leaves at "never". */
+  const clipboardClears = async (seconds) => {
+    const { data } = await invoke('vault_snapshot');
+    await invoke('vault_update_settings', { settings: { ...data.settings, clipboard_clear_secs: seconds } });
+  };
+
   it('copies the password and takes it off the clipboard again', async () => {
+    await clipboardClears(30);
     await click('[aria-label="Parolayı kopyala: Deneme"]');
     await until('copied', async () => (await invoke('e2e_clipboard')) === secret);
     assert.match(await toast(), new RegExp(`${CLIPBOARD_SECONDS} sn sonra panodan silinir`));
     await until('cleared', async () => (await invoke('e2e_clipboard')) === '', { timeout: (CLIPBOARD_SECONDS + 6) * 1000 });
+  });
+
+  it('leaves the clipboard alone when the user chose that it is never cleared, and says so', async () => {
+    await clipboardClears(0);
+    await click('[aria-label="Parolayı kopyala: Deneme"]');
+    await until('copied', async () => (await invoke('e2e_clipboard')) === secret);
+    assert.match(await toast(), /Pano kendiliğinden silinmeyecek/);
+    await new Promise((done) => setTimeout(done, (CLIPBOARD_SECONDS + 3) * 1000));
+    assert.equal(await invoke('e2e_clipboard'), secret, 'nothing took it off');
+    await clipboardClears(30);
   });
 
   it('fills the page of its own origin on request, and the page cannot ask by itself', async () => {
@@ -294,6 +311,8 @@ describe('KUZGUN desktop — extensions', function () {
     const id = await app.call('passwords_add', {
       input: { title: 'Pano', url: 'https://pano.example', username: 'ada', password: 'panoda-kalmasin', totp_secret: null, notes: '' },
     });
+    const { data } = await app.call('vault_snapshot');
+    await app.call('vault_update_settings', { settings: { ...data.settings, clipboard_clear_secs: 30 } });
     await app.call('passwords_copy', { id, field: 'password' });
     assert.equal(readFileSync(clipboard, 'utf8'), 'panoda-kalmasin');
     await flipAndRestart();

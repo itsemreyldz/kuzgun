@@ -99,7 +99,7 @@ pub async fn cards_remove(state: State<'_, AppState>, id: String) -> CmdResult<(
 #[tauri::command]
 pub async fn cards_copy(state: State<'_, AppState>, id: String) -> CmdResult<u32> {
     let number = state.with_vault(|v| Ok(Zeroizing::new(records::card(v.data(), &id)?.number.clone())))?;
-    state.copied.copy(&number)
+    state.copied.copy(&number, crate::passwords::clipboard_setting(&state)?)
 }
 
 /// Fill the open page's payment form (secure pages only).

@@ -26,8 +26,12 @@ export function sessionSlice(ctx: Context) {
         subscribe();
         if (snap) {
           if (get().phase !== 'unlocked') enterBrowser(snap);
+        } else if (info.vault_exists) {
+          set({ phase: 'locked' });
+          // A vault left as a "session" opens without the lock screen; any refusal is just the lock screen.
+          await bridge.sessionUnlock().then(enterBrowser, () => {});
         } else {
-          set({ phase: info.vault_exists ? 'locked' : 'onboarding' });
+          set({ phase: 'onboarding' });
         }
       } catch (e) {
         set({ error: toCmdError(e), phase: 'locked' });

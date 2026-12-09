@@ -17,16 +17,21 @@ use std::{sync::Arc, time::Duration};
 use tauri::{AppHandle, State};
 use zeroize::{Zeroize, Zeroizing};
 
-/// How long a copied secret stays on the clipboard.
-const CLIPBOARD_SECONDS: u32 = 30;
-
-fn clipboard_seconds() -> u32 {
-    // Test builds shorten the wait.
+/// How long a copied secret stays on the clipboard, from the setting (0 = never taken off).
+fn clear_after(setting: u32) -> u32 {
+    // Test builds shorten the 30 s choice.
     #[cfg(feature = "e2e")]
-    if let Some(seconds) = std::env::var("KUZGUN_E2E_CLIPBOARD_SECONDS").ok().and_then(|v| v.parse().ok()) {
-        return seconds;
+    if setting == 30 {
+        if let Some(seconds) = std::env::var("KUZGUN_E2E_CLIPBOARD_SECONDS").ok().and_then(|v| v.parse().ok()) {
+            return seconds;
+        }
     }
-    CLIPBOARD_SECONDS
+    setting
+}
+
+/// The open vault's choice of how long a copied secret stays.
+pub(crate) fn clipboard_setting(state: &AppState) -> CmdResult<u32> {
+    state.with_vault(|v| Ok(v.data().settings.clipboard_clear_secs))
 }
 
 /// The secret we last put on the clipboard (as a hash) and which copy it was.
@@ -66,17 +71,34 @@ impl CopiedSecret {
         }
     }
 
-    /// Put `text` on the clipboard and schedule its removal; one timer per copy.
-    pub fn copy(self: &Arc<Self>, text: &str) -> CmdResult<u32> {
+    /// Put `text` on the clipboard and schedule its removal after `setting` seconds
+    /// (0: the user chose never; it stays, also at lock and exit).
+    pub fn copy(self: &Arc<Self>, text: &str, setting: u32) -> CmdResult<u32> {
         tools::clipboard_secret(text)?;
+        Ok(self.schedule(text, setting))
+    }
+
+    /// The part after the clipboard has it: one timer per copy, none for "never".
+    fn schedule(self: &Arc<Self>, text: &str, setting: u32) -> u32 {
+        let seconds = clear_after(setting);
+        if seconds == 0 {
+            // Not ours to take off any more: an older copy's timer must not do it either.
+            self.forget();
+            return 0;
+        }
         let number = self.remember(text);
-        let seconds = clipboard_seconds();
         let me = self.clone();
         std::thread::spawn(move || {
             std::thread::sleep(Duration::from_secs(seconds.into()));
             me.wipe_if_due(Some(number));
         });
-        Ok(seconds)
+        seconds
+    }
+
+    fn forget(&self) {
+        let mut state = self.0.lock();
+        state.0 += 1;
+        state.1 = None;
     }
 }
 
@@ -164,7 +186,7 @@ pub async fn passwords_copy(state: State<'_, AppState>, id: String, field: Field
             }
         })
     })?;
-    Ok(Copied { clears_in: state.copied.copy(&text)?, valid_for })
+    Ok(Copied { clears_in: state.copied.copy(&text, clipboard_setting(&state)?)?, valid_for })
 }
 
 /// Copy a freshly generated password; it is cleared like a saved one.
@@ -173,7 +195,7 @@ pub async fn passwords_copy_text(state: State<'_, AppState>, text: String) -> Cm
     if text.chars().count() > passwords::MAX_LENGTH {
         return Err(CmdError::new("invalid_input", "text too long"));
     }
-    state.copied.copy(&text)
+    state.copied.copy(&text, clipboard_setting(&state)?)
 }
 
 #[tauri::command]
@@ -327,5 +349,26 @@ mod tests {
         assert!(!copied.due(None, None));
         copied.remember("five");
         assert!(copied.due(None, Some("five")), "lock and exit clear it");
+    }
+
+    #[test]
+    fn never_means_never_taken_off_even_at_lock_and_exit() {
+        let copied = Arc::new(CopiedSecret::default());
+        assert_eq!(copied.schedule("secret", 0), 0);
+        assert!(!copied.due(None, Some("secret")), "nothing is ours to clear");
+        // An earlier timed copy is let go of too: its timer finds a newer state.
+        let earlier = copied.remember("older");
+        assert_eq!(copied.schedule("newer", 0), 0);
+        assert!(!copied.due(Some(earlier), Some("older")));
+        assert!(!copied.due(None, Some("newer")));
+    }
+
+    #[test]
+    fn a_chosen_time_is_the_time_and_is_remembered_for_lock_and_exit() {
+        let copied = Arc::new(CopiedSecret::default());
+        assert_eq!(copied.schedule("secret", 7200), 7200);
+        assert!(copied.due(None, Some("secret")), "lock and exit clear a timed copy");
+        assert_eq!(clear_after(300), 300);
+        assert_eq!(clear_after(0), 0);
     }
 }

@@ -2,6 +2,7 @@
 // text is fetched for that note alone; a card number never reaches the interface.
 
 import { tx } from '../lib/lang';
+import { copiedNote } from '../lib/clipboard';
 import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
 import { activeTab, useUI } from '../store';
 import { bridge, toCmdError } from '../lib/bridge';
@@ -204,7 +205,7 @@ export default function RecordsDrawer() {
                   </span>
                 </span>
                 <Button onClick={() => void fill(c)}>{tx('Doldur')}</Button>
-                <Button variant="quiet" onClick={() => run(bridge.cardsCopy(c.id), tx('Kart numarası kopyalandı; birazdan panodan silinir.'))}>
+                <Button variant="quiet" onClick={() => void bridge.cardsCopy(c.id).then((seconds) => say(copiedNote(tx('Kart numarası'), seconds)), complain)}>
                   {tx('Kopyala')}
                 </Button>
                 <IconButton label={tx('{0} kartını sil', c.label)} onClick={() => run(bridge.cardsRemove(c.id), tx('Kart silindi.'))}>

@@ -7,14 +7,26 @@ use std::time::Duration;
 
 /// Containers whose sign-ins are kept between sessions.
 pub const KEPT: [&str; 3] = ["work", "personal", "shopping"];
+/// The work spaces; one that keeps its sign-ins apart has a container named `ws-<space>`.
+const SPACES: [&str; 5] = ["daily", "work", "school", "research", "game"];
 /// A throw-away profile of one tab.
 pub const TEMPORARY: &str = "temp";
 const ROOT: &str = "containers";
 /// Present while folders still have to be deleted.
 const WIPE_MARK: &str = "containers.wipe";
 
+/// A container whose sign-ins are kept between sessions: an account one or a work space's own.
+pub fn is_kept(container: &str) -> bool {
+    KEPT.contains(&container) || container.strip_prefix("ws-").is_some_and(|space| SPACES.contains(&space))
+}
+
+/// Every kept container there can be.
+pub fn kept_all() -> Vec<String> {
+    KEPT.iter().map(|c| c.to_string()).chain(SPACES.iter().map(|s| format!("ws-{s}"))).collect()
+}
+
 pub fn known(container: &str) -> bool {
-    container.is_empty() || container == TEMPORARY || KEPT.contains(&container)
+    container.is_empty() || container == TEMPORARY || is_kept(container)
 }
 
 /// The profile folder of a page; `None` for the everyday profile. The second
@@ -23,7 +35,7 @@ pub fn folder(data_dir: &Path, container: &str, tab: &str, decoy: bool) -> Optio
     let root = data_dir.join(ROOT);
     if container == TEMPORARY {
         Some(root.join("temp").join(tab))
-    } else if KEPT.contains(&container) {
+    } else if is_kept(container) {
         Some(root.join(if decoy { "b" } else { "a" }).join(container))
     } else {
         None
@@ -106,6 +118,25 @@ mod tests {
         assert_eq!(folder(dir, "work", "t1", false), folder(dir, "work", "t2", false));
         assert_ne!(folder(dir, "work", "t1", false), folder(dir, "work", "t1", true));
         assert_ne!(folder(dir, "temp", "t1", false), folder(dir, "temp", "t2", false));
+    }
+
+    #[test]
+    fn a_work_space_can_keep_its_sign_ins_apart_and_nothing_else_passes_for_one() {
+        let dir = Path::new("data");
+        for space in ["daily", "work", "school", "research", "game"] {
+            let name = format!("ws-{space}");
+            assert!(known(&name) && is_kept(&name), "{name}");
+            assert!(folder(dir, &name, "t1", false).is_some());
+            assert_eq!(folder(dir, &name, "t1", false), folder(dir, &name, "t2", false));
+            assert_ne!(folder(dir, &name, "t1", false), folder(dir, &name, "t1", true));
+        }
+        assert_ne!(folder(dir, "ws-work", "t", false), folder(dir, "work", "t", false), "not the account container of the same name");
+        assert_ne!(folder(dir, "ws-work", "t", false), folder(dir, "ws-school", "t", false));
+        for bad in ["ws-ghost", "ws-", "ws-..", "ws-work/..", "ws-Work", "WS-work", "ws-work "] {
+            assert!(!known(bad) && folder(dir, bad, "t", false).is_none(), "{bad:?}");
+        }
+        assert_eq!(kept_all().len(), 8);
+        assert!(kept_all().iter().all(|c| is_kept(c)));
     }
 
     #[test]

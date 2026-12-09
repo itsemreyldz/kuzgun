@@ -229,7 +229,7 @@ pub async fn spotlight_notes(app: AppHandle, state: State<'_, AppState>) -> CmdR
 #[tauri::command]
 pub fn spotlight_copy(state: State<'_, AppState>, id: String) -> CmdResult<u32> {
     let password = state.with_vault(|v| Ok(zeroize::Zeroizing::new(core_vault::passwords::find(v.data(), &id)?.password.clone())))?;
-    state.copied.copy(&password)
+    state.copied.copy(&password, crate::passwords::clipboard_setting(&state)?)
 }
 
 #[tauri::command]

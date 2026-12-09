@@ -2,6 +2,8 @@ import { tx } from './lib/lang';
 import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { isLive, nextSleepAt, nextSuspendAt, useUI, visibleIds } from './store';
 import { spaceTunnel } from './features/addons/tunnelRoute';
+import { applyTheme } from './lib/theme';
+import { accentFor, isolationContainer } from './lib/workspaces';
 import { bridge } from './lib/bridge';
 import { installSpotlight } from './lib/spotlight';
 import { TabStrip } from './components/TabStrip';
@@ -77,15 +79,26 @@ function usePaneTabs() {
   const cards = useUI((s) => s.canvasPages);
   // Everything shown in a tunnelled work space goes through its tunnel.
   const around = useUI(spaceTunnel);
+  // A work space that keeps its sign-ins apart opens its tabs in a container of its own.
+  const apart = useUI((s) => (s.vault ? isolationContainer(s.vault.data.settings, s.space) : ''));
   const live = phase === 'unlocked' && !ghost;
   useEffect(() => {
     // A sleeping or blocked tab sends no address: its webview is discarded.
-    const pages = tabs.map((t) => ({ id: t.id, url: isLive(t) ? t.url : '', isPrivate: t.isPrivate, container: t.container, tunnel: t.tunnel || around, kept: t.kept }));
+    const pages = tabs.map((t) => ({ id: t.id, url: isLive(t) ? t.url : '', isPrivate: t.isPrivate, container: t.container || (t.isPrivate ? undefined : apart) || undefined, tunnel: t.tunnel || around, kept: t.kept }));
     // Pinned apps the user opened keep their page until they are unpinned.
     const apps = dock.map((url) => ({ id: dockPaneId(url), url, isPrivate: false, tunnel: around }));
     const boards = cards.map((c) => ({ ...c, isPrivate: false, tunnel: around }));
     panes.setTabs(live ? [...pages, ...apps, ...boards] : []);
-  }, [tabs, dock, cards, around, live]);
+  }, [tabs, dock, cards, around, apart, live]);
+}
+
+/** The colour of the work space that is open, for as long as it is. */
+function useWorkspaceAccent() {
+  const accent = useUI((s) => (s.vault ? accentFor(s.vault.data.settings, s.space, s.vault.data.theme.accent) : null));
+  const theme = useUI((s) => s.vault?.data.theme);
+  useEffect(() => {
+    if (theme && accent) applyTheme({ ...theme, accent });
+  }, [theme, accent]);
 }
 
 /** One timer for the next tab that becomes due, instead of polling. */
@@ -361,6 +374,7 @@ export default function App() {
 
   useShortcuts();
   usePaneTabs();
+  useWorkspaceAccent();
   useCaptureGuard();
   const gameMode = useUI((s) => s.pulse.active);
 

@@ -31,6 +31,7 @@ use tauri_plugin_updater::UpdaterExt;
 
 mod addons;
 mod appearance;
+mod autolock;
 mod agent;
 mod alias;
 mod backup;

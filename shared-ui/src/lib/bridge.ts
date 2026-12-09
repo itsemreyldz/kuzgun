@@ -325,6 +325,9 @@ export const bridge = {
   helloEnable: (password: string) => call<void>('hello_enable', { password }),
   helloDisable: () => call<void>('hello_disable'),
   helloUnlock: () => call<VaultView>('hello_unlock'),
+  /** Open a vault that was left as a session, without the password. */
+  sessionUnlock: () => call<VaultView>('session_unlock'),
+  sessionEnable: (password: string) => call<void>('session_enable', { password }),
   sharesStatus: () => call<SharesStatus | null>('shares_status'),
   sharesCreate: (password: string, needed: number, total: number) => call<string[]>('shares_create', { password, needed, total }),
   sharesRemove: () => call<void>('shares_remove'),

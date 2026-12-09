@@ -13,6 +13,8 @@ import type { Settings } from '../../lib/types';
 import { useUI } from '../../store';
 import { UpdateSettings } from '../updates/UpdateSettings';
 import { KeyMap } from '../keyboard/KeyMap';
+import { AutoLockSetting } from '../autolock/AutoLockSetting';
+import { WorkspaceSettings } from '../workspaces/WorkspaceSettings';
 
 type Key<T> = { [K in keyof Settings]: Settings[K] extends T ? K : never }[keyof Settings];
 
@@ -118,6 +120,13 @@ export const SECTIONS: Section[] = [
       toggle('lookalike_warning', mark('Taklit adres uyarısı'), mark('Tanıdık bir siteyi taklit eden adresleri açmadan önce sorar')),
       toggle('public_wifi_shield', mark('Parolasız Wi-Fi koruması'), mark('Herkese açık ağda şifresiz sayfaları açmadan önce sorar')),
       toggle('capture_guard', mark('Ekran görüntüsünden gizle'), mark('Kasa veya gizli sekme açıkken pencere kayıtlarda siyah görünür')),
+      {
+        kind: 'select',
+        key: 'clipboard_clear_secs',
+        label: mark('Panodaki parola ne kadar kalsın'),
+        hint: mark('Kopyaladığınız parola, kart ve kod bu süre sonra panodan silinir'),
+        options: () => [[0, tx('Hiç silinmesin')], [30, tx('{0} saniye', 30)], [300, tx('{0} dakika', 5)], [3600, tx('1 saat')], [7200, tx('{0} saat', 2)]],
+      },
       toggle('save_history', mark('Geçmişi kaydet')),
       toggle('recall', mark('Yerel hafıza'), mark('Okuduğunuz sayfaların yazısını şifreli saklar; sonra içinde geçenle ararsınız. Gizli sekmeler girmez'), (s) => !s.save_history),
     ],
@@ -175,9 +184,16 @@ export const SECTIONS: Section[] = [
     ],
   },
   {
+    id: 'workspaces',
+    title: mark('Çalışma alanları'),
+    note: mark('Her alan çubuğu, rengi ve oturumları için kendi seçimini yapabilir.'),
+    rows: [{ kind: 'custom', id: 'workspaces', label: mark('Çalışma alanları'), render: () => <WorkspaceSettings /> }],
+  },
+  {
     id: 'vault',
     title: mark('Kasa'),
     rows: [
+      { kind: 'custom', id: 'autolock', label: mark('Otomatik kilit'), render: () => <AutoLockSetting /> },
       { kind: 'custom', id: 'hello', label: mark('Parmak iziyle açma'), render: () => <HelloSetting /> },
       { kind: 'custom', id: 'recovery', label: mark('Kurtarma paketi'), render: () => <RecoverySetting /> },
       { kind: 'custom', id: 'shares', label: mark('Parola kurtarma parçaları'), render: () => <SharesSetting /> },

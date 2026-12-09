@@ -1,6 +1,7 @@
 // Emergency recovery parts: the way back in when the master password is forgotten.
 
 import { useEffect, useState, type FormEvent } from 'react';
+import { copiedShort } from '../lib/clipboard';
 import { errorText } from '../i18n';
 import { bridge, toCmdError } from '../lib/bridge';
 import { tx } from '../lib/lang';
@@ -47,7 +48,7 @@ export function SharesSetting() {
   };
 
   const copy = (text: string) =>
-    void bridge.passwordsCopyText(text).then((seconds) => say(tx('Kopyalandı; pano {0} saniye sonra silinir.', seconds)), complain);
+    void bridge.passwordsCopyText(text).then((seconds) => say(copiedShort(seconds)), complain);
 
   if (parts) {
     return (

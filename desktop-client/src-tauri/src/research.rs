@@ -64,7 +64,7 @@ pub(crate) fn status(state: &AppState) -> &'static str {
 }
 
 #[cfg(windows)]
-fn idle_ms() -> u64 {
+pub(crate) fn idle_ms() -> u64 {
     use windows::Win32::System::SystemInformation::GetTickCount;
     use windows::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
     let mut last = LASTINPUTINFO { cbSize: std::mem::size_of::<LASTINPUTINFO>() as u32, dwTime: 0 };
@@ -78,7 +78,7 @@ fn idle_ms() -> u64 {
 }
 
 #[cfg(not(windows))]
-fn idle_ms() -> u64 {
+pub(crate) fn idle_ms() -> u64 {
     0
 }
 

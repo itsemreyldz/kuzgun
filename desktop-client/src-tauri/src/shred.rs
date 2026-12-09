@@ -68,12 +68,7 @@ pub(crate) async fn wipe_all(app: &AppHandle, state: &AppState) {
     }
     let decoy = state.decoy_session.load(Ordering::SeqCst);
     let mut profiles = vec![String::new()];
-    profiles.extend(
-        containers::KEPT
-            .iter()
-            .filter(|c| containers::folder(&state.data_dir, c, "", decoy).is_some_and(|f| f.exists()))
-            .map(|c| c.to_string()),
-    );
+    profiles.extend(containers::kept_all().into_iter().filter(|c| containers::folder(&state.data_dir, c, "", decoy).is_some_and(|f| f.exists())));
     let app = app.clone();
     // A wipe that fails must not keep the vault shut; it is tried again at the next opening.
     let _ = tauri::async_runtime::spawn_blocking(move || {

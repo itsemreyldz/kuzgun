@@ -2,6 +2,7 @@
 // one entry at a time, and only to edit it; copying happens inside the shell.
 
 import { AliasSection } from '../features/passwords/AliasSection';
+import { copiedNote } from '../lib/clipboard';
 import { PasskeySection } from '../features/passwords/PasskeySection';
 import { tx, mark, locale } from '../lib/lang';
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
@@ -45,7 +46,7 @@ async function copy(entry: CredentialMeta, field: SecretField) {
   try {
     const { clears_in, valid_for } = await bridge.passwordsCopy(entry.id, field);
     const what = field === 'username' ? tx('Kullanıcı adı') : field === 'password' ? tx('Parola') : tx('Kod ({0} sn geçerli)', valid_for);
-    say(tx('{0} kopyalandı. {1} sn sonra panodan silinir.', what, clears_in));
+    say(copiedNote(what, clears_in));
   } catch (e) {
     complain(e);
   }
@@ -155,7 +156,7 @@ function EntryForm({ editing, onDone }: { editing: Editing; onDone: () => void }
             variant="quiet"
             disabled={!input.password}
             onClick={() =>
-              void bridge.passwordsCopyText(input.password).then((s) => say(tx('Parola kopyalandı. {0} sn sonra panodan silinir.', s)), complain)
+              void bridge.passwordsCopyText(input.password).then((s) => say(copiedNote(tx('Parola'), s)), complain)
             }
           >
             {tx('Üretileni kopyala')}

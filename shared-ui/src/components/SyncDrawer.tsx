@@ -2,6 +2,7 @@
 // encrypted file. Loaded only when opened (React.lazy).
 
 import { tx } from '../lib/lang';
+import { copiedNote } from '../lib/clipboard';
 import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react';
 import { useUI } from '../store';
 import { bridge } from '../lib/bridge';
@@ -48,7 +49,7 @@ const openTheirs = (r: SyncReport) => useUI.getState().addAsleep(r.tabs);
 /** Copied through the shell, so it is cleared from the clipboard again. */
 const copy = (text: string, what: string) =>
   void bridge.passwordsCopyText(text).then(
-    (s) => useUI.getState().showToast(tx('{0} kopyalandı. {1} sn sonra panodan silinir.', what, s)),
+    (s) => useUI.getState().showToast(copiedNote(what, s)),
     (e: unknown) => useUI.getState().showToast(problem(e)),
   );
 

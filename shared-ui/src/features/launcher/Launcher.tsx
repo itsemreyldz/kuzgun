@@ -1,6 +1,7 @@
 // The quick launcher window: search the vault, calculate, translate, ask.
 
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { copiedShort } from '../../lib/clipboard';
 import { Button } from '../../components/ui';
 import { errorText } from '../../i18n';
 import { bridge, toCmdError } from '../../lib/bridge';
@@ -40,7 +41,7 @@ export default function Launcher({ locked }: { locked: boolean }) {
 
   const act = (hit: LauncherHit) => {
     if (hit.kind === 'login') {
-      void bridge.spotlightCopy(hit.id).then((seconds) => setSay(tx('Kopyalandı; pano {0} saniye sonra silinir.', seconds)), complain);
+      void bridge.spotlightCopy(hit.id).then((seconds) => setSay(copiedShort(seconds)), complain);
     } else if (hit.kind === 'note') {
       void bridge.spotlightNotes().catch(complain);
     } else {

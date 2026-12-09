@@ -196,6 +196,8 @@ macro_rules! app_handlers {
             vault_records::persona_fill,
             vault_records::account_closing_page,
             passwords::passwords_fill_code,
+            crate::autolock::session_enable,
+            crate::autolock::session_unlock,
             hello::hello_status,
             hello::hello_enable,
             hello::hello_disable,
