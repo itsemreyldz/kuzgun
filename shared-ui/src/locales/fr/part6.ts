@@ -30,6 +30,12 @@ const part: Dictionary = {
   "Sekmeler ve adres çubuğu tek satırda olur; az kullanılan araçlar “Diğer araçlar” menüsüne girer": "Les onglets et la barre d'adresse tiennent sur une ligne ; les outils rares passent dans le menu « Autres outils »",
   "Tüm sekmeleri göster": "Afficher tous les onglets",
   "Sekme özeti": "Aperçu des onglets",
+  "Yeni sekmede aç": "Ouvrir dans un nouvel onglet",
+  "Yer imleri çubuğu": "Barre de favoris",
+  "Yer imleri çubuğunu aç/kapat": "Afficher ou masquer la barre de favoris",
+  "Bu sayfayı yer imlerine ekle": "Ajouter cette page aux favoris",
+  "Henüz yer imi yok: adres çubuğundaki ★ ile ekleyin.": "Aucun favori pour l'instant : ajoutez-en un avec le ★ de la barre d'adresse.",
+  "Kayıtlı sayfalar araç çubuğunun altında tek satırda durur · Ctrl+Shift+B": "Les pages enregistrées tiennent sur une ligne sous la barre d'outils · Ctrl+Maj+B",
 };
 
 export default part;

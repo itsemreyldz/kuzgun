@@ -30,6 +30,12 @@ const part: Dictionary = {
   "Sekmeler ve adres çubuğu tek satırda olur; az kullanılan araçlar “Diğer araçlar” menüsüne girer": "Las pestañas y la barra de direcciones comparten una línea; las herramientas poco usadas pasan al menú «Más herramientas»",
   "Tüm sekmeleri göster": "Mostrar todas las pestañas",
   "Sekme özeti": "Resumen de pestañas",
+  "Yeni sekmede aç": "Abrir en una pestaña nueva",
+  "Yer imleri çubuğu": "Barra de marcadores",
+  "Yer imleri çubuğunu aç/kapat": "Mostrar u ocultar la barra de marcadores",
+  "Bu sayfayı yer imlerine ekle": "Añadir esta página a marcadores",
+  "Henüz yer imi yok: adres çubuğundaki ★ ile ekleyin.": "Aún no hay marcadores: añada uno con la ★ de la barra de direcciones.",
+  "Kayıtlı sayfalar araç çubuğunun altında tek satırda durur · Ctrl+Shift+B": "Las páginas guardadas van en una línea bajo la barra de herramientas · Ctrl+Mayús+B",
 };
 
 export default part;

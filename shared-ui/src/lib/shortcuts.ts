@@ -18,7 +18,7 @@ const PLAIN: Record<string, ShortcutAction> = {
   j: 'downloads',
   k: 'palette',
 };
-const SHIFTED: Record<string, ShortcutAction> = { n: 'new_private_tab', r: 'reload', t: 'reopen_tab', x: 'ghost' };
+const SHIFTED: Record<string, ShortcutAction> = { n: 'new_private_tab', r: 'reload', t: 'reopen_tab', x: 'ghost', b: 'bookmarks_bar' };
 
 /** Page tools sit on Alt alone. */
 const ALTERNATE: Record<string, ShortcutAction> = { d: 'force_dark', s: 'read_area', q: 'qr_code', r: 'reading' };
@@ -33,6 +33,7 @@ export const SHORTCUTS: [ShortcutAction, string, string][] = [
   ['reload', 'ctrl+r', mark('Yenile')],
   ['bookmark', 'ctrl+d', mark('Yer imine ekle')],
   ['bookmarks', 'ctrl+b', mark('Yer imleri')],
+  ['bookmarks_bar', 'ctrl+shift+b', mark('Yer imleri çubuğu')],
   ['history', 'ctrl+h', mark('Geçmiş')],
   ['downloads', 'ctrl+j', mark('İndirmeler')],
   ['palette', 'ctrl+k', mark('Komut paleti')],

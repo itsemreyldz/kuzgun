@@ -26,10 +26,11 @@ const ratio = (a, b) => {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (hi + 0.05) / (lo + 0.05);
 };
-const setLook = async ({ mode, compact }) => {
+const setLook = async ({ mode, compact, bar }) => {
   const view = await app.call('vault_snapshot');
   if (mode) await app.call('vault_update_theme', { theme: { ...view.data.theme, mode } });
   if (compact !== undefined) await app.call('vault_update_settings', { settings: { ...view.data.settings, compact_bar: compact } });
+  if (bar !== undefined) await app.call('vault_update_settings', { settings: { ...(await app.call('vault_snapshot')).data.settings, bookmarks_bar: bar } });
   await app.restart();
   await app.waitFor('#address-bar');
 };
@@ -93,6 +94,17 @@ describe('KUZGUN desktop — the look', function () {
     assert.equal(h.top, `${h.height}px`);
     await shot('compact');
     await app.click('button[aria-label="Diğer araçlar"]');
+  });
+
+  it('the bookmarks bar adds one thin line under the one-line bar, and the height is published', async () => {
+    await setLook({ compact: false, bar: true });
+    const h = await header();
+    assert.ok(h.height >= 108 && h.height <= 118, `three rows: ${h.height}`);
+    assert.equal(h.top, `${h.height}px`);
+    assert.equal(await app.evaluate(`!!document.querySelector('header [role="toolbar"][aria-label="Yer imleri çubuğu"]')`), true);
+    await shot('bookmarks-bar');
+    await setLook({ bar: false });
+    assert.equal(await app.evaluate(`!document.querySelector('[data-testid="bookmarks-bar"]')`), true);
   });
 
   it('the tab overview shows every tab as a card', async () => {

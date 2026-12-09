@@ -1,6 +1,7 @@
 import { tx } from '../lib/lang';
 import { useState } from 'react';
 import { activeTab, useUI } from '../store';
+import { useBookmarksBarOn } from './BookmarksBar';
 import { Menu, type MenuItem } from './Menu';
 import { openRing } from './RadialCommandRing';
 import { IconButton } from './ui';
@@ -33,6 +34,7 @@ export function MoreButton({ compact = false }: { compact?: boolean }) {
   const [at, setAt] = useState<{ x: number; y: number } | null>(null);
   const xray = useUI((s) => s.xray);
   const dark = useUI((s) => activeTab(s)?.dark ?? false);
+  const barOn = useBookmarksBarOn();
 
   const items = (): MenuItem[] => {
     const s = useUI.getState();
@@ -48,6 +50,7 @@ export function MoreButton({ compact = false }: { compact?: boolean }) {
     return [
       ...tucked,
       { label: tx('Yer imleri'), icon: <StarIcon width={14} height={14} />, hint: 'Ctrl+B', separated: compact, run: () => s.setPanel('bookmarks') },
+      { label: tx('Yer imleri çubuğu'), icon: <StarIcon width={14} height={14} />, hint: 'Ctrl+Shift+B', checked: barOn, run: () => s.toggleBookmarksBar() },
       { label: tx('Geçmiş'), icon: <ClockIcon width={14} height={14} />, hint: 'Ctrl+H', run: () => s.openHistory() },
       { label: tx('X-Ray aç/kapat'), icon: <EyeIcon width={14} height={14} />, checked: xray, separated: true, run: () => s.toggleXray() },
       { label: tx('Sayfa araçları'), icon: <ScanIcon width={14} height={14} />, run: () => s.setPanel('page') },

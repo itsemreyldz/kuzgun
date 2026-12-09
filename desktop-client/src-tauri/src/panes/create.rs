@@ -32,7 +32,7 @@ pub(super) const PANE_SCRIPT: &str = r#"
   // Browser shortcuts while a page has the keyboard. WebView2 handles these natively
   // before they reach the page; this is the path for the other engines.
   const KEYS = { t: 'new_tab', w: 'close_tab', l: 'focus_address', r: 'reload', d: 'bookmark', b: 'bookmarks', h: 'history', j: 'downloads', k: 'palette' };
-  const SHIFT_KEYS = { n: 'new_private_tab', r: 'reload', t: 'reopen_tab', x: 'ghost' };
+  const SHIFT_KEYS = { n: 'new_private_tab', r: 'reload', t: 'reopen_tab', x: 'ghost', b: 'bookmarks_bar' };
   const ALT_KEYS = { d: 'force_dark', s: 'read_area', q: 'qr_code', r: 'reading' };
   addEventListener('keydown', (e) => {
     if (!e.isTrusted) return;

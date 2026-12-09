@@ -9,6 +9,7 @@ import { AMBIENTS, ambientOf } from '../lib/ambient';
 import { CONTAINERS, openLabel } from '../lib/containers';
 import { AddressBar } from './AddressBar';
 import { Menu, type MenuItem } from './Menu';
+import { BookmarksBar, useBookmarksBarOn } from './BookmarksBar';
 import { MoreButton } from './MoreMenu';
 import { TabStrip } from './TabStrip';
 import { IconButton, Kbd, Telemetry } from './ui';
@@ -342,6 +343,7 @@ export function TopBar() {
   const statusHidden = useUI((s) => s.vault?.data.settings.show_status_bar === false);
   const siteTint = useSiteTint();
   const header = useTopHeight();
+  const barOn = useBookmarksBarOn();
 
   const navigation = <NavigationButtons />;
   const status = (
@@ -439,6 +441,7 @@ export function TopBar() {
           {lock}
         </div>
       )}
+      {barOn && <BookmarksBar />}
     </header>
   );
 }

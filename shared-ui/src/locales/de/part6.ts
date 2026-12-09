@@ -30,6 +30,12 @@ const part: Dictionary = {
   "Sekmeler ve adres çubuğu tek satırda olur; az kullanılan araçlar “Diğer araçlar” menüsüne girer": "Tabs und Adressleiste teilen sich eine Zeile; selten genutzte Werkzeuge wandern ins Menü „Weitere Werkzeuge“",
   "Tüm sekmeleri göster": "Alle Tabs anzeigen",
   "Sekme özeti": "Tab-Übersicht",
+  "Yeni sekmede aç": "In neuem Tab öffnen",
+  "Yer imleri çubuğu": "Lesezeichenleiste",
+  "Yer imleri çubuğunu aç/kapat": "Lesezeichenleiste ein- oder ausblenden",
+  "Bu sayfayı yer imlerine ekle": "Diese Seite zu den Lesezeichen hinzufügen",
+  "Henüz yer imi yok: adres çubuğundaki ★ ile ekleyin.": "Noch keine Lesezeichen: Mit dem ★ in der Adressleiste hinzufügen.",
+  "Kayıtlı sayfalar araç çubuğunun altında tek satırda durur · Ctrl+Shift+B": "Gespeicherte Seiten stehen in einer Zeile unter der Symbolleiste · Strg+Umschalt+B",
 };
 
 export default part;

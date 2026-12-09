@@ -30,6 +30,12 @@ const part: Dictionary = {
   "Sekmeler ve adres çubuğu tek satırda olur; az kullanılan araçlar “Diğer araçlar” menüsüne girer": "Вкладки и адресная строка в одной строке; редкие инструменты уходят в меню «Другие инструменты»",
   "Tüm sekmeleri göster": "Показать все вкладки",
   "Sekme özeti": "Обзор вкладок",
+  "Yeni sekmede aç": "Открыть в новой вкладке",
+  "Yer imleri çubuğu": "Панель закладок",
+  "Yer imleri çubuğunu aç/kapat": "Показать или скрыть панель закладок",
+  "Bu sayfayı yer imlerine ekle": "Добавить эту страницу в закладки",
+  "Henüz yer imi yok: adres çubuğundaki ★ ile ekleyin.": "Закладок пока нет: добавьте их кнопкой ★ в адресной строке.",
+  "Kayıtlı sayfalar araç çubuğunun altında tek satırda durur · Ctrl+Shift+B": "Сохранённые страницы в одну строку под панелью инструментов · Ctrl+Shift+B",
 };
 
 export default part;

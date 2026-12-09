@@ -181,6 +181,17 @@ export function librarySlice(ctx: Context) {
 
     closeSummary: () => set((s) => ({ summary: emptySummary, panel: s.panel === 'summary' ? null : s.panel })),
 
+    toggleBookmarksBar() {
+      const settings = get().vault?.data.settings;
+      if (!settings) return;
+      const own = settings.workspaces[get().space];
+      void get().saveSettings(
+        own && own.bookmarks_bar !== null
+          ? { ...settings, workspaces: { ...settings.workspaces, [get().space]: { ...own, bookmarks_bar: !own.bookmarks_bar } } }
+          : { ...settings, bookmarks_bar: !settings.bookmarks_bar },
+      );
+    },
+
     async bookmarkCurrent() {
       const tab = activeTab(get());
       if (!tab?.url) {

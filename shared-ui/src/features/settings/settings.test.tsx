@@ -90,6 +90,16 @@ describe('kuzgun://settings', () => {
     expect(within(page).getByRole('switch', { name: 'Sekme uyutma' })).toBeInTheDocument();
   });
 
+  it('has a switch for the bookmarks bar', async () => {
+    b.updateSettings.mockImplementation(async (settings) => makeVault({ settings }));
+    render(<SettingsPage />);
+    const user = userEvent.setup();
+    const sw = screen.getByRole('switch', { name: 'Yer imleri çubuğu' });
+    expect(sw).toHaveAttribute('aria-checked', 'false');
+    await user.click(sw);
+    await waitFor(() => expect(b.updateSettings).toHaveBeenCalledWith(expect.objectContaining({ bookmarks_bar: true })));
+  });
+
   it('has a switch for the one-line toolbar', async () => {
     b.updateSettings.mockImplementation(async (settings) => makeVault({ settings }));
     render(<SettingsPage />);

@@ -30,6 +30,12 @@ const part: Dictionary = {
   "Sekmeler ve adres çubuğu tek satırda olur; az kullanılan araçlar “Diğer araçlar” menüsüne girer": "Tabs and the address bar share one line; rarely used tools move into the More menu",
   "Tüm sekmeleri göster": "Show all tabs",
   "Sekme özeti": "Tab overview",
+  "Yeni sekmede aç": "Open in new tab",
+  "Yer imleri çubuğu": "Bookmarks bar",
+  "Yer imleri çubuğunu aç/kapat": "Show or hide the bookmarks bar",
+  "Bu sayfayı yer imlerine ekle": "Add this page to bookmarks",
+  "Henüz yer imi yok: adres çubuğundaki ★ ile ekleyin.": "No bookmarks yet: add one with the ★ in the address bar.",
+  "Kayıtlı sayfalar araç çubuğunun altında tek satırda durur · Ctrl+Shift+B": "Saved pages sit in one line under the toolbar · Ctrl+Shift+B",
 };
 
 export default part;

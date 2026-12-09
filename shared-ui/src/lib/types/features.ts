@@ -204,6 +204,7 @@ export type ShortcutAction =
   | 'read_area'
   | 'qr_code'
   | 'reopen_tab'
+  | 'bookmarks_bar'
   /** Keyboard mode: the next tab at once, without the switcher. */
   | 'tab_left'
   | 'tab_right';

@@ -76,6 +76,7 @@ export const SECTIONS: Section[] = [
       toggle('high_contrast', mark('Yüksek kontrast'), mark('Çizgiler ve yazılar daha belirgin olur')),
       toggle('show_status_bar', mark('Alt durum çubuğu'), mark('Kapatınca sayfa pencerenin altına kadar uzar')),
       toggle('compact_bar', mark('Tek satırlı araç çubuğu'), mark('Sekmeler ve adres çubuğu tek satırda olur; az kullanılan araçlar “Diğer araçlar” menüsüne girer')),
+      toggle('bookmarks_bar', mark('Yer imleri çubuğu'), mark('Kayıtlı sayfalar araç çubuğunun altında tek satırda durur · Ctrl+Shift+B')),
       toggle('vertical_tabs', mark('Dikey sekmeler'), mark('Sekmeleri solda alt alta gösterir')),
       toggle('group_tabs', mark('Aynı siteyi grupla'), mark('Aynı sitenin sekmeleri renkli bir başlık altında toplanır')),
       toggle('restore_session', mark('Son sekmeleri geri aç'), mark('Kapalıyken yeni sekmede “Neredeydim?” kartıyla sorulur')),

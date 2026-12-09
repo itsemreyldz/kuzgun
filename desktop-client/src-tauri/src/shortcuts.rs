@@ -20,6 +20,7 @@ pub enum Shortcut {
     Reload,
     Bookmark,
     Bookmarks,
+    BookmarksBar,
     History,
     Downloads,
     Palette,
@@ -85,6 +86,7 @@ pub fn from_key(vk: u32, ctrl: bool, shift: bool, alt: bool) -> Option<Shortcut>
         (b'R', _) => Some(Reload),
         (b'D', false) => Some(Bookmark),
         (b'B', false) => Some(Bookmarks),
+        (b'B', true) => Some(BookmarksBar),
         (b'H', false) => Some(History),
         (b'J', false) => Some(Downloads),
         (b'K', false) => Some(Palette),
@@ -172,6 +174,7 @@ mod tests {
         assert_eq!(from_key(VK_F5, false, false, false), Some(Reload));
         assert_eq!(ctrl(k(b'D')), Some(Bookmark));
         assert_eq!(ctrl(k(b'B')), Some(Bookmarks));
+        assert_eq!(ctrl_shift(k(b'B')), Some(BookmarksBar));
         assert_eq!(ctrl(k(b'H')), Some(History));
         assert_eq!(ctrl(k(b'J')), Some(Downloads));
         assert_eq!(ctrl(k(b'K')), Some(Palette));

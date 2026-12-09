@@ -265,6 +265,8 @@ export interface UIState {
   closeSummary: () => void;
 
   bookmarkCurrent: () => Promise<void>;
+  /** Show or hide the bookmarks bar: for this workspace when it has its own say, otherwise for all. */
+  toggleBookmarksBar: () => void;
   addBookmark: (title: string, url: string, folder?: string) => Promise<boolean>;
   updateBookmark: (id: string, title: string, url: string, folder: string) => Promise<boolean>;
   removeBookmark: (id: string) => Promise<void>;

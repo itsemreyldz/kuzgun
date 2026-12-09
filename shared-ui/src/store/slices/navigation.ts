@@ -151,6 +151,9 @@ export function navigationSlice(ctx: Context) {
         case 'bookmarks':
           toggle('bookmarks');
           break;
+        case 'bookmarks_bar':
+          s.toggleBookmarksBar();
+          break;
         case 'history':
           s.toggleView('history');
           break;
