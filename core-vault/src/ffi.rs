@@ -11,6 +11,7 @@
 //! (JVM / Swift) is outside our control. Clients should pass it straight from
 //! the input field and drop the reference.
 
+mod droplink;
 mod mobile;
 mod pairing;
 
@@ -178,6 +179,8 @@ pub struct KuzgunCore {
     filter_serial: AtomicU64,
     /// The pairing window of this phone, while one is open.
     pairing: Mutex<Option<Arc<pairing::Pairing>>>,
+    /// The drop link to the user's computer, while one is open; it ends when the vault locks.
+    link: Mutex<Option<Arc<droplink::DropLink>>>,
 }
 
 #[uniffi::export]
@@ -195,6 +198,7 @@ impl KuzgunCore {
             shield,
             filter_serial: AtomicU64::new(serial),
             pairing: Mutex::new(None),
+            link: Mutex::new(None),
         })
     }
 
@@ -231,6 +235,9 @@ impl KuzgunCore {
     /// Drop the session; the key is wiped from RAM. An open pairing window closes with it.
     pub fn lock(&self) {
         self.close_pairing();
+        if let Some(link) = self.link.lock().take() {
+            link.hang_up();
+        }
         *self.vault.lock() = None;
     }
 

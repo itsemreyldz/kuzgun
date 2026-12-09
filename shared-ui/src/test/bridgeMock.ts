@@ -292,6 +292,12 @@ export const bridgeModule = {
     meshOptions: fn(),
     meshShare: fn(),
     meshSummarize: fn(),
+    dropInbox: fn(),
+    dropAccept: fn(),
+    dropDismiss: fn(),
+    dropSendTab: fn(),
+    dropSendText: fn(),
+    dropSendFile: fn(),
     onMesh: fn(),
     researchList: fn(),
     researchSave: fn(),
@@ -510,6 +516,7 @@ export function resetBridgeMock() {
   b.boardsList!.mockResolvedValue([]);
   b.meshStatus!.mockResolvedValue({ state: 'off', clip: false, tasks: true, shared: [] });
   b.meshStop!.mockResolvedValue({ state: 'off', clip: false, tasks: true, shared: [] });
+  b.dropInbox!.mockResolvedValue([]);
   b.syncHostStop!.mockResolvedValue(undefined);
   b.passwordsList!.mockResolvedValue([]);
   b.passwordsForUrl!.mockResolvedValue([]);

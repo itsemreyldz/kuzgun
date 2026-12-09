@@ -1,6 +1,6 @@
 //! The device bridge in the shell: one session with the user's other device,
 //! opened with a one-time code. It carries copied text, project boards and
-//! "summarize this" tasks, and ends on lock, on request or with the connection.
+//! "summarize this" tasks and what the user sends on purpose (KUZGUN Drop), and ends on lock, on request or with the connection.
 
 use crate::{local_ai, now_ms, pairing, tools, AppState, CmdError, CmdResult};
 use core_vault::boards;
@@ -15,6 +15,7 @@ use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager, State};
 
 mod clipboard;
+pub mod dropbox;
 
 const EVT_MESH: &str = "kuzgun://mesh";
 const HOST_SECONDS: u64 = 5 * 60;
@@ -37,6 +38,8 @@ struct Session {
     /// The text that came last, so it is not sent back.
     received: String,
     watcher: Option<clipboard::Watcher>,
+    /// What the other device sent on purpose (KUZGUN Drop).
+    drops: dropbox::Dropbox,
 }
 
 static SESSION: Mutex<Option<Session>> = Mutex::new(None);
@@ -46,7 +49,7 @@ static IDS: AtomicU64 = AtomicU64::new(1);
 
 #[derive(Clone, Serialize)]
 struct Event {
-    /// `connected`, `closed`, `board` or `clip`.
+    /// `connected`, `closed`, `board`, `clip` or `drop`.
     kind: &'static str,
     id: String,
 }
@@ -107,6 +110,7 @@ fn open(app: &AppHandle, stream: TcpStream, out: Channel, back: Channel) -> std:
         waiting: HashMap::new(),
         received: String::new(),
         watcher: None,
+        drops: dropbox::Dropbox::default(),
     };
     if let Some(old) = SESSION.lock().replace(session) {
         let _ = old.stream.shutdown(Shutdown::Both);
@@ -181,6 +185,7 @@ fn take(app: &AppHandle, session_id: u64, message: Message) {
                 }
             });
         }
+        Message::Drop { .. } | Message::DropAnswer { .. } | Message::DropPart { .. } => dropbox::take(app, session_id, message),
         Message::Done { id, ok, text } => {
             if let Some(waiting) = SESSION.lock().as_mut().and_then(|s| s.waiting.remove(&id)) {
                 let _ = waiting.send((ok, text));

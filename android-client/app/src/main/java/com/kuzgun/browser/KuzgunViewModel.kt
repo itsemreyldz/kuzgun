@@ -85,6 +85,8 @@ data class UiState(
     val scanner: Boolean = false,
     /** The device sync screen. */
     val sync: SyncUi? = null,
+    /** The KUZGUN Drop screen. */
+    val drop: DropUi? = null,
     val update: UpdateState = UpdateState.Idle,
     val fullScreen: Boolean = false,
     val playing: Boolean = false,
@@ -109,6 +111,9 @@ class KuzgunViewModel(application: Application) : AndroidViewModel(application),
     private var lastSeq: ULong = 0uL
     private var pendingUrl: String? = null
 
+    /** The link to the user's computer while KUZGUN Drop is open. */
+    internal var dropLink: uniffi.core_vault.DropLink? = null
+
     init {
         engine.listener = this
         engine.setDataSaver(prefs.dataSaver)
@@ -118,6 +123,7 @@ class KuzgunViewModel(application: Application) : AndroidViewModel(application),
     override fun onCleared() {
         if (engine.listener === this) engine.listener = null
         pollJob?.cancel()
+        dropLink?.hangUp()
     }
 
     // ───────────────────────────── lifecycle ─────────────────────────────
@@ -200,6 +206,9 @@ class KuzgunViewModel(application: Application) : AndroidViewModel(application),
         saveSession()
         pollJob?.cancel()
         _state.value.tabs.forEach { engine.close(it.id) }
+        dropLink?.hangUp()
+        dropLink = null
+        com.kuzgun.browser.device.DropFiles.clear(getApplication())
         core.lock()
         lastSeq = 0uL
         _state.value = UiState(phase = Phase.Locked)

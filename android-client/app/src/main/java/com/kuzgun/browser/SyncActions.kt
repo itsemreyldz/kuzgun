@@ -95,6 +95,11 @@ fun KuzgunViewModel.closeScanner() = _state.update { it.copy(scanner = false) }
 /** What the camera read: a pairing link connects (after the sync screen is up); anything else waits for a yes. */
 fun KuzgunViewModel.onScanned(text: String) {
     _state.update { it.copy(scanner = false) }
+    val bridge = Qr.dropLink(text)
+    if (bridge != null) {
+        onDropScanned(bridge)
+        return
+    }
     val link = Qr.pairingLink(text)
     if (link != null) {
         _state.update { it.copy(sync = it.sync ?: SyncUi(), settings = false) }

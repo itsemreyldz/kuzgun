@@ -9,6 +9,10 @@ import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import android.os.Bundle
 import android.provider.MediaStore
 import android.view.WindowManager
@@ -42,6 +46,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.fragment.app.FragmentActivity
 import com.kuzgun.browser.device.Capture
+import com.kuzgun.browser.device.DropFiles
 import com.kuzgun.browser.device.MediaPlayback
 import com.kuzgun.browser.device.ShakeSensor
 import com.kuzgun.browser.device.VoiceInput
@@ -85,6 +90,9 @@ class MainActivity : FragmentActivity(), Phone {
     private val browserRole = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
     private val notifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
+    /** A photo or file chosen to send to the computer (KUZGUN Drop). */
+    private val dropFile = registerForActivityResult(ActivityResultContracts.GetContent()) { uri -> uri?.let(::shareFile) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // No screenshots, no screen recording, blank thumbnail in the app switcher.
@@ -100,8 +108,30 @@ class MainActivity : FragmentActivity(), Phone {
     }
 
     private fun handleIntent(intent: Intent?) {
+        if (intent?.action == Intent.ACTION_SEND) return handleShare(intent)
         val data: Uri = intent?.data ?: return
         if (intent.action == Intent.ACTION_VIEW && (data.scheme == "https" || data.scheme == "http")) vm.openExternal(data.toString())
+    }
+
+    /** Something another app shared with KUZGUN: it goes to the computer, if the user connects one. */
+    private fun handleShare(intent: Intent) {
+        val stream: Uri? = if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java) else @Suppress("DEPRECATION") intent.getParcelableExtra(Intent.EXTRA_STREAM)
+        if (stream != null) return shareFile(stream)
+        intent.getStringExtra(Intent.EXTRA_TEXT)?.let(vm::shared)
+    }
+
+    private fun shareFile(uri: Uri) {
+        lifecycleScope.launch {
+            val copy = withContext(Dispatchers.IO) { DropFiles.copyIn(this@MainActivity, uri) }
+            if (copy != null) vm.sharedFile(copy.first, copy.second) else vm.toast(tx("Bu dosya gönderilemedi."))
+        }
+    }
+
+    override fun pickDropFile() = dropFile.launch("*/*")
+
+    override fun copyText(text: String) {
+        val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("KUZGUN", text))
     }
 
     override fun onResume() {

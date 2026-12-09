@@ -3,7 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import Bridge from './Bridge';
 import { resetMeshForTests, useMesh } from './state';
-import { bridge } from '../../lib/bridge';
+import { sendTabToDevice } from './drop';
+import { bridge, type DropArrival } from '../../lib/bridge';
 import { resetUIForTests, useUI } from '../../store';
 import { resetBridgeMock } from '../../test/bridgeMock';
 
@@ -88,5 +89,85 @@ describe('live bridge', () => {
     useMesh.setState(connected);
     useUI.setState({ phase: 'locked' });
     expect(useMesh.getState().state).toBe('off');
+  });
+
+  describe('KUZGUN Drop', () => {
+    const arrivals = [
+      { kind: 'tab' as const, id: 1, url: 'https://a.example/x', title: 'Bir sayfa' },
+      { kind: 'text' as const, id: 2, text: 'kopyalanacak söz' },
+      { kind: 'file' as const, id: 3, name: 'resim.jpg', size: 2_500_000, state: 'offered' as const, saved: null },
+      { kind: 'file' as const, id: 4, name: 'rapor.pdf', size: 10, state: 'done' as const, saved: 'rapor (1).pdf' },
+    ] as DropArrival[];
+    // The bridge forgets itself whenever the vault is not open, so the interface has to be.
+    beforeEach(() => useUI.setState({ phase: 'unlocked' }));
+
+    it('shows what the other device sent and lets the user decide on each', async () => {
+      const user = userEvent.setup();
+      b.meshStatus.mockResolvedValue(connected);
+      b.dropInbox.mockResolvedValue(arrivals);
+      b.dropAccept.mockResolvedValue(undefined);
+      b.dropDismiss.mockResolvedValue(undefined);
+      const newTab = vi.fn();
+      const copyText = vi.fn();
+      useUI.setState({ newTab, copyText } as never);
+      render(<Bridge />);
+      expect(await screen.findByText('Bir sayfa')).toBeInTheDocument();
+      expect(screen.getByText('resim.jpg')).toBeInTheDocument();
+      expect(screen.getByText('İndirilenler klasörüne kaydedildi: rapor (1).pdf')).toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: 'Sekmede aç: Bir sayfa' }));
+      expect(newTab).toHaveBeenCalledWith({ url: 'https://a.example/x' });
+      expect(b.dropDismiss).toHaveBeenCalledWith(1);
+
+      await user.click(screen.getByRole('button', { name: 'Kopyala: kopyalanacak söz' }));
+      expect(copyText).toHaveBeenCalledWith('kopyalanacak söz', expect.any(String));
+
+      await user.click(screen.getByRole('button', { name: 'Kabul et: resim.jpg' }));
+      expect(b.dropAccept).toHaveBeenCalledWith(3);
+      await user.click(screen.getByRole('button', { name: 'Reddet: resim.jpg' }));
+      expect(b.dropDismiss).toHaveBeenCalledWith(3);
+    });
+
+    it('sends text and a chosen file to the other device and says what happened', async () => {
+      const user = userEvent.setup();
+      b.meshStatus.mockResolvedValue(connected);
+      b.dropInbox.mockResolvedValue([]);
+      b.dropSendText.mockResolvedValue(undefined);
+      b.dropSendFile.mockRejectedValueOnce({ code: 'mesh_refused', message: 'x' }).mockResolvedValue('foto.jpg');
+      render(<Bridge />);
+      await user.type(await screen.findByLabelText('Cihaza gönderilecek metin'), 'merhaba');
+      await user.click(screen.getByRole('button', { name: 'Metni gönder' }));
+      expect(b.dropSendText).toHaveBeenCalledWith('merhaba');
+      await user.click(screen.getByRole('button', { name: 'Dosya gönder' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('kabul etmiyor');
+      await user.click(screen.getByRole('button', { name: 'Dosya gönder' }));
+      expect(await screen.findByText('Gönderildi: foto.jpg')).toBeInTheDocument();
+    });
+
+    it('refreshes the list when the shell says something arrived', async () => {
+      b.meshStatus.mockResolvedValue(connected);
+      b.dropInbox.mockResolvedValueOnce([]).mockResolvedValue([arrivals[0]!]);
+      let notify: (e: { kind: string; id: string }) => void = () => {};
+      b.onMesh.mockImplementation(async (cb) => {
+        notify = cb as never;
+        return () => {};
+      });
+      render(<Bridge />);
+      await screen.findByText('Diğer cihaz bağlı.');
+      notify({ kind: 'drop', id: '' });
+      expect(await screen.findByText('Bir sayfa')).toBeInTheDocument();
+    });
+
+    it('sends the open tab, or opens the bridge panel when nothing is connected', async () => {
+      b.dropSendTab.mockResolvedValue(undefined);
+      useUI.setState({ panel: null } as never);
+      await sendTabToDevice('https://b.example/', 'B');
+      expect(b.dropSendTab).not.toHaveBeenCalled();
+      expect(useUI.getState().panel).toBe('sync');
+      useMesh.setState(connected);
+      await sendTabToDevice('https://b.example/', 'B');
+      expect(b.dropSendTab).toHaveBeenCalledWith('https://b.example/', 'B');
+      expect(useUI.getState().toast).toContain('gönderildi');
+    });
   });
 });

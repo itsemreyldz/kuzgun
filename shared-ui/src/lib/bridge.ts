@@ -109,6 +109,12 @@ import type { Fault, Health } from '../features/health/types';
 import type { PopupAnchor, PopupContext, PopupKind } from './popupTypes';
 import { isNativeShell } from './nativeShell';
 
+/** Something the other device sent on purpose (KUZGUN Drop), waiting for the user. */
+export type DropArrival =
+  | { kind: 'tab'; id: number; url: string; title: string }
+  | { kind: 'text'; id: number; text: string }
+  | { kind: 'file'; id: number; name: string; size: number; state: 'offered' | 'receiving' | 'done' | 'failed'; saved: string | null };
+
 export interface MeshStatus {
   state: 'off' | 'waiting' | 'connected';
   clip: boolean;
@@ -505,7 +511,13 @@ export const bridge = {
   meshOptions: (clip: boolean, tasks: boolean) => call<MeshStatus>('mesh_options', { clip, tasks }),
   meshShare: (id: string) => call<MeshStatus>('mesh_share', { id }),
   meshSummarize: (text: string) => call<string>('mesh_summarize', { text }),
-  onMesh: (cb: (e: { kind: 'connected' | 'closed' | 'board' | 'clip'; id: string }) => void): Promise<UnlistenFn> => listen<{ kind: 'connected' | 'closed' | 'board' | 'clip'; id: string }>('kuzgun://mesh', (e) => cb(e.payload)),
+  dropInbox: () => call<DropArrival[]>('drop_inbox'),
+  dropAccept: (id: number) => call<void>('drop_accept', { id }),
+  dropDismiss: (id: number) => call<void>('drop_dismiss', { id }),
+  dropSendTab: (url: string, title: string) => call<void>('drop_send_tab', { url, title }),
+  dropSendText: (text: string) => call<void>('drop_send_text', { text }),
+  dropSendFile: () => call<string | null>('drop_send_file'),
+  onMesh: (cb: (e: { kind: 'connected' | 'closed' | 'board' | 'clip' | 'drop'; id: string }) => void): Promise<UnlistenFn> => listen<{ kind: 'connected' | 'closed' | 'board' | 'clip' | 'drop'; id: string }>('kuzgun://mesh', (e) => cb(e.payload)),
   researchList: () => call<{ topics: Topic[]; reports: Report[] }>('research_list'),
   researchSave: (topic: Topic) => call<void>('research_save', { topic }),
   researchRemove: (id: string) => call<void>('research_remove', { id }),

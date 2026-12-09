@@ -10,6 +10,7 @@ import { Button, Field, inputClass, Switch } from '../../components/ui';
 import type { Board, SyncOffer } from '../../lib/types';
 import { useUI } from '../../store';
 import { useMesh, watchMesh } from './state';
+import DropPanel from './DropPanel';
 
 type Offer = Omit<SyncOffer, 'name'>;
 
@@ -43,6 +44,7 @@ function Connected() {
       <p role="status" className="text-[13px] text-accent">
         {tx('Diğer cihaz bağlı.')}
       </p>
+      <DropPanel />
       <Switch label={tx('Panoyu eşle')} description={tx('Kopyaladığınız karşıya gider; gelen panonuza yazılır. Gizli işaretli kopyalar gitmez.')} checked={clip} onChange={(v) => option({ clip: v, tasks })} />
       <Switch label={tx('Gelen özet işlerini yap')} description={tx('Diğer cihazın metni bu bilgisayardaki modelle özetlenir.')} checked={tasks} onChange={(v) => option({ clip, tasks: v })} />
       {boards.length > 0 && (

@@ -12,6 +12,7 @@ import { shortUrl } from '../lib/telemetry';
 import { openUrl } from './BookmarksDrawer';
 import { openRing } from './RadialCommandRing';
 import { openTabOverview } from './TabOverview';
+import { sendTabToDevice } from '../features/mesh/drop';
 import { Kbd, useDialogFocus } from './ui';
 
 export { searchPalette };
@@ -46,6 +47,7 @@ export function paletteItems(): PaletteItem[] {
   cmd(tx('Yeni sekme'), () => s.runShortcut('new_tab'), 'Ctrl T');
   cmd(tx('Yeni gizli sekme'), () => s.runShortcut('new_private_tab'), tx('Ctrl ⇧ N'));
   if (tab) {
+    if (/^https?:/i.test(tab.url) && !tab.isPrivate) cmd(tx('Sekmeyi diğer cihaza gönder'), () => void sendTabToDevice(tab.url, tab.title));
     cmd(tx('Sekmeyi kapat'), () => s.closeTab(tab.id), 'Ctrl W');
     cmd(tab.pinned ? tx('Sekmenin sabitlemesini kaldır') : tx('Sekmeyi sabitle'), () => s.togglePin(tab.id));
     for (const tag of TAGS) cmd(tx('Sekme etiketi: {0}', tag.label), () => s.setTag(tab.id, tag.id));

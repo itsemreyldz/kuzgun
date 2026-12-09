@@ -15,6 +15,8 @@ use std::net::{SocketAddr, TcpStream};
 use std::time::Duration;
 use zeroize::Zeroizing;
 
+pub mod handoff;
+
 const WIRE: Wire = Wire { magic: b"KZM1", context: "KUZGUN mesh v1" };
 const LINK_SCHEME: &str = "kuzgun-mesh://";
 pub const MAX_CLIP: usize = 100_000;
@@ -35,6 +37,12 @@ pub enum Message {
     Task { id: u64, text: String },
     /// The answer to a [`Message::Task`]; `ok` false carries an error code.
     Done { id: u64, ok: bool, text: String },
+    /// KUZGUN Drop: something the user sent on purpose. A file is only an offer.
+    Drop { id: u64, item: handoff::Item },
+    /// The receiver's answer to the offer of a file.
+    DropAnswer { id: u64, accept: bool },
+    /// A piece of an accepted file, in order; `last` ends it.
+    DropPart { id: u64, seq: u32, last: bool, data: String },
 }
 
 impl Message {
@@ -42,7 +50,9 @@ impl Message {
         match self {
             Message::Clip { text } => text.len() <= MAX_CLIP,
             Message::Task { text, .. } | Message::Done { text, .. } => text.len() <= MAX_TASK,
-            Message::Board { .. } => true,
+            Message::Board { .. } | Message::DropAnswer { .. } => true,
+            Message::Drop { item, .. } => item.within_limits(),
+            Message::DropPart { data, .. } => data.len() <= handoff::MAX_PART_TEXT,
         }
     }
 }

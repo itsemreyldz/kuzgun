@@ -37,7 +37,16 @@ import com.kuzgun.browser.closeSync
 import com.kuzgun.browser.hostPairing
 import com.kuzgun.browser.joinDevice
 import com.kuzgun.browser.onScanned
+import com.kuzgun.browser.acceptDropFile
+import com.kuzgun.browser.closeDrop
+import com.kuzgun.browser.connectDrop
+import com.kuzgun.browser.copyDropText
+import com.kuzgun.browser.dismissDrop
+import com.kuzgun.browser.openDrop
+import com.kuzgun.browser.openDropTab
 import com.kuzgun.browser.openSync
+import com.kuzgun.browser.sendDropTab
+import com.kuzgun.browser.sendDropText
 import com.kuzgun.browser.stopHosting
 import com.kuzgun.browser.cycleTab
 import com.kuzgun.browser.dismissUpdate
@@ -60,6 +69,9 @@ import org.mozilla.geckoview.GeckoView
 interface Phone {
     fun exit()
     fun scanQr()
+    /** Choose a photo or file to send to the computer (KUZGUN Drop). */
+    fun pickDropFile()
+    fun copyText(text: String)
     fun scanDocument()
     fun voice()
     fun defaultBrowser()
@@ -181,6 +193,7 @@ fun BrowserScreen(vm: KuzgunViewModel, state: UiState, phone: Phone) {
                 clearSiteData = vm::clearSiteData,
                 theme = { vm.setSettings(false); vm.setThemeOpen(true) },
                 sync = vm::openSync,
+                drop = { vm.openDrop() },
                 dataSaver = { vm.prefs.dataSaver = it; vm.engine.setDataSaver(it); vm.reload() },
                 shake = phone::shakeToShred,
                 defaultBrowser = phone::defaultBrowser,
@@ -192,6 +205,17 @@ fun BrowserScreen(vm: KuzgunViewModel, state: UiState, phone: Phone) {
         SyncScreen(
             sync,
             SyncActions(close = vm::closeSync, host = vm::hostPairing, stopHosting = vm::stopHosting, scan = phone::scanQr, join = vm::joinDevice),
+        )
+    }
+    state.drop?.let { drop ->
+        DropScreen(
+            drop,
+            canSendPage = tab?.url?.let { it.startsWith("https://") || it.startsWith("http://") } == true && tab.isPrivate.not(),
+            DropActions(
+                close = vm::closeDrop, scan = phone::scanQr, connect = vm::connectDrop,
+                sendPage = { tab?.let { vm.sendDropTab(it.url) } }, sendText = vm::sendDropText, pickFile = phone::pickDropFile,
+                openTab = vm::openDropTab, copy = { vm.copyDropText(it, phone::copyText) }, accept = vm::acceptDropFile, dismiss = vm::dismissDrop,
+            ),
         )
     }
     if (state.scanner) ScanScreen(tx("Diğer cihazdaki QR kodunu kameraya tutun."), onText = vm::onScanned, onClose = vm::closeScanner)

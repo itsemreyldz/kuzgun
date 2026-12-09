@@ -15,7 +15,8 @@ import type { Tab } from '../lib/types';
 import { Menu, type MenuItem } from './Menu';
 import { IconButton } from './ui';
 import { openTabOverview } from './TabOverview';
-import { ClockIcon, CloseIcon, EyeOffIcon, GearIcon, GridIcon, MoonIcon, MuteIcon, PinIcon, PlusIcon, SplitIcon, VolumeIcon } from './icons';
+import { ClockIcon, CloseIcon, EyeOffIcon, GearIcon, GridIcon, MoonIcon, MuteIcon, PinIcon, PlusIcon, SplitIcon, SyncIcon, VolumeIcon } from './icons';
+import { sendTabToDevice } from '../features/mesh/drop';
 
 /** Minutes offered for a tab countdown. */
 const COUNTDOWNS = [5, 15, 25, 60];
@@ -110,6 +111,7 @@ export function TabStrip({ vertical = false }: { vertical?: boolean }) {
     const inSplit = split.enabled && (split.left === t.id || split.right === t.id);
     return [
       { label: t.pinned ? tx('Sabitlemeyi kaldır') : tx('Sekmeyi sabitle'), icon: <PinIcon width={14} height={14} />, run: () => s.togglePin(t.id) },
+      ...(/^https?:/i.test(t.url) && !t.isPrivate ? [{ label: tx('Cihaza gönder'), icon: <SyncIcon width={14} height={14} />, run: () => void sendTabToDevice(t.url, t.title) }] : []),
       {
         label: inSplit ? tx('Bölünmüş görünümden çıkar') : tx('Yan yana aç'),
         icon: <SplitIcon width={14} height={14} />,
