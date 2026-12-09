@@ -397,6 +397,17 @@ pub fn read_package(bytes: &[u8], code: &str) -> Result<Snapshot> {
 
 // ───────────────────────────── direct connection ─────────────────────────────
 
+/// The address other devices on this network can reach this one at. Connecting a UDP socket only
+/// picks a route; nothing is sent. Loopback when there is no network.
+pub fn lan_address() -> IpAddr {
+    let route = || -> std::io::Result<IpAddr> {
+        let socket = std::net::UdpSocket::bind("0.0.0.0:0")?;
+        socket.connect("192.0.2.1:9")?;
+        Ok(socket.local_addr()?.ip())
+    };
+    route().ok().filter(|ip| is_local_address(*ip)).unwrap_or(IpAddr::V4(std::net::Ipv4Addr::LOCALHOST))
+}
+
 /// Only addresses of this device or this network may be paired with.
 pub fn is_local_address(ip: IpAddr) -> bool {
     match ip {

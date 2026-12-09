@@ -22,6 +22,8 @@ android {
         targetSdk = 36
         versionCode = appVersionCode
         versionName = appVersion
+        // A second copy beside the installed one, for trying a build without replacing it.
+        System.getenv("KUZGUN_ID_SUFFIX")?.takeIf { it.isNotBlank() }?.let { applicationIdSuffix = it }
     }
 
     // The engine is large: one APK per processor type, only for those the core is built for.
@@ -77,6 +79,12 @@ dependencies {
     // biometric 1.1.0 brings an old fragment library whose activity results crash.
     implementation("androidx.fragment:fragment:1.8.9")
     implementation("com.google.zxing:core:3.5.3")
+    // The live camera that reads a pairing QR code (decoding is zxing above; no Play services).
+    val camerax = "1.5.1"
+    implementation("androidx.camera:camera-core:$camerax")
+    implementation("androidx.camera:camera-camera2:$camerax")
+    implementation("androidx.camera:camera-lifecycle:$camerax")
+    implementation("androidx.camera:camera-view:$camerax")
 
     // The browser engine.
     implementation("org.mozilla.geckoview:geckoview:161.0.20261130185826")

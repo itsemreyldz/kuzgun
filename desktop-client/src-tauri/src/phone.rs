@@ -7,7 +7,7 @@
 use std::{
     fs::File,
     io::{BufRead, BufReader, Read, Write},
-    net::{IpAddr, Ipv4Addr, SocketAddr, TcpListener, TcpStream, UdpSocket},
+    net::{IpAddr, Ipv4Addr, SocketAddr, TcpListener, TcpStream},
     path::PathBuf,
     sync::{
         atomic::{AtomicU64, Ordering},
@@ -95,16 +95,6 @@ fn percent_decode(text: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-fn lan_address() -> IpAddr {
-    // Connecting a UDP socket only picks a route; nothing is sent.
-    let route = || -> std::io::Result<IpAddr> {
-        let socket = UdpSocket::bind("0.0.0.0:0")?;
-        socket.connect("192.0.2.1:9")?;
-        Ok(socket.local_addr()?.ip())
-    };
-    route().ok().filter(|ip| is_local_address(*ip)).unwrap_or(IpAddr::V4(Ipv4Addr::LOCALHOST))
-}
-
 /// Answer one connection. `Ok(true)` means the whole parcel was delivered.
 fn answer(stream: &mut TcpStream, path: &str, parcel: &Parcel) -> std::io::Result<bool> {
     stream.set_nonblocking(false)?;
@@ -176,7 +166,7 @@ fn offer(app: AppHandle, parcel: Parcel) -> CmdResult<Offer> {
     let (bind, shown) = if cfg!(feature = "e2e") {
         (Ipv4Addr::LOCALHOST, IpAddr::V4(Ipv4Addr::LOCALHOST))
     } else {
-        (Ipv4Addr::UNSPECIFIED, lan_address())
+        (Ipv4Addr::UNSPECIFIED, core_vault::sync::lan_address())
     };
     let listener = TcpListener::bind((bind, 0)).map_err(CmdError::internal)?;
     let address = SocketAddr::new(shown, listener.local_addr().map_err(CmdError::internal)?.port());

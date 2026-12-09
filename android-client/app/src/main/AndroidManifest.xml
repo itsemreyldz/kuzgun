@@ -4,9 +4,11 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
-    <!-- No camera, location or storage permission: photos come from the camera app.
-         The microphone is for voice commands only; pages that ask are denied by the
+    <!-- No location or storage permission: document photos come from the camera app. The camera
+         is for reading a pairing QR code and is asked for only when that is opened; the
+         microphone is for voice commands only. Pages that ask for either are denied by the
          PermissionDelegate. -->
+    <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />

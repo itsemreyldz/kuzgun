@@ -18,6 +18,9 @@ object Errors {
         "invalid_input" to mark("Girilen değer geçersiz."),
         "locked" to mark("Kasa kilitli."),
         "blocked" to mark("Bu adres Kalkan tarafından engellendi."),
+        "sync_refused" to mark("Diğer cihaz kodu kabul etmedi veya bağlantıyı kesti."),
+        "sync_unreachable" to mark("Diğer cihaza ulaşılamadı. İki cihaz aynı ağda mı?"),
+        "expired" to mark("Eşleştirme kodunun süresi doldu."),
     )
 
     fun text(code: String, fallback: String): String = texts[code]?.let { tx(it) } ?: fallback

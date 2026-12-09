@@ -9,17 +9,13 @@ import android.graphics.pdf.PdfDocument
 import android.media.ExifInterface
 import android.net.Uri
 import androidx.core.content.FileProvider
-import com.google.zxing.BarcodeFormat
-import com.google.zxing.BinaryBitmap
-import com.google.zxing.DecodeHintType
-import com.google.zxing.RGBLuminanceSource
-import com.google.zxing.common.HybridBinarizer
-import com.google.zxing.qrcode.QRCodeReader
+import com.kuzgun.browser.model.Qr
 import java.io.ByteArrayOutputStream
 import java.io.File
 
 /**
- * Photos come from the phone's camera app, so KUZGUN needs no camera permission.
+ * Photos of documents come from the phone's camera app, so scanning a page needs no camera permission
+ * (the live QR reader for pairing asks for it, only when opened).
  * The picture lands in the app's own cache and is deleted as soon as it is read.
  */
 object Capture {
@@ -57,9 +53,7 @@ object Capture {
     fun qr(picture: Bitmap): String? {
         val pixels = IntArray(picture.width * picture.height)
         picture.getPixels(pixels, 0, picture.width, 0, 0, picture.width, picture.height)
-        val source = BinaryBitmap(HybridBinarizer(RGBLuminanceSource(picture.width, picture.height, pixels)))
-        val hints = mapOf(DecodeHintType.TRY_HARDER to true, DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.QR_CODE))
-        return runCatching { QRCodeReader().decode(source, hints).text }.getOrNull()
+        return Qr.decodePixels(pixels, picture.width, picture.height)
     }
 
     /** A one-page A4 PDF of the picture. */

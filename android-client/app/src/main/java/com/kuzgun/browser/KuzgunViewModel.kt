@@ -81,6 +81,10 @@ data class UiState(
     val listening: Boolean = false,
     /** An address read from a QR code, waiting for a yes. */
     val scanned: String? = null,
+    /** The live camera that reads QR codes. */
+    val scanner: Boolean = false,
+    /** The device sync screen. */
+    val sync: SyncUi? = null,
     val update: UpdateState = UpdateState.Idle,
     val fullScreen: Boolean = false,
     val playing: Boolean = false,
@@ -204,6 +208,19 @@ class KuzgunViewModel(application: Application) : AndroidViewModel(application),
     // ───────────────────────────── tabs & navigation ─────────────────────────────
 
     internal fun newTab(isPrivate: Boolean) = Tab(id = UUID.randomUUID().toString(), isPrivate = isPrivate, title = tx("Yeni Sekme"))
+
+    /** A page from another device: a tab that loads only when it is first shown. */
+    internal fun addSleepingTab(url: String, title: String) {
+        if (!url.startsWith("https://") || _state.value.tabs.any { it.url == url }) return
+        _state.update { it.copy(tabs = it.tabs + newTab(false).copy(url = url, title = title.ifBlank { url })) }
+    }
+
+    /** The vault changed behind our back (a sync): show what it holds now. */
+    internal fun refreshVault() {
+        val data = core.snapshot()?.let { VaultJson.parse(it.dataJson) } ?: return
+        syncPolicies(data.settings)
+        _state.update { it.copy(vault = data) }
+    }
 
     fun addTab(isPrivate: Boolean = false) {
         val tab = newTab(isPrivate)

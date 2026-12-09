@@ -14,6 +14,15 @@ import PasswordsDrawer from './PasswordsDrawer';
 import SyncDrawer from './SyncDrawer';
 
 vi.mock('../lib/bridge', async () => (await import('../test/bridgeMock')).bridgeModule);
+// The camera itself is covered by ScanQr.test: here it just hands over what it read.
+vi.mock('./ScanQr', () => ({
+  default: ({ onText }: { onText: (text: string) => void }) => (
+    <>
+      <button type="button" onClick={() => onText('kuzgun-sync://192.168.1.9:4000#SCANNED')}>okunan: eşleştirme</button>
+      <button type="button" onClick={() => onText('https://example.com/')}>okunan: başka</button>
+    </>
+  ),
+}));
 
 const b = vi.mocked(bridge);
 const s = () => useUI.getState();
@@ -309,6 +318,28 @@ describe('device sync', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('3 yer imi eklendi');
     expect(screen.getByRole('status')).toHaveTextContent('tema güncellendi');
     expect(s().vault?.data.folders).toEqual(['F']);
+  });
+
+  it('connects with the QR code read by the camera, without typing anything', async () => {
+    unlocked();
+    const user = userEvent.setup();
+    b.syncConnect.mockResolvedValue({ report: report({ bookmarks_added: 1 }), view: makeVault({ folders: ['Q'] }) });
+    render(<SyncDrawer />);
+    await user.click(screen.getByRole('button', { name: 'QR kodu okut' }));
+    await user.click(await screen.findByRole('button', { name: 'okunan: eşleştirme' }));
+    expect(b.syncConnect).toHaveBeenCalledExactlyOnceWith('kuzgun-sync://192.168.1.9:4000#SCANNED', '');
+    expect(await screen.findByRole('status')).toHaveTextContent('1 yer imi eklendi');
+    expect(screen.queryByRole('button', { name: 'okunan: eşleştirme' })).toBeNull(); // the camera is closed
+  });
+
+  it('does not connect to a QR code that is not a pairing link', async () => {
+    unlocked();
+    const user = userEvent.setup();
+    render(<SyncDrawer />);
+    await user.click(screen.getByRole('button', { name: 'QR kodu okut' }));
+    await user.click(await screen.findByRole('button', { name: 'okunan: başka' }));
+    expect(b.syncConnect).not.toHaveBeenCalled();
+    expect(await screen.findByRole('alert')).toHaveTextContent('KUZGUN eşleştirme kodu değil');
   });
 
   it('exports a package and imports one with its code', async () => {

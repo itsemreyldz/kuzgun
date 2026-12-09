@@ -7,6 +7,15 @@ const part: Dictionary = {
   "Bu sekme uzun süredir yanıt vermiyor. Diğer sekmeleriniz etkilenmedi.": "Esta pestaña lleva un rato sin responder. Las demás pestañas no se vieron afectadas.",
   "Sayfayı sonlandır ve yeniden yükle": "Cerrar la página y recargar",
   "Beklemeye devam et": "Seguir esperando",
+  "QR kodu okut": "Escanear QR",
+  "Bu QR kodu bir KUZGUN eşleştirme kodu değil.": "Este código QR no es un código de emparejamiento de KUZGUN.",
+  "Kamera izni verilmedi. Windows Ayarları › Gizlilik › Kamera bölümünde masaüstü uygulamalarına izin verin.": "Se denegó el permiso de la cámara. En Configuración de Windows › Privacidad › Cámara, permita las aplicaciones de escritorio.",
+  "Kamera bulunamadı.": "No se encontró ninguna cámara.",
+  "Kamera açılamadı.": "No se pudo abrir la cámara.",
+  "Kamera görüntüsü": "Vista de la cámara",
+  "Kamera açılıyor…": "Abriendo la cámara…",
+  "Diğer cihazdaki QR kodunu kameraya tutun.": "Acerque a la cámara el código QR del otro dispositivo.",
+  "Kamerayı kapat": "Cerrar la cámara",
 };
 
 export default part;

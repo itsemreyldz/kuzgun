@@ -32,6 +32,13 @@ import com.kuzgun.browser.UiState
 import com.kuzgun.browser.answerScan
 import com.kuzgun.browser.closeDocuments
 import com.kuzgun.browser.closeReading
+import com.kuzgun.browser.closeScanner
+import com.kuzgun.browser.closeSync
+import com.kuzgun.browser.hostPairing
+import com.kuzgun.browser.joinDevice
+import com.kuzgun.browser.onScanned
+import com.kuzgun.browser.openSync
+import com.kuzgun.browser.stopHosting
 import com.kuzgun.browser.cycleTab
 import com.kuzgun.browser.dismissUpdate
 import com.kuzgun.browser.installUpdate
@@ -173,6 +180,7 @@ fun BrowserScreen(vm: KuzgunViewModel, state: UiState, phone: Phone) {
                 forgetBiometric = vm.quickUnlock::forget,
                 clearSiteData = vm::clearSiteData,
                 theme = { vm.setSettings(false); vm.setThemeOpen(true) },
+                sync = vm::openSync,
                 dataSaver = { vm.prefs.dataSaver = it; vm.engine.setDataSaver(it); vm.reload() },
                 shake = phone::shakeToShred,
                 defaultBrowser = phone::defaultBrowser,
@@ -180,6 +188,13 @@ fun BrowserScreen(vm: KuzgunViewModel, state: UiState, phone: Phone) {
             ),
         )
     }
+    state.sync?.let { sync ->
+        SyncScreen(
+            sync,
+            SyncActions(close = vm::closeSync, host = vm::hostPairing, stopHosting = vm::stopHosting, scan = phone::scanQr, join = vm::joinDevice),
+        )
+    }
+    if (state.scanner) ScanScreen(tx("Diğer cihazdaki QR kodunu kameraya tutun."), onText = vm::onScanned, onClose = vm::closeScanner)
     state.scanned?.let { text ->
         AlertDialog(
             onDismissRequest = { vm.answerScan(false) },

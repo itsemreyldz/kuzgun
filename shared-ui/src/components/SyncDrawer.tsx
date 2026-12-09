@@ -2,14 +2,18 @@
 // encrypted file. Loaded only when opened (React.lazy).
 
 import { tx } from '../lib/lang';
-import { useEffect, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react';
 import { useUI } from '../store';
 import { bridge } from '../lib/bridge';
 import { problem } from './syncProblem';
+import { pairingLinkIn } from '../lib/qrScan';
 import type { ExportedPackage, SyncEvent, SyncOffer, SyncReport } from '../lib/types';
 import { Button, Drawer, Field } from './ui';
 import { QrImage } from './QrImage';
 import Bridge from '../features/mesh/Bridge';
+
+// The QR decoder is loaded only when the camera is asked for.
+const ScanQr = lazy(() => import('./ScanQr'));
 
 export function describeReport(r: SyncReport): string {
   const counts: [number, string][] = [
@@ -59,6 +63,7 @@ export default function SyncDrawer() {
   const [picked, setPicked] = useState<string | null>(null);
   const [nearby, setNearby] = useState<{ name: string; address: string }[] | null>(null);
   const [packageCode, setPackageCode] = useState('');
+  const [scanning, setScanning] = useState(false);
   const handed = useUI((s) => s.syncFile);
   // A package opened from the file manager arrives already chosen.
   useEffect(() => {
@@ -110,15 +115,26 @@ export default function SyncDrawer() {
 
   const search = () => run(async () => setNearby(await bridge.syncDiscover()));
 
-  const connect = (event: FormEvent) => {
-    event.preventDefault();
-    void run(async () => {
+  const connectTo = (to: string, typedCode: string) =>
+    run(async () => {
       await useUI.getState().flushSession();
-      const { report, view } = await bridge.syncConnect(target.trim(), code.trim());
+      const { report, view } = await bridge.syncConnect(to, typedCode);
       useUI.getState().adoptVault(view);
       openTheirs(report);
       setNotice({ ok: true, text: tx('Eşitlendi. {0}', describeReport(report)) });
     });
+
+  const connect = (event: FormEvent) => {
+    event.preventDefault();
+    void connectTo(target.trim(), code.trim());
+  };
+
+  /** What the camera read: only a KUZGUN pairing link is acted on. */
+  const scanned = (text: string) => {
+    setScanning(false);
+    const link = pairingLinkIn(text);
+    if (link) void connectTo(link, '');
+    else setNotice({ ok: false, text: tx('Bu QR kodu bir KUZGUN eşleştirme kodu değil.') });
   };
 
   const importPackage = (event: FormEvent) => {
@@ -157,7 +173,7 @@ export default function SyncDrawer() {
               <p className="telemetry text-ink-faint">{tx('ADRES')}</p>
               <p className="font-mono text-[13px]">{offer.address}</p>
               <p className="text-xs text-ink-dim">
-                {tx('Diğer cihazda “Yakındaki cihazları bul” ile')}{' '}<strong className="font-mono">{offer.name}</strong>{' '}{tx('adını seçip kodu yazın ya da bağlantıyı yapıştırın (masaüstü QR okumaz). Kod tek kullanımlık, {0} dakika geçerli.', Math.round(offer.expires_in / 60))}
+                {tx('Diğer cihazda “Yakındaki cihazları bul” ile')}{' '}<strong className="font-mono">{offer.name}</strong>{' '}{tx('adını seçip kodu yazın, bağlantıyı yapıştırın ya da QR kodunu okutun. Kod tek kullanımlık, {0} dakika geçerli.', Math.round(offer.expires_in / 60))}
               </p>
               <div className="flex justify-end gap-2">
                 <Button
@@ -183,6 +199,15 @@ export default function SyncDrawer() {
 
         <form className="space-y-2.5" onSubmit={connect}>
           <h3 className={heading}>{tx('AYNI AĞDA • DİĞER CİHAZA BAĞLAN')}</h3>
+          {scanning ? (
+            <Suspense fallback={null}>
+              <ScanQr onText={scanned} onClose={() => setScanning(false)} />
+            </Suspense>
+          ) : (
+            <Button type="button" className="w-full" disabled={busy} onClick={() => setScanning(true)}>
+              {tx('QR kodu okut')}
+            </Button>
+          )}
           <Button type="button" className="w-full" disabled={busy} onClick={() => void search()}>
             {tx('Yakındaki cihazları bul')}
           </Button>

@@ -12,7 +12,7 @@ use core_vault::{
 };
 use serde::Serialize;
 use std::{
-    net::{IpAddr, Ipv4Addr, SocketAddr, TcpListener, TcpStream, UdpSocket},
+    net::{IpAddr, Ipv4Addr, SocketAddr, TcpListener, TcpStream},
     sync::{
         atomic::{AtomicBool, Ordering},
         mpsc, Arc,
@@ -59,23 +59,12 @@ pub struct Offer {
     expires_in: u64,
 }
 
-/// The address other devices on this network can reach us at. Connecting a UDP
-/// socket only picks a route; nothing is sent.
-fn lan_address() -> IpAddr {
-    let route = || -> std::io::Result<IpAddr> {
-        let socket = UdpSocket::bind("0.0.0.0:0")?;
-        socket.connect("192.0.2.1:9")?;
-        Ok(socket.local_addr()?.ip())
-    };
-    route().ok().filter(|ip| sync::is_local_address(*ip)).unwrap_or(IpAddr::V4(Ipv4Addr::LOCALHOST))
-}
-
 pub(crate) fn listen() -> std::io::Result<(TcpListener, SocketAddr)> {
     // Test builds stay on this machine, so no firewall prompt appears.
     let (bind, shown) = if cfg!(feature = "e2e") {
         (Ipv4Addr::LOCALHOST, IpAddr::V4(Ipv4Addr::LOCALHOST))
     } else {
-        (Ipv4Addr::UNSPECIFIED, lan_address())
+        (Ipv4Addr::UNSPECIFIED, sync::lan_address())
     };
     let listener = TcpListener::bind((bind, 0))?;
     let port = listener.local_addr()?.port();

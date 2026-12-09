@@ -12,6 +12,7 @@
 //! the input field and drop the reference.
 
 mod mobile;
+mod pairing;
 
 use crate::{
     filter_cache::{load_persisted_filters, persist_filters},
@@ -175,6 +176,8 @@ pub struct KuzgunCore {
     vault: Mutex<Option<Vault>>,
     shield: Arc<Shield>,
     filter_serial: AtomicU64,
+    /// The pairing window of this phone, while one is open.
+    pairing: Mutex<Option<Arc<pairing::Pairing>>>,
 }
 
 #[uniffi::export]
@@ -191,6 +194,7 @@ impl KuzgunCore {
             vault: Mutex::new(None),
             shield,
             filter_serial: AtomicU64::new(serial),
+            pairing: Mutex::new(None),
         })
     }
 
@@ -224,8 +228,9 @@ impl KuzgunCore {
         self.install(vault)
     }
 
-    /// Drop the session; the key is wiped from RAM.
+    /// Drop the session; the key is wiped from RAM. An open pairing window closes with it.
     pub fn lock(&self) {
+        self.close_pairing();
         *self.vault.lock() = None;
     }
 

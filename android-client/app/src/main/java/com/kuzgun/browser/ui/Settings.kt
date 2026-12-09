@@ -53,6 +53,7 @@ class SettingsActions(
     val forgetBiometric: () -> Unit,
     val clearSiteData: () -> Unit,
     val theme: () -> Unit,
+    val sync: () -> Unit,
     val dataSaver: (Boolean) -> Unit,
     val shake: (Boolean) -> Unit,
     val defaultBrowser: () -> Unit,
@@ -114,6 +115,7 @@ fun SettingsScreen(
             }
 
             Section(tx("Cihaz"))
+            Entry(tx("Cihaz Eşitleme"), tx("Yer imlerini ve parolaları aynı ağdaki bilgisayarınızla eşitleyin.")) { actions.sync() }
             Toggle(tx("Veri tasarrufu"), tx("Resim, video ve yazı tipleri indirilmez."), saver) { saver = it; actions.dataSaver(it) }
             Toggle(tx("Sallayarak imha"), tx("Telefonu iki kez sallayınca gizli sekmeler ve site verileri silinir."), shake) { shake = it; actions.shake(it) }
             Toggle(tx("Arka planda oynat"), tx("Ekran kapalıyken ses sürer; video yüzen pencereye geçer."), playback) { playback = it; prefs.backgroundPlayback = it }

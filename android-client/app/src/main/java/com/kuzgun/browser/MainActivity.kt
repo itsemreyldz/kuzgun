@@ -52,6 +52,7 @@ import com.kuzgun.browser.ui.GhostDecoy
 import com.kuzgun.browser.ui.Kz
 import com.kuzgun.browser.ui.KuzgunTheme
 import com.kuzgun.browser.ui.OnboardingScreen
+import com.kuzgun.browser.openScanner
 import com.kuzgun.browser.ui.Phone
 import com.kuzgun.browser.ui.UnlockScreen
 import com.kuzgun.browser.ui.toColors
@@ -71,6 +72,15 @@ class MainActivity : FragmentActivity(), Phone {
     }
     private val microphone = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) vm.listen(voiceInput) else vm.toast(tx("Mikrofon izni verilmedi."))
+    }
+    private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            vm.openScanner()
+        } else {
+            // The camera app needs no permission: the code is photographed instead.
+            vm.toast(tx("Kamera izni verilmedi; QR kodunu fotoğraflayarak okutun."))
+            photograph(qr = true)
+        }
     }
     private val browserRole = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
     private val notifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -143,7 +153,10 @@ class MainActivity : FragmentActivity(), Phone {
         runCatching { camera.launch(intent) }.onFailure { vm.toast(tx("Kamera uygulaması bulunamadı.")) }
     }
 
-    override fun scanQr() = photograph(qr = true)
+    override fun scanQr() {
+        if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) vm.openScanner()
+        else cameraPermission.launch(Manifest.permission.CAMERA)
+    }
 
     override fun scanDocument() = photograph(qr = false)
 

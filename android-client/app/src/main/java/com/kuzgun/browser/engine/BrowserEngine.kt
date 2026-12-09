@@ -260,6 +260,15 @@ class BrowserEngine(private val app: Application, private val core: KuzgunCore) 
         }
 
         session.permissionDelegate = object : GeckoSession.PermissionDelegate {
+            // The app holds the camera and microphone permissions for its own screens: a page never gets them.
+            override fun onMediaPermissionRequest(
+                session: GeckoSession,
+                uri: String,
+                video: Array<GeckoSession.PermissionDelegate.MediaSource>?,
+                audio: Array<GeckoSession.PermissionDelegate.MediaSource>?,
+                callback: GeckoSession.PermissionDelegate.MediaCallback,
+            ) = callback.reject()
+
             override fun onContentPermissionRequest(
                 session: GeckoSession,
                 perm: GeckoSession.PermissionDelegate.ContentPermission,

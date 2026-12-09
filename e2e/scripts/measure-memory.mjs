@@ -50,7 +50,7 @@ function memory(roots) {
     $seen = @{}; $todo = [System.Collections.Queue]::new(); ${roots.map((r) => `$todo.Enqueue(${r})`).join('; ')}
     while ($todo.Count) { $p = $todo.Dequeue(); if ($seen[$p]) { continue }; $seen[$p] = $true; foreach ($k in $kids[$p]) { $todo.Enqueue($k) } }
     $total = 0; foreach ($p in $seen.Keys) { $total += $perf[[int]$p] }
-    [math]::Round($total / 1MB, 1); $seen.Count`;
+    [math]::Round($total / 1MB, 1).ToString([cultureinfo]::InvariantCulture); $seen.Count`;
   const [total, count] = execFileSync('powershell', ['-NoProfile', '-Command', script], { encoding: 'utf8' }).trim().split(/\s+/).map(Number);
   return { mb: total, processes: count };
 }

@@ -444,9 +444,10 @@ unsafe fn process_failed(core: &ICoreWebView2, hooks: &Shared) -> windows_core::
     )
 }
 
-/// KUZGUN's own window may use the microphone: it only records after a button
-/// press (voice commands, voice notes). Web pages are not affected.
-pub fn allow_own_microphone(platform: &PlatformWebview) {
+/// KUZGUN's own window may use the microphone and the camera: the microphone only records after
+/// a button press (voice commands, voice notes), the camera only while the pairing scan is open and
+/// it is released when that closes. Web pages are not affected: they are separate webviews.
+pub fn allow_own_media(platform: &PlatformWebview) {
     // SAFETY: called by `with_webview` on the owning thread.
     let _ = unsafe {
         platform.controller().CoreWebView2().and_then(|core| {
@@ -456,7 +457,7 @@ pub fn allow_own_microphone(platform: &PlatformWebview) {
                     let Some(args) = args else { return Ok(()) };
                     let mut kind = COREWEBVIEW2_PERMISSION_KIND::default();
                     args.PermissionKind(&mut kind)?;
-                    if kind == COREWEBVIEW2_PERMISSION_KIND_MICROPHONE {
+                    if kind == COREWEBVIEW2_PERMISSION_KIND_MICROPHONE || kind == COREWEBVIEW2_PERMISSION_KIND_CAMERA {
                         args.SetState(COREWEBVIEW2_PERMISSION_STATE_ALLOW)?;
                     }
                     Ok(())

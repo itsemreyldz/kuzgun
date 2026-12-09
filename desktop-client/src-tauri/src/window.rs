@@ -42,7 +42,7 @@ pub(super) fn build_main_window(app: &AppHandle, state: &AppState) -> tauri::Res
     let handle = app.clone();
     window.on_window_event(move |event| crate::popup::follow_main(&handle, event));
     #[cfg(windows)]
-    window.with_webview(|platform| webview2::allow_own_microphone(&platform))?;
+    window.with_webview(|platform| webview2::allow_own_media(&platform))?;
     #[cfg(not(windows))]
     let _ = window;
     Ok(())
