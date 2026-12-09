@@ -8,6 +8,15 @@ import { resetUIForTests, useUI } from '../../store';
 import { resetBridgeMock } from '../../test/bridgeMock';
 
 vi.mock('../../lib/bridge', async () => (await import('../../test/bridgeMock')).bridgeModule);
+// The camera itself is covered by ScanQr.test: here it just hands over what it read.
+vi.mock('../../components/ScanQr', () => ({
+  default: ({ onText }: { onText: (text: string) => void }) => (
+    <>
+      <button type="button" onClick={() => onText('kuzgun-mesh://192.168.1.9:4000#SCANNED')}>okunan: köprü</button>
+      <button type="button" onClick={() => onText('kuzgun-sync://192.168.1.9:4000#SCANNED')}>okunan: eşitleme</button>
+    </>
+  ),
+}));
 
 const b = vi.mocked(bridge);
 const connected = { state: 'connected' as const, clip: false, tasks: true, shared: [] as string[] };
@@ -33,6 +42,25 @@ describe('live bridge', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('kabul etmiyor');
     await user.click(screen.getByText('Karşı cihazda özetlet'));
     expect(await screen.findByTestId('mesh-answer')).toHaveTextContent('• kısa');
+  });
+
+  it('joins with the QR code read by the camera', async () => {
+    const user = userEvent.setup();
+    b.meshJoin.mockResolvedValue(connected);
+    render(<Bridge />);
+    await user.click(screen.getByRole('button', { name: 'Köprü QR kodunu okut' }));
+    await user.click(await screen.findByRole('button', { name: 'okunan: köprü' }));
+    expect(b.meshJoin).toHaveBeenCalledExactlyOnceWith('kuzgun-mesh://192.168.1.9:4000#SCANNED', '');
+    expect(await screen.findByText('Diğer cihaz bağlı.')).toBeInTheDocument();
+  });
+
+  it('does not take a device-sync code for a bridge code', async () => {
+    const user = userEvent.setup();
+    render(<Bridge />);
+    await user.click(screen.getByRole('button', { name: 'Köprü QR kodunu okut' }));
+    await user.click(await screen.findByRole('button', { name: 'okunan: eşitleme' }));
+    expect(b.meshJoin).not.toHaveBeenCalled();
+    expect(await screen.findByRole('alert')).toHaveTextContent('köprü kodu değil');
   });
 
   it('keeps the clipboard switch off until asked', async () => {

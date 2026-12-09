@@ -16,6 +16,8 @@ const part: Dictionary = {
   "Kamera açılıyor…": "Abriendo la cámara…",
   "Diğer cihazdaki QR kodunu kameraya tutun.": "Acerque a la cámara el código QR del otro dispositivo.",
   "Kamerayı kapat": "Cerrar la cámara",
+  "Bu QR kodu bir köprü kodu değil.": "Este código QR no es un código de puente.",
+  "Köprü QR kodunu okut": "Escanear QR del puente",
 };
 
 export default part;

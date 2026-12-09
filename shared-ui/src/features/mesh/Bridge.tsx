@@ -1,9 +1,10 @@
 // The live bridge to the user's other device: pairing, then what goes across.
 
-import { useEffect, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react';
 import { tx } from '../../lib/lang';
 import { bridge } from '../../lib/bridge';
 import { problem } from '../../components/syncProblem';
+import { pairingLinkIn } from '../../lib/qrScan';
 import { QrImage } from '../../components/QrImage';
 import { Button, Field, inputClass, Switch } from '../../components/ui';
 import type { Board, SyncOffer } from '../../lib/types';
@@ -11,6 +12,9 @@ import { useUI } from '../../store';
 import { useMesh, watchMesh } from './state';
 
 type Offer = Omit<SyncOffer, 'name'>;
+
+// The QR decoder is loaded only when the camera is asked for.
+const ScanQr = lazy(() => import('../../components/ScanQr'));
 
 function Connected() {
   const { clip, tasks, shared } = useMesh();
@@ -78,6 +82,7 @@ export default function Bridge() {
   const [target, setTarget] = useState('');
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
+  const [scanning, setScanning] = useState(false);
 
   useEffect(() => {
     watchMesh();
@@ -97,16 +102,26 @@ export default function Bridge() {
       setError(problem(e));
     }
   };
-  const join = async (event: FormEvent) => {
-    event.preventDefault();
+  const joinWith = async (to: string, typedCode: string) => {
     setError('');
     try {
-      useMesh.setState(await bridge.meshJoin(target.trim(), code.trim()));
+      useMesh.setState(await bridge.meshJoin(to, typedCode));
       setTarget('');
       setCode('');
     } catch (e) {
       setError(problem(e));
     }
+  };
+  const join = (event: FormEvent) => {
+    event.preventDefault();
+    return joinWith(target.trim(), code.trim());
+  };
+  /** What the camera read: only a bridge link is acted on. */
+  const scanned = (text: string) => {
+    setScanning(false);
+    const link = pairingLinkIn(text, 'kuzgun-mesh://');
+    if (link) void joinWith(link, '');
+    else setError(tx('Bu QR kodu bir köprü kodu değil.'));
   };
 
   return (
@@ -134,6 +149,15 @@ export default function Bridge() {
           <Button className="w-full" onClick={() => void host()}>
             {tx('Köprü kodu oluştur')}
           </Button>
+          {scanning ? (
+            <Suspense fallback={null}>
+              <ScanQr onText={scanned} onClose={() => setScanning(false)} />
+            </Suspense>
+          ) : (
+            <Button className="w-full" onClick={() => setScanning(true)}>
+              {tx('Köprü QR kodunu okut')}
+            </Button>
+          )}
           <form className="space-y-2" onSubmit={(e) => void join(e)}>
             <Field label={tx('Köprü bağlantısı veya adres')} value={target} onChange={(e) => setTarget(e.target.value)} />
             {target.trim() && !target.includes('#') && <Field label={tx('Köprü kodu')} value={code} onChange={(e) => setCode(e.target.value)} />}
