@@ -14,3 +14,8 @@
 -keep,includedescriptorclasses class com.kuzgun.browser.model.**$$serializer { *; }
 -keepclassmembers class com.kuzgun.browser.model.** { *** Companion; }
 -keepclasseswithmembers class com.kuzgun.browser.model.** { kotlinx.serialization.KSerializer serializer(...); }
+
+# WorkManager's Room database is created by reflection; R8 otherwise removes its constructor and
+# the app dies in androidx.startup before showing anything.
+-keep class * extends androidx.room.RoomDatabase { <init>(); }
+-keep class androidx.work.impl.WorkDatabase_Impl { <init>(); }

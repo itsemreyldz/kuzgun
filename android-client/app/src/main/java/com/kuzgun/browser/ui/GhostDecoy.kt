@@ -99,7 +99,7 @@ fun GhostDecoy(kind: DecoyKind, onExit: () -> Unit) {
             LazyColumn(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
                 items(ARTICLES, key = { it.title }) { a ->
                     Column(Modifier.fillMaxWidth().padding(vertical = 14.dp)) {
-                        Text(tx(a.tag).uppercase(), color = Brick, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+                        Text(tx(a.tag).uppercase(java.util.Locale.getDefault()), color = Brick, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
                         Text(tx(a.title), color = InkDark, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 19.sp, modifier = Modifier.padding(top = 4.dp))
                         Text(tx(a.body), color = InkSoft, fontSize = 15.sp, modifier = Modifier.padding(top = 4.dp))
                     }
