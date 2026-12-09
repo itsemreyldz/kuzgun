@@ -61,6 +61,7 @@ class SettingsActions(
     val setLauncherVisible: (Boolean) -> Unit,
     val dataSaver: (Boolean) -> Unit,
     val shake: (Boolean) -> Unit,
+    val screenshots: (Boolean) -> Unit,
     val defaultBrowser: () -> Unit,
     val checkUpdate: () -> Unit,
 )
@@ -81,6 +82,7 @@ fun SettingsScreen(
     var shake by remember { mutableStateOf(prefs.shakeToShred) }
     var playback by remember { mutableStateOf(prefs.backgroundPlayback) }
     var beta by remember { mutableStateOf(prefs.betaChannel) }
+    var shots by remember { mutableStateOf(prefs.allowScreenshots) }
     var amoled by remember { mutableStateOf(prefs.amoledNight) }
     var iconHidden by remember { mutableStateOf(!actions.launcherVisible()) }
     var askHide by remember { mutableStateOf(false) }
@@ -120,6 +122,11 @@ fun SettingsScreen(
             } else {
                 Entry(tx("Biyometrik kilit"), tx("Kapalı. Kasayı parolayla açarken ‘Bundan sonra parmak izi veya yüzle aç’ kutusunu işaretleyin."), enabled = false) {}
             }
+            Toggle(
+                tx("Ekran görüntüsüne izin ver"),
+                tx("Kapalıyken ekran görüntüsü, ekran kaydı ve son uygulamalar önizlemesi engellenir. Açıkken kasadaki ve sayfalardaki her şey yakalanabilir."),
+                shots,
+            ) { shots = it; actions.screenshots(it) }
             Entry(tx("Kasayı kilitle"), tx("Sekmeler kapanır; kasa yeniden açılana kadar hiçbir şey görünmez.")) { actions.lock() }
             Entry(tx("Çerezleri ve site verilerini temizle"), tx("Giriş yaptığınız siteler sizi unutur.")) { actions.clearSiteData() }
 

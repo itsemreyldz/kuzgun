@@ -185,6 +185,9 @@ QuickJS ve wasmi), `sdk.rs` (paket ve mağaza komutları), `launcher.rs` (Alt+Sp
 * Üretilen Kotlin bağları Android 8'de çalışmalıdır (`core-vault/uniffi.toml`); FFI değişince
   `cd android-client && ./gradlew testDebugUnitTest lintDebug` koşar.
 * Eller serbest dinlemede yalnız "Kuzgun" ile başlayan cümle işlenir; duyulan başka söz aramaya dönüşemez.
+* Android'de ekran görüntüsü, ekran kaydı ve son uygulamalar önizlemesi varsayılan olarak engelli (`FLAG_SECURE`); Ayarlar > Gizlilik
+  ve kasa > "Ekran görüntüsüne izin ver" bunu açıp kapatır. Cihazda ekranı okuyarak test ederken (`adb exec-out screencap`, uiautomator)
+  bu anahtar açılır; kaynağa geçici değişiklik yapılmaz. Test bitince anahtar kapatılır.
 
 ### 2.0.1'de eklenenler (her biri gerçek bir hatadan veya bir kararından)
 

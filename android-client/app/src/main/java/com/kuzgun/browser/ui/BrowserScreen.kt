@@ -83,6 +83,8 @@ interface Phone {
     /** Asked when the user looks for updates: so a new version can be announced. */
     fun allowNotices()
     fun shakeToShred(on: Boolean)
+    /** Allow or block screenshots and screen recording: the window's secure flag is cleared or applied again. */
+    fun allowScreenshots(on: Boolean)
     /** The screen is built again, so every text is drawn in the language just chosen. */
     fun restart()
 }
@@ -205,6 +207,7 @@ fun BrowserScreen(vm: KuzgunViewModel, state: UiState, phone: Phone) {
                 setLauncherVisible = phone::setLauncherVisible,
                 dataSaver = { vm.prefs.dataSaver = it; vm.engine.setDataSaver(it); vm.reload() },
                 shake = phone::shakeToShred,
+                screenshots = phone::allowScreenshots,
                 defaultBrowser = phone::defaultBrowser,
                 checkUpdate = { phone.allowNotices(); vm.checkUpdate(asked = true) },
             ),

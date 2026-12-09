@@ -23,6 +23,11 @@ class DevicePrefs(context: Context) {
         get() = prefs.getBoolean("amoled_night", false)
         set(value) = prefs.edit().putBoolean("amoled_night", value).apply()
 
+    /** Screenshots and screen recording are blocked (FLAG_SECURE) until the user allows them. */
+    var allowScreenshots: Boolean
+        get() = prefs.getBoolean("allow_screenshots", false)
+        set(value) = prefs.edit().putBoolean("allow_screenshots", value).apply()
+
     var betaChannel: Boolean
         get() = prefs.getBoolean("beta_channel", false)
         set(value) = prefs.edit().putBoolean("beta_channel", value).apply()

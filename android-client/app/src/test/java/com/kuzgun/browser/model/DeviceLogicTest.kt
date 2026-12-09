@@ -1,5 +1,6 @@
 package com.kuzgun.browser.model
 
+import android.view.WindowManager
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -56,5 +57,15 @@ class DeviceLogicTest {
         assertNull(Releases.parse("<html>"))
         assertEquals("KUZGUN_2.0.0_arm64.apk", Releases.apkName("2.0.0", arrayOf("arm64-v8a", "armeabi-v7a")))
         assertNull(Releases.apkName("2.0.0", arrayOf("x86")))
+    }
+
+    @Test
+    fun screenshotsStayBlockedUnlessTheUserAllowsThem() {
+        // The mask is Android's FLAG_SECURE itself, and the default (not allowed) switches it on.
+        assertEquals(WindowManager.LayoutParams.FLAG_SECURE, Screenshots.MASK)
+        assertEquals(Screenshots.MASK, Screenshots.flags(allowed = false))
+        // Allowing them clears the bit; blocking again sets it back.
+        assertEquals(0, Screenshots.flags(allowed = true))
+        assertEquals(Screenshots.MASK, Screenshots.flags(allowed = !true))
     }
 }

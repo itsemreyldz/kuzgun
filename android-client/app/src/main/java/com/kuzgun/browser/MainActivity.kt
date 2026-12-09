@@ -15,7 +15,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import android.os.Bundle
 import android.provider.MediaStore
-import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -51,6 +50,7 @@ import com.kuzgun.browser.device.MediaPlayback
 import com.kuzgun.browser.device.ShakeSensor
 import com.kuzgun.browser.device.VoiceInput
 import com.kuzgun.browser.model.DecoyKind
+import com.kuzgun.browser.model.Screenshots
 import com.kuzgun.browser.model.tx
 import com.kuzgun.browser.ui.BrowserScreen
 import com.kuzgun.browser.ui.GhostDecoy
@@ -95,8 +95,8 @@ class MainActivity : FragmentActivity(), Phone {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // No screenshots, no screen recording, blank thumbnail in the app switcher.
-        window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+        // No screenshots, no screen recording, blank thumbnail in the app switcher, unless the user allowed them.
+        applyScreenshots(vm.prefs.allowScreenshots)
         enableEdgeToEdge()
         handleIntent(intent)
         setContent { Root(vm, this) }
@@ -224,6 +224,14 @@ class MainActivity : FragmentActivity(), Phone {
     }
 
     override fun restart() = recreate()
+
+    override fun allowScreenshots(on: Boolean) {
+        vm.prefs.allowScreenshots = on
+        applyScreenshots(on)
+    }
+
+    /** Clear the window's secure flag when screenshots are allowed, apply it again when they are not. */
+    private fun applyScreenshots(allowed: Boolean) = window.setFlags(Screenshots.flags(allowed), Screenshots.MASK)
 
     override fun shakeToShred(on: Boolean) {
         vm.prefs.shakeToShred = on
