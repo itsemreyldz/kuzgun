@@ -55,6 +55,10 @@ describe('KUZGUN desktop — vault and data', function () {
     await invoke('passwords_add', {
       input: { title: 'Üyelik', url: site.url, username: 'deniz', password: 'Uzun!Bir-Parola-42', totp_secret: 'JBSWY3DPEHPK3PXP', notes: '' },
     });
+    // With exactly one saved login the toolbar button fills it directly; with two it opens the panel.
+    await invoke('passwords_add', {
+      input: { title: 'Üyelik ikinci', url: site.url, username: 'ikinci', password: 'Baska!Bir-Parola-43', notes: '' },
+    });
     page = await openTab('/kasa', 'Üyelik Sayfası');
     await click('[aria-label="Bu sitede kayıtlı hesabınız var"]');
     await click('[aria-label="Doğrulama kodunu doldur: deniz"]');

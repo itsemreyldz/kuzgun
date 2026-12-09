@@ -45,7 +45,7 @@ describe('KUZGUN desktop — keyboard and contrast', function () {
   });
 
   it('draws stronger lines in high contrast', async () => {
-    const seen = await session.browser.execute(() => [document.documentElement.dataset.contrast, getComputedStyle(document.documentElement).getPropertyValue('--color-line')]);
+    const seen = await session.browser.execute(() => [document.documentElement.dataset.contrast, getComputedStyle(document.documentElement).getPropertyValue('--kz-line')]);
     assert.equal(seen[0], 'high');
     assert.match(seen[1], /0?\.45|#ffffff73/i);
   });

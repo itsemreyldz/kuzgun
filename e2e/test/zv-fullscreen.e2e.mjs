@@ -48,12 +48,17 @@ describe('KUZGUN desktop — a page in full screen', function () {
     await run(pane, 'document.documentElement.requestFullscreen()');
     await until('the interface stepped aside', async () => !(await chrome()).address, { timeout: 15000 });
     assert.equal((await chrome()).tabs, 0, 'no tab strip');
-    const full = await until('the page is larger', async () => {
+    // The operating-system window grows after the interface steps aside, so the page is measured against the
+    // window until it covers it (a single early sample caught the page between the two sizes).
+    let seen = '';
+    await until('the page covers the window', async () => {
       const v = await view('pane-' + pane);
-      return v.visible && v.y === 0 && v.h > windowed.h ? v : null;
-    }, { timeout: 15000 });
-    const main = await view('main');
-    assert.ok(full.w >= main.w - 2 && full.h >= main.h - 2, `the page covers the window: ${JSON.stringify([full, main])}`);
+      const main = await view('main');
+      seen = JSON.stringify([v, main]);
+      return v.visible && v.y === 0 && v.h > windowed.h && v.w >= main.w - 2 && v.h >= main.h - 2;
+    }, { timeout: 15000 }).catch((error) => {
+      throw new Error(`the page covers the window: ${seen} (${error.message})`);
+    });
   });
 
   it('brings the interface back when the page leaves full screen', async () => {
