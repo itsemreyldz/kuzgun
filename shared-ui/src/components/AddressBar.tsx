@@ -177,7 +177,7 @@ export function AddressBar() {
       <form
         onSubmit={submit}
         role="search"
-        className="flex h-8 items-center gap-1 rounded-full border border-line bg-obsidian pl-1.5 pr-1 focus-within:border-line-strong"
+        className="flex h-8 items-center gap-1 rounded-full border border-line bg-obsidian pl-1.5 pr-1 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/30"
       >
         <button
           type="button"

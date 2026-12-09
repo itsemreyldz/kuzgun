@@ -140,6 +140,8 @@ describe('the address bar', () => {
     render(<TopBar />);
     const form = screen.getByRole('search');
     expect(form.className).toContain('rounded-full');
+    // Focus is shown on the whole pill, not as a square box around the text.
+    expect(form.className).toContain('focus-within:ring-2');
     expect(form.parentElement!.className).toMatch(/max-w-2xl/);
     expect(form.parentElement!.className).toContain('mx-auto');
   });

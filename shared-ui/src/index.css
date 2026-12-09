@@ -186,6 +186,10 @@ body {
   outline: 2px solid var(--kz-accent);
   outline-offset: 1px;
 }
+/* The address field shows its focus on the whole pill (see AddressBar), not as a box around the text. */
+#address-bar:focus-visible {
+  outline: none;
+}
 .ghost-mode :where(button, a, input, select, textarea, [tabindex]):focus-visible {
   outline-color: #6b7280;
 }
