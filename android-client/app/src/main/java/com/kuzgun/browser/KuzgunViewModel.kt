@@ -117,6 +117,7 @@ class KuzgunViewModel(application: Application) : AndroidViewModel(application),
     init {
         engine.listener = this
         engine.setDataSaver(prefs.dataSaver)
+        engine.setAmoled(prefs.amoledNight)
         boot()
     }
 

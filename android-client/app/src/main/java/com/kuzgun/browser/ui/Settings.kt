@@ -19,6 +19,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.RadioButton
@@ -55,6 +56,9 @@ class SettingsActions(
     val theme: () -> Unit,
     val sync: () -> Unit,
     val drop: () -> Unit,
+    val amoled: (Boolean) -> Unit,
+    val launcherVisible: () -> Boolean,
+    val setLauncherVisible: (Boolean) -> Unit,
     val dataSaver: (Boolean) -> Unit,
     val shake: (Boolean) -> Unit,
     val defaultBrowser: () -> Unit,
@@ -77,8 +81,20 @@ fun SettingsScreen(
     var shake by remember { mutableStateOf(prefs.shakeToShred) }
     var playback by remember { mutableStateOf(prefs.backgroundPlayback) }
     var beta by remember { mutableStateOf(prefs.betaChannel) }
+    var amoled by remember { mutableStateOf(prefs.amoledNight) }
+    var iconHidden by remember { mutableStateOf(!actions.launcherVisible()) }
+    var askHide by remember { mutableStateOf(false) }
     var stored by remember { mutableStateOf(biometric) }
 
+    if (askHide) {
+        AlertDialog(
+            onDismissRequest = { askHide = false },
+            title = { Text(tx("Uygulama simgesi gizlensin mi?")) },
+            text = { Text(tx("KUZGUN başlatıcıdan kalkar. Açmak için Ayarlar > Uygulamalar > KUZGUN’u, bir bağlantıya dokunurken KUZGUN’u ya da paylaşım menüsünü kullanın. Simgeyi buradan geri getirebilirsiniz.")) },
+            confirmButton = { TextButton(onClick = { askHide = false; actions.setLauncherVisible(false); iconHidden = true }) { Text(tx("Gizle")) } },
+            dismissButton = { TextButton(onClick = { askHide = false }) { Text(tx("Vazgeç")) } },
+        )
+    }
     Column(Modifier.fillMaxSize().background(Kz.Black).systemBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             ToolButton(Icons.AutoMirrored.Filled.ArrowBack, tx("Geri"), tint = Kz.Ink, onClick = actions.close)
@@ -109,6 +125,7 @@ fun SettingsScreen(
 
             Section(tx("Görünüm"))
             Entry(tx("Tema Stüdyosu")) { actions.theme() }
+            Toggle(tx("AMOLED gece modu"), tx("Sayfalar koyu biçimiyle açılır; zaten koyu olan arka planlar saf siyah olur. Açık sayfaların renkleri çevrilmez."), amoled) { amoled = it; actions.amoled(it) }
             Text(tx("Dil"), color = Kz.Ink, fontSize = 15.sp, modifier = Modifier.padding(top = 8.dp))
             Choice(tx("Telefonun dili"), language.isEmpty()) { language = ""; actions.chooseLanguage("") }
             Lang.CHOICES.forEach { (code, name) ->
@@ -122,6 +139,9 @@ fun SettingsScreen(
             Toggle(tx("Sallayarak imha"), tx("Telefonu iki kez sallayınca gizli sekmeler ve site verileri silinir."), shake) { shake = it; actions.shake(it) }
             Toggle(tx("Arka planda oynat"), tx("Ekran kapalıyken ses sürer; video yüzen pencereye geçer."), playback) { playback = it; prefs.backgroundPlayback = it }
             Entry(tx("Varsayılan tarayıcı yap")) { actions.defaultBrowser() }
+            Toggle(tx("Uygulama simgesini gizle"), tx("Başlatıcıda KUZGUN simgesi görünmez. Yine de Ayarlar > Uygulamalar’dan, bir bağlantıyı açarken ya da paylaşım menüsünden açılır."), iconHidden) {
+                if (it) askHide = true else { actions.setLauncherVisible(true); iconHidden = false }
+            }
 
             Section(tx("Güncellemeler"))
             Toggle(tx("Beta sürümlerini de al"), null, beta) { beta = it; prefs.betaChannel = it }

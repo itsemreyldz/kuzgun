@@ -18,6 +18,11 @@ class DevicePrefs(context: Context) {
         get() = prefs.getBoolean("background_playback", true)
         set(value) = prefs.edit().putBoolean("background_playback", value).apply()
 
+    /** Pages in their dark style, dark backgrounds pure black for AMOLED screens. */
+    var amoledNight: Boolean
+        get() = prefs.getBoolean("amoled_night", false)
+        set(value) = prefs.edit().putBoolean("amoled_night", value).apply()
+
     var betaChannel: Boolean
         get() = prefs.getBoolean("beta_channel", false)
         set(value) = prefs.edit().putBoolean("beta_channel", value).apply()

@@ -175,6 +175,18 @@ class MainActivity : FragmentActivity(), Phone {
 
     override fun exit() = finish()
 
+    override fun exitAndRemove() = finishAndRemoveTask()
+
+    private val launcherEntry get() = android.content.ComponentName(this, "com.kuzgun.browser.LauncherEntry")
+
+    override fun launcherVisible(): Boolean =
+        packageManager.getComponentEnabledSetting(launcherEntry) != PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+
+    override fun setLauncherVisible(visible: Boolean) {
+        val state = if (visible) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+        packageManager.setComponentEnabledSetting(launcherEntry, state, PackageManager.DONT_KILL_APP)
+    }
+
     private fun photograph(qr: Boolean) {
         wantsQr = qr
         val intent = Intent(MediaStore.ACTION_IMAGE_CAPTURE)

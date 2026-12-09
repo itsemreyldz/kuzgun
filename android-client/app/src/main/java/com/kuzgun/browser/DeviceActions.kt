@@ -56,6 +56,22 @@ fun KuzgunViewModel.shred() {
     toast(tx("Gizli sekmeler ve site verileri silindi."))
 }
 
+/**
+ * "Destroy and exit": every tab closes, every site's cookies, storage and caches go, the vault locks (the open
+ * tabs are saved as an empty page, not as what was open) and the app leaves the recent-apps list too.
+ */
+fun KuzgunViewModel.destroyAndExit(leave: () -> Unit) {
+    if (state.value.phase == Phase.Unlocked) {
+        engine.burn()
+        state.value.tabs.forEach { engine.close(it.id) }
+        engine.silence()
+        val blank = newTab(false)
+        _state.update { it.copy(tabs = listOf(blank), activeTabId = blank.id, deck = false, menu = false, settings = false) }
+        lock()
+    }
+    leave()
+}
+
 fun KuzgunViewModel.listen(voice: VoiceInput) {
     if (!voice.available()) {
         toast(tx("Bu telefonda cihaz içi ses tanıma yok."))

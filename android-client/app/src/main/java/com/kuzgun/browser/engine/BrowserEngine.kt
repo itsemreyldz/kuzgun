@@ -50,11 +50,15 @@ class BrowserEngine(private val app: Application, private val core: KuzgunCore) 
     private val currentUrl = HashMap<String, String>()
     private var dataSaver = false
     private var saverExtension: WebExtension? = null
+    private var amoled = false
+    private var amoledExtension: WebExtension? = null
     private var playingTab: String? = null
 
     private fun runtime(): GeckoRuntime = runtimeOrNull ?: GeckoRuntime.create(app, runtimeSettings()).also {
         runtimeOrNull = it
         installDataSaver(it)
+        installAmoled(it)
+        it.settings.preferredColorScheme = scheme()
     }
 
     /** No pictures, video or web fonts while on: a built-in extension refuses them. */
@@ -64,6 +68,31 @@ class BrowserEngine(private val app: Application, private val core: KuzgunCore) 
         val extension = saverExtension ?: return
         if (on) controller.enable(extension, WebExtensionController.EnableSource.APP)
         else controller.disable(extension, WebExtensionController.EnableSource.APP)
+    }
+
+    private fun scheme() = if (amoled) GeckoRuntimeSettings.COLOR_SCHEME_DARK else GeckoRuntimeSettings.COLOR_SCHEME_SYSTEM
+
+    /**
+     * Night mode for AMOLED screens: pages are asked for their dark style, and a page whose background is already dark
+     * gets pure black. Light pages are left alone (no inversion): the engine's own dark style is all they get.
+     */
+    fun setAmoled(on: Boolean) {
+        amoled = on
+        val runtime = runtimeOrNull ?: return
+        runtime.settings.preferredColorScheme = scheme()
+        val controller = runtime.webExtensionController
+        val extension = amoledExtension ?: return
+        if (on) controller.enable(extension, WebExtensionController.EnableSource.APP)
+        else controller.disable(extension, WebExtensionController.EnableSource.APP)
+    }
+
+    private fun installAmoled(runtime: GeckoRuntime) {
+        runtime.webExtensionController
+            .ensureBuiltIn("resource://android/assets/amoled/", "amoled@kuzgun")
+            .accept { extension ->
+                amoledExtension = extension
+                setAmoled(amoled)
+            }
     }
 
     private fun installDataSaver(runtime: GeckoRuntime) {

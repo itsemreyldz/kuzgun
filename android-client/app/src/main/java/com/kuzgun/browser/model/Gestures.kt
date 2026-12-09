@@ -12,6 +12,16 @@ object Gestures {
         else -> null
     }
 
+    /**
+     * A drag across the address bar: `1` (next tab) for a swipe left, `-1` for a swipe right, `null` when it
+     * went less than a quarter of the bar's [width] or was mostly vertical.
+     */
+    fun barSwipe(dx: Float, dy: Float, width: Float): Int? = when {
+        width <= 0f || abs(dx) < width * 0.25f || abs(dx) <= abs(dy) -> null
+        dx < 0 -> 1
+        else -> -1
+    }
+
     /** The tab [step] places from [current], going round at the ends. */
     fun neighbour(ids: List<String>, current: String?, step: Int): String? {
         val at = ids.indexOf(current)

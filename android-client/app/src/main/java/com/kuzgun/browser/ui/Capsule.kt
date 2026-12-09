@@ -32,7 +32,12 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -142,8 +147,26 @@ private fun AddressField(tab: Tab?, listening: Boolean, actions: CapsuleActions,
         focus.clearFocus()
         actions.go(field.text)
     }
+    val now by rememberUpdatedState(actions)
+    var focused by remember { mutableStateOf(false) }
+    var width by remember { mutableStateOf(0f) }
     Box(
         modifier
+            .onSizeChanged { width = it.width.toFloat() }
+            // A sideways drag across the bar changes tab. Watched before the field sees it, and only
+            // while the field is not being edited, so moving the cursor and selecting text still work.
+            .pointerInput(focused) {
+                if (focused) return@pointerInput
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    var moved = Offset.Zero
+                    do {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        event.changes.firstOrNull { it.id == down.id }?.let { moved += it.positionChange() }
+                    } while (event.changes.any { it.pressed })
+                    Gestures.barSwipe(moved.x, moved.y, width)?.let { now.cycle(it) }
+                }
+            }
             .padding(horizontal = 2.dp)
             .height(44.dp)
             .background(Kz.Black.copy(alpha = 0.55f), RoundedCornerShape(22.dp))
@@ -161,6 +184,7 @@ private fun AddressField(tab: Tab?, listening: Boolean, actions: CapsuleActions,
             modifier = Modifier
                 .fillMaxWidth()
                 .onFocusChanged {
+                    focused = it.isFocused
                     fresh = it.isFocused
                     if (it.isFocused) field = field.copy(selection = TextRange(0, field.text.length))
                 },

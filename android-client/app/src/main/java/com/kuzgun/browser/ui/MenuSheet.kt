@@ -17,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddCircleOutline
+import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Adjust
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.DocumentScanner
@@ -62,6 +63,7 @@ class MenuActions(
     val documents: () -> Unit,
     val ghost: () -> Unit,
     val lock: () -> Unit,
+    val destroy: () -> Unit,
     val settings: () -> Unit,
     val close: () -> Unit,
 )
@@ -87,6 +89,7 @@ fun MenuSheet(xrayOn: Boolean, hasPage: Boolean, actions: MenuActions) {
         Tile(Icons.Default.FolderOpen, tx("Belgeler"), run(actions.documents)),
         Tile(Icons.Default.VisibilityOff, tx("Hayalet Mod"), run(actions.ghost), tint = ghost),
         Tile(Icons.Default.Lock, tx("Kasayı kilitle"), run(actions.lock)),
+        Tile(Icons.Default.DeleteForever, tx("İmha Et ve Çık"), run(actions.destroy), tint = ghost),
         Tile(Icons.Default.Settings, tx("Ayarlar"), run(actions.settings), tint = accent),
     )
     ModalBottomSheet(onDismissRequest = actions.close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Kz.Surface) {

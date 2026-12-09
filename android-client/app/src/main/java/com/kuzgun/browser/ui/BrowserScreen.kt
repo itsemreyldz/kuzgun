@@ -41,6 +41,7 @@ import com.kuzgun.browser.acceptDropFile
 import com.kuzgun.browser.closeDrop
 import com.kuzgun.browser.connectDrop
 import com.kuzgun.browser.copyDropText
+import com.kuzgun.browser.destroyAndExit
 import com.kuzgun.browser.dismissDrop
 import com.kuzgun.browser.openDrop
 import com.kuzgun.browser.openDropTab
@@ -71,6 +72,10 @@ interface Phone {
     fun scanQr()
     /** Choose a photo or file to send to the computer (KUZGUN Drop). */
     fun pickDropFile()
+    /** Leave and drop out of the recent-apps list. */
+    fun exitAndRemove()
+    fun launcherVisible(): Boolean
+    fun setLauncherVisible(visible: Boolean)
     fun copyText(text: String)
     fun scanDocument()
     fun voice()
@@ -171,6 +176,7 @@ fun BrowserScreen(vm: KuzgunViewModel, state: UiState, phone: Phone) {
                 documents = vm::openDocuments,
                 ghost = { vm.setGhost(true) },
                 lock = vm::lock,
+                destroy = { vm.destroyAndExit(phone::exitAndRemove) },
                 settings = { vm.setSettings(true) },
                 close = { vm.setMenu(false) },
             ),
@@ -194,6 +200,9 @@ fun BrowserScreen(vm: KuzgunViewModel, state: UiState, phone: Phone) {
                 theme = { vm.setSettings(false); vm.setThemeOpen(true) },
                 sync = vm::openSync,
                 drop = { vm.openDrop() },
+                amoled = { vm.prefs.amoledNight = it; vm.engine.setAmoled(it); vm.reload() },
+                launcherVisible = phone::launcherVisible,
+                setLauncherVisible = phone::setLauncherVisible,
                 dataSaver = { vm.prefs.dataSaver = it; vm.engine.setDataSaver(it); vm.reload() },
                 shake = phone::shakeToShred,
                 defaultBrowser = phone::defaultBrowser,
