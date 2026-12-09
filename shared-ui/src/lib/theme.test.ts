@@ -97,6 +97,26 @@ describe('theme mode', () => {
   });
 });
 
+describe('glass', () => {
+  it('takes its blur from the theme, in px', () => {
+    applyTheme({ ...base, glass_blur: 0 });
+    expect(document.documentElement.style.getPropertyValue('--kz-glass-blur')).toBe('0px');
+    applyTheme({ ...base, glass_blur: 36 });
+    expect(document.documentElement.style.getPropertyValue('--kz-glass-blur')).toBe('36px');
+    applyTheme({ ...base, glass_blur: 400 });
+    expect(document.documentElement.style.getPropertyValue('--kz-glass-blur')).toBe('48px');
+  });
+
+  it('is built from blur and saturation, a specular edge and the panel opacity, all in index.css', () => {
+    const glass = css.slice(css.indexOf('.glass {'), css.indexOf('}', css.indexOf('.glass {')));
+    expect(glass).toMatch(/backdrop-filter:\s*blur\(var\(--kz-glass-blur\)\)\s*saturate\(180%\)/);
+    expect(glass).toMatch(/--kz-glass-a/);
+    expect(glass).toMatch(/inset 0 1px 0 var\(--kz-spec\)/);
+    expect(rule(':root')['--kz-spec']).toBeTruthy();
+    expect(rule(":root[data-mode='light']")['--kz-spec']).toBeTruthy();
+  });
+});
+
 describe('telling the window which look is shown', () => {
   it('says it once per change, and again when the system flips under "system"', () => {
     const os = osScheme(false);

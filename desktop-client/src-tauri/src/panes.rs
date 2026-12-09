@@ -272,7 +272,7 @@ pub fn announce_swap(app: &AppHandle, id: &str, address: &str) {
     emit(app, &PaneEvent::Swapped { id: id.to_string(), address: address.to_string() });
 }
 
-fn emit(app: &AppHandle, ev: &PaneEvent) {
+pub(crate) fn emit(app: &AppHandle, ev: &PaneEvent) {
     let _ = app.emit_to(MAIN_LABEL, EVT_PANE, ev);
 }
 

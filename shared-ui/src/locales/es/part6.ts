@@ -23,6 +23,9 @@ const part: Dictionary = {
   "Obsidyen": "Obsidiana",
   "Sistemi izle": "Seguir al sistema",
   "Yalnızca koyu görünümde geçerlidir.": "Solo se aplica al aspecto oscuro.",
+  "Panel bulanıklığı": "Desenfoque de paneles",
+  "Araç çubuğu site rengini alsın": "La barra toma el color del sitio",
+  "Sayfanın kendi bildirdiği renk araç çubuğuna hafifçe karışır; yazılar okunur kalır.": "El color que indica la página se mezcla suavemente en la barra; el texto sigue legible.",
 };
 
 export default part;

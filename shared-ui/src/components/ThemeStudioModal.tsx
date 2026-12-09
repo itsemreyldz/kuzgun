@@ -4,7 +4,7 @@ import { useUI } from '../store';
 import { contrastRatio, isHexColor, legibleOn, PRESETS, readableOn } from '../lib/color';
 import { applyTheme, LIGHT_SURFACES, resolvedMode } from '../lib/theme';
 import type { Theme, ThemeMode, ThemePreset } from '../lib/types';
-import { Button, Modal } from './ui';
+import { Button, Modal, Switch } from './ui';
 
 /** The four looks: name, background and surface swatch. */
 export const THEMES: [ThemePreset, string, string, string][] = [
@@ -192,6 +192,33 @@ export function ThemeStudioModal() {
                     className="h-11 w-full cursor-pointer accent-[var(--kz-accent)]"
                   />
                 </div>
+              </div>
+
+              <div className="mt-4 flex flex-col gap-1.5">
+                <label htmlFor="blur-range" className="flex justify-between text-sm font-medium">
+                  <span>{tx('Panel bulanıklığı')}</span>
+                  <span className="telemetry text-ink-dim">{draft.glass_blur}px</span>
+                </label>
+                <input
+                  id="blur-range"
+                  aria-label={tx('Panel bulanıklığı')}
+                  type="range"
+                  min={0}
+                  max={48}
+                  step={1}
+                  value={draft.glass_blur}
+                  onChange={(e) => setDraft({ ...draft, glass_blur: Number(e.target.value) })}
+                  className="h-11 w-full cursor-pointer accent-[var(--kz-accent)]"
+                />
+              </div>
+
+              <div className="mt-2">
+                <Switch
+                  label={tx('Araç çubuğu site rengini alsın')}
+                  description={tx('Sayfanın kendi bildirdiği renk araç çubuğuna hafifçe karışır; yazılar okunur kalır.')}
+                  checked={draft.site_tint}
+                  onChange={(site_tint) => setDraft({ ...draft, site_tint })}
+                />
               </div>
 
               <div className="glass mt-5 flex items-center justify-between rounded-md p-3" aria-label={tx('Önizleme')}>

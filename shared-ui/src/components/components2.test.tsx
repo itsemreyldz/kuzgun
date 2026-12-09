@@ -184,6 +184,30 @@ describe('ThemeStudioModal', () => {
     expect(screen.getByText('Yalnızca koyu görünümde geçerlidir.')).toBeInTheDocument();
   });
 
+  it('has a blur slider that previews at once and saves with the theme', async () => {
+    b.updateTheme.mockImplementation(async (theme) => makeVault({ theme }));
+    render(<ThemeStudioModal />);
+    const blur = await screen.findByLabelText('Panel bulanıklığı');
+    expect(blur).toHaveValue('24');
+    expect(blur).toHaveAttribute('min', '0');
+    expect(blur).toHaveAttribute('max', '48');
+    fireEvent.change(blur, { target: { value: '40' } });
+    expect(document.documentElement.style.getPropertyValue('--kz-glass-blur')).toBe('40px');
+    fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
+    await waitFor(() => expect(b.updateTheme).toHaveBeenCalledWith(expect.objectContaining({ glass_blur: 40 })));
+  });
+
+  it('has a switch for tinting the toolbar with the site colour', async () => {
+    const user = userEvent.setup();
+    b.updateTheme.mockImplementation(async (theme) => makeVault({ theme }));
+    render(<ThemeStudioModal />);
+    const sw = await screen.findByRole('switch', { name: 'Araç çubuğu site rengini alsın' });
+    expect(sw).toHaveAttribute('aria-checked', 'true');
+    await user.click(sw);
+    await user.click(screen.getByRole('button', { name: 'Kaydet' }));
+    await waitFor(() => expect(b.updateTheme).toHaveBeenCalledWith(expect.objectContaining({ site_tint: false })));
+  });
+
   it('flags low contrast against the obsidian background', async () => {
     const user = userEvent.setup();
     render(<ThemeStudioModal />);

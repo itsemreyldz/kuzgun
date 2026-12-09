@@ -60,6 +60,8 @@ pub enum PaneEvent {
     OpenTab { id: String, url: String },
     /// The document finished loading.
     Loaded { id: String },
+    /// The colour the page names for browser chrome, as #RRGGBB; `None` when it names none.
+    Tint { id: String, color: Option<String> },
     /// A network-level failure (`dns`, `connect`, `timeout`, `offline`, `certificate`, `engine`).
     LoadError { id: String, url: String, code: String },
     /// The address imitates another site; nothing was requested.

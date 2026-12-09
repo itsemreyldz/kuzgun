@@ -72,6 +72,9 @@ export function applyTheme(theme: Theme, root: HTMLElement = document.documentEl
     root.style.setProperty('--kz-on-accent', readableOn(ink));
   }
   if (isHexColor(theme.ghost_accent)) root.style.setProperty('--kz-ghost', theme.ghost_accent);
+  if (Number.isFinite(theme.glass_blur)) {
+    root.style.setProperty('--kz-glass-blur', `${Math.min(48, Math.max(0, Math.round(theme.glass_blur)))}px`);
+  }
   if (Number.isFinite(theme.glass_opacity)) {
     root.style.setProperty('--kz-glass-a', String(Math.min(0.95, Math.max(0.3, theme.glass_opacity))));
   }

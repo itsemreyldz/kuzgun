@@ -44,6 +44,53 @@ const activeView = () => useUI.getState().tabs.find((t) => t.id === useUI.getSta
 const bm = (id: string, title: string, url: string, folder = '') => ({ id, title, url, folder, created_ms: 1 });
 const visit = (url: string, title: string) => ({ url, title, last_visit_ms: Date.now(), visits: 3 });
 
+describe('the toolbar wearing the site colour', () => {
+  const header = (container: HTMLElement) => container.querySelector('header') as HTMLElement;
+
+  it('takes the colour a page names, and lets it go when the page names none', () => {
+    unlocked([tab('a', 'https://site.example/')]);
+    const { container } = render(<TopBar />);
+    expect(header(container).style.getPropertyValue('--kz-bg')).toBe('');
+    act(() => useUI.getState().applyPaneEvent({ kind: 'tint', id: 'a', color: '#1DA1F2' }));
+    expect(header(container).style.getPropertyValue('--kz-bg')).toMatch(/^#[0-9a-f]{6}$/);
+    expect(header(container).style.getPropertyValue('--kz-bg')).not.toBe('#09090b');
+    act(() => useUI.getState().applyPaneEvent({ kind: 'tint', id: 'a', color: null }));
+    expect(header(container).style.getPropertyValue('--kz-bg')).toBe('');
+  });
+
+  it('shows the colour of the tab on screen only', () => {
+    unlocked([tab('a', 'https://a.example/'), tab('b', 'https://b.example/')], {}, 'a');
+    const { container } = render(<TopBar />);
+    act(() => useUI.getState().applyPaneEvent({ kind: 'tint', id: 'b', color: '#FF4500' }));
+    expect(header(container).style.getPropertyValue('--kz-bg')).toBe('');
+    act(() => useUI.setState({ activeTabId: 'b' }));
+    expect(header(container).style.getPropertyValue('--kz-bg')).not.toBe('');
+  });
+
+  it('stays plain when the user turned the site tint off', () => {
+    const base = makeVault().data.theme;
+    unlocked([tab('a', 'https://site.example/')], { theme: { ...base, site_tint: false } });
+    const { container } = render(<TopBar />);
+    act(() => useUI.getState().applyPaneEvent({ kind: 'tint', id: 'a', color: '#1DA1F2' }));
+    expect(header(container).style.getPropertyValue('--kz-bg')).toBe('');
+  });
+
+  it('forgets the colour when the tab goes to another site, but not within one', () => {
+    unlocked([tab('a', 'https://site.example/one')]);
+    act(() => useUI.getState().applyPaneEvent({ kind: 'tint', id: 'a', color: '#1DA1F2' }));
+    act(() => useUI.getState().applyPaneEvent({ kind: 'location', id: 'a', url: 'https://site.example/two' }));
+    expect(useUI.getState().tabs[0]!.tint).toBe('#1DA1F2');
+    act(() => useUI.getState().applyPaneEvent({ kind: 'location', id: 'a', url: 'https://other.example/' }));
+    expect(useUI.getState().tabs[0]!.tint ?? null).toBeNull();
+  });
+
+  it('ignores a colour that is not a #RRGGBB', () => {
+    unlocked([tab('a', 'https://site.example/')]);
+    act(() => useUI.getState().applyPaneEvent({ kind: 'tint', id: 'a', color: 'url(//evil)' }));
+    expect(useUI.getState().tabs[0]!.tint ?? null).toBeNull();
+  });
+});
+
 describe('window chrome', () => {
   it('has a drag strip with the emblem, the tabs and the custom window controls', async () => {
     unlocked([tab('a')]);

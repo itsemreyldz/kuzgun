@@ -23,6 +23,9 @@ const part: Dictionary = {
   "Obsidyen": "Обсидиан",
   "Sistemi izle": "Как в системе",
   "Yalnızca koyu görünümde geçerlidir.": "Действует только в тёмном режиме.",
+  "Panel bulanıklığı": "Размытие панелей",
+  "Araç çubuğu site rengini alsın": "Панель берёт цвет сайта",
+  "Sayfanın kendi bildirdiği renk araç çubuğuna hafifçe karışır; yazılar okunur kalır.": "Цвет, указанный страницей, слегка подмешивается в панель; текст остаётся читаемым.",
 };
 
 export default part;

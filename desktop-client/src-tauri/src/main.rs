@@ -81,6 +81,7 @@ mod shares;
 mod shelf;
 mod shortcuts;
 mod shred;
+mod tint;
 mod tools;
 mod tray;
 mod vault_records;

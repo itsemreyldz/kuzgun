@@ -5,6 +5,7 @@ import { isDockPane, isSidePane } from '../../lib/dock';
 import { panes } from '../../lib/panes';
 import { OPEN_RING_EVENT } from '../../lib/radial';
 import { titleFor } from '../../lib/url';
+import { isHexColor } from '../../lib/color';
 import { type UIState } from '../types';
 import { HELD_BACK, publicNetwork } from '../model';
 import { dressPage, needsDressing, scheduleVisit } from '../effects';
@@ -20,6 +21,15 @@ export function endFrozenPage(id: string): void {
   void bridge.paneEndRenderer(id)?.catch(() => ending.delete(id));
 }
 
+/** Whether two addresses are on the same site, so that what a page told about itself still holds. */
+function sameSite(a: string, b: string): boolean {
+  try {
+    return new URL(a).origin === new URL(b).origin;
+  } catch {
+    return false;
+  }
+}
+
 export function paneEventsSlice(ctx: Context) {
   const { set, get, patchTab, fail, forgetModes, settle } = ctx;
   return {
@@ -32,9 +42,12 @@ export function paneEventsSlice(ctx: Context) {
         case 'kept':
         case 'location':
           // The page moved on its own (link, redirect, script): follow it without re-navigating.
-          patchTab(ev.id, (t) => (t.url === ev.url ? t : { ...t, url: ev.url, title: titleFor(ev.url), reading: false, error: null }));
+          patchTab(ev.id, (t) => (t.url === ev.url ? t : { ...t, url: ev.url, title: titleFor(ev.url), reading: false, error: null, tint: sameSite(t.url, ev.url) ? t.tint : null }));
           forgetModes(ev.id);
           scheduleVisit(ev.id);
+          break;
+        case 'tint':
+          patchTab(ev.id, (t) => ({ ...t, tint: ev.color && isHexColor(ev.color) ? ev.color : null }));
           break;
         case 'title': {
           const title = ev.title.trim();

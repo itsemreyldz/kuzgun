@@ -395,6 +395,7 @@ pub(super) fn install_hooks(
                 let url = loaded_entries.lock().get(id).map(|e| e.committed.clone());
                 if let (Some(url), Some(wv)) = (url, webview(&event_app, id)) {
                     pagetools::refresh(&event_app.state::<AppState>(), &wv, &url);
+                    crate::tint::read(&event_app, id);
                 }
                 let volume = levels.lock().get(id).map(|a| a.volume);
                 if let (Some(volume), Some(wv)) = (volume.filter(|v| *v < 100), webview(&event_app, id)) {

@@ -55,6 +55,7 @@ import { StatusPill } from './StatusPill';
 import RecordingChip from '../features/studio/RecordingChip';
 import BridgeChip from '../features/mesh/BridgeChip';
 import FocusChip from '../features/addons/FocusChip';
+import { useSiteTint } from './useSiteTint';
 
 function WindowControls({ light = false }: { light?: boolean }) {
   const [maxed, setMaxed] = useState(false);
@@ -406,9 +407,10 @@ export function TopBar() {
   const hasPage = Boolean(tab?.url);
   const vertical = useUI((s) => !!s.vault?.data.settings.vertical_tabs);
   const statusHidden = useUI((s) => s.vault?.data.settings.show_status_bar === false);
+  const siteTint = useSiteTint();
 
   return (
-    <header className="relative z-50 shrink-0 border-b border-line bg-obsidian">
+    <header className="relative z-50 shrink-0 border-b border-line bg-obsidian transition-colors duration-300" style={siteTint}>
       <div data-tauri-drag-region className="flex h-9 items-stretch border-b border-line">
         <Launcher />
         <SpaceSwitcher />

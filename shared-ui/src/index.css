@@ -46,6 +46,9 @@
   --kz-accent: #10b981; /* cold emerald */
   --kz-ghost: #e11d48; /* panic / destructive */
   --kz-glass-a: 0.92;
+  --kz-glass-blur: 24px;
+  /* The lit edge of glass: a hairline of light along its top. */
+  --kz-spec: rgba(255, 255, 255, 0.14);
   --kz-bg: #09090b;
   --kz-surface: #0d0e12;
   --kz-raised: #15161c;
@@ -99,6 +102,7 @@
   --kz-line-strong: rgba(0, 0, 0, 0.2);
   --kz-wash: #000000;
   --kz-warn: #b45309;
+  --kz-spec: rgba(255, 255, 255, 0.9);
   color-scheme: light;
 }
 
@@ -141,11 +145,10 @@ body {
 /* Translucent surface for drawers, popovers and dialogs. */
 .glass {
   background: color-mix(in srgb, var(--kz-surface) calc(var(--kz-glass-a) * 100%), transparent);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
-  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(var(--kz-glass-blur)) saturate(180%);
+  backdrop-filter: blur(var(--kz-glass-blur)) saturate(180%);
   border: 1px solid var(--kz-line);
-  border-top-color: color-mix(in srgb, var(--kz-wash) 14%, transparent);
-  box-shadow: 0 18px 48px -18px rgba(0, 0, 0, 0.65), 0 2px 8px -4px rgba(0, 0, 0, 0.5);
+  box-shadow: inset 0 1px 0 var(--kz-spec), 0 18px 48px -18px rgba(0, 0, 0, 0.65), 0 2px 8px -4px rgba(0, 0, 0, 0.5);
 }
 
 /* A soft light under the pointer; lib/spotlight.ts sets the position. */

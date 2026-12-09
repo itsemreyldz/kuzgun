@@ -23,6 +23,9 @@ const part: Dictionary = {
   "Obsidyen": "Obsidian",
   "Sistemi izle": "Follow system",
   "Yalnızca koyu görünümde geçerlidir.": "Applies to the dark look only.",
+  "Panel bulanıklığı": "Panel blur",
+  "Araç çubuğu site rengini alsın": "Toolbar takes the site colour",
+  "Sayfanın kendi bildirdiği renk araç çubuğuna hafifçe karışır; yazılar okunur kalır.": "The colour a page names blends gently into the toolbar; text stays readable.",
 };
 
 export default part;

@@ -225,6 +225,8 @@ export type PaneEvent =
   | { kind: 'shortcut'; id: string; action: ShortcutAction }
   | { kind: 'open_tab'; id: string; url: string }
   | { kind: 'loaded'; id: string }
+  /** The colour the page names for browser chrome (#RRGGBB), or null. */
+  | { kind: 'tint'; id: string; color: string | null }
   | { kind: 'load_error'; id: string; url: string; code: TabError['code'] }
   | { kind: 'insecure'; id: string; url: string }
   | { kind: 'focus_held'; id: string; url: string }
