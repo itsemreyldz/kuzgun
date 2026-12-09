@@ -58,6 +58,7 @@ const part: Dictionary = {
   "Genel": "General",
   "Oturumlar ayrı kalsın": "Mantener las sesiones separadas",
   "Bu alanda açtığınız siteler, başka alanlardaki oturumları görmez": "Los sitios abiertos en este espacio no ven las sesiones de otros espacios",
+  "Kayıtlı hesapla doldur: {0}": "Rellenar con la cuenta guardada: {0}",
 };
 
 export default part;

@@ -150,12 +150,14 @@ describe('accounts on this site', () => {
     expect(pastSignIn('https://a.example/', history.slice(0, 1))).toBeNull();
   });
 
-  it('points to the saved account from the toolbar', async () => {
+  it('fills the one saved account from the toolbar when pressed', async () => {
     unlocked([tab('a')]);
     b.passwordsForUrl.mockResolvedValue([login]);
+    b.passwordsFill.mockResolvedValue('ok');
     render(<TopBar />);
-    await userEvent.click(await screen.findByRole('button', { name: 'Bu sitede kayıtlı hesabınız var' }));
-    expect(ui().panel).toBe('passwords');
+    await userEvent.click(await screen.findByRole('button', { name: /^Kayıtlı hesapla doldur:/ }));
+    expect(b.passwordsFill).toHaveBeenCalledWith('a', login.id);
+    expect(ui().panel).toBeNull();
   });
 
   it('fills the code, a made-up identity, and opens the closing page', async () => {

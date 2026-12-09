@@ -3,10 +3,10 @@ import { useEffect, useState } from 'react';
 import { useTopHeight } from './useTopHeight';
 import { activeTab, hiddenIds, isLive, publicNetwork, useUI } from '../store';
 import { hearing, useHeld } from '../store/audioDebounce';
-import { bridge, windowControls } from '../lib/bridge';
-import { pastSignIn } from '../lib/accounts';
+import { windowControls } from '../lib/bridge';
 import { AMBIENTS, ambientOf } from '../lib/ambient';
 import { CONTAINERS, openLabel } from '../lib/containers';
+import { AccountButton } from './AccountButton';
 import { AddressBar } from './AddressBar';
 import { Menu, type MenuItem } from './Menu';
 import { BookmarksBar, useBookmarksBarOn } from './BookmarksBar';
@@ -125,37 +125,6 @@ function MediaButton() {
 }
 
 /** Downloads button with a count and overall progress while files are arriving. */
-/** Shown only on a site where something says you already have an account. */
-function AccountButton() {
-  const url = useUI((s) => activeTab(s)?.url ?? '');
-  const history = useUI((s) => s.vault?.data.history);
-  const panel = useUI((s) => s.panel);
-  const [saved, setSaved] = useState(0);
-
-  useEffect(() => {
-    let current = true;
-    setSaved(0);
-    if (url.startsWith('http')) {
-      void bridge.passwordsForUrl(url).then(
-        (m) => current && setSaved(m.length),
-        () => {},
-      );
-    }
-    return () => {
-      current = false;
-    };
-    // The passwords panel may have added or removed one.
-  }, [url, panel]);
-
-  if (!saved && !pastSignIn(url, history ?? [])) return null;
-  const label = saved ? tx('Bu sitede kayıtlı hesabınız var') : tx('Bu sitede daha önce giriş sayfası açmışsınız');
-  return (
-    <IconButton label={label} onClick={() => useUI.getState().setPanel('passwords')}>
-      <LockIcon width={14} height={14} className={saved ? 'text-accent' : 'text-ink-faint'} />
-    </IconButton>
-  );
-}
-
 function DownloadsButton() {
   const downloads = useUI((s) => s.downloads);
   const shown = useUI((s) => activeTab(s)?.view === 'downloads');

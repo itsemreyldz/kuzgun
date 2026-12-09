@@ -58,6 +58,7 @@ const part: Dictionary = {
   "Genel": "Allgemein",
   "Oturumlar ayrı kalsın": "Anmeldungen getrennt halten",
   "Bu alanda açtığınız siteler, başka alanlardaki oturumları görmez": "In diesem Bereich geöffnete Seiten sehen die Anmeldungen anderer Bereiche nicht",
+  "Kayıtlı hesapla doldur: {0}": "Mit dem gespeicherten Konto ausfüllen: {0}",
 };
 
 export default part;

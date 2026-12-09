@@ -58,6 +58,7 @@ const part: Dictionary = {
   "Genel": "Общий",
   "Oturumlar ayrı kalsın": "Хранить сеансы входа отдельно",
   "Bu alanda açtığınız siteler, başka alanlardaki oturumları görmez": "Сайты, открытые в этом пространстве, не видят сеансы входа других пространств",
+  "Kayıtlı hesapla doldur: {0}": "Заполнить сохранённой учётной записью: {0}",
 };
 
 export default part;

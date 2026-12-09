@@ -58,6 +58,7 @@ const part: Dictionary = {
   "Genel": "General",
   "Oturumlar ayrı kalsın": "Keep sign-ins separate",
   "Bu alanda açtığınız siteler, başka alanlardaki oturumları görmez": "Sites opened in this space do not see the sign-ins of other spaces",
+  "Kayıtlı hesapla doldur: {0}": "Fill with the saved account: {0}",
 };
 
 export default part;

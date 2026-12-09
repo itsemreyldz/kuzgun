@@ -100,6 +100,11 @@ pub fn merge_logins(data: &mut VaultData, items: Vec<CredentialInput>, now_ms: u
     let key = |url: &str, user: &str| (url.trim().trim_end_matches('/').to_ascii_lowercase(), user.trim().to_string());
     let mut known: HashSet<(String, String)> = data.passwords.iter().map(|c| key(&c.url, &c.username)).collect();
     for item in items {
+        // A login with no address can never be offered on a site.
+        if item.url.trim().is_empty() {
+            report.skipped += 1;
+            continue;
+        }
         let wanted = key(&item.url, &item.username);
         if known.contains(&wanted) {
             report.duplicates += 1;
@@ -247,6 +252,17 @@ mod tests {
         assert_eq!((report.added, report.duplicates), (2, 1));
         let again = merge_logins(&mut data, parse_logins_csv(csv).unwrap(), 2);
         assert_eq!((again.added, again.duplicates, data.passwords.len()), (0, 3, 2));
+    }
+
+    #[test]
+    fn a_row_without_an_address_is_counted_as_skipped_not_added() {
+        let mut data = VaultData::default();
+        let csv = b"name,url,username,password
+Yok,,ada,gizli
+Var,https://c.example,ada,gizli
+";
+        let report = merge_logins(&mut data, parse_logins_csv(csv).unwrap(), 1);
+        assert_eq!((report.added, report.skipped, data.passwords.len()), (1, 1, 1));
     }
 
     fn record(id: u8, payload: &[u8]) -> Vec<u8> {
