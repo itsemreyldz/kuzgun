@@ -92,6 +92,34 @@ describe('KUZGUN desktop — the popup window', function () {
     assert.equal((await view('pane-standalone')).visible, true);
   });
 
+  it('searches in the palette above the page and reports the row chosen', async () => {
+    await sleep(600);
+    await open('palette', {
+      rows: [
+        { id: 'tab:1', group: 'Açık sekmeler', title: 'Canlı sayfa', detail: '127.0.0.1' },
+        { id: 'cmd:Yeni sekme', group: 'Komutlar', title: 'Yeni sekme', keys: 'Ctrl T' },
+        { id: 'bm:9', group: 'Yer imleri', title: 'Harita', detail: 'harita.test' },
+      ],
+    });
+    const page = await popupPage();
+    try {
+      await until('the palette is drawn', () => page.evaluate("!!document.querySelector('[role=combobox]')"), { timeout: 15000 });
+      assert.equal((await view('pane-standalone')).visible, true, 'the page is still shown');
+      await page.evaluate(`(() => {
+        const box = document.querySelector('[role=combobox]');
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(box, 'harita');
+        box.dispatchEvent(new Event('input', { bubbles: true }));
+      })()`);
+      await until('one row left', async () => (await page.evaluate("document.querySelectorAll('[role=option]').length")) === 1);
+      await page.evaluate("document.querySelector('[role=option]').click()");
+    } finally {
+      page.close();
+    }
+    await until('the choice arrived', async () => (await app.evaluate('window.__got.length')) === 2, { timeout: 10000 });
+    assert.deepEqual(await app.evaluate('window.__got[1]'), { do: 'palette', id: 'bm:9' });
+    await until('the popup is gone', async () => !(await view('popup')), { timeout: 10000 });
+  });
+
   it('refuses every other command from the popup window', async () => {
     await sleep(600);
     await open('menu', MENU);

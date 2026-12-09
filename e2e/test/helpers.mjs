@@ -129,12 +129,70 @@ export async function invoke(cmd, args = {}) {
 /** Evaluate an expression inside a page and return its value. */
 export const paneRead = (label, script) => invoke('e2e_pane_read', { id: label.replace(/^pane-/, ''), script });
 
+/** Menus float in a window of their own (the popup): run a script in that window. */
+export const popupRead = (script) => invoke('e2e_popup_read', { script });
+
+/**
+ * A menu that was just closed cannot be reopened for a moment (the click that closed it by
+ * moving focus must not open it again): wait that moment out before asking for the next one.
+ */
+export async function beforeMenu() {
+  await until('the previous popup is gone', async () => !(await invoke('e2e_views')).some((v) => v.label === 'popup'), { timeout: 10000 });
+  await sleep(400);
+}
+
+/** Click a line of the open popup menu (by its visible text) the way a user would. */
+export async function pickInPopup(name, read = popupRead) {
+  const wanted = JSON.stringify(name);
+  const script = `(() => {
+    const line = [...document.querySelectorAll('[role^="menuitem"]')].find((x) => x.textContent.replace(/[›✓]/g, '').trim().startsWith(${wanted}));
+    if (!line) return false;
+    line.click();
+    return true;
+  })()`;
+  await until(`popup menu line ${name}`, async () => {
+    try {
+      return await read(script);
+    } catch {
+      return false;
+    }
+  });
+}
+
+/**
+ * The command palette floats in the popup window. Type into it, press Enter, and wait until it has
+ * closed (a query that matches nothing leaves it open, and that fails here).
+ */
+export async function typeInPalette(command) {
+  await until('the palette in the popup', async () => {
+    try {
+      return await popupRead(`!!document.querySelector('[role="combobox"][aria-controls="palette-list"]')`);
+    } catch {
+      return false;
+    }
+  }, { timeout: 8000 });
+  await popupRead(`(() => {
+    const box = document.querySelector('[role="combobox"]');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(box, ${JSON.stringify(command)});
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
+  })()`);
+  // A frame for the result list to follow the text, then the first row is chosen.
+  await sleep(150);
+  await popupRead(`(() => {
+    document.querySelector('[role="combobox"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    return true;
+  })()`);
+  await until(`the palette closed (is there a command called “${command}”?)`, async () => !(await invoke('e2e_views')).some((v) => v.label === 'popup'), { timeout: 5000 });
+  // The reopen guard: the next palette cannot open in the first moment after this one closed.
+  await sleep(400);
+}
+
 /** Pick an entry of the "Diğer araçlar" menu. */
 export async function tool(name) {
+  await beforeMenu();
   await b().$('[aria-label="Diğer araçlar"]').click();
-  const item = await b().$(`//div[@role="menu"]//button[.//span[normalize-space()="${name}"]]`);
-  await item.waitForClickable({ timeout: 5000 });
-  await item.click();
+  await pickInPopup(name);
 }
 
 /** `kuzgun://settings` is a tab of its own; these reach into it. */
@@ -151,13 +209,10 @@ export async function closeSettings() {
 
 /** Pick an entry of a tab's context menu (index in strip order); more names walk into submenus. */
 export async function tabMenu(index, ...names) {
+  await beforeMenu();
   const tabs = await b().$$('[role="tab"]');
   await tabs[index].click({ button: 'right' });
-  for (const name of names) {
-    const item = await b().$(`//div[@role="menu"]//button[.//span[normalize-space()="${name}"]]`);
-    await item.waitForClickable({ timeout: 5000 });
-    await item.click();
-  }
+  for (const name of names) await pickInPopup(name);
 }
 
 /** A side panel is open and the visible pages end where it starts. */

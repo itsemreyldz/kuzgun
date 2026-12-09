@@ -160,13 +160,15 @@ export const bridge = {
   spotlightCopy: (id: string) => call<number>('spotlight_copy', { id }),
   spotlightAi: (translate: boolean, text: string) => call<string>('spotlight_ai', { translate, text }),
   spotlightClose: () => call<void>('spotlight_close'),
-  popupOpen: (kind: PopupKind, anchor: PopupAnchor, payload: unknown) => call<void>('popup_open', { kind, anchor, payload }),
+  /** The serial of the popup that opened, or null when the click only closed the previous one. */
+  popupOpen: (kind: PopupKind, anchor: PopupAnchor, payload: unknown) => call<number | null>('popup_open', { kind, anchor, payload }),
+  popupNotify: (action: unknown) => call<void>('popup_notify', { action }),
   popupClose: () => call<void>('popup_close'),
   popupFit: (height: number) => call<void>('popup_fit', { height }),
   popupContext: () => call<PopupContext>('popup_context'),
   popupAction: (action: unknown) => call<void>('popup_action', { action }),
   onPopupAction: (cb: (action: unknown) => void): Promise<UnlistenFn> => listen<unknown>('kuzgun://popup-action', (e) => cb(e.payload)),
-  onPopupClosed: (cb: () => void): Promise<UnlistenFn> => listen('kuzgun://popup-closed', () => cb()),
+  onPopupClosed: (cb: (serial: number) => void): Promise<UnlistenFn> => listen<number>('kuzgun://popup-closed', (e) => cb(e.payload)),
   onSpotlight: (cb: (to: { url?: string; panel?: 'records' }) => void): Promise<UnlistenFn> => listen<{ url?: string; panel?: 'records' }>('spotlight-open', (e) => cb(e.payload)),
   /** Files handed over by the operating system, taken once. */
   takeOpened: () => call<Opened[]>('take_opened'),

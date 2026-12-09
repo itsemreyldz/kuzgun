@@ -159,6 +159,17 @@ pub async fn e2e_pane_read(app: AppHandle, id: String, script: String) -> CmdRes
     serde_json::from_str(&json).map_err(|e| CmdError::internal(e.to_string()))
 }
 
+/// The JSON result of a script run inside the popup window (menus and the palette live there).
+#[tauri::command]
+pub async fn e2e_popup_read(app: AppHandle, script: String) -> CmdResult<serde_json::Value> {
+    let wv = app.get_webview(crate::popup::LABEL).ok_or_else(|| CmdError::internal("no popup"))?;
+    let (tx, rx) = mpsc::channel();
+    wv.with_webview(move |platform| crate::webview2::evaluate(&platform, &script, tx))
+        .map_err(|e| CmdError::internal(e.to_string()))?;
+    let json = rx.recv_timeout(Duration::from_secs(10)).map_err(|_| CmdError::internal("no answer"))?;
+    serde_json::from_str(&json).map_err(|e| CmdError::internal(e.to_string()))
+}
+
 /// Pretend the network in use is (or is not) open to anyone.
 #[tauri::command]
 pub fn e2e_network(app: AppHandle, open: bool) {

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CLIPBOARD_SECONDS, PICK_DIR, unlock } from './hooks.mjs';
-import { besidePanel, invoke, panes, paneRead, ROOT, session, shot, sleep, text, tool, typeAddress, until, views, visiblePanes } from './helpers.mjs';
+import { besidePanel, invoke, panes, paneRead, ROOT, session, shot, sleep, text, tool, typeAddress, until, views, visiblePanes, pickInPopup } from './helpers.mjs';
 import { startSite } from './server.mjs';
 import { startStandalone } from './standalone.mjs';
 
@@ -228,7 +228,7 @@ describe('KUZGUN desktop — extensions', function () {
   };
   const openPanel = async () => {
     await app.click('[aria-label="Diğer araçlar"]');
-    await app.click('//div[@role="menu"]//button[.//span[normalize-space()="Eklentiler"]]');
+    await pickInPopup('Eklentiler', (script) => app.call('e2e_popup_read', { script }));
     await app.waitFor(SUPPORT);
   };
   const closePanel = async () => {

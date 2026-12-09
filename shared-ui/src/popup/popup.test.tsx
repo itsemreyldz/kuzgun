@@ -65,6 +65,60 @@ describe('the popup window', () => {
     }
   });
 
+  it('reports a slider moving without closing', async () => {
+    b.popupContext.mockResolvedValue({ kind: 'menu', payload: { ...menu, slider: { label: 'Ses', value: 40, max: 100, step: 5 } }, lang: 'tr', theme: null });
+    render(<PopupApp />);
+    const slider = await screen.findByRole('slider', { name: 'Ses' });
+    fireEvent.change(slider, { target: { value: '65' } });
+    expect(b.popupNotify).toHaveBeenCalledWith({ do: 'slider', value: 65 });
+    expect(b.popupAction).not.toHaveBeenCalled();
+    expect(screen.getByText('%65')).toBeInTheDocument();
+  });
+
+  describe('the command palette', () => {
+    const rows = [
+      { id: 'tab:1', group: 'Açık sekmeler', title: 'Haberler', detail: 'haber.test' },
+      { id: 'cmd:Yeni sekme', group: 'Komutlar', title: 'Yeni sekme', keys: 'Ctrl T' },
+      { id: 'bm:1', group: 'Yer imleri', title: 'Harita', detail: 'harita.test' },
+    ];
+    beforeEach(() => {
+      b.popupContext.mockResolvedValue({ kind: 'palette', payload: { rows }, lang: 'tr', theme: null });
+    });
+
+    it('lists open tabs and commands until something is typed', async () => {
+      render(<PopupApp />);
+      expect(await screen.findByRole('option', { name: /Haberler/ })).toBeInTheDocument();
+      expect(screen.getByRole('option', { name: /Yeni sekme/ })).toBeInTheDocument();
+      expect(screen.queryByRole('option', { name: /Harita/ })).toBeNull();
+    });
+
+    it('searches every source and chooses with Enter', async () => {
+      render(<PopupApp />);
+      const box = await screen.findByRole('combobox');
+      fireEvent.change(box, { target: { value: 'harita' } });
+      expect(screen.getAllByRole('option')).toHaveLength(1);
+      fireEvent.keyDown(box, { key: 'Enter' });
+      expect(b.popupAction).toHaveBeenCalledWith({ do: 'palette', id: 'bm:1' });
+    });
+
+    it('moves with the arrow keys and chooses by click', async () => {
+      render(<PopupApp />);
+      const box = await screen.findByRole('combobox');
+      fireEvent.keyDown(box, { key: 'ArrowDown' });
+      fireEvent.keyDown(box, { key: 'Enter' });
+      expect(b.popupAction).toHaveBeenCalledWith({ do: 'palette', id: 'cmd:Yeni sekme' });
+      b.popupAction.mockClear();
+      fireEvent.click(screen.getByRole('option', { name: /Haberler/ }));
+      expect(b.popupAction).toHaveBeenCalledWith({ do: 'palette', id: 'tab:1' });
+    });
+
+    it('says so when nothing matches', async () => {
+      render(<PopupApp />);
+      fireEvent.change(await screen.findByRole('combobox'), { target: { value: 'zzzz' } });
+      expect(screen.getByText('Eşleşen sonuç yok.')).toBeInTheDocument();
+    });
+  });
+
   it('draws nothing when it was opened with nothing to show', async () => {
     b.popupContext.mockResolvedValue({ kind: null, payload: null, lang: 'tr', theme: null });
     render(<PopupApp />);

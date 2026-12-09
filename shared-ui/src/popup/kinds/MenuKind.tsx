@@ -2,12 +2,14 @@
 // functions; this only says which line was chosen.
 
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { bridge } from '../../lib/bridge';
 import { tx } from '../../lib/lang';
 import type { MenuNode, MenuPayload } from '../../lib/popupTypes';
 
 export default function MenuKind({ payload, onChoose }: { payload: MenuPayload; onChoose: (id: string) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const [sub, setSub] = useState<MenuNode | null>(null);
+  const [level, setLevel] = useState(payload.slider?.value ?? 0);
   const buttons = () => Array.from(box.current?.querySelectorAll<HTMLButtonElement>('button:not([disabled])') ?? []);
 
   useEffect(() => {
@@ -44,6 +46,25 @@ export default function MenuKind({ payload, onChoose }: { payload: MenuPayload; 
           <span className="w-4 shrink-0" aria-hidden="true">‹</span>
           {tx('Geri')}
         </button>
+      )}
+      {payload.slider && !sub && (
+        <label className="flex items-center gap-2 border-b border-line px-2.5 py-2 text-xs text-ink-dim">
+          <span>{payload.slider.label}</span>
+          <input
+            type="range"
+            min={0}
+            max={payload.slider.max}
+            step={payload.slider.step}
+            value={level}
+            aria-label={payload.slider.label}
+            onChange={(e) => {
+              setLevel(Number(e.target.value));
+              void bridge.popupNotify({ do: 'slider', value: Number(e.target.value) });
+            }}
+            className="min-w-0 flex-1 accent-[var(--kz-accent)]"
+          />
+          <span className="w-9 text-right font-mono text-[11px]">%{level}</span>
+        </label>
       )}
       {(sub?.items ?? payload.items).map((it) => (
         <button

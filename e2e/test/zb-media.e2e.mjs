@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PICK_DIR } from './hooks.mjs';
-import { invoke, paneKey, paneRead, session, shot, sleep, text, tool, typeAddress, until, visiblePanes } from './helpers.mjs';
+import { invoke, paneKey, paneRead, session, shot, sleep, text, tool, typeAddress, until, visiblePanes, typeInPalette } from './helpers.mjs';
 import { startSite } from './server.mjs';
 
 const $ = (sel) => session.browser.$(sel);
@@ -19,10 +19,7 @@ const closePanel = async () => {
 };
 const palette = async (command) => {
   await click('[aria-label="Komut paleti"]');
-  const input = await $('[role="combobox"][aria-controls="palette-list"]');
-  await input.waitForDisplayed({ timeout: 5000 });
-  await input.setValue(command);
-  await session.browser.keys('Enter');
+  await typeInPalette(command);
 };
 const pick = (path) => writeFileSync(join(PICK_DIR, 'pick.txt'), path);
 const clearPicked = (...names) => {

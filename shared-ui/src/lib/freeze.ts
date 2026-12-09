@@ -4,7 +4,8 @@
 
 import { create } from 'zustand';
 import { bridge } from './bridge';
-import { panes } from './panes';
+import { isNativeShell } from './nativeShell';
+import { installCoverer, panes } from './panes';
 
 /** Pane id → picture standing in for it. */
 export const useFrozen = create<Record<string, string>>(() => ({}));
@@ -38,3 +39,30 @@ export function thaw(): void {
     if (mine === generation) useFrozen.setState({}, true);
   }, 120);
 }
+
+// Anything drawn over the pages (a dialog, a card, the tab switcher) is covered the same way:
+// the page is pictured and stays in view; the plain hiding is only the fallback.
+const covers = new Set<string>();
+installCoverer((reason) => {
+  if (!isNativeShell()) {
+    panes.suspend(reason, true);
+    return () => panes.suspend(reason, false);
+  }
+  let lifted = false;
+  const ids = panes.placed().filter((id) => panes.shows(id));
+  covers.add(reason);
+  if (covers.size === 1 && ids.length > 0) {
+    void freeze(ids).then((pictured) => {
+      if (!pictured && !lifted) panes.suspend(reason, true);
+    });
+  } else {
+    // Already pictured by an earlier cover, or nothing on screen to picture.
+    panes.suspend(reason, true);
+  }
+  return () => {
+    lifted = true;
+    covers.delete(reason);
+    panes.suspend(reason, false);
+    if (covers.size === 0) thaw();
+  };
+});

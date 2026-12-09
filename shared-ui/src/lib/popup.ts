@@ -19,7 +19,8 @@ export const popup = {
   /** Whether menus can float above the pages (the native shell only). */
   available: isNativeShell,
 
-  open(kind: PopupKind, at: Place, payload: unknown): Promise<void> {
+  /** The serial of this popup, or null when it was not opened (the click that closed it). */
+  open(kind: PopupKind, at: Place, payload: unknown): Promise<number | null> {
     return bridge.popupOpen(kind, box(at), payload);
   },
 
@@ -33,7 +34,7 @@ export const popup = {
   },
 
   /** Hear a popup go away, chosen from or not. */
-  async onClosed(cb: () => void): Promise<() => void> {
+  async onClosed(cb: (serial: number) => void): Promise<() => void> {
     return bridge.onPopupClosed(cb);
   },
 };

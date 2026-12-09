@@ -2,7 +2,7 @@
 // exists and is unlocked.
 import assert from 'node:assert/strict';
 import { unlock } from './hooks.mjs';
-import { evalInPane, invoke, paneKey, paneRead, session, shot, sleep, tabMenu, text, tool, typeAddress, until, visiblePanes, closeSettings, settingSwitch, toggleSetting } from './helpers.mjs';
+import { evalInPane, invoke, paneKey, paneRead, session, shot, sleep, tabMenu, text, tool, typeAddress, until, visiblePanes, closeSettings, settingSwitch, toggleSetting, pickInPopup, beforeMenu } from './helpers.mjs';
 import { startSite } from './server.mjs';
 
 const $ = (sel) => session.browser.$(sel);
@@ -207,8 +207,9 @@ describe('KUZGUN desktop — address bar answers and the vault', function () {
     await typeAddress(`${site.url}odeme`);
     const page = await onPage('/odeme', 'Ödeme Sayfası');
     assert.equal(await invoke('e2e_capture_affinity'), 0);
+    await beforeMenu();
     await click('[aria-label="KUZGUN başlatıcı"]');
-    await click('//div[@role="menu"]//button[.//span[normalize-space()="Notlar, kartlar, belgeler"]]');
+    await pickInPopup('Notlar, kartlar, belgeler');
     await until('window excluded from capture', async () => (await invoke('e2e_capture_affinity')) === 0x11);
     await click('button=Doldur');
     await until('form filled', async () => (await paneRead(page.label, `document.getElementById('number').value`)) === '4111111111111111');
@@ -231,8 +232,9 @@ describe('KUZGUN desktop — address bar answers and the vault', function () {
   });
 
   it('reports weak passwords on request', async () => {
+    await beforeMenu();
     await click('[aria-label="KUZGUN başlatıcı"]');
-    await click('//div[@role="menu"]//button[.//span[normalize-space()="Kasa ve parolalar"]]');
+    await pickInPopup('Kasa ve parolalar');
     await click('button=Zayıf ve tekrarlanan parolaları denetle');
     await until('a verdict', async () => /parola yok|zayıf|aynı/.test(await text('aside[role="dialog"] [role="status"]')));
     await closePanel();

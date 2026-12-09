@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { closeSettings, ROOT, session, shot, sleep, typeAddress, until, visiblePanes } from './helpers.mjs';
+import { closeSettings, ROOT, session, shot, sleep, typeAddress, until, visiblePanes, typeInPalette } from './helpers.mjs';
 import { startSite } from './server.mjs';
 
 const $ = (s) => session.browser.$(s);
@@ -97,11 +97,7 @@ function misfits() {
 
 async function palette(name) {
   await session.browser.keys(['Control', 'k']);
-  const input = await $('[role="combobox"][aria-controls="palette-list"]');
-  await input.waitForDisplayed({ timeout: 5000 });
-  await input.setValue(name);
-  await session.browser.keys('Enter');
-  await input.waitForExist({ reverse: true, timeout: 5000 }).catch(() => assert.fail(`no command is called “${name}”`));
+  await typeInPalette(name);
 }
 
 async function language(code) {

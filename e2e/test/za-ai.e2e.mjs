@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PICK_DIR } from './hooks.mjs';
-import { invoke, paneKey, paneRead, session, shot, sleep, text, tool, typeAddress, until, visiblePanes, closeSettings, toggleSetting } from './helpers.mjs';
+import { invoke, paneKey, paneRead, session, shot, sleep, text, tool, typeAddress, until, visiblePanes, closeSettings, toggleSetting, typeInPalette } from './helpers.mjs';
 import { startSite } from './server.mjs';
 
 const $ = (sel) => session.browser.$(sel);
@@ -28,10 +28,7 @@ const fill = async (label, value) => {
 };
 const palette = async (command) => {
   await click('[aria-label="Komut paleti"]');
-  const input = await $('[role="combobox"][aria-controls="palette-list"]');
-  await input.waitForDisplayed({ timeout: 5000 });
-  await input.setValue(command);
-  await session.browser.keys('Enter');
+  await typeInPalette(command);
 };
 const tabCount = () => session.browser.execute(() => document.querySelectorAll('[role="tab"]').length);
 

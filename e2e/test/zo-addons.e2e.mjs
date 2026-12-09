@@ -2,7 +2,7 @@
 // Leaks and the market ask the internet and the tunnel needs its own profile folder:
 // those are covered by unit tests and zn-tunnel.
 import assert from 'node:assert/strict';
-import { session, shot, sleep, typeAddress, until, visiblePanes } from './helpers.mjs';
+import { session, shot, sleep, typeAddress, until, visiblePanes, typeInPalette } from './helpers.mjs';
 import { startSite } from './server.mjs';
 
 const $ = (selector) => session.browser.$(selector);
@@ -17,10 +17,7 @@ const press = async (selector) => {
 const button = (text) => press(`//aside//button[normalize-space()="${text}"]`);
 const panel = async () => {
   await press('[aria-label="Komut paleti"]');
-  const input = await $('[role="combobox"][aria-controls="palette-list"]');
-  await input.waitForDisplayed({ timeout: 5000 });
-  await input.setValue('Yerleşik eklentiler');
-  await session.browser.keys('Enter');
+  await typeInPalette('Yerleşik eklentiler');
   const back = await $('//aside//button[normalize-space()="Tüm eklentiler"]');
   if (await back.isExisting()) await back.click();
   await $('[data-testid="addon-list"]').waitForDisplayed({ timeout: 10000 });

@@ -2,7 +2,7 @@
 // app. Runs after the other suites: the vault exists and is unlocked.
 import assert from 'node:assert/strict';
 import { unlock } from './hooks.mjs';
-import { invoke, session, shot, sleep, tabNames, text, tool, typeAddress, until, visiblePanes } from './helpers.mjs';
+import { invoke, session, shot, sleep, tabNames, text, tool, typeAddress, until, visiblePanes, typeInPalette } from './helpers.mjs';
 import { startSite } from './server.mjs';
 
 const PASSWORD = 'Zq7!mTr-4Vx#Lw9pRb2';
@@ -18,10 +18,7 @@ const closePanel = async () => {
 };
 const palette = async (command) => {
   await click('[aria-label="Komut paleti"]');
-  const input = await $('[role="combobox"][aria-controls="palette-list"]');
-  await input.waitForDisplayed({ timeout: 5000 });
-  await input.setValue(command);
-  await session.browser.keys('Enter');
+  await typeInPalette(command);
 };
 
 let site;

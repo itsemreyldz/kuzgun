@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { activeTab, useUI } from '../store';
 import { bridge } from '../lib/bridge';
 import { PRESETS } from '../lib/color';
-import { matches } from '../lib/suggest';
+import { searchPalette, type PaletteGroup } from '../lib/palette';
 import { TAGS } from '../lib/tags';
 import { GHOST_SPACE, SPACES } from '../lib/spaces';
 import { shortUrl } from '../lib/telemetry';
@@ -13,16 +13,16 @@ import { openUrl } from './BookmarksDrawer';
 import { openRing } from './RadialCommandRing';
 import { Kbd, useDialogFocus } from './ui';
 
+export { searchPalette };
+
 export interface PaletteItem {
   id: string;
-  group: 'Açık sekmeler' | 'Yer imleri' | 'Geçmiş' | 'Kasa' | 'Komutlar' | 'Tema';
+  group: PaletteGroup;
   title: string;
   detail?: string;
   keys?: string;
   run: () => void;
 }
-
-const LIMIT_PER_GROUP = 6;
 
 /** Everything the palette can search: tabs, bookmarks, history, commands, themes. */
 export function paletteItems(): PaletteItem[] {
@@ -144,20 +144,8 @@ export function paletteItems(): PaletteItem[] {
   return items;
 }
 
-/** With no query: open tabs and commands. With one: every source, a few rows each. */
-export function searchPalette(items: PaletteItem[], query: string): PaletteItem[] {
-  const q = query.trim();
-  if (!q) return items.filter((i) => i.group === 'Açık sekmeler' || i.group === 'Komutlar');
-  const used = new Map<string, number>();
-  return items.filter((i) => {
-    if (!matches(q, i.title, i.detail ?? '', tx(i.group))) return false;
-    const n = (used.get(i.group) ?? 0) + 1;
-    used.set(i.group, n);
-    return n <= LIMIT_PER_GROUP;
-  });
-}
-
-export function CommandPalette() {
+/** Where there are no native pages the palette is drawn inside the window. */
+export function CommandPaletteInPage() {
   const [query, setQuery] = useState('');
   const [index, setIndex] = useState(0);
   const box = useRef<HTMLDivElement>(null);

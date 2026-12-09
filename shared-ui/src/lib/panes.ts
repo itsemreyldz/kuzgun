@@ -19,6 +19,9 @@ export interface PaneTab {
   kept?: number;
 }
 
+/** What happens to the pages while something is shown over them (see `cover`). Returns the way to lift it. */
+type Coverer = (reason: string) => () => void;
+
 const rects = new Map<string, PaneRect>();
 const suspended = new Set<string>();
 let tabs: PaneTab[] = [];
@@ -26,6 +29,12 @@ let scheduled = false;
 let inflight = false;
 let dirty = false;
 let lastSent = '';
+let coverer: Coverer | null = null;
+
+/** Replace how the pages are covered. Done once, by `freeze.ts`. */
+export function installCoverer(next: Coverer): void {
+  coverer = next;
+}
 
 const round = (r: PaneRect): PaneRect => ({ x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.w), h: Math.round(r.h) });
 
@@ -102,6 +111,21 @@ export const panes = {
     return suspended.size === 0 && rects.has(id);
   },
 
+  /** The pages that have a place on screen, whether or not something covers them now. */
+  placed(): string[] {
+    return [...rects.keys()];
+  },
+
+  /**
+   * Something is drawn over the pages: hide them, or stand a picture of them in their place
+   * (see `freeze.ts`). Call the result when the thing is gone.
+   */
+  cover(reason: string): () => void {
+    if (coverer) return coverer(reason);
+    panes.suspend(reason, true);
+    return () => panes.suspend(reason, false);
+  },
+
   /** Wait until nothing covers the pages and the shell has the layout (before taking a picture of one). */
   async whenShown(): Promise<void> {
     const pause = () => new Promise<void>((done) => setTimeout(done, 20));
@@ -140,7 +164,7 @@ export const panes = {
 /** Hide the native pages for as long as `active` is true (use in anything that overlays the content area). */
 export function usePaneSuspend(active: boolean, reason: string): void {
   useEffect(() => {
-    panes.suspend(reason, active);
-    return () => panes.suspend(reason, false);
+    if (!active) return;
+    return panes.cover(reason);
   }, [active, reason]);
 }

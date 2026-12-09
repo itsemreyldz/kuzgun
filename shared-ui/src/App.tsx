@@ -10,7 +10,7 @@ import { StatusBar, TitleStrip, TopBar } from './components/Chrome';
 import { useRecording } from './features/studio/capture';
 import { useMesh } from './features/mesh/state';
 import { ClearSessionDialog } from './components/ClearSessionDialog';
-import { CommandPalette } from './components/CommandPalette';
+import { CommandPalette } from './components/PalettePopup';
 import { DownloadsDrawer } from './components/DownloadsDrawer';
 import { GhostDecoy } from './components/GhostDecoy';
 import { HistoryDrawer } from './components/HistoryDrawer';
@@ -34,6 +34,7 @@ import { ClipboardCapsule } from './features/clipboard/ClipboardCapsule';
 import { UpdateCard } from './features/updates/UpdateCard';
 import { TAGLINE } from './i18n';
 import { panes, usePaneSuspend } from './lib/panes';
+import { popup } from './lib/popup';
 import { useShortcuts } from './features/keyboard/useShortcuts';
 
 const TOAST_MS = 4000;
@@ -232,7 +233,8 @@ function Overlays() {
   usePaneSuspend(theme, 'theme');
   // A side panel does not hide the pages: the page area shrinks beside it.
   usePaneSuspend(dragging, 'drag');
-  usePaneSuspend(palette, 'palette');
+  // In the desktop shell the palette is a window of its own and hides nothing.
+  usePaneSuspend(palette && !popup.available(), 'palette');
   usePaneSuspend(clear, 'clear');
   const sweeping = useUI((s) => s.sweeping);
 

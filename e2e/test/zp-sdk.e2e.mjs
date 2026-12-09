@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { closeSettings, invoke, ROOT, SHOTS, session, settingSwitch, shot, sleep, toggleSetting, tool, typeAddress, until, visiblePanes } from './helpers.mjs';
+import { closeSettings, invoke, ROOT, SHOTS, session, settingSwitch, shot, sleep, toggleSetting, tool, typeAddress, until, visiblePanes, typeInPalette } from './helpers.mjs';
 import { PICK_DIR, unlock } from './hooks.mjs';
 import { startSite } from './server.mjs';
 
@@ -85,10 +85,7 @@ describe('KUZGUN desktop — recovery parts, packages and the quick bar', functi
     await typeAddress(new URL('/makale', site.url).href);
     await until('the article', async () => (await visiblePanes()).some((v) => v.title), { timeout: 30000 });
     await press('[aria-label="Komut paleti"]');
-    const input = await $('[role="combobox"][aria-controls="palette-list"]');
-    await input.waitForDisplayed({ timeout: 5000 });
-    await input.setValue('Yerleşik eklentiler');
-    await session.browser.keys('Enter');
+    await typeInPalette('Yerleşik eklentiler');
     await press('//aside//button[@role="tab" and normalize-space()="Mağaza"]');
     await aside('Mağazayı getir');
     await aside('İncele: Okuma süresi');

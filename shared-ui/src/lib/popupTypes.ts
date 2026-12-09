@@ -32,10 +32,19 @@ export interface MenuNode {
   items?: MenuNode[];
 }
 
+/** A level control above the lines of a menu (a tab's volume). */
+export interface MenuSlider {
+  label: string;
+  value: number;
+  max: number;
+  step: number;
+}
+
 export interface MenuPayload {
   label: string;
   items: MenuNode[];
+  slider?: MenuSlider;
 }
 
 /** What a popup tells the main window. A closed set: the main window only acts on these. */
-export type PopupAction = { do: 'menu'; id: string };
+export type PopupAction = { do: 'menu'; id: string } | { do: 'slider'; value: number } | { do: 'palette'; id: string };

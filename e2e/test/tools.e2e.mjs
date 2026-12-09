@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { restart } from './hooks.mjs';
-import { invoke, paneKey, panes, paneRead, ROOT, session, shot, sleep, tabNames, text, tool, typeAddress, until, visiblePanes, closeSettings } from './helpers.mjs';
+import { invoke, paneKey, panes, paneRead, ROOT, session, shot, sleep, tabNames, text, tool, typeAddress, until, visiblePanes, closeSettings, typeInPalette } from './helpers.mjs';
 import { createHash } from 'node:crypto';
 import { RANGED_BODY, startSite } from './server.mjs';
 import { startStandalone } from './standalone.mjs';
@@ -29,10 +29,7 @@ const open = async (path, title) => {
 };
 const palette = async (command) => {
   await $('[aria-label="Komut paleti"]').click();
-  const input = await $('[role="combobox"][aria-controls="palette-list"]');
-  await input.waitForDisplayed({ timeout: 5000 });
-  await input.setValue(command);
-  await session.browser.keys('Enter');
+  await typeInPalette(command);
 };
 
 before(async () => {

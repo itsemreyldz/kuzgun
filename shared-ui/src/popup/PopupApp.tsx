@@ -6,9 +6,11 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { bridge } from '../lib/bridge';
 import { loadLanguage } from '../lib/lang';
 import { applyVaultTheme } from '../lib/theme';
+import type { PaletteRow } from '../lib/palette';
 import type { MenuPayload, PopupContext } from '../lib/popupTypes';
 
 const MenuKind = lazy(() => import('./kinds/MenuKind'));
+const PaletteKind = lazy(() => import('./kinds/PaletteKind'));
 
 export default function PopupApp() {
   const [context, setContext] = useState<PopupContext | null>(null);
@@ -59,6 +61,9 @@ export default function PopupApp() {
       <Suspense fallback={null}>
         {context.kind === 'menu' && (
           <MenuKind payload={context.payload as MenuPayload} onChoose={(id) => void bridge.popupAction({ do: 'menu', id })} />
+        )}
+        {context.kind === 'palette' && (
+          <PaletteKind rows={(context.payload as { rows: PaletteRow[] }).rows} onChoose={(id) => void bridge.popupAction({ do: 'palette', id })} />
         )}
       </Suspense>
     </div>

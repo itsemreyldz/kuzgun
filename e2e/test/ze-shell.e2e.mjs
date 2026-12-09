@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { APP, PICK_DIR } from './hooks.mjs';
-import { cdp, ROOT, text, invoke, paneKey, paneRead, panes, session, shot, sleep, tabNames, typeAddress, until, views, visiblePanes, closeSettings } from './helpers.mjs';
+import { cdp, ROOT, text, invoke, paneKey, paneRead, panes, session, shot, sleep, tabNames, typeAddress, until, views, visiblePanes, closeSettings, pickInPopup, popupRead, beforeMenu, typeInPalette } from './helpers.mjs';
 import { startSite } from './server.mjs';
 
 const $ = (sel) => session.browser.$(sel);
@@ -18,10 +18,7 @@ const click = async (selector) => {
 };
 const palette = async (command) => {
   await click('[aria-label="Komut paleti"]');
-  const input = await $('[role="combobox"][aria-controls="palette-list"]');
-  await input.waitForDisplayed({ timeout: 5000 });
-  await input.setValue(command);
-  await session.browser.keys('Enter');
+  await typeInPalette(command);
 };
 
 /** A Chromium session file with these open tabs. */
@@ -80,23 +77,29 @@ describe('KUZGUN desktop — work spaces and background pages', function () {
   });
 
   it('keeps every entry of a long menu reachable in the smallest window', async () => {
-    // 900×600 is the smallest size the window allows.
+    // 900×600 is the smallest size the window allows. The menu lives in a window of its own,
+    // which is never taller than the screen's work area: what does not fit scrolls.
     await cdp('Emulation.setDeviceMetricsOverride', { width: 900, height: 600, deviceScaleFactor: 1, mobile: false });
     try {
+      await beforeMenu();
       await click('[aria-label="Diğer araçlar"]');
-      await $('div[role="menu"]').waitForDisplayed({ timeout: 5000 });
-      const unreachable = await session.browser.execute(() =>
-        [...document.querySelectorAll('[role="menu"] button')]
-          .filter((button) => {
-            button.scrollIntoView({ block: 'nearest' });
-            const r = button.getBoundingClientRect();
-            return !button.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
-          })
-          .map((button) => button.textContent),
-      );
+      await until('the menu in the popup', async () => {
+        try {
+          return await popupRead("!!document.querySelector('[role=\"menu\"] button')");
+        } catch {
+          return false;
+        }
+      });
+      const unreachable = await popupRead(`[...document.querySelectorAll('[role="menu"] button')]
+        .filter((button) => {
+          button.scrollIntoView({ block: 'nearest' });
+          const r = button.getBoundingClientRect();
+          return !button.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+        })
+        .map((button) => button.textContent)`);
       assert.deepEqual(unreachable, []);
     } finally {
-      await session.browser.keys('Escape');
+      await invoke('popup_close').catch(() => {});
       await cdp('Emulation.clearDeviceMetricsOverride');
     }
   });
@@ -384,10 +387,7 @@ describe('KUZGUN desktop — work spaces and background pages', function () {
     await session.browser.keys(['Control', 'w']);
 
     await click('[aria-label="Befehlspalette"]');
-    const input = await $('[role="combobox"][aria-controls="palette-list"]');
-    await input.waitForDisplayed({ timeout: 5000 });
-    await input.setValue('Einstellungen');
-    await session.browser.keys('Enter');
+    await typeInPalette('Einstellungen');
     await choose('tr');
     await until('Turkish again', async () => (await text('[data-testid="settings"]')).includes('Tema ve renkler'));
     assert.equal(readFileSync(join(data_dir, 'language.txt'), 'utf8'), 'tr');
@@ -407,16 +407,18 @@ describe('KUZGUN desktop — work spaces and background pages', function () {
     assert.match(await (await $('[aria-label="Çalışma alanı: İş"]')).getText(), /İş/);
     await shot('alan-is');
 
+    await beforeMenu();
     await click('[aria-label="Çalışma alanı: İş"]');
-    await click('//div[@role="menu"]//button[.//span[normalize-space()="Kişisel"]]');
+    await pickInPopup('Kişisel');
     await until('the same tabs again', async () => (await tabNames()).length === before.length);
     await onPage(`${site.url}second`);
     assert.ok(!(await urls()).includes(`${site.url}makale`));
   });
 
   it('forgets everything opened in the ghost window', async () => {
+    await beforeMenu();
     await click('[aria-label="KUZGUN başlatıcı"]');
-    await click('//div[@role="menu"]//button[.//span[normalize-space()="Gizli Hayalet Pencere"]]');
+    await pickInPopup('Gizli Hayalet Pencere');
     await typeAddress(`${site.url}fiyat`);
     await onPage(`${site.url}fiyat`);
     assert.ok((await tabNames()).every((n) => n.includes('gizli')), (await tabNames()).join('|'));

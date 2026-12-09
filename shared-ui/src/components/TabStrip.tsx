@@ -31,26 +31,6 @@ function tabLabel(t: Tab, routed: boolean): string {
     .join(', ');
 }
 
-function VolumeSlider({ id }: { id: string }) {
-  const volume = useUI((s) => s.tabs.find((t) => t.id === id)?.volume ?? 100);
-  return (
-    <label className="flex items-center gap-2 border-b border-line px-2.5 py-2 text-xs text-ink-dim">
-      <VolumeIcon width={14} height={14} />
-      <input
-        type="range"
-        min={0}
-        max={100}
-        step={5}
-        value={volume}
-        aria-label={tx('Bu sekmenin ses düzeyi')}
-        onChange={(e) => useUI.getState().setVolume(id, Number(e.target.value))}
-        className="min-w-0 flex-1 accent-[var(--kz-accent)]"
-      />
-      <span className="w-9 text-right font-mono text-[11px]">%{volume}</span>
-    </label>
-  );
-}
-
 export function TabStrip({ vertical = false }: { vertical?: boolean }) {
   const tabs = useUI((s) => s.tabs);
   const hidden = useUI((s) => hiddenIds(s).join(' '));
@@ -335,7 +315,7 @@ export function TabStrip({ vertical = false }: { vertical?: boolean }) {
         <Menu
           label={tx('{0} sekmesi', target.title)}
           at={menu}
-          header={target.url ? <VolumeSlider id={target.id} /> : undefined}
+          slider={target.url ? { label: tx('Bu sekmenin ses düzeyi'), value: target.volume ?? 100, max: 100, step: 5, onChange: (v) => useUI.getState().setVolume(target.id, v) } : undefined}
           items={menuItems(target)}
           onClose={() => setMenu(null)}
         />

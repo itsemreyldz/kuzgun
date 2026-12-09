@@ -338,6 +338,7 @@ export const bridgeModule = {
     popupClose: fn(),
     popupContext: fn(),
     popupFit: fn(),
+    popupNotify: fn(),
     popupAction: fn(),
     onPopupAction: fn(),
     onPopupClosed: fn(),
@@ -513,9 +514,10 @@ export function resetBridgeMock() {
   b.healthReport!.mockResolvedValue('KUZGUN error report');
   b.healthReportSave!.mockResolvedValue(null);
   b.onSpotlight!.mockResolvedValue(() => {});
-  b.popupOpen!.mockResolvedValue(undefined);
+  b.popupOpen!.mockResolvedValue(7);
   b.popupClose!.mockResolvedValue(undefined);
   b.popupFit!.mockResolvedValue(undefined);
+  b.popupNotify!.mockResolvedValue(undefined);
   b.popupAction!.mockResolvedValue(undefined);
   b.onPopupAction!.mockResolvedValue(() => {});
   b.onPopupClosed!.mockResolvedValue(() => {});

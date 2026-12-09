@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { besidePanel, evalInPane, invoke, paneKey, panes, paneRead, placeholderRects, ROOT, session, shot, sleep, tabMenu, tabNames, text, tool, typeAddress, until, views, visiblePanes } from './helpers.mjs';
+import { besidePanel, evalInPane, invoke, paneKey, panes, paneRead, placeholderRects, popupRead, ROOT, session, shot, sleep, tabMenu, tabNames, text, tool, typeAddress, until, views, visiblePanes } from './helpers.mjs';
 import { FILE_BODY, startSite } from './server.mjs';
 
 const $ = (sel) => session.browser.$(sel);
@@ -432,10 +432,18 @@ describe('KUZGUN desktop — shield, privacy and browser features (local site)',
 
     const page = await until('back on the first page', local);
     await paneKey(page.label, 'k', 75, { ctrl: true });
-    await until('palette open and pages hidden', async () => (await $('[role="dialog"][aria-label="Komut paleti"]').isExisting()) && (await allHidden()));
-    await shot('12-palette');
-    await session.browser.keys('Escape');
-    await until('pages visible again', someVisible);
+    // The palette floats in a window of its own: the page behind it stays on screen.
+    await until('palette open in the popup', async () => {
+      try {
+        return await popupRead("!!document.querySelector('[role=combobox]')");
+      } catch {
+        return false;
+      }
+    });
+    assert.ok(await someVisible(), 'the page stays visible under the palette');
+    await popupRead("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })), true");
+    await until('the palette is gone', async () => !(await views()).some((v) => v.label === 'popup'));
+    assert.ok(await someVisible());
 
     const count = (await tabNames()).length;
     await paneKey((await local()).label, 't', 84, { ctrl: true });

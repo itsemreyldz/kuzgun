@@ -13,6 +13,7 @@ use core_vault::migrator::Theme;
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
@@ -109,6 +110,8 @@ pub fn should_open(last_closed: Option<(PopupKind, Instant)>, kind: PopupKind, n
 }
 
 struct Pending {
+    /// Which opening this is, so a menu can tell its own closing from that of the one it replaced.
+    serial: u64,
     kind: PopupKind,
     payload: Value,
     /// Where it was asked to open, on the screen, with the work area and scale it was placed by.
@@ -119,19 +122,20 @@ struct Pending {
     width: f64,
 }
 
+static SERIAL: AtomicU64 = AtomicU64::new(0);
 static PENDING: Mutex<Option<Pending>> = Mutex::new(None);
 static LAST_CLOSED: Mutex<Option<(PopupKind, Instant)>> = Mutex::new(None);
 
 pub(crate) fn close(app: &AppHandle) {
-    let kind = PENDING.lock().take().map(|p| p.kind);
-    if let Some(kind) = kind {
+    let gone = PENDING.lock().take().map(|p| (p.kind, p.serial));
+    if let Some((kind, _)) = gone {
         *LAST_CLOSED.lock() = Some((kind, Instant::now()));
     }
     if let Some(window) = app.get_webview_window(LABEL) {
         let _ = window.close();
     }
-    if kind.is_some() {
-        let _ = app.emit_to(panes::MAIN_LABEL, EVT_CLOSED, ());
+    if let Some((_, serial)) = gone {
+        let _ = app.emit_to(panes::MAIN_LABEL, EVT_CLOSED, serial);
     }
 }
 
@@ -192,9 +196,10 @@ fn open_window(app: &AppHandle, state: &AppState, at: ScreenRect) -> tauri::Resu
 /// Open `kind` next to `anchor` (a box in the main window's content, CSS pixels).
 /// `payload` is what the popup draws: plain data, never a secret.
 #[tauri::command]
-pub async fn popup_open(app: AppHandle, state: State<'_, AppState>, kind: PopupKind, anchor: ScreenRect, payload: Value) -> CmdResult<()> {
+pub async fn popup_open(app: AppHandle, state: State<'_, AppState>, kind: PopupKind, anchor: ScreenRect, payload: Value) -> CmdResult<Option<u64>> {
+    // 0 would be a serial of its own: a refused reopening answers with nothing.
     if !should_open(*LAST_CLOSED.lock(), kind, Instant::now()) {
-        return Ok(());
+        return Ok(None);
     }
     let main = app.get_window(panes::MAIN_LABEL).ok_or_else(|| CmdError::internal("main window missing"))?;
     let fail = |e: tauri::Error| CmdError::internal(e);
@@ -220,14 +225,21 @@ pub async fn popup_open(app: AppHandle, state: State<'_, AppState>, kind: PopupK
         }
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
-    *PENDING.lock() = Some(Pending { kind, payload, anchor, work, scale, width: lw });
+    let serial = SERIAL.fetch_add(1, Ordering::SeqCst) + 1;
+    *PENDING.lock() = Some(Pending { serial, kind, payload, anchor, work, scale, width: lw });
     open_window(&app, &state, logical).map_err(fail)?;
-    Ok(())
+    Ok(Some(serial))
 }
 
 #[tauri::command]
 pub fn popup_close(app: AppHandle) {
     close(&app);
+}
+
+/// A choice that leaves the popup open (a slider moving): tell the main window, nothing more.
+#[tauri::command]
+pub fn popup_notify(app: AppHandle, action: Value) {
+    let _ = app.emit_to(panes::MAIN_LABEL, EVT_ACTION, action);
 }
 
 /// The popup has drawn itself and is `height` (logical pixels) tall: make the window that tall.
@@ -237,9 +249,8 @@ pub fn popup_fit(app: AppHandle, height: f64) {
     let at = {
         let pending = PENDING.lock();
         let Some(p) = pending.as_ref() else { return };
-        // Never taller than the kind was made for.
-        let tallest = default_size(p.kind).1;
-        fit_rect(p.anchor, p.work, p.scale, p.width, height.clamp(1.0, tallest))
+        // As tall as its content, up to the screen: a long menu scrolls inside the window.
+        fit_rect(p.anchor, p.work, p.scale, p.width, height.clamp(1.0, p.work.h / p.scale))
     };
     let _ = window.set_size(tauri::PhysicalSize::new(at.w.round() as u32, at.h.round() as u32));
     let _ = window.set_position(tauri::PhysicalPosition::new(at.x.round() as i32, at.y.round() as i32));
@@ -279,7 +290,7 @@ pub fn popup_action(app: AppHandle, action: Value) {
 
 /// The window commands the popup may call and nothing else.
 pub(crate) fn may_call(command: &str) -> bool {
-    matches!(command, "popup_context" | "popup_action" | "popup_close" | "popup_fit")
+    matches!(command, "popup_context" | "popup_action" | "popup_close" | "popup_fit" | "popup_notify")
 }
 
 #[cfg(test)]

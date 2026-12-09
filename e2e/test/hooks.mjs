@@ -19,6 +19,12 @@ const ours = (then) =>
     encoding: 'utf8',
     env: { ...process.env, KZ_RUN_DIR: RUN_DIR },
   }).trim();
+/** A KUZGUN that is not the test copy is running (the developer's own). */
+const otherKuzgunRunning = () =>
+  execFileSync('powershell', ['-NoProfile', '-Command', `Get-Process kuzgun-desktop -ErrorAction SilentlyContinue | Where-Object { $_.Path -notlike (Join-Path $env:KZ_RUN_DIR '*') } | Select-Object -First 1 -ExpandProperty Id; exit 0`], {
+    encoding: 'utf8',
+    env: { ...process.env, KZ_RUN_DIR: RUN_DIR },
+  }).trim() !== '';
 const EDGE_DRIVER = join(ROOT, 'drivers', 'msedgedriver.exe');
 const PORT = 4444;
 
@@ -113,6 +119,9 @@ export const mochaHooks = {
       env: {
         ...process.env,
         KUZGUN_PORTABLE: '1',
+        // With the developer's own KUZGUN running, the test copy must not hand over to it. Otherwise the
+        // single-instance hand-over stays on: the tests of files opened with KUZGUN rely on it.
+        ...(otherKuzgunRunning() ? { KUZGUN_E2E_SECOND_INSTANCE: '1' } : {}),
         KUZGUN_E2E_IMPORT_ROOT: IMPORT_ROOT,
         KUZGUN_E2E_PICK_DIR: PICK_DIR,
         KUZGUN_E2E_CLIPBOARD_SECONDS: String(CLIPBOARD_SECONDS),
