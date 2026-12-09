@@ -177,6 +177,7 @@ pub(crate) async fn off_main<T: Send + 'static>(app: &AppHandle, work: impl FnOn
 
 #[tauri::command]
 pub(crate) async fn vault_update_settings(app: AppHandle, state: State<'_, AppState>, settings: Settings) -> CmdResult<VaultView> {
+    let settings = settings.validated()?;
     let saved = settings.clone();
     let out = off_main(&app, move |state| {
         let out = state.with_vault(|v| {

@@ -65,6 +65,28 @@ export interface Settings {
   sunset_at: string;
   /** Recognise a copied parcel number on the start page. */
   parcel_card: boolean;
+  /** One thin row for the address bar instead of two. */
+  compact_bar: boolean;
+  /** The bookmarks bar under the address bar. */
+  bookmarks_bar: boolean;
+  /** When the vault locks by itself. */
+  auto_lock: AutoLock;
+  /** Seconds until a copied secret leaves the clipboard; 0 = it stays. */
+  clipboard_clear_secs: ClipboardClear;
+  /** What a workspace changes, by workspace id. */
+  workspaces: Record<string, WorkspacePrefs>;
+}
+
+/** "session" opens without the password, also after a restart. */
+export type AutoLock = 'session' | '5m' | '15m' | '30m' | '1h' | 'on_close';
+export type ClipboardClear = 0 | 30 | 300 | 3600 | 7200;
+
+/** Unset fields follow the global setting. */
+export interface WorkspacePrefs {
+  bookmarks_bar: boolean | null;
+  accent: string | null;
+  /** Its tabs keep their cookies apart from every other workspace. */
+  isolated: boolean;
 }
 
 /** What the user chose for one site. */
@@ -99,11 +121,19 @@ export interface LocalConfig {
 
 export type ThemePreset = 'onyx' | 'frost' | 'emerald' | 'oled';
 
+/** Pure White, Obsidian, or as the system is. */
+export type ThemeMode = 'light' | 'obsidian' | 'system';
+
 export interface Theme {
   preset: ThemePreset;
+  mode: ThemeMode;
   accent: string;
   ghost_accent: string;
   glass_opacity: number;
+  /** Blur behind glass in px, 0-48. */
+  glass_blur: number;
+  /** Tint the toolbar with a page's theme-color. */
+  site_tint: boolean;
 }
 
 export interface Bookmark {

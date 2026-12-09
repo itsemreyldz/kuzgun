@@ -1,7 +1,7 @@
 use super::*;
 
 fn theme(accent: &str, ghost: &str, glass: f32) -> Theme {
-    Theme { preset: ThemePreset::Onyx, accent: accent.into(), ghost_accent: ghost.into(), glass_opacity: glass }
+    Theme { accent: accent.into(), ghost_accent: ghost.into(), glass_opacity: glass, ..Theme::default() }
 }
 
 #[test]
@@ -32,4 +32,36 @@ fn bookmark_validation() {
     let b = Bookmark::checked("T", "https://x.org/", 2).unwrap();
     assert_ne!(a.id, b.id);
     assert_eq!(a.id.len(), 16);
+}
+
+#[test]
+fn glass_blur_stays_within_what_looks_like_glass() {
+    let blur = |px| Theme { glass_blur: px, ..Theme::default() }.validated().unwrap().glass_blur;
+    assert_eq!((blur(0), blur(24), blur(48), blur(200)), (0, 24, 48, 48));
+}
+
+#[test]
+fn settings_validation_limits_the_clipboard_wait_and_the_workspace_list() {
+    let with = |secs| Settings { clipboard_clear_secs: secs, ..Settings::default() }.validated();
+    for ok in [0, 30, 300, 3600, 7200] {
+        assert!(with(ok).is_ok(), "{ok}");
+    }
+    for bad in [1, 29, 60, 86_400] {
+        assert!(with(bad).is_err(), "{bad}");
+    }
+    let one = |id: &str, accent: Option<&str>| {
+        let mut s = Settings::default();
+        s.workspaces.insert(id.into(), WorkspacePrefs { accent: accent.map(Into::into), ..Default::default() });
+        s.validated()
+    };
+    assert!(one("work", Some("#38BDF8")).is_ok());
+    assert!(one("work", None).is_ok());
+    assert!(one("work", Some("red")).is_err());
+    assert!(one("", None).is_err());
+    assert!(one(&"x".repeat(65), None).is_err());
+    let mut many = Settings::default();
+    for i in 0..33 {
+        many.workspaces.insert(format!("w{i}"), WorkspacePrefs::default());
+    }
+    assert!(many.validated().is_err());
 }

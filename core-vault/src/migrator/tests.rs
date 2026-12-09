@@ -67,7 +67,9 @@ fn migration_is_deterministic() {
 #[test]
 fn minimal_v1_payload_gets_defaults() {
     let m = migrate(json!({ "schema_version": 1 })).unwrap();
-    assert_eq!(m.data, VaultData::default());
+    // An older vault keeps clearing copied secrets after 30 s; a new one does not.
+    let expected = VaultData { settings: Settings { clipboard_clear_secs: 30, ..Settings::default() }, ..VaultData::default() };
+    assert_eq!(m.data, expected);
 }
 
 #[test]
@@ -89,7 +91,7 @@ fn migrated_output_round_trips_through_bytes() {
 
 #[test]
 fn future_zero_missing_and_malformed_versions_are_rejected() {
-    assert!(matches!(migrate(json!({ "schema_version": 15 })), Err(Error::UnsupportedVersion(15))));
+    assert!(matches!(migrate(json!({ "schema_version": CURRENT_SCHEMA + 1 })), Err(Error::UnsupportedVersion(v)) if v == CURRENT_SCHEMA + 1));
     assert!(matches!(
         migrate(json!({ "schema_version": 99999999999u64 })),
         Err(Error::UnsupportedVersion(_))
@@ -221,4 +223,41 @@ fn the_public_view_has_no_saved_logins() {
 #[test]
 fn migration_table_covers_every_step() {
     assert_eq!(MIGRATIONS.len() as u32, CURRENT_SCHEMA - 1);
+}
+
+#[test]
+fn a_2_0_0_vault_keeps_its_look_and_gains_the_2_0_1_choices() {
+    let old = json!({
+        "schema_version": 14,
+        "settings": { "shield_enabled": false },
+        "theme": { "preset": "frost", "accent": "#4CC9FF", "ghost_accent": "#E11D48", "glass_opacity": 0.5 }
+    });
+    let m = migrate(old).unwrap();
+    assert_eq!(m.from_version, 14);
+    let d = m.data;
+    assert!(!d.settings.shield_enabled, "existing values are kept");
+    assert_eq!(d.theme.preset, ThemePreset::Frost);
+    assert_eq!(d.theme.mode, ThemeMode::Obsidian, "the dark look they had");
+    assert_eq!((d.theme.glass_blur, d.theme.site_tint), (24, true));
+    assert!(!d.settings.compact_bar && !d.settings.bookmarks_bar);
+    assert_eq!(d.settings.auto_lock, AutoLock::OnClose, "the vault locked when the app closed");
+    assert!(d.settings.workspaces.is_empty());
+    assert_eq!(d.settings.clipboard_clear_secs, 30, "an existing vault keeps clearing copied secrets after 30 s");
+}
+
+#[test]
+fn a_new_vault_does_not_clear_the_clipboard_unless_asked() {
+    assert_eq!(Settings::default().clipboard_clear_secs, 0);
+    assert_eq!(VaultData::default().schema_version, CURRENT_SCHEMA);
+}
+
+#[test]
+fn auto_lock_says_how_long_idle_may_last() {
+    assert_eq!(AutoLock::Session.idle_ms(), None);
+    assert_eq!(AutoLock::OnClose.idle_ms(), None);
+    assert_eq!(AutoLock::Minutes5.idle_ms(), Some(300_000));
+    assert_eq!(AutoLock::Minutes15.idle_ms(), Some(900_000));
+    assert_eq!(AutoLock::Minutes30.idle_ms(), Some(1_800_000));
+    assert_eq!(AutoLock::Hour1.idle_ms(), Some(3_600_000));
+    assert_eq!(serde_json::to_string(&AutoLock::Session).unwrap(), "\"session\"");
 }

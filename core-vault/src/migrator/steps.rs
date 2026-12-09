@@ -14,7 +14,7 @@ pub struct Migrated {
 pub(super) type Step = fn(Value) -> Result<Value>;
 
 /// `MIGRATIONS[n]` upgrades schema `n + 1` to `n + 2`.
-pub(super) const MIGRATIONS: &[Step] = &[v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6, v6_to_v7, v7_to_v8, v8_to_v9, v9_to_v10, v10_to_v11, v11_to_v12, v12_to_v13, v13_to_v14];
+pub(super) const MIGRATIONS: &[Step] = &[v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6, v6_to_v7, v7_to_v8, v8_to_v9, v9_to_v10, v10_to_v11, v11_to_v12, v12_to_v13, v13_to_v14, v14_to_v15];
 
 pub(super) fn obj(v: &mut Value) -> Result<&mut Map<String, Value>> {
     v.as_object_mut()
@@ -165,6 +165,20 @@ pub(super) fn v12_to_v13(mut v: Value) -> Result<Value> {
 
 pub(super) fn v13_to_v14(mut v: Value) -> Result<Value> {
     obj(&mut v)?.insert("schema_version".into(), json!(14));
+    Ok(v)
+}
+
+pub(super) fn v14_to_v15(mut v: Value) -> Result<Value> {
+    let root = obj(&mut v)?;
+    // 2.0.0 cleared copied secrets after 30 s and the new default is not to: a vault that
+    // exists keeps what it had. Everything else new has a serde default.
+    let mut settings = match root.remove("settings") {
+        Some(Value::Object(m)) => m,
+        _ => Map::new(),
+    };
+    settings.entry("clipboard_clear_secs").or_insert(json!(30));
+    root.insert("settings".into(), Value::Object(settings));
+    root.insert("schema_version".into(), json!(15));
     Ok(v)
 }
 

@@ -130,6 +130,11 @@ describe('OnboardingWizard', () => {
       download_limit_kbps: 0,
       clipboard_links: true,
       recall: false,
+      compact_bar: false,
+      bookmarks_bar: false,
+      auto_lock: 'on_close',
+      clipboard_clear_secs: 0,
+      workspaces: {},
     });
     expect(useUI.getState().phase).toBe('unlocked');
     expect(b.helloEnable).not.toHaveBeenCalled();

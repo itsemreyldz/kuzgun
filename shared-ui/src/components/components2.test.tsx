@@ -129,7 +129,7 @@ describe('ThemeStudioModal', () => {
   });
 
   it('previews live, validates hex input, and saves through the bridge', async () => {
-    const saved = makeVault({ theme: { preset: 'onyx', accent: '#FFB400', ghost_accent: '#E11D48', glass_opacity: 0.92 } });
+    const saved = makeVault({ theme: { preset: 'onyx', mode: 'obsidian', accent: '#FFB400', ghost_accent: '#E11D48', glass_opacity: 0.92, glass_blur: 24, site_tint: true } });
     b.updateTheme.mockResolvedValue(saved);
     const user = userEvent.setup();
     render(<ThemeStudioModal />);
@@ -147,7 +147,7 @@ describe('ThemeStudioModal', () => {
     expect(save).toBeEnabled();
     await user.click(save);
 
-    await waitFor(() => expect(b.updateTheme).toHaveBeenCalledWith({ preset: 'onyx', accent: '#FFB400', ghost_accent: '#E11D48', glass_opacity: 0.92 }));
+    await waitFor(() => expect(b.updateTheme).toHaveBeenCalledWith({ preset: 'onyx', mode: 'obsidian', accent: '#FFB400', ghost_accent: '#E11D48', glass_opacity: 0.92, glass_blur: 24, site_tint: true }));
     await waitFor(() => expect(useUI.getState().themeOpen).toBe(false));
     expect(useUI.getState().vault?.data.theme.accent).toBe('#FFB400');
   });

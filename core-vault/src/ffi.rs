@@ -248,7 +248,7 @@ impl KuzgunCore {
 
     /// `settings_json` is a serialized `Settings`.
     pub fn update_settings(&self, settings_json: String) -> FfiResult<VaultSnapshot> {
-        let settings: Settings = serde_json::from_str(&settings_json).map_err(Error::from)?;
+        let settings = serde_json::from_str::<Settings>(&settings_json).map_err(Error::from)?.validated()?;
         self.shield.set_enabled(settings.shield_enabled);
         self.with_vault(|v| {
             library::apply_settings(v.data_mut(), settings, now_ms());

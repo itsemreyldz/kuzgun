@@ -66,6 +66,19 @@ data class Settings(
     @SerialName("download_limit_kbps") val downloadLimitKbps: Int = 0,
     @SerialName("clipboard_links") val clipboardLinks: Boolean = true,
     @SerialName("recall") val recall: Boolean = false,
+    @SerialName("compact_bar") val compactBar: Boolean = false,
+    @SerialName("bookmarks_bar") val bookmarksBar: Boolean = false,
+    /** "session", "5m", "15m", "30m", "1h" or "on_close" (desktop lock choices; mirrored). */
+    @SerialName("auto_lock") val autoLock: String = "on_close",
+    @SerialName("clipboard_clear_secs") val clipboardClearSecs: Int = 0,
+    val workspaces: Map<String, WorkspacePrefs> = emptyMap(),
+)
+
+@Serializable
+data class WorkspacePrefs(
+    @SerialName("bookmarks_bar") val bookmarksBar: Boolean? = null,
+    val accent: String? = null,
+    val isolated: Boolean = false,
 )
 
 @Serializable
@@ -78,9 +91,13 @@ enum class DecoyKind {
 data class Theme(
     /** Desktop surface palette; mirrored so that saving the theme here does not reset it. */
     val preset: String = "onyx",
+    /** "light", "obsidian" or "system" (desktop; mirrored). */
+    val mode: String = "obsidian",
     val accent: String = "#10B981",
     @SerialName("ghost_accent") val ghostAccent: String = "#E11D48",
     @SerialName("glass_opacity") val glassOpacity: Float = 0.92f,
+    @SerialName("glass_blur") val glassBlur: Int = 24,
+    @SerialName("site_tint") val siteTint: Boolean = true,
 )
 
 @Serializable

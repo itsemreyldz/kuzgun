@@ -86,6 +86,12 @@ public struct Settings: Codable, Equatable {
     public var downloadLimitKbps: Int
     public var clipboardLinks: Bool
     public var recall: Bool
+    public var compactBar: Bool
+    public var bookmarksBar: Bool
+    /// "session", "5m", "15m", "30m", "1h" or "on_close" (desktop lock choices; mirrored).
+    public var autoLock: String
+    public var clipboardClearSecs: Int
+    public var workspaces: [String: WorkspacePrefs]
 
     enum CodingKeys: String, CodingKey {
         case autoUpdate = "auto_update", shieldEnabled = "shield_enabled"
@@ -116,6 +122,8 @@ public struct Settings: Codable, Equatable {
         case parcelCard = "parcel_card"
         case restoreSession = "restore_session", homeHidden = "home_hidden"
         case downloadLimitKbps = "download_limit_kbps", clipboardLinks = "clipboard_links", recall
+        case compactBar = "compact_bar", bookmarksBar = "bookmarks_bar", autoLock = "auto_lock"
+        case clipboardClearSecs = "clipboard_clear_secs", workspaces
     }
 
     public init(autoUpdate: Bool = true, shieldEnabled: Bool = true, blockThirdPartyCookies: Bool = true,
@@ -143,7 +151,9 @@ public struct Settings: Codable, Equatable {
                 restoreSession: Bool = false,
                 homeHidden: [String] = [],
                 downloadLimitKbps: Int = 0,
-                clipboardLinks: Bool = true, recall: Bool = false) {
+                clipboardLinks: Bool = true, recall: Bool = false,
+                compactBar: Bool = false, bookmarksBar: Bool = false, autoLock: String = "on_close",
+                clipboardClearSecs: Int = 0, workspaces: [String: WorkspacePrefs] = [:]) {
         self.autoUpdate = autoUpdate; self.shieldEnabled = shieldEnabled
         self.blockThirdPartyCookies = blockThirdPartyCookies
         self.fingerprintGuard = fingerprintGuard; self.ghostDecoy = ghostDecoy
@@ -173,6 +183,8 @@ public struct Settings: Codable, Equatable {
         self.restoreSession = restoreSession; self.homeHidden = homeHidden
         self.downloadLimitKbps = downloadLimitKbps; self.clipboardLinks = clipboardLinks
         self.recall = recall
+        self.compactBar = compactBar; self.bookmarksBar = bookmarksBar; self.autoLock = autoLock
+        self.clipboardClearSecs = clipboardClearSecs; self.workspaces = workspaces
     }
 
     public init(from decoder: Decoder) throws {
@@ -225,22 +237,54 @@ public struct Settings: Codable, Equatable {
         downloadLimitKbps = try c.decodeIfPresent(Int.self, forKey: .downloadLimitKbps) ?? 0
         clipboardLinks = try c.decodeIfPresent(Bool.self, forKey: .clipboardLinks) ?? true
         recall = try c.decodeIfPresent(Bool.self, forKey: .recall) ?? false
+        compactBar = try c.decodeIfPresent(Bool.self, forKey: .compactBar) ?? false
+        bookmarksBar = try c.decodeIfPresent(Bool.self, forKey: .bookmarksBar) ?? false
+        autoLock = try c.decodeIfPresent(String.self, forKey: .autoLock) ?? "on_close"
+        clipboardClearSecs = try c.decodeIfPresent(Int.self, forKey: .clipboardClearSecs) ?? 0
+        workspaces = try c.decodeIfPresent([String: WorkspacePrefs].self, forKey: .workspaces) ?? [:]
+    }
+}
+
+/// Choices of one desktop workspace; mirrored so that saving settings here does not drop them.
+public struct WorkspacePrefs: Codable, Equatable {
+    public var bookmarksBar: Bool?
+    public var accent: String?
+    public var isolated: Bool
+
+    enum CodingKeys: String, CodingKey { case bookmarksBar = "bookmarks_bar", accent, isolated }
+
+    public init(bookmarksBar: Bool? = nil, accent: String? = nil, isolated: Bool = false) {
+        self.bookmarksBar = bookmarksBar; self.accent = accent; self.isolated = isolated
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        bookmarksBar = try c.decodeIfPresent(Bool.self, forKey: .bookmarksBar)
+        accent = try c.decodeIfPresent(String.self, forKey: .accent)
+        isolated = try c.decodeIfPresent(Bool.self, forKey: .isolated) ?? false
     }
 }
 
 public struct Theme: Codable, Equatable {
     /// Desktop surface palette; mirrored so that saving the theme here does not reset it.
     public var preset: String
+    /// "light", "obsidian" or "system" (desktop; mirrored).
+    public var mode: String
     public var accent: String
     public var ghostAccent: String
     public var glassOpacity: Double
+    public var glassBlur: Int
+    public var siteTint: Bool
 
     enum CodingKeys: String, CodingKey {
-        case preset, accent, ghostAccent = "ghost_accent", glassOpacity = "glass_opacity"
+        case preset, mode, accent, ghostAccent = "ghost_accent", glassOpacity = "glass_opacity"
+        case glassBlur = "glass_blur", siteTint = "site_tint"
     }
 
-    public init(preset: String = "onyx", accent: String = "#10B981", ghostAccent: String = "#E11D48", glassOpacity: Double = 0.92) {
-        self.preset = preset; self.accent = accent; self.ghostAccent = ghostAccent; self.glassOpacity = glassOpacity
+    public init(preset: String = "onyx", mode: String = "obsidian", accent: String = "#10B981", ghostAccent: String = "#E11D48",
+                glassOpacity: Double = 0.92, glassBlur: Int = 24, siteTint: Bool = true) {
+        self.preset = preset; self.mode = mode; self.accent = accent; self.ghostAccent = ghostAccent
+        self.glassOpacity = glassOpacity; self.glassBlur = glassBlur; self.siteTint = siteTint
     }
 
     public init(from decoder: Decoder) throws {
@@ -249,6 +293,9 @@ public struct Theme: Codable, Equatable {
         accent = try c.decodeIfPresent(String.self, forKey: .accent) ?? "#10B981"
         ghostAccent = try c.decodeIfPresent(String.self, forKey: .ghostAccent) ?? "#E11D48"
         glassOpacity = try c.decodeIfPresent(Double.self, forKey: .glassOpacity) ?? 0.92
+        mode = try c.decodeIfPresent(String.self, forKey: .mode) ?? "obsidian"
+        glassBlur = try c.decodeIfPresent(Int.self, forKey: .glassBlur) ?? 24
+        siteTint = try c.decodeIfPresent(Bool.self, forKey: .siteTint) ?? true
     }
 }
 

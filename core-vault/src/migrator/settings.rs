@@ -1,5 +1,7 @@
 //! The choices the user makes: switches and colours. Part of the vault schema.
 
+use super::is_hex_color;
+use crate::{Error, Result};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -103,6 +105,85 @@ pub struct Settings {
     pub clipboard_links: bool,
     /// Keep the text of pages read, to find them again by what they said.
     pub recall: bool,
+    /// One thin row for the address bar instead of two.
+    pub compact_bar: bool,
+    /// Show the bookmarks bar under the address bar.
+    pub bookmarks_bar: bool,
+    /// When the vault locks by itself.
+    pub auto_lock: AutoLock,
+    /// Seconds after which a copied secret leaves the clipboard; 0 = it stays.
+    pub clipboard_clear_secs: u32,
+    /// What a workspace changes: its own bookmarks bar, accent and cookie jar. Key = workspace id.
+    pub workspaces: std::collections::BTreeMap<String, WorkspacePrefs>,
+}
+
+/// When the vault locks without being asked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum AutoLock {
+    /// Opens without the password, also after a restart, until the user locks it by hand
+    /// or picks a time again (the key is kept protected by the operating system).
+    #[serde(rename = "session")]
+    Session,
+    #[serde(rename = "5m")]
+    Minutes5,
+    #[serde(rename = "15m")]
+    Minutes15,
+    #[serde(rename = "30m")]
+    Minutes30,
+    #[serde(rename = "1h")]
+    Hour1,
+    /// Locked whenever the app closes, never by idling (what 2.0.0 did).
+    #[default]
+    #[serde(rename = "on_close")]
+    OnClose,
+}
+
+impl AutoLock {
+    /// Idle time after which the vault locks; `None` when it does not lock by idling.
+    pub fn idle_ms(self) -> Option<u64> {
+        match self {
+            AutoLock::Minutes5 => Some(5 * 60_000),
+            AutoLock::Minutes15 => Some(15 * 60_000),
+            AutoLock::Minutes30 => Some(30 * 60_000),
+            AutoLock::Hour1 => Some(60 * 60_000),
+            AutoLock::Session | AutoLock::OnClose => None,
+        }
+    }
+}
+
+/// Choices of one workspace; whatever is unset follows the global setting.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct WorkspacePrefs {
+    pub bookmarks_bar: Option<bool>,
+    /// `#RRGGBB`
+    pub accent: Option<String>,
+    /// Its tabs keep their cookies and storage apart from every other workspace.
+    pub isolated: bool,
+}
+
+/// What the clipboard-clear choices offer, in seconds.
+pub const CLIPBOARD_CLEAR_CHOICES: [u32; 5] = [0, 30, 300, 3600, 7200];
+
+impl Settings {
+    /// Reject what the screen cannot have produced.
+    pub fn validated(self) -> Result<Settings> {
+        if !CLIPBOARD_CLEAR_CHOICES.contains(&self.clipboard_clear_secs) {
+            return Err(Error::InvalidInput("clipboard wait is not one of the offered choices"));
+        }
+        if self.workspaces.len() > 32 {
+            return Err(Error::InvalidInput("too many workspaces"));
+        }
+        for (id, prefs) in &self.workspaces {
+            if id.is_empty() || id.len() > 64 {
+                return Err(Error::InvalidInput("workspace id must be 1-64 characters"));
+            }
+            if prefs.accent.as_deref().is_some_and(|c| !is_hex_color(c)) {
+                return Err(Error::InvalidInput("colors must be #RRGGBB"));
+            }
+        }
+        Ok(self)
+    }
 }
 
 impl Default for Settings {
@@ -156,6 +237,11 @@ impl Default for Settings {
             download_limit_kbps: 0,
             clipboard_links: true,
             recall: false,
+            compact_bar: false,
+            bookmarks_bar: false,
+            auto_lock: AutoLock::OnClose,
+            clipboard_clear_secs: 0,
+            workspaces: Default::default(),
         }
     }
 }
@@ -175,24 +261,45 @@ pub enum ThemePreset {
     Oled,
 }
 
+/// Light or dark surfaces.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum ThemeMode {
+    /// "Saf Beyaz".
+    Light,
+    /// The dark surfaces of `ThemePreset`.
+    #[default]
+    Obsidian,
+    /// Light or dark as the operating system is.
+    System,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Theme {
     pub preset: ThemePreset,
+    pub mode: ThemeMode,
     /// Primary accent (cold emerald by default).
     pub accent: String,
     /// Alert colour for panic / destructive actions.
     pub ghost_accent: String,
     pub glass_opacity: f32,
+    /// Blur behind glass surfaces in px (0-48).
+    pub glass_blur: u8,
+    /// Tint the toolbar with the colour a page names in its theme-color.
+    pub site_tint: bool,
 }
 
 impl Default for Theme {
     fn default() -> Self {
         Self {
             preset: ThemePreset::Onyx,
+            mode: ThemeMode::Obsidian,
             accent: "#10B981".into(),
             ghost_accent: "#E11D48".into(),
             glass_opacity: 0.92,
+            glass_blur: 24,
+            site_tint: true,
         }
     }
 }

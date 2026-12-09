@@ -42,7 +42,7 @@ mod steps;
 pub use settings::*;
 pub use steps::{Migrated, migrate, migrate_bytes};
 
-pub const CURRENT_SCHEMA: u32 = 14;
+pub const CURRENT_SCHEMA: u32 = 15;
 
 /// Factory theme of schema 2; vaults still carrying it move to the new default.
 const V2_THEME: (&str, &str) = ("#00FFB4", "#FF2A5F");
@@ -372,6 +372,7 @@ impl Theme {
             return Err(Error::InvalidInput("glass opacity must be a number"));
         }
         self.glass_opacity = self.glass_opacity.clamp(0.3, 0.95);
+        self.glass_blur = self.glass_blur.min(48);
         Ok(self)
     }
 }

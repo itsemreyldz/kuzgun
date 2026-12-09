@@ -64,6 +64,8 @@ fn settings_theme_and_bookmarks_are_validated_and_persisted() {
     assert!(snap.data_json.contains("\"weather\""));
     assert!(!c.shield_stats().enabled, "settings drive the shield");
     assert_eq!(code(c.update_settings("{not json".into())), "migration");
+    assert_eq!(code(c.update_settings(r#"{"clipboard_clear_secs":45}"#.into())), "invalid_input");
+    assert_eq!(code(c.update_settings(r##"{"workspaces":{"work":{"accent":"red"}}}"##.into())), "invalid_input");
 
     assert_eq!(code(c.update_theme(r##"{"accent":"red","ghost_accent":"#FF2A5F","glass_opacity":0.7}"##.into())), "invalid_input");
     let ok = c.update_theme(r##"{"accent":"#4CC9FF","ghost_accent":"#FF2A5F","glass_opacity":9}"##.into()).unwrap();

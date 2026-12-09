@@ -59,6 +59,11 @@ const DEFAULTS: Settings = {
   download_limit_kbps: 0,
   clipboard_links: true,
   recall: false,
+  compact_bar: false,
+  bookmarks_bar: false,
+  auto_lock: 'on_close',
+  clipboard_clear_secs: 0,
+  workspaces: {},
 };
 
 const STEPS = [mark('Hoş geldiniz'), mark('Gizlilik'), mark('Görünüm'), mark('Ana parola'), mark('Aktar ve başla')] as const;
