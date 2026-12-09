@@ -11,6 +11,15 @@ import { dressPage, needsDressing, scheduleVisit } from '../effects';
 import { type Context } from '../context';
 import { heardPlaying } from '../audioDebounce';
 
+/** Pages whose frozen process the user asked to end: they load again when it is gone. */
+const ending = new Set<string>();
+
+/** The user chose to end the frozen page's process. */
+export function endFrozenPage(id: string): void {
+  ending.add(id);
+  void bridge.paneEndRenderer(id)?.catch(() => ending.delete(id));
+}
+
 export function paneEventsSlice(ctx: Context) {
   const { set, get, patchTab, fail, forgetModes, settle } = ctx;
   return {
@@ -115,6 +124,18 @@ export function paneEventsSlice(ctx: Context) {
             return known.includes(ev.url) ? {} : { mediaPages: { ...s.mediaPages, [ev.id]: [...known, ev.url].slice(-20) } };
           });
           break;
+        case 'crashed': {
+          // A page the user chose to end comes back at once; anything else waits for a choice.
+          const asked = ending.delete(ev.id);
+          if (!get().tabs.some((t) => t.id === ev.id)) break;
+          if (asked && !ev.frozen) {
+            patchTab(ev.id, (t) => ({ ...t, error: null }));
+            void bridge.paneHistory(ev.id, 'reload').catch(fail);
+          } else {
+            patchTab(ev.id, (t) => ({ ...t, error: { code: ev.frozen ? 'frozen' : 'crashed', url: t.url } }));
+          }
+          break;
+        }
         case 'load_error':
           patchTab(ev.id, (t) => ({ ...t, error: { code: ev.code, url: ev.url } }));
           break;

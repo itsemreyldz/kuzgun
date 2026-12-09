@@ -303,6 +303,8 @@ export interface UIState {
   openWifi: boolean;
   /** Open an unencrypted page held back on an open network. */
   proceedInsecure: (id: string) => Promise<void>;
+  /** Go on waiting for a page that stopped answering: the notice goes, the page stays as it is. */
+  keepWaiting: (id: string) => void;
   /** Headlines fetched this session; never written to disk. */
   news: News | null;
   setPins: (pins: PinnedSite[]) => Promise<boolean>;

@@ -212,6 +212,8 @@ export type ShortcutAction =
 export type PaneEvent =
   /** An element of the page went full screen, or left it. */
   | { kind: 'fullscreen'; id: string; on: boolean }
+  /** The process that draws this page ended (`frozen: false`) or stopped answering (`frozen: true`). */
+  | { kind: 'crashed'; id: string; frozen: boolean }
   | { kind: 'location'; id: string; url: string }
   | { kind: 'title'; id: string; title: string }
   /** The shield refused a navigation; `current` is what the pane still shows ('' = nothing). */

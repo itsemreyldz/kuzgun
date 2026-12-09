@@ -290,6 +290,8 @@ fn events_serialise_with_a_kind_tag() {
     assert_eq!(serde_json::to_string(&failed).unwrap(), r#"{"kind":"load_error","id":"a","url":"u","code":"dns"}"#);
     let full = PaneEvent::Fullscreen { id: "a".into(), on: true };
     assert_eq!(serde_json::to_string(&full).unwrap(), r#"{"kind":"fullscreen","id":"a","on":true}"#);
+    let gone = PaneEvent::Crashed { id: "a".into(), frozen: false };
+    assert_eq!(serde_json::to_string(&gone).unwrap(), r#"{"kind":"crashed","id":"a","frozen":false}"#);
 }
 
 #[test]

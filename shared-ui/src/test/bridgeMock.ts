@@ -400,6 +400,7 @@ export const bridgeModule = {
     windowCaptureGuard: fn(),
     windowFullscreen: fn(),
     paneExitFullscreen: fn(),
+    paneEndRenderer: fn(),
     clipboardRead: fn(),
     exchangeRates: fn(),
     decoyStatus: fn(),

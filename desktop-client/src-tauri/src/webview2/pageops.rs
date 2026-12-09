@@ -104,6 +104,13 @@ pub fn process_memory(pid: u32) -> Option<u64> {
     }
 }
 
+/// Load the page again through the engine, not through a script: a page whose process has
+/// ended cannot run one, and the engine starts a new process for it.
+pub fn reload(platform: &PlatformWebview) {
+    // SAFETY: called by `with_webview` on the owning thread.
+    let _ = unsafe { platform.controller().CoreWebView2().and_then(|core| core.Reload()) };
+}
+
 /// Silence one tab (the others keep playing).
 pub fn set_muted(platform: &PlatformWebview, muted: bool) {
     // SAFETY: called by `with_webview` on the owning thread.

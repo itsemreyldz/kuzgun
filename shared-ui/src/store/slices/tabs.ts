@@ -420,6 +420,10 @@ export function tabsSlice(ctx: Context) {
       }
     },
 
+    keepWaiting(id) {
+      patchTab(id, (t) => (t.error?.code === 'frozen' ? { ...t, error: null } : t));
+    },
+
     async snooze(id, wakeMs) {
       const tab = get().tabs.find((t) => t.id === id);
       if (!tab?.url || tab.isPrivate) {

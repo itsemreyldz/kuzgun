@@ -39,7 +39,7 @@ use webview2_com::{
     DownloadStartingEventHandler, ExecuteScriptCompletedHandler, FocusChangedEventHandler, PermissionRequestedEventHandler,
     IsDocumentPlayingAudioChangedEventHandler, IsMutedChangedEventHandler,
     Microsoft::Web::WebView2::Win32::*, NavigationCompletedEventHandler, NewWindowRequestedEventHandler,
-    StateChangedEventHandler, WebResourceRequestedEventHandler, GetProcessExtendedInfosCompletedHandler,
+    ProcessFailedEventHandler, StateChangedEventHandler, WebResourceRequestedEventHandler, GetProcessExtendedInfosCompletedHandler,
     TrySuspendCompletedHandler, GetFaviconCompletedHandler,
 };
 use windows::Win32::{
@@ -54,7 +54,7 @@ mod transfers;
 use transfers::*;
 mod pageops;
 use pageops::*;
-pub use pageops::{on_devtools_event, print_pdf, try_suspend, page_process, process_memory, set_muted, evaluate, devtools, set_force_dark, capture_png, set_memory_low, is_playing_audio, favicon, list_processes, process_time};
+pub use pageops::{reload, on_devtools_event, print_pdf, try_suspend, page_process, process_memory, set_muted, evaluate, devtools, set_force_dark, capture_png, set_memory_low, is_playing_audio, favicon, list_processes, process_time};
 
 #[link(name = "user32")]
 extern "system" {
@@ -193,6 +193,7 @@ pub fn attach_and_load(
         load_state(&core, &hooks)?;
         sound(&core, &hooks)?;
         fullscreen(&core, &hooks)?;
+        process_failed(&core, &hooks)?;
         page_menu(&core, &environment_version, &hooks)?;
         if let Some(profile) = &hooks.identity {
             let version = wide_string(|p| environment_version.BrowserVersionString(p))?;
@@ -414,6 +415,35 @@ unsafe fn fullscreen(core: &ICoreWebView2, hooks: &Shared) -> windows_core::Resu
     )
 }
 
+/// What a failed engine process means for the page: `Some(frozen)` when this page is lost.
+/// A sub-frame's renderer, the graphics process and helpers are restarted by the engine itself;
+/// a lost browser process takes every page, including the interface, and needs a new webview.
+fn lost_page(kind: COREWEBVIEW2_PROCESS_FAILED_KIND) -> Option<bool> {
+    match kind {
+        COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED => Some(false),
+        COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE => Some(true),
+        _ => None,
+    }
+}
+
+/// Tell the UI when this page's process ends or stops answering, so only this tab shows it.
+unsafe fn process_failed(core: &ICoreWebView2, hooks: &Shared) -> windows_core::Result<()> {
+    let hooks = hooks.clone();
+    let mut token = 0i64;
+    core.add_ProcessFailed(
+        &ProcessFailedEventHandler::create(Box::new(move |_, args| {
+            let Some(args) = args else { return Ok(()) };
+            let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
+            args.ProcessFailedKind(&mut kind)?;
+            if let Some(frozen) = lost_page(kind) {
+                (hooks.emit)(PaneEvent::Crashed { id: hooks.id.clone(), frozen });
+            }
+            Ok(())
+        })),
+        &mut token,
+    )
+}
+
 /// KUZGUN's own window may use the microphone: it only records after a button
 /// press (voice commands, voice notes). Web pages are not affected.
 pub fn allow_own_microphone(platform: &PlatformWebview) {
@@ -501,3 +531,18 @@ unsafe fn page_menu(core: &ICoreWebView2, environment: &ICoreWebView2Environment
     )
 }
 
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_loss_of_a_page_shows_a_notice() {
+        assert_eq!(lost_page(COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED), Some(false));
+        assert_eq!(lost_page(COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE), Some(true));
+        // The engine restarts these on its own; a tab must not claim to be lost.
+        assert_eq!(lost_page(COREWEBVIEW2_PROCESS_FAILED_KIND_GPU_PROCESS_EXITED), None);
+        assert_eq!(lost_page(COREWEBVIEW2_PROCESS_FAILED_KIND_FRAME_RENDER_PROCESS_EXITED), None);
+        assert_eq!(lost_page(COREWEBVIEW2_PROCESS_FAILED_KIND_UTILITY_PROCESS_EXITED), None);
+    }
+}

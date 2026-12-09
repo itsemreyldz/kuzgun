@@ -61,6 +61,30 @@ pub fn pane_exit_fullscreen(app: AppHandle, id: String) -> CmdResult<()> {
     Ok(())
 }
 
+/// End the process that draws a page which stopped answering. The engine then reports the end
+/// (`PaneEvent::Crashed`) and the interface loads the page again. Other tabs are not touched, but
+/// tabs of the same site may share the process and end with it.
+/// (Async: asking the engine for the process waits for the main thread.)
+#[tauri::command]
+pub async fn pane_end_renderer(app: AppHandle, id: String) -> CmdResult<()> {
+    tools::page(&app, &id)?;
+    let pid = panes::process(&app, &id).ok_or_else(|| CmdError::new("not_found", "the page has no process"))?;
+    #[cfg(windows)]
+    {
+        use windows::Win32::{Foundation::CloseHandle, System::Threading::{OpenProcess, TerminateProcess, PROCESS_TERMINATE}};
+        // SAFETY: the id came from the engine's own list of this page's renderer; the handle is closed.
+        unsafe {
+            let process = OpenProcess(PROCESS_TERMINATE, false, pid).map_err(|e| CmdError::internal(e.to_string()))?;
+            let ended = TerminateProcess(process, 1);
+            let _ = CloseHandle(process);
+            ended.map_err(|e| CmdError::internal(e.to_string()))?;
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = pid;
+    Ok(())
+}
+
 /// Read the clipboard, only when the user asks to clean up what is on it.
 #[tauri::command]
 pub async fn clipboard_read() -> CmdResult<String> {

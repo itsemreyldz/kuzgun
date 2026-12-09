@@ -89,6 +89,9 @@ pub enum PaneEvent {
     Media { id: String, url: String },
     /// An element of the page (a video) went full screen, or left it.
     Fullscreen { id: String, on: bool },
+    /// The process that draws this page ended (`frozen: false`) or stopped answering (`frozen: true`).
+    /// Only this tab is affected; the engine keeps every other page running.
+    Crashed { id: String, frozen: bool },
 }
 
 // ───────────────────────────── validation ─────────────────────────────

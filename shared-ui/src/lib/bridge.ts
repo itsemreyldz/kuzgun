@@ -384,6 +384,8 @@ export const bridge = {
   windowFullscreen: (on: boolean) => call<void>('window_fullscreen', { on }),
   /** Ask a page to leave full screen. */
   paneExitFullscreen: (id: string) => call<void>('pane_exit_fullscreen', { id }),
+  /** End the process that draws a page which stopped answering (the other tabs are untouched). */
+  paneEndRenderer: (id: string) => call<void>('pane_end_renderer', { id }),
   clipboardRead: () => call<string>('clipboard_read'),
   exchangeRates: () => call<Rates>('exchange_rates'),
   decoyStatus: () => call<boolean>('decoy_status'),

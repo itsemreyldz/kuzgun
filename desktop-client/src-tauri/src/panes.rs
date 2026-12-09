@@ -459,6 +459,11 @@ pub fn history(app: &AppHandle, id: &str, action: &str) -> CmdResult<()> {
     let wv = app
         .get_webview(&label(id))
         .ok_or_else(|| CmdError::new("not_found", format!("pane {id} is not open")))?;
+    // A page that lost its process cannot run the script; the engine reloads it natively.
+    #[cfg(windows)]
+    if action == "reload" {
+        return wv.with_webview(|platform| crate::webview2::reload(&platform)).map_err(|e| CmdError::internal(e.to_string()));
+    }
     wv.eval(script).map_err(|e| CmdError::internal(e.to_string()))
 }
 

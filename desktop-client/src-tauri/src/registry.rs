@@ -172,6 +172,7 @@ macro_rules! app_handlers {
             daily::window_capture_guard,
             daily::window_fullscreen,
             daily::pane_exit_fullscreen,
+            daily::pane_end_renderer,
             daily::clipboard_read,
             daily::exchange_rates,
             daily::decoy_status,

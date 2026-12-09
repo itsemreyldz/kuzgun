@@ -111,7 +111,7 @@ export const activeTab = (s: Pick<UIState, 'tabs' | 'activeTabId'>): Tab | undef
 
 /** A tab that owns a native page webview right now. */
 /** Errors KUZGUN raised itself to stop a page. */
-export const HELD_BACK: TabError['code'][] = ['blocked', 'lookalike', 'insecure', 'focus', 'tunnel'];
+export const HELD_BACK: TabError['code'][] = ['blocked', 'lookalike', 'insecure', 'focus', 'tunnel', 'crashed', 'frozen'];
 
 export const isLive = (t: Tab): boolean => !!t.url && !t.asleep && !['blocked', 'lookalike', 'focus', 'tunnel'].includes(t.error?.code ?? '');
 

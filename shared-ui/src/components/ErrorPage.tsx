@@ -1,5 +1,6 @@
 import { tx } from '../lib/lang';
 import { useUI } from '../store';
+import { endFrozenPage } from '../store/slices/paneEvents';
 import { stopFocus } from '../features/addons/focusSession';
 import { openWithoutTunnel } from '../features/addons/tunnelRoute';
 import { hostOf } from '../lib/url';
@@ -46,6 +47,16 @@ export const ERROR_COPY: Record<TabError['code'], { title: string; body: string 
     return tx('Kalkan bu adresi engelledi');
   }, get body() {
     return tx('Adres bir izleyici, reklam veya zararlı içerik listesinde.');
+  } },
+  crashed: { get title() {
+    return tx('Sayfa kapandı');
+  }, get body() {
+    return tx('Bu sekmenin sayfa süreci beklenmedik biçimde sona erdi. Diğer sekmeleriniz etkilenmedi.');
+  } },
+  frozen: { get title() {
+    return tx('Sayfa yanıt vermiyor');
+  }, get body() {
+    return tx('Bu sekme uzun süredir yanıt vermiyor. Diğer sekmeleriniz etkilenmedi.');
   } },
   tunnel: { get title() {
     return tx('Tünel açılamıyor');
@@ -176,6 +187,7 @@ export function ErrorPage({ tab }: { tab: Tab }) {
   const blocked = error.code === 'blocked';
   const held = error.code === 'focus';
   const noRoute = error.code === 'tunnel';
+  const frozen = error.code === 'frozen';
 
   const allowSite = async () => {
     const s = useUI.getState();
@@ -201,6 +213,13 @@ export function ErrorPage({ tab }: { tab: Tab }) {
                 {tx('Yeniden dene')}
               </Button>
               <Button onClick={() => void openWithoutTunnel(tab.id)}>{tx('Tüneli kaldır ve aç')}</Button>
+            </>
+          ) : frozen ? (
+            <>
+              <Button variant="primary" onClick={() => endFrozenPage(tab.id)}>
+                {tx('Sayfayı sonlandır ve yeniden yükle')}
+              </Button>
+              <Button onClick={() => useUI.getState().keepWaiting(tab.id)}>{tx('Beklemeye devam et')}</Button>
             </>
           ) : (
             <Button variant="primary" onClick={() => void useUI.getState().pageAction('reload')}>
