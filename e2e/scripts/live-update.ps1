@@ -41,11 +41,19 @@ function Unlock-Vault([int]$Id) {
 function Stop-Program($Process) { [void]$Process.CloseMainWindow(); if (-not $Process.WaitForExit(15000)) { Stop-Process -Id $Process.Id }; Start-Sleep 3 }
 function Test-Shown([int]$Id, [string]$Type, [string]$Name) { try { [bool]@(Find-All $Id $Type | Where-Object { $_.Current.Name -match $Name }).Count } catch { $false } }
 function Get-Switch([int]$Id, [string]$Name) { (Wait-For $Id 'Button' $Name).GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern) }
-function Open-Address([int]$Id, [string]$Address) {
-  $bar = @(Find-All $Id 'Edit' | Where-Object { $_.Current.AutomationId -eq 'address-bar' }) + @(Find-All $Id 'ComboBox' | Where-Object { $_.Current.AutomationId -eq 'address-bar' })
-  Set-Box $bar[0] $Address
-  Start-Sleep -Milliseconds 400
-  [Windows.Forms.SendKeys]::SendWait('{ENTER}')
+# Real keys go to whatever is in front, so a lost Enter is pressed again until the place has opened.
+function Open-Address([int]$Id, [string]$Address, [string]$Type, [string]$Name) {
+  for ($try = 0; $try -lt 4; $try++) {
+    try {
+      $bar = @('Edit', 'ComboBox' | ForEach-Object { Find-All $Id $_ } | Where-Object { $_.Current.AutomationId -eq 'address-bar' })
+      Set-Box $bar[0] $Address
+      Start-Sleep -Milliseconds 800
+      $bar[0].SetFocus()
+      [Windows.Forms.SendKeys]::SendWait('{ENTER}')
+    } catch { Write-Host "address: $($_.Exception.Message)" }
+    for ($i = 0; $i -lt 15; $i++) { Start-Sleep 1; if (Test-Shown $Id $Type $Name) { return } }
+  }
+  [void](Wait-For $Id $Type $Name 5)
 }
 # What Windows was asked to show, as it keeps it for its notification centre.
 function Test-Notified([string]$Text) {
@@ -105,10 +113,9 @@ Invoke-Button $program.Id '^(Kasayı oluştur|Create the vault)$'
 Start-Sleep 6
 if (Test-Shown $program.Id 'Button' '^(KUZGUN.u başlat|Start KUZGUN)') { Invoke-Button $program.Id '^(KUZGUN.u başlat|Start KUZGUN)' }
 [void](Wait-For $program.Id 'Button' '^(Yeni sekme|New tab)' 30)
-Open-Address $program.Id 'https://example.com/'
-[void](Wait-For $program.Id 'TabItem' 'Example Domain' 40)
+Open-Address $program.Id 'https://example.com/' 'TabItem' 'Example Domain'
 if ($ByHand) {
-  Open-Address $program.Id 'kuzgun://settings'
+  Open-Address $program.Id 'kuzgun://settings' 'Button' '^(Yazılım güncelleme|Software update)'
   Invoke-Button $program.Id '^(Yazılım güncelleme|Software update)'
   $auto = Get-Switch $program.Id '^(Kendiliğinden denetle|Check automatically)'
   if ($auto.Current.ToggleState -eq 'On') { $auto.Toggle() }
@@ -125,7 +132,7 @@ $ready = '^(Güncelleme hazır\.|KUZGUN Lykia için yeni bir güncelleme var\.|T
 if ($ByHand -or $Rehearse) {
   Start-Sleep 75
   Confirm-That (-not (Test-Shown $program.Id 'Text' $ready)) 'nothing is said about an update by itself'
-  Open-Address $program.Id 'kuzgun://settings'
+  Open-Address $program.Id 'kuzgun://settings' 'Button' '^(Yazılım güncelleme|Software update)'
   Invoke-Button $program.Id '^(Yazılım güncelleme|Software update)'
   if ($ByHand) { Confirm-That ((Get-Switch $program.Id '^(Kendiliğinden denetle|Check automatically)').Current.ToggleState -eq 'Off') 'the checks are still switched off' }
   Invoke-Button $program.Id '^(Şimdi denetle|Check now)$'
@@ -155,7 +162,7 @@ if (-not $ByHand) {
   Start-Sleep 2
   Confirm-That (-not (Test-Shown $program.Id 'Text' $ready)) 'later: the card goes'
   Confirm-That (Test-Shown $program.Id 'Button' '^(Diğer araçlar|More tools).*(Yeni güncelleme|New update)') 'later: the mark stays'
-  Open-Address $program.Id 'kuzgun://settings'
+  Open-Address $program.Id 'kuzgun://settings' 'Button' '^(Yazılım güncelleme|Software update)'
   Invoke-Button $program.Id '^(Yazılım güncelleme|Software update)'
 }
 [void](Wait-For $program.Id 'Button' '^(Yeniden başlat ve güncelle|Restart and update)$' 240)
@@ -186,7 +193,7 @@ Confirm-That $true "$To opened the vault that $From made, with the same password
 Confirm-That $true 'the page that was open came back by itself, as chosen before the update'
 Start-Sleep 60
 Confirm-That (-not (Test-Shown $new.Id 'Text' $ready)) "$To does not offer itself again"
-Open-Address $new.Id 'kuzgun://settings'
+Open-Address $new.Id 'kuzgun://settings' 'Button' '^(Yazılım güncelleme|Software update)'
 Invoke-Button $new.Id '^(Yazılım güncelleme|Software update)'
 Confirm-That ((Get-Switch $new.Id '^(Kendiliğinden denetle|Check automatically)').Current.ToggleState -eq $(if ($ByHand) { 'Off' } else { 'On' })) 'the choice about automatic checks is the same as before'
 Invoke-Button $new.Id '^(Şimdi denetle|Check now)$'
