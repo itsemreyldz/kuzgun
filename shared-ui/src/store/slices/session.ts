@@ -221,6 +221,8 @@ export function sessionSlice(ctx: Context) {
         pageModes: {},
         basket: [],
         mediaPages: {},
+        films: {},
+        filmChoice: null,
         grants: [],
         asked: {},
         shieldPauses: {},

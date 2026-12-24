@@ -133,6 +133,7 @@ export const bridgeModule = {
     onShieldChanged: fn(),
     panesAudible: fn(),
     paneFloat: fn(),
+    panePlayer: fn(),
     shellFocus: fn(),
     paneFocus: fn(),
     shieldCheck: fn(),
@@ -281,6 +282,9 @@ export const bridgeModule = {
     healthStop: fn(),
     healthReport: fn(),
     healthReportSave: fn(),
+    healthNotes: fn(),
+    healthNotesKeep: fn(),
+    healthNotesClear: fn(),
     launcherStatus: fn(),
     spotlightContext: fn(),
     spotlightSearch: fn(),
@@ -445,6 +449,7 @@ export function resetBridgeMock() {
   b.netPrefetch!.mockResolvedValue(true);
   b.panesAudible!.mockResolvedValue([]);
   b.paneFloat!.mockResolvedValue('none');
+  b.panePlayer!.mockResolvedValue({ state: 'none' });
   b.shellFocus!.mockResolvedValue(undefined);
   b.paneFocus!.mockResolvedValue(undefined);
   b.paneHistory!.mockResolvedValue(undefined);
@@ -495,6 +500,9 @@ export function resetBridgeMock() {
   b.healthStop!.mockResolvedValue(undefined);
   b.healthReport!.mockResolvedValue('KUZGUN error report');
   b.healthReportSave!.mockResolvedValue(null);
+  b.healthNotes!.mockResolvedValue([true, 0]);
+  b.healthNotesKeep!.mockResolvedValue(undefined);
+  b.healthNotesClear!.mockResolvedValue(undefined);
   b.onSpotlight!.mockResolvedValue(() => {});
   b.popupOpen!.mockResolvedValue(7);
   b.popupClose!.mockResolvedValue(undefined);

@@ -17,6 +17,32 @@ Var KzRemoved
 Var KzHigh
 Var KzLow
 
+; The language question waits for an answer, and an update has nobody to give one: over a copy that was installed
+; silently (its choice was never written down) it stood there until somebody noticed. Then the language of Windows
+; is taken, English where the setup does not speak it.
+!macroundef MUI_LANGDLL_DISPLAY
+!macro MUI_LANGDLL_DISPLAY
+  !insertmacro MUI_LANGDLL_VARIABLES
+  ReadRegStr $mui.LangDLL.RegistryLanguage "${MUI_LANGDLL_REGISTRY_ROOT}" "${MUI_LANGDLL_REGISTRY_KEY}" "${MUI_LANGDLL_REGISTRY_VALUENAME}"
+  ${If} $mui.LangDLL.RegistryLanguage != ""
+    StrCpy $LANGUAGE $mui.LangDLL.RegistryLanguage
+  ${ElseIf} ${Silent}
+  ${OrIf} $PassiveMode = 1
+    System::Call 'kernel32::GetUserDefaultUILanguage() i.r0'
+    IntOp $0 $0 & 0x3FF
+    ${If} $LANGUAGE = 1055
+    ${AndIf} $0 <> 0x1F
+      StrCpy $LANGUAGE 1033
+    ${EndIf}
+  ${Else}
+    LangDLL::LangDialog "Installer Language" "Please select a language." AC ${MUI_LANGDLL_LANGUAGES_CP} ""
+    Pop $LANGUAGE
+    ${If} $LANGUAGE == "cancel"
+      Abort
+    ${EndIf}
+  ${EndIf}
+!macroend
+
 ; The finish page, and everything that needs the variables the template declares after including this file.
 !macro NSIS_HOOK_PREFINISHPAGE
   !searchparse /noerrors "${VERSION}" "-" KZ_PRERELEASE

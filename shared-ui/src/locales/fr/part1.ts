@@ -151,7 +151,6 @@ const part: Dictionary = {
   "{0} yer imini sil": "Supprimer le favori {0}",
   "Pencere denetimleri": "Boutons de la fenêtre",
   "Mini mod": "Mode mini",
-  "Mini mod: köşede küçük şerit": "Mode mini : petite barre dans un coin",
   "Küçült": "Réduire",
   "Eski boyuta getir": "Restaurer",
   "Büyüt": "Agrandir",

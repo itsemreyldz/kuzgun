@@ -5,10 +5,10 @@ import { copiedShort } from '../../lib/clipboard';
 import { Button } from '../../components/ui';
 import { errorText } from '../../i18n';
 import { bridge, toCmdError } from '../../lib/bridge';
-import { ACTIONS, nameOf, sayOf, type ActionId } from '../../lib/actionList';
+import { ACTIONS, nameOf, sayOf, wordsOf, type ActionId } from '../../lib/actionList';
 import { mark, tx } from '../../lib/lang';
 import { useFit } from '../../lib/useFit';
-import { makeMatcher } from '../../lib/suggest';
+import { searchPalette, type PaletteRow } from '../../lib/palette';
 import { calculate, written } from './calc';
 import type { LauncherHit } from './types';
 
@@ -23,11 +23,12 @@ const KINDS: Record<LauncherHit['kind'], string> = {
 /** Commands by name; the main window runs them. */
 function commands(query: string): LauncherHit[] {
   if (query.trim().length < 2) return [];
-  const wanted = makeMatcher(query);
-  return (Object.keys(ACTIONS) as ActionId[])
-    .filter((id) => !ACTIONS[id].inside && wanted(tx(sayOf(id)), tx(nameOf(id))))
+  const rows = (Object.keys(ACTIONS) as ActionId[])
+    .filter((id) => !ACTIONS[id].inside)
+    .map((id) => ({ id, group: mark('Komutlar'), title: tx(sayOf(id)), words: `${tx(nameOf(id))}, ${wordsOf(id)}` }) satisfies PaletteRow);
+  return searchPalette(rows, query)
     .slice(0, 4)
-    .map((id) => ({ kind: 'action', id, title: tx(sayOf(id)), detail: '', url: '' }));
+    .map(({ id, title }) => ({ kind: 'action', id, title, detail: '', url: '' }));
 }
 
 export default function Launcher({ locked }: { locked: boolean }) {

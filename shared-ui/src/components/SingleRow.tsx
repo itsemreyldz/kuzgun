@@ -11,6 +11,7 @@ import { AddressBar } from './AddressBar';
 import { AmbientChip, DownloadsButton, GameChip, MediaButton, NavigationButtons, OpenWifiChip, PlacesButton, SpaceSwitcher } from './chromeParts';
 import { PlusIcon } from './icons';
 import { MoreButton } from './MoreMenu';
+import { PlayerButton } from './PlayerButton';
 import { StatusPill } from './StatusPill';
 import { TabStrip } from './TabStrip';
 import { ToolbarActions } from './ToolbarActions';
@@ -77,6 +78,7 @@ export function SingleRow({ trusted }: { trusted: CSSProperties | undefined }) {
         )}
         <StatusPill />
         <AccountButton />
+        <PlayerButton />
         <MediaButton />
         <DownloadsButton quiet />
         {!vertical && (

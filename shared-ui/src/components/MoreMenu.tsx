@@ -53,7 +53,7 @@ export function moreItems({ compact }: { compact: boolean }): MenuItem[] {
     {
       label: tx('Bu sayfa'),
       icon: <ScanIcon width={16} height={16} />,
-      items: [line('page_tools'), line('summarize'), line('media'), line('screenshot', true), line('read_area'), line('qr'), line('agent', true), line('xray')],
+      items: [line('player'), line('page_tools'), line('summarize'), line('media'), line('screenshot', true), line('read_area'), line('qr'), line('agent', true), line('xray')],
     },
     {
       label: tx('Araçlar'),

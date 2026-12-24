@@ -4,7 +4,10 @@
 import { tx } from '../lib/lang';
 import { useCallback, useEffect, useState } from 'react';
 import { activeTab, isLive, useUI } from '../store';
+import { useShallow } from 'zustand/react/shallow';
 import { bridge, toCmdError } from '../lib/bridge';
+import { clockOf as clock } from '../lib/telemetry';
+import { listed } from './chromeParts';
 import { errorText } from '../i18n';
 import * as aloud from '../lib/readAloud';
 import { useReadAloud } from '../lib/readAloud';
@@ -20,8 +23,6 @@ const report = (e: unknown) => {
   toast(errorText(err.code, err.message));
 };
 
-const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-
 interface Group {
   id: string;
   title: string;
@@ -29,7 +30,7 @@ interface Group {
 }
 
 function Players() {
-  const tabs = useUI((s) => s.tabs);
+  const tabs = useUI(useShallow(listed));
   const [groups, setGroups] = useState<Group[] | null>(null);
   // Only pages that are loaded can be asked; the list is read again after each change.
   const live = tabs.filter((t) => isLive(t) && !t.error && /^https?:/.test(t.url));
@@ -37,9 +38,8 @@ function Players() {
 
   const load = useCallback(async () => {
     const found = await Promise.all(
-      useUI
-        .getState()
-        .tabs.filter((t) => isLive(t) && !t.error && /^https?:/.test(t.url))
+      listed(useUI.getState())
+        .filter((t) => isLive(t) && !t.error && /^https?:/.test(t.url))
         .map(async (t) => ({
           id: t.id,
           title: t.title,
@@ -54,9 +54,7 @@ function Players() {
 
   const control = async (id: string, index: number, action: string) => {
     try {
-      if (!(await bridge.paneTool<boolean>(id, 'control', [index, action])) && action === 'pip') {
-        toast(tx('Bu video küçük pencereye alınamıyor.'));
-      }
+      await bridge.paneTool<boolean>(id, 'control', [index, action]);
       // The page needs a moment before it reports the new state.
       await new Promise((done) => setTimeout(done, 200));
       await load();
@@ -73,7 +71,7 @@ function Players() {
           {tx('Yenile')}
         </Button>
       </div>
-      {groups?.length === 0 && <p className="text-xs text-ink-dim">{tx('Açık sayfalarda video veya ses yok.')}</p>}
+      {groups?.length === 0 && <p className="text-xs text-ink-dim">{tx('Açık sayfalarda video veya ses yok. Başka bir siteden gömülen oynatıcılar burada görünmez.')}</p>}
       <ul className="space-y-2">
         {(groups ?? []).flatMap((g) =>
           g.players.map((p) => (
@@ -94,8 +92,8 @@ function Players() {
                   {tx('+10 sn')}
                 </Button>
                 {p.video && (
-                  <Button variant="quiet" onClick={() => void control(g.id, p.i, 'pip')}>
-                    {tx('Küçük pencere')}
+                  <Button variant="quiet" onClick={() => void useUI.getState().pressPlayer(g.id, p.film)}>
+                    {tx('Küçük oynatıcı')}
                   </Button>
                 )}
               </div>

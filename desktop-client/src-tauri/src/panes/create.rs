@@ -183,6 +183,7 @@ pub(super) fn handle_navigation(
                     }
                     crate::shield_changed(app);
                 }
+                PaneCommand::Film(url) => emit(app, &PaneEvent::Film { id: id.to_string(), url }),
                 PaneCommand::Gesture(gesture) => emit(app, &PaneEvent::Gesture { id: id.to_string(), gesture }),
                 PaneCommand::Peek { url, x, y } => emit(app, &PaneEvent::Peek { id: id.to_string(), url, x, y }),
                 PaneCommand::Glance(url) => emit(app, &PaneEvent::Menu { id: id.to_string(), action: "glance".into(), value: url }),

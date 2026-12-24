@@ -14,3 +14,9 @@ export function shortUrl(url: string, max = 56): string {
     return url.length > max ? url.slice(0, max - 1) + '…' : url;
   }
 }
+
+/** Seconds of a video as "12:05", from an hour on "1:02:05". */
+export function clockOf(seconds: number): string {
+  const [h, m, s] = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, String(seconds % 60).padStart(2, '0')];
+  return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
+}

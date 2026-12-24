@@ -244,7 +244,7 @@ describe('KUZGUN desktop — work spaces and background pages', function () {
   it('shrinks to a corner strip and returns to the same size', async () => {
     const shell = async () => (await views()).find((v) => v.label === 'main');
     const before = await shell();
-    await click('[aria-label="Mini mod"]');
+    await click('[aria-label="Mini mod (tüm tarayıcı)"]');
     await until('a small window', async () => (await shell()).h < 200 && (await shell()).w < 800);
     await until('pages hidden', async () => (await visiblePanes()).length === 0);
     await shot('mini-mod');

@@ -103,8 +103,24 @@ pub fn short_location(file: &str, line: u32) -> String {
     format!("{}:{line}", parts[parts.len().saturating_sub(3)..].join("/"))
 }
 
-/// The whole report. `crash` is where the program last stopped unexpectedly.
-pub fn compose(facts: &[(&str, &str)], faults: &[Fault], crash: Option<&str>) -> String {
+/// How many unexpected stops are remembered.
+pub const MAX_NOTES: usize = 12;
+const PART: &str = " | ";
+
+/// One unexpected stop: when, in which version, what stopped and how. Nothing about any page.
+pub fn note(when: &str, version: &str, what: &str, how: &str) -> String {
+    [when, version, what, how].map(|part| part.replace(['|', '\n', '\r'], " ").trim().chars().take(80).collect::<String>()).join(PART)
+}
+
+/// The remembered stops with a new one at the end. The same one within a minute is said once.
+pub fn with_note(kept: &str, new: &str) -> String {
+    let mut lines: Vec<&str> = kept.lines().filter(|l| !l.trim().is_empty() && *l != new).collect();
+    lines.push(new);
+    lines[lines.len().saturating_sub(MAX_NOTES)..].join("\n") + "\n"
+}
+
+/// The whole report. `notes` are the remembered unexpected stops.
+pub fn compose(facts: &[(&str, &str)], faults: &[Fault], notes: Option<&str>) -> String {
     let mut out = String::from("KUZGUN error report\nNo addresses, names, history or vault contents are included.\n\n");
     for (name, value) in facts {
         out.push_str(&format!("{name}: {value}\n"));
@@ -116,8 +132,14 @@ pub fn compose(facts: &[(&str, &str)], faults: &[Fault], crash: Option<&str>) ->
     for fault in faults.iter().take(MAX_FAULTS) {
         out.push_str(&format!("{} · {} · {}\n", scrub(&fault.place), scrub(&fault.kind), scrub(&fault.message)));
     }
-    if let Some(crash) = crash {
-        out.push_str(&format!("\nLast unexpected stop: {crash}\n"));
+    let notes = notes.unwrap_or_default();
+    if !notes.trim().is_empty() {
+        out.push_str("\nUnexpected stops (time | version | what | how):\n");
+        for line in notes.lines().filter(|l| !l.trim().is_empty()) {
+            // Until 3.0.0 only the place in the code was kept, without a time or a version.
+            let undated = if line.contains(PART) { "" } else { " (no date: from 3.0.0 or earlier)" };
+            out.push_str(&format!("{line}{undated}\n"));
+        }
     }
     out
 }

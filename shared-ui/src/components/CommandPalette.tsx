@@ -6,9 +6,9 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { activeTab, useUI } from '../store';
 import { bridge } from '../lib/bridge';
 import { PRESETS } from '../lib/color';
-import { searchPalette, type PaletteGroup } from '../lib/palette';
+import { firstChoice, searchPalette, type PaletteRow } from '../lib/palette';
 import { isOn, isReady, runAction } from '../features/actions/run';
-import { keysOf, sayOf, type ActionId } from '../lib/actionList';
+import { ACTIONS, keysOf, sayOf, wordsOf, type ActionId } from '../lib/actionList';
 import { isPlain, wearPlainLykia } from '../features/appearance/PlainLykia';
 import { TAGS } from '../lib/tags';
 import { GHOST_SPACE, SPACES } from '../lib/spaces';
@@ -19,12 +19,7 @@ import { Kbd, useDialogFocus } from './ui';
 
 export { searchPalette };
 
-export interface PaletteItem {
-  id: string;
-  group: PaletteGroup;
-  title: string;
-  detail?: string;
-  keys?: string;
+export interface PaletteItem extends PaletteRow {
   run: () => void;
 }
 
@@ -46,9 +41,9 @@ export function paletteItems(): PaletteItem[] {
     items.push({ id: `h:${h.url}`, group: mark('Geçmiş'), title: h.title || shortUrl(h.url), detail: shortUrl(h.url), run: () => openUrl(h.url) });
   }
 
-  const cmd = (title: string, run: () => void, keys?: string) => items.push({ id: `cmd:${title}`, group: mark('Komutlar'), title, keys, run });
+  const cmd = (title: string, run: () => void, keys?: string, more?: Pick<PaletteRow, 'words' | 'danger'>) => items.push({ id: `cmd:${title}`, group: mark('Komutlar'), title, keys, run, ...more });
   const act = (...ids: ActionId[]) => {
-    for (const id of ids) if (isReady(id, s)) cmd(tx(sayOf(id, isOn(id, s))), () => runAction(id), keysOf(id));
+    for (const id of ids) if (isReady(id, s)) cmd(tx(sayOf(id, isOn(id, s))), () => runAction(id), keysOf(id), { words: `${tx(ACTIONS[id].name)}, ${wordsOf(id)}`, danger: ACTIONS[id].danger });
   };
   act('new_tab', 'private');
   if (tab) {
@@ -68,7 +63,7 @@ export function paletteItems(): PaletteItem[] {
   for (const space of [...SPACES, GHOST_SPACE]) {
     if (space.id !== s.space) cmd(tx('Çalışma alanına geç: {0}', space.label), () => s.switchSpace(space.id));
   }
-  act('mini');
+  act('player', 'mini');
   for (const c of CONTAINERS) cmd(c.id === 'temp' ? tx('Geçici sekme aç') : tx('{0} konteynerinde sekme aç', c.label), () => void s.newTab({ container: c.id }));
   for (const mode of AMBIENTS) {
     if (mode.id !== s.ambient) cmd(tx('Ortam modu: {0}', mode.label), () => s.setAmbient(mode.id));
@@ -109,7 +104,7 @@ export function paletteItems(): PaletteItem[] {
 /** Where there are no native pages the palette is drawn inside the window. */
 export function CommandPaletteInPage() {
   const [query, setQuery] = useState('');
-  const [index, setIndex] = useState(0);
+  const [chosen, setIndex] = useState<number | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const close = () => useUI.getState().setPalette(false);
   useDialogFocus(box, close);
@@ -134,6 +129,7 @@ export function CommandPaletteInPage() {
     );
   }, []);
   const results = useMemo(() => searchPalette([...all, ...logins], query), [all, logins, query]);
+  const index = chosen ?? firstChoice(results);
 
   useEffect(() => {
     box.current?.querySelector(`#palette-${index}`)?.scrollIntoView?.({ block: 'nearest' });
@@ -147,8 +143,8 @@ export function CommandPaletteInPage() {
 
   const onKey = (e: KeyboardEvent) => {
     if (e.nativeEvent.isComposing) return;
-    if (e.key === 'ArrowDown') setIndex((i) => (i + 1) % Math.max(1, results.length));
-    else if (e.key === 'ArrowUp') setIndex((i) => (i - 1 + results.length) % Math.max(1, results.length));
+    if (e.key === 'ArrowDown') setIndex((index + 1) % Math.max(1, results.length));
+    else if (e.key === 'ArrowUp') setIndex((Math.max(index, 0) - 1 + results.length) % Math.max(1, results.length));
     else if (e.key === 'Enter') run(results[index]);
     else return;
     e.preventDefault();
@@ -171,7 +167,7 @@ export function CommandPaletteInPage() {
           spellCheck={false}
           onChange={(e) => {
             setQuery(e.target.value);
-            setIndex(0);
+            setIndex(null);
           }}
           onKeyDown={onKey}
           className="h-12 shrink-0 border-b border-line bg-transparent pr-4 pl-11 text-sm outline-none placeholder:text-ink-faint"

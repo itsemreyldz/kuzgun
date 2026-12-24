@@ -293,6 +293,16 @@ QuickJS ve wasmi), `sdk.rs` (paket ve mağaza komutları), `launcher.rs` (Alt+Sp
   `pages.drawing` dosyasındadır; motorun ortam değişkeni her açılışta yazılır **veya silinir**, çünkü yeniden başlatma eskisini devralır.
   `ctfmon` gibi sistem süreçlerine dokunulmaz (`docs/lykia/DENEYLER.md`).
 
+### 3.0.1'de eklenenler (her biri gerçek bir hatadan veya bir kararından)
+
+* Küçük oynatıcı (`page_scripts/tools.js` `player`, `store/slices/player.ts`) her cevabında ve `film` olayında sayfanın kendi adresini taşır:
+  gezinmeden sonra eski belgenin geç cevabı yeni sayfada düğme bırakıyordu. `film` iletisi sayfanın kullanıcı hareketini harcar; hareket
+  sıcakken 5,5 sn bekletilir. Oynayan videosu küçük pencerede olan sekme uyutulmaz.
+* Tehlikeli komut (`danger`) arama sonucunda kendiliğinden seçili gelmez (`firstChoice`); yakın yazım yalnız beş harften uzun sözcükte aranır.
+* Beklenmeyen kapanma notu en çok 12 kayıttır, yalnız tür, saat ve sürüm tutar; adres, başlık ve yol yazılmaz. Kapatma işareti `crash_notes.off`'tur.
+* Sessiz veya `/P` kurulum dil sormaz: hatırlanan dil, yoksa Windows'un dili kullanılır (`hooks.nsh`, `MUI_LANGDLL_DISPLAY`).
+* Yayımlanan güncelleme `e2e/scripts/live-update.ps1` ile temiz Windows'ta NSIS, sessiz NSIS ve MSI için ayrı yürünür (`live-update.yml`).
+
 ## 3. Tasarım sistemi — "Lykia"
 
 | Rol | Değer |

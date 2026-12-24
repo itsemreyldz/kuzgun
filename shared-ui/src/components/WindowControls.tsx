@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { windowControls } from '../lib/bridge';
 import { tx } from '../lib/lang';
 import { useUI } from '../store';
-import { CloseIcon, MaximizeIcon, MinimizeIcon, PipIcon, RestoreIcon } from './icons';
+import { CloseIcon, MaximizeIcon, MinimizeIcon, MiniIcon, RestoreIcon } from './icons';
 
 /** `oneRow`: beside the tools in one line they stand apart, and the small strip mode waits in a menu. */
 export function WindowControls({ light = false, oneRow = false }: { light?: boolean; oneRow?: boolean }) {
@@ -38,8 +38,8 @@ export function WindowControls({ light = false, oneRow = false }: { light?: bool
   return (
     <div className={`flex shrink-0 items-stretch ${oneRow ? 'kz-window-keys' : ''}`} role="group" aria-label={tx('Pencere denetimleri')}>
       {!light && !oneRow && unlocked && (
-        <button type="button" aria-label={tx('Mini mod')} title={tx('Mini mod: köşede küçük şerit')} onClick={() => useUI.getState().setMini(true)} className={`${base} ${hover}`}>
-          <PipIcon width={15} height={15} />
+        <button type="button" aria-label={tx('Mini mod (tüm tarayıcı)')} title={tx('Mini mod: tüm tarayıcı köşede küçük bir şerit olur')} onClick={() => useUI.getState().setMini(true)} className={`${base} ${hover}`}>
+          <MiniIcon width={15} height={15} />
         </button>
       )}
       <button type="button" aria-label={tx('Küçült')} title={tx('Küçült')} onClick={() => void windowControls.minimize()} className={`${base} ${hover}`}>

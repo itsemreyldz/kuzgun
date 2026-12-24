@@ -151,7 +151,6 @@ const part: Dictionary = {
   "{0} yer imini sil": "Удалить закладку «{0}»",
   "Pencere denetimleri": "Управление окном",
   "Mini mod": "Мини-режим",
-  "Mini mod: köşede küçük şerit": "Мини-режим: узкая полоска в углу",
   "Küçült": "Свернуть",
   "Eski boyuta getir": "Восстановить",
   "Büyüt": "Развернуть",

@@ -2,6 +2,23 @@
 
 What changed for the people who use KUZGUN. The full notes of a version, in Turkish and English, are in [`releases/`](releases/) and on its [release page](https://github.com/itsemreyldz/kuzgun/releases).
 
+## 3.0.1
+
+Full notes: [releases/3.0.1.md](releases/3.0.1.md)
+
+### Added
+- A small player: one press takes the video in front into a window of its own; several videos are asked about.
+- The command palette and the settings search know everyday words and forgive a wrong letter.
+
+### Fixed
+- "Mini mode" says that it shrinks the whole browser, so it is not taken for the small player.
+- Clearing the history asks first; commands that delete are never preselected in a search.
+- "Back to the original look" returns to the single row of a new installation instead of the two rows of 2.x.
+- A tab whose video plays in the small window is not put to sleep.
+- Media in a private tab is not listed while another tab is in front.
+- Unexpected stops are noted by kind and time on this computer only, and can be switched off and deleted.
+- The installer asks for no language during an update.
+
 ## 3.0.0 – KUZGUN Lykia
 
 Full notes: [releases/3.0.0.md](releases/3.0.0.md)

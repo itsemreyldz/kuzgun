@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { inputClass, Switch } from '../../components/ui';
 import { SearchIcon, PaletteIcon, ShieldIcon, GlobeIcon, ActivityIcon, SyncIcon, GridIcon, LockIcon, ClockIcon, GearIcon, RefreshIcon, SplitIcon, StarIcon } from '../../components/icons';
-import { locale, tx } from '../../lib/lang';
+import { tx } from '../../lib/lang';
 import type { Settings } from '../../lib/types';
 import { useUI } from '../../store';
+import { makeMatcher } from '../../lib/suggest';
 import { SECTIONS, type Row, type Section } from './sections';
 
 const sectionIcons: Record<string, typeof SearchIcon> = {
@@ -21,16 +22,14 @@ const rowId = (row: Row) => (row.kind === 'custom' ? row.id : row.key);
 
 /** The sections, groups and rows whose words contain every word of the search. */
 function matching(query: string): Section[] {
-  const fold = (s: string) => s.toLocaleLowerCase(locale());
-  const words = fold(query).split(/\s+/).filter(Boolean);
+  const wanted = makeMatcher(query);
   return SECTIONS.map((section) => ({
     ...section,
     groups: section.groups
       .map((group) => ({
         ...group,
         rows: group.rows.filter((row) => {
-          const text = fold([tx(section.title), group.title ? tx(group.title) : '', tx(row.label), row.hint ? tx(row.hint) : ''].join(' '));
-          return words.every((w) => text.includes(w));
+          return wanted(tx(section.title), group.title ? tx(group.title) : '', tx(row.label), row.hint ? tx(row.hint) : '');
         }),
       }))
       .filter((group) => group.rows.length),

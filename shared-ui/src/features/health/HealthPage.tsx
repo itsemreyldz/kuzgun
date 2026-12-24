@@ -7,7 +7,7 @@ import { locale, mark, tx } from '../../lib/lang';
 import { bridge, toCmdError } from '../../lib/bridge';
 import { errorText } from '../../i18n';
 import { recentFaults } from '../../lib/faults';
-import { Button } from '../../components/ui';
+import { Button, Switch } from '../../components/ui';
 import { useUI } from '../../store';
 import { isLive, visibleIds } from '../../store/model';
 import { CATALOG } from '../addons/catalog';
@@ -181,9 +181,20 @@ function Addons() {
 
 function Report() {
   const [text, setText] = useState('');
+  const [notes, setNotes] = useState<[boolean, number] | null>(null);
+  const count = () => bridge.healthNotes().then(setNotes, complain);
+  useEffect(() => void count(), []);
   return (
     <Section title={tx('Hata raporu')}>
       <p className="mb-2 text-xs text-ink-dim">{tx('Adres, ad, geçmiş ve kasa içeriği girmez. Hiçbir yere gönderilmez; okuyup siz paylaşırsınız.')}</p>
+      {notes && (
+        <Switch
+          label={tx('Beklenmedik kapanmaları not et')}
+          description={tx('Yalnız bu bilgisayarda, en çok 12 not: ne zaman, hangi sürümde, hangi parça durdu. Sayfa adı ve adresi yazılmaz.')}
+          checked={notes[0]}
+          onChange={(on) => void bridge.healthNotesKeep(on).then(count, complain)}
+        />
+      )}
       <div className="flex flex-wrap gap-2">
         <Button onClick={() => void bridge.healthReport(recentFaults()).then(setText, complain)}>{tx('Raporu göster')}</Button>
         {text && (
@@ -193,6 +204,9 @@ function Report() {
           >
             {tx('Dosyaya kaydet')}
           </Button>
+        )}
+        {!!notes?.[1] && (
+          <Button onClick={() => void bridge.healthNotesClear().then(() => (setText(''), count()), complain)}>{tx('Notları sil ({0})', notes[1])}</Button>
         )}
       </div>
       {text && (

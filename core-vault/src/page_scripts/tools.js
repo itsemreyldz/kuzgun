@@ -615,17 +615,72 @@
 
   // ───────────── media ─────────────
   const players = () => [...doc.querySelectorAll('video, audio')];
+  /** A number for each video, so that a choice made elsewhere cannot land on another one. */
+  const numbers = new WeakMap();
+  let numbered = 0;
+  const numberOf = (m) => numbers.get(m) ?? (numbers.set(m, ++numbered), numbered);
   const media = () =>
     players()
       .filter((m) => m.currentSrc || m.src || m.srcObject)
       .map((m, i) => ({
         i,
         video: m.tagName === 'VIDEO',
+        film: numberOf(m),
         paused: m.paused,
         time: Math.round(m.currentTime || 0),
         duration: Number.isFinite(m.duration) ? Math.round(m.duration) : 0,
         src: /^https?:/.test(m.currentSrc) ? m.currentSrc : '',
       }));
+  /** Videos a person would call one: not a strip of sound, not a moving background. */
+  const films = () =>
+    players().filter((m) => {
+      if (m.tagName !== 'VIDEO' || !(m.currentSrc || m.src || m.srcObject) || (m.readyState > 0 && !m.videoWidth)) return false;
+      if (doc.pictureInPictureElement === m) return true;
+      const r = m.getBoundingClientRect();
+      return r.width >= 160 && r.height >= 90 && !(m.loop && m.muted && !m.controls);
+    });
+  /** A video into the small player and back: `look`, `press`, or the number of one. */
+  const player = async (what) => {
+    const list = films();
+    if (what === 'look') return { state: list.length ? 'ready' : 'none', url: location.href };
+    let film;
+    if (typeof what === 'number') {
+      film = players().find((m) => m.tagName === 'VIDEO' && numbers.get(m) === what);
+      if (!film) return { state: 'gone' };
+    }
+    if (doc.pictureInPictureElement && (!film || doc.pictureInPictureElement === film)) {
+      await doc.exitPictureInPicture().catch(() => {});
+      return { state: 'off' };
+    }
+    if (!film) {
+      const playing = list.filter((m) => !m.paused && !m.ended);
+      const heard = playing.filter((m) => !m.muted && m.volume > 0);
+      film = [heard, playing, list].find((some) => some.length === 1)?.[0];
+      if (!film && list.length) {
+        return { state: 'many', films: list.slice(0, 12).map((m) => ({ film: numberOf(m), paused: m.paused, time: Math.round(m.currentTime || 0), duration: Number.isFinite(m.duration) ? Math.round(m.duration) : 0 })) };
+      }
+      if (!film) return { state: [...doc.querySelectorAll('iframe')].some((f) => f.offsetWidth >= 160 && f.offsetHeight >= 90) ? 'embedded' : 'none' };
+    }
+    if (!film.readyState) return { state: 'waiting' };
+    if (!doc.pictureInPictureEnabled || film.disablePictureInPicture) return { state: 'refused' };
+    try {
+      await film.requestPictureInPicture();
+      return { state: 'on' };
+    } catch {
+      return { state: 'refused' };
+    }
+  };
+  // A silent video says nothing the engine reports, so the page does, once per address. A message to the shell
+  // uses up what the user just did, which the page may still need: after a press it waits until that has lapsed.
+  let told = '';
+  const tellFilm = () => {
+    if (told === location.href || !films().length) return;
+    if (navigator.userActivation && navigator.userActivation.isActive) return void setTimeout(tellFilm, 5500);
+    told = location.href;
+    post('film', { u: told });
+  };
+  addEventListener('playing', (e) => e.target.tagName === 'VIDEO' && tellFilm(), true);
+
   const control = (i, action) => {
     const m = players().filter((x) => x.currentSrc || x.src || x.srcObject)[i];
     if (!m) return false;
@@ -633,18 +688,14 @@
     else if (action === 'pause') m.pause();
     else if (action === 'back') m.currentTime = Math.max(0, m.currentTime - 10);
     else if (action === 'forward') m.currentTime += 10;
-    else if (action === 'pip') {
-      if (doc.pictureInPictureElement) doc.exitPictureInPicture();
-      else if (m.requestPictureInPicture) m.requestPictureInPicture().catch(() => {});
-      else return false;
-    }
     return true;
   };
 
   /** The video this browser put into a small window of its own when its tab went away. */
   let floated = null;
   const floating = () => {
-    if (!floated) return 'none';
+    // One the user opened counts as well: its page must not be put to sleep under it.
+    if (!floated) return doc.pictureInPictureElement ? 'on' : 'none';
     if (doc.pictureInPictureElement === floated) return 'on';
     // Closing the little window pauses the video; its way back to the page does not.
     return floated.paused && !floated.ended ? 'closed' : 'back';
@@ -666,7 +717,7 @@
       floated = best;
       return 'on';
     }
-    const was = floating();
+    const was = floated ? floating() : 'none';
     floated = null;
     if (doc.pictureInPictureElement && (was === 'on' || what === 'end')) await doc.exitPictureInPicture().catch(() => {});
     return was === 'closed' ? 'closed' : 'back';
@@ -784,7 +835,7 @@
   const api = Object.freeze({
     applyPrefs, hideLast, reader, paragraphs, insertTranslations, clearTranslations, fingerprints, highlightNew,
     toc, radar, markSelection, ruler, cinema, warm, cleanPrint, bubble, closeBubble,
-    restoreForm, fillIdentity, media, control, float, unsaved, captions, takeAudio, caption, facts, watchTarget,
+    restoreForm, fillIdentity, media, control, player, float, unsaved, captions, takeAudio, caption, facts, watchTarget,
     selection: () => String(getSelection()).slice(0, 5000),
   });
   Object.defineProperty(window, '__kz', { value: api });

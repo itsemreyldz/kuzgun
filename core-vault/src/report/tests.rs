@@ -37,7 +37,25 @@ fn the_report_holds_what_was_given_and_scrubs_it() {
     assert!(text.contains("Version: 2.0.0") && text.contains("Tabs: 3"));
     assert!(text.contains("drawer · TypeError · at <address>"));
     assert!(text.contains("src\\panes.rs:12") && !text.contains("a.example"));
-    assert!(compose(&facts, &[], None).contains("no errors"));
+    let none = compose(&facts, &[], None);
+    assert!(none.contains("no errors") && !none.contains("Unexpected stops"));
+    assert!(text.contains("panes.rs:12 (no date"), "a line of an older version is not taken for a new one");
+}
+
+#[test]
+fn a_stop_is_noted_with_its_time_and_version_and_only_the_last_ones_are_kept() {
+    let first = note("2026-12-24 20:31", "3.0.1", "engine", "crashed 0xc0000005");
+    assert_eq!(first, "2026-12-24 20:31 | 3.0.1 | engine | crashed 0xc0000005");
+    assert_eq!(note("t", "v", "a|b\nc", &"x".repeat(200)).lines().count(), 1);
+    // The same thing again in the same minute is one note.
+    assert_eq!(with_note(&with_note("", &first), &first), format!("{first}\n"));
+    let mut kept = String::from("src/panes.rs:12");
+    for i in 0..20 {
+        kept = with_note(&kept, &note(&format!("20:{i:02}"), "3.0.1", "page", "crashed"));
+    }
+    assert_eq!(kept.lines().count(), MAX_NOTES);
+    assert!(kept.contains("20:19") && !kept.contains("panes.rs"));
+    assert!(!compose(&[], &[], Some(&kept)).contains("no date"));
 }
 
 #[test]

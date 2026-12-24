@@ -6,6 +6,7 @@ import {
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
   type ReactNode,
+  type Ref,
   type RefObject,
 } from 'react';
 import { createPortal } from 'react-dom';
@@ -50,6 +51,7 @@ export function IconButton({
   pressed?: boolean;
   /** Extra tooltip text, e.g. the shortcut. */
   hint?: string;
+  ref?: Ref<HTMLButtonElement>;
   children: ReactNode;
 }) {
   return (

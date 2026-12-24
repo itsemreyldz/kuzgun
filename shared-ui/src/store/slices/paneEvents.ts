@@ -105,6 +105,7 @@ export function paneEventsSlice(ctx: Context) {
           patchTab(ev.id, (t) => (t.error && !HELD_BACK.includes(t.error.code) ? { ...t, error: null } : t));
           forgetModes(ev.id);
           settle(ev.id);
+          if (get().activeTabId === ev.id) void get().lookForFilm(ev.id);
           // The shell applies the saved light; a mode or the sunset may ask for more.
           if (needsDressing(ev.id)) dressPage(ev.id);
           // Loaded only for those who switched the price radar on.
@@ -153,6 +154,11 @@ export function paneEventsSlice(ctx: Context) {
             return known.includes(ev.url) ? {} : { mediaPages: { ...s.mediaPages, [ev.id]: [...known, ev.url].slice(-20) } };
           });
           break;
+        case 'film': {
+          // Kept with the address the page gave: the tab may already be on its way to another one.
+          if (get().tabs.some((t) => t.id === ev.id)) set((s) => ({ films: { ...s.films, [ev.id]: ev.url } }));
+          break;
+        }
         case 'crashed': {
           // A page the user chose to end comes back at once; anything else waits for a choice.
           const asked = ending.delete(ev.id);

@@ -2,7 +2,7 @@
 import type { SVGProps } from 'react';
 import {
   ActivityIcon, AlertIcon, ClockIcon, CopyIcon, DownloadIcon, EraserIcon, EyeIcon, EyeOffIcon, FingerprintIcon, FolderIcon, GamepadIcon, GearIcon, GridIcon, KeyIcon,
-  LayersIcon, LockIcon, MaximizeIcon, MoonIcon, NoteIcon, PaletteIcon, PipIcon, PlusIcon, PuzzleIcon, QrIcon, RefreshIcon, RingIcon, ScanIcon, SearchIcon, ShieldIcon, SparkIcon, SplitIcon, StarIcon,
+  LayersIcon, LockIcon, MaximizeIcon, MiniIcon, MoonIcon, NoteIcon, PaletteIcon, PipIcon, PlusIcon, PuzzleIcon, QrIcon, RefreshIcon, RingIcon, ScanIcon, SearchIcon, ShieldIcon, SparkIcon, SplitIcon, StarIcon,
   SyncIcon, TrashIcon, UserIcon, VolumeIcon,
 } from '../../components/icons';
 import { openTabOverview } from '../../components/TabOverview';
@@ -43,7 +43,8 @@ const RUNNERS: Record<ActionId, Runner> = {
   reading: { icon: NoteIcon, run: (s) => s.toggleReading() },
   dark: { icon: MoonIcon, run: (s) => s.toggleForceDark(), on: (s) => !!activeTab(s)?.dark },
   theme: { icon: PaletteIcon, run: (s) => s.setThemeOpen(true) },
-  mini: { icon: PipIcon, run: (s) => s.setMini(true) },
+  player: { icon: PipIcon, run: (s) => s.pressPlayer() },
+  mini: { icon: MiniIcon, run: (s) => s.setMini(true) },
   page_tools: panel(ScanIcon, 'page'),
   summarize: { icon: SparkIcon, run: (s) => s.summarize() },
   media: panel(VolumeIcon, 'media'),
@@ -83,7 +84,7 @@ const RUNNERS: Record<ActionId, Runner> = {
   import: { icon: LayersIcon, run: (s) => s.openTool({ kind: 'import' }) },
   updates: { icon: RefreshIcon, run: (s) => (s.openSettings('updates'), s.checkUpdates()) },
   settings: { icon: GearIcon, run: (s) => s.openSettings() },
-  clear_history: { icon: TrashIcon, run: (s) => s.clearHistory() },
+  clear_history: { icon: TrashIcon, run: (s) => s.showToast(tx('Geçmişin tamamı silinsin mi?'), { label: tx('Evet, hepsini sil'), run: () => void s.clearHistory() }) },
   clear: { icon: EraserIcon, run: (s) => s.setClearOpen(true) },
   ghost: { icon: EraserIcon, run: (s) => s.setGhost(true) },
   lock: { icon: LockIcon, run: (s) => s.lock() },
