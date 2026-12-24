@@ -443,6 +443,39 @@ fn lost_page(kind: COREWEBVIEW2_PROCESS_FAILED_KIND) -> Option<bool> {
     }
 }
 
+/// The part of the engine that failed, as the notes in System Status name it.
+fn failed_part(kind: COREWEBVIEW2_PROCESS_FAILED_KIND) -> &'static str {
+    match kind {
+        COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED => "engine",
+        COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED | COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE => "page",
+        COREWEBVIEW2_PROCESS_FAILED_KIND_FRAME_RENDER_PROCESS_EXITED => "frame",
+        COREWEBVIEW2_PROCESS_FAILED_KIND_GPU_PROCESS_EXITED => "gpu",
+        _ => "helper",
+    }
+}
+
+/// The engine's own reason and exit code; never an address.
+unsafe fn how_it_failed(args: &ICoreWebView2ProcessFailedEventArgs) -> String {
+    let Ok(more) = args.cast::<ICoreWebView2ProcessFailedEventArgs2>() else { return "unknown".into() };
+    let (mut reason, mut code) = (COREWEBVIEW2_PROCESS_FAILED_REASON::default(), 0);
+    if more.Reason(&mut reason).is_err() || more.ExitCode(&mut code).is_err() {
+        return "unknown".into();
+    }
+    let why = match reason {
+        COREWEBVIEW2_PROCESS_FAILED_REASON_UNRESPONSIVE => "frozen",
+        COREWEBVIEW2_PROCESS_FAILED_REASON_TERMINATED => "ended",
+        COREWEBVIEW2_PROCESS_FAILED_REASON_CRASHED => "crashed",
+        COREWEBVIEW2_PROCESS_FAILED_REASON_LAUNCH_FAILED => "not started",
+        COREWEBVIEW2_PROCESS_FAILED_REASON_OUT_OF_MEMORY => "out of memory",
+        _ => "stopped",
+    };
+    format!("{why} {code:#x}")
+}
+
+unsafe fn note_failure(args: &ICoreWebView2ProcessFailedEventArgs, kind: COREWEBVIEW2_PROCESS_FAILED_KIND) {
+    crate::health::note(failed_part(kind), &how_it_failed(args));
+}
+
 /// Tell the UI when this page's process ends or stops answering, so only this tab shows it.
 unsafe fn process_failed(core: &ICoreWebView2, hooks: &Shared) -> windows_core::Result<()> {
     let hooks = hooks.clone();
@@ -452,6 +485,7 @@ unsafe fn process_failed(core: &ICoreWebView2, hooks: &Shared) -> windows_core::
             let Some(args) = args else { return Ok(()) };
             let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
             args.ProcessFailedKind(&mut kind)?;
+            note_failure(&args, kind);
             if let Some(frozen) = lost_page(kind) {
                 (hooks.emit)(PaneEvent::Crashed { id: hooks.id.clone(), frozen });
             }
@@ -468,6 +502,11 @@ pub fn watch_interface(platform: &PlatformWebview, lost: impl Fn(bool) + 'static
         let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
         // SAFETY: the engine passes live arguments to its own handler.
         unsafe { args.ProcessFailedKind(&mut kind)? };
+        if lost_interface(kind) == Some(false) {
+            crate::health::note("interface", &unsafe { how_it_failed(&args) });
+        } else {
+            unsafe { note_failure(&args, kind) };
+        }
         if let Some(engine_gone) = lost_interface(kind) {
             lost(engine_gone);
         }

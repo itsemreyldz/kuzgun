@@ -26,6 +26,7 @@ import type {
   ShieldStats,
   PaneEvent,
   PaneSpec,
+  PlayerAnswer,
   Theme,
   VaultView,
   Board,
@@ -166,6 +167,10 @@ export const bridge = {
   healthStop: (agent: string) => call<void>('health_stop', { agent }),
   healthReport: (faults: Fault[]) => call<string>('health_report', { faults }),
   healthReportSave: (faults: Fault[]) => call<string | null>('health_report_save', { faults }),
+  /** Notes about unexpected stops: whether they are kept, and how many there are. */
+  healthNotes: () => call<[boolean, number]>('health_notes'),
+  healthNotesKeep: (on: boolean) => call<void>('health_notes_keep', { on }),
+  healthNotesClear: () => call<void>('health_notes_clear'),
   launcherStatus: () => call<{ listening: boolean; spare: string | null }>('launcher_status'),
   spotlightContext: () => call<LauncherContext>('spotlight_context'),
   spotlightSearch: (query: string) => call<LauncherHit[]>('spotlight_search', { query }),
@@ -293,6 +298,8 @@ export const bridge = {
   /** Back / forward / reload inside one page webview. */
   paneHistory: (id: string, action: 'back' | 'forward' | 'reload') => call<void>('pane_history', { id, action }),
   paneFloat: (id: string, what: 'on' | 'off' | 'end' | 'look') => call<'on' | 'off' | 'none' | 'refused' | 'closed' | 'back'>('pane_float', { id, what }),
+  /** The small player of a page: only look, press (out or back), or one video by its number. */
+  panePlayer: (id: string, film: number | null, look = false) => call<PlayerAnswer>('pane_player', { id, film, look }),
   panesAudible: () => call<string[]>('panes_audible'),
   /** Move the keyboard from a page webview back to the browser UI. */
   shellFocus: () => call<void>('shell_focus'),

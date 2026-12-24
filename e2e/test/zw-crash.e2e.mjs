@@ -54,6 +54,9 @@ describe('KUZGUN desktop — one page process fails', function () {
     await app.call('pane_end_renderer', { id: second });
     await until('the notice', noticeOn, { timeout: 20000 });
     assert.equal(await read(first, 'document.body.textContent'), `sayfa 127.0.0.1:${port}`, 'the other page still answers');
+    const report = await app.call('health_report', { faults: [] });
+    assert.match(report, / \| page \| (ended|crashed|stopped) 0x[0-9a-f]+/);
+    assert.ok(!report.includes('localhost') && !report.includes('127.0.0.1'), 'the note names no page');
   });
 
   it('loads the page again from the notice, and the notice goes', async () => {
@@ -98,6 +101,7 @@ describe('KUZGUN desktop — a page stops answering', function () {
       await click('mouseReleased');
       return shell.evaluate(`document.querySelector('[data-testid="error-page"] h1')?.textContent === 'Sayfa yanıt vermiyor'`);
     }, { timeout: 60000, interval: 2000 });
+    assert.match(await shell.call('health_report', { faults: [] }), / \| page \| frozen /);
     await shell.click('//button[normalize-space()="Sayfayı sonlandır ve yeniden yükle"]');
     await until('the notice is gone', async () => !(await shell.evaluate(`!!document.querySelector('[data-testid="error-page"]')`)), { timeout: 30000 });
     await until('the page answers again', async () => ((await shell.call('e2e_pane_cdp', { id, method: 'Runtime.evaluate', params: { expression: 'document.getElementById("m")?.textContent', returnByValue: true } }).catch(() => ({}))).result?.value) === 'canlı', { timeout: 30000, interval: 500 });

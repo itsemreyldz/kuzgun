@@ -5,12 +5,20 @@ import { CONTAINERS, openLabel } from '../lib/containers';
 import { tx } from '../lib/lang';
 import { GHOST_SPACE, SPACES, spaceOf } from '../lib/spaces';
 import { Emblem } from '../features/brand/Brand';
-import { activeTab, hiddenIds, publicNetwork, useUI } from '../store';
+import { activeTab, hiddenIds, publicNetwork, useUI, type UIState } from '../store';
+import type { Tab } from '../lib/types';
 import { hearing, useHeld } from '../store/audioDebounce';
-import { BackIcon, DownloadIcon, EyeOffIcon, ForwardIcon, GearIcon, GlobeIcon, GridIcon, KeyIcon, LayersIcon, LockIcon, MoonIcon, PipIcon, PlusIcon, RefreshIcon, SearchIcon, SidebarIcon, UserIcon, VolumeIcon } from './icons';
+import { BackIcon, DownloadIcon, EyeOffIcon, ForwardIcon, GearIcon, GlobeIcon, GridIcon, KeyIcon, LayersIcon, LockIcon, MiniIcon, MoonIcon, PlusIcon, RefreshIcon, SearchIcon, SidebarIcon, UserIcon, VolumeIcon } from './icons';
 import { Menu, type MenuItem } from './Menu';
 import { openTabOverview } from './TabOverview';
 import { IconButton } from './ui';
+
+/** The tabs whose sound and video may be named here: not a private one from outside, not what a mode hides. */
+export const listed = (s: UIState): Tab[] => {
+  const hidden = hiddenIds(s);
+  const privately = !!activeTab(s)?.isPrivate;
+  return s.tabs.filter((t) => (!t.isPrivate || privately) && !hidden.includes(t.id));
+};
 
 /** Shown only while there is something to do with sound or video. */
 export function MediaButton() {
@@ -18,7 +26,7 @@ export function MediaButton() {
   const held = useHeld();
   const relevant = useUI((s) => {
     const tab = activeTab(s);
-    return s.tabs.some((t) => hearing(t, held)) || (!!tab && (s.mediaPages[tab.id]?.includes(tab.url) ?? false));
+    return listed(s).some((t) => hearing(t, held)) || (!!tab && (s.mediaPages[tab.id]?.includes(tab.url) ?? false));
   });
   if (!relevant && panel !== 'media') return null;
   return (
@@ -179,7 +187,7 @@ export function PlacesButton() {
       ...spaceItems().map((item, i) => (i === 0 ? { ...item, separated: true } : item)),
       { label: tx('Ortam modu'), icon: <MoonIcon width={16} height={16} />, separated: true, items: ambientItems() },
       ...(settings ? [{ label: tx('Dikey sekmeler'), icon: <SidebarIcon width={16} height={16} />, checked: settings.vertical_tabs, run: () => void s.saveSettings({ ...settings, vertical_tabs: !settings.vertical_tabs }) }] : []),
-      { label: tx('Mini mod'), icon: <PipIcon width={16} height={16} />, run: () => s.setMini(true) },
+      { label: tx('Mini mod (tüm tarayıcı)'), icon: <MiniIcon width={16} height={16} />, run: () => s.setMini(true) },
       { label: tx('Notlar, kartlar, belgeler'), icon: <LockIcon width={16} height={16} />, separated: true, run: () => s.setPanel('records') },
     ];
   };
@@ -213,7 +221,7 @@ export function Launcher() {
       { label: tx('Gizli Hayalet Pencere'), icon: <EyeOffIcon width={14} height={14} />, checked: s.space === 'ghost', run: () => s.switchSpace('ghost') },
       { label: tx('Çalışma alanları'), icon: <LayersIcon width={14} height={14} />, separated: true, items: spaceItems() },
       { label: tx('Ortam modu'), icon: <MoonIcon width={14} height={14} />, items: ambientItems() },
-      { label: tx('Mini mod'), icon: <PipIcon width={14} height={14} />, run: () => s.setMini(true) },
+      { label: tx('Mini mod (tüm tarayıcı)'), icon: <MiniIcon width={14} height={14} />, run: () => s.setMini(true) },
       { label: tx('Ayrı hesapla sekme'), icon: <UserIcon width={14} height={14} />, items: CONTAINERS.map((c) => ({ label: openLabel(c), run: () => void s.newTab({ container: c.id }) })) },
       { label: tx('Kasa ve parolalar'), icon: <KeyIcon width={14} height={14} />, separated: true, run: () => s.setPanel('passwords') },
       { label: tx('Notlar, kartlar, belgeler'), icon: <LockIcon width={14} height={14} />, run: () => s.setPanel('records') },

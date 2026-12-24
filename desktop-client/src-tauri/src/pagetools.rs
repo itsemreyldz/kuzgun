@@ -91,8 +91,8 @@ fn call_script(name: &str, args: &[Value]) -> CmdResult<String> {
 }
 
 pub fn call(wv: &tauri::Webview, name: &str, args: &[Value]) -> CmdResult<Value> {
-    // Picture-in-picture and playback are granted to something the user did, which this is.
-    let gesture = name == "control" && matches!(args.get(1).and_then(Value::as_str), Some("pip" | "play"));
+    // Playback is granted to something the user did, which this is.
+    let gesture = name == "control" && args.get(1).and_then(Value::as_str) == Some("play");
     tools::evaluate_quietly(wv, &call_script(name, args)?, gesture)
 }
 
@@ -129,6 +129,20 @@ pub async fn pane_float(app: AppHandle, state: State<'_, AppState>, id: String, 
     // Leaving the tab is what the user did; the engine asks for such a gesture.
     let answer = tools::evaluate_awaiting(&page(&app, &id)?, &script, what == "on")?;
     Ok(answer.as_str().unwrap_or("none").to_owned())
+}
+
+/// The small player of a page: `look` whether it has a video, `press` to take it out or put it back, or with
+/// `film` the one chosen of those the page offered. Answers what became of it.
+#[tauri::command]
+pub async fn pane_player(app: AppHandle, state: State<'_, AppState>, id: String, film: Option<u32>, look: bool) -> CmdResult<Value> {
+    state.with_vault(|_| Ok(()))?;
+    let what = match film {
+        Some(film) => film.to_string(),
+        None if look => "'look'".into(),
+        None => "'press'".into(),
+    };
+    let script = format!("window.__kz ? window.__kz.player({what}) : {{ state: 'none' }}");
+    tools::evaluate_awaiting(&page(&app, &id)?, &script, !look)
 }
 
 /// Save a book-like PDF of the page: menus, floating bars and adverts left out.

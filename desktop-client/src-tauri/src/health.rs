@@ -3,6 +3,7 @@
 
 use crate::{mesh, model_hub::engine, pairing, panes, phone, tools, AppState, CmdError, CmdResult};
 use core_vault::report::{self, Fault};
+use parking_lot::Mutex;
 use serde::Serialize;
 use std::{
     collections::BTreeMap,
@@ -14,6 +15,8 @@ use tauri::{AppHandle, Manager, State};
 /// How long the processor use is sampled over.
 const SAMPLE: Duration = Duration::from_millis(500);
 const CRASH_FILE: &str = "crash.txt";
+/// Outside the vault: something may stop while it is locked.
+const NOTES_OFF: &str = "crash_notes.off";
 
 #[derive(Serialize)]
 pub struct Process {
@@ -135,16 +138,66 @@ pub fn health_stop(state: State<'_, AppState>, agent: String) -> CmdResult<()> {
     Ok(())
 }
 
-/// Note where the program last stopped unexpectedly: the place in the code, nothing else.
+/// Where the notes about unexpected stops go. They stay on this computer, name no page, and the user can read,
+/// clear and switch them off in System Status.
+static NOTES: Mutex<Option<PathBuf>> = Mutex::new(None);
+
+#[cfg(windows)]
+fn local_minute() -> String {
+    // SAFETY: only reads the clock.
+    let t = unsafe { windows::Win32::System::SystemInformation::GetLocalTime() };
+    format!("{:04}-{:02}-{:02} {:02}:{:02}", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute)
+}
+#[cfg(not(windows))]
+fn local_minute() -> String {
+    let s = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+    format!("{} min", s / 60)
+}
+
+/// Remember that something stopped: `program`, `engine`, `interface`, `page`, `frame`, `gpu`, `helper` or `run`.
+pub(crate) fn note(what: &str, how: &str) {
+    // A panic in here must not wait for itself.
+    let Some(notes) = NOTES.try_lock_for(Duration::from_millis(200)) else { return };
+    let Some(dir) = notes.as_ref().filter(|dir| !dir.join(NOTES_OFF).exists()) else { return };
+    let file = dir.join(CRASH_FILE);
+    let kept = std::fs::read_to_string(&file).unwrap_or_default();
+    let _ = std::fs::write(&file, report::with_note(&kept, &report::note(&local_minute(), env!("CARGO_PKG_VERSION"), what, how)));
+}
+
+/// From here on unexpected stops are noted. A failure in the program itself ends it: the place in the code is kept.
 pub fn watch_for_crashes(data_dir: PathBuf) {
-    let file = data_dir.join(CRASH_FILE);
+    *NOTES.lock() = Some(data_dir);
     let usual = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         if let Some(at) = info.location() {
-            let _ = std::fs::write(&file, report::short_location(at.file(), at.line()));
+            note("program", &report::short_location(at.file(), at.line()));
         }
         usual(info);
     }));
+}
+
+/// Whether unexpected stops are noted, and how many notes there are.
+#[tauri::command]
+pub fn health_notes(state: State<'_, AppState>) -> CmdResult<(bool, usize)> {
+    state.with_vault(|_| Ok(()))?;
+    let count = std::fs::read_to_string(state.data_dir.join(CRASH_FILE)).map_or(0, |t| t.lines().filter(|l| !l.trim().is_empty()).count());
+    Ok((!state.data_dir.join(NOTES_OFF).exists(), count))
+}
+
+#[tauri::command]
+pub fn health_notes_keep(state: State<'_, AppState>, on: bool) -> CmdResult<()> {
+    state.with_vault(|_| Ok(()))?;
+    crate::set_marker(&state.data_dir.join(NOTES_OFF), !on);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn health_notes_clear(state: State<'_, AppState>) -> CmdResult<()> {
+    state.with_vault(|_| Ok(()))?;
+    match std::fs::remove_file(state.data_dir.join(CRASH_FILE)) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(CmdError::new("io", e.to_string())),
+        _ => Ok(()),
+    }
 }
 
 #[cfg(windows)]

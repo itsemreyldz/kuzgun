@@ -71,6 +71,22 @@ describe('KUZGUN desktop — after a crash', function () {
     assert.deepEqual(await pages(), []);
   });
 
+  it('has a note of each, which can be read, deleted and switched off', async () => {
+    const report = () => app.call('health_report', { faults: [] });
+    const runs = async () => (await report()).split('\n').filter((l) => / \| run \| /.test(l));
+    // Two in the same minute are one note.
+    assert.ok([1, 2].includes((await runs()).length));
+    assert.match((await runs())[0], /^\d{4}-\d\d-\d\d \d\d:\d\d \| \d+\.\d+\.\d+/);
+    assert.ok(!(await report()).includes('127.0.0.1'), 'no address of a page');
+    await app.call('health_notes_clear');
+    assert.deepEqual([await app.call('health_notes'), (await report()).includes('Unexpected stops')], [[true, 0], false]);
+    await app.call('health_notes_keep', { on: false });
+    await app.restart(undefined, { crash: true });
+    await until('the card', async () => /son kez|Üst üste/.test(await card()), { timeout: 10000 });
+    assert.deepEqual(await app.call('health_notes'), [false, 0]);
+    await app.call('health_notes_keep', { on: true });
+  });
+
   it('forgets the crashes with the next ordinary end', async () => {
     await app.restart();
     await sleep(1000);

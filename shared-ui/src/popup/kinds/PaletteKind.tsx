@@ -3,14 +3,15 @@ import { SearchIcon } from '../../components/icons';
 
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { tx } from '../../lib/lang';
-import { searchPalette, type PaletteRow } from '../../lib/palette';
+import { firstChoice, searchPalette, type PaletteRow } from '../../lib/palette';
 import { Kbd } from '../../components/ui';
 
 export default function PaletteKind({ rows, onChoose }: { rows: PaletteRow[]; onChoose: (id: string) => void }) {
   const [query, setQuery] = useState('');
-  const [index, setIndex] = useState(0);
+  const [chosen, setIndex] = useState<number | null>(null);
   const list = useRef<HTMLUListElement>(null);
   const results = useMemo(() => searchPalette(rows, query), [rows, query]);
+  const index = chosen ?? firstChoice(results);
 
   useEffect(() => {
     list.current?.querySelector(`#palette-${index}`)?.scrollIntoView?.({ block: 'nearest' });
@@ -18,8 +19,8 @@ export default function PaletteKind({ rows, onChoose }: { rows: PaletteRow[]; on
 
   const onKey = (e: KeyboardEvent) => {
     if (e.nativeEvent.isComposing) return;
-    if (e.key === 'ArrowDown') setIndex((i) => (i + 1) % Math.max(1, results.length));
-    else if (e.key === 'ArrowUp') setIndex((i) => (i - 1 + results.length) % Math.max(1, results.length));
+    if (e.key === 'ArrowDown') setIndex((index + 1) % Math.max(1, results.length));
+    else if (e.key === 'ArrowUp') setIndex((Math.max(index, 0) - 1 + results.length) % Math.max(1, results.length));
     else if (e.key === 'Enter') {
       const item = results[index];
       if (item) onChoose(item.id);
@@ -44,7 +45,7 @@ export default function PaletteKind({ rows, onChoose }: { rows: PaletteRow[]; on
         spellCheck={false}
         onChange={(e) => {
           setQuery(e.target.value);
-          setIndex(0);
+          setIndex(null);
         }}
         onKeyDown={onKey}
         className="h-12 shrink-0 border-b border-line bg-transparent pr-4 pl-11 text-sm outline-none placeholder:text-ink-faint"

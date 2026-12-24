@@ -23,6 +23,23 @@ export function makeMatcher(query: string) {
   };
 }
 
+/** Whether one change turns `a` into `b`: a letter too many, missing, wrong, or two that changed places. */
+function oneOff(a: string, b: string): boolean {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  if (a.slice(i + 1) === b.slice(i + 1) || a.slice(i + 1) === b.slice(i) || a.slice(i) === b.slice(i + 1)) return true;
+  return a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2);
+}
+
+/** As `matches`, but words of five letters and more may be mistyped by one. */
+export function nearly(query: string, ...fields: string[]): boolean {
+  const terms = fold(query).split(/\s+/).filter(Boolean);
+  const words = fold(fields.join(' ')).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  return terms.some((t) => t.length >= 5) && terms.every((t) =>
+    words.some((w) => w.startsWith(t) || (t.length >= 5 && [t.length - 1, t.length, t.length + 1].some((n) => n <= w.length && oneOff(t, w.slice(0, n))))));
+}
+
 export type SuggestionKind = 'tab' | 'bookmark' | 'history';
 
 export interface Suggestion {

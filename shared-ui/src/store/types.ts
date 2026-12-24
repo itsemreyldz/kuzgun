@@ -5,7 +5,7 @@ import { type ContainerId } from '../lib/containers';
 import { type Ambient } from '../lib/ambient';
 import { type BasketItem } from '../lib/basket';
 import type { Grant, GrantNews, Want } from '../lib/types/sites';
-import { type News, type PasskeyNews, type PinnedSite, type AppInfo, type CmdError, type DownloadItem, type PageSummary, type PaneEvent, type PulseStatus, type Region, type SessionTab, type Settings, type ShieldEvent, type ShieldStats, type ShortcutAction, type Tab, type Theme, type ToolDialog, type UpdateStatus, type VaultView } from '../lib/types';
+import { type News, type PasskeyNews, type PinnedSite, type AppInfo, type CmdError, type DownloadItem, type Film, type PageSummary, type PaneEvent, type PulseStatus, type Region, type SessionTab, type Settings, type ShieldEvent, type ShieldStats, type ShortcutAction, type Tab, type Theme, type ToolDialog, type UpdateStatus, type VaultView } from '../lib/types';
 
 export type Phase = 'booting' | 'native_required' | 'onboarding' | 'locked' | 'unlocked';
 export type SplitOrientation = 'row' | 'col';
@@ -361,6 +361,15 @@ export interface UIState {
   addToBasket: (values: string[]) => void;
   /** Addresses of each tab that played something savable. */
   mediaPages: Record<string, string[]>;
+  /** By tab: the address at which its page showed a video for the small player. */
+  films: Record<string, string>;
+  /** Several videos in the page in front: which one goes into the small player. */
+  filmChoice: { id: string; url: string; films: Film[] } | null;
+  /** Ask the page in front whether it shows a video. */
+  lookForFilm: (id: string) => Promise<void>;
+  /** The video of a tab into the small player, or back; `film` is one of several. */
+  pressPlayer: (id?: string, film?: number) => Promise<void>;
+  setFilmChoice: (choice: UIState['filmChoice']) => void;
   /** Permissions in force; they live in the shell's memory only. */
   grants: Grant[];
   /** Tab id → what its page asked for and was refused. */

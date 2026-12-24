@@ -151,6 +151,8 @@ fn page_commands_need_the_secret_token() {
     assert_eq!(d("kuzgun-cmd:///key?k=ghost"), NavDecision::Block);
     assert_eq!(d(&format!("kuzgun-cmd://{TOKEN}/format-disk")), NavDecision::Block);
     assert_eq!(d(&format!("kuzgun-cmd://{TOKEN}/behind")), NavDecision::Command(PaneCommand::Behind));
+    assert_eq!(d(&format!("kuzgun-cmd://{TOKEN}/film?u=https%3A%2F%2Fa.example%2F")), NavDecision::Command(PaneCommand::Film("https://a.example/".into())));
+    assert_eq!(d(&format!("kuzgun-cmd://{TOKEN}/film?u=file%3A%2F%2F%2Fc")), NavDecision::Block);
     assert_eq!(d(&format!("kuzgun-cmd://{TOKEN}/ring?x=NaN&y=1")), NavDecision::Block);
     assert_eq!(d(&format!("kuzgun-cmd://{TOKEN}/ring?x=1")), NavDecision::Block);
 }

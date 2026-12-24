@@ -151,7 +151,6 @@ const part: Dictionary = {
   "{0} yer imini sil": "Eliminar el marcador {0}",
   "Pencere denetimleri": "Controles de ventana",
   "Mini mod": "Modo mini",
-  "Mini mod: köşede küçük şerit": "Modo mini: una tira en la esquina",
   "Küçült": "Minimizar",
   "Eski boyuta getir": "Restaurar tamaño",
   "Büyüt": "Maximizar",

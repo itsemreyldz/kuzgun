@@ -22,6 +22,9 @@ pub struct LastRun {
     cut_off: u32,
     /// Place in the saved session of the tab that was in front.
     front: Option<u32>,
+    /// The end was noticed and noted when it happened: the interface or the engine was lost.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    noted: bool,
 }
 
 /// What stands in the file for this run; `None` while no vault is open.
@@ -44,10 +47,13 @@ fn begin(dir: &Path) -> LastRun {
     BROKEN.store(false, Ordering::SeqCst);
     let last = match std::fs::read(dir.join(FILE)) {
         // An unreadable file still says that it was left behind.
-        Ok(bytes) => serde_json::from_slice::<LastRun>(&bytes).map(|r| LastRun { cut_off: r.cut_off.saturating_add(1), ..r }).unwrap_or(LastRun { cut_off: 1, front: None }),
+        Ok(bytes) => serde_json::from_slice::<LastRun>(&bytes).map(|r| LastRun { cut_off: r.cut_off.saturating_add(1), ..r }).unwrap_or(LastRun { cut_off: 1, ..LastRun::default() }),
         Err(_) => LastRun::default(),
     };
-    let run = LastRun { cut_off: last.cut_off, front: None };
+    if last.cut_off > 0 && !last.noted {
+        crate::health::note("run", "the run before this one ended without closing");
+    }
+    let run = LastRun { cut_off: last.cut_off, ..LastRun::default() };
     write(dir, run);
     *now = Some(run);
     last
@@ -55,8 +61,10 @@ fn begin(dir: &Path) -> LastRun {
 
 /// The vault was locked or KUZGUN closes.
 pub(crate) fn end(dir: &Path) {
-    let was = NOW.lock().take();
-    if was.is_some() && !BROKEN.load(Ordering::SeqCst) {
+    let Some(was) = NOW.lock().take() else { return };
+    if BROKEN.load(Ordering::SeqCst) {
+        write(dir, LastRun { noted: true, ..was });
+    } else {
         let _ = std::fs::remove_file(dir.join(FILE));
     }
 }
@@ -97,22 +105,22 @@ mod tests {
 
         assert_eq!(begin(&dir), LastRun::default());
         assert_eq!(begin(&dir), LastRun::default(), "the same run is not its own crash");
-        write(&dir, LastRun { cut_off: 0, front: Some(3) });
+        write(&dir, LastRun { front: Some(3), ..LastRun::default() });
         cut();
-        assert_eq!(begin(&dir), LastRun { cut_off: 1, front: Some(3) });
+        assert_eq!(begin(&dir), LastRun { cut_off: 1, front: Some(3), noted: false });
         cut();
-        assert_eq!(begin(&dir), LastRun { cut_off: 2, front: None });
+        assert_eq!(begin(&dir), LastRun { cut_off: 2, ..LastRun::default() });
 
         // The lock after a lost interface leaves the mark, an ordinary one takes it away.
         broken();
         end(&dir);
-        assert_eq!(begin(&dir).cut_off, 3);
+        assert_eq!(begin(&dir), LastRun { cut_off: 3, front: None, noted: true });
         end(&dir);
         assert!(!dir.join(FILE).exists());
         assert_eq!(begin(&dir), LastRun::default());
         cut();
         std::fs::write(dir.join(FILE), "{").unwrap();
-        assert_eq!(begin(&dir), LastRun { cut_off: 1, front: None });
+        assert_eq!(begin(&dir), LastRun { cut_off: 1, ..LastRun::default() });
         end(&dir);
         let _ = std::fs::remove_dir_all(dir);
     }

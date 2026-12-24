@@ -202,9 +202,9 @@ export async function typeInPalette(command) {
 
 /** Where a command of the "Diğer araçlar" menu lives; those not named are on its first level. */
 export const MORE_GROUPS = {
-  Görünüm: ['Bölünmüş görünüm', 'Yer imleri çubuğu', 'Okuma görünümü', 'Gece modu (bu sekme)', 'Tema Stüdyosu'],
-  'Bu sayfa': ['Sayfa araçları', 'Sayfayı özetle', 'Medya ve sesli dinle', 'Ekran görüntüsü', 'Alandan metin oku', 'QR ile aktar', 'Sayfa ajanı', 'X-Ray aç/kapat'],
-  Araçlar: ['Çalışma tuvali', 'Stüdyo', 'Yerel yardımcı', 'Yerel hafıza', 'Sepet', 'Çevrimdışı çanta', 'Dosya istasyonu', 'Takip ve makrolar', 'Komut halkası', 'Oyun Modu', 'Sistem Durumu'],
+  Görünüm: ['Bölünmüş görünüm', 'Sade görünüm', 'Yer imleri çubuğu', 'Okuma görünümü', 'Gece modu (bu sekme)', 'Tema Stüdyosu'],
+  'Bu sayfa': ['Küçük oynatıcı (video)', 'Sayfa araçları', 'Sayfayı özetle', 'Medya ve sesli dinle', 'Ekran görüntüsü', 'Alandan metin oku', 'QR ile aktar', 'Sayfa ajanı', 'X-Ray aç/kapat'],
+  Araçlar: ['Kayıtlı oturumlar', 'Yinelenen sekmeleri toparla', 'Çalışma tuvali', 'Stüdyo', 'Yerel yardımcı', 'Yerel hafıza', 'Sepet', 'Çevrimdışı çanta', 'Dosya istasyonu', 'Takip ve makrolar', 'Komut halkası', 'Oyun Modu', 'Sistem Durumu'],
 };
 /** With that menu open: walk to a command and press it. */
 export async function pickInMore(name, read = popupRead) {

@@ -85,6 +85,8 @@ pub enum PaneEvent {
     LocalLink { id: String },
     /// A mouse gesture: `back`, `forward` or `close`.
     Gesture { id: String, gesture: String },
+    /// The page shows a video that can go into the small player.
+    Film { id: String, url: String },
     /// The user wants to know where a link leads (coordinates inside the pane).
     Peek { id: String, url: String, x: f64, y: f64 },
     /// A double-clicked word and the sentence around it.
@@ -186,6 +188,7 @@ pub enum PaneCommand {
     /// `(api, page url)` pairs reported by the fingerprint guard.
     Fingerprint(Vec<(String, String)>),
     Gesture(String),
+    Film(String),
     Peek { url: String, x: f64, y: f64 },
     /// Open this link above the page.
     Glance(String),
@@ -232,6 +235,7 @@ pub(super) fn parse_command(url: &Url, token: &str) -> Option<PaneCommand> {
         }
         "/form" => q.get("d").filter(|d| d.len() <= MAX_FP_QUERY).and_then(|d| serde_json::from_str(d).ok()).map(PaneCommand::Form),
         "/video" => q.get("s").and_then(|s| s.parse().ok()).filter(|s| (25..=400).contains(s)).map(PaneCommand::VideoSpeed),
+        "/film" => q.get("u").filter(|u| u.len() <= MAX_URL_LEN && is_page_url(u)).cloned().map(PaneCommand::Film),
         "/copied" => q.get("v").filter(|v| protect::payment_address(v).is_some()).cloned().map(PaneCommand::Copied),
         "/key" => q.get("k").and_then(|k| Shortcut::parse(k)).map(PaneCommand::Key),
         "/fp" => {

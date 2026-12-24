@@ -105,6 +105,8 @@ export const initial = {
   pageModes: {} as Record<string, PageModes>,
   basket: [] as BasketItem[],
   mediaPages: {} as Record<string, string[]>,
+  films: {} as Record<string, string>,
+  filmChoice: null,
   grants: [] as Grant[],
   asked: {} as Record<string, { origin: string; what: Want }[]>,
   shieldPauses: {} as Record<string, number>,

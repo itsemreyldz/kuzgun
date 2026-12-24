@@ -43,6 +43,14 @@ test('the setup has the same texts in all six languages', () => {
   for (const [, key] of hooks.matchAll(/\$\((kz\w+)\)/g)) assert.ok(keys('Turkish').includes(key), key);
 });
 
+test('an update never waits for an answer about the language', () => {
+  const hooks = read('desktop-client/src-tauri/installer/nsis/hooks.nsh');
+  const ask = /!macro MUI_LANGDLL_DISPLAY([\s\S]*?)!macroend/.exec(hooks)[1];
+  // Asked only where neither a remembered language nor a quiet run decides.
+  assert.ok(ask.indexOf('$PassiveMode = 1') < ask.lastIndexOf('${Else}'));
+  assert.ok(ask.indexOf('LangDLL::LangDialog') > ask.lastIndexOf('${Else}'));
+});
+
 test('taking KUZGUN off with its data also takes back what was offered to Windows', () => {
   const hook = /!macro NSIS_HOOK_POSTUNINSTALL([\s\S]*?)!macroend/.exec(readFileSync(new URL('../../desktop-client/src-tauri/installer/nsis/hooks.nsh', import.meta.url), 'utf8'))[1];
   // The template erases the data in the user's context and leaves the script there; the offers were written for the machine.

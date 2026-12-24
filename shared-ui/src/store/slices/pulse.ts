@@ -22,6 +22,10 @@ const neverOf = (s: UIState): string[] => s.vault?.data.settings.never_sleep ?? 
 const unsaved = (t: Tab): Promise<boolean> =>
   t.suspended ? Promise.resolve(!!t.draft) : t.error ? Promise.resolve(false) : bridge.paneTool<boolean>(t.id, 'unsaved', []).then((yes) => yes === true, () => true);
 
+/** Whether a video of the page plays in the small player, whoever put it there. A frozen page has none. */
+const videoOut = (t: Tab): Promise<boolean> =>
+  t.suspended || t.error ? Promise.resolve(false) : bridge.paneFloat(t.id, 'look').then((where) => where === 'on', () => !!t.floating);
+
 export function pulseSlice(ctx: Context) {
   const { get, set, patchTab } = ctx;
 
@@ -36,8 +40,10 @@ export function pulseSlice(ctx: Context) {
     const busy = new Set(audible);
     await Promise.all(
       tabs.map(async (t) => {
-        // Its little window may have been closed since.
-        if (t.floating && (await bridge.paneFloat(t.id, 'look').catch(() => 'on')) !== 'on') patchTab(t.id, (x) => ({ ...x, floating: false }));
+        // Its little window may have been closed since, or the user opened one.
+        const out = await videoOut(t);
+        if (out) busy.add(t.id);
+        else if (t.floating) patchTab(t.id, (x) => ({ ...x, floating: false }));
         const call = grantsFor(t, get().grants).some((g) => g.used !== null && (g.what === 'camera' || g.what === 'microphone'));
         if (call || (await unsaved(t))) busy.add(t.id);
       }),
@@ -100,7 +106,10 @@ export function pulseSlice(ctx: Context) {
         // A frozen page cannot be asked any more, so what it holds is noted before.
         const draft = await unsaved(t);
         if (!stillDue(get())) continue;
-        const frozen = !busyPage(t, get().downloads) && (await bridge.paneSuspend(t.id).catch(() => false));
+        // Frozen, the small player would stand still.
+        const out = await videoOut(t);
+        if (!stillDue(get())) continue;
+        const frozen = !out && !busyPage(t, get().downloads) && (await bridge.paneSuspend(t.id).catch(() => false));
         if (!stillDue(get())) continue;
         // Refused: look again after another period instead of at once.
         patchTab(t.id, (x) => (frozen && !busyPage(x, get().downloads) ? { ...x, suspended: true, draft } : { ...x, lastActive: Date.now() }));

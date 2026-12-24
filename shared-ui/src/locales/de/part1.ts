@@ -151,7 +151,6 @@ const part: Dictionary = {
   "{0} yer imini sil": "Lesezeichen {0} löschen",
   "Pencere denetimleri": "Fensterschaltflächen",
   "Mini mod": "Mini-Modus",
-  "Mini mod: köşede küçük şerit": "Mini-Modus: kleine Leiste in der Ecke",
   "Küçült": "Minimieren",
   "Eski boyuta getir": "Verkleinern",
   "Büyüt": "Maximieren",

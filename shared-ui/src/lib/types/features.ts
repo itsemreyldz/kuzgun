@@ -243,6 +243,8 @@ export type PaneEvent =
   | { kind: 'refused'; id: string; file_name: string }
   | { kind: 'local_link'; id: string }
   | { kind: 'kept'; id: string; url: string; mark: number }
+  /** The page shows a video that can go into the small player. */
+  | { kind: 'film'; id: string; url: string }
   | { kind: 'gesture'; id: string; gesture: 'back' | 'forward' | 'close' }
   /** The user wants to know where a link leads; x/y are relative to the pane. */
   | { kind: 'peek'; id: string; url: string; x: number; y: number }
@@ -260,6 +262,8 @@ export type PaneEvent =
 export interface MediaPlayer {
   i: number;
   video: boolean;
+  /** Its number for the small player. */
+  film: number;
   paused: boolean;
   time: number;
   duration: number;
@@ -271,4 +275,20 @@ export interface FoundMedia {
   url: string;
   name: string;
   playlist: boolean;
+}
+
+/** One of several videos of a page, to choose from. */
+export interface Film {
+  film: number;
+  paused: boolean;
+  time: number;
+  duration: number;
+}
+
+/** What became of the small player (`player` in core-vault/src/page_scripts/tools.js). */
+export interface PlayerAnswer {
+  state: 'ready' | 'none' | 'on' | 'off' | 'many' | 'refused' | 'embedded' | 'waiting' | 'gone';
+  /** Of the page that answered, when it was only asked. */
+  url?: string;
+  films?: Film[];
 }

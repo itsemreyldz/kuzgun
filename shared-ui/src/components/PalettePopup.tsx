@@ -26,7 +26,7 @@ function PopupPalette() {
         items.push({ id: `login:${m.id}`, group: mark('Kasa'), title: m.title || m.url, detail: m.username, run: () => useUI.getState().setPanel('passwords') });
       }
       for (const i of items) runs.set(i.id, i.run);
-      const rows: PaletteRow[] = items.map(({ id, group, title, detail, keys }) => ({ id, group, title, ...(detail ? { detail } : {}), ...(keys ? { keys } : {}) }));
+      const rows: PaletteRow[] = items.map(({ run: _, ...row }) => row);
       return { rows };
     },
     onAction: (a) => {

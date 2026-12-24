@@ -151,7 +151,6 @@ const part: Dictionary = {
   "{0} yer imini sil": "Delete bookmark {0}",
   "Pencere denetimleri": "Window controls",
   "Mini mod": "Mini mode",
-  "Mini mod: köşede küçük şerit": "Mini mode: a small strip in the corner",
   "Küçült": "Minimise",
   "Eski boyuta getir": "Restore size",
   "Büyüt": "Maximise",

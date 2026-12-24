@@ -202,6 +202,13 @@ export const PipIcon = (p: P) => (
     <rect x="12" y="12" width="7" height="5" rx="1" />
   </Svg>
 );
+/** The whole window drawn into a strip in the corner; the small player of a video is PipIcon. */
+export const MiniIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M20 4l-6 6M14 5v5h5" />
+    <rect x="3" y="15" width="12" height="5" rx="1.5" />
+  </Svg>
+);
 export const PinIcon = (p: P) => (
   <Svg {...p}>
     <path d="M9 4h6l-1 6 3 3H7l3-3-1-6zM12 13v7" />

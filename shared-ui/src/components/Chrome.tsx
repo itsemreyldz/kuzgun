@@ -5,6 +5,7 @@ import { AddressBar } from './AddressBar';
 import { BookmarksBar, useBookmarksBarOn } from './BookmarksBar';
 import { AmbientChip, DownloadsButton, GameChip, Launcher, MediaButton, NavigationButtons, OpenWifiChip, SpaceSwitcher } from './chromeParts';
 import { MoreButton } from './MoreMenu';
+import { PlayerButton } from './PlayerButton';
 import { SingleRow } from './SingleRow';
 import { StatusPill } from './StatusPill';
 import { TabStrip } from './TabStrip';
@@ -70,6 +71,7 @@ export function TopBar() {
               )}
               <StatusPill />
               <AccountButton />
+              <PlayerButton />
               <MediaButton />
               <DownloadsButton />
               <ToolbarActions />

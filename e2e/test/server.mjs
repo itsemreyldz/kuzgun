@@ -322,11 +322,13 @@ export async function startSite() {
          <script>addEventListener('keydown', () => tone.play())</script>`,
       );
     } else if (url.pathname === '/film') {
-      // A drawn picture with a quiet tone, as a video that starts with a click; `?no` keeps it in its page.
+      // A drawn picture with a quiet tone, as a video that starts with a click; `?no` keeps it in its page, `?two` adds
+      // another one, `?mute` starts it without sound, `?embed` holds it in a frame of another site.
+      const frame = url.searchParams.has('embed');
       send(
         'text/html; charset=utf-8',
-        `<!doctype html><meta charset="utf-8"><title>Film Sayfası</title>
-         <video id="film" width="320" height="180"${url.searchParams.has('no') ? ' disablepictureinpicture' : ''}></video><textarea id="not"></textarea>
+        frame ? `<!doctype html><meta charset="utf-8"><title>Gömülü Film</title><iframe width="640" height="400" src="http://localhost:${server.address().port}/film"></iframe>` : `<!doctype html><meta charset="utf-8"><title>Film Sayfası</title>
+         <video id="film" width="320" height="180"${url.searchParams.has('no') ? ' disablepictureinpicture' : ''}></video>${url.searchParams.has('two') ? '<video id="ikinci" width="320" height="180"></video>' : ''}<textarea id="not"></textarea>
          <script>
            const c = Object.assign(document.createElement('canvas'), { width: 320, height: 180 });
            const g = c.getContext('2d');
@@ -340,6 +342,8 @@ export async function startSite() {
              o.connect(v).connect(d);
              o.start();
              film.srcObject = new MediaStream([...c.captureStream(20).getVideoTracks(), ...d.stream.getAudioTracks()]);
+             film.muted = location.search.includes('mute');
+             if (window.ikinci) { ikinci.srcObject = film.srcObject.clone(); await ikinci.play(); }
              await film.play();
            });
          </script>`,

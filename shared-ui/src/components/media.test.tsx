@@ -30,7 +30,7 @@ beforeEach(() => {
 });
 
 describe('media centre', () => {
-  const player: MediaPlayer = { i: 0, video: true, paused: false, time: 65, duration: 130, src: '' };
+  const player: MediaPlayer = { i: 0, video: true, film: 7, paused: false, time: 65, duration: 130, src: '' };
 
   it('controls the players of every loaded tab', async () => {
     unlocked([tab('a'), tab('b'), tab('c', { asleep: true })]);
@@ -42,8 +42,8 @@ describe('media centre', () => {
     expect(b.paneTool).not.toHaveBeenCalledWith('c', 'media');
     await userEvent.click(screen.getByRole('button', { name: 'Duraklat' }));
     expect(b.paneTool).toHaveBeenCalledWith('b', 'control', [0, 'pause']);
-    await userEvent.click(screen.getByRole('button', { name: 'Küçük pencere' }));
-    expect(b.paneTool).toHaveBeenCalledWith('b', 'control', [0, 'pip']);
+    await userEvent.click(screen.getByRole('button', { name: 'Küçük oynatıcı' }));
+    expect(b.panePlayer).toHaveBeenCalledWith('b', 7);
   });
 
   it('saves what the page played, and says when ffmpeg is missing', async () => {
