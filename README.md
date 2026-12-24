@@ -1,194 +1,143 @@
 <div align="center">
 
-# KUZGUN
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/signature-dark.svg">
+  <img src="docs/media/signature-light.svg" alt="KUZGUN Lykia" width="340">
+</picture>
 
-**Your browser. Your data. Your control.**
+**Your browser belongs to you.**
 
-A local-first, privacy-focused, open-source browser for Windows and Android.
+An open-source browser for Windows that keeps bookmarks, history and passwords in an encrypted vault on your own device.
 
-[![Release](https://img.shields.io/github/v/release/itsemreyldz/kuzgun?style=flat-square)](https://github.com/itsemreyldz/kuzgun/releases/latest)
-[![License](https://img.shields.io/badge/license-AGPL--3.0-10B981?style=flat-square)](LICENSE)
-[![Rust](https://img.shields.io/badge/Rust-111419?style=flat-square&logo=rust)](https://www.rust-lang.org/)
-[![Tauri](https://img.shields.io/badge/Tauri_v2-111419?style=flat-square&logo=tauri)](https://v2.tauri.app/)
-[![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-111419?style=flat-square)](#download)
-[![Android](https://img.shields.io/badge/Android-8%2B-111419?style=flat-square)](#download)
+[Website](https://kuzgun.itsemreyldz.workers.dev/en/) · [Download](https://github.com/itsemreyldz/kuzgun/releases/latest) · [Türkçe](README.tr.md) · [Report a vulnerability](https://github.com/itsemreyldz/kuzgun/security/advisories/new)
 
-[Website](https://kuzgun.itsemreyldz.workers.dev) · [Download](https://github.com/itsemreyldz/kuzgun/releases/latest) · [Report an issue](https://github.com/itsemreyldz/kuzgun/issues) · [Türkçe](#türkçe)
-
-<img src="docs/media/ana-ekran.png" alt="KUZGUN new tab screen" width="900">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="website/assets/shots/en-dark/hero-1600.webp">
+  <img src="website/assets/shots/en-light/hero-1600.webp" alt="The new tab of KUZGUN Lykia: a single row of controls, a search field and a drawing of the Lycian coast" width="920">
+</picture>
 
 </div>
 
+<!-- status:start -->
+> **Status.** The stable version is **2.0.1**. **KUZGUN Lykia (3.0)**, shown in these pictures, is being prepared and cannot be downloaded yet.
+<!-- status:end -->
+
 ## Why KUZGUN?
 
-Modern browsers are central to everyday digital life. KUZGUN explores a different approach: keep personal data on the device, make privacy controls visible, and give users control over the models and services they choose to connect.
+- **Your data stays with you.** Bookmarks, history, passwords and notes live in one encrypted vault on your computer. There is no KUZGUN account and no KUZGUN server.
+- **Protection you can see.** Shield stops the ad and tracker requests on its list before they leave the device, tells you how many, and can be eased for one site at a time.
+- **A window that looks the way you like.** Light and dark themes, your own wallpaper, quiet atmospheres on the new tab, and a layout you can simplify or extend.
+- **AI on your terms.** Tools beyond page summaries talk only to a model server that you run, and the page agent asks before it clicks or types.
 
-- **Local-first:** bookmarks, history, passwords and settings are stored in an encrypted local vault.
-- **No KUZGUN account or backend:** signed updates and filter lists are distributed through GitHub Releases.
-- **Privacy by design:** tracker blocking, configurable fingerprinting protection and site-specific data controls.
-- **User-controlled AI:** connect your own model server; consequential page-agent actions require approval.
-- **Resource-conscious architecture:** native web rendering and background-tab management, with performance optimization as an ongoing engineering priority.
-
-KUZGUN uses existing web engines rather than implementing a new rendering engine. Its application code is open source under AGPL-3.0-only. Privacy protections do not provide anonymity or conceal your IP address.
+KUZGUN does not make you anonymous and is not a VPN: sites still see your IP address. Pages are drawn by an existing engine (Microsoft Edge WebView2 on Windows); KUZGUN's own work is the vault, Shield and the interface.
 
 ## Download
 
-| Platform | Packages |
-| --- | --- |
-| Windows 10/11 (64-bit) | [EXE, MSI, portable ZIP](https://github.com/itsemreyldz/kuzgun/releases/latest) |
-| Android 8+ | [arm64, armv7, x86_64 APKs](https://github.com/itsemreyldz/kuzgun/releases/latest) |
+| Platform | Package | State |
+| --- | --- | --- |
+| Windows 10/11, 64-bit | [Installer, MSI or portable ZIP](https://github.com/itsemreyldz/kuzgun/releases/latest) | Stable |
+| Android 8+ | [APK files of 2.0.1](https://github.com/itsemreyldz/kuzgun/releases/tag/v2.0.1) | Experimental, signed with a temporary key; may not update to a later version |
+| iOS, macOS, Linux | – | Not available |
 
-Windows requires the Microsoft Edge WebView2 runtime. Verify downloaded packages against `SHA256SUMS.txt`. Windows installers do not yet have a Windows code-signing certificate. Android packages are distributed outside an app store; updates require a compatible signing key.
+Windows needs the Microsoft Edge WebView2 runtime, which most computers already have. The packages do not yet carry a Windows code-signing certificate, so Windows may warn about an unknown publisher. Compare the digest of your download with `SHA256SUMS.txt` on the same release page, and do not open a file that does not match:
 
 ```powershell
-Get-FileHash .\file -Algorithm SHA256
+Get-FileHash .\the-file-you-downloaded -Algorithm SHA256
 ```
 
-## Features
+Updates inside the app are checked with an Ed25519 signature and installed only after you agree.
 
-| Area | Capabilities |
-| --- | --- |
-| Browsing | Vertical tabs, workspaces, split view, container tabs, bookmarks and import tools |
-| Privacy | Shield, tracker blocking, third-party cookie controls, X-Ray request monitor, per-site data cleanup |
-| Vault | Encrypted passwords, notes, documents, TOTP and recovery tools |
-| Device sync | Direct local-network pairing or encrypted file transfer; no KUZGUN sync server |
-| AI & productivity | Bring-your-own-model assistant, page agent, workflows, research tools, work canvas and PDF tools |
-| Resource management | Gamer Pulse, background-tab sleeping and download throttling |
-| Extensions | Local Manifest V3 installation with permission review; compatibility is limited |
-| Localization | Turkish, English, German, Russian, Spanish and French |
-
-Some features are experimental or have only been tested with simulated services. See [current limitations](#current-limitations) before relying on them.
-
-## Product preview
+## What it does
 
 <table>
-<tr><td width="50%"><img src="website/assets/shots/kalkan.png" alt="Shield"><br>Privacy controls</td><td width="50%"><img src="website/assets/shots/xray.png" alt="X-Ray"><br>Request monitor</td></tr>
-<tr><td><img src="website/assets/shots/ajan.png" alt="Page agent"><br>Page agent (simulated model)</td><td><img src="website/assets/shots/tuval.png" alt="Canvas"><br>Work canvas</td></tr>
-<tr><td><img src="website/assets/shots/yan-yana.png" alt="Split view"><br>Split view</td><td><img src="docs/media/sifreli-kasa.png" alt="Vault"><br>Encrypted vault</td></tr>
+<tr>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="website/assets/shots/en-dark/split-960.webp"><img src="website/assets/shots/en-light/split-960.webp" alt="Two pages side by side in one window"></picture><br><b>Tabs.</b> Named groups, two pages side by side, workspaces, sleeping tabs, vertical or horizontal strip.</td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="website/assets/shots/en-dark/shield-960.webp"><img src="website/assets/shots/en-light/shield-960.webp" alt="The Shield card over a page"></picture><br><b>Shield.</b> Blocked trackers, permissions and data of the site you are on, in one card.</td>
+</tr>
+<tr>
+<td><picture><source media="(prefers-color-scheme: dark)" srcset="website/assets/shots/en-dark/lock-960.webp"><img src="website/assets/shots/en-light/lock-960.webp" alt="The lock screen of the vault"></picture><br><b>Vault.</b> Passwords, codes, notes and documents; two copies, five snapshots and optional recovery shares.</td>
+<td><picture><source media="(prefers-color-scheme: dark)" srcset="website/assets/shots/en-dark/draw-960.webp"><img src="website/assets/shots/en-light/draw-960.webp" alt="The drawing editor with redacted lines on a sample bill"></picture><br><b>Drawing and PDF.</b> Mark up pictures and PDFs. Redacted text is not in the exported file.</td>
+</tr>
 </table>
+
+The interface speaks Turkish, English, German, Russian, Spanish and French.
+
+## Privacy
+
+What KUZGUN stores, every connection it makes by itself and how to turn each one off are listed in the [Privacy Policy](docs/legal/PRIVACY.en.md) ([Turkish original](PRIVACY.md)). In short: no telemetry, no advertising identifier, no crash reports sent. About every six hours the app asks GitHub for a new version and filter list; you can switch that off.
+
+Cookies and the cache belong to the web engine. They are protected by your Windows account and are not encrypted with the vault.
+
+## AI and permissions
+
+KUZGUN does not include a model. Summaries are made on the device without one; questions, translation, the page agent and research need a server you run, such as Ollama or LM Studio, on this computer or your own network.
+
+Reading an open page is allowed. Clicking, typing and opening an address need your approval each time. Password and payment card fields are neither listed nor filled. So far these tools have been tested with a stand-in server; how well real models complete tasks has not been measured.
 
 ## Architecture
 
-| Component | Technology and responsibility |
+| Component | Responsibility |
 | --- | --- |
-| `core-vault` | Rust — cryptography, local vault, filter engine and signed updates |
-| `desktop-client` | Tauri v2 — native application shell and WebView2 views |
-| `shared-ui` | React 19, TypeScript, Tailwind CSS 4 — interface |
-| `android-client` | Kotlin and GeckoView — Android browser |
+| `core-vault` | Rust: cryptography, vault, filter engine, signed updates |
+| `desktop-client` | Tauri v2: the Windows shell and one WebView2 view per tab |
+| `shared-ui` | React 19, TypeScript and Tailwind CSS 4: the interface |
+| `android-client` | Kotlin and GeckoView: the Android app |
+| `e2e` | WebdriverIO tests that drive a real window |
 
-The desktop application separates the application shell from web content. Each desktop tab uses its own WebView2 view. The vault uses Argon2id (64 MB, 3 iterations, 4 lanes), XChaCha20-Poly1305 and atomic A/B writes. Updates and filter lists use Ed25519 signatures. Local device pairing uses X25519 and ML-KEM-768.
-
-These are documented design choices, not claims of independent security certification. See [Privacy](PRIVACY.md) and [Security](SECURITY.md).
-
-## AI and user agency
-
-KUZGUN supports user-provided model servers such as Ollama and LM Studio. The page agent, workflows and research tools are designed to keep users in control: reading is permitted, while clicking, typing and opening an address require explicit approval. Password and payment-card fields are excluded from the agent's view.
-
-KUZGUN does not bundle a model. The current demonstrations use a local stand-in server; real-model task completion and the downloadable local model engine have not yet been validated. Connecting an external model service may expose the information sent to that service under its own policies.
-
-## Performance and engineering priorities
-
-KUZGUN aims to minimize unnecessary background work and resource consumption without sacrificing browsing functionality or security. No comparative speed or memory advantage is claimed without reproducible measurements.
-
-The proposed benchmark protocol includes cold and warm startup, idle CPU usage, total application **and web-engine process** memory, multi-tab workloads, tab-close resource recovery and long-running stability. Comparisons should use identical hardware, pages, settings and engine versions where applicable, with raw results and methodology published alongside conclusions.
+The vault uses Argon2id (64 MB, 3 passes, 4 lanes) and XChaCha20-Poly1305 with atomic writes to two copies. Updates and filter lists carry Ed25519 signatures. Pairing between devices uses X25519 together with ML-KEM-768. Web pages cannot call the commands of the shell. These are design choices described in the code, not a certification: no independent audit has been made.
 
 ## Build from source
 
-Desktop prerequisites: Windows, stable Rust, Node.js 22+ and the WebView2 runtime.
+You need Windows, stable Rust, Node.js 22 or newer and the WebView2 runtime.
 
 ```bash
 npm --prefix shared-ui ci
 npm --prefix desktop-client ci
-cd desktop-client
-npm run build -- --no-bundle
+npm --prefix desktop-client run build -- --no-bundle
 ```
 
-The executable is produced at `target/release/kuzgun-desktop.exe` as documented in the original build instructions. Installer builds require the update signing key.
+The program is written to `target/release/kuzgun-desktop.exe`. Building the installers with update files needs a signing key of your own.
 
 ## Testing
-
-Run these commands from the repository root (use separate shells or return to the root between commands):
 
 ```bash
 cargo test --workspace
 npm --prefix shared-ui run typecheck
 npm --prefix shared-ui test
+node --test "website/test/*.test.mjs" "scripts/test/*.test.mjs"
 ```
 
-For desktop end-to-end testing with an actual WebView2 window:
+The window tests open the real program:
 
 ```bash
-cd e2e
-npm install
-npm run drivers
-npm run all
+npm --prefix e2e ci
+npm --prefix e2e run drivers
+npm --prefix e2e run all
 ```
-
-These are test entry points, not a statement that all tests currently pass.
 
 ## Current limitations
 
-- Android has been tested on one device up to the setup screen; several hardware-dependent features and in-app updates remain unverified. iOS is a skeleton, not a supported release.
-- Fingerprint unlock, physical USB keys, device discovery and cross-device sync have not been fully verified on real hardware. Sync is manually initiated.
-- The AI agent and research workflows have only been tested with a simulated model server; real-model reliability is unmeasured.
-- QR-based local-network file transfer is unencrypted. Do not use it on untrusted networks.
-- Extensions have no store or automatic updates; archive signatures are not verified. Extensions with site access may read sensitive form data. Not every Manifest V3 API is supported.
-- Local AI and speech tools require user-provided services; some media operations require FFmpeg. Temporary `@kuzgun.invalid` addresses do not receive mail.
-- Fingerprinting protection does not make browsing anonymous. The IP address remains visible. The master vault password cannot be recovered directly.
+- Windows packages have no code-signing certificate yet.
+- The interface has been checked for names, contrast and keyboard use, but not yet in a session with a real screen reader user.
+- Fingerprint unlock, USB keys and sync between devices have not been tried on a range of real hardware.
+- Sync starts only when you start it. Sending a file to a phone with a QR code is not encrypted; do not use it on a network you do not trust.
+- Extensions: a part of Manifest V3 works. There is no extension store and no automatic update, and an extension you allow on a site can read what you type there.
+- Some audio and video conversions need FFmpeg on your computer.
+- A forgotten master password cannot be recovered unless you made recovery shares beforehand.
+- The engine's SmartScreen address check is off so that addresses are not sent to Microsoft; you therefore do not get its warnings about harmful sites.
 
 ## Roadmap
 
-The following are proposed engineering priorities, not release commitments:
-
-- Reproducible performance benchmarks and regression testing.
-- Real-device Android, biometric and cross-device validation.
-- Real-model agent reliability and permission-boundary testing.
-- Security hardening, extension isolation and independent review.
-- Accessibility, interface consistency and contributor documentation.
+Intentions, without dates: a Windows code-signing certificate, an independent review of the encryption, a permanent Android signing key with tests on more devices, and trials with people who use screen readers.
 
 ## Contributing
 
-Bug reports, reproducible performance findings, translations, accessibility feedback and code contributions are welcome. Open an issue describing the problem, environment, reproduction steps and expected behavior. For performance reports, include hardware, OS, runtime version, workload and measurement method. Discuss substantial architecture changes before implementing them, and include regression tests where possible.
-
-Do not include passwords, vault contents or other private data in reports. Report security vulnerabilities according to [SECURITY.md](SECURITY.md), rather than posting sensitive details publicly.
+Bug reports, translations, accessibility findings and code are welcome. Please [open an issue](https://github.com/itsemreyldz/kuzgun/issues) before a large change, say which version and Windows you use and how to reproduce the problem, and add a test where you can. Do not attach passwords, vault files or personal details. Report security problems [privately](SECURITY.md).
 
 ## License
 
-KUZGUN is free software under the **GNU Affero General Public License v3.0 only (AGPL-3.0-only)**.
-
-[License](LICENSE) · [Privacy](PRIVACY.md) · [Terms](TERMS.md) · [Security](SECURITY.md)
-
----
+[AGPL-3.0-only](LICENSE) · [Privacy](docs/legal/PRIVACY.en.md) · [Terms](docs/legal/TERMS.en.md) · [Security](SECURITY.md)
 
 ## Türkçe
 
-**Tarayıcın. Verilerin. Kontrol senin.**
-
-KUZGUN, Windows ve Android için yerel öncelikli, gizlilik odaklı, açık kaynaklı bir tarayıcıdır. KUZGUN hesabı veya merkezi KUZGUN sunucusu gerektirmez. Yer imleri, geçmiş, parolalar ve ayarlar cihazdaki şifreli kasada tutulur. Güncellemeler ve filtre listeleri GitHub Releases üzerinden imzalı olarak dağıtılır.
-
-**[İndir](https://github.com/itsemreyldz/kuzgun/releases/latest) · [Web sitesi](https://kuzgun.itsemreyldz.workers.dev) · [Sorun bildir](https://github.com/itsemreyldz/kuzgun/issues)**
-
-### Temel özellikler
-
-- İzleyici engelleme, Kalkan, X-Ray istek izleyicisi ve siteye özel veri temizleme.
-- Şifreli kasa, parola yöneticisi, TOTP, notlar ve belgeler.
-- Sunucusuz, kullanıcı tarafından başlatılan cihaz eşitleme.
-- Kendi model sunucunuzla çalışan yapay zekâ araçları, sayfa ajanı ve çalışma tuvali.
-- Dikey sekmeler, çalışma alanları, bölünmüş görünüm ve Gamer Pulse.
-- Altı dil ve sınırlı Manifest V3 eklenti desteği.
-
-### Mimari ve geliştirme
-
-Masaüstü: Rust, Tauri v2, WebView2, React 19 ve TypeScript. Android: Kotlin ve GeckoView. Kaynaktan derleme ve test komutları için [Build from source](#build-from-source) ve [Testing](#testing) bölümlerine bakın.
-
-Performans geliştirmeleri devam etmektedir. Karşılaştırmalı hız veya bellek üstünlüğü, tekrarlanabilir ölçümler olmadan iddia edilmez.
-
-### Mevcut sınırlamalar
-
-Android donanım özelliklerinin, biyometrik kilidin ve cihazlar arası eşitlemenin gerçek donanım testleri henüz tamamlanmamıştır. Yapay zekâ ajanı örnek model sunucusuyla denenmiştir; gerçek model başarısı ölçülmemiştir. QR dosya aktarımı yerel ağda şifresizdir. Eklentilerin mağazası ve otomatik güncellemesi yoktur, arşiv imzaları doğrulanmaz. Parmak izi koruması anonimlik sağlamaz ve IP adresini gizlemez. Windows paketlerinin kod imzalama sertifikası henüz yoktur. Ayrıntılar için [Current limitations](#current-limitations) bölümüne bakın.
-
-### Katkıda bulunma
-
-Hata bildirimleri, ölçülebilir performans bulguları, çeviri, erişilebilirlik ve kod katkıları değerlidir. Sorun bildirirken ortam bilgisi ve yeniden üretme adımlarını ekleyin. Güvenlik açıklarını [SECURITY.md](SECURITY.md) üzerinden bildirin; kişisel veya hassas verileri herkese açık paylaşmayın.
-
-**Lisans:** AGPL-3.0-only · [Gizlilik](PRIVACY.md) · [Kullanım şartları](TERMS.md) · [Güvenlik](SECURITY.md)
+README'nin tamamının Türkçesi: **[README.tr.md](README.tr.md)**

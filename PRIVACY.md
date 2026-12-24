@@ -1,6 +1,6 @@
 # Gizlilik Politikası — KUZGUN
 
-Son güncelleme: 9 Aralık 2026
+Son güncelleme: 24 Aralık 2026
 
 ## Kısaca
 
@@ -47,9 +47,10 @@ yönlendirdiği** bağlantıların tamamı yazılıdır.
 | Ne zaman | Kime | Karşı taraf ne görür | Nasıl kapatılır |
 |---|---|---|---|
 | Bir siteyi açtığınızda | O site ve yüklediği kaynaklar | IP adresiniz, tarayıcı bilgisi, istediğiniz sayfa | Kalkan bilinen izleyicileri engeller |
+| Bir siteye Kalkan kartından konum izni verdiğinizde (en çok seçtiğiniz süre boyunca) | O site; konumu Windows'un konum hizmeti bulur | Bulunduğunuz yer. Windows, konumu bulmak için kendi hizmetine bağlanabilir | İzin vermeyin veya geri alın; izinler hep kapalı gelir ve kasa kilitlenince biter |
 | Adres çubuğundan arama yaptığınızda | Google (KUZGUN Arama açıkken) veya DuckDuckGo (kapalıyken) | Arama sorgunuz ve IP adresiniz | Ayarlar → KUZGUN Arama |
 | Adres yazarken (gizli sekmede asla) | DNS çözücünüz | Yazdığınız alan adı | Ayarlar → Hızlı ön-bağlantı |
-| Adres çubuğuna döviz sorusu yazdığınızda (örn. "450 USD kaç TL") | T.C. Merkez Bankası (`tcmb.gov.tr`, herkese açık günlük kur dosyası) | IP adresiniz ve istek bilgisi; yazdığınız tutar gönderilmez | Döviz sorusu yazmayın |
+| Adres çubuğuna döviz sorusu yazdığınızda (örn. "450 USD kaç TL") | T.C. Merkez Bankası (`tcmb.gov.tr`, herkese açık günlük kur dosyası; Windows eksik ara sertifikayı yayımcısı DigiCert'ten alabilir) | IP adresiniz ve istek bilgisi; yazdığınız tutar gönderilmez | Döviz sorusu yazmayın |
 | Bir bağlantının ön izlemesini istediğinizde (Alt ile; "Beklerken de ön izle" açıksa imleci tutunca) | Bağlantının gittiği site (yalnız güvenli bağlantılar veya bulunduğunuz site) | IP adresiniz ve istenen sayfa; çerez gönderilmez | Ayarlar → Bağlantı ön izlemesi |
 | Yerel yardımcıyı kullandığınızda (özet, soru, çeviri, sözlük, altyazı, sesli komut) | Sizin çalıştırdığınız model veya ses tanıma sunucusu; yalnız bu bilgisayarda ya da kendi ağınızda olabilir | İlgili sayfa metni, sorunuz, seçtiğiniz dosya veya ses kaydı; yerel hafızada gömme modeli seçtiyseniz saklanan sayfaların metni ve arama sorunuz; sayfa ajanı ve iş akışlarında göreviniz, açık sekmelerin başlık ve adresleri, okunan sayfa metni, tablolar, düğme ve kutu adları; gece araştırmacısında sorunuz ve kaynaklardan okunan metin; ekrandan okurken "Yerel modele sor" dediğinizde seçtiğiniz görüntü parçası | Özellikleri kullanmayın; ses sunucusu adresi veya gömme modeli boşsa o özellik kapalıdır |
 | Stüdyonun API bölümünde "Gönder" dediğinizde | Yazdığınız adres | IP adresiniz ve yazdığınız yöntem, başlıklar, gövde; çerez gönderilmez, yönlendirme izlenmez | Kullanmayın |
@@ -62,7 +63,7 @@ yönlendirdiği** bağlantıların tamamı yazılıdır.
 | Ana sayfada "Haberleri getir" dediğinizde veya akış eklerken | Eklediğiniz haber akışının sitesi | IP adresiniz ve istenen akış dosyası; çerez gönderilmez | Akışı kaldırın veya düğmeye basmayın |
 | "Telefon köprüsü"nde bir dosya veya metin hazırladığınızda | Yerel ağınızda QR adresini açan cihaz | Seçtiğiniz dosya veya metin, **şifresiz** (HTTP). Rastgele adresli tek indirmedir ve en çok 5 dakika açıktır | Paneli kapatın |
 | "Sayfayı Özetle" dediğinizde | Açık sayfanın sitesi | Açık sayfa ekranda olduğu gibi okunur; video sayfasında altyazı dosyası siteden istenir. Uyuyan sekmede sayfa yeniden istenir. Özet cihazda çıkarılır | Kullanmayın |
-| Açılıştan kısa süre sonra ve 6 saatte bir | GitHub (sürüm ve filtre listesi; Beta kanalını seçtiyseniz önce beta sürüm dosyası) | IP adresiniz ve istek bilgisi | Ayarlar → Otomatik güncelleme |
+| Açılıştan kısa süre sonra ve yaklaşık 6 saatte bir (bağlantı kurulamazsa daha erken yeniden) | GitHub (sürüm ve filtre listesi; Beta kanalını seçtiyseniz önce beta sürüm dosyası; "Arka planda indir" açıksa yeni sürümün kurulum paketi) | IP adresiniz ve istenen dosya | Ayarlar → Yazılım güncelleme → Kendiliğinden denetle |
 | "Önceki sürüme dön"ü onayladığınızda | GitHub (o sürümün imzalı kurulum dosyası) | IP adresiniz ve istenen dosya | Kullanmayın |
 | Ağ optimizasyonunu açtığınızda | Cloudflare (1.1.1.1), yanıt vermezse Google (8.8.8.8) | Gezdiğiniz alan adları (şifreli DNS sorgusu) | Varsayılan olarak kapalıdır |
 | "Eşleştirme kodu oluştur" dediğinizde (en çok 5 dakika) | Aynı yerel ağdaki cihazlar | Bu bilgisayarın bir bağlantı noktasını dinlediği; veri yalnız kodu bilen cihaza, şifreli gider | İptal edin veya paneli kapatın |
@@ -139,7 +140,7 @@ Mağazadan veya dosyadan yüklenen araçlar tarayıcı motorunda değil, KUZGUN 
 internete, dosyalara ve kasaya erişemez. "Sayfayı okur" yazan bir araç, açık sayfanın yazısını yalnız siz
 "Çalıştır" dediğinizde alır.
 
-Hızlı çubuk (Alt+Space) varsayılan olarak kapalıdır. Kasayı cihazda arar; parolayı yalnız siz seçince panoya
+Hızlı çubuk (Alt+Space, tuşu değiştirilebilir) varsayılan olarak kapalıdır. Kasayı cihazda arar; parolayı yalnız siz seçince panoya
 kopyalar. "Çevir" ve "Yerel modele sor" yazdığınız metni yalnız sizin model sunucunuza gönderir.
 
 Sayfa ajanı ve iş akışları açık sayfaları cihazda okur; parola ve kart kutularını görmez. Bir öğeye basmadan
@@ -191,9 +192,10 @@ içeriği bir yere gönderilmez.
 
 ## Bu web sitesi
 
-KUZGUN'un tanıtım sitesi statiktir: çerez, analitik veya form kullanmaz. İndirme bölümü, en son
-sürümü göstermek için tarayıcınızdan GitHub'ın genel API'sine tek bir istek yapar; GitHub bu
-sırada IP adresinizi görür. Siteyi barındıran hizmet kendi erişim kayıtlarını tutabilir.
+KUZGUN'un tanıtım sitesi statiktir: çerez, analitik veya form kullanmaz ve tarayıcınızdan başka bir
+hizmete istek yapmaz. Açık ya da koyu görünüm seçerseniz bu seçim yalnız tarayıcınızda saklanır. İndirme
+bağlantıları sizi GitHub'a götürür; GitHub bu sırada IP adresinizi görür. Siteyi barındıran hizmet
+(Cloudflare) kendi erişim kayıtlarını tutabilir.
 
 ## Haklarınız ve iletişim
 

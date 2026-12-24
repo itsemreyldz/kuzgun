@@ -3,155 +3,237 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; font-src 'self'; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<title>KUZGUN — İz Bırakma. Görünmez Kal.</title>
-<meta name="description" content="Yerel öncelikli, şifreli kasalı, sunucusuz ve telemetrisiz Windows ve Android tarayıcısı.">
+<meta name="color-scheme" content="light dark">
+<title>KUZGUN — Tarayıcın sana ait</title>
+<meta name="description" content="Windows için açık kaynaklı tarayıcı. Yer imlerin, geçmişin ve parolaların kendi cihazındaki şifreli kasada kalır; hesap ve sunucu yoktur.">
+<link rel="canonical" href="https://kuzgun.itsemreyldz.workers.dev/">
+<link rel="alternate" hreflang="tr" href="https://kuzgun.itsemreyldz.workers.dev/">
+<link rel="alternate" hreflang="en" href="https://kuzgun.itsemreyldz.workers.dev/en/">
+<link rel="alternate" hreflang="x-default" href="https://kuzgun.itsemreyldz.workers.dev/en/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="KUZGUN">
+<meta property="og:title" content="KUZGUN — Tarayıcın sana ait">
+<meta property="og:description" content="Windows için açık kaynaklı tarayıcı. Yer imlerin, geçmişin ve parolaların kendi cihazındaki şifreli kasada kalır; hesap ve sunucu yoktur.">
+<meta property="og:url" content="https://kuzgun.itsemreyldz.workers.dev/">
+<meta property="og:locale" content="tr_TR">
+<meta property="og:image" content="https://kuzgun.itsemreyldz.workers.dev/assets/share-tr.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="KUZGUN Lykia: Tarayıcın sana ait">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/kuzgun-icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="assets/style.css">
-<script type="module" src="assets/app.js"></script>
+<script src="assets/theme.js"></script>
+<script src="assets/app.js" defer></script>
 </head>
 <body>
 <a class="skip" href="#content">İçeriğe geç</a>
-<header class="top">
-  <a class="brand" href="index.html"><img src="assets/kuzgun-icon.svg" alt="" width="24" height="24">KUZGUN</a>
-  <nav aria-label="Site">
-    <a href="#yenilikler">2.0</a>
-    <a href="#ozellikler">Özellikler</a>
-    <a href="#karsilastirma">Karşılaştırma</a>
-    <a href="#indir">İndir</a>
-    <a href="#yol-haritasi">Yol haritası</a>
-  </nav>
+<header class="bar">
+<div class="bar-in">
+<a class="brand" href="./"><svg viewBox="0 0 48 48" width="26" height="26" aria-hidden="true" focusable="false"><path fill="currentColor" fill-rule="evenodd" d="M0.75 43.5C3.25 27 8.75 14.5 17.75 8.25C21.25 5.75 25 5 28.5 5.5C29.65 5.7 30.75 6.3 31.75 7.15C37.75 8 43.25 11.5 47.25 19C40.5 17.5 34.5 17.5 28 19.25L43.75 21.5C39.5 24.75 34.75 26 30 25.5L31.25 31.75L25.75 29.75L25.5 36.5L20.25 34C18.5 38.75 15.25 41.75 10.75 43.5Z"/></svg><span>KUZGUN</span></a>
+<nav class="wide" aria-label="Site">
+<a href="#ozellikler">Özellikler</a>
+<a href="#gorunum">Görünüm</a>
+<a href="#gizlilik">Gizlilik</a>
+<a href="#indir">İndir</a>
+<a href="https://github.com/itsemreyldz/kuzgun">GitHub</a>
+</nav>
+<div class="choices">
+<button type="button" class="theme" data-theme-switch data-light="Açık görünüme geç" data-dark="Koyu görünüme geç" hidden><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 3a7 7 0 0 1 0 14z" fill="currentColor"/></svg></button>
+<a class="lang" data-language href="en/index.html" lang="en" hreflang="en">English</a>
+<details class="menu"><summary>Menü</summary><nav aria-label="Site menüsü">
+<a href="#ozellikler">Özellikler</a>
+<a href="#gorunum">Görünüm</a>
+<a href="#gizlilik">Gizlilik</a>
+<a href="#indir">İndir</a>
+<a href="https://github.com/itsemreyldz/kuzgun">GitHub</a>
+</nav></details>
+</div>
+</div>
 </header>
-
 <main id="content">
-  <section class="hero">
-    <p class="label">KUZGUN 2.0 · Zero Trace. Pure Speed.</p>
-    <h1>İz bırakma. Görünmez kal.</h1>
-    <p class="lead">KUZGUN, sunucusu ve hesabı olmayan bir Windows ve Android tarayıcısıdır. Yer imleriniz, geçmişiniz ve parolalarınız cihazınızdaki şifreli kasada kalır; geliştiricilere hiçbir veri gönderilmez.</p>
-    <p class="actions"><a class="button primary" href="#indir">Windows ve Android için indir</a><a class="button" href="https://github.com/itsemreyldz/kuzgun">Kaynak kodu (AGPL-3.0)</a></p>
-    <img class="shot" src="assets/cockpit.png" width="1280" height="800" alt="KUZGUN'un yeni sekme ekranı: adres çubuğu, hızlı erişim, kasa ve gizlilik özeti">
-  </section>
+<section class="hero">
+<h1>Tarayıcın sana ait.</h1>
+<p class="lead">Sekmelerini düzenle, görünümünü seç ve kasanı kendi cihazında yönet.</p>
+<p class="actions"><a class="button primary" href="#indir">Kararlı sürümü indir</a><a class="button" href="#yenilikler">Lykia ön izlemesini keşfet</a></p>
+<p class="quiet">Windows 10 ve 11, 64 bit. Ücretsiz ve açık kaynak.</p>
+<figure class="stage"><picture><source data-look="dark" media="(prefers-color-scheme: dark)" srcset="assets/shots/tr-dark/hero-960.webp 960w, assets/shots/tr-dark/hero-1600.webp 1600w, assets/shots/tr-dark/hero-2400.webp 2400w" sizes="(min-width: 1280px) 1200px, 94vw"><img src="assets/shots/tr-light/hero-1600.webp" srcset="assets/shots/tr-light/hero-960.webp 960w, assets/shots/tr-light/hero-1600.webp 1600w, assets/shots/tr-light/hero-2400.webp 2400w" sizes="(min-width: 1280px) 1200px, 94vw" width="2880" height="1800" alt="KUZGUN Lykia’nın yeni sekmesi: tek satırlık çubuk, ortada arama alanı, arkada Lykia kıyısı çizimi" fetchpriority="high" decoding="async"></picture>
+<figcaption>Görüntüler yayına hazırlanan KUZGUN Lykia’dan. Bugün indirilen kararlı sürüm farklı görünür. İçindeki sayfalar bu tanıtım için yazılmış örneklerdir.</figcaption></figure>
+</section>
 
-  <section id="yenilikler" aria-labelledby="yenilikler-baslik">
-    <h2 id="yenilikler-baslik">KUZGUN 2.0</h2>
-    <p class="muted">Videolar çalışan uygulamanın kendi penceresinden kaydedildi; ekranda başka hiçbir şey yok. Ajan gösterilerindeki yanıtlar gerçek bir yapay zekâ modelinden değil, uygulamayı denemek için yazılmış yerel bir örnek sunucudan gelir. Videolarda ses yoktur ve oynatılana kadar yüklenmez.</p>
-    <ul class="grid videos">
-      <li class="card video-card"><video controls preload="none" playsinline width="1920" height="1080" poster="assets/videos/kuzgun-v2-hero-trailer.jpg" aria-label="Tanıtım filmi (57 sn)"><source src="assets/videos/kuzgun-v2-hero-trailer.mp4" type="video/mp4"></video><h3>Tanıtım filmi (57 sn)</h3><p class="muted">Kasa, Kalkan, X-Ray, çalışma tuvali ve sayfa ajanı bir arada.</p></li>
-      <li class="card video-card"><video controls preload="none" playsinline width="1920" height="1080" poster="assets/videos/kuzgun-v2-ai-canvas-demo.jpg" aria-label="Yapay zekâ, ajan ve tuval (30 sn)"><source src="assets/videos/kuzgun-v2-ai-canvas-demo.mp4" type="video/mp4"></video><h3>Yapay zekâ, ajan ve tuval (30 sn)</h3><p class="muted">Ajan okur, basmadan önce sorar; sonuç tuvale eklenir.</p></li>
-      <li class="card video-card"><video controls preload="none" playsinline width="1920" height="1080" poster="assets/videos/kuzgun-v2-privacy-biometric.jpg" aria-label="Gizlilik ve biyometrik kasa (25 sn)"><source src="assets/videos/kuzgun-v2-privacy-biometric.mp4" type="video/mp4"></video><h3>Gizlilik ve biyometrik kasa (25 sn)</h3><p class="muted">Kalkan, X-Ray, otomatik silme ve yalnız parmak iziyle açılan kasa ayarı.</p></li>
-      <li class="card video-card"><video controls preload="none" playsinline width="1080" height="1920" poster="assets/videos/kuzgun-v2-vertical-reel.jpg" aria-label="Dikey kısa video (29 sn)"><source src="assets/videos/kuzgun-v2-vertical-reel.mp4" type="video/mp4"></video><h3>Dikey kısa video (29 sn)</h3><p class="muted">Telefon ekranı için 9:16 kesit.</p></li>
-    </ul>
+<section id="ozellikler" class="story tabs-story" aria-labelledby="h-tabs">
+<div class="words"><h2 id="h-tabs">İki sayfa, tek pencere</h2>
+<p>Birlikte açtığın sekmeleri bir ada topla, ikisini yan yana koy. Grubun kasanı kilitleyip açtıktan sonra da yerindedir.</p>
+<ul class="plain"><li>İş, kişisel ve alışveriş için ayrı oturumlar</li><li>Uyuyan sekmeler ve sayfa ön izlemesi</li><li>Dikey ya da yatay sekme şeridi</li></ul></div>
+<figure><picture><source data-look="dark" media="(prefers-color-scheme: dark)" srcset="assets/shots/tr-dark/split-960.webp 960w, assets/shots/tr-dark/split-1600.webp 1600w" sizes="(min-width: 1280px) 1200px, 94vw"><img src="assets/shots/tr-light/split-1600.webp" srcset="assets/shots/tr-light/split-960.webp 960w, assets/shots/tr-light/split-1600.webp 1600w" sizes="(min-width: 1280px) 1200px, 94vw" width="2880" height="1800" alt="Yan yana iki sayfa: solda yürüyüş yazısı, sağda yemek tarifi; sekmeler Gezi grubunda" loading="lazy" decoding="async"></picture></figure>
+</section>
 
-    <h3>Ekran görüntüleri</h3>
-    <ul class="grid shots">
-      <li><figure><img src="assets/shots/kalkan.png" width="1920" height="1080" loading="lazy" alt="Kalkan denetimi: bu sitede Kalkan, kapanınca otomatik silme ve engellenen istekler"><figcaption class="muted">Kalkan denetimi ve otomatik silme</figcaption></figure></li>
-      <li><figure><img src="assets/shots/xray.png" width="1920" height="1080" loading="lazy" alt="X-Ray paneli: engellenen altı isteğin listesi"><figcaption class="muted">X-Ray: engellenen istekler</figcaption></figure></li>
-      <li><figure><img src="assets/shots/ajan.png" width="1920" height="1080" loading="lazy" alt="Sayfa ajanı: yaptığı adımlar, sipariş sonucu ve topladığı tablo"><figcaption class="muted">Sayfa ajanı: adımlar ve sonuç</figcaption></figure></li>
-      <li><figure><img src="assets/shots/tuval.png" width="1920" height="1080" loading="lazy" alt="Çalışma tuvali: canlı web kartı ve not kartı"><figcaption class="muted">Çalışma tuvali</figcaption></figure></li>
-      <li><figure><img src="assets/shots/yan-yana.png" width="1920" height="1080" loading="lazy" alt="Yan yana görünüm: iki sayfa bir arada"><figcaption class="muted">Yan yana görünüm</figcaption></figure></li>
-      <li><figure><img src="assets/shots/biyometrik-kasa.png" width="1920" height="1080" loading="lazy" alt="Ayarlarda Parmak iziyle aç satırı: PIN tek başına yetmez"><figcaption class="muted">Parmak iziyle aç ayarı</figcaption></figure></li>
-    </ul>
+<section class="story side" aria-labelledby="h-shield">
+<figure class="crop crop-shield"><picture><source data-look="dark" media="(prefers-color-scheme: dark)" srcset="assets/shots/tr-dark/shield-960.webp 960w, assets/shots/tr-dark/shield-1600.webp 1600w" sizes="(min-width: 900px) 1200px, 180vw"><img src="assets/shots/tr-light/shield-1600.webp" srcset="assets/shots/tr-light/shield-960.webp 960w, assets/shots/tr-light/shield-1600.webp 1600w" sizes="(min-width: 900px) 1200px, 180vw" width="2880" height="1800" alt="Kalkan kartı: sitenin adı, koruma durumu ve durdurulan istek sayısı" loading="lazy" decoding="async"></picture></figure>
+<div class="words"><h2 id="h-shield">Kim izliyor, tek bakışta</h2>
+<p>Kalkan açık gelir. Listesindeki reklam ve izleyici isteklerini, cihazından çıkmadan durdurur ve kaçını durdurduğunu adres alanında söyler.</p>
+<p>Bir site bozulursa yalnız o site için gevşetirsin. Gizli sekme, geçmişe ve oturuma hiçbir şey yazmaz.</p>
+<p class="quiet">Kalkan ve gizli sekme seni anonim yapmaz: IP adresin sitelere görünür.</p></div>
+</section>
 
-    <h3>Yenilikler</h3>
-    <ul class="grid three">
-      <li class="card"><h3>Çalışma tuvali</h3><p class="muted">Canlı web, not, alıntı ve tablo kartlarını bağlantı çizgileriyle bir panoya koyun. Panolar şifreli kasada durur.</p></li>
-      <li class="card"><h3>Sayfa ajanı</h3><p class="muted">Kendi modelinizle çalışır. Okumak serbesttir; basmak, yazmak ve adres açmak her seferinde onayınızı ister. Parola ve kart kutularını göremez.</p></li>
-      <li class="card"><h3>X-Ray ve istek duvarı</h3><p class="muted">Bir sayfanın engellenen ve geçen isteklerini türüne göre canlı görün.</p></li>
-      <li class="card"><h3>Otomatik silme</h3><p class="muted">Siteye özel: sekme kapanınca o sitenin çerezleri ve yerel verisi silinir. Açılışta da silinir.</p></li>
-      <li class="card"><h3>PIN'siz biyometrik kasa</h3><p class="muted">Hızlı açılış yalnız parmak iziyle çalışır; Windows PIN'i kabul edilmez. Ana parola her zaman geçerlidir.</p></li>
-      <li class="card"><h3>Android uygulaması</h3><p class="muted">Tek satırlık alt çubuk, tam ekran ayarlar, kart destesi, arka planda oynatma, belge tarama, çevrimdışı sayfalar, altı dil. Yalnız doğrudan APK; mağaza yok.</p></li>
-      <li class="card"><h3>Model merkezi</h3><p class="muted">Açık modeller sabit adres, boyut ve SHA-256 ile indirilir; dinamik liste yoktur. İsteğe bağlı ve kapalı gelir.</p></li>
-      <li class="card"><h3>Kasa anlık görüntüleri</h3><p class="muted">Son beş sağlam kopya tutulur. Kasa bozulursa kendiliğinden döner; tek <code>.kuzgun-vault</code> dosyasıyla taşınır.</p></li>
-      <li class="card"><h3>Sistem durumu</h3><p class="muted">Sekme ve motor süreci başına bellek ve işlemci; tek tıkla uyutma ve arka plan işini durdurma.</p></li>
-    </ul>
-  </section>
+<section class="story vault" aria-labelledby="h-vault">
+<div class="words"><h2 id="h-vault">Kasanın anahtarı sende</h2>
+<p>Yer imleri, geçmiş, parolalar ve notlar tek bir şifreli kasada, kendi bilgisayarında durur. KUZGUN hesabı ve sunucusu yoktur.</p></div>
+<figure><picture><source data-look="dark" media="(prefers-color-scheme: dark)" srcset="assets/shots/tr-dark/lock-960.webp 960w, assets/shots/tr-dark/lock-1600.webp 1600w" sizes="(min-width: 900px) 760px, 94vw"><img src="assets/shots/tr-light/lock-1600.webp" srcset="assets/shots/tr-light/lock-960.webp 960w, assets/shots/tr-light/lock-1600.webp 1600w" sizes="(min-width: 900px) 760px, 94vw" width="2880" height="1800" alt="Kilit ekranı: KUZGUN Lykia adı, ana parola alanı ve Kasayı aç düğmesi" loading="lazy" decoding="async"></picture></figure>
+<dl class="facts">
+<div><dt>Bir kopya bozulursa</dt><dd>Kasa iki kopya halinde yazılır; ayrıca son beş sağlam anlık görüntü saklanır.</dd></div>
+<div><dt>Bilgisayar değişirse</dt><dd>Kasanı tek bir şifreli dosyayla taşırsın.</dd></div>
+<div><dt>Parolanı unutursan</dt><dd>Biz de açamayız. Önceden kurtarma parçaları oluşturduysan yeterli sayıda parçayla dönersin.</dd></div>
+</dl>
+</section>
 
-  <section id="ozellikler" aria-labelledby="ozellikler-baslik">
-    <h2 id="ozellikler-baslik">Neler yapar?</h2>
-    <ul class="grid three">
-      <li class="card"><h3>Kalkan</h3><p class="muted">Bilinen izleyici ve reklam isteklerini engeller, üçüncü taraf çerezlerini kapatır, parmak izi okumalarını bozar. Varsayılan olarak açıktır.</p></li>
-      <li class="card"><h3>Şifreli kasa</h3><p class="muted">Argon2id ve XChaCha20-Poly1305. Ana parola cihazdan çıkmaz ve kurtarılamaz.</p></li>
-      <li class="card"><h3>Parola yöneticisi</h3><p class="muted">Parolalar şifreli kasada durur. Güçlü parola üretici, doğrulama kodları ve yalnız siz isteyince, yalnız kendi sitesine doldurma.</p></li>
-      <li class="card"><h3>Sunucusuz eşitleme</h3><p class="muted">Aynı ağdaki iki bilgisayar birbirini bulur ve tek seferlik kodla doğrudan eşleşir veya şifreli bir dosya taşırsınız. Açık sekmeler de gelir. Sunucu ve hesap yoktur.</p></li>
-      <li class="card"><h3>Eklentiler</h3><p class="muted">Manifest V3 eklentileri klasörden veya arşivden yüklenir, izinleri önceden gösterilir. Varsayılan olarak kapalıdır; kasaya erişemez.</p></li>
-      <li class="card"><h3>KUZGUN Arama</h3><p class="muted">Google sonuçlarını sizin cihazınızda temizler: reklamlar ve izleme parametreleri kaldırılır, sayfa KUZGUN görünümüne alınır.</p></li>
-      <li class="card"><h3>Sayfa temizliği</h3><p class="muted">Çerez onay kutularını reddeder veya gizler; YouTube video reklamlarını sessize alıp atlar.</p></li>
-      <li class="card"><h3>Gamer Pulse</h3><p class="muted">Tam ekran oyun algılanınca arka plan sekmeleri uyutulur ve indirmeler yaklaşık 2 MB/sn ile sınırlanır.</p></li>
-      <li class="card"><h3>Güç araçları</h3><p class="muted">Yer imi aktarma, gece modu (Alt+D), cihazda OCR (Alt+S), QR köprüsü (Alt+Q), donanım profili yenileme.</p></li>
-      <li class="card"><h3>Ağ kararlılığı</h3><p class="muted">İsteğe bağlı şifreli DNS (DoH) ve TLS parçalama. Yalnızca tarayıcı trafiğine uygulanır, VPN değildir. Varsayılan olarak kapalıdır.</p></li>
-      <li class="card"><h3>Altı dil</h3><p class="muted">Türkçe, English, Deutsch, Русский, Español ve Français. Ayarlardan seçince hemen değişir.</p></li>
-      <li class="card"><h3>Sekme düzeni</h3><p class="muted">Dikey sekmeler, site grupları, yan yana görünüm, çalışma alanları, erteleme ve ayrı hesaplar için konteyner sekmeleri.</p></li>
-      <li class="card"><h3>Koruma</h3><p class="muted">Takip eklerini siler, taklit adreslerde uyarır, belge gibi görünen programları engeller, parolasız Wi-Fi’de ek önlem alır.</p></li>
-      <li class="card"><h3>Yerel yardımcı</h3><p class="muted">Kendi bilgisayarınızdaki model sunucusuyla özet, soru-cevap ve iki dilli okuma. KUZGUN model içermez; sunucuyu siz çalıştırırsınız.</p></li>
-      <li class="card"><h3>Medya ve belgeler</h3><p class="muted">Resim içinde resim, video ve ses indirme, sesli okuma, görsel dönüştürücü ve PDF araçları. Bazı dönüştürmeler kendi ffmpeg programınızı ister.</p></li>
-      <li class="card"><h3>Taşınabilir</h3><p class="muted">Zip sürümü tüm verisini kendi klasöründe tutar; kurulum gerektirmez.</p></li>
-      <li class="card"><h3>Tek tuşla temizlik</h3><p class="muted">"Oturumu Temizle" sekmeleri kapatır, çerezleri, önbelleği ve kaydetmediğiniz indirmeleri siler.</p></li>
-    </ul>
-  </section>
+<section id="gorunum" class="looks" aria-labelledby="h-looks">
+<div class="words"><h2 id="h-looks">Gündüzü ve gecesi olan bir pencere</h2>
+<p>Açık ve koyu görünüm sistemini izler. Çizgiyi sürükle: aynı pencere, aynı yer, iki ışık.</p></div>
+<div class="compare" data-compare>
+<img src="assets/shots/tr-light/hero-1600.webp" width="2880" height="1800" loading="lazy" decoding="async" alt="Açık görünümde yeni sekme">
+<img class="over" src="assets/shots/tr-dark/hero-1600.webp" width="2880" height="1800" loading="lazy" decoding="async" alt="Koyu görünümde yeni sekme">
+<span class="edge" aria-hidden="true"></span>
+<input type="range" min="0" max="100" value="50" aria-label="Açık ve koyu görünüm arasındaki sınır" hidden>
+</div>
+<div class="wardrobe">
+<div class="words"><h3>Rengini seç</h3>
+<p>Buradaki seçim yalnız resmi değiştirir. Uygulamada vurgu rengini kendin de belirleyebilirsin; yazının okunurluğu korunur.</p>
+<form data-wardrobe hidden>
+<fieldset><legend>Tema</legend><label><input type="radio" name="look" value="look-porcelain" data-src="assets/shots/tr-light/look-porcelain-1600.webp" data-alt="Porselen teması" checked><svg class="chip" viewBox="0 0 28 28" width="28" height="28" aria-hidden="true"><circle cx="14" cy="14" r="13" fill="#F5F6F8"/><path d="M14 1a13 13 0 0 1 0 26z" fill="#345FE5"/></svg><span>Porselen</span></label><label><input type="radio" name="look" value="look-glacier" data-src="assets/shots/tr-light/look-glacier-1600.webp" data-alt="Buzul teması"><svg class="chip" viewBox="0 0 28 28" width="28" height="28" aria-hidden="true"><circle cx="14" cy="14" r="13" fill="#EDF8FB"/><path d="M14 1a13 13 0 0 1 0 26z" fill="#07698E"/></svg><span>Buzul</span></label><label><input type="radio" name="look" value="look-lavender" data-src="assets/shots/tr-light/look-lavender-1600.webp" data-alt="Lavanta teması"><svg class="chip" viewBox="0 0 28 28" width="28" height="28" aria-hidden="true"><circle cx="14" cy="14" r="13" fill="#F6F4FF"/><path d="M14 1a13 13 0 0 1 0 26z" fill="#6A48B9"/></svg><span>Lavanta</span></label><label><input type="radio" name="look" value="look-champagne" data-src="assets/shots/tr-light/look-champagne-1600.webp" data-alt="Şampanya teması"><svg class="chip" viewBox="0 0 28 28" width="28" height="28" aria-hidden="true"><circle cx="14" cy="14" r="13" fill="#FBF5EB"/><path d="M14 1a13 13 0 0 1 0 26z" fill="#844B07"/></svg><span>Şampanya</span></label><label><input type="radio" name="look" value="look-rose_quartz" data-src="assets/shots/tr-light/look-rose_quartz-1600.webp" data-alt="Pembe kuvars teması"><svg class="chip" viewBox="0 0 28 28" width="28" height="28" aria-hidden="true"><circle cx="14" cy="14" r="13" fill="#FEF2F4"/><path d="M14 1a13 13 0 0 1 0 26z" fill="#A13155"/></svg><span>Pembe kuvars</span></label><label><input type="radio" name="look" value="look-graphite" data-src="assets/shots/tr-dark/look-graphite-1600.webp" data-alt="Grafit teması"><svg class="chip" viewBox="0 0 28 28" width="28" height="28" aria-hidden="true"><circle cx="14" cy="14" r="13" fill="#17181B"/><path d="M14 1a13 13 0 0 1 0 26z" fill="#86A6FF"/></svg><span>Grafit</span></label><label><input type="radio" name="look" value="look-midnight" data-src="assets/shots/tr-dark/look-midnight-1600.webp" data-alt="Gece yarısı teması"><svg class="chip" viewBox="0 0 28 28" width="28" height="28" aria-hidden="true"><circle cx="14" cy="14" r="13" fill="#0E1221"/><path d="M14 1a13 13 0 0 1 0 26z" fill="#8DABFA"/></svg><span>Gece yarısı</span></label><label><input type="radio" name="look" value="look-ocean" data-src="assets/shots/tr-dark/look-ocean-1600.webp" data-alt="Okyanus teması"><svg class="chip" viewBox="0 0 28 28" width="28" height="28" aria-hidden="true"><circle cx="14" cy="14" r="13" fill="#041D26"/><path d="M14 1a13 13 0 0 1 0 26z" fill="#56D2DF"/></svg><span>Okyanus</span></label><label><input type="radio" name="look" value="look-forest" data-src="assets/shots/tr-dark/look-forest-1600.webp" data-alt="Orman teması"><svg class="chip" viewBox="0 0 28 28" width="28" height="28" aria-hidden="true"><circle cx="14" cy="14" r="13" fill="#0E1A13"/><path d="M14 1a13 13 0 0 1 0 26z" fill="#6FD395"/></svg><span>Orman</span></label><label><input type="radio" name="look" value="look-obsidian" data-src="assets/shots/tr-dark/look-obsidian-1600.webp" data-alt="Obsidyen teması"><svg class="chip" viewBox="0 0 28 28" width="28" height="28" aria-hidden="true"><circle cx="14" cy="14" r="13" fill="#08090A"/><path d="M14 1a13 13 0 0 1 0 26z" fill="#C9CDD8"/></svg><span>Obsidyen</span></label><label><input type="radio" name="look" value="look-titanium" data-src="assets/shots/tr-dark/look-titanium-1600.webp" data-alt="Titanyum teması"><svg class="chip" viewBox="0 0 28 28" width="28" height="28" aria-hidden="true"><circle cx="14" cy="14" r="13" fill="#2E2B28"/><path d="M14 1a13 13 0 0 1 0 26z" fill="#DBB68D"/></svg><span>Titanyum</span></label></fieldset>
+<fieldset><legend>Ortam</legend><label><input type="radio" name="look" value="scene-snow" data-scene="snow" data-light="assets/shots/tr-light/scene-snow-1600.webp" data-dark="assets/shots/tr-dark/scene-snow-1600.webp" data-alt="Kar ortamı"><span>Kar</span></label><label><input type="radio" name="look" value="scene-rain" data-scene="rain" data-light="assets/shots/tr-light/scene-rain-1600.webp" data-dark="assets/shots/tr-dark/scene-rain-1600.webp" data-alt="Yağmur ortamı"><span>Yağmur</span></label><label><input type="radio" name="look" value="scene-sakura" data-scene="sakura" data-light="assets/shots/tr-light/scene-sakura-1600.webp" data-dark="assets/shots/tr-dark/scene-sakura-1600.webp" data-alt="Sakura ortamı"><span>Sakura</span></label><label><input type="radio" name="look" value="scene-aurora" data-scene="aurora" data-light="assets/shots/tr-light/scene-aurora-1600.webp" data-dark="assets/shots/tr-dark/scene-aurora-1600.webp" data-alt="Aurora ortamı"><span>Aurora</span></label></fieldset>
+</form>
+<p class="quiet">On ortam vardır, hepsi kapalı gelir. Yalnız açık yeni sekmede çalışır; pilde ve “hareketi azalt” açıkken durağan kalır.</p></div>
+<figure><img data-wardrobe-view src="assets/shots/tr-light/look-porcelain-1600.webp" width="2880" height="1800" loading="lazy" decoding="async" alt="Porselen teması"><figcaption aria-live="polite" data-wardrobe-name>Porselen teması</figcaption></figure>
+</div>
+</section>
 
-  <section id="karsilastirma" aria-labelledby="karsilastirma-baslik">
-    <h2 id="karsilastirma-baslik">Gizlilik ve özellik karşılaştırması</h2>
-    <p class="muted">2026 ortasındaki varsayılan ayarlara göre. Sürümlerle değişebilir; güncel durum için her ürünün kendi belgelerine bakın. KUZGUN'un geride olduğu satırlar da tabloda.</p>
-    <div class="table-scroll" tabindex="0">
-      <table>
-        <thead>
-          <tr><th scope="col">Özellik</th><th scope="col" class="own">KUZGUN</th><th scope="col">Chrome</th><th scope="col">Edge</th><th scope="col">Brave</th><th scope="col">Firefox</th></tr>
-        </thead>
-        <tbody>
-          <tr><th scope="row">Kaynak kodu</th><td class="own">Açık (AGPL-3.0)</td><td>Kapalı (Chromium tabanlı)</td><td>Kapalı (Chromium tabanlı)</td><td>Açık (MPL 2.0)</td><td>Açık (MPL 2.0)</td></tr>
-          <tr><th scope="row">Reklam engelleme</th><td class="own">Açık</td><td>Yalnızca rahatsız edici reklamlar</td><td>Yerleşik engelleyici yok</td><td>Açık</td><td>Yerleşik engelleyici yok</td></tr>
-          <tr><th scope="row">İzleyici engelleme</th><td class="own">Açık</td><td>Kapalı</td><td>Açık (Dengeli)</td><td>Açık</td><td>Açık (Standart)</td></tr>
-          <tr><th scope="row">Üçüncü taraf çerezleri</th><td class="own">Engellenir</td><td>İzin verilir (Gizli pencere hariç)</td><td>Bilinen izleyiciler dışında izinli</td><td>Engellenir</td><td>Siteye göre ayrıştırılır</td></tr>
-          <tr><th scope="row">Parmak izi koruması</th><td class="own">Açık</td><td>Yok</td><td>Sınırlı</td><td>Açık</td><td>Kısmi</td></tr>
-          <tr><th scope="row">Geliştiriciye kullanım verisi</th><td class="own">Gönderilmez</td><td>Var, kısılabilir</td><td>Var, kısılabilir</td><td>Var, kapatılabilir</td><td>Var, kapatılabilir</td></tr>
-          <tr><th scope="row">Yer imi ve geçmiş ana parolayla şifreli</th><td class="own">Evet</td><td>Hayır</td><td>Hayır</td><td>Hayır</td><td>Hayır</td></tr>
-          <tr><th scope="row">Cihazlar arası eşitleme</th><td class="own">Elle: yerel ağ veya şifreli dosya</td><td>Var</td><td>Var</td><td>Var</td><td>Var</td></tr>
-          <tr><th scope="row">Eklenti desteği</th><td class="own">Sınırlı: yerel MV3, mağaza yok</td><td>Var</td><td>Var</td><td>Var</td><td>Var</td></tr>
-          <tr><th scope="row">Parola yöneticisi</th><td class="own">Var, elle doldurma</td><td>Var</td><td>Var</td><td>Var</td><td>Var</td></tr>
-          <tr><th scope="row">Platformlar</th><td class="own">Windows ve Android</td><td>Masaüstü ve mobil</td><td>Masaüstü ve mobil</td><td>Masaüstü ve mobil</td><td>Masaüstü ve mobil</td></tr>
-        </tbody>
-      </table>
-    </div>
+<section id="gizlilik" class="ledger" aria-labelledby="h-privacy">
+<div class="words"><h2 id="h-privacy">Cihazında kalan ve ağa çıkan</h2>
+<p>Bir tarayıcı ağa bağlanır. KUZGUN’un kendi kurduğu bağlantılar yazılıdır ve kapatılabilir.</p></div>
+<div class="stays"><h3>Cihazında kalır</h3><ul>
+<li>Kasa: yer imleri, geçmiş, parolalar, notlar</li>
+<li>Sayfa özeti ve ekrandan yazı okuma</li>
+<li>Açarsan yerel hafıza: okuduğun sayfaların şifreli kopyası</li>
+<li>Hata raporu: kaydetmeden önce tamamını görürsün, KUZGUN göndermez</li>
+</ul><p class="quiet">Çerezler ve önbellek Windows hesabınla korunur, kasayla şifrelenmez.</p></div>
+<div class="scroll" tabindex="0" role="region" aria-label="Ağ bağlantıları"><table>
+<thead><tr><th scope="col">Ne zaman</th><th scope="col">Kime</th><th scope="col">Kapatmak için</th></tr></thead>
+<tbody>
+<tr><th scope="row">Arama yapınca</th><td>Google veya DuckDuckGo</td><td>Ayarlar’dan seçilir</td></tr>
+<tr><th scope="row">Güncelleme ve filtre listesi, yaklaşık 6 saatte bir</th><td>GitHub</td><td>Kendiliğinden denetle</td></tr>
+<tr><th scope="row">Adres yazarken ön bağlantı</th><td>DNS çözücün</td><td>Hızlı ön-bağlantı; gizli sekmede hiç çalışmaz</td></tr>
+<tr><th scope="row">Şifreli DNS’i açarsan</th><td>Cloudflare, yanıt vermezse Google</td><td>Kapalı gelir</td></tr>
+<tr><th scope="row">Yapay zekâ araçlarını kullanınca</th><td>Senin çalıştırdığın model sunucusu, kendi ağında</td><td>Sunucu adresi yazmazsan kapalıdır</td></tr>
+</tbody></table></div>
+<p><a href="privacy.html">Bağlantıların tam listesi Gizlilik Politikası’nda</a></p>
+</section>
 
-    <h3>Hız ve bellek</h3>
-    <p>Ölçmediğimiz rakamı yazmıyoruz: yayımlanmış bir karşılaştırmalı hız veya RAM testimiz yok. Bilinen yapısal farklar şunlar:</p>
-    <ul>
-      <li>Sayfalar Windows'un <strong>Microsoft WebView2</strong> (Chromium) bileşeniyle çizilir; ayrı bir motor paketlenmediği için indirme küçüktür. Dosya boyutları aşağıda, doğrudan GitHub'dan gelir.</li>
-      <li>Motor Edge ile aynı olduğundan sayfa çizme hızında bir üstünlük iddia etmiyoruz. Engellenen istekler indirilmez.</li>
-      <li>Boştaki arka plan sekmeleri uyutulur; oyun modunda hemen uyutulur.</li>
-    </ul>
-  </section>
+<section class="gallery" aria-labelledby="h-gallery">
+<div class="words"><h2 id="h-gallery">Yakından bak</h2>
+<p>Bir resme dokun, büyüsün. Görünüm, sayfanın açık ya da koyu seçimini izler.</p></div>
+<ul><li><a href="assets/shots/tr-light/page-1600.webp" data-zoom="page" data-light="assets/shots/tr-light/page-1600.webp" data-dark="assets/shots/tr-dark/page-1600.webp"><picture><source data-look="dark" media="(prefers-color-scheme: dark)" srcset="assets/shots/tr-dark/page-960.webp 960w" sizes="(min-width: 900px) 600px, 94vw"><img src="assets/shots/tr-light/page-1600.webp" srcset="assets/shots/tr-light/page-960.webp 960w" sizes="(min-width: 900px) 600px, 94vw" width="2880" height="1800" alt="Sekmeler, adres alanı ve sayfa tek satırlık çubuğun altında." loading="lazy" decoding="async"></picture><strong>Sayfa</strong></a><p>Sekmeler, adres alanı ve sayfa tek satırlık çubuğun altında.</p></li>
+<li><a href="assets/shots/tr-light/shield-1600.webp" data-zoom="shield" data-light="assets/shots/tr-light/shield-1600.webp" data-dark="assets/shots/tr-dark/shield-1600.webp"><picture><source data-look="dark" media="(prefers-color-scheme: dark)" srcset="assets/shots/tr-dark/shield-960.webp 960w" sizes="(min-width: 900px) 600px, 94vw"><img src="assets/shots/tr-light/shield-1600.webp" srcset="assets/shots/tr-light/shield-960.webp 960w" sizes="(min-width: 900px) 600px, 94vw" width="2880" height="1800" alt="Bulunduğun sitede neyin durdurulduğu ve o siteye özel ayarlar." loading="lazy" decoding="async"></picture><strong>Kalkan</strong></a><p>Bulunduğun sitede neyin durdurulduğu ve o siteye özel ayarlar.</p></li>
+<li><a href="assets/shots/tr-light/private-1600.webp" data-zoom="private" data-light="assets/shots/tr-light/private-1600.webp" data-dark="assets/shots/tr-dark/private-1600.webp"><picture><source data-look="dark" media="(prefers-color-scheme: dark)" srcset="assets/shots/tr-dark/private-960.webp 960w" sizes="(min-width: 900px) 600px, 94vw"><img src="assets/shots/tr-light/private-1600.webp" srcset="assets/shots/tr-light/private-960.webp 960w" sizes="(min-width: 900px) 600px, 94vw" width="2880" height="1800" alt="Geçmişe ve oturuma yazılmaz; sekme şeridinde ayrı renkle durur." loading="lazy" decoding="async"></picture><strong>Gizli sekme</strong></a><p>Geçmişe ve oturuma yazılmaz; sekme şeridinde ayrı renkle durur.</p></li>
+<li><a href="assets/shots/tr-light/xray-1600.webp" data-zoom="xray" data-light="assets/shots/tr-light/xray-1600.webp" data-dark="assets/shots/tr-dark/xray-1600.webp"><picture><source data-look="dark" media="(prefers-color-scheme: dark)" srcset="assets/shots/tr-dark/xray-960.webp 960w" sizes="(min-width: 900px) 600px, 94vw"><img src="assets/shots/tr-light/xray-1600.webp" srcset="assets/shots/tr-light/xray-960.webp 960w" sizes="(min-width: 900px) 600px, 94vw" width="2880" height="1800" alt="Sayfanın geçen ve durdurulan isteklerini türüne göre canlı gösterir." loading="lazy" decoding="async"></picture><strong>X-Ray</strong></a><p>Sayfanın geçen ve durdurulan isteklerini türüne göre canlı gösterir.</p></li>
+<li><a href="assets/shots/tr-light/draw-1600.webp" data-zoom="draw" data-light="assets/shots/tr-light/draw-1600.webp" data-dark="assets/shots/tr-dark/draw-1600.webp"><picture><source data-look="dark" media="(prefers-color-scheme: dark)" srcset="assets/shots/tr-dark/draw-960.webp 960w" sizes="(min-width: 900px) 600px, 94vw"><img src="assets/shots/tr-light/draw-1600.webp" srcset="assets/shots/tr-light/draw-960.webp 960w" sizes="(min-width: 900px) 600px, 94vw" width="2880" height="1800" alt="Karartılan yer dışa aktarılan dosyada bulunmaz; üstüne kutu çizilmez." loading="lazy" decoding="async"></picture><strong>Çizim ve karartma</strong></a><p>Karartılan yer dışa aktarılan dosyada bulunmaz; üstüne kutu çizilmez.</p></li>
+<li><a href="assets/shots/tr-light/themes-1600.webp" data-zoom="themes" data-light="assets/shots/tr-light/themes-1600.webp" data-dark="assets/shots/tr-dark/themes-1600.webp"><picture><source data-look="dark" media="(prefers-color-scheme: dark)" srcset="assets/shots/tr-dark/themes-960.webp 960w" sizes="(min-width: 900px) 600px, 94vw"><img src="assets/shots/tr-light/themes-1600.webp" srcset="assets/shots/tr-light/themes-960.webp 960w" sizes="(min-width: 900px) 600px, 94vw" width="2880" height="1800" alt="Renk, köşe, yoğunluk, yazı boyutu ve hareket." loading="lazy" decoding="async"></picture><strong>Tema Stüdyosu</strong></a><p>Renk, köşe, yoğunluk, yazı boyutu ve hareket.</p></li>
+<li><a href="assets/shots/tr-light/atmosphere-panel-1600.webp" data-zoom="atmosphere-panel" data-light="assets/shots/tr-light/atmosphere-panel-1600.webp" data-dark="assets/shots/tr-dark/atmosphere-panel-1600.webp"><picture><source data-look="dark" media="(prefers-color-scheme: dark)" srcset="assets/shots/tr-dark/atmosphere-panel-960.webp 960w" sizes="(min-width: 900px) 600px, 94vw"><img src="assets/shots/tr-light/atmosphere-panel-1600.webp" srcset="assets/shots/tr-light/atmosphere-panel-960.webp 960w" sizes="(min-width: 900px) 600px, 94vw" width="2880" height="1800" alt="Duvar kâğıdı, ortam ve görünen bölümler aynı yerde." loading="lazy" decoding="async"></picture><strong>Yeni sekmeyi düzenle</strong></a><p>Duvar kâğıdı, ortam ve görünen bölümler aynı yerde.</p></li>
+<li><a href="assets/shots/tr-light/settings-vault-1600.webp" data-zoom="settings-vault" data-light="assets/shots/tr-light/settings-vault-1600.webp" data-dark="assets/shots/tr-dark/settings-vault-1600.webp"><picture><source data-look="dark" media="(prefers-color-scheme: dark)" srcset="assets/shots/tr-dark/settings-vault-960.webp 960w" sizes="(min-width: 900px) 600px, 94vw"><img src="assets/shots/tr-light/settings-vault-1600.webp" srcset="assets/shots/tr-light/settings-vault-960.webp 960w" sizes="(min-width: 900px) 600px, 94vw" width="2880" height="1800" alt="Yedek, kurtarma parçaları ve otomatik kilit." loading="lazy" decoding="async"></picture><strong>Kasa ayarları</strong></a><p>Yedek, kurtarma parçaları ve otomatik kilit.</p></li></ul>
+<dialog data-viewer aria-label="Büyük resim"><figure><img alt="" width="2880" height="1800"><figcaption></figcaption></figure>
+<div class="viewer-bar"><button type="button" data-step="-1">Önceki</button><span data-count></span><button type="button" data-step="1">Sonraki</button><button type="button" data-close>Kapat</button></div></dialog>
+</section>
 
-  <section id="indir" aria-labelledby="indir-baslik">
-    <h2 id="indir-baslik">İndir</h2>
-    <p class="muted">Windows için kurulum programı, MSI ve taşınabilir sürüm; Android için işlemci türüne göre APK (çoğu telefonda arm64). Android’de APK’yı açarken “bilinmeyen kaynaklardan yükleme” izni istenir; KUZGUN güncellemeyi indirmeden önce paket adını ve imzayı denetler.</p>
-    <div id="download-body" aria-live="polite">
-      <p>Son sürüm bilgisi alınıyor…</p>
-    </div>
-    <noscript><p>JavaScript kapalıysa dosyaları <a href="https://github.com/itsemreyldz/kuzgun/releases/latest">GitHub Releases</a> sayfasından indirebilirsiniz.</p></noscript>
+<section id="karsilastirma" class="fit" aria-labelledby="h-fit">
+<h2 id="h-fit">KUZGUN sana uyar mı?</h2>
+<div class="fit-yes"><h3>Uyar</h3><ul>
+<li>Verini bir hesaba bağlamadan kendi bilgisayarında tutmak istiyorsan</li>
+<li>Korumaları görmek ve site site ayarlamak istiyorsan</li>
+<li>Kaynak kodunu okuyabileceğin bir tarayıcı arıyorsan</li></ul></div>
+<div class="fit-no"><h3>Henüz uymaz</h3><ul>
+<li>macOS, Linux veya iPhone kullanıyorsan</li>
+<li>Bulut üzerinden sürekli eşitleme bekliyorsan: eşitlemeyi sen başlatırsın, aynı ağda veya şifreli dosyayla</li>
+<li>Çok sayıda Chrome eklentisine bağlıysan: destek sınırlıdır, mağaza yoktur</li></ul></div>
+<div class="needs"><h3>Şarta bağlı özellikler</h3><dl>
+<div><dt>Parmak iziyle açma</dt><dd>Windows Hello parmak izi okuyucusu ister. Farklı okuyucularda henüz denenmedi.</dd></div>
+<div><dt>Özet dışındaki yapay zekâ araçları</dt><dd>Kendi model sunucunu ister (örneğin Ollama). Sayfa ajanı basmadan ve yazmadan önce her seferinde sorar.</dd></div>
+<div><dt>Telefona dosya aktarma</dt><dd>Aynı ağda, QR koduyla. Aktarım şifresizdir; güvenmediğin ağda kullanma.</dd></div>
+<div><dt>Ses ve video dönüştürme</dt><dd>Bilgisayarında FFmpeg kurulu olmalıdır.</dd></div></dl></div>
+</section>
 
-    <h3>İndirdiğiniz dosyayı doğrulayın</h3>
-    <p>PowerShell'de dosyanın bulunduğu klasörde çalıştırın ve çıkan değeri yukarıdaki SHA-256 özetiyle karşılaştırın:</p>
-    <pre><code>Get-FileHash .\indirdiginiz-dosya -Algorithm SHA256</code></pre>
+<section class="story side update" aria-labelledby="h-update">
+<div class="words"><h2 id="h-update">Güncelleme, sen hazır olunca</h2>
+<p>KUZGUN yeni sürümü arka planda bulur, imzasını doğrular ve kurmadan önce sorar. İmzası tutmayan dosya uygulanmaz.</p>
+<p>2.0.1’den gelenler kasalarını ve alışık oldukları düzeni korur; sade Lykia düzenine tek dokunuşla geçilir.</p></div>
+<figure><picture><source data-look="dark" media="(prefers-color-scheme: dark)" srcset="assets/shots/tr-dark/update-ready-960.webp 960w, assets/shots/tr-dark/update-ready-1600.webp 1600w" sizes="(min-width: 900px) 700px, 94vw"><img src="assets/shots/tr-light/update-ready-1600.webp" srcset="assets/shots/tr-light/update-ready-960.webp 960w, assets/shots/tr-light/update-ready-1600.webp 1600w" sizes="(min-width: 900px) 700px, 94vw" width="2880" height="1800" alt="Yazılım güncelleme ekranı: güncelleme hazır, imzası doğrulandı" loading="lazy" decoding="async"></picture></figure>
+</section>
 
-    <div class="notice" role="note">
-      <h3>Windows SmartScreen uyarısı</h3>
-      <p>Kurulum dosyaları bir kod imzalama sertifikasıyla imzalanmamışsa Windows, <strong>"Windows kişisel bilgisayarınızı korudu"</strong> uyarısını gösterebilir. Bu, yayıncının Windows tarafından henüz tanınmadığı anlamına gelir. Önce SHA-256 özetini doğrulayın; eşleşiyorsa <strong>Ek bilgi → Yine de çalıştır</strong> seçeneğini kullanın. Eşleşmiyorsa dosyayı çalıştırmayın.</p>
-    </div>
-  </section>
+<section id="indir" class="download" aria-labelledby="h-download">
+<h2 id="h-download">KUZGUN 2.0.1 indir</h2>
+<p>Kararlı sürüm, 10 Aralık 2026. Windows 10 ve 11, 64 bit; Microsoft Edge WebView2 bileşeni gerekir ve çoğu bilgisayarda hazır gelir.</p>
+<ul class="files">
+<li><div><h3>Kurulum programı</h3><p>Çoğu kişi için. Yeni sürümü kendi bulur, kurmadan sorar.</p></div><a class="button" href="https://github.com/itsemreyldz/kuzgun/releases/download/v2.0.1/KUZGUN_2.0.1_x64-setup.exe">İndir<span class="size">7,7 MB</span></a><p class="hash"><span>SHA-256</span> <code>3ebb8a011b7766aa8f3901573a266a68f79af274d8789cc0e7ec3502785895fd</code></p></li>
+<li><div><h3>MSI paketi</h3><p>Toplu kurulum için. Kurulum ekranı Türkçedir.</p></div><a class="button" href="https://github.com/itsemreyldz/kuzgun/releases/download/v2.0.1/KUZGUN_2.0.1_x64_tr-TR.msi">İndir<span class="size">10,8 MB</span></a><p class="hash"><span>SHA-256</span> <code>c5b3fc58acc87e8e8a4f7b215aed3c2351fcfcb3c27df63daf0796560889d058</code></p></li>
+<li><div><h3>Taşınabilir ZIP</h3><p>Kurulum istemez, verisini kendi klasöründe tutar. Yeni sürümü haber verir ama kurmaz.</p></div><a class="button" href="https://github.com/itsemreyldz/kuzgun/releases/download/v2.0.1/KUZGUN-portable-2.0.1.zip">İndir<span class="size">10,1 MB</span></a><p class="hash"><span>SHA-256</span> <code>972eb6576d184b845ef2d84514d9d53e845f5beb6861f1fc840ea0fdf8feccf8</code></p></li>
+</ul>
+<div class="notes">
+<div><h3>İmza durumu</h3><p>Paketlerde henüz Windows kod imzalama sertifikası yok; Windows bu yüzden bilinmeyen yayımcı uyarısı gösterebilir. Uygulama içi güncellemeler ayrıca Ed25519 imzasıyla denetlenir.</p></div>
+<div><h3>İndirdiğin dosyayı denetle</h3><p>PowerShell’de çalıştır ve çıkan özeti yukarıdakiyle karşılaştır. Aynı değilse dosyayı açma, sil.</p><pre><code>Get-FileHash .\KUZGUN_2.0.1_x64-setup.exe -Algorithm SHA256</code></pre><p><a href="https://github.com/itsemreyldz/kuzgun/releases/download/v2.0.1/SHA256SUMS.txt">SHA256SUMS.txt</a></p></div>
+<div><h3>Android</h3><p>Android uygulaması deneme aşamasındadır. APK’lar geçici bir anahtarla imzalıdır; sonraki sürüme güncellenemeyebilir. <a href="https://github.com/itsemreyldz/kuzgun/releases/tag/v2.0.1">2.0.1 dosyalarını gör</a></p></div>
+</div>
+</section>
 
-  <section id="yol-haritasi" aria-labelledby="yol-baslik">
-    <h2 id="yol-baslik">Yol haritası</h2>
-    <p class="muted">Aşağıdakiler henüz uygulamada yok. Tarih sözü vermiyoruz. <span id="roadmap-updated"></span></p>
-    <ul id="roadmap-list" class="grid three" aria-live="polite">
-      <li class="card">Yükleniyor…</li>
-    </ul>
-  </section>
+<section id="yenilikler" class="news" aria-labelledby="h-news">
+<h2 id="h-news">Sırada: KUZGUN Lykia</h2>
+<p>Üçüncü kuşak hazırlanıyor ve henüz indirilemez. Bu sayfadaki görüntüler ondan. Kararlı sürümü bugün kurarsan Lykia yayımlanınca kasanla birlikte geçersin.</p>
+<ul class="plain two">
+<li>Adres alanını ve sekmeleri birleştiren tek satırlık çubuk</li>
+<li>On iki tema, kendi duvar kâğıdın ve on ortam</li>
+<li>Site izinlerini “bu kez” verebilme</li>
+<li>Çizim, karartma ve PDF işaretleme</li>
+<li>Adlandırılmış oturumlar ve çökmeden sonra geri dönüş</li>
+<li>Sürüm yerine tarih söyleyen sakin güncelleme ekranı</li>
+</ul>
+<p><a href="https://github.com/itsemreyldz/kuzgun/releases">Yayımlanan sürümler</a></p>
+</section>
+
+<section id="yol-haritasi" class="road" aria-labelledby="h-road">
+<h2 id="h-road">Üzerinde çalıştıklarımız</h2>
+<p>Bunlar henüz tamamlanmadı ve tarih sözü vermiyoruz.</p>
+<ul class="plain two">
+<li>Windows kod imzalama sertifikası</li>
+<li>Şifrelemenin bağımsız incelemesi</li>
+<li>Android için kalıcı imza anahtarı ve daha çok cihazda deneme</li>
+<li>Ekran okuyucularla kullanıcı denemeleri</li>
+</ul>
+</section>
+
+<section id="sss" class="faq" aria-labelledby="h-faq">
+<h2 id="h-faq">Sık sorulanlar</h2>
+<details><summary>Ücretli mi?</summary><p>Hayır. KUZGUN ücretsizdir ve <a href="https://github.com/itsemreyldz/kuzgun/blob/main/LICENSE">AGPL-3.0</a> lisanslı özgür yazılımdır.</p></details>
+<details><summary>Kendi motoru mu var?</summary><p>Hayır. Windows’ta sayfaları Microsoft Edge WebView2 çizer; motorun güvenlik güncellemeleri Microsoft’tan gelir. KUZGUN’un payı kasa, Kalkan ve arayüzdür. Motorun SmartScreen adres denetimi, adresler Microsoft’a sorulmasın diye kapalıdır; bu yüzden onun zararlı site uyarılarını da almazsın.</p></details>
+<details><summary>Beni anonim yapar mı?</summary><p>Hayır. İzlenmeyi zorlaştırır ama IP adresini gizlemez ve VPN değildir.</p></details>
+<details><summary>Parolalarımı başka tarayıcıdan taşıyabilir miyim?</summary><p>Evet. Eski tarayıcından CSV olarak dışa aktarıp KUZGUN’da o dosyayı seçersin. Yer imleri ve açık sekmeler Chrome, Edge, Brave ve Firefox’tan doğrudan alınır. İşin bitince CSV dosyasını sil; içinde parolaların açık yazılıdır.</p></details>
+<details><summary>Kaldırırsam kasam silinir mi?</summary><p>Kendiliğinden silinmez. Kaldırma programı ayrıca sorar ve hazır seçili yanıt “Hayır”dır.</p></details>
+<details><summary>Yardımı nereden alırım?</summary><p>Hata ve soruların için <a href="https://github.com/itsemreyldz/kuzgun/issues">GitHub’da kayıt aç</a>. Parola, kasa dosyası veya kişisel bilgi ekleme. Güvenlik açığını herkese açık yazma, <a href="https://github.com/itsemreyldz/kuzgun/security/advisories/new">özel bildir</a>.</p></details>
+</section>
 </main>
-
-<footer>
-  <a href="privacy.html">Gizlilik Politikası</a> • <a href="terms.html">Kullanım Şartları</a> • <a href="https://github.com/itsemreyldz/kuzgun">Kaynak kodu</a> • <a href="https://github.com/itsemreyldz/kuzgun/security/advisories/new">Güvenlik açığı bildir</a>
+<footer class="foot">
+<div class="foot-in">
+<p class="brand"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true" focusable="false"><path fill="currentColor" fill-rule="evenodd" d="M0.75 43.5C3.25 27 8.75 14.5 17.75 8.25C21.25 5.75 25 5 28.5 5.5C29.65 5.7 30.75 6.3 31.75 7.15C37.75 8 43.25 11.5 47.25 19C40.5 17.5 34.5 17.5 28 19.25L43.75 21.5C39.5 24.75 34.75 26 30 25.5L31.25 31.75L25.75 29.75L25.5 36.5L20.25 34C18.5 38.75 15.25 41.75 10.75 43.5Z"/></svg><span>KUZGUN</span></p>
+<nav aria-label="Alt bağlantılar">
+<a href="#yenilikler">Yenilikler</a>
+<a href="https://github.com/itsemreyldz/kuzgun">Kaynak kodu</a>
+<a href="https://github.com/itsemreyldz/kuzgun/blob/main/LICENSE">Lisans</a>
+<a href="https://github.com/itsemreyldz/kuzgun/issues">Hata bildir</a>
+<a href="https://github.com/itsemreyldz/kuzgun/security/advisories/new">Güvenlik açığını özel bildir</a>
+<a href="privacy.html">Gizlilik Politikası</a>
+<a href="terms.html">Kullanım Şartları</a>
+</nav>
+<p class="quiet">Bu site çerez, analitik ve üçüncü taraf dosyası kullanmaz.</p>
+</div>
 </footer>
 </body>
 </html>

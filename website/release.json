@@ -1,0 +1,31 @@
+{
+  "version": "2.0.1",
+  "date": "2026-12-10",
+  "lykia": false,
+  "files": [
+    {
+      "kind": "setup",
+      "name": "KUZGUN_2.0.1_x64-setup.exe",
+      "size": 8028440,
+      "sha256": "3ebb8a011b7766aa8f3901573a266a68f79af274d8789cc0e7ec3502785895fd"
+    },
+    {
+      "kind": "msi",
+      "name": "KUZGUN_2.0.1_x64_tr-TR.msi",
+      "size": 11337728,
+      "sha256": "c5b3fc58acc87e8e8a4f7b215aed3c2351fcfcb3c27df63daf0796560889d058"
+    },
+    {
+      "kind": "portable",
+      "name": "KUZGUN-portable-2.0.1.zip",
+      "size": 10570140,
+      "sha256": "972eb6576d184b845ef2d84514d9d53e845f5beb6861f1fc840ea0fdf8feccf8"
+    },
+    {
+      "kind": "sums",
+      "name": "SHA256SUMS.txt",
+      "size": 434,
+      "sha256": "bf1290939a22b3d426be07c07389dd79861c7146c98febc889832ac8838d2bc8"
+    }
+  ]
+}

@@ -1,87 +1,109 @@
-// Fills the two live parts of the page: the downloads and the roadmap.
-// Remote text only ever reaches the page through textContent.
-import { formatSize, loadRelease, RELEASES_URL } from './release.js';
+// The parts of the site that answer the visitor. Everything can be read without this file.
+const $ = (selector, from = document) => from.querySelector(selector);
+const all = (selector, from = document) => [...from.querySelectorAll(selector)];
+const look = window.kzLook;
 
-function el(tag, attrs = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, value);
-  node.append(...children);
-  return node;
+// Light and dark.
+const button = $('[data-theme-switch]');
+const name = () => {
+  const next = look.current() === 'dark' ? 'light' : 'dark';
+  button.setAttribute('aria-label', button.dataset[next]);
+  button.title = button.dataset[next];
+};
+button.hidden = false;
+button.addEventListener('click', () => look.set(look.current() === 'dark' ? 'light' : 'dark'));
+addEventListener('look', name);
+name();
+
+// The other language opens at the same section.
+const language = $('[data-language]');
+language.addEventListener('click', () => {
+  const passed = all('main > section').filter((s) => s.getBoundingClientRect().top < innerHeight / 2);
+  const at = passed.length;
+  const id = passed.at(-1)?.id;
+  if (at > 1) language.hash = id || `bolum-${at}`;
+});
+const numbered = /^#bolum-(\d+)$/.exec(location.hash);
+if (numbered) all('main > section')[numbered[1] - 1]?.scrollIntoView();
+
+// The menu of small screens closes once it was used.
+const menu = $('.menu');
+menu.addEventListener('click', (e) => e.target.closest('a') && menu.removeAttribute('open'));
+menu.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || !menu.open) return;
+  menu.open = false;
+  $('summary', menu).focus();
+});
+document.addEventListener('click', (e) => menu.contains(e.target) || menu.removeAttribute('open'));
+
+// Light beside dark: one line between two pictures.
+const compare = $('[data-compare]');
+if (compare) {
+  const range = $('input', compare);
+  range.hidden = false;
+  range.addEventListener('input', () => compare.style.setProperty('--at', `${range.value}%`));
 }
 
-const releasesLink = (text) => el('a', { href: RELEASES_URL }, text);
+// Themes and atmospheres on one picture.
+const wardrobe = $('[data-wardrobe]');
+if (wardrobe) {
+  const view = $('[data-wardrobe-view]');
+  const caption = $('[data-wardrobe-name]');
+  let turn = 0;
+  const show = async () => {
+    const { dataset } = $('input:checked', wardrobe);
+    const mine = ++turn;
+    const next = new Image();
+    next.src = dataset.scene ? dataset[look.current()] : dataset.src;
+    await next.decode().catch(() => {});
+    // A slower picture never replaces the one chosen after it.
+    if (mine !== turn) return;
+    view.src = next.src;
+    view.alt = caption.textContent = dataset.alt;
+  };
+  wardrobe.hidden = false;
+  wardrobe.addEventListener('change', show);
+  addEventListener('look', () => $('input:checked', wardrobe).dataset.scene && show());
+}
 
-function fileCard(file) {
-  const card = el(
-    'li',
-    { class: 'card download' },
-    el('h3', {}, file.label),
-    el('p', { class: 'muted mono' }, `${file.name} • ${formatSize(file.size)}`),
-    el('a', { class: file.kind === 'setup' ? 'button primary' : 'button', href: file.url }, 'İndir'),
+// The gallery, one picture at a time.
+const viewer = $('[data-viewer]');
+if (viewer) {
+  const links = all('[data-zoom]');
+  const picture = $('img', viewer);
+  let at = 0;
+  const show = (index) => {
+    at = (index + links.length) % links.length;
+    const link = links[at];
+    picture.src = link.dataset[look.current()];
+    picture.alt = $('img', link).alt;
+    $('figcaption', viewer).textContent = link.nextElementSibling.textContent;
+    $('[data-count]', viewer).textContent = `${at + 1} / ${links.length}`;
+  };
+  links.forEach((link, i) =>
+    link.addEventListener('click', (e) => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+      e.preventDefault();
+      show(i);
+      viewer.showModal();
+    }),
   );
-  if (!file.sha256) {
-    card.append(el('p', { class: 'muted' }, 'Bu dosya için SHA-256 özeti yayımlanmamış.'));
-    return card;
-  }
-  const copy = el('button', { type: 'button', class: 'button small', 'aria-label': `${file.name} özetini kopyala` }, 'Özeti kopyala');
-  copy.addEventListener('click', async () => {
-    try {
-      await navigator.clipboard.writeText(file.sha256);
-      copy.textContent = 'Kopyalandı';
-    } catch {
-      copy.textContent = 'Kopyalanamadı';
-    }
+  viewer.addEventListener('click', (e) => {
+    const step = e.target.closest('[data-step]');
+    if (step) show(at + Number(step.dataset.step));
+    else if (e.target.closest('[data-close]') || e.target === viewer) viewer.close();
   });
-  card.append(el('p', { class: 'label' }, 'SHA-256'), el('code', { class: 'hash' }, file.sha256), copy);
-  return card;
+  viewer.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowLeft') show(at - 1);
+    if (e.key === 'ArrowRight') show(at + 1);
+  });
+  viewer.addEventListener('close', () => links[at].focus());
+  let from = null;
+  picture.addEventListener('pointerdown', (e) => (from = e.clientX));
+  picture.addEventListener('pointerup', (e) => {
+    const moved = from === null ? 0 : e.clientX - from;
+    from = null;
+    if (Math.abs(moved) > 40) show(at + (moved < 0 ? 1 : -1));
+  });
+  picture.addEventListener('dragstart', (e) => e.preventDefault());
 }
-
-async function showDownloads() {
-  const box = document.getElementById('download-body');
-  if (!box) return;
-  const result = await loadRelease();
-  if (result.state === 'none') {
-    box.replaceChildren(el('p', {}, 'Henüz yayımlanmış bir sürüm yok. İlk sürüm ', releasesLink('GitHub Releases'), ' sayfasında görünecek.'));
-    return;
-  }
-  if (result.state === 'error') {
-    box.replaceChildren(el('p', {}, 'Sürüm bilgisi şu anda alınamadı. Dosyalar ve özetler ', releasesLink('GitHub Releases'), ' sayfasında.'));
-    return;
-  }
-  const { release } = result;
-  const date = release.date ? new Date(release.date).toLocaleDateString('tr-TR', { dateStyle: 'long' }) : '';
-  box.replaceChildren(
-    el('p', {}, el('strong', {}, `Son sürüm ${release.version}`), date ? ` • ${date}` : ''),
-    el('ul', { class: 'grid three' }, ...release.files.map(fileCard)),
-  );
-}
-
-const STATUS = { planned: 'Planlandı', active: 'Geliştiriliyor', shipped: 'Yayımlandı' };
-
-async function showRoadmap() {
-  const list = document.getElementById('roadmap-list');
-  if (!list) return;
-  try {
-    const res = await fetch('roadmap.json', { cache: 'no-cache' });
-    if (!res.ok) throw new Error(String(res.status));
-    const roadmap = await res.json();
-    list.replaceChildren(
-      ...roadmap.items.map((item) =>
-        el(
-          'li',
-          { class: 'card' },
-          el('span', { class: `badge ${item.status}` }, STATUS[item.status] ?? item.status),
-          el('h3', {}, item.title),
-          el('p', { class: 'muted' }, item.summary),
-        ),
-      ),
-    );
-    document.getElementById('roadmap-updated').textContent =
-      `Son güncelleme: ${new Date(roadmap.updated).toLocaleDateString('tr-TR', { dateStyle: 'long' })}`;
-  } catch {
-    list.replaceChildren(el('li', { class: 'card' }, 'Yol haritası yüklenemedi.'));
-  }
-}
-
-showDownloads();
-showRoadmap();

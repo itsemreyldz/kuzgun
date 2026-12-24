@@ -1,32 +1,24 @@
 # KUZGUN web sitesi
 
-Ana projeden bağımsız, statik bir site: derleme adımı, sunucu, çerez, analitik ve uzaktan yazı
-tipi yoktur. Tüm yollar görelidir; alan adının kökünde de alt klasörde de çalışır.
+Statik, iki dilli (Türkçe kökte, İngilizce `en/`) bir site: sunucu, çerez, analitik, uzaktan yazı tipi ve üçüncü taraf isteği yoktur.
+Sayfalar `tools/` içindeki kaynaklardan üretilir ve üretilmiş halleri depoya konur; barındırma derleme adımı istemez.
 
-## Yayımlama
-
-**Cloudflare Workers (statik varlıklar):** kökteki `wrangler.jsonc` bu klasörü yayımlar
-(`npx wrangler deploy` veya Cloudflare panelinden depoyu bağlayın). Yayımlanmayacak dosyalar
-`.assetsignore` içindedir.
-
-**Cloudflare Pages:** depoyu bağlayın; "Build command" boş, "Build output directory" `website`.
-
-**GitHub Pages:** Pages kaynağını "GitHub Actions" yapın ve `website/` klasörünü
-`actions/upload-pages-artifact` ile yükleyip `actions/deploy-pages` ile yayımlayan bir iş akışı
-ekleyin. (Dal üzerinden yayın yalnızca kök veya `docs/` klasörünü destekler.)
-
-## Güncelleme
+```bash
+node website/tools/build.mjs                   # sayfaları yeniden yazar
+node --test "website/test/*.test.mjs"
+```
 
 | Ne | Nereden |
 |---|---|
-| İndirme bölümü | Ziyaretçinin tarayıcısı GitHub Releases API'sinden okur; elle güncellenmez. |
-| Yol haritası | `roadmap.json` (`status`: `planned`, `active`, `shipped`). |
-| Gizlilik ve şartlar | Kökteki `PRIVACY.md` / `TERMS.md`, ardından `node website/tools/build-legal.mjs`. |
-| Karşılaştırma tablosu | `index.html`; yalnızca doğrulanabilir özellikler yazılır, ölçülmemiş rakam konmaz. |
+| Ana sayfanın metni (iki dil yan yana) | `tools/home.mjs` |
+| Ortak çerçeve: üst ve alt bölüm, başlık etiketleri | `tools/frame.mjs` |
+| İndirme bölümü | `release.json`; `node website/tools/pin-release.mjs v2.0.1` GitHub'da **yayımlanmış** kararlı sürümden yazar |
+| Gizlilik ve şartlar | kökteki `PRIVACY.md` / `TERMS.md` ve `docs/legal/*.en.md` |
+| Ekran görüntüleri | `node e2e/scripts/site-shots.mjs <tr\|en> <light\|dark> <klasör>` (yapay profil), ardından `node website/tools/pictures.mjs <klasör>` |
 
-## Deneme
+Yeni bir kararlı sürüm yayımlanınca: `pin-release.mjs`, `build.mjs`, testler, gönderim. Sürüm yayımlanmadan `release.json` değiştirilmez.
 
-```bash
-node --test "website/test/*.test.mjs"
-python -m http.server 8080 --directory website
-```
+## Yayımlama
+
+Kökteki `wrangler.jsonc` bu klasörü Cloudflare Workers'ta statik varlık olarak yayımlar; depo bağlı olduğu için `main` dalına giden her gönderim
+siteyi günceller. Yayımlanmayacak dosyalar `.assetsignore` içindedir. Tüm yollar görelidir (yalnız `404.html` kökten başlar).

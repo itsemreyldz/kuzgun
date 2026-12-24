@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<title>Privacy Policy — KUZGUN</title>
+<meta name="description" content="What KUZGUN stores and which connections it makes.">
+<link rel="canonical" href="https://kuzgun.itsemreyldz.workers.dev/en/privacy">
+<link rel="alternate" hreflang="tr" href="https://kuzgun.itsemreyldz.workers.dev/privacy">
+<link rel="alternate" hreflang="en" href="https://kuzgun.itsemreyldz.workers.dev/en/privacy">
+<link rel="alternate" hreflang="x-default" href="https://kuzgun.itsemreyldz.workers.dev/en/privacy">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="KUZGUN">
+<meta property="og:title" content="Privacy Policy — KUZGUN">
+<meta property="og:description" content="What KUZGUN stores and which connections it makes.">
+<meta property="og:url" content="https://kuzgun.itsemreyldz.workers.dev/en/privacy">
+<meta property="og:locale" content="en_US">
+<meta property="og:image" content="https://kuzgun.itsemreyldz.workers.dev/assets/share-en.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="KUZGUN Lykia: Your browser, on your terms">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../assets/kuzgun-icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/theme.js"></script>
+<script src="../assets/app.js" defer></script>
+</head>
+<body class="document">
+<a class="skip" href="#content">Skip to content</a>
+<header class="bar">
+<div class="bar-in">
+<a class="brand" href="index.html"><svg viewBox="0 0 48 48" width="26" height="26" aria-hidden="true" focusable="false"><path fill="currentColor" fill-rule="evenodd" d="M0.75 43.5C3.25 27 8.75 14.5 17.75 8.25C21.25 5.75 25 5 28.5 5.5C29.65 5.7 30.75 6.3 31.75 7.15C37.75 8 43.25 11.5 47.25 19C40.5 17.5 34.5 17.5 28 19.25L43.75 21.5C39.5 24.75 34.75 26 30 25.5L31.25 31.75L25.75 29.75L25.5 36.5L20.25 34C18.5 38.75 15.25 41.75 10.75 43.5Z"/></svg><span>KUZGUN</span></a>
+<nav class="wide" aria-label="Site">
+<a href="index.html#ozellikler">Features</a>
+<a href="index.html#gorunum">Appearance</a>
+<a href="index.html#gizlilik">Privacy</a>
+<a href="index.html#indir">Download</a>
+<a href="https://github.com/itsemreyldz/kuzgun">GitHub</a>
+</nav>
+<div class="choices">
+<button type="button" class="theme" data-theme-switch data-light="Switch to light" data-dark="Switch to dark" hidden><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 3a7 7 0 0 1 0 14z" fill="currentColor"/></svg></button>
+<a class="lang" data-language href="../privacy.html" lang="tr" hreflang="tr">Türkçe</a>
+<details class="menu"><summary>Menu</summary><nav aria-label="Site menu">
+<a href="index.html#ozellikler">Features</a>
+<a href="index.html#gorunum">Appearance</a>
+<a href="index.html#gizlilik">Privacy</a>
+<a href="index.html#indir">Download</a>
+<a href="https://github.com/itsemreyldz/kuzgun">GitHub</a>
+</nav></details>
+</div>
+</div>
+</header>
+<main id="content">
+<h1>Privacy Policy — KUZGUN</h1>
+<p>Last updated: 24 December 2026</p>
+<p>This is a translation. If it differs from the <a href="https://github.com/itsemreyldz/kuzgun/blob/main/PRIVACY.md">Turkish original</a>, the Turkish text applies.</p>
+<h2>In short</h2>
+<p>KUZGUN has no server. The app sends no telemetry, usage statistics, crash reports, advertising identifier or similar data to its developers or to anyone else. No account is created.</p>
+<p>A browser still connects to the network. Every connection that KUZGUN <strong>makes itself or routes on your behalf</strong> is written below.</p>
+<h2>What is stored on your device</h2>
+<div class="scroll" tabindex="0" role="region" aria-label="Data"><table>
+<thead><tr><th>Data</th><th>Where</th><th>Protection</th></tr></thead>
+<tbody>
+<tr><td>Bookmarks (with their notes and card covers), history, session, postponed tabs, Quick Dock list, sites you pinned to the home page and news feed addresses, daily block counts, settings, site exceptions, lists of sites to clear on closing and of addresses you block, the address you gave for e-mail aliases, CSS and JavaScript you wrote for sites, work canvas boards (notes, quotations, tables, addresses), workflows you saved, research topics and the last 30 reports, records of the built-in add-ons (product prices, bibliography, flash cards, sites closed during focus, feed addresses read, your portfolio, tunnel addresses), tools and themes you installed from the store or a file, hardware profile seed</td><td>Vault file</td><td>Argon2id + XChaCha20-Poly1305. The master password cannot be recovered.</td></tr>
+<tr><td>Passwords you save, user names, verification keys, encrypted notes, payment cards (the security code is not stored), passkeys you create in KUZGUN and the key that signs proof files</td><td>Vault file</td><td>The same encryption. Cannot be read while the vault is locked.</td></tr>
+<tr><td>The vault of the second (decoy) password, if you set one up</td><td>A separate vault folder</td><td>The same encryption. Someone who examines the disk can see that there is a second vault.</td></tr>
+<tr><td>A <code>.kuzgun-sync</code> file you export</td><td>The place you choose</td><td>XChaCha20-Poly1305 with a one-time code. KUZGUN does not delete the file.</td></tr>
+<tr><td>Your site preferences (elements you hid, text size, video speed) and the paragraph fingerprints of at most the last 60 pages you looked at</td><td>Vault file</td><td>The same encryption. The fingerprints are not the text itself; they are deleted with your history.</td></tr>
+<tr><td>Extensions you install and what they store</td><td>App data folder and WebView2 profile</td><td>Your Windows user account. <strong>Not encrypted</strong> with the vault.</td></tr>
+<tr><td>Cookies, site data, cache</td><td>WebView2 profile folder</td><td>Your Windows user account. <strong>Not encrypted</strong> with the vault. &quot;Clear session&quot; deletes them.</td></tr>
+<tr><td>Local memory, if you turn it on: the text of pages and PDFs you read, except private tabs, pages with a password field and search results (at most 3000 pages). Off by default</td><td>One encrypted file per page in the vault folder</td><td>The key is in the vault; the search index is built in memory only. A page removed from history is removed from memory too.</td></tr>
+<tr><td>Files you add to the document vault and pages you save to the bag</td><td>Separate encrypted files in the vault folder</td><td>Each file has its own key, and the key is in the vault.</td></tr>
+<tr><td>The fingerprint unlock record, if you turn it on</td><td>Vault folder (Keychain on iPhone)</td><td>Your master password, encrypted with a Windows Hello key; KUZGUN asks for your fingerprint before opening and a PIN is not enough. On a computer without a fingerprint reader it is deleted at the first password entry. This condition is inside KUZGUN: someone who knows your Windows PIN and runs their own program in your account can use the key. Deleted when you turn it off in Settings.</td></tr>
+<tr><td>If you set up password recovery shares: your master password, encrypted with the key the shares form (<code>recovery-shares.bin</code>)</td><td>Vault folder</td><td>Cannot be opened without enough shares. The shares are not stored; they are shown only when created. Deleted when the password changes or you choose &quot;invalidate&quot;.</td></tr>
+<tr><td>The last 5 good snapshots of the vault (<code>backups/</code>; at most one every 12 hours)</td><td>Vault folder</td><td>Encrypted like the vault. If both vault copies cannot be read, the newest one is opened. Older ones are deleted when you clear history or the session and when the password changes. A bookmark, password or note you deleted may remain in old snapshots for a while.</td></tr>
+<tr><td>If the program stops unexpectedly, where in the code it stopped (<code>crash.txt</code>: file name and line)</td><td>Data folder</td><td>Contains no personal data; it is only added to a problem report that you create.</td></tr>
+<tr><td>A problem report you save from System Status (version, system, setting switches, cleaned error lines)</td><td>The place you choose</td><td>Plain text; you see all of it before saving. Addresses, paths, e-mail and quoted text are removed. KUZGUN does not send it.</td></tr>
+<tr><td>The state of the vault at the moment you choose &quot;Go back to the previous version&quot; (<code>vault_before_rollback.bin</code>)</td><td>Vault folder</td><td>Encrypted like the vault. Deleted when you clear history and when the password changes.</td></tr>
+<tr><td>A <code>.kuzgun-vault</code> file or picture package you take</td><td>The place you choose</td><td>Encrypted with the package password. The file also carries history, open tabs, documents and local memory. KUZGUN does not delete it.</td></tr>
+<tr><td>Lines written when values you watch change</td><td>App data folder (<code>watch-events.jsonl</code>)</td><td><strong>Not encrypted</strong>, so that your own tools can read it. Contains the name of the watch, the address and the value.</td></tr>
+<tr><td>Cookies and site data of the Work, Personal and Shopping containers and of temporary tabs</td><td>A separate profile per container in the app data folder</td><td>Your Windows user account. <strong>Not encrypted</strong> with the vault. &quot;Clear session&quot; deletes them; a temporary tab's data is deleted when the tab closes.</td></tr>
+<tr><td>The volume serial number and name of a USB key, if you set one</td><td>App data folder (<code>usbkey.json</code>)</td><td><strong>Not encrypted</strong>: it must be recognised while the vault is locked. Deleted when you remove the key. Nothing is written to the drive.</td></tr>
+<tr><td>The interface language you choose</td><td>App data folder (<code>language.txt</code>)</td><td><strong>Not encrypted</strong>, so that the lock screen opens in that language too. Contains only the language code.</td></tr>
+<tr><td>Cookies and site data of tunnelled tabs</td><td>A separate, temporary profile per proxy in the app data folder</td><td>Your Windows user account. <strong>Not encrypted</strong> with the vault. Deleted at the next start of KUZGUN and by &quot;Clear session&quot;.</td></tr>
+<tr><td>Downloads you did not save</td><td>Session cache</td><td>Deleted when the session is cleared.</td></tr>
+<tr><td>Files you download and choose to &quot;Save&quot;</td><td>The place you choose</td><td>KUZGUN no longer manages them.</td></tr>
+<tr><td>What you save in the Studio: PDF copies, CSV and JSON tables, screen recordings, proof files</td><td>The place you choose</td><td><strong>Not encrypted</strong>. A proof file contains the page itself and its picture. A screen recording that is not saved is only in memory and is dropped when the vault locks.</td></tr>
+<tr><td>Models you download from the model hub and the program that runs them</td><td>App data folder (<code>models</code>, <code>engine</code>)</td><td><strong>Not encrypted</strong>: they are public files and contain no personal data. Removed from the model hub.</td></tr>
+<tr><td>The current blocking list</td><td>App data folder</td><td>A general list whose signature was verified; contains no personal data.</td></tr>
+</tbody>
+</table></div>
+<h2>Network connections</h2>
+<div class="scroll" tabindex="0" role="region" aria-label="When"><table>
+<thead><tr><th>When</th><th>To whom</th><th>What the other side sees</th><th>How to turn it off</th></tr></thead>
+<tbody>
+<tr><td>When you open a site</td><td>That site and the resources it loads</td><td>Your IP address, browser information, the page you ask for</td><td>Shield blocks known trackers</td></tr>
+<tr><td>When you give a site location permission from the Shield card (for at most the time you choose)</td><td>That site; the location is found by the Windows location service</td><td>Where you are. Windows may connect to its own service to find the location</td><td>Do not allow it, or take it back; permissions are always off at first and end when the vault locks</td></tr>
+<tr><td>When you search from the address bar</td><td>Google (with KUZGUN Search on) or DuckDuckGo (with it off)</td><td>Your search and your IP address</td><td>Settings → KUZGUN Search</td></tr>
+<tr><td>While you type an address (never in a private tab)</td><td>Your DNS resolver</td><td>The domain you type</td><td>Settings → Quick preconnect</td></tr>
+<tr><td>When you type a currency question in the address bar (e.g. &quot;450 USD to TL&quot;)</td><td>Central Bank of the Republic of Türkiye (<code>tcmb.gov.tr</code>, a public daily rate file; Windows may fetch a missing intermediate certificate from its issuer, DigiCert)</td><td>Your IP address and request information; the amount you type is not sent</td><td>Do not type currency questions</td></tr>
+<tr><td>When you ask for a link preview (with Alt, or by resting the pointer if &quot;Preview while waiting&quot; is on)</td><td>The site the link leads to (only secure links or the site you are on)</td><td>Your IP address and the page asked for; no cookies are sent</td><td>Settings → Link preview</td></tr>
+<tr><td>When you use the local assistant (summary, question, translation, dictionary, subtitles, voice command)</td><td>The model or speech recognition server you run; it can only be on this computer or on your own network</td><td>The page text concerned, your question, the file or voice recording you choose; if you chose an embedding model for local memory, the text of stored pages and your search question; for the page agent and workflows, your task, the titles and addresses of open tabs, the page text read, tables, and the names of buttons and fields; for the night researcher, your question and the text read from sources; the part of the picture you select when you choose &quot;Ask the local model&quot; while reading from the screen</td><td>Do not use these features; a feature is off if the speech server address or the embedding model is empty</td></tr>
+<tr><td>When you press &quot;Send&quot; in the API part of the Studio</td><td>The address you type</td><td>Your IP address and the method, headers and body you write; no cookies are sent and redirects are not followed</td><td>Do not use it</td></tr>
+<tr><td>When you open a PDF on the web while local memory is on</td><td>The site the PDF is on</td><td>Your IP address and one more request for the same file (to read its text); no cookies are sent</td><td>Turn local memory off</td></tr>
+<tr><td>When you choose &quot;Download from link&quot; or &quot;Download in parts&quot; in the downloads panel</td><td>The site the file is on; at most 4 connections for one file (no cookies or page address are sent)</td><td>Your IP address and the file asked for</td><td>Do not use it</td></tr>
+<tr><td>When you save a file from the media panel (media being played, or pictures and sounds on the page)</td><td>The site the files are on (your saved login cookies are not sent)</td><td>Your IP address, the file asked for and the address of the site you are on (the address of the page if the file is on the same site)</td><td>Do not save</td></tr>
+<tr><td>When you watch a value (as often as you choose, only while KUZGUN is open and the vault unlocked)</td><td>The site of the page you watch</td><td>Your IP address and the page asked for; no cookies are sent</td><td>Delete the watch</td></tr>
+<tr><td>If you gave a watch your own automation address</td><td>Only that address, on this computer or your local network</td><td>The name of the watch, the page address, the old and new value</td><td>Leave the address empty</td></tr>
+<tr><td>While the night researcher has an open topic (once a day, when the computer has been idle for 10 minutes; only while KUZGUN is open, the vault unlocked and your model server running) or when you choose &quot;Research now&quot;</td><td>The sites of the source addresses you wrote for the topic</td><td>Your IP address and the page asked for; no cookies are sent</td><td>Close or delete the topic</td></tr>
+<tr><td>When you choose &quot;Get the news&quot; on the home page or add a feed</td><td>The site of the news feed you added</td><td>Your IP address and the feed file asked for; no cookies are sent</td><td>Remove the feed or do not press the button</td></tr>
+<tr><td>When you prepare a file or text in the &quot;Phone bridge&quot;</td><td>The device on your local network that opens the QR address</td><td>The file or text you choose, <strong>unencrypted</strong> (HTTP). It is a single download at a random address and is open for at most 5 minutes</td><td>Close the panel</td></tr>
+<tr><td>When you choose &quot;Summarise page&quot;</td><td>The site of the open page</td><td>The open page is read as it is on the screen; on a video page the subtitle file is requested from the site. In a sleeping tab the page is requested again. The summary is made on the device</td><td>Do not use it</td></tr>
+<tr><td>Shortly after start and about every 6 hours (sooner again if no connection could be made)</td><td>GitHub (version and filter list; the beta version file first if you chose the Beta channel; the installation package of the new version if &quot;Download in the background&quot; is on)</td><td>Your IP address and the file asked for</td><td>Settings → Software update → Check automatically</td></tr>
+<tr><td>When you confirm &quot;Go back to the previous version&quot;</td><td>GitHub (the signed installation file of that version)</td><td>Your IP address and the file asked for</td><td>Do not use it</td></tr>
+<tr><td>When you turn on network optimisation</td><td>Cloudflare (1.1.1.1), or Google (8.8.8.8) if it does not answer</td><td>The domains you visit (encrypted DNS query)</td><td>Off by default</td></tr>
+<tr><td>When you choose &quot;Create pairing code&quot; (for at most 5 minutes)</td><td>Devices on the same local network</td><td>That this computer listens on a port; data goes, encrypted, only to a device that knows the code</td><td>Cancel or close the panel</td></tr>
+<tr><td>While a pairing code is open</td><td>Everyone on your local network (mDNS announcement)</td><td>A random KUZGUN name, your local IP address and port number; the name of your computer is not sent</td><td>Close the panel</td></tr>
+<tr><td>When you choose &quot;Find nearby devices&quot;</td><td>Your local network (mDNS query)</td><td>That KUZGUN sync is being looked for</td><td>Do not use it</td></tr>
+<tr><td>When you choose &quot;Connect and sync&quot;</td><td>The local network address you enter</td><td>Your IP address and end-to-end encrypted sync data</td><td>Do not use it</td></tr>
+<tr><td>When you choose &quot;Download&quot; in the model hub</td><td><code>huggingface.co</code> (model) and <code>github.com</code> (the program that runs it) and their download servers</td><td>Your IP address and the file asked for</td><td>Do not use it</td></tr>
+<tr><td>When you choose &quot;Create bridge code&quot; (the code waits at most 5 minutes; the connection lasts until you close it or lock the vault)</td><td>The one device on your local network that knows the code</td><td>End-to-end encrypted: text you copy if you turn that on, canvas boards you share, summary texts</td><td>Close the bridge or lock the vault</td></tr>
+<tr><td>When you choose &quot;Connect to bridge&quot;</td><td>The local network address you enter</td><td>Your IP address and the same end-to-end encrypted data</td><td>Do not use it</td></tr>
+<tr><td>When you turn on the &quot;Markets and portfolio&quot; add-on and choose &quot;Refresh&quot;; every 5 minutes while the window is visible if the ticker is on</td><td>Central Bank of the Republic of Türkiye (<code>tcmb.gov.tr</code>), <code>api.gold-api.com</code>, <code>api.coingecko.com</code>, and <code>query1.finance.yahoo.com</code> (an unofficial endpoint) if you added shares</td><td>Your IP address; CoinGecko and Yahoo see the symbols on your list. Amounts and costs are not sent</td><td>The add-on is off by default</td></tr>
+<tr><td>When you choose &quot;Check saved passwords&quot; in &quot;Leak check&quot;</td><td><code>api.pwnedpasswords.com</code> (Have I Been Pwned)</td><td>Your IP address and only the first 5 characters of the SHA-1 digest of each password; password, user name and site are not sent</td><td>Do not use it</td></tr>
+<tr><td>When you add a feed in the feed reader or choose &quot;Refresh&quot;</td><td>The site of the feed you added</td><td>Your IP address and the feed file asked for; no cookies are sent</td><td>Remove the feed</td></tr>
+<tr><td>When you connect a tab or workspace to a tunnel</td><td>The proxy server you enter (or the Tor you run)</td><td>All page traffic of those tabs; sites see the address of the proxy instead of yours</td><td>Remove the tunnel; the add-on is off by default</td></tr>
+<tr><td>When you choose &quot;Get the store&quot; in Add-ons → Store and when you look at a package</td><td>GitHub (<code>raw.githubusercontent.com</code>, the project's own repository)</td><td>Your IP address and the file asked for. The package is checked against the SHA-256 digest in the list</td><td>Do not press the button</td></tr>
+<tr><td>When you turn on extension support and install an extension</td><td>The servers the extension connects to</td><td>What the extension sends</td><td>Off by default</td></tr>
+<tr><td>Android: when unlocked, every 6 hours and when you choose &quot;Check for updates&quot;; the installation package if you choose &quot;Update now&quot;</td><td>GitHub (version file and <code>.apk</code>)</td><td>Your IP address and the file asked for</td><td>Turn off automatic updates (checking with the button still works)</td></tr>
+</tbody>
+</table></div>
+<p>Update files are verified with an Ed25519 signature; an unsigned or altered file is not applied.</p>
+<h2>The Android app</h2>
+<p>The vault is in the app's private area and is not included in Android backups. When the app closes, the addresses of open tabs are written to the vault (except private tabs). Documents you scan and pages you take with &quot;Save offline&quot; are kept encrypted in the document vault and opened in memory. Screenshots and the recent apps preview are off.</p>
+<p>If you turn it on, unlocking with a fingerprint or face encrypts your master password with a key in the phone's secure hardware (StrongBox or TEE). The key works only with strong biometrics; the screen lock PIN or pattern does not open it, and it becomes invalid when a new fingerprint or face is added to the phone.</p>
+<p>Photos are taken with the phone's camera app (KUZGUN does not ask for camera permission); the temporary file is deleted as soon as it is read. Voice commands work only with on-device speech recognition; if the phone has none, the feature does not work. The accelerometer is listened to only while &quot;Shake to destroy&quot; is on and KUZGUN is on the screen. While sound plays, the lock screen does not show the name of the page. The data saver, shake, background playback and Beta choices are stored on the phone <strong>unencrypted</strong>.</p>
+<h2>What is done to pages on your device</h2>
+<p>KUZGUN Search, the cookie box rejecter, the YouTube ad skipper and night mode change the page that reaches you <strong>only on your device</strong>. Local OCR reads the picture of the open page with the OCR component built into Windows; the picture is kept in memory and not written to disk. QR codes are made on the device.</p>
+<p>Tracking parameters in links are removed on the device before the page is requested. Lookalike addresses and deceptive file names are checked with rules on the device, without asking anyone. The &quot;Hide sensitive information&quot; tool reads the clipboard only when you choose &quot;Take from clipboard&quot;.</p>
+<p>While &quot;Protect half-written text&quot; is on (never in a private tab), plain text fields you type in are kept <strong>only in memory</strong>; password, card, code and IBAN fields are not taken, and the text is deleted when KUZGUN closes or the vault locks. While &quot;Payment address protection&quot; is on, the clipboard is watched for a few seconds after you copy an IBAN or wallet address from a page. &quot;Save clean PDF&quot; writes the file only to the place you choose.</p>
+<p>The microphone opens only when you press a record button or turn on &quot;Hands-free&quot;. It closes when the recording ends, when hands-free is turned off, when the vault locks or on the panic screen; web pages do not benefit from this permission. While hands-free is on, each sentence separated by silence is sent to your speech recognition server; those that do not begin with &quot;Kuzgun&quot; are dropped without being used. Page notes are kept in the encrypted vault. Summaries, answers and chats are kept only in memory and deleted when the vault locks. Quotation pictures are drawn on the device.</p>
+<p>Merging and splitting PDFs, converting pictures, screenshots and reading aloud are done entirely on the device (reading aloud uses only voices installed in Windows). Converting audio and video runs the ffmpeg program on your computer. The basket is only in memory.</p>
+<p>Documents are viewed in memory; a readable copy is written to disk only when you choose &quot;Copy&quot;. A fake identity is made on the device and written to a form only when you ask. Account closing addresses come from a fixed list on the device. A change notification appears in the Windows notification centre.</p>
+<p>The built-in add-ons are off at first and do not run until they are turned on. The price radar, bibliography, trap hunter, flash cards and designer tool read the open page on the device; the price radar keeps no record in a private tab or while history is off. Deep focus makes its ambient sound on the device.</p>
+<p>The page traffic of a tunnelled tab either goes through the proxy or does not leave at all; names are resolved at the proxy and WebRTC makes no UDP connection. KUZGUN requests nothing itself for that tab (link preview, media saving, download in parts, value watching and local memory are off). The app's own requests (updates, feeds, markets, leak check) do not go through the tunnel.</p>
+<p>Tools installed from the store or a file do not run in the browser engine but in an interpreter inside KUZGUN: they cannot reach the internet, files or the vault. A tool marked &quot;Reads the page&quot; gets the text of the open page only when you choose &quot;Run&quot;.</p>
+<p>The quick bar (Alt+Space, the key can be changed) is off by default. It searches the vault on the device and copies a password to the clipboard only when you choose it. &quot;Translate&quot; and &quot;Ask the local model&quot; send the text you type only to your model server.</p>
+<p>The page agent and workflows read open pages on the device and do not see password and card fields. They ask for your approval before pressing an element or typing in a field (and, for the agent, before opening an address). When a research report is ready, the Windows notification shows only the name of the topic.</p>
+<h2>Password manager, clipboard and sync</h2>
+<p>When you choose &quot;Fill&quot;, the password is written only to a page at the address it was saved for. A payment card is filled only when you ask and only on secure pages. When you choose &quot;Save the login on this page&quot;, the login form on the page is read once; it is not saved until you confirm. The password manager does not read forms in the background. User names, passwords and codes you copy are kept out of the Windows clipboard history and cloud clipboard and are deleted after 30 seconds; other apps on your computer can read the clipboard during that time.</p>
+<p>Sync runs only when you start it and enter the code on the other screen. Bookmarks, folders, passwords, settings, theme, Shield exceptions and the addresses of open tabs are sent (except private and container tabs); history is not. The connection on the network is encrypted with X25519 and ML-KEM-768 together.</p>
+<p>The live bridge, too, runs only when you set it up, and uses the same encryption. Clipboard sharing starts off at every connection; copies marked for Windows as &quot;do not put in clipboard history&quot; (including KUZGUN's passwords, cards and codes) are not sent. An incoming summary task is done with the model on this computer; you can turn this off in the bridge panel. Bridge keys are not stored.</p>
+<p>The program downloaded by the model hub listens only on this computer (127.0.0.1), is started in a mode that does not go out to the network, and stops when KUZGUN closes, the vault locks or game mode is on.</p>
+<h2>Moving from another browser</h2>
+<p>Only if you want, the bookmark and open tab files of Chrome, Edge, Brave and Firefox are read. Cookies and history are not transferred. The password store of the other browser is not opened; passwords are taken only from a CSV file that you export from that browser and choose.</p>
+<p>If the copied parcel number card is on, the clipboard is read only when the new tab page appears, and its content is not sent anywhere.</p>
+<h2>What KUZGUN cannot control</h2>
+<ul>
+<li>Pages are drawn with the Microsoft Edge <strong>WebView2</strong> runtime. The behaviour and updates of this component are subject to Microsoft's terms and your Windows settings.</li>
+<li>WebView2's SmartScreen check is <strong>turned off</strong> so that addresses are not sent to Microsoft. In return you do not get its warnings about harmful sites.</li>
+<li>Extensions you install are third-party code. They can read and send the content of the pages you give them access to, including passwords you type there; their own connections are outside KUZGUN's control. Extensions cannot reach the encrypted vault.</li>
+<li>Sites you visit are subject to their own privacy policies. Fingerprinting protection and the hardware profile make tracking harder but <strong>do not provide anonymity</strong>; your IP address is not hidden.</li>
+</ul>
+<h2>This website</h2>
+<p>KUZGUN's website is static: it uses no cookies, analytics or forms, and makes no request from your browser to any other service. If you choose the light or dark look, that choice is stored only in your browser. Download links take you to GitHub, which then sees your IP address. The service that hosts the site (Cloudflare) may keep its own access logs.</p>
+<h2>Your rights and contact</h2>
+<p>The developers hold no data about you, so there is no record to delete or request. To delete your data, it is enough to uninstall the app and delete its data folder.</p>
+<p>For questions: <a href="https://github.com/itsemreyldz/kuzgun/issues">https://github.com/itsemreyldz/kuzgun/issues</a></p>
+</main>
+<footer class="foot">
+<div class="foot-in">
+<p class="brand"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true" focusable="false"><path fill="currentColor" fill-rule="evenodd" d="M0.75 43.5C3.25 27 8.75 14.5 17.75 8.25C21.25 5.75 25 5 28.5 5.5C29.65 5.7 30.75 6.3 31.75 7.15C37.75 8 43.25 11.5 47.25 19C40.5 17.5 34.5 17.5 28 19.25L43.75 21.5C39.5 24.75 34.75 26 30 25.5L31.25 31.75L25.75 29.75L25.5 36.5L20.25 34C18.5 38.75 15.25 41.75 10.75 43.5Z"/></svg><span>KUZGUN</span></p>
+<nav aria-label="Footer">
+<a href="index.html#yenilikler">What’s new</a>
+<a href="https://github.com/itsemreyldz/kuzgun">Source code</a>
+<a href="https://github.com/itsemreyldz/kuzgun/blob/main/LICENSE">License</a>
+<a href="https://github.com/itsemreyldz/kuzgun/issues">Report a bug</a>
+<a href="https://github.com/itsemreyldz/kuzgun/security/advisories/new">Report a vulnerability privately</a>
+<a href="privacy.html">Privacy Policy</a>
+<a href="terms.html">Terms of Use</a>
+</nav>
+<p class="quiet">This site uses no cookies, analytics or third-party files.</p>
+</div>
+</footer>
+</body>
+</html>
