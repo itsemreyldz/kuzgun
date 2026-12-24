@@ -327,9 +327,19 @@ fn front_process() -> u32 {
     owner
 }
 
+/// Writes what happened to a menu, and who was in front at that moment, to the file named by `KUZGUN_E2E_MENU_LOG`.
+pub fn note_menu(what: &str) {
+    use std::io::Write;
+    let Some(path) = std::env::var_os("KUZGUN_E2E_MENU_LOG") else { return };
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis());
+    if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+        let _ = writeln!(file, "{now} {what} front={} own={} idle={}", front_process(), std::process::id(), crate::research::idle_ms());
+    }
+}
+
 /// The long WebDriver run shares the desktop with whoever is using the computer. With
 /// `KUZGUN_E2E_KEEP_MENUS` a menu outlives another *program* coming to the front; turning to
-/// KUZGUN itself still closes it. The rule for users is tested without the switch (zu-popup).
+/// KUZGUN itself still closes it. The rule for users is tested without the switch (zu-front).
 pub fn keeps_menus() -> bool {
     let owner = front_process();
     std::env::var_os("KUZGUN_E2E_KEEP_MENUS").is_some() && owner != 0 && owner != std::process::id()

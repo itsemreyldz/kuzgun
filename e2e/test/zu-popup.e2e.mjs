@@ -1,11 +1,9 @@
 // Menus float in a window of their own, so the page under them is never hidden.
 // Runs without WebDriver (msedgedriver forces every webview into one profile folder).
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
-import { join } from 'node:path';
-import { ROOT, sleep, until } from './helpers.mjs';
-import { connect, startStandalone } from './standalone.mjs';
+import { sleep, until } from './helpers.mjs';
+import { popupPage, startStandalone } from './standalone.mjs';
 
 const PASSWORD = 'Zq7!mTr-4Vx#Lw9pRb2';
 const PORT = 9377;
@@ -15,24 +13,6 @@ let sitePort;
 
 const views = () => app.call('e2e_views');
 const view = async (label) => (await views()).find((v) => v.label === label);
-
-/** The DevTools handle of the popup window, once it exists. */
-async function popupPage(port = PORT) {
-  const handle = await until(
-    'the popup page',
-    async () => {
-      const all = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
-      for (const t of all.filter((t) => t.type === 'page' && t.url.includes('tauri.localhost'))) {
-        const page = await connect(t.webSocketDebuggerUrl);
-        if (await page.evaluate("'__KZ_POPUP__' in window").catch(() => false)) return page;
-        page.close();
-      }
-      return null;
-    },
-    { timeout: 30000, interval: 500 },
-  );
-  return handle;
-}
 
 const open = (kind, payload) => app.call('popup_open', { kind, anchor: { x: 20, y: 70, w: 30, h: 30 }, payload });
 const MENU = { label: 'Deneme menüsü', items: [{ id: 'a', label: 'Birinci' }, { id: 'b', label: 'İkinci' }] };
@@ -60,7 +40,7 @@ describe('KUZGUN desktop — the popup window', function () {
   it('opens a menu above the page without hiding the page', async () => {
     const before = await view('pane-standalone');
     await open('menu', MENU);
-    const page = await popupPage();
+    const page = await popupPage(PORT);
     try {
       await until('the menu is drawn', () => page.evaluate("!!document.querySelector('[role=menu]') && document.body.innerText.includes('Birinci')"), { timeout: 15000 });
       const popup = await view('popup');
@@ -81,7 +61,7 @@ describe('KUZGUN desktop — the popup window', function () {
     })()`);
     await sleep(600); // the close of the first test's popup must not count as a fresh click
     await open('menu', MENU);
-    const page = await popupPage();
+    const page = await popupPage(PORT);
     try {
       await until('the menu is drawn', () => page.evaluate("document.body.innerText.includes('İkinci')"), { timeout: 15000 });
       await page.evaluate("[...document.querySelectorAll('[role=menuitem]')].find((b) => b.textContent.includes('İkinci')).click()");
@@ -103,7 +83,7 @@ describe('KUZGUN desktop — the popup window', function () {
         { id: 'bm:9', group: 'Yer imleri', title: 'Harita', detail: 'harita.test' },
       ],
     });
-    const page = await popupPage();
+    const page = await popupPage(PORT);
     try {
       await until('the palette is drawn', () => page.evaluate("!!document.querySelector('[role=combobox]')"), { timeout: 15000 });
       assert.equal((await view('pane-standalone')).visible, true, 'the page is still shown');
@@ -143,7 +123,7 @@ describe('KUZGUN desktop — the popup window', function () {
   it('refuses every other command from the popup window', async () => {
     await sleep(600);
     await open('menu', MENU);
-    const page = await popupPage();
+    const page = await popupPage(PORT);
     try {
       const refused = await page.evaluate(`window.__TAURI_INTERNALS__.invoke('vault_snapshot').then(() => 'allowed', (e) => String(e?.message ?? e))`);
       assert.match(refused, /forbidden/);
@@ -153,49 +133,5 @@ describe('KUZGUN desktop — the popup window', function () {
       page.close();
       await app.call('popup_close');
     }
-  });
-});
-
-describe('KUZGUN desktop — a menu and the rest of the desktop', function () {
-  this.timeout(180000);
-  // This copy runs as a user's does: nothing keeps its menus open.
-  before(async () => {
-    app = await startStandalone(PASSWORD, { name: 'popup-focus', port: PORT + 1, twoRows: true, env: { KUZGUN_E2E_KEEP_MENUS: undefined } });
-    await app.restart(); // from the first start, through the lock screen, to the browser
-  });
-  after(() => app?.stop());
-
-  it('goes away when the user turns to another program, and the button opens it again', async () => {
-    const button = '[aria-label="Diğer araçlar"]';
-    const expanded = () => app.evaluate(`document.querySelector('${button}').getAttribute('aria-expanded')`);
-    const inFront = async () => {
-      await app.click(button);
-      const page = await popupPage(PORT + 1);
-      try {
-        await until('the menu is drawn and has the keyboard', () => page.evaluate("!!document.querySelector('[role=menu]') && document.hasFocus()"), { timeout: 15000 });
-      } finally {
-        page.close();
-      }
-      assert.equal(await expanded(), 'true');
-    };
-    await inFront();
-    const program = spawn('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(ROOT, 'scripts', 'fake-game.ps1')], {
-      stdio: ['pipe', 'pipe', 'inherit'],
-    });
-    let output = '';
-    program.stdout.on('data', (d) => (output += d));
-    try {
-      await until('another window on screen', () => /FOREGROUND=(True|False)/.test(output), { timeout: 20000 });
-      assert.match(output, /FOREGROUND=True/, 'and in front');
-      await until('the popup is gone', async () => !(await view('popup')), { timeout: 5000 });
-      await until('the button knows', async () => (await expanded()) === 'false', { timeout: 5000 });
-    } finally {
-      program.stdin.end('quit\n');
-      await new Promise((done) => (program.exitCode === null ? program.once('exit', done) : done()));
-    }
-    await app.call('e2e_tray', { id: 'show' });
-    await sleep(600);
-    await inFront();
-    await app.call('popup_close');
   });
 });

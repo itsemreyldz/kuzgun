@@ -1,5 +1,6 @@
 // The whole window suite, in two runs side by side: the files that share one WebDriver session, in their order, and the
-// files that start copies of their own. Each run has its own folder, so neither can disturb the other's vault.
+// files that start copies of their own. Each run has its own folder, so neither can disturb the other's vault. What needs
+// the whole desktop comes after both.
 //   node scripts/suite.mjs [log folder]
 import { spawn } from 'node:child_process';
 import { createWriteStream, mkdirSync, readdirSync, readFileSync } from 'node:fs';
@@ -33,7 +34,12 @@ const run = (name, list, env) =>
       done(code);
     });
   });
-const shared = files.filter((f) => !alone.includes(f));
-console.log(`${shared.length} files share the session, ${alone.length} start their own copies: ${alone.join(' ')}`);
-const codes = await Promise.all([run('shared', shared, {}), run('alone', alone, { KUZGUN_E2E_ALONE: '1', KUZGUN_E2E_RUN: 'run-alone' })]);
+/** Read by the test build: why a menu went away, and who was in front. */
+process.env.KUZGUN_E2E_MENU_LOG ??= join(logs, 'menus.log');
+const last = files.filter((f) => readFileSync(join(ROOT, 'test', f), 'utf8').includes('Needs the desktop to itself'));
+const own = alone.filter((f) => !last.includes(f));
+const shared = files.filter((f) => !alone.includes(f) && !last.includes(f));
+console.log(`${shared.length} files share the session, ${own.length} start their own copies: ${own.join(' ')}; then ${last.join(' ')}`);
+const codes = await Promise.all([run('shared', shared, {}), run('alone', own, { KUZGUN_E2E_ALONE: '1', KUZGUN_E2E_RUN: 'run-alone' })]);
+codes.push(await run('front', last, { KUZGUN_E2E_ALONE: '1', KUZGUN_E2E_RUN: 'run-alone' }));
 process.exit(codes.some(Boolean) ? 1 : 0);

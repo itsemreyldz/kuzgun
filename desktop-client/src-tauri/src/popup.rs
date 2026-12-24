@@ -157,6 +157,8 @@ fn close_owned(app: &AppHandle, owner: Option<u64>) {
 /// The main window moving, resizing or being minimised takes the anchor away.
 pub(crate) fn follow_main(app: &AppHandle, event: &WindowEvent) {
     if matches!(event, WindowEvent::Moved(_) | WindowEvent::Resized(_)) && PENDING.lock().is_some() {
+        #[cfg(feature = "e2e")]
+        crate::e2e::note_menu(&format!("closed, the main window changed: {event:?}"));
         close(app);
     }
 }
@@ -203,6 +205,8 @@ pub(crate) fn when_left(window: &WebviewWindow, leave: impl Fn() + Send + 'stati
     let seen = had_focus.clone();
     window.on_window_event(move |event| {
         if let WindowEvent::Focused(focused) = event {
+            #[cfg(feature = "e2e")]
+            crate::e2e::note_menu(&format!("focus {focused}, had it {}", seen.load(Ordering::SeqCst)));
             if *focused {
                 seen.store(true, Ordering::SeqCst);
             } else if seen.load(Ordering::SeqCst) {

@@ -1,0 +1,20 @@
+# After a release: the version before it, as published, finds the new one by itself, checks its signature and installs it, on a clean
+# Windows. Reads what is public, holds no secret and writes nothing. Runs only when somebody asks for it.
+name: live-update
+on:
+  workflow_dispatch:
+  push:
+    branches: ['check/live-update']
+permissions:
+  contents: read
+
+jobs:
+  update:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - shell: pwsh
+        run: e2e/scripts/live-update.ps1 -From 2.0.1 -To (Get-Content website/release.json -Raw | ConvertFrom-Json).version

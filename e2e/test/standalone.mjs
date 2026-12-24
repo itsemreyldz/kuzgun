@@ -228,3 +228,21 @@ export async function startStandalone(password, { name = 'standalone', env = {},
     },
   };
 }
+
+/** The DevTools handle of the popup window, once it exists. */
+export async function popupPage(port) {
+  const handle = await until(
+    'the popup page',
+    async () => {
+      const all = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
+      for (const t of all.filter((t) => t.type === 'page' && t.url.includes('tauri.localhost'))) {
+        const page = await connect(t.webSocketDebuggerUrl);
+        if (await page.evaluate("'__KZ_POPUP__' in window").catch(() => false)) return page;
+        page.close();
+      }
+      return null;
+    },
+    { timeout: 30000, interval: 500 },
+  );
+  return handle;
+}
