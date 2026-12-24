@@ -4,6 +4,8 @@
 #   Anywhere, with an unpacked portable copy that has never run (it only announces, and nothing is installed):  ... -Portable <KUZGUN.exe>
 param([Parameter(Mandatory)][string]$From, [Parameter(Mandatory)][string]$To, [string]$Portable)
 $ErrorActionPreference = 'Stop'
+# What went wrong stands beside the run, for whoever has no account to read its log.
+trap { if ($env:GITHUB_ACTIONS -eq 'true') { Write-Host "::error::line $($_.InvocationInfo.ScriptLineNumber): $($_.Exception.Message)" }; break }
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 $Element = [Windows.Automation.AutomationElement]
 $Password = 'Kz-' + [guid]::NewGuid().ToString('N').Substring(0, 14) + '!T7'
