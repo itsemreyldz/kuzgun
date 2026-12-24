@@ -29,7 +29,7 @@ function Wait-For([int]$Id, [string]$Type, [string]$Name, [int]$Seconds = 30) {
     if ($found.Count) { return $found[0] }
     Start-Sleep -Milliseconds 400
   } while ((Get-Date) -lt $end)
-  Write-Host "on the screen: $((@('Button', 'Edit', 'Text') | ForEach-Object { try { Find-All $Id $_ | ForEach-Object { $_.Current.Name } } catch {} } | Select-Object -Unique) -join ' | ')"
+  Write-Host "$(if ($env:GITHUB_ACTIONS -eq 'true') { '::warning::' })on the screen: $((@('Button', 'CheckBox', 'Edit', 'TabItem', 'Text') | ForEach-Object { try { Find-All $Id $_ | ForEach-Object { $_.Current.Name } } catch {} } | Select-Object -Unique) -join ' | ')"
   throw "no $Type named $Name"
 }
 function Invoke-Button([int]$Id, [string]$Name, [int]$Seconds = 30) { (Wait-For $Id 'Button' $Name $Seconds).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() }
@@ -90,8 +90,10 @@ if ($Portable) {
 $program = Start-Process $exe -PassThru
 Invoke-Button $program.Id '^(Başla|Start|Get started)$' 60
 $kept = $false
-for ($step = 0; $step -lt 6 -and -not (Test-Shown $program.Id 'CheckBox' '(kaybedersem|lose my password)'); $step++) {
-  Start-Sleep 1
+for ($step = 0; $step -lt 6; $step++) {
+  # The next step needs a moment to be drawn before it can be told apart from the last one.
+  Start-Sleep 2
+  if (Test-Shown $program.Id 'CheckBox' '(kaybedersem|lose my password)') { break }
   # One choice of the user, to be found again after the update: the last tabs come back by themselves.
   if (-not $kept -and (Test-Shown $program.Id 'Button' '^(Son sekmeleri geri aç|Reopen|Restore)')) { (Get-Switch $program.Id '^(Son sekmeleri geri aç|Reopen|Restore)').Toggle(); $kept = $true }
   Invoke-Button $program.Id '^(Devam|Continue|Next)$'
