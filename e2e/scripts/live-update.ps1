@@ -48,7 +48,7 @@ if ($Portable) {
   $setup = Join-Path $env:RUNNER_TEMP "KUZGUN_${From}_x64-setup.exe"
   Invoke-WebRequest "$base/KUZGUN_${From}_x64-setup.exe" -OutFile $setup
   $sums = [Text.Encoding]::UTF8.GetString((Invoke-WebRequest "$base/SHA256SUMS.txt").Content)
-  Confirm-That ($sums -match "$((Get-FileHash $setup).Hash.ToLower())\s+KUZGUN_$([regex]::Escape($From))_x64-setup\.exe") "the published $From has the digest its release names"
+  Confirm-That ($sums -match "$((Get-FileHash $setup).Hash.ToLower())\s+\*?KUZGUN_$([regex]::Escape($From))_x64-setup\.exe") "the published $From has the digest its release names"
   $p = Start-Process $setup '/S', '/AllUsers' -PassThru -Wait
   Confirm-That ($p.ExitCode -eq 0 -and (Get-Installed).DisplayVersion -eq $From) "$From is installed"
   $exe = (Get-ChildItem "$env:ProgramFiles\KUZGUN", "${env:ProgramFiles(x86)}\KUZGUN", "$env:LOCALAPPDATA\KUZGUN" -Filter 'kuzgun*.exe' -ErrorAction SilentlyContinue)[0].FullName
