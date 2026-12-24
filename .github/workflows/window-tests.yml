@@ -1,0 +1,40 @@
+# Window tests on a Windows nobody else uses: those that need the whole desktop, and what 3.0.1 changed. For this branch only.
+name: window-tests
+on:
+  push:
+    branches: ['check/tasks']
+permissions:
+  contents: read
+jobs:
+  window:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    env:
+      KUZGUN_E2E_ALONE: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: npm --prefix shared-ui ci
+      - run: npm --prefix e2e ci --ignore-scripts
+      - run: npm --prefix e2e run build:app
+      - shell: pwsh
+        working-directory: e2e
+        run: |
+          $bad = 0
+          foreach ($f in 'zz-tasks') {
+            $env:KUZGUN_E2E_ALONE = if ($f -match ' ') { $null } else { '1' }
+            $files = @($f -split ' ' | ForEach-Object { "test/$_.e2e.mjs" })
+            $out = node node_modules/mocha/bin/mocha.js --no-config --require test/hooks.mjs --timeout 120000 --no-color @files 2>&1 | ForEach-Object { "$_" }
+            $code = $LASTEXITCODE
+            $out | Write-Host
+            $passed = @($out | Where-Object { $_ -match '✔' }).Count
+            Write-Host "::notice::${f}: $passed passed, exit $code"
+            if ($f -match 'zt-keys') { Write-Host "::notice::$(@($out | Where-Object { $_ -match 'reassigned shortcut' })[0])" }
+            if ($code) { $bad++; $at = [Array]::FindIndex([string[]]$out, [Predicate[string]] { param($l) $l -match 'failing' }); Write-Host ("::error::${f}: " + (($out | Select-Object -Skip ([Math]::Max($at, 0)) -First 22) -join ' / ')) }
+          }
+          exit $bad
