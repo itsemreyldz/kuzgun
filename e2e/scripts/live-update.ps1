@@ -32,7 +32,18 @@ function Wait-For([int]$Id, [string]$Type, [string]$Name, [int]$Seconds = 30) {
   Write-Host "$(if ($env:GITHUB_ACTIONS -eq 'true') { '::warning::' })on the screen: $((@('Button', 'CheckBox', 'Edit', 'TabItem', 'Text') | ForEach-Object { try { Find-All $Id $_ | ForEach-Object { $_.Current.Name } } catch {} } | Select-Object -Unique) -join ' | ')"
   throw "no $Type named $Name"
 }
-function Invoke-Button([int]$Id, [string]$Name, [int]$Seconds = 30) { (Wait-For $Id 'Button' $Name $Seconds).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() }
+function Invoke-Button([int]$Id, [string]$Name, [int]$Seconds = 30) {
+  $button = Wait-For $Id 'Button' $Name $Seconds; $way = $null
+  if ($button.TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern, [ref]$way)) { $way.Invoke() }
+  # A button that opens something below itself is offered as that.
+  else { $button.GetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern).Expand() }
+}
+# The mark of a waiting update is the tip of the menu button; Windows hands it on as help text beside the name.
+function Test-Marked([int]$Id) {
+  $menu = @(Find-All $Id 'Button' | Where-Object { $_.Current.Name -match '^(Diğer araçlar|More tools)' })
+  Write-Host "menu button: $(($menu | ForEach-Object { "$($_.Current.Name) / $($_.Current.HelpText)" }) -join ' | ')"
+  [bool]@($menu | Where-Object { "$($_.Current.Name) $($_.Current.HelpText)" -match '(Yeni güncelleme|New update)' }).Count
+}
 function Set-Box($Box, [string]$Text) { $Box.SetFocus(); $Box.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue($Text) }
 function Unlock-Vault([int]$Id) {
   Set-Box (Wait-For $Id 'Edit' '.' 60) $Password
@@ -155,13 +166,13 @@ if ($Portable) {
 }
 if (-not $ByHand) {
   [void](Wait-For $program.Id 'Button' '^(Yeniden başlat ve güncelle|Restart and update)$' 240)
-  Confirm-That (Test-Shown $program.Id 'Button' '^(Diğer araçlar|More tools).*(Yeni güncelleme|New update)') 'the menu button carries the mark'
+  Confirm-That (Test-Marked $program.Id) 'the menu button carries the mark'
   $told = (Test-Notified 'Yeni güncelleme hazır') -or (Test-Notified 'A new update is ready')
   Write-Host "::notice::${Package}: Windows notification found in its own list: $told"
   Invoke-Button $program.Id '^(Daha sonra|Later)$'
   Start-Sleep 2
   Confirm-That (-not (Test-Shown $program.Id 'Text' $ready)) 'later: the card goes'
-  Confirm-That (Test-Shown $program.Id 'Button' '^(Diğer araçlar|More tools).*(Yeni güncelleme|New update)') 'later: the mark stays'
+  Confirm-That (Test-Marked $program.Id) 'later: the mark stays'
   Open-Address $program.Id 'kuzgun://settings' 'Button' '^(Yazılım güncelleme|Software update)'
   Invoke-Button $program.Id '^(Yazılım güncelleme|Software update)'
 }

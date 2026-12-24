@@ -21,6 +21,7 @@ jobs:
           - package: msi
           - package: setup
             hand: -ByHand
+          - package: portable
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -28,4 +29,13 @@ jobs:
       - shell: pwsh
         run: |
           $to = (Get-Content website/release.json -Raw | ConvertFrom-Json).version
+          if ('${{ matrix.package }}' -eq 'portable') {
+            # The portable copy only tells about a new version; before there is one, there is nothing to see.
+            if ($to -eq '3.0.0') { return }
+            Invoke-WebRequest 'https://github.com/itsemreyldz/kuzgun/releases/download/v3.0.0/KUZGUN-portable-3.0.0.zip' -OutFile "$env:RUNNER_TEMP/portable.zip"
+            Expand-Archive "$env:RUNNER_TEMP/portable.zip" "$env:RUNNER_TEMP/portable"
+            e2e/scripts/live-update.ps1 -From 3.0.0 -To $to -Portable "$env:RUNNER_TEMP/portable/KUZGUN.exe"
+            Write-Host '::notice::portable: 3.0.0 told about the new version, offered its page and installed nothing'
+            return
+          }
           e2e/scripts/live-update.ps1 -From 3.0.0 -To $to -Package ${{ matrix.package }} ${{ matrix.hand }} -Rehearse:($to -eq '3.0.0')
