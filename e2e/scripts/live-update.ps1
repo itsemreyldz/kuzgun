@@ -79,7 +79,14 @@ if ($Portable) {
 Invoke-Button $program.Id '^(Şimdi Güncelle ve Yeniden Başlat|Update now and restart)$'
 Confirm-That ($program.WaitForExit(120000)) "$From ends for the installer"
 $end = (Get-Date).AddMinutes(4)
-while ((Get-Installed).DisplayVersion -ne $To -and (Get-Date) -lt $end) { Start-Sleep 2 }
+while (((Get-Installed).Count -ne 1 -or (Get-Installed)[0].DisplayVersion -ne $To) -and (Get-Date) -lt $end) { Start-Sleep 2 }
+if (@(Get-Installed).Count -ne 1 -or (Get-Installed)[0].DisplayVersion -ne $To) {
+  $seen = @(Get-Installed | ForEach-Object { "$($_.DisplayVersion) at $($_.InstallLocation) key $($_.PSPath -replace '.*::')" })
+  $seen += Get-Process | Where-Object { $_.Name -match 'kuzgun|nsis|setup|consent' -or $_.MainWindowTitle } | ForEach-Object { "process $($_.Name) '$($_.MainWindowTitle)' $($_.Path)" }
+  foreach ($q in Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.Name -match 'kuzgun|setup' }) { $seen += "window of $($q.Name): " + (@('Button', 'Text', 'RadioButton') | ForEach-Object { Find-All $q.Id $_ | ForEach-Object { $_.Current.Name } } | Select-Object -Unique | Select-Object -First 25 | Join-String -Separator ' / ') }
+  $seen += Get-ChildItem "$env:ProgramFiles\KUZGUN", "$env:LOCALAPPDATA\KUZGUN" -Filter *.exe -ErrorAction SilentlyContinue | ForEach-Object { "$($_.FullName) $($_.VersionInfo.ProductVersion) $($_.LastWriteTime)" }
+  $seen | ForEach-Object { Write-Host "::warning::$_" }
+}
 Confirm-That (@(Get-Installed).Count -eq 1 -and (Get-Installed).DisplayVersion -eq $To) "Windows lists one KUZGUN, $To"
 $new = $null
 while (-not $new -and (Get-Date) -lt $end) { Start-Sleep 1; $new = Get-Process 'kuzgun*' -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 | Select-Object -First 1 }
