@@ -99,12 +99,13 @@ describe('ordering without a mouse', () => {
 describe('sizes and the way back', () => {
   it('resets the look and the layout only, and takes that back too', async () => {
     b.updateTheme.mockImplementation(async (theme) => makeVault({ theme }));
-    wear({ tab_width: 160, vertical_tabs: true, save_history: false, site_rules: [] });
+    wear({ tab_width: 160, vertical_tabs: true, compact_bar: false, show_status_bar: true, toolbar: ['passwords', 'lock'], save_history: false, site_rules: [] });
     const user = userEvent.setup();
     render(<><Widths /><ResetLook /></>);
     expect(screen.getByRole('slider', { name: /Sekme eni/ })).toHaveValue('160');
     await user.click(screen.getByRole('button', { name: 'Sıfırla' }));
-    expect(saved()).toMatchObject({ tab_width: 208, vertical_tabs: false, save_history: false });
+    // The first look is the single row a new vault opens with, not the two rows of 2.x.
+    expect(saved()).toMatchObject({ tab_width: 208, vertical_tabs: false, compact_bar: true, show_status_bar: false, toolbar: ['lock'], save_history: false });
     act(() => useUI.getState().offer!.run());
     expect(saved()).toMatchObject({ tab_width: 160, vertical_tabs: true });
   });

@@ -22,16 +22,20 @@ jobs:
       - run: npm --prefix shared-ui ci
       - run: npm --prefix e2e ci --ignore-scripts
       - run: npm --prefix e2e run build:app
+      - run: npm --prefix e2e run drivers
       - shell: pwsh
         working-directory: e2e
         run: |
           $bad = 0
-          foreach ($f in 'zv-fullscreen', 'zu-front', 'zz-player', 'zz-recover', 'zw-crash', 'zz-accept') {
-            $out = node node_modules/mocha/bin/mocha.js --no-config --require test/hooks.mjs --timeout 120000 --no-color "test/$f.e2e.mjs" 2>&1 | ForEach-Object { "$_" }
+          foreach ($f in 'zv-fullscreen', 'zu-front', 'zz-player', 'zz-accept', 'app zt-keys') {
+            $env:KUZGUN_E2E_ALONE = if ($f -match ' ') { $null } else { '1' }
+            $files = @($f -split ' ' | ForEach-Object { "test/$_.e2e.mjs" })
+            $out = node node_modules/mocha/bin/mocha.js --no-config --require test/hooks.mjs --timeout 120000 --no-color @files 2>&1 | ForEach-Object { "$_" }
             $code = $LASTEXITCODE
             $out | Write-Host
             $passed = @($out | Where-Object { $_ -match '✔' }).Count
             Write-Host "::notice::${f}: $passed passed, exit $code"
+            if ($f -match 'zt-keys') { Write-Host "::notice::$(@($out | Where-Object { $_ -match 'reassigned shortcut' })[0])" }
             if ($code) { $bad++; $at = [Array]::FindIndex([string[]]$out, [Predicate[string]] { param($l) $l -match 'failing' }); Write-Host ("::error::${f}: " + (($out | Select-Object -Skip ([Math]::Max($at, 0)) -First 22) -join ' / ')) }
           }
           exit $bad

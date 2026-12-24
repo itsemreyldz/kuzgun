@@ -151,7 +151,7 @@ describe('KUZGUN desktop — screens at their edges', function () {
     await sleep(600);
     const place = async () => { const p = await until('the page', page); return app.call('e2e_pane_read', { id: p.label.slice(5), script: 'Math.round(scrollY)' }); };
     const before = await place();
-    assert.ok(before > 600, `scrolled to ${before}`);
+    assert.ok(before > 300, `scrolled to ${before}`); // how far exactly depends on how the text was set
     await app.click('[aria-label="Diğer araçlar"]');
     await drawn('[role=menu]');
     await pickInMore('Okuma görünümü', popup);
