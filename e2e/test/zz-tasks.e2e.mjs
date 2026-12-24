@@ -25,6 +25,13 @@ describe('tasks', function () {
   const button = (text) => app.evaluate(`(() => { const b = [...document.querySelectorAll('button')].filter((x) => x.innerText.trim() === ${JSON.stringify(text)}).at(-1); if (!b) return false; b.click(); return true; })()`);
   const settings = async () => (await app.call('vault_snapshot')).data.settings;
 
+  it('E54 a reassigned shortcut works with a real key and the old one goes quiet', async () => {
+    await visit('second'); const s = await settings(); await app.call('vault_update_settings', { settings: { ...s, shortcuts: { ...s.shortcuts, new_tab: 'ctrl+e' } } });
+    await app.restart(); await app.waitFor('#address-bar'); await visit('second'); const id = (await page()).label.slice(5); const before = (await tabs()).length;
+    await app.call('e2e_ctrl_press', { id, vk: 84 }); await sleep(1000); assert.equal((await tabs()).length, before, 'Ctrl+T moved away');
+    await app.call('e2e_ctrl_press', { id, vk: 69 }); await until('a new tab from Ctrl+E', async () => (await tabs()).length === before + 1, { timeout: 8000 });
+    const now = await settings(); await app.call('vault_update_settings', { settings: { ...now, shortcuts: s.shortcuts } }); await app.restart(); await app.waitFor('#address-bar'); note('E54', { before, moved: true });
+  });
   it('U05 doubles: shown first, the pinned and the one with written text stay', async () => {
     await visit('film'); await read(`(document.querySelector('#not').focus(), 1)`); const id = (await page()).label.slice(5);
     await app.call('e2e_pane_cdp', { id, method: 'Input.insertText', params: { text: 'yarım kalan yazı' } }); await sleep(400);
@@ -62,7 +69,8 @@ describe('tasks', function () {
     done = await button('Sıfırla'); await sleep(1200); const now = await settings(); note('U24', { done, compact: now.compact_bar, width: now.tab_width, shield: now.shield_enabled, history: [h, (await app.call('vault_snapshot')).data.history.length] });
     assert.ok(done); assert.equal(now.compact_bar, true); assert.equal(now.tab_width, 208); assert.equal(now.shield_enabled, false, 'a setting that is no look stays'); assert.ok((await app.call('vault_snapshot')).data.history.length >= h);
   });
-  it('T38 five thousand visits: the newest 2000 stay and the last thing typed wins', async () => {
+  it('T38 five thousand visits: the newest 2000 stay and the last thing typed wins', async function () {
+    this.timeout(600000);
     for (let i = 0; i < 5000; i++) await app.call('history_record', { url: `https://site-${i % 400}.example/yazi/${i}`, title: `Deneme yazısı ${i} ${i % 7 ? 'kuş' : 'çınar ağacı'}` });
     await app.restart(); await app.waitFor('#address-bar'); await command('Geçmişi aç'); await app.waitFor('[data-testid=history-page]');
     const kept = (await app.call('vault_snapshot')).data.history.length;

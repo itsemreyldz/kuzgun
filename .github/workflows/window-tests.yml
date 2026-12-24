@@ -26,7 +26,7 @@ jobs:
         working-directory: e2e
         run: |
           $bad = 0
-          foreach ($f in 'zz-tasks') {
+          foreach ($f in 'zz-tasks', 'zv-fullscreen', 'zu-front', 'zz-player', 'zz-accept') {
             $env:KUZGUN_E2E_ALONE = if ($f -match ' ') { $null } else { '1' }
             $files = @($f -split ' ' | ForEach-Object { "test/$_.e2e.mjs" })
             $out = node node_modules/mocha/bin/mocha.js --no-config --require test/hooks.mjs --timeout 120000 --no-color @files 2>&1 | ForEach-Object { "$_" }
