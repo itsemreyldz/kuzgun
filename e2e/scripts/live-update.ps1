@@ -7,6 +7,7 @@ $ErrorActionPreference = 'Stop'
 # What went wrong stands beside the run, for whoever has no account to read its log.
 trap { if ($env:GITHUB_ACTIONS -eq 'true') { Write-Host "::error::line $($_.InvocationInfo.ScriptLineNumber): $($_.Exception.Message)" }; break }
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+Add-Type -Namespace Kz -Name Dialog -MemberDefinition '[DllImport("user32.dll")] public static extern bool PostMessage(System.IntPtr window, uint message, System.IntPtr first, System.IntPtr second);'
 $Element = [Windows.Automation.AutomationElement]
 $Password = 'Kz-' + [guid]::NewGuid().ToString('N').Substring(0, 14) + '!T7'
 $data = Join-Path $env:APPDATA 'com.kuzgun.browser'
@@ -49,7 +50,13 @@ if ($Portable) {
   Invoke-WebRequest "$base/KUZGUN_${From}_x64-setup.exe" -OutFile $setup
   $sums = [Text.Encoding]::UTF8.GetString((Invoke-WebRequest "$base/SHA256SUMS.txt").Content)
   Confirm-That ($sums -match "$((Get-FileHash $setup).Hash.ToLower())\s+\*?KUZGUN_$([regex]::Escape($From))_x64-setup\.exe") "the published $From has the digest its release names"
-  $p = Start-Process $setup '/S', '/AllUsers' -PassThru -Wait
+  # With its windows, as a person installs it: the language chosen here is remembered, and the update does not ask again.
+  $p = Start-Process $setup '/P', '/AllUsers' -PassThru
+  for ($i = 0; $i -lt 60 -and -not $p.HasExited; $i++) {
+    Start-Sleep 1; $p.Refresh()
+    if ($p.MainWindowTitle -match 'Installer Language|Kurulum Dili') { [void][Kz.Dialog]::PostMessage($p.MainWindowHandle, 0x111, [IntPtr]1, [IntPtr]0) }
+  }
+  [void]$p.WaitForExit(120000)
   Confirm-That ($p.ExitCode -eq 0 -and (Get-Installed).DisplayVersion -eq $From) "$From is installed"
   $exe = (Get-ChildItem "$env:ProgramFiles\KUZGUN", "${env:ProgramFiles(x86)}\KUZGUN", "$env:LOCALAPPDATA\KUZGUN" -Filter 'kuzgun*.exe' -ErrorAction SilentlyContinue)[0].FullName
 }
