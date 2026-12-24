@@ -13,6 +13,7 @@ use tauri::AppHandle;
 const MAX_PAGES: usize = 200;
 const MAX_MARKS: usize = 2000;
 const MAX_POINTS: usize = 20_000;
+const MAX_NOTE: usize = 5_000;
 
 fn base64() -> base64::engine::general_purpose::GeneralPurpose {
     base64::engine::general_purpose::STANDARD
@@ -43,20 +44,44 @@ pub async fn studio_page(file: String, page: u32) -> CmdResult<Page> {
     .map_err(CmdError::internal)?
 }
 
+/// Whether somebody has signed the document: any change makes such a signature void.
+fn is_signed(document: &Document) -> bool {
+    document.objects.values().any(|o| {
+        let dictionary = match o {
+            Object::Dictionary(d) => d,
+            Object::Stream(s) => &s.dict,
+            _ => return false,
+        };
+        dictionary.has(b"ByteRange") && dictionary.has(b"Contents")
+    })
+}
+
+#[tauri::command]
+pub async fn studio_signed(file: String) -> CmdResult<bool> {
+    Ok(station::decode(&[file])?.first().is_some_and(is_signed))
+}
+
+/// The words of a page with their boxes, read by the OCR of Windows.
+fn words_on(file: &str, page: u32) -> CmdResult<Vec<Vec<redact::Word>>> {
+    let (png, _, _) = documents::render_page(&bytes_of(file)?, page).map_err(|_| station::bad("the document cannot be drawn"))?;
+    let whole = ocr::Region { x: 0.0, y: 0.0, w: 1.0, h: 1.0 };
+    let lines = ocr::recognise(&png, whole).map_err(|e| match e.as_str() {
+        "no_ocr_language" => CmdError::new("no_ocr_language", e),
+        _ => CmdError::new("ocr", e),
+    })?;
+    Ok(lines.into_iter().map(|(_, words)| words).collect())
+}
+
+/// Where the wanted words stand on a page.
+#[tauri::command]
+pub async fn studio_find(file: String, page: u32, words: String) -> CmdResult<Vec<redact::Place>> {
+    tauri::async_runtime::spawn_blocking(move || Ok(redact::locate(&words_on(&file, page)?, &words))).await.map_err(CmdError::internal)?
+}
+
 /// Read the page with the OCR of Windows and point at what looks private.
 #[tauri::command]
 pub async fn studio_scan(file: String, page: u32) -> CmdResult<Vec<Finding>> {
-    tauri::async_runtime::spawn_blocking(move || {
-        let (png, _, _) = documents::render_page(&bytes_of(&file)?, page).map_err(|_| station::bad("the document cannot be drawn"))?;
-        let whole = ocr::Region { x: 0.0, y: 0.0, w: 1.0, h: 1.0 };
-        let lines = ocr::recognise(&png, whole).map_err(|e| match e.as_str() {
-            "no_ocr_language" => CmdError::new("no_ocr_language", e),
-            _ => CmdError::new("ocr", e),
-        })?;
-        Ok(redact::find(&lines.into_iter().map(|(_, words)| words).collect::<Vec<_>>()))
-    })
-    .await
-    .map_err(CmdError::internal)?
+    tauri::async_runtime::spawn_blocking(move || Ok(redact::find(&words_on(&file, page)?))).await.map_err(CmdError::internal)?
 }
 
 /// A highlight box or a pen stroke, in fractions of the page as it is shown.
@@ -65,12 +90,14 @@ pub async fn studio_scan(file: String, page: u32) -> CmdResult<Vec<Finding>> {
 pub enum Mark {
     Highlight { page: u32, x: f64, y: f64, w: f64, h: f64 },
     Ink { page: u32, points: Vec<(f64, f64)> },
+    /// A comment that PDF readers show as a note on the page.
+    Note { page: u32, x: f64, y: f64, text: String },
 }
 
 impl Mark {
     fn page(&self) -> u32 {
         match self {
-            Mark::Highlight { page, .. } | Mark::Ink { page, .. } => *page,
+            Mark::Highlight { page, .. } | Mark::Ink { page, .. } | Mark::Note { page, .. } => *page,
         }
     }
 }
@@ -142,9 +169,47 @@ fn drawing(frame: &Frame, marks: &[&Mark]) -> String {
                 }
                 out.push_str(" S Q\n");
             }
+            // An object of its own, not a drawing.
+            Mark::Note { .. } => {}
         }
     }
     out
+}
+
+/// Text of a PDF in the one form that holds every letter.
+fn any_letters(text: &str) -> Object {
+    let bytes = [0xFE, 0xFF].into_iter().chain(text.encode_utf16().flat_map(u16::to_be_bytes)).collect();
+    Object::String(bytes, lopdf::StringFormat::Hexadecimal)
+}
+
+fn add_notes(document: &mut Document, page: ObjectId, frame: &Frame, marks: &[&Mark]) -> CmdResult<()> {
+    let mut notes = Vec::new();
+    for mark in marks {
+        let Mark::Note { x, y, text, .. } = mark else { continue };
+        let (left, top) = frame.point(*x, *y);
+        let text: String = text.chars().take(MAX_NOTE).collect();
+        let note = document.add_object(dictionary! {
+            "Type" => "Annot",
+            "Subtype" => "Text",
+            "Rect" => vec![Object::Real(left), Object::Real(top - 20.0), Object::Real(left + 20.0), Object::Real(top)],
+            "Contents" => any_letters(&text),
+            "Name" => "Note",
+            "C" => vec![Object::Real(1.0), Object::Real(0.85), Object::Real(0.0)],
+            // Printed with the page, and the same size whatever the zoom and turn.
+            "F" => 28,
+        });
+        notes.push(Object::Reference(note));
+    }
+    if notes.is_empty() {
+        return Ok(());
+    }
+    let mut all = match document.get_dictionary(page).map_err(station::bad)?.get(b"Annots") {
+        Ok(there) => document.dereference(there).ok().and_then(|(_, o)| o.as_array().ok().cloned()).unwrap_or_default(),
+        Err(_) => Vec::new(),
+    };
+    all.extend(notes);
+    document.get_object_mut(page).and_then(Object::as_dict_mut).map_err(station::bad)?.set("Annots", all);
+    Ok(())
 }
 
 /// Add the marks on top of the pages they belong to.
@@ -159,7 +224,12 @@ fn annotate(document: &mut Document, marks: &[Mark]) -> CmdResult<()> {
         if on_page.is_empty() {
             continue;
         }
-        let drawn = drawing(&frame(document, page)?, &on_page);
+        let area = frame(document, page)?;
+        add_notes(document, page, &area, &on_page)?;
+        let drawn = drawing(&area, &on_page);
+        if drawn.is_empty() {
+            continue;
+        }
 
         // The page gets its own copy of its resources, with the see-through ink added.
         let mut resources = inherited(document, page, b"Resources").and_then(|r| r.as_dict().ok().cloned()).unwrap_or_default();
@@ -189,10 +259,16 @@ fn annotate(document: &mut Document, marks: &[Mark]) -> CmdResult<()> {
     Ok(())
 }
 
+/// `pages`: only these go into the copy, written like 1-3, 5.
 #[tauri::command]
-pub async fn studio_annotate(app: AppHandle, file: String, marks: Vec<Mark>, name: String) -> CmdResult<Option<String>> {
+pub async fn studio_annotate(app: AppHandle, file: String, marks: Vec<Mark>, name: String, pages: Option<String>) -> CmdResult<Option<String>> {
     let mut document = station::decode(&[file])?.pop().ok_or_else(|| station::bad("empty"))?;
-    annotate(&mut document, &marks)?;
+    if !marks.is_empty() || pages.is_none() {
+        annotate(&mut document, &marks)?;
+    }
+    if let Some(ranges) = pages {
+        document = station::keep_pages(document, &ranges)?;
+    }
     station::save(&app, &name, document).await
 }
 

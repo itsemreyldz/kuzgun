@@ -46,6 +46,35 @@ describe('the shortcut editor', () => {
   });
 });
 
+describe('finding and resetting shortcuts', () => {
+  it('narrows the list to a name or to keys, and says when nothing fits', async () => {
+    withSettings({});
+    render(<Keys />);
+    await userEvent.click(screen.getByRole('button', { name: 'Düzenle' }));
+    const all = screen.getAllByRole('listitem').length;
+    const box = screen.getByRole('searchbox', { name: 'Kısayol veya işlem ara' });
+    await userEvent.type(box, 'YENİ SEKME');
+    expect(screen.getAllByRole('listitem').length).toBeLessThan(all);
+    expect(screen.getByText('Yeni sekme')).toBeInTheDocument();
+    await userEvent.clear(box);
+    await userEvent.type(box, 'zzqqxx');
+    expect(screen.queryAllByRole('listitem')).toHaveLength(0);
+    expect(screen.getByText('Eşleşen sonuç yok.')).toBeInTheDocument();
+  });
+
+  it('puts every key back at once, keeps the quick bar’s, and can be taken back', async () => {
+    b.updateSettings.mockImplementation(async (settings) => makeVault({ settings }));
+    withSettings({ shortcuts: { new_tab: 'ctrl+e', launcher: 'ctrl+space' } });
+    render(<Keys />);
+    await userEvent.click(screen.getByRole('button', { name: 'Düzenle' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Tümünü varsayılana döndür' }));
+    await vi.waitFor(() => expect(useUI.getState().vault!.data.settings.shortcuts).toEqual({ launcher: 'ctrl+space' }));
+    await vi.waitFor(() => expect(useUI.getState().offer?.label).toBe('Geri al'));
+    useUI.getState().offer!.run();
+    await vi.waitFor(() => expect(useUI.getState().vault!.data.settings.shortcuts).toEqual({ new_tab: 'ctrl+e', launcher: 'ctrl+space' }));
+  });
+});
+
 describe('keyboard mode in the interface', () => {
   it('switches tabs with single keys, but not while typing', () => {
     withSettings({ keyboard_mode: true });

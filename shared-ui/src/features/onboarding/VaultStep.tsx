@@ -37,7 +37,7 @@ export function VaultStep({ create }: { create: (password: string, hello: boolea
 
   return (
     <form onSubmit={submit} aria-labelledby="ob-h3" noValidate>
-      <h2 id="ob-h3" className="mb-1 text-xl font-semibold">
+      <h2 id="ob-h3" className="mb-1 text-2xl font-semibold tracking-tight">
         {tx('Ana parolanızı belirleyin')}
       </h2>
       <p className="mb-4 text-sm text-ink-dim">

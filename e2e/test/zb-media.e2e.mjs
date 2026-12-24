@@ -76,7 +76,7 @@ describe('KUZGUN desktop — media and files', function () {
     await until('playing', () => paneRead(sound.label, `!document.getElementById('tone').paused`), { timeout: 10000 });
     await click('[aria-label="Medya"]');
     const row = '[data-testid="player"]';
-    await until('listed as playing', async () => (await $(row).isExisting()) && /SES • ÇALIYOR/.test(await text(row)), { timeout: 15000 });
+    await until('listed as playing', async () => (await $(row).isExisting()) && /Sesli içerik • Çalıyor/.test(await text(row)), { timeout: 15000 });
     await shot('70-media');
     // Other suites may have left a playing tab open; ours is the newest, so the last row.
     await click(`(//li[@data-testid="player"]//button[normalize-space()="Duraklat"])[last()]`);
@@ -137,9 +137,9 @@ describe('KUZGUN desktop — media and files', function () {
     await palette('Ekran görüntüsü: tüm sayfa');
     const canvas = await $('[data-testid="shot-canvas"]');
     await canvas.waitForExist({ timeout: 30000 });
-    await until('drawn', () => session.browser.execute(() => document.querySelector('[data-testid="shot-canvas"]').height > 1400), { timeout: 15000 });
+    await until('drawn', () => session.browser.execute(() => Number(document.querySelector('[data-testid="shot-canvas"]').dataset.page.split('x')[1]) > 1400), { timeout: 15000 });
     const before = await session.browser.execute(() => document.querySelector('[data-testid="shot-canvas"]').toDataURL());
-    await click('button=Bulanıklaştır');
+    await click('button[aria-label="Bulanıklaştır"]');
     await session.browser
       .action('pointer')
       .move({ origin: canvas, x: -20, y: -150 })
@@ -147,7 +147,7 @@ describe('KUZGUN desktop — media and files', function () {
       .move({ origin: canvas, x: 40, y: -60, duration: 100 })
       .up()
       .perform();
-    await click('button=Ok');
+    await click('button[aria-label="Ok"]');
     await session.browser
       .action('pointer')
       .move({ origin: canvas, x: -80, y: 0 })
@@ -176,7 +176,7 @@ describe('KUZGUN desktop — media and files', function () {
     await tool('Sepet');
     const item = '[data-testid="basket-item"]';
     await $(item).waitForExist({ timeout: 10000 });
-    assert.match(await text(item), new RegExp(`BAĞLANTI[\\s\\S]*${site.url}hedef`, 'i'));
+    assert.match(await text(item), new RegExp(`Bağlantı[\\s\\S]*${site.url}hedef`, 'i'));
     await shot('72-basket');
     await closePanel();
   });

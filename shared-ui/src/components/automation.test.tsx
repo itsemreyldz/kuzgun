@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import BagDrawer, { byPage } from './BagDrawer';
@@ -27,7 +27,7 @@ beforeEach(() => {
 });
 
 describe('offline bag', () => {
-  const copy = (id: string, url: string, saved_ms: number): SnapshotMeta => ({ id, url, title: 'Yazı', saved_ms, excerpt: 'İlk satır' });
+  const copy = (id: string, url: string, saved_ms: number): SnapshotMeta => ({ id, url, title: 'Yazı', saved_ms, excerpt: 'İlk satır', bytes: 3 * 1024 });
 
   it('groups the copies of one page', () => {
     const grouped = byPage([copy('3', 'https://a.example/x', 3), copy('2', 'https://b.example/', 2), copy('1', 'https://a.example/x', 1)]);
@@ -41,9 +41,16 @@ describe('offline bag', () => {
     unlocked([tab('a')]);
     b.bagList.mockResolvedValue([copy('c1', 'https://a.example/', 5)]);
     b.bagRead.mockResolvedValue({ url: 'https://a.example/', title: 'Yazı', saved_ms: 5, blocks: [{ tag: 'h2', text: 'Başlık' }, { tag: 'p', text: '<img src=x>' }] });
+    let done = () => {};
+    b.bagSave.mockReturnValue(new Promise<void>((r) => (done = r)));
     render(<BagDrawer />);
+    expect(await screen.findByText('1 kopya bu bilgisayarda 3 KB yer tutuyor.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Bu sayfayı çantaya kaydet' }));
     expect(b.bagSave).toHaveBeenCalledWith('a');
+    // It says that it is at work, and is not asked twice.
+    expect(screen.getByRole('button', { name: 'Kaydediliyor…' })).toBeDisabled();
+    await act(async () => done());
+    expect(screen.getByRole('button', { name: 'Bu sayfayı çantaya kaydet' })).toBeEnabled();
     await userEvent.click(await screen.findByRole('button', { name: /kopyasını oku/ }));
     expect(await screen.findByRole('heading', { name: 'Başlık' })).toBeInTheDocument();
     // Saved text is text: nothing in it becomes markup.
@@ -52,7 +59,7 @@ describe('offline bag', () => {
 });
 
 describe('saved copy against the page now', () => {
-  const copy: SnapshotMeta = { id: 'c1', url: 'https://a.example/', title: 'Yazı', saved_ms: 5, excerpt: 'İlk satır' };
+  const copy: SnapshotMeta = { id: 'c1', url: 'https://a.example/', title: 'Yazı', saved_ms: 5, excerpt: 'İlk satır', bytes: 2048 };
 
   it('marks added and removed lines apart', async () => {
     unlocked([tab('a')]);

@@ -91,7 +91,7 @@ export function CompareBoard() {
                   {cells.map((cell, i) => (
                     <td key={i} className={`px-2 py-1.5 ${label === tx('Fiyat') && i === best ? 'font-semibold text-accent' : ''}`}>
                       {cell || '—'}
-                      {label === tx('Fiyat') && i === best && <span className="telemetry ml-2">{tx('EN UCUZ')}</span>}
+                      {label === tx('Fiyat') && i === best && <span className="telemetry ml-2">{tx('En ucuz')}</span>}
                     </td>
                   ))}
                 </tr>

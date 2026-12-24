@@ -51,10 +51,10 @@ export const scenes = {
     await d.sleep(600);
     await d.go(`${site.url}rehber`);
     await d.sleep(1800);
-    await d.app.click('[aria-label="Bölünmüş görünüm"]');
+    await d.tool('Bölünmüş görünüm');
     await d.app.waitFor('[data-testid="pane-split"]');
     await d.sleep(3800);
-    await d.app.click('[aria-label="Bölünmüş görünüm"]');
+    await d.tool('Bölünmüş görünüm');
     await d.until(`!document.querySelector('[data-testid="pane-split"]')`);
     await d.tidy();
   },
@@ -128,7 +128,7 @@ export const scenes = {
 
   /** The look of the whole interface is the user's. */
   async theme(d) {
-    await d.app.click('[aria-label="Tema Stüdyosu"]');
+    await d.tool('Tema Stüdyosu');
     await d.sleep(1800);
     await d.app.click(`${sheet('Hazır renkler')}//button[2]`);
     await d.sleep(2200);

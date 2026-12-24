@@ -3,8 +3,10 @@ import { mark, tx, type Lang } from '../lib/lang';
 import { type Parked, type SpaceId } from '../lib/spaces';
 import { type Ambient } from '../lib/ambient';
 import { type BasketItem } from '../lib/basket';
+import type { Grant, Want } from '../lib/types/sites';
+import { hostKey } from '../lib/site';
 import { titleFor } from '../lib/url';
-import { type News, type DownloadItem, type PulseStatus, type SessionTab, type ShieldEvent, type Tab, type TabError } from '../lib/types';
+import { type News, type DownloadItem, type PulseStatus, type SessionTab, type ShieldEvent, type Tab, type TabError, type UpdateStatus } from '../lib/types';
 import { type Phase, type PageModes, type SplitState, MAX_LIVE_PAGES, type SummaryState, type UIState } from './types';
 import { memo } from './memo';
 
@@ -48,7 +50,9 @@ export const closedOverlays = {
   tool: null,
   dragTab: null,
   sweeping: null,
+  peek: null,
 } as const;
+export const noUpdate: UpdateStatus = { stage: 'idle', reason: null, version: null, date: null, notes: null, size: null, received: 0, metered: false, checked_ms: 0, installed: null, news: false };
 export const idlePulse: PulseStatus = { active: false, manual: false, detected: false };
 
 export const initial = {
@@ -61,6 +65,7 @@ export const initial = {
   error: null,
   busy: false,
   toast: null,
+  offer: null,
   ghost: false,
   syncFile: null,
   passkeyWaiting: false,
@@ -77,7 +82,9 @@ export const initial = {
   parked: {} as Parked,
   news: null as News | null,
   openWifi: false,
+  small: null,
   ...closedOverlays,
+  calm: false,
   addressFocus: 0,
   tabs: [] as Tab[],
   activeTabId: null,
@@ -85,18 +92,23 @@ export const initial = {
   stats: null,
   events: [] as ShieldEvent[],
   lastSeq: 0,
-  update: null,
-  updateProgress: null,
+  updater: noUpdate,
+  settingsSection: null,
   updateHiddenUntil: 0,
   summary: emptySummary,
   downloads: [] as DownloadItem[],
   restore: null,
+  cutOff: null,
   welcome: false,
   welcomeNote: null,
   pulse: idlePulse,
   pageModes: {} as Record<string, PageModes>,
   basket: [] as BasketItem[],
   mediaPages: {} as Record<string, string[]>,
+  grants: [] as Grant[],
+  asked: {} as Record<string, { origin: string; what: Want }[]>,
+  shieldPauses: {} as Record<string, number>,
+  onBattery: false,
 };
 
 // ───────────────────────────── selectors ─────────────────────────────
@@ -116,26 +128,37 @@ export const HELD_BACK: TabError['code'][] = ['blocked', 'lookalike', 'insecure'
 
 export const isLive = (t: Tab): boolean => !!t.url && !t.asleep && !['blocked', 'lookalike', 'focus', 'tunnel'].includes(t.error?.code ?? '');
 
-export const canSleep = (t: Tab, visible: string[]): boolean => isLive(t) && !t.pinned && !t.isPrivate && !visible.includes(t.id);
+export const canSleep = (t: Tab, visible: string[], never: string[] = []): boolean =>
+  isLive(t) && !t.pinned && !t.isPrivate && !visible.includes(t.id) && !(never.length > 0 && never.includes(hostKey(t.url)));
+
+/** How long a hidden page may stay as it is. On battery it rests sooner, if the user left that on. */
+export function restAfter(s: Pick<UIState, 'vault' | 'onBattery'>): { freeze: number; unload: number } {
+  const settings = s.vault?.data.settings;
+  const minutes = settings?.sleep_after_minutes ?? 30;
+  return s.onBattery && settings?.battery_saver ? { freeze: SUSPEND_AFTER_MS / 2, unload: Math.min(minutes, BATTERY_MINUTES) * 60_000 } : { freeze: SUSPEND_AFTER_MS, unload: minutes * 60_000 };
+}
 
 /** Hidden this long, a page is frozen (long before it is unloaded). */
 export const SUSPEND_AFTER_MS = 2 * 60_000;
+/** On battery a hidden page is unloaded after this many minutes at the latest. */
+export const BATTERY_MINUTES = 10;
 
-export const canSuspend = (t: Tab, visible: string[]): boolean => canSleep(t, visible) && !t.asleep && !t.suspended && !t.playing;
+export const canSuspend = (t: Tab, visible: string[], never: string[] = []): boolean => canSleep(t, visible, never) && !t.asleep && !t.suspended && !t.playing;
 
-export function nextSuspendAt(s: Pick<UIState, 'tabs' | 'split' | 'activeTabId' | 'vault'>): number | null {
-  if (!s.vault?.data.settings.memory_saver) return null;
+export function nextSuspendAt(s: Pick<UIState, 'tabs' | 'split' | 'activeTabId' | 'vault' | 'onBattery'>): number | null {
+  const settings = s.vault?.data.settings;
+  if (!settings?.memory_saver) return null;
   const visible = visibleIds(s);
-  const due = s.tabs.filter((t) => canSuspend(t, visible)).map((t) => t.lastActive + SUSPEND_AFTER_MS);
+  const due = s.tabs.filter((t) => canSuspend(t, visible, settings.never_sleep)).map((t) => t.lastActive + restAfter(s).freeze);
   return due.length ? Math.min(...due) : null;
 }
 
 /** When the next background tab becomes due for sleep, or `null` if none will. */
-export function nextSleepAt(s: Pick<UIState, 'tabs' | 'split' | 'activeTabId' | 'vault'>): number | null {
+export function nextSleepAt(s: Pick<UIState, 'tabs' | 'split' | 'activeTabId' | 'vault' | 'onBattery'>): number | null {
   const settings = s.vault?.data.settings;
   if (!settings?.memory_saver) return null;
   const visible = visibleIds(s);
-  const due = s.tabs.filter((t) => canSleep(t, visible)).map((t) => t.lastActive + settings.sleep_after_minutes * 60_000);
+  const due = s.tabs.filter((t) => canSleep(t, visible, settings.never_sleep)).map((t) => t.lastActive + restAfter(s).unload);
   return due.length ? Math.min(...due) : null;
 }
 
@@ -143,7 +166,7 @@ export function nextSleepAt(s: Pick<UIState, 'tabs' | 'split' | 'activeTabId' | 
 export function sessionOf(tabs: Tab[]): SessionTab[] {
   return tabs
     .filter((t) => !t.isPrivate && t.url)
-    .map((t) => ({ url: t.url, title: t.title, pinned: t.pinned, tag: t.tag, ...(t.container ? { container: t.container } : {}), ...(t.tunnel ? { tunnel: t.tunnel } : {}) }));
+    .map((t) => ({ url: t.url, title: t.title, pinned: t.pinned, tag: t.tag, ...(t.container ? { container: t.container } : {}), ...(t.tunnel ? { tunnel: t.tunnel } : {}), ...(t.group ? { group: t.group } : {}) }));
 }
 
 /** The session of every work space, each tab marked with where it belongs. */
@@ -163,14 +186,38 @@ export function wholeSession(s: Pick<UIState, 'tabs' | 'space' | 'parked'>): Ses
 /** Pinned tabs always sit in front. */
 export const pinnedFirst = (tabs: Tab[]): Tab[] => [...tabs.filter((t) => t.pinned), ...tabs.filter((t) => !t.pinned)];
 
-export function enforceLiveLimit(tabs: Tab[], visible: string[]): Tab[] {
-  let excess = tabs.filter(isLive).length - MAX_LIVE_PAGES;
-  if (excess <= 0) return tabs;
-  // Least recently used first; private pages (whose state cannot be reloaded) last.
-  const victims = tabs
-    .filter((t) => isLive(t) && !visible.includes(t.id))
-    .sort((a, b) => Number(a.isPrivate) - Number(b.isPrivate) || a.lastActive - b.lastActive)
-    .slice(0, excess)
-    .map((t) => t.id);
-  return tabs.map((t) => (victims.includes(t.id) ? { ...t, asleep: true } : t));
+/** An interrupted transfer can still need the original WebView to resume. */
+export function busyPage(t: Tab, downloads: DownloadItem[]): boolean {
+  return t.playing || !!t.floating || downloads.some((d) => d.pane === t.id && (d.state === 'active' || d.state === 'interrupted'));
+}
+
+export const sleepPage = (t: Tab): Tab => ({ ...t, asleep: true, suspended: false, playing: false, floating: false, draft: false });
+
+/** Allocate page slots before publishing any state change, including wakes and split view.
+ * The native limit also reserves four slots each for the dock and canvas. */
+export function enforceLiveLimit(before: UIState, change: Partial<UIState>): Partial<UIState> {
+  const tabs = change.tabs;
+  if (!tabs || tabs.length <= MAX_LIVE_PAGES) return change;
+  const live = tabs.filter(isLive);
+  const excess = live.length - MAX_LIVE_PAGES;
+  if (excess <= 0) return change;
+  const visible = visibleIds({ split: change.split ?? before.split, activeTabId: change.activeTabId === undefined ? before.activeTabId : change.activeTabId });
+  const downloads = change.downloads ?? before.downloads;
+  // The limit is real: a site kept awake goes last, but it goes before a new page cannot open.
+  const never = before.vault?.data.settings.never_sleep ?? [];
+  const kept = (t: Tab) => never.length > 0 && never.includes(hostKey(t.url));
+  const candidates = live
+    .filter((t) => !visible.includes(t.id) && !t.isPrivate && !busyPage(t, downloads))
+    .sort((a, b) => Number(kept(a)) - Number(kept(b)) || Number(a.pinned) - Number(b.pinned) || a.lastActive - b.lastActive);
+  const victims = new Set(candidates.slice(0, excess).map((t) => t.id));
+  if (victims.size < excess) {
+    // All remaining slots are protected. Defer newly requested pages, never
+    // destroy a playing page, a transfer or a private document to make room.
+    const existing = new Set(before.tabs.filter(isLive).map((t) => t.id));
+    for (const t of live) {
+      if (victims.size === excess) break;
+      if (!existing.has(t.id)) victims.add(t.id);
+    }
+  }
+  return { ...change, tabs: tabs.map((t) => victims.has(t.id) ? sleepPage(t) : t) };
 }

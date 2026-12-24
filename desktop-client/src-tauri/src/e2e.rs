@@ -100,8 +100,8 @@ fn read_view(label: &str, wv: &tauri::Webview) -> Result<NativeView, String> {
 
 /// The window's display affinity as Windows reports it (0x11 = excluded from capture).
 #[tauri::command]
-pub fn e2e_capture_affinity(app: AppHandle) -> CmdResult<u32> {
-    let window = app.get_window(crate::panes::MAIN_LABEL).ok_or_else(|| CmdError::internal("no window"))?;
+pub fn e2e_capture_affinity(app: AppHandle, label: Option<String>) -> CmdResult<u32> {
+    let window = app.get_window(label.as_deref().unwrap_or(crate::panes::MAIN_LABEL)).ok_or_else(|| CmdError::internal("no window"))?;
     let hwnd = window.hwnd().map_err(CmdError::internal)?.0 as isize;
     let mut affinity = 0u32;
     // SAFETY: our own window; the out-pointer lives across the call.
@@ -177,6 +177,24 @@ pub async fn e2e_pane_read(app: AppHandle, id: String, script: String) -> CmdRes
 #[tauri::command]
 pub async fn e2e_popup_read(app: AppHandle, script: String) -> CmdResult<serde_json::Value> {
     let wv = app.get_webview(crate::popup::LABEL).ok_or_else(|| CmdError::internal("no popup"))?;
+    let (tx, rx) = mpsc::channel();
+    wv.with_webview(move |platform| crate::webview2::evaluate(&platform, &script, tx))
+        .map_err(|e| CmdError::internal(e.to_string()))?;
+    let json = rx.recv_timeout(Duration::from_secs(10)).map_err(|_| CmdError::internal("no answer"))?;
+    serde_json::from_str(&json).map_err(|e| CmdError::internal(e.to_string()))
+}
+
+/// As if a second start of KUZGUN had passed these arguments on. Returns whether the main window came forward.
+#[tauri::command]
+pub fn e2e_handed(app: AppHandle, arguments: Vec<String>) -> bool {
+    let line = std::iter::once("kuzgun.exe".to_string()).chain(arguments).collect();
+    crate::local_files::received_while_running(&app, line, std::path::Path::new("."))
+}
+
+/// The JSON result of a script run in the bar of the small window.
+#[tauri::command]
+pub async fn e2e_small_read(app: AppHandle, script: String) -> CmdResult<serde_json::Value> {
+    let wv = app.get_webview(crate::small::LABEL).ok_or_else(|| CmdError::internal("no small window"))?;
     let (tx, rx) = mpsc::channel();
     wv.with_webview(move |platform| crate::webview2::evaluate(&platform, &script, tx))
         .map_err(|e| CmdError::internal(e.to_string()))?;
@@ -286,7 +304,7 @@ pub fn e2e_menu() -> Vec<String> {
 
 #[tauri::command]
 pub fn e2e_menu_pick(app: AppHandle, id: String, action: String) {
-    let value = if action == "basket" { CLICKED.lock().clone() } else { String::new() };
+    let value = if action == "hide" { String::new() } else { CLICKED.lock().clone() };
     crate::panes::announce_menu(&app, &id, &action, value);
 }
 
@@ -300,23 +318,37 @@ pub fn e2e_tray(app: AppHandle, id: String) -> CmdResult<()> {
     Ok(())
 }
 
+/// The process whose window is in front; 0 while the foreground is changing hands.
+fn front_process() -> u32 {
+    use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
+    let mut owner = 0u32;
+    // SAFETY: a plain query; a missing window leaves `owner` at zero.
+    unsafe { GetWindowThreadProcessId(GetForegroundWindow(), Some(&mut owner)) };
+    owner
+}
+
+/// The long WebDriver run shares the desktop with whoever is using the computer. With
+/// `KUZGUN_E2E_KEEP_MENUS` a menu outlives another *program* coming to the front; turning to
+/// KUZGUN itself still closes it. The rule for users is tested without the switch (zu-popup).
+pub fn keeps_menus() -> bool {
+    let owner = front_process();
+    std::env::var_os("KUZGUN_E2E_KEEP_MENUS").is_some() && owner != 0 && owner != std::process::id()
+}
+
 /// A real Ctrl+key press into a page: the engine's own shortcut hook sees only those.
 /// Refused unless KUZGUN is in front, so the press cannot land in another program.
 #[tauri::command]
 pub async fn e2e_ctrl_press(app: AppHandle, id: String, vk: u8) -> CmdResult<()> {
     use windows::Win32::UI::Input::KeyboardAndMouse::{keybd_event, KEYEVENTF_KEYUP, VK_CONTROL};
-    use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
     let wv = app.get_webview(&format!("pane-{id}")).ok_or_else(|| CmdError::internal("no pane"))?;
     crate::launcher::show_main(&app);
     wv.set_focus().map_err(CmdError::internal)?;
     std::thread::sleep(Duration::from_millis(300));
-    let mut owner = 0u32;
-    // SAFETY: plain queries and key events.
+    if front_process() != std::process::id() {
+        return Err(CmdError::internal("KUZGUN is not in front"));
+    }
+    // SAFETY: plain key events.
     unsafe {
-        GetWindowThreadProcessId(GetForegroundWindow(), Some(&mut owner));
-        if owner != std::process::id() {
-            return Err(CmdError::internal("KUZGUN is not in front"));
-        }
         keybd_event(VK_CONTROL.0 as u8, 0, Default::default(), 0);
         keybd_event(vk, 0, Default::default(), 0);
         keybd_event(vk, 0, KEYEVENTF_KEYUP, 0);
@@ -327,9 +359,31 @@ pub async fn e2e_ctrl_press(app: AppHandle, id: String, vk: u8) -> CmdResult<()>
 
 /// No test can publish a signed release: say that one is waiting.
 #[tauri::command]
-pub fn e2e_update(app: AppHandle, version: String, notes: String) -> CmdResult<()> {
-    let waiting = serde_json::json!({ "version": version, "current_version": env!("CARGO_PKG_VERSION"), "notes": notes, "date": null, "downloaded": true });
-    tauri::Emitter::emit(&app, crate::EVT_UPDATE_READY, waiting).map_err(CmdError::internal)
+pub fn e2e_update(app: AppHandle, version: String, notes: String, ready: Option<bool>) {
+    crate::updates::center::pretend(&app, version, notes, ready.unwrap_or(true));
+}
+
+/// As if this vault had just come from 2.x.
+#[tauri::command]
+pub fn e2e_from_two(state: tauri::State<'_, crate::AppState>) -> CmdResult<()> {
+    state.edit(|d| {
+        d.whats_new = true;
+        Ok(())
+    })?;
+    Ok(())
+}
+
+/// What going back to 2.0.1 does to the vault, without the signed download before it.
+#[tauri::command]
+pub fn e2e_go_back(app: AppHandle, state: tauri::State<'_, crate::AppState>) -> CmdResult<bool> {
+    crate::vault_commands::vault_lock(app.clone(), app.state::<crate::AppState>());
+    Ok(core_vault::rollback::prepare(&state.vault_dir(), 15, core_vault::migrator::CURRENT_SCHEMA)?)
+}
+
+/// What KUZGUN does when its window comes to the front; the test must not take the front from the person.
+#[tauri::command]
+pub fn e2e_came_forward(app: AppHandle) {
+    crate::drawing::came_forward(&app);
 }
 
 /// Windows cannot be made to run out of memory in a test: say that it has.
@@ -338,20 +392,33 @@ pub fn e2e_pressure(app: AppHandle) {
     crate::governor::tell(&app);
 }
 
-/// Press Alt+Space as a keyboard would. Only while KUZGUN holds the keys, so that the
+/// Close KUZGUN in the ordinary way.
+#[tauri::command]
+pub fn e2e_exit(app: AppHandle) {
+    app.exit(0);
+}
+
+/// Open or close the quick bar the way its keys do, whoever holds the keys on this computer.
+#[tauri::command]
+pub async fn e2e_launcher_toggle(app: AppHandle) {
+    crate::launcher::toggle(&app);
+}
+
+/// Press the quick bar's keys as a keyboard would. Only while KUZGUN holds them, so that the
 /// press cannot land in another program.
 #[tauri::command]
 pub fn e2e_launcher_keys() -> CmdResult<()> {
-    use windows::Win32::UI::Input::KeyboardAndMouse::{keybd_event, KEYEVENTF_KEYUP, VK_MENU, VK_SPACE};
-    if !crate::launcher::listening() {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{keybd_event, KEYEVENTF_KEYUP, MOD_ALT, MOD_CONTROL, MOD_SHIFT, VK_CONTROL, VK_MENU, VK_SHIFT};
+    let held = crate::launcher::held().and_then(|keys| crate::launcher::parse(&keys));
+    let Some((mods, vk)) = held else {
         return Err(CmdError::new("internal", "the shortcut is not registered"));
-    }
-    // SAFETY: four plain key events.
+    };
+    let mut keys: Vec<u8> = [(MOD_CONTROL, VK_CONTROL), (MOD_ALT, VK_MENU), (MOD_SHIFT, VK_SHIFT)].iter().filter(|(flag, _)| mods.contains(*flag)).map(|(_, key)| key.0 as u8).collect();
+    keys.push(vk as u8);
+    // SAFETY: plain key events, every key let go again.
     unsafe {
-        keybd_event(VK_MENU.0 as u8, 0, Default::default(), 0);
-        keybd_event(VK_SPACE.0 as u8, 0, Default::default(), 0);
-        keybd_event(VK_SPACE.0 as u8, 0, KEYEVENTF_KEYUP, 0);
-        keybd_event(VK_MENU.0 as u8, 0, KEYEVENTF_KEYUP, 0);
+        keys.iter().for_each(|key| keybd_event(*key, 0, Default::default(), 0));
+        keys.iter().rev().for_each(|key| keybd_event(*key, 0, KEYEVENTF_KEYUP, 0));
     }
     Ok(())
 }

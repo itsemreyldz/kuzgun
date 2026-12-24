@@ -1,12 +1,15 @@
 //! The moving wizard: bookmarks and open tabs read from other browsers on this
-//! PC, and saved logins from a CSV file the user exports and picks. Nothing of
-//! the other browser is changed, and its password store is never opened.
+//! PC or from a bookmark file, and saved logins from a CSV file the user exports
+//! and picks. Another browser is read only once the user has named it, nothing of
+//! it is changed, and its password store is never opened. What was read waits here
+//! until the user has chosen from it.
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use core_vault::{
     browser_move::{self, OpenTab},
-    import::{self, ImportReport, Imported},
+    import::{self, Added, ImportReport, Imported, Row},
 };
 use parking_lot::Mutex;
 use serde::Serialize;
@@ -27,6 +30,25 @@ const FIREFOX_PROFILES: [&str; 3] = ["Mozilla", "Firefox", "Profiles"];
 
 /// The CSV file just imported, so the user can have it deleted.
 static LAST_CSV: Mutex<Option<PathBuf>> = Mutex::new(None);
+
+/// What was read and is on screen as a preview.
+struct Waiting {
+    turn: u64,
+    sources: Vec<(String, Vec<Imported>)>,
+    tabs: Vec<OpenTab>,
+}
+
+static WAITING: Mutex<Option<Waiting>> = Mutex::new(None);
+/// The last import, for taking it back.
+static LAST: Mutex<Option<Added>> = Mutex::new(None);
+static TURN: AtomicU64 = AtomicU64::new(1);
+
+/// The vault is locked: nothing read for it stays, nor what an undo would need.
+pub(crate) fn forget() {
+    *WAITING.lock() = None;
+    *LAST.lock() = None;
+    *LAST_CSV.lock() = None;
+}
 
 struct Roots {
     local: PathBuf,
@@ -163,55 +185,128 @@ fn all_ids() -> impl Iterator<Item = &'static str> {
     CHROMIUM.iter().map(|(id, ..)| *id).chain([FIREFOX.0])
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, PartialEq, Serialize)]
 pub struct ImportSource {
     id: &'static str,
     name: &'static str,
-    bookmarks: usize,
-    tabs: usize,
+}
+
+/// Browsers with a profile on this PC. Only their folders are looked for; no file is opened.
+fn present(roots: &Roots) -> Vec<ImportSource> {
+    let mut out: Vec<ImportSource> = CHROMIUM
+        .iter()
+        .filter(|(_, _, folder)| !chromium_profiles(&roots.local, folder).is_empty())
+        .map(|(id, name, _)| ImportSource { id, name })
+        .collect();
+    if !firefox_profiles(&roots.roaming).is_empty() {
+        out.push(ImportSource { id: FIREFOX.0, name: FIREFOX.1 });
+    }
+    out
 }
 
 #[tauri::command]
-pub async fn import_sources(state: State<'_, AppState>) -> CmdResult<Vec<ImportSource>> {
-    let Some(roots) = roots() else { return Ok(Vec::new()) };
-    // Only web addresses can be brought over, so only they are counted.
-    let web = |i: &Imported| i.url.starts_with("https://") || i.url.starts_with("http://");
-    Ok(all_ids()
-        .filter_map(|id| read(&roots, id, &state.data_dir))
-        .map(|(id, name, bookmarks, tabs)| ImportSource { id, name, bookmarks: bookmarks.iter().filter(|i| web(i)).count(), tabs: tabs.len() })
-        .filter(|s| s.bookmarks + s.tabs > 0)
-        .collect())
+pub async fn import_sources() -> CmdResult<Vec<ImportSource>> {
+    Ok(roots().map(|r| present(&r)).unwrap_or_default())
+}
+
+#[derive(Serialize)]
+pub struct ImportPreview {
+    /// Names what was read, so that a choice never applies to something else.
+    turn: u64,
+    rows: Vec<Row>,
+    tabs: usize,
+    /// How many more bookmarks the vault can hold.
+    room: usize,
+}
+
+fn offer(state: &AppState, sources: Vec<(String, Vec<Imported>)>, mut tabs: Vec<OpenTab>) -> CmdResult<ImportPreview> {
+    tabs.truncate(browser_move::MAX_TABS);
+    let turn = TURN.fetch_add(1, Ordering::Relaxed);
+    state.with_vault(|v| {
+        let rows = import::preview(v.data(), &sources);
+        let answer = ImportPreview { turn, rows, tabs: tabs.len(), room: import::room(v.data()) };
+        // Kept while the vault is held: a lock right now forgets it again.
+        *WAITING.lock() = Some(Waiting { turn, sources, tabs });
+        Ok(answer)
+    })
+}
+
+/// Read the browsers the user chose, and say what importing them would do.
+#[tauri::command]
+pub async fn import_preview(state: State<'_, AppState>, sources: Vec<String>) -> CmdResult<ImportPreview> {
+    state.with_vault(|_| Ok(()))?;
+    let roots = roots().ok_or_else(|| CmdError::new("not_found", "no browser data"))?;
+    let mut found = Vec::new();
+    let mut tabs = Vec::new();
+    for id in all_ids().filter(|id| sources.iter().any(|s| s == id)) {
+        if let Some((_, name, items, mut open)) = read(&roots, id, &state.data_dir) {
+            found.push((name.to_string(), items));
+            tabs.append(&mut open);
+        }
+    }
+    offer(&state, found, tabs)
+}
+
+/// The same for a bookmark file the user picks; `None` if the window was closed.
+#[tauri::command]
+pub async fn import_preview_file(app: AppHandle, state: State<'_, AppState>) -> CmdResult<Option<ImportPreview>> {
+    state.with_vault(|_| Ok(()))?;
+    let name = core_vault::lang::tr("Yer imi dosyası");
+    let Some(path) = tools::pick_file(&app, name, &["html", "htm"]).await else { return Ok(None) };
+    let bytes = read_small(&path, import::MAX_FILE_BYTES).ok_or_else(|| CmdError::new("invalid_input", "the file cannot be read or is too large"))?;
+    let items = import::parse_html(&bytes).map_err(|e| CmdError::new("invalid_input", e.to_string()))?;
+    offer(&state, vec![(name.to_string(), items)], Vec::new()).map(Some)
 }
 
 #[derive(Serialize)]
 pub struct ImportResult {
     report: ImportReport,
     view: VaultView,
+    tabs: Vec<OpenTab>,
 }
 
+/// Import the chosen rows of the preview `turn`.
 #[tauri::command]
-pub async fn import_bookmarks(state: State<'_, AppState>, sources: Vec<String>) -> CmdResult<ImportResult> {
-    let roots = roots().ok_or_else(|| CmdError::new("not_found", "no browser data"))?;
-    let found: Vec<_> = all_ids().filter(|id| sources.iter().any(|s| s == id)).filter_map(|id| read(&roots, id, &state.data_dir)).collect();
+pub async fn import_apply(state: State<'_, AppState>, turn: u64, rows: Vec<usize>, tabs: bool) -> CmdResult<ImportResult> {
+    let waiting = {
+        let mut held = WAITING.lock();
+        held.take_if(|w| w.turn == turn).ok_or_else(|| CmdError::new("not_found", "this preview is no longer open"))?
+    };
+    let chosen: std::collections::HashSet<usize> = rows.into_iter().collect();
+    let mut added = Added::default();
     let (report, view) = state.edit(|data| {
         let mut total = ImportReport::default();
-        for (_, name, items, _) in &found {
-            total.absorb(import::merge(data, name, items, crate::now_ms()));
+        let mut at = 0;
+        let now = crate::now_ms();
+        for (name, items) in &waiting.sources {
+            let some: Vec<Imported> = items.iter().enumerate().filter(|(i, _)| chosen.contains(&(at + i))).map(|(_, x)| x.clone()).collect();
+            at += items.len();
+            total.absorb(import::merge(data, name, &some, now, &mut added));
         }
         Ok(total)
     })?;
-    Ok(ImportResult { report, view })
+    *LAST.lock() = (report.added > 0).then_some(added);
+    Ok(ImportResult { report, view, tabs: if tabs { waiting.tabs } else { Vec::new() } })
 }
 
-/// The pages the chosen browsers have open.
+/// The preview was closed: nothing read for it is kept.
 #[tauri::command]
-pub async fn import_tabs(state: State<'_, AppState>, sources: Vec<String>) -> CmdResult<Vec<OpenTab>> {
-    state.with_vault(|_| Ok(()))?;
-    let Some(roots) = roots() else { return Ok(Vec::new()) };
-    let mut tabs: Vec<OpenTab> =
-        all_ids().filter(|id| sources.iter().any(|s| s == id)).filter_map(|id| read(&roots, id, &state.data_dir)).flat_map(|r| r.3).collect();
-    tabs.truncate(browser_move::MAX_TABS);
-    Ok(tabs)
+pub fn import_cancel() {
+    *WAITING.lock() = None;
+}
+
+#[derive(Serialize)]
+pub struct ImportUndone {
+    removed: usize,
+    view: VaultView,
+}
+
+/// Take the last import back, except what the user has changed since.
+#[tauri::command]
+pub async fn import_undo(state: State<'_, AppState>) -> CmdResult<ImportUndone> {
+    let Some(added) = LAST.lock().take() else { return Err(CmdError::new("not_found", "nothing to take back")) };
+    let (removed, view) = state.edit(|data| Ok(import::undo(data, &added, crate::now_ms())))?;
+    Ok(ImportUndone { removed, view })
 }
 
 /// Logins from a CSV export the user picks; `None` if the window was closed.
@@ -225,7 +320,7 @@ pub async fn import_passwords_csv(app: AppHandle, state: State<'_, AppState>) ->
     let items = browser_move::parse_logins_csv(&bytes).map_err(|e| CmdError::new("invalid_input", e.to_string()))?;
     let (report, view) = state.edit(|data| Ok(browser_move::merge_logins(data, items, crate::now_ms())))?;
     *LAST_CSV.lock() = Some(path);
-    Ok(Some(ImportResult { report, view }))
+    Ok(Some(ImportResult { report, view, tabs: Vec::new() }))
 }
 
 /// Delete the export just imported: it holds every password in the clear.
@@ -264,6 +359,8 @@ mod tests {
         let urls: Vec<String> = chromium_bookmarks(&base, CHROMIUM[0].2).into_iter().map(|i| i.url).collect();
         assert_eq!(urls, ["https://a.example/", "https://c.example/", "https://b.example/"]);
         assert!(chromium_bookmarks(&base, CHROMIUM[1].2).is_empty(), "Edge is not installed here");
+        let roots = Roots { local: base.clone(), roaming: base.join("Roaming") };
+        assert_eq!(present(&roots), [ImportSource { id: "chrome", name: "Chrome" }]);
         let _ = std::fs::remove_dir_all(base);
     }
 

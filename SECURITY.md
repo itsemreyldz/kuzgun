@@ -38,7 +38,8 @@ Yalnızca en son yayımlanan sürüm güvenlik düzeltmesi alır.
   anlaşılabilir. Kabuk komutları sayfalardan reddedilir (uçtan uca testle denetlenir).
 * Cihaza yönetici erişimi olan bir saldırgan kapsam dışıdır.
 * Yüklediğiniz bir eklenti, erişim verdiğiniz sayfalarda yazılan veya doldurulan parolaları okuyabilir.
-* Eklenti arşivlerinin (CRX) imzaları doğrulanmaz.
+* CRX3 eklenti arşivinin imzası ve kimliği doğrulanır; bu, eklentinin zararsız olduğunu göstermez. ZIP arşivinden yüklenen
+  eklentide denetlenecek bir imza yoktur.
 
 ## İmza anahtarları
 

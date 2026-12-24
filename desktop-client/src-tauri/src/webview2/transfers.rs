@@ -7,6 +7,17 @@ fn game_limit(hooks: &Shared) -> Option<u64> {
     hooks.pulse.active().then_some(DOWNLOAD_LIMIT)
 }
 
+/// Bytes on disk and the announced size (0 when the server did not say).
+fn counted(operation: &ICoreWebView2DownloadOperation) -> windows_core::Result<(u64, u64)> {
+    let (mut received, mut total) = (0i64, 0i64);
+    // SAFETY: both only write to the integer they are given.
+    unsafe {
+        operation.BytesReceived(&mut received)?;
+        operation.TotalBytesToReceive(&mut total)?;
+    }
+    Ok((received.max(0) as u64, total.max(0) as u64))
+}
+
 pub(super) unsafe fn downloads(core: &ICoreWebView2, hooks: &Shared) -> windows_core::Result<()> {
     let core4: ICoreWebView2_4 = core.cast()?;
     let hooks = hooks.clone();
@@ -33,13 +44,25 @@ pub(super) unsafe fn downloads(core: &ICoreWebView2, hooks: &Shared) -> windows_
                 Some(same) => same,
                 None => {
                     let Ok(new) = hooks.downloads.begin(&hooks.id, &suggested, &host, total.max(0) as u64) else {
-                        return args.SetCancel(true);
+                        (hooks.downloads_changed)();
+                        args.SetCancel(true)?;
+                        return keep_document(webview, &hooks);
                     };
                     hooks.downloads.set_source(new.0, &uri);
                     new
                 }
             };
-            args.SetResultFilePath(&HSTRING::from(path.as_os_str()))?;
+            let failed_start = || {
+                THROTTLES.with(|m| m.borrow_mut().remove(&id));
+                if hooks.downloads.finish(id, DownloadState::Failed) {
+                    (hooks.downloads_changed)();
+                }
+                args.SetCancel(true)?;
+                keep_document(webview.clone(), &hooks)
+            };
+            if args.SetResultFilePath(&HSTRING::from(path.as_os_str())).is_err() {
+                return failed_start();
+            }
             // Count from the first byte: progress events are about half a second apart.
             if hooks.downloads.limit(game_limit(&hooks)).is_some() {
                 THROTTLES.with(|m| m.borrow_mut().insert(id, Throttle::new(Instant::now(), 0)));
@@ -47,17 +70,14 @@ pub(super) unsafe fn downloads(core: &ICoreWebView2, hooks: &Shared) -> windows_
 
             let mut token = 0i64;
             let progress = hooks.clone();
-            operation.add_BytesReceivedChanged(
+            let progress_hook = operation.add_BytesReceivedChanged(
                 &BytesReceivedChangedEventHandler::create(Box::new(move |operation, _| {
                     let Some(operation) = operation else { return Ok(()) };
-                    let (mut received, mut total) = (0i64, 0i64);
-                    operation.BytesReceived(&mut received)?;
-                    operation.TotalBytesToReceive(&mut total)?;
-                    let received = received.max(0) as u64;
-                    if progress.downloads.progress(id, received, total.max(0) as u64) {
+                    let (received, total) = counted(&operation)?;
+                    if progress.downloads.progress(id, received, total) {
                         (progress.downloads_changed)();
                     }
-                    let finished = total > 0 && received >= total as u64;
+                    let finished = total > 0 && received >= total;
                     if let Some(limit) = progress.downloads.limit(game_limit(&progress)).filter(|_| !finished) {
                         let now = Instant::now();
                         let wait = THROTTLES.with(|m| {
@@ -74,16 +94,25 @@ pub(super) unsafe fn downloads(core: &ICoreWebView2, hooks: &Shared) -> windows_
                     Ok(())
                 })),
                 &mut token,
-            )?;
+            );
+            if progress_hook.is_err() {
+                return failed_start();
+            }
 
             let state = hooks.clone();
-            operation.add_StateChanged(
+            let state_hook = operation.add_StateChanged(
                 &StateChangedEventHandler::create(Box::new(move |operation, _| {
                     let Some(operation) = operation else { return Ok(()) };
                     let mut now = COREWEBVIEW2_DOWNLOAD_STATE::default();
                     operation.State(&mut now)?;
                     let end = match now {
-                        COREWEBVIEW2_DOWNLOAD_STATE_COMPLETED => DownloadState::Ready,
+                        COREWEBVIEW2_DOWNLOAD_STATE_COMPLETED => {
+                            // A small file is complete before the engine reports any progress.
+                            if let Ok((received, total)) = counted(&operation) {
+                                state.downloads.progress(id, received, total);
+                            }
+                            DownloadState::Ready
+                        }
                         COREWEBVIEW2_DOWNLOAD_STATE_IN_PROGRESS => {
                             if state.downloads.resume(id) {
                                 (state.downloads_changed)();
@@ -117,7 +146,10 @@ pub(super) unsafe fn downloads(core: &ICoreWebView2, hooks: &Shared) -> windows_
                     Ok(())
                 })),
                 &mut token,
-            )?;
+            );
+            if state_hook.is_err() {
+                return failed_start();
+            }
 
             // Releasing the object of a download the engine picked up again silences
             // the one that replaces it, so the old one is held until the end.

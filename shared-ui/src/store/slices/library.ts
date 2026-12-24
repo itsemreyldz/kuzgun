@@ -2,12 +2,13 @@
 import { loadLanguage, tx } from '../../lib/lang';
 import { bridge, setNativeTitle, toCmdError } from '../../lib/bridge';
 import { applyVaultTheme } from '../../lib/theme';
+import { forgetOwnPicture } from '../../lib/ownPicture';
 import { thumbs } from '../../lib/thumbs';
 import { panes } from '../../lib/panes';
 import { siteOf } from '../../lib/site';
 import { hostOf } from '../../lib/url';
 import { DECOY_TITLES, errorText } from '../../i18n';
-import { type Settings } from '../../lib/types';
+import { type Settings, type Theme } from '../../lib/types';
 import { MAX_EVENTS, type UIState } from '../types';
 import { newTabTitle, emptySummary, noSplit, closedOverlays, activeTab, isLive } from '../model';
 import { warmthNow, cancelTimers } from '../effects';
@@ -16,16 +17,23 @@ import { memo } from '../memo';
 
 export function librarySlice(ctx: Context) {
   const { set, get, fail, vaultOp } = ctx;
+  let downloadRequest = 0;
   return {
     async setGhost(on) {
       if (get().ghost === on) return;
       if (on) {
+        // A video in its own window would stay above the decoy.
+        for (const t of get().tabs) if (isLive(t) && !t.suspended && t.url) void bridge.paneFloat(t.id, 'end').catch(() => {});
+        ctx.pendingNavigation.clear();
         cancelTimers();
         memo.closed = [];
         set({ basket: [] });
       }
       // Flip the UI first so the morph starts within the same frame…
-      if (on) thumbs.clear();
+      if (on) {
+        thumbs.clear();
+        forgetOwnPicture();
+      }
       set(on ? { ghost: on, dockOpen: null, dockLive: [], canvasPages: [], sweeping: null, switcher: null } : { ghost: on });
       if (on) {
         const title = DECOY_TITLES[get().vault?.data.settings.ghost_decoy ?? 'news'];
@@ -52,7 +60,7 @@ export function librarySlice(ctx: Context) {
         }
         if (get().tabs.length === 0) get().newTab();
       } else {
-        void setNativeTitle('KUZGUN');
+        void setNativeTitle('KUZGUN Lykia');
       }
     },
 
@@ -82,17 +90,50 @@ export function librarySlice(ctx: Context) {
     },
     setClearOpen: (open) => set(open ? { ...closedOverlays, clearOpen: true } : { clearOpen: false }),
 
-    async saveTheme(theme) {
-      try {
-        const view = await bridge.updateTheme(theme);
+    keepPicture: (data) =>
+      vaultOp(async () => {
+        const view = await (data === null ? bridge.wallpaperRemove() : bridge.wallpaperSet(data));
         applyVaultTheme(view.data);
-        set({ vault: view, error: null });
-        return true;
-      } catch (e) {
-        set({ error: toCmdError(e) });
-        fail(e);
-        return false;
-      }
+        return view;
+      }),
+    saveTheme(theme) {
+      const wear = (next: Theme) => {
+        const { vault } = get();
+        if (!vault) return;
+        const data = { ...vault.data, theme: next };
+        applyVaultTheme(data);
+        set({ vault: { ...vault, data } });
+      };
+      let kept = get().vault?.data.theme;
+      wear(theme);
+      memo.themeNext = theme;
+      // Dragging a slider asks many times a second: while one is written, only the newest waits.
+      memo.themeWriting ??= (async () => {
+        const epoch = memo.vaultEpoch;
+        try {
+          while (memo.themeNext) {
+            const next = memo.themeNext;
+            memo.themeNext = null;
+            const view = await bridge.updateTheme(next);
+            if (epoch !== memo.vaultEpoch) return false;
+            kept = view.data.theme;
+            // What was asked for meanwhile is on screen already and must stay there.
+            const data = { ...view.data, theme: memo.themeNext ?? view.data.theme };
+            applyVaultTheme(data);
+            set({ vault: { ...view, data }, error: null });
+          }
+          return true;
+        } catch (e) {
+          if (epoch === memo.vaultEpoch && kept) wear(kept);
+          set({ error: toCmdError(e) });
+          fail(e);
+          return false;
+        } finally {
+          memo.themeNext = null;
+          memo.themeWriting = null;
+        }
+      })();
+      return memo.themeWriting;
     },
 
     async saveSettings(settings) {
@@ -169,13 +210,16 @@ export function librarySlice(ctx: Context) {
         set({ summary: { status: 'error', url: '', result: null, error: tx('Özetlenecek bir sayfa açık değil.') } });
         return;
       }
-      set({ summary: { status: 'loading', url: tab.url, result: null, error: null } });
+      const asked = { status: 'loading' as const, url: tab.url, result: null, error: null };
+      set({ summary: asked });
+      // Another page may have been asked about since, or the vault locked: then nobody waits for this answer.
+      const waiting = () => get().summary === asked;
       try {
         const result = await bridge.pageSummary(tab.url, isLive(tab) && !tab.suspended ? tab.id : undefined);
-        set({ summary: { status: 'done', url: tab.url, result, error: null } });
+        if (waiting()) set({ summary: { status: 'done', url: tab.url, result, error: null } });
       } catch (e) {
         const err = toCmdError(e);
-        set({ summary: { status: 'error', url: tab.url, result: null, error: errorText(err.code, err.message) } });
+        if (waiting()) set({ summary: { status: 'error', url: tab.url, result: null, error: errorText(err.code, err.message) } });
       }
     },
 
@@ -211,12 +255,34 @@ export function librarySlice(ctx: Context) {
     addBookmark: (title, url, folder = '') => vaultOp(() => bridge.addBookmark(title, url, folder), tx('Yer imi kaydedildi.')),
     updateBookmark: (id, title, url, folder) => vaultOp(() => bridge.updateBookmark(id, title, url, folder)),
     async removeBookmark(id) {
-      await vaultOp(() => bridge.removeBookmark(id), tx('Yer imi silindi.'));
+      const gone = get().vault?.data.bookmarks.find((b) => b.id === id);
+      if (!(await vaultOp(() => bridge.removeBookmark(id))) || !gone) return;
+      get().showToast(tx('Yer imi silindi.'), {
+        label: tx('Geri al'),
+        run: () => void vaultOp(async () => {
+          const view = await bridge.addBookmark(gone.title, gone.url, gone.folder);
+          const back = view.data.bookmarks.find((b) => b.url === gone.url);
+          return back && (gone.note || gone.cover) ? bridge.describeBookmark(back.id, gone.note ?? '', gone.cover ?? '') : view;
+        }),
+      });
     },
     createFolder: (name) => vaultOp(() => bridge.createFolder(name)),
     renameFolder: (from, to) => vaultOp(() => bridge.renameFolder(from, to)),
     async removeFolder(name) {
-      await vaultOp(() => bridge.removeFolder(name));
+      const inside = get().vault?.data.bookmarks.filter((b) => b.folder === name) ?? [];
+      if (!(await vaultOp(() => bridge.removeFolder(name)))) return;
+      get().showToast(tx('Klasör silindi; yer imleri duruyor.'), {
+        label: tx('Geri al'),
+        run: () => void vaultOp(async () => {
+          let view = await bridge.createFolder(name);
+          for (const b of inside) {
+            // One that was moved or deleted meanwhile stays as the user left it.
+            const now = view.data.bookmarks.find((x) => x.id === b.id);
+            if (now && !now.folder) view = await bridge.updateBookmark(b.id, now.title, now.url, name);
+          }
+          return view;
+        }),
+      });
     },
     setEditingBookmark: (id) => set({ editingBookmark: id }),
 
@@ -229,8 +295,13 @@ export function librarySlice(ctx: Context) {
 
     async refreshDownloads() {
       if (get().ghost || get().phase !== 'unlocked') return;
+      const request = ++downloadRequest;
+      const previous = get().downloads;
       try {
-        set({ downloads: await bridge.downloadsList() });
+        const downloads = await bridge.downloadsList();
+        const s = get();
+        // A lock, wipe or newer read invalidates this response.
+        if (request === downloadRequest && previous === s.downloads && !s.ghost && s.phase === 'unlocked') set({ downloads });
       } catch {
         /* the list refreshes on the next change */
       }

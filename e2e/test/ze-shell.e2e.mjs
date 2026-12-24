@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { APP, PICK_DIR } from './hooks.mjs';
-import { cdp, ROOT, text, invoke, paneKey, paneRead, panes, session, shot, sleep, tabNames, typeAddress, until, views, visiblePanes, closeSettings, pickInPopup, popupRead, beforeMenu, typeInPalette } from './helpers.mjs';
+import { findSetting, MORE_GROUPS, cdp, text, invoke, paneKey, paneRead, panes, session, shot, sleep, tabNames, typeAddress, until, views, visiblePanes, closeSettings, pickInPopup, popupRead, beforeMenu, typeInPalette, RUN } from './helpers.mjs';
 import { startSite } from './server.mjs';
 
 const $ = (sel) => session.browser.$(sel);
@@ -90,14 +90,23 @@ describe('KUZGUN desktop — work spaces and background pages', function () {
           return false;
         }
       });
-      const unreachable = await popupRead(`[...document.querySelectorAll('[role="menu"] button')]
+      const unreachable = () => popupRead(`[...document.querySelectorAll('[role="menu"] button')]
         .filter((button) => {
           button.scrollIntoView({ block: 'nearest' });
           const r = button.getBoundingClientRect();
           return !button.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
         })
         .map((button) => button.textContent)`);
-      assert.deepEqual(unreachable, []);
+      assert.deepEqual(await unreachable(), []);
+      // The groups open lists of their own inside the same window.
+      const entry = (name) => `[...document.querySelectorAll('[role="menu"] button')].find((b) => b.textContent.trim().startsWith(${JSON.stringify(name)}))`;
+      for (const [group, entries] of Object.entries(MORE_GROUPS)) {
+        await popupRead(`${entry(group)}.click()`);
+        await until(`${group} is open`, () => popupRead(`!!${entry(entries[0])}`));
+        assert.deepEqual(await unreachable(), [], group);
+        await popupRead("document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }))");
+        await until('back at the first list', () => popupRead(`!!${entry(group)} && !${entry(entries[0])}`));
+      }
     } finally {
       await invoke('popup_close').catch(() => {});
       await cdp('Emulation.clearDeviceMetricsOverride');
@@ -150,7 +159,7 @@ describe('KUZGUN desktop — work spaces and background pages', function () {
     assert.equal(await $('[aria-label="Kargo takibi"]').then((el) => el.isExisting()), false, 'off by default');
     assert.equal(settings.parcel_card, false);
     await palette('Ayarlar');
-    await click('//div[normalize-space()="Kargo numarasını tanı"]/../following-sibling::button');
+    await (await findSetting('//div[normalize-space()="Kargo numarasını tanı"]/../following-sibling::button')).click();
     // Settings took over the blank tab, so closing it needs a new one for the start page.
     await closeSettings();
     await click('[aria-label="Yeni sekme"]');
@@ -196,9 +205,13 @@ describe('KUZGUN desktop — work spaces and background pages', function () {
     );
     const got = await until('answered', async () => {
       const now = await paneRead(page.label, 'window.__got');
-      return now?.ipc && now.file && now;
+      return now?.file && now;
     });
-    assert.deepEqual(got, { ipc: 'refused', file: 'refused' });
+    assert.equal(got.file, 'refused');
+    // The call is dropped at the door (a file: page is no valid sender), so it may never be answered:
+    // what counts is that it is never carried out.
+    await sleep(2000);
+    assert.ok([undefined, 'refused'].includes((await paneRead(page.label, 'window.__got')).ipc));
     // A neighbouring file was not handed over: the page cannot go there.
     await paneRead(page.label, `(location.href = '${pathToFileURL(secret).href}', true)`);
     await until('told why', async () => /Yalnız sizin açtığınız dosya gösterilir/.test(await text('[aria-live="polite"]')), { timeout: 8000 });
@@ -243,7 +256,7 @@ describe('KUZGUN desktop — work spaces and background pages', function () {
   });
 
   it('moves open tabs, Firefox bookmarks and a password export from other browsers', async () => {
-    const base = join(ROOT, 'run', 'import-root');
+    const base = join(RUN, 'import-root');
     const sessions = join(base, 'Google', 'Chrome', 'User Data', 'Default', 'Sessions');
     mkdirSync(sessions, { recursive: true });
     writeFileSync(join(sessions, 'Session_1'), snss([[1, 'https://tasinan.example/', 'Taşınan Sekme']]));
@@ -262,13 +275,31 @@ describe('KUZGUN desktop — work spaces and background pages', function () {
 
     await palette('Başka tarayıcıdan geçiş');
     const dialog = '[role="dialog"][aria-modal="true"]';
-    await until('both browsers listed', async () => /Chrome[\s\S]*1 açık sekme[\s\S]*Firefox\s*1 yer imi/.test(await text(dialog)));
+    await until('both browsers listed', async () => /Chrome[\s\S]*Firefox/.test(await text(dialog)));
     await click('//button[normalize-space()="Parola dosyası seç"]');
     await until('logins added', async () => /1 parola eklendi/.test(await text(dialog)));
     await shot('gecis');
     await click('//button[normalize-space()="CSV dosyasını sil"]');
     await until('the export is gone', () => !existsSync(csv));
-    await click('//button[normalize-space()="İçe aktar"]');
+    // The same bookmarks from a file: the page known by then is told apart, and the import can be taken back.
+    const file = join(PICK_DIR, 'yer-imleri.html');
+    writeFileSync(file, '<!DOCTYPE NETSCAPE-Bookmark-file-1><DL><p><DT><H3>Okuma</H3><DL><p><DT><A HREF="https://dosyadan.example/?a=1&amp;b=2">Dosyadan</A></DL><p></DL>');
+    writeFileSync(join(PICK_DIR, 'pick.txt'), file);
+    await click('//button[normalize-space()="HTML dosyası seç"]');
+    await until('the preview of the file', async () => /1 yeni yer imi[\s\S]*Okuma/.test(await text(dialog)));
+    await shot('gecis-dosya');
+    await click('//button[normalize-space()="1 yer imini ekle"]');
+    const saved = async (url) => (await invoke('vault_snapshot')).data.bookmarks.some((b) => b.url === url);
+    await until('the bookmark of the file', () => saved('https://dosyadan.example/?a=1&b=2'));
+    await click('//button[normalize-space()="Geri al"]');
+    await until('the import taken back', async () => !(await saved('https://dosyadan.example/?a=1&b=2')));
+
+    await palette('Başka tarayıcıdan geçiş');
+    for (const name of ['Chrome', 'Firefox']) await click(`//label[normalize-space()="${name}"]`);
+    await click('//button[normalize-space()="Oku"]');
+    await until('what was read', async () => /Açık 1 sekmeyi de uyuyan sekme olarak ekle/.test(await text(dialog)));
+    await click('//label[contains(., "uyuyan sekme olarak ekle")]');
+    await click('//button[contains(., "yer imini ekle")]');
     await until('the tab arrives asleep', async () => (await tabNames()).some((n) => /Taşınan Sekme/.test(n)));
     const data = (await invoke('vault_snapshot')).data;
     assert.ok(data.bookmarks.some((b) => b.url === 'https://firefox-imi.example/'));
@@ -280,6 +311,10 @@ describe('KUZGUN desktop — work spaces and background pages', function () {
     await click('[aria-label="Yeni sekme"]');
     const page = '[data-testid="start-page"]';
     await $(page).waitForDisplayed({ timeout: 5000 });
+    // Both are off until the user puts them on the page.
+    await click('//button[@aria-label="Sayfayı düzenle"]');
+    for (const name of ['Hızlı not', 'Haber akışı']) await click(`//*[@role="dialog"]//div[normalize-space(text())="${name}"]/../../button[@role="switch"]`);
+    await click('[role="dialog"] [aria-label="Kapat"]');
     await click('//summary[contains(., "Akışları düzenle")]');
     await $('[aria-label="Haber akışı adresi (RSS)"]').setValue(`${site.url}akis.xml`);
     await session.browser.keys('Enter');
@@ -302,7 +337,7 @@ describe('KUZGUN desktop — work spaces and background pages', function () {
 
   it('holds back an unencrypted page on a network without a password', async () => {
     await invoke('e2e_network', { open: true });
-    await until('the status bar says so', async () => /AÇIK AĞ/.test(await text('footer')));
+    await until('the status bar says so', async () => /Açık ağ/.test(await text('footer')));
     await click('[aria-label="Yeni sekme"]');
     // Cancelled before anything is looked up, so the host need not exist.
     await typeAddress('http://parolasiz.example.test/giris');
@@ -310,7 +345,7 @@ describe('KUZGUN desktop — work spaces and background pages', function () {
     await $(warning).waitForDisplayed({ timeout: 10000 });
     await shot('parolasiz-ag');
     await invoke('e2e_network', { open: false });
-    await until('the chip leaves', async () => !/AÇIK AĞ/.test(await text('footer')));
+    await until('the chip leaves', async () => !/Açık ağ/.test(await text('footer')));
   });
 
   it('puts two product pages side by side', async () => {
@@ -335,7 +370,7 @@ describe('KUZGUN desktop — work spaces and background pages', function () {
       }
     });
     await click('//button[normalize-space()="Karşılaştır"]');
-    await until('the table', async () => /999\.00 TRY\s*EN UCUZ/.test(await text(dialog)));
+    await until('the table', async () => /999\.00 TRY\s*En ucuz/.test(await text(dialog)));
     await shot('karsilastirma');
     await click('[role="dialog"][aria-modal="true"] [aria-label="Kapat"]');
   });
@@ -370,7 +405,7 @@ describe('KUZGUN desktop — work spaces and background pages', function () {
     const { data_dir } = await invoke('app_info');
     await palette('Ayarlar');
     await choose('de');
-    await until('German interface', async () => (await text('[data-testid="settings"]')).includes('Design und Farben'));
+    await until('German interface', async () => (await text('[data-testid="settings"]')).includes('Hell oder dunkel'));
     assert.equal(readFileSync(join(data_dir, 'language.txt'), 'utf8'), 'de');
     assert.equal((await invoke('app_info')).lang, 'de');
     await shot('dil-de');
@@ -389,7 +424,7 @@ describe('KUZGUN desktop — work spaces and background pages', function () {
     await click('[aria-label="Befehlspalette"]');
     await typeInPalette('Einstellungen');
     await choose('tr');
-    await until('Turkish again', async () => (await text('[data-testid="settings"]')).includes('Tema ve renkler'));
+    await until('Turkish again', async () => (await text('[data-testid="settings"]')).includes('Açık ya da koyu'));
     assert.equal(readFileSync(join(data_dir, 'language.txt'), 'utf8'), 'tr');
     await closeSettings();
   });

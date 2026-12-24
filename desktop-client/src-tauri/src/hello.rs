@@ -155,20 +155,32 @@ pub async fn hello_status(state: State<'_, AppState>) -> CmdResult<HelloStatus> 
 #[tauri::command]
 pub async fn hello_enable(state: State<'_, AppState>, password: String) -> CmdResult<()> {
     let password = SecureBytes::from_string(password);
-    if !state.with_vault(|v| Ok(v.matches(password.expose())?))? {
-        return Err(CoreError::Decrypt.into());
-    }
+    let before = OTHER_WAY.load(Ordering::SeqCst);
+    state.with_vault(|v| {
+        if v.dir() != state.vault_dir() || !v.matches(password.expose())? {
+            return Err(CoreError::Decrypt.into());
+        }
+        Ok(())
+    })?;
+    drop(password);
     let challenge = quick_unlock::new_challenge()?;
     let signature = sign(challenge, true).await?;
-    let stored = quick_unlock::wrap(&signature, &challenge, password.expose())?;
-    fs::write(file(&state), stored).map_err(CmdError::internal)?;
-    Ok(())
+    state.with_vault(|v| {
+        if before != OTHER_WAY.load(Ordering::SeqCst) || v.dir() != state.vault_dir() {
+            return Err(refused());
+        }
+        let stored = v.wrap_device_key(|record| quick_unlock::wrap(&signature, &challenge, record))?;
+        crate::autolock::write_credential(&v.dir().join(quick_unlock::FILE), &stored)
+    })
 }
 
 #[tauri::command]
 pub async fn hello_disable(state: State<'_, AppState>) -> CmdResult<()> {
-    state.with_vault(|_| Ok(()))?;
-    let _ = fs::remove_file(file(&state));
+    superseded();
+    state.with_vault(|v| {
+        let _ = fs::remove_file(v.dir().join(quick_unlock::FILE));
+        Ok(())
+    })?;
     Ok(())
 }
 
@@ -183,13 +195,22 @@ pub async fn hello_unlock(app: AppHandle, state: State<'_, AppState>) -> CmdResu
         return Err(refused());
     }
     // A changed key (new PIN reset, other computer) can never open it again.
-    let password = quick_unlock::unwrap(&signature, &stored).inspect_err(|_| {
+    let record = quick_unlock::unwrap(&signature, &stored).inspect_err(|_| {
         let _ = fs::remove_file(&path);
     })?;
-    state.decoy_session.store(false, Ordering::SeqCst);
-    let again = password.clone();
-    let out = open_vault(&app, &state, move |dir| Vault::unlock(dir, &password)).await?;
+    let legacy = std::str::from_utf8(&record).is_ok();
+    let out = open_vault(&app, &state, move |dir| Vault::unlock_device(dir, &record, false)).await?;
+    if legacy {
+        let challenge = quick_unlock::challenge_of(&stored)?;
+        let _ = state.with_vault(|v| {
+            if v.dir() != state.vault_dir() || before != OTHER_WAY.load(Ordering::SeqCst) {
+                return Err(refused());
+            }
+            let wrapped = v.wrap_device_key(|key| quick_unlock::wrap(&signature, &challenge, key))?;
+            crate::autolock::write_credential(&path, &wrapped)
+        });
+    }
+    crate::autolock::after_unlock(&state, true);
     crate::shred::wipe_all(&app, &state).await;
-    crate::autolock::after_unlock(&state, Some(&again));
     Ok(out)
 }

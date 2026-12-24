@@ -115,7 +115,11 @@ describe('KUZGUN desktop — cards, dock, sweeper and weekly count', function ()
     // Written once: neither lost nor counted twice.
     assert.equal((await invoke('privacy_summary')).week, before);
     await click('[aria-label="Yeni sekme"]');
-    await until('weekly card', async () => /BUGÜN KORUNAN GİZLİLİK[\s\S]*TAHMİNİ/.test(await text('[data-testid="start-page"]')), { timeout: 15000 });
+    // A new vault begins with a quiet page: the card is there for those who ask for it.
+    await click('//button[@aria-label="Sayfayı düzenle"]');
+    await click('//div[@role="dialog"][@aria-label="Sayfayı düzenle"]//*[@role="switch"][@aria-label="Bugün korunanlar" or ancestor::label[contains(., "Bugün korunanlar")] or ../*[normalize-space()="Bugün korunanlar"]]');
+    await click('//div[@role="dialog"][@aria-label="Sayfayı düzenle"]//button[@aria-label="Kapat"]');
+    await until('weekly card', async () => /Bugün korunan gizlilik[\s\S]*tahmini/.test(await text('[data-testid="start-page"]')), { timeout: 15000 });
     await shot('hafta');
   });
 });

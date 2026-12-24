@@ -11,7 +11,7 @@ use std::{io::Read, time::Duration};
 const MAX_DATABASE_BYTES: usize = 100 * 1024 * 1024;
 const MAX_ROWS: usize = 500;
 const MAX_CELL: usize = 500;
-const MAX_TABLES: usize = 200;
+const MAX_TABLES: u32 = 200;
 const MAX_REPLY_BYTES: u64 = 2 * 1024 * 1024;
 const MAX_BODY_BYTES: usize = 1024 * 1024;
 const MAX_PICTURE_BYTES: usize = 60 * 1024 * 1024;
@@ -65,7 +65,7 @@ fn read_database(bytes: &[u8], wanted: Option<&str>) -> CmdResult<Sheet> {
     let total = db.query_row(&format!("SELECT count(*) FROM {}", quoted(name)), [], |r| r.get(0)).map_err(broken)?;
     let mut query = db.prepare(&format!("SELECT * FROM {} LIMIT {MAX_ROWS}", quoted(name))).map_err(broken)?;
     let width = query.column_count();
-    let mut rows = vec![query.column_names().into_iter().map(str::to_string).collect::<Vec<_>>()];
+    let mut rows = vec![query.column_names().map(str::to_string).collect::<Vec<_>>()];
     let mut found = query.query([]).map_err(broken)?;
     while let Some(row) = found.next().map_err(broken)? {
         rows.push((0..width).map(|i| row.get_ref(i).map(cell).unwrap_or_default()).collect());
@@ -153,15 +153,21 @@ pub async fn studio_request(state: tauri::State<'_, crate::AppState>, request: A
     tauri::async_runtime::spawn_blocking(move || send(request)).await.map_err(CmdError::internal)?
 }
 
-/// `name.csv` or `name.json`; nothing else can be written this way.
+/// A project holds its picture as text, a third larger than the picture itself.
+const MAX_TEXT_BYTES: usize = 200 * 1024 * 1024;
+
+/// A table, or a drawing as an SVG or a project; nothing else can be written this way.
 fn table_file(name: &str) -> CmdResult<(String, &'static str)> {
     let (stem, extension) = name.rsplit_once('.').unwrap_or((name, ""));
-    let extension = ["csv", "json"].into_iter().find(|e| *e == extension).ok_or_else(|| CmdError::new("invalid_input", "only CSV or JSON"))?;
+    let extension = ["csv", "json", "svg", "kzdraw"].into_iter().find(|e| *e == extension).ok_or_else(|| CmdError::new("invalid_input", "only CSV, JSON, SVG or a drawing"))?;
     Ok((tools::safe_name(stem, extension), extension))
 }
 
 #[tauri::command]
 pub async fn studio_save_text(app: tauri::AppHandle, name: String, content: String) -> CmdResult<Option<String>> {
+    if content.len() > MAX_TEXT_BYTES {
+        return Err(CmdError::new("invalid_input", "the file is too large"));
+    }
     let (name, extension) = table_file(&name)?;
     let Some(path) = tools::pick_save(&app, &name, &extension.to_uppercase(), extension).await else { return Ok(None) };
     std::fs::write(&path, content).map_err(|e| CmdError::new("io", e.to_string()))?;

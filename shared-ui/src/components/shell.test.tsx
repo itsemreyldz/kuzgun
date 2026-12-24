@@ -27,6 +27,7 @@ const tab = (id: string, over: Partial<Tab> = {}) => makeTab({ id, url: `https:/
 const urls = () => ui().tabs.map((t) => t.url);
 
 function unlocked(tabs: Tab[]) {
+  panes.setTabs(tabs);
   useUI.setState({ vault: makeVault(), phase: 'unlocked', tabs, activeTabId: tabs[0]!.id, stats: STATS });
 }
 
@@ -105,7 +106,7 @@ describe('work spaces', () => {
   it('close with the vault and are reachable from the palette', async () => {
     unlocked([tab('a')]);
     const names = paletteItems().map((i) => i.title);
-    for (const name of ['İş', 'Okul', 'Araştırma', 'Oyun']) expect(names).toContain(`Çalışma alanına geç: ${name}`);
+    for (const name of ['İş', 'Üniversite', 'Araştırma', 'Oyun']) expect(names).toContain(`Çalışma alanına geç: ${name}`);
     expect(names).not.toContain('Çalışma alanına geç: Kişisel');
     act(() => ui().switchSpace('work'));
     await act(() => ui().lock());
@@ -127,6 +128,16 @@ describe('the Ctrl+Tab grid', () => {
     expect(ui().activeTabId).toBe('b');
     await wait();
     expect(screen.queryByRole('listbox')).toBeNull();
+  });
+
+  it('opens the switcher without picturing a private page', async () => {
+    unlocked([tab('a', { isPrivate: true }), tab('b')]);
+    panes.setRect('a', { x: 0, y: 0, w: 800, h: 600 });
+    render(<TabSwitcher />);
+    act(() => ui().openSwitcher(1));
+    await wait();
+    expect(screen.getAllByRole('option')).toHaveLength(2);
+    expect(bridge.paneScreenshot).not.toHaveBeenCalled();
   });
 
   it('shows every tab while held and jumps where the arrows point', async () => {
@@ -329,8 +340,9 @@ describe('first run and the shield card', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Başla' }));
     fireEvent.click(screen.getByRole('radio', { name: /^Hayalet/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Devam' }));
-    fireEvent.click(screen.getByRole('radio', { name: 'Saf OLED Siyah' }));
-    expect(document.documentElement.dataset.theme).toBe('oled');
+    fireEvent.click(screen.getByRole('radio', { name: 'Koyu' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Okyanus' }));
+    expect(document.documentElement.dataset.theme).toBe('ocean');
     fireEvent.click(screen.getByRole('switch', { name: 'Son sekmeleri geri aç' }));
     fireEvent.click(screen.getByRole('button', { name: 'Devam' }));
     const pw = 'Zq7!mTr-4Vx#Lw9pRb2';
@@ -338,7 +350,7 @@ describe('first run and the shield card', () => {
     fireEvent.change(screen.getByLabelText('Parolayı doğrulayın'), { target: { value: pw } });
     fireEvent.click(screen.getByLabelText(/kurtarılamayacağını anlıyorum/));
     await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Kasayı oluştur' })));
-    expect(createVault).toHaveBeenCalledWith(pw, expect.objectContaining({ save_history: false, search_cockpit: false, restore_session: true }), 'oled', false);
+    expect(createVault).toHaveBeenCalledWith(pw, expect.objectContaining({ save_history: false, search_cockpit: false, restore_session: true }), expect.objectContaining({ preset: 'ocean', mode: 'obsidian' }), false);
   });
 
   it('names the companies it stopped', () => {

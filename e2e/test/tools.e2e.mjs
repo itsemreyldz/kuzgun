@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { restart } from './hooks.mjs';
-import { invoke, paneKey, panes, paneRead, ROOT, session, shot, sleep, tabNames, text, tool, typeAddress, until, visiblePanes, closeSettings, typeInPalette, closeOwnPage } from './helpers.mjs';
+import { findSetting, invoke, paneKey, panes, paneRead, ROOT, session, shot, sleep, tabNames, text, tool, typeAddress, until, visiblePanes, closeSettings, typeInPalette, closeOwnPage } from './helpers.mjs';
 import { createHash } from 'node:crypto';
 import { RANGED_BODY, startSite } from './server.mjs';
 import { startStandalone } from './standalone.mjs';
@@ -114,7 +114,7 @@ describe('KUZGUN desktop — page cleaners', function () {
 
   it('searching from the new-tab page opens the same web results', async () => {
     await session.browser.$('[aria-label="Yeni sekme"]').click();
-    const box = await session.browser.$('[data-testid="start-page"] input[name="q"]');
+    const box = await session.browser.$('[data-testid="start-page"] #home-search');
     await box.waitForClickable({ timeout: 5000 });
     await box.click();
     await shot('20a-new-tab-search');
@@ -130,7 +130,8 @@ describe('KUZGUN desktop — page cleaners', function () {
   });
 
   it('dresses the real Google result page (second app instance, without WebDriver)', async function () {
-    const app = await startStandalone(PASSWORD);
+    // A fixed port: with one the engine chose, pages see navigator.webdriver and Google holds back.
+    const app = await startStandalone(PASSWORD, { port: 9333 });
     try {
       const page = await app.open('https://www.google.com/search?udm=14&q=kuzgun', 'google.');
       const seen = await until(
@@ -215,7 +216,7 @@ describe('KUZGUN desktop — power tools', function () {
     await paneKey(page.label, 'q', 81, { alt: true });
     await $(`${DIALOG} svg[role="img"]`).waitForDisplayed({ timeout: 8000 });
     assert.equal((await visiblePanes()).length, 0);
-    assert.match(await text(DIALOG), /SAYFA ADRESİ/);
+    assert.match(await text(DIALOG), /Sayfa adresi/);
     assert.match(await text(DIALOG), /\/second/);
     await shot('23-qr');
     await session.browser.keys('Escape');
@@ -357,7 +358,7 @@ describe('KUZGUN desktop — download centre', function () {
 });
 
 describe('KUZGUN desktop — game mode', function () {
-  const badge = () => session.browser.execute(() => document.querySelector('footer').textContent.includes('GAMER PULSE AKTİF'));
+  const badge = () => session.browser.execute(() => document.querySelector('footer').textContent.includes('Gamer Pulse aktif'));
   const BIG_BYTES = 384 * 64 * 1024;
 
   /** Seconds from asking for the 24 MB file until it is fully in the cache. */
@@ -382,17 +383,17 @@ describe('KUZGUN desktop — game mode', function () {
     return (Date.now() - start) / 1000;
   }
 
-  it('the toolbar switch sleeps background tabs and shows the badge', async () => {
+  it('the More menu switch sleeps background tabs and shows the badge', async () => {
     await open('/second', 'İkinci Sayfa');
     await $('[aria-label="Yeni sekme"]').click();
     await open('/light', 'Açık Renkli Sayfa');
     await until('two pages alive', async () => (await panes()).length >= 2);
     assert.equal(await badge(), false);
-    await $('[aria-label="Oyun Modu"]').click();
+    await tool('Oyun Modu');
     await until('badge', badge);
     // Notices appear in the middle of the status bar: the badge must stay clear of them.
     const place = await session.browser.execute(() => {
-      const el = [...document.querySelectorAll('footer [role="status"]')].find((e) => e.textContent === 'GAMER PULSE AKTİF');
+      const el = [...document.querySelectorAll('footer [role="status"]')].find((e) => e.textContent === 'Gamer Pulse aktif');
       const r = el.getBoundingClientRect();
       return { left: r.left, onTop: document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === el };
     });
@@ -405,7 +406,7 @@ describe('KUZGUN desktop — game mode', function () {
 
   it('slows downloads while on, without breaking them', async () => {
     const slow = await download();
-    await $('[aria-label="Oyun Modu"]').click();
+    await tool('Oyun Modu');
     await until('badge gone', async () => !(await badge()));
     const fast = await download();
     console.log(`      (24 MB: ${slow.toFixed(1)} s in game mode, ${fast.toFixed(1)} s without)`);
@@ -441,7 +442,7 @@ describe('KUZGUN desktop — game mode', function () {
 describe('KUZGUN desktop — network optimisation (opt-in)', function () {
   const flip = async () => {
     await tool('Ayarlar');
-    const toggle = await $('//div[starts-with(normalize-space(), "Bağlantı kararlılığı")]/../../button[@role="switch"]');
+    const toggle = await findSetting('//div[starts-with(normalize-space(), "Bağlantı kararlılığı")]/../../button[@role="switch"]');
     await toggle.waitForClickable({ timeout: 5000 });
     await toggle.click();
     await $('button=Şimdi yeniden başlat').waitForDisplayed({ timeout: 5000 });

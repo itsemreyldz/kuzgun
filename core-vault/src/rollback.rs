@@ -42,7 +42,7 @@ pub fn note_run(file: &Path, version: &str, schema: u32, unrecorded: Option<Ran>
 /// `previous`, if it really is older than `current`.
 pub fn is_older<'a>(previous: &'a Option<Ran>, current: &str) -> Option<&'a Ran> {
     let current = semver::Version::parse(current).ok()?;
-    previous.as_ref().filter(|ran| semver::Version::parse(&ran.version).is_ok_and(|v| v < current))
+    previous.as_ref().filter(|ran| semver::Version::parse(&ran.version).is_ok_and(|v| v.cmp_precedence(&current).is_lt()))
 }
 
 /// Make the vault in `dir` readable by a program of format `target`. Says whether

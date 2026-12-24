@@ -52,7 +52,7 @@ fn plain(name: &str) -> bool {
 /// Everything: document files and the local memory included.
 pub fn full(data: &VaultData, vault_dir: &Path, password: &[u8]) -> Result<Vec<u8>> {
     let mut files = Vec::new();
-    let stored = data.documents.iter().map(|d| &d.blob).chain(data.snapshots.iter().map(|s| &s.blob));
+    let stored = data.documents.iter().map(|d| &d.blob).chain(data.snapshots.iter().map(|s| &s.blob)).chain(&data.own_wallpaper);
     for blob in stored {
         let name = format!("{}.bin", blob.id);
         files.push((name.clone(), base64().encode(fs::read(vault_dir.join(BLOBS).join(&name))?)));
@@ -74,9 +74,11 @@ pub fn compact(data: &VaultData, password: &[u8]) -> Result<Vec<u8>> {
     let mut data = data.clone();
     data.history.clear();
     data.session.clear();
+    data.capsules.clear();
     data.seen.clear();
     data.documents.clear();
     data.snapshots.clear();
+    data.own_wallpaper = None;
     data.bookmarks.iter_mut().for_each(|b| b.cover.clear());
     seal(data, Vec::new(), Vec::new(), password)
 }

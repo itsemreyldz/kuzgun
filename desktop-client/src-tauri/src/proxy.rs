@@ -13,7 +13,10 @@ use std::{
     collections::HashMap,
     io,
     net::{IpAddr, SocketAddr, ToSocketAddrs},
-    sync::Arc,
+    sync::{
+        atomic::{AtomicU8, Ordering},
+        Arc,
+    },
     time::{Duration, Instant},
 };
 use tokio::{
@@ -27,6 +30,17 @@ const MAX_HELLO: usize = 17 * 1024;
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(8);
 const DOH_TIMEOUT: Duration = Duration::from_secs(5);
 const CACHE_LIMIT: usize = 2048;
+
+/// What came of the last question to the name servers: 0 nothing asked yet, 1 answered, 2 none could be reached.
+static REACHED: AtomicU8 = AtomicU8::new(0);
+
+/// Whether the name servers answered when they were last asked; nothing is asked for the sake of this.
+pub fn names_answer() -> Option<bool> {
+    match REACHED.load(Ordering::Relaxed) {
+        0 => None,
+        n => Some(n == 1),
+    }
+}
 
 /// Name resolution used by the proxy (blocking).
 pub trait Resolve: Send + Sync + 'static {
@@ -56,17 +70,23 @@ fn is_private(ip: &IpAddr) -> bool {
 pub struct DohResolver {
     agent: ureq::Agent,
     cache: Mutex<HashMap<String, (Vec<IpAddr>, Instant)>>,
+    servers: [&'static str; 2],
+    reached: &'static AtomicU8,
 }
 
 impl DohResolver {
     pub fn new() -> Self {
+        Self::asking(DOH_SERVERS, &REACHED)
+    }
+
+    fn asking(servers: [&'static str; 2], reached: &'static AtomicU8) -> Self {
         let agent = ureq::Agent::config_builder()
             .https_only(true)
             .proxy(None)
             .timeout_global(Some(DOH_TIMEOUT))
             .build()
             .into();
-        Self { agent, cache: Mutex::new(HashMap::new()) }
+        Self { agent, cache: Mutex::new(HashMap::new()), servers, reached }
     }
 
     fn query(&self, server: &str, host: &str, qtype: u16) -> Option<Vec<(IpAddr, u32)>> {
@@ -98,8 +118,11 @@ impl Resolve for DohResolver {
             }
         }
         // No silent fall-back to plain DNS: that would defeat what the user switched on.
-        for server in DOH_SERVERS {
+        let mut reached = false;
+        for server in self.servers {
             let Some(mut answers) = self.query(server, &key, TYPE_A) else { continue };
+            reached = true;
+            self.reached.store(1, Ordering::Relaxed);
             if answers.is_empty() {
                 answers = self.query(server, &key, TYPE_AAAA).unwrap_or_default();
             }
@@ -115,6 +138,9 @@ impl Resolve for DohResolver {
             }
             cache.insert(key, (ips.clone(), Instant::now() + Duration::from_secs(ttl.into())));
             return Ok(ips);
+        }
+        if !reached {
+            self.reached.store(2, Ordering::Relaxed);
         }
         Err(io::Error::new(io::ErrorKind::NotFound, "name could not be resolved over DoH"))
     }
@@ -402,6 +428,17 @@ mod tests {
             assert!(is_private(&ip.parse().unwrap()), "{ip}");
         }
         assert!(!is_private(&"93.184.216.34".parse().unwrap()));
+    }
+
+    /// Nothing listens on port 1: the name is refused, not asked for in the open, and the settings can say why.
+    #[test]
+    fn a_name_server_out_of_reach_is_said_and_not_gone_around() {
+        static HERE: AtomicU8 = AtomicU8::new(0);
+        let away = DohResolver::asking(["https://127.0.0.1:1/dns-query", "https://127.0.0.1:1/dns-query"], &HERE);
+        assert_eq!(away.resolve("127.0.0.1").unwrap().len(), 1);
+        assert_eq!(HERE.load(Ordering::Relaxed), 0, "an address needs no name server");
+        assert!(away.resolve("example.com").is_err());
+        assert_eq!(HERE.load(Ordering::Relaxed), 2);
     }
 
     #[test]

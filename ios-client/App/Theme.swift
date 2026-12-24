@@ -1,15 +1,15 @@
 import SwiftUI
 import KuzgunLogic
 
-/// Liquid Obsidian palette. Accent / ghost / glass opacity come from the vault's Theme Studio settings.
+/// The dark palette. Accent / ghost / glass opacity come from the vault's Theme Studio settings.
 struct KzColors: Equatable {
-    var accent = Color(hex: "#10B981", fallback: .green)      // cold emerald
+    var accent = Color(hex: Theme.darkAccent, fallback: .blue) // graphite blue
     var ghost = Color(hex: "#E11D48", fallback: .red)         // matte red
     var glassOpacity = 0.72
 
     init() {}
     init(_ t: Theme) {
-        accent = Color(hex: t.accent, fallback: KzColors().accent)
+        accent = Color(hex: t.shownAccent, fallback: KzColors().accent)
         ghost = Color(hex: t.ghostAccent, fallback: KzColors().ghost)
         glassOpacity = min(max(t.glassOpacity, 0.3), 0.95)
     }
@@ -85,5 +85,4 @@ struct PrimaryButtonStyle: ButtonStyle {
     }
 }
 
-let tagline = "İz Bırakma. Görünmez Kal."
-let taglineEN = "Zero Trace. Pure Speed."
+let tagline = "Kasası sizde kalan tarayıcı"

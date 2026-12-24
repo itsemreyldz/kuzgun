@@ -4,8 +4,8 @@ import type { ReactNode } from 'react';
 export function PageFrame({ title, testId, children }: { title: string; testId: string; children: ReactNode }) {
   return (
     <section data-testid={testId} aria-label={title} className="flex h-full min-h-0 w-full justify-center overflow-hidden bg-obsidian">
-      <div className="flex h-full min-h-0 w-full max-w-3xl flex-col border-x border-line bg-surface/40">
-        <h1 className="shrink-0 px-4 pb-2 pt-5 text-lg font-semibold">{title}</h1>
+      <div className="kz-page flex h-full min-h-0 w-full max-w-[820px] flex-col px-2 sm:px-6">
+        <h1 className="shrink-0 px-2 text-[26px] font-semibold tracking-tight">{title}</h1>
         {children}
       </div>
     </section>

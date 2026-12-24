@@ -1,3 +1,4 @@
+import { userMedia } from './bridge';
 // A short recording from the microphone, started and stopped by the user. The
 // microphone is released as soon as the recording ends.
 
@@ -21,7 +22,7 @@ export function base64(blob: Blob): Promise<string> {
 }
 
 export async function record(): Promise<Recording> {
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  const stream = await userMedia({ audio: true });
   const release = () => stream.getTracks().forEach((t) => t.stop());
   const parts: Blob[] = [];
   let recorder: MediaRecorder;

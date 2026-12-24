@@ -8,6 +8,76 @@ fn scratch(name: &str) -> PathBuf {
 }
 
 #[test]
+fn scoped_cache_is_profile_specific_and_only_the_saved_copy_survives() {
+    let root = scratch("scoped");
+    let a = root.join("profile-a");
+    let b = root.join("profile-b");
+    let temp = root.join("app-temp");
+    assert_eq!(cache_path(&a, None), a.join("downloads-cache"));
+    let first = cache_path(&a, Some(&temp));
+    let second = cache_path(&b, Some(&temp));
+    assert!(first.starts_with(&temp));
+    assert_ne!(first, second);
+    let d = Downloads::new(first.clone());
+    let (id, path) = d.begin("t1", "report.txt", "example.org", 4).unwrap();
+    fs::write(&path, b"test").unwrap();
+    assert!(d.finish(id, DownloadState::Ready));
+    let saved = d.save(id, &a.join("Downloads")).unwrap();
+    fs::create_dir_all(&second).unwrap();
+    fs::write(second.join("active"), b"keep").unwrap();
+    d.wipe();
+    assert!(!first.exists());
+    assert_eq!(fs::read(saved).unwrap(), b"test");
+    assert!(second.join("active").is_file());
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn an_unavailable_staging_folder_reports_failure_without_touching_other_files() {
+    let root = scratch("unavailable");
+    let cache = root.join("cache");
+    let d = Downloads::new(cache.clone());
+    fs::write(&cache, b"unrelated").unwrap();
+    assert!(d.begin("tab", "sample.txt", "example.org", 40).is_err());
+    let items = d.list();
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0].state, DownloadState::Failed);
+    assert!(d.interrupted().is_empty());
+    assert!(d.save(items[0].id, &root.join("saved")).is_err());
+    d.wipe();
+    assert_eq!(fs::read(cache).unwrap(), b"unrelated");
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn a_crash_restart_and_lock_cleanup_preserve_saved_files_and_profile_isolation() {
+    let root = scratch("crash");
+    let data = root.join("portable");
+    let temp = root.join("private-temp");
+    let cache = cache_path(&data, Some(&temp));
+    let other = cache_path(&root.join("another"), Some(&temp));
+    fs::create_dir_all(&other).unwrap();
+    fs::write(other.join("other.bin"), b"other").unwrap();
+    let d = Downloads::new(cache.clone());
+    let (saved_id, path) = d.begin("a", "keep.txt", "example.org", 4).unwrap();
+    fs::write(path, b"keep").unwrap();
+    assert!(d.finish(saved_id, DownloadState::Ready));
+    let saved = d.save(saved_id, &data.join("Downloads")).unwrap();
+    let (id, pending) = d.begin("b", "partial.txt", "example.org", 16).unwrap();
+    fs::write(&pending, b"half").unwrap();
+    assert!(d.interrupt(id));
+    drop(d);
+    assert!(pending.exists());
+    let reopened = Downloads::new(cache_path(&data, Some(&temp)));
+    assert!(!pending.exists());
+    assert!(reopened.list().is_empty());
+    reopened.wipe();
+    assert_eq!(fs::read(saved).unwrap(), b"keep");
+    assert_eq!(fs::read(other.join("other.bin")).unwrap(), b"other");
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn hostile_names_are_neutralised() {
     for (raw, want) in [
         ("report.pdf", "report.pdf"),

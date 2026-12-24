@@ -6,7 +6,9 @@ import { fileURLToPath } from 'node:url';
 
 const LANGS = ['en', 'de', 'ru', 'es', 'fr'];
 const PER_FILE = 450;
-const dir = (lang) => fileURLToPath(new URL(`../shared-ui/src/locales/${lang}/`, import.meta.url));
+// Tests bring a folder of their own: the real dictionaries are never a test's playground.
+const root = process.argv[3] ?? fileURLToPath(new URL('../shared-ui/src/locales', import.meta.url));
+const dir = (lang) => `${root}/${lang}/`;
 
 const input = JSON.parse(readFileSync(process.argv[2], 'utf8'));
 for (const [key, values] of Object.entries(input)) {

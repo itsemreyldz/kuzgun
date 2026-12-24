@@ -3,8 +3,9 @@
 
 import { tx } from '../lib/lang';
 import { copiedNote } from '../lib/clipboard';
-import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react';
-import { useUI } from '../store';
+import { useEffect, useState, type FormEvent } from 'react';
+import { part } from '../lib/part';
+import { useUI, vaultTurn } from '../store';
 import { bridge } from '../lib/bridge';
 import { problem } from './syncProblem';
 import { pairingLinkIn } from '../lib/qrScan';
@@ -14,7 +15,7 @@ import { QrImage } from './QrImage';
 import Bridge from '../features/mesh/Bridge';
 
 // The QR decoder is loaded only when the camera is asked for.
-const ScanQr = lazy(() => import('./ScanQr'));
+const ScanQr = part(() => import('./ScanQr'));
 
 export function describeReport(r: SyncReport): string {
   const counts: [number, string][] = [
@@ -74,12 +75,13 @@ export default function SyncDrawer() {
   }, [handed]);
 
   useEffect(() => {
+    const keep = vaultTurn();
     const finished = (e: SyncEvent) => {
       setOffer(null);
       if (e.state === 'done' && e.report) {
         openTheirs(e.report);
         setNotice({ ok: true, text: tx('Eşitlendi. {0}', describeReport(e.report)) });
-        void bridge.vaultSnapshot().then((view) => view && useUI.getState().adoptVault(view));
+        void bridge.vaultSnapshot().then((view) => view && keep(view) && useUI.getState().adoptVault(view));
       } else {
         setNotice({
           ok: false,
@@ -118,8 +120,10 @@ export default function SyncDrawer() {
 
   const connectTo = (to: string, typedCode: string) =>
     run(async () => {
+      const keep = vaultTurn();
       await useUI.getState().flushSession();
       const { report, view } = await bridge.syncConnect(to, typedCode);
+      if (!keep(view)) return;
       useUI.getState().adoptVault(view);
       openTheirs(report);
       setNotice({ ok: true, text: tx('Eşitlendi. {0}', describeReport(report)) });
@@ -141,7 +145,9 @@ export default function SyncDrawer() {
   const importPackage = (event: FormEvent) => {
     event.preventDefault();
     void run(async () => {
+      const keep = vaultTurn();
       const { report, view } = await bridge.syncImport(picked!, packageCode.trim());
+      if (!keep(view)) return;
       useUI.getState().adoptVault(view);
       openTheirs(report);
       setPicked(null);
@@ -163,15 +169,15 @@ export default function SyncDrawer() {
         )}
 
         <section className="space-y-2.5">
-          <h3 className={heading}>{tx('AYNI AĞDA • BU CİHAZDAN BAŞLAT')}</h3>
+          <h3 className={heading}>{tx('Aynı ağda • Bu cihazdan başlat')}</h3>
           {offer ? (
             <div className="space-y-2.5 rounded-md border border-line p-3">
               <div className="flex justify-center">
                 <QrImage qr={offer.qr} label={tx('Eşleştirme QR kodu')} size={180} />
               </div>
-              <p className="telemetry text-ink-faint">{tx('KOD')}</p>
+              <p className="telemetry text-ink-faint">{tx('Kod')}</p>
               <p className="select-all break-all font-mono text-[15px]">{offer.code}</p>
-              <p className="telemetry text-ink-faint">{tx('ADRES')}</p>
+              <p className="telemetry text-ink-faint">{tx('Adres')}</p>
               <p className="font-mono text-[13px]">{offer.address}</p>
               <p className="text-xs text-ink-dim">
                 {tx('Diğer cihazda “Yakındaki cihazları bul” ile')}{' '}<strong className="font-mono">{offer.name}</strong>{' '}{tx('adını seçip kodu yazın, bağlantıyı yapıştırın ya da QR kodunu okutun. Kod tek kullanımlık, {0} dakika geçerli.', Math.round(offer.expires_in / 60))}
@@ -199,11 +205,9 @@ export default function SyncDrawer() {
         <Bridge />
 
         <form className="space-y-2.5" onSubmit={connect}>
-          <h3 className={heading}>{tx('AYNI AĞDA • DİĞER CİHAZA BAĞLAN')}</h3>
+          <h3 className={heading}>{tx('Aynı ağda • Diğer cihaza bağlan')}</h3>
           {scanning ? (
-            <Suspense fallback={null}>
               <ScanQr onText={scanned} onClose={() => setScanning(false)} />
-            </Suspense>
           ) : (
             <Button type="button" className="w-full" disabled={busy} onClick={() => setScanning(true)}>
               {tx('QR kodu okut')}
@@ -240,7 +244,7 @@ export default function SyncDrawer() {
         </form>
 
         <section className="space-y-2.5">
-          <h3 className={heading}>{tx('DOSYAYLA (.kuzgun-sync)')}</h3>
+          <h3 className={heading}>{tx('Dosyayla (.kuzgun-sync)')}</h3>
           <label className="flex min-h-8 cursor-pointer items-center gap-2.5 text-[13px]">
             <input type="checkbox" checked={changesOnly} onChange={(e) => setChangesOnly(e.target.checked)} className="h-4 w-4 accent-[var(--kz-accent)]" />
             {tx('Yalnız son dışa aktarımdan sonrakiler')}
@@ -269,7 +273,7 @@ export default function SyncDrawer() {
           {exported && (
             <div className="space-y-1.5 rounded-md border border-line p-3">
               <p className="break-all text-xs text-ink-dim">{exported.path}</p>
-              <p className="telemetry text-ink-faint">{tx('PAKETİN KODU')}</p>
+              <p className="telemetry text-ink-faint">{tx('Paketin kodu')}</p>
               <p className="select-all break-all font-mono text-[15px]">{exported.code}</p>
               <p className="text-xs text-warn">{tx('Kodsuz açılamaz ve yeniden gösterilmez. Dosyayla aynı yoldan göndermeyin.')}</p>
               <div className="flex justify-end">

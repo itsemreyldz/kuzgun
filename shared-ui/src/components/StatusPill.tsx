@@ -17,11 +17,10 @@ interface Sources {
   captions: boolean;
   listening?: boolean;
   /** The version waiting to be installed. */
-  update?: string;
 }
 
 /** One line per thing in progress, the most pressing first. */
-export function activities({ downloads, tabs, pulse, busy, captions, listening, update }: Sources): MenuItem[] {
+export function activities({ downloads, tabs, pulse, busy, captions, listening }: Sources): MenuItem[] {
   const ui = () => useUI.getState();
   const out: MenuItem[] = [];
   // An open microphone comes first; choosing the line closes it.
@@ -33,7 +32,6 @@ export function activities({ downloads, tabs, pulse, busy, captions, listening, 
     const what = active.length === 1 ? active[0]!.file_name : tx('{0} indirme', active.length);
     out.push({ label: percent === null ? tx('İniyor • {0}', what) : tx('İniyor %{0} • {1}', percent, what), run: () => ui().openDownloads() });
   }
-  if (update) out.push({ label: tx('Yeni Güncelleme Hazır (v{0})', update), run: () => useUI.setState({ updateHiddenUntil: 0 }) });
   if (busy) out.push({ label: busy, run: () => ui().setPanel('ai') });
   if (captions) out.push({ label: tx('Canlı altyazı açık'), run: () => ui().setPanel('ai') });
   for (const tab of tabs) {
@@ -54,12 +52,11 @@ export function StatusPill() {
   const downloads = useUI((s) => s.downloads);
   const tabs = useUI((s) => s.tabs);
   const pulse = useUI((s) => s.pulse);
-  const update = useUI((s) => s.update?.version);
   const busy = useAi((s) => s.busy);
   const captions = useAi((s) => !!s.captionsTab);
   const listening = useAi((s) => s.handsFree);
 
-  const items = activities({ downloads, tabs, pulse, busy, captions, listening, update });
+  const items = activities({ downloads, tabs, pulse, busy, captions, listening });
   if (items.length === 0) return null;
 
   return (

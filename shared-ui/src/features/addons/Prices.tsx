@@ -39,7 +39,7 @@ function Line({ tracked }: { tracked: Tracked }) {
       <svg viewBox="0 0 200 48" role="img" aria-label={tx('Fiyat çizgisi')} className="h-12 w-full text-accent">
         <polyline points={values.map((v, i) => `${x(i)},${y(v)}`).join(' ')} fill="none" stroke="currentColor" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
       </svg>
-      <figcaption className="telemetry text-ink-faint">{tx('EN DÜŞÜK {0} • EN YÜKSEK {1}', money(low, tracked.currency), money(high, tracked.currency))}</figcaption>
+      <figcaption className="telemetry text-ink-faint">{tx('En düşük {0} • En yüksek {1}', money(low, tracked.currency), money(high, tracked.currency))}</figcaption>
     </figure>
   );
 }

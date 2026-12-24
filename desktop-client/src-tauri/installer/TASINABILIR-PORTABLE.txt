@@ -1,0 +1,20 @@
+﻿KUZGUN Lykia — taşınabilir sürüm / portable version
+
+TÜRKÇE
+Bu bir kurulum programı değildir. KUZGUN.exe doğrudan bu klasörden çalışır; Windows'a kayıt,
+Başlat menüsü girdisi veya kısayol eklemez.
+Kasanız ve bütün verileriniz bu klasördeki KuzgunData klasöründe durur. Taşımak için klasörün
+tamamını kopyalayın. Silmek için klasörü silmeniz yeterlidir; kasanız da onunla gider.
+portable.flag dosyası bu kipi açar, silmeyin.
+Güncelleme: KUZGUN yeni sürümü haber verir ama kurmaz. Yeni ZIP'i indirip KUZGUN.exe'yi değiştirin.
+Sayfaları göstermek için Windows'un WebView2 bileşeni gerekir; Windows 11'de hazır gelir.
+
+ENGLISH
+This is not a setup program. KUZGUN.exe runs from this folder; it adds no registry entry, Start menu
+item or shortcut.
+Your vault and all your data are in the KuzgunData folder next to it. To move it, copy the whole folder.
+To remove it, delete the folder; your vault goes with it.
+portable.flag switches this mode on, do not delete it.
+Updates: KUZGUN tells you about a new version but does not install it. Download the new ZIP and replace
+KUZGUN.exe.
+Pages are shown with the Windows component WebView2, which is part of Windows 11.

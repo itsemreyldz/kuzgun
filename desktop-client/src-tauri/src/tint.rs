@@ -45,7 +45,7 @@ pub fn parse(css: &str) -> Option<String> {
 /// site tint off, and the engine call waits on its own thread, never in the engine's callback.
 pub fn read(app: &AppHandle, id: &str) {
     let state = app.state::<AppState>();
-    if !state.with_vault(|v| Ok(v.data().theme.site_tint)).unwrap_or(false) {
+    if !state.with_vault(|v| Ok(v.data().theme.site_tint && v.data().theme.tone == core_vault::migrator::Tone::Site)).unwrap_or(false) {
         return;
     }
     let Some(wv) = panes::webview(app, id) else { return };

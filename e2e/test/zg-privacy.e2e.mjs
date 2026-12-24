@@ -81,6 +81,7 @@ describe('KUZGUN desktop — privacy armour', function () {
     }
     await $('[aria-label="Kalkan denetimi"]').click();
     const card = '//div[@role="dialog"][@aria-label="Kalkan denetimi"]';
+    await $(`${card}//button[@aria-expanded="false"][normalize-space()="Site verisi"]`).click();
     const choice = `${card}//div[starts-with(normalize-space(text()), "Sekme kapanınca")]/../../button[@role="switch"]`;
     await $(choice).waitForClickable({ timeout: 5000 });
     await $(choice).click();
@@ -114,6 +115,7 @@ describe('KUZGUN desktop — privacy armour', function () {
     };
     const press = async (name) => {
       await $('[aria-label="Kalkan denetimi"]').click();
+      await $('//div[@role="dialog"]//button[@aria-expanded="false"][starts-with(normalize-space(), "Engellenenler")]').click();
       const button = await $(`[aria-label="${name}"]`);
       await button.waitForClickable({ timeout: 8000 });
       await button.click();

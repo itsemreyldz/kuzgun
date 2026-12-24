@@ -64,11 +64,21 @@ fn migration_is_deterministic() {
     assert_eq!(migrate(v1()).unwrap(), migrate(v1()).unwrap());
 }
 
+fn bars_of_2_x() -> Vec<String> {
+    ["passwords", "palette", "clear", "lock"].map(String::from).to_vec()
+}
+
 #[test]
 fn minimal_v1_payload_gets_defaults() {
     let m = migrate(json!({ "schema_version": 1 })).unwrap();
-    // An older vault keeps clearing copied secrets after 30 s; a new one does not.
-    let expected = VaultData { settings: Settings { clipboard_clear_secs: 30, ..Settings::default() }, ..VaultData::default() };
+    // An older vault keeps clearing copied secrets after 30 s, its new tab page and its look; a new one starts with ours.
+    let home_hidden = ["clock", "recent", "reading", "spaces"].map(String::from).to_vec();
+    let expected = VaultData {
+        settings: Settings { clipboard_clear_secs: 30, home_hidden, show_status_bar: true, compact_bar: false, toolbar: bars_of_2_x(), ..Settings::default() },
+        whats_new: true,
+        theme: Theme { preset: ThemePreset::Onyx, light_preset: ThemePreset::White, mode: ThemeMode::Obsidian, accent: "#10B981".into(), accent_auto: false, wallpaper: Wallpaper::default(), ..Theme::default() },
+        ..VaultData::default()
+    };
     assert_eq!(m.data, expected);
 }
 
@@ -158,7 +168,7 @@ fn v4_gains_an_empty_password_list_and_change_times() {
     let v4 = json!({
         "schema_version": 4,
         "settings": { "preconnect": false },
-        "theme": serde_json::to_value(Theme::default()).unwrap(),
+        "theme": { "accent": "#10B981", "ghost_accent": "#E11D48", "glass_opacity": 0.92 },
         "bookmarks": [{ "id": "a", "title": "A", "url": "https://a.example/", "created_ms": 40 }]
     });
     let d = migrate(v4).unwrap().data;
@@ -175,7 +185,7 @@ fn a_1_0_vault_keeps_asking_about_the_last_session_and_shows_every_module() {
     let m = migrate(v6).unwrap();
     assert!(m.changed, "so that a backup is taken before the first save");
     assert!(m.data.settings.vertical_tabs, "existing settings are preserved");
-    assert!(!m.data.settings.restore_session && m.data.settings.home_hidden.is_empty());
+    assert!(!m.data.settings.restore_session && ["quick", "today", "note", "news", "vault", "actions"].iter().all(|id| !m.data.settings.home_hidden.iter().any(|h| h == id)));
     assert!(m.data.settings.download_limit_kbps == 0 && m.data.settings.clipboard_links);
     assert!(!m.data.settings.recall && m.data.recall_key.is_empty() && m.data.local.ai_embed_model.is_empty(), "memory starts off");
     assert!(m.data.boards.is_empty() && m.data.workflows.is_empty() && m.data.topics.is_empty() && m.data.reports.is_empty());
@@ -260,4 +270,28 @@ fn auto_lock_says_how_long_idle_may_last() {
     assert_eq!(AutoLock::Minutes30.idle_ms(), Some(1_800_000));
     assert_eq!(AutoLock::Hour1.idle_ms(), Some(3_600_000));
     assert_eq!(serde_json::to_string(&AutoLock::Session).unwrap(), "\"session\"");
+}
+
+#[test]
+fn a_2_0_1_vault_keeps_its_look_and_a_new_one_gets_lykia() {
+    let d = migrate(json!({ "schema_version": 15, "theme": { "preset": "emerald", "mode": "system", "accent": "#38BDF8" } })).unwrap().data;
+    assert_eq!((d.theme.preset, d.theme.light_preset, d.theme.mode), (ThemePreset::Emerald, ThemePreset::White, ThemeMode::System));
+    assert_eq!((d.theme.accent.as_str(), d.theme.accent_auto), ("#38BDF8", false));
+    assert_eq!(d.theme.wallpaper, Wallpaper::default(), "no picture appears by itself");
+    // What 2.x never wrote because it was the default is still what 2.x showed.
+    let bare = migrate(json!({ "schema_version": 15 })).unwrap().data.theme;
+    assert_eq!((bare.preset, bare.mode, bare.accent.as_str()), (ThemePreset::Onyx, ThemeMode::Obsidian, "#10B981"));
+    let home = migrate(json!({ "schema_version": 15, "settings": { "home_hidden": ["news"] } })).unwrap().data.settings.home_hidden;
+    assert_eq!(home, ["news", "clock", "recent", "reading", "spaces"], "the page looks as it did");
+    assert!(d.whats_new && !VaultData::default().whats_new, "only who knew the old one is told what changed");
+    // The bars stay where they were too, written down or not; a new vault has the single row.
+    let bars = migrate(json!({ "schema_version": 15, "settings": { "compact_bar": true } })).unwrap().data.settings;
+    assert_eq!((bars.show_status_bar, bars.compact_bar, bars.toolbar), (true, true, bars_of_2_x()));
+    let fresh = Settings::default();
+    assert_eq!((fresh.show_status_bar, fresh.compact_bar, fresh.toolbar), (false, true, vec!["lock".to_string()]));
+    assert_eq!(VaultData::default().theme.wallpaper.id, "lykia");
+    assert_eq!(VaultData::default().theme.atmosphere.id, "", "nothing moves unless it is chosen");
+    let new = VaultData::default().theme;
+    assert_eq!((new.preset, new.light_preset, new.mode), (ThemePreset::Graphite, ThemePreset::Porcelain, ThemeMode::System));
+    assert!(new.accent_auto);
 }

@@ -22,6 +22,8 @@
 //! * v12 – saved workflows; research topics and their reports.
 //! * v13 – the key that signs page integrity proofs.
 
+use crate::blobs::BlobRef;
+use crate::capsules::Capsule;
 use crate::crypto::blake3_hex;
 use crate::passwords::Credential;
 use crate::privacy::{BlockedHost, Passkey};
@@ -39,10 +41,12 @@ use std::collections::HashSet;
 
 mod settings;
 mod steps;
+mod theme;
 pub use settings::*;
 pub use steps::{Migrated, migrate, migrate_bytes};
+pub use theme::*;
 
-pub const CURRENT_SCHEMA: u32 = 15;
+pub const CURRENT_SCHEMA: u32 = 16;
 
 /// Factory theme of schema 2; vaults still carrying it move to the new default.
 const V2_THEME: (&str, &str) = ("#00FFB4", "#FF2A5F");
@@ -73,6 +77,9 @@ pub struct Bookmark {
 pub struct DockApp {
     pub url: String,
     pub title: String,
+    /// For a pinned site: the only work space that shows it; empty = every one.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub space: String,
 }
 
 /// Requests the shield blocked on one day (days since 1970, UTC).
@@ -111,6 +118,9 @@ pub struct SessionTab {
     /// Tunnel the tab goes through; empty = as its work space says.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub tunnel: String,
+    /// Name of the group the user put the tab in; empty = none.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub group: String,
 }
 
 /// Choices that make sense on this computer only; never synced.
@@ -300,6 +310,15 @@ pub struct VaultData {
     /// Built-in add-ons: which are on and what they keep.
     #[serde(default)]
     pub addons: Addons,
+    /// The user's own picture for the new tab page. [`VaultData::public_view`] leaves out its key.
+    #[serde(default)]
+    pub own_wallpaper: Option<BlobRef>,
+    /// Saved sessions (`crate::capsules`), read through their own commands.
+    #[serde(default)]
+    pub capsules: Vec<Capsule>,
+    /// The vault came from 2.x and its owner has not closed the note about what is new.
+    #[serde(default)]
+    pub whats_new: bool,
 }
 
 /// Fingerprints of a page's paragraphs, to mark what was added since.
@@ -353,6 +372,9 @@ impl Default for VaultData {
             reports: Vec::new(),
             proof_key: String::new(),
             addons: Addons::default(),
+            own_wallpaper: None,
+            whats_new: false,
+            capsules: Vec::new(),
         }
     }
 }
@@ -360,21 +382,6 @@ impl Default for VaultData {
 /// `#RRGGBB` only – the value ends up in CSS and native colour APIs.
 pub fn is_hex_color(s: &str) -> bool {
     s.len() == 7 && s.starts_with('#') && s[1..].bytes().all(|b| b.is_ascii_hexdigit())
-}
-
-impl Theme {
-    /// Validate user-supplied colours and clamp the glass opacity to 0.3–0.95.
-    pub fn validated(mut self) -> Result<Theme> {
-        if !is_hex_color(&self.accent) || !is_hex_color(&self.ghost_accent) {
-            return Err(Error::InvalidInput("colors must be #RRGGBB"));
-        }
-        if !self.glass_opacity.is_finite() {
-            return Err(Error::InvalidInput("glass opacity must be a number"));
-        }
-        self.glass_opacity = self.glass_opacity.clamp(0.3, 0.95);
-        self.glass_blur = self.glass_blur.min(48);
-        Ok(self)
-    }
 }
 
 impl Bookmark {
@@ -456,6 +463,9 @@ impl VaultData {
             reports: Vec::new(),
             proof_key: String::new(),
             addons: Addons { on: self.addons.on.clone(), strip: self.addons.strip, space_tunnels: self.addons.space_tunnels.clone(), look: self.addons.look.clone(), ..Addons::default() },
+            own_wallpaper: self.own_wallpaper.as_ref().map(|w| BlobRef { id: w.id.clone(), key: String::new() }),
+            capsules: Vec::new(),
+            whats_new: self.whats_new,
         }
     }
 }

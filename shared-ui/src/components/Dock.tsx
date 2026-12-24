@@ -5,7 +5,7 @@ import { dockPaneId } from '../lib/dock';
 import type { DockApp } from '../lib/types';
 import { Menu } from './Menu';
 import { NativePane } from './SplitViewManager';
-import { monogram } from './TabStrip';
+import { Monogram } from './Monogram';
 import { CloseIcon, PlusIcon } from './icons';
 
 const NONE: DockApp[] = [];
@@ -33,11 +33,11 @@ export function Dock() {
               e.preventDefault();
               setMenu({ app, x: e.clientX, y: e.clientY });
             }}
-            className={`grid h-8 w-8 cursor-pointer place-items-center rounded-md font-mono text-xs font-semibold transition-colors ${
-              app.url === open ? 'bg-accent/20 text-ink ring-1 ring-accent' : 'bg-wash/[0.08] text-ink-dim hover:text-ink'
+            className={`grid h-8 w-8 cursor-pointer place-items-center rounded-[9px] transition-opacity duration-150 ${
+              app.url === open ? 'ring-2 ring-accent ring-offset-2 ring-offset-surface' : 'opacity-80 hover:opacity-100'
             }`}
           >
-            {monogram(app)}
+            <Monogram site={app} className="h-8 w-8 rounded-[9px] text-[13px]" />
           </button>
         ))}
         {menu && (
@@ -51,7 +51,7 @@ export function Dock() {
       </nav>
       {shown && (
         <section aria-label={tx('{0} yan bölmesi', shown.title)} className="flex w-[360px] max-w-[40%] shrink-0 flex-col border-r border-line">
-          <div className="flex h-7 shrink-0 items-center gap-1 border-b border-line bg-surface px-2 text-xs">
+          <div className="flex h-9 shrink-0 items-center gap-1 border-b border-line bg-surface pr-1.5 pl-3 text-[13px] font-medium">
             <span className="min-w-0 flex-1 truncate">{shown.title}</span>
             <button
               type="button"
@@ -61,7 +61,7 @@ export function Dock() {
                 useUI.getState().newTab({ url: shown.url });
                 useUI.getState().closeDock();
               }}
-              className="grid h-5 w-5 cursor-pointer place-items-center rounded text-ink-dim hover:bg-wash/10 hover:text-ink"
+              className="grid h-6 w-6 cursor-pointer place-items-center rounded-md text-ink-dim hover:bg-wash/10 hover:text-ink"
             >
               <PlusIcon width={12} height={12} />
             </button>
@@ -70,7 +70,7 @@ export function Dock() {
               aria-label={tx('Yan bölmeyi kapat')}
               title={tx('Kapat')}
               onClick={() => useUI.getState().closeDock()}
-              className="grid h-5 w-5 cursor-pointer place-items-center rounded text-ink-dim hover:bg-wash/10 hover:text-ink"
+              className="grid h-6 w-6 cursor-pointer place-items-center rounded-md text-ink-dim hover:bg-wash/10 hover:text-ink"
             >
               <CloseIcon width={12} height={12} />
             </button>

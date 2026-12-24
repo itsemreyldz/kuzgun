@@ -176,7 +176,7 @@ export default function RecordsDrawer() {
         <CardForm onDone={done} />
       ) : (
         <div className="min-h-0 flex-1 overflow-y-auto pb-4">
-          <h3 className={heading}>{tx('ŞİFRELİ NOTLAR')}</h3>
+          <h3 className={heading}>{tx('Şifreli notlar')}</h3>
           <ul>
             {notes.map((n) => (
               <li key={n.id} className={row}>
@@ -194,7 +194,7 @@ export default function RecordsDrawer() {
             <Button onClick={() => setNote({ id: null, title: '', body: '' })}>{tx('Yeni not')}</Button>
           </div>
 
-          <h3 className={heading}>{tx('ÖDEME KARTLARI')}</h3>
+          <h3 className={heading}>{tx('Ödeme kartları')}</h3>
           <ul>
             {cards.map((c) => (
               <li key={c.id} className={`${row} flex-wrap py-1`}>

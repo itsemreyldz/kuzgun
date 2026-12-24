@@ -18,7 +18,7 @@ const PLAIN: Record<string, ShortcutAction> = {
   j: 'downloads',
   k: 'palette',
 };
-const SHIFTED: Record<string, ShortcutAction> = { n: 'new_private_tab', r: 'reload', t: 'reopen_tab', x: 'ghost', b: 'bookmarks_bar' };
+const SHIFTED: Record<string, ShortcutAction> = { n: 'new_private_tab', r: 'reload', t: 'reopen_tab', x: 'ghost', b: 'bookmarks_bar', f: 'calm' };
 
 /** Page tools sit on Alt alone. */
 const ALTERNATE: Record<string, ShortcutAction> = { d: 'force_dark', s: 'read_area', q: 'qr_code', r: 'reading' };
@@ -34,6 +34,7 @@ export const SHORTCUTS: [ShortcutAction, string, string][] = [
   ['bookmark', 'ctrl+d', mark('Yer imine ekle')],
   ['bookmarks', 'ctrl+b', mark('Yer imleri')],
   ['bookmarks_bar', 'ctrl+shift+b', mark('Yer imleri çubuğu')],
+  ['calm', 'ctrl+shift+f', mark('Sade görünüm')],
   ['history', 'ctrl+h', mark('Geçmiş')],
   ['downloads', 'ctrl+j', mark('İndirmeler')],
   ['palette', 'ctrl+k', mark('Komut paleti')],
@@ -68,6 +69,8 @@ export function singleKeys(chosen: Record<string, string>): Record<string, strin
   return map;
 }
 
+const modsOf = (e: KeyLike) => [(e.ctrlKey || e.metaKey) && 'ctrl', e.altKey && 'alt', e.shiftKey && 'shift'].filter(Boolean);
+
 /** `ctrl+shift+e`, for the keys a shortcut can use; otherwise null. */
 export function comboOf(e: KeyLike): string | null {
   const physical = /^(?:Key([A-Z])|Digit([0-9]))$/.exec(e.code ?? '');
@@ -77,8 +80,7 @@ export function comboOf(e: KeyLike): string | null {
       ? e.key.toLowerCase()
       : (physical?.[1] ?? physical?.[2])?.toLowerCase();
   if (!key) return null;
-  const mods = [(e.ctrlKey || e.metaKey) && 'ctrl', e.altKey && 'alt', e.shiftKey && 'shift'];
-  return [...mods.filter(Boolean), key].join('+');
+  return [...modsOf(e), key].join('+');
 }
 
 export function comboOk(combo: string): boolean {
@@ -89,6 +91,34 @@ export function comboOk(combo: string): boolean {
   if (!isFunction && (mods === '' || mods === 'shift')) return false;
   return !/^(ctrl\+[cvxazy]|alt\+f4|alt\+tab|alt\+shift\+\d)$/.test(combo);
 }
+
+/** The quick bar's keys are kept beside the shortcuts, under this name. */
+export const LAUNCHER = 'launcher';
+export const LAUNCHER_DEFAULT = 'alt+space';
+
+/** Mirrors `launcher_ok` in core-vault/src/keymap.rs: these keys are taken from every program. */
+export function launcherOk(combo: string): boolean {
+  if (/^(alt|alt\+shift|ctrl\+shift|ctrl\+alt)\+space$/.test(combo)) return true;
+  if (/^(alt|alt\+shift|ctrl|ctrl\+shift|ctrl\+alt)\+f([1-35-9]|1[0-2])$/.test(combo)) return true;
+  return /^(ctrl|alt)\+shift\+[a-z0-9]$/.test(combo) && comboOk(combo);
+}
+
+export function launcherKeys(chosen: Record<string, string> = {}): string {
+  const mine = chosen[LAUNCHER] ?? '';
+  return launcherOk(mine) ? mine : LAUNCHER_DEFAULT;
+}
+
+/** Like `comboOf`, with the space bar. */
+export function launcherComboOf(e: KeyLike): string | null {
+  return e.key === ' ' || e.code === 'Space' ? [...modsOf(e), 'space'].join('+') : comboOf(e);
+}
+
+/** `ctrl+shift+e` as it is written for people. */
+export const comboName = (combo: string) =>
+  combo
+    .split('+')
+    .map((part) => part[0]!.toUpperCase() + part.slice(1))
+    .join('+');
 
 /** AltGr arrives as Ctrl+Alt (it types `@`, `€` on Turkish keyboards), so Alt only matches alone. */
 function standard(e: KeyLike): ShortcutAction | null {

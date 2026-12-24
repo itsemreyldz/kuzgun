@@ -26,7 +26,7 @@ describe('KUZGUN desktop — a page in full screen', function () {
       res.end('<!doctype html><meta charset="utf-8"><title>video</title><body style="margin:0;background:#123">canlı sayfa</body>');
     });
     sitePort = await new Promise((done) => site.listen(0, '127.0.0.1', () => done(site.address().port)));
-    app = await startStandalone(PASSWORD, { name: 'fullscreen', port: 0 });
+    app = await startStandalone(PASSWORD, { name: 'fullscreen', port: 0, twoRows: true });
     await app.restart(); // from the first start to the ordinary lock screen, and in
     await app.type('#address-bar', `http://127.0.0.1:${sitePort}/`);
     await app.enter();

@@ -13,7 +13,7 @@ crate-type = ["rlib", "cdylib", "staticlib"]
 
 
 [dependencies]
-argon2 = "0.6.0"
+argon2 = { version = "0.6.0", features = ["zeroize"] }
 base64 = "0.23.1"
 blake3 = "1.8.9"
 chacha20poly1305 = "0.11.0"
@@ -26,7 +26,7 @@ parking_lot = "0.13.0"
 png = "0.18"
 semver = "1.0.28"
 serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.156"
+serde_json = "1.0.157"
 sha1 = "0.11.0"
 sha2 = "0.11.3"
 uniffi = { version = "0.33.0", optional = true }
@@ -41,12 +41,15 @@ x25519-dalek = { version = "3.0.0", features = ["static_secrets", "zeroize"] }
 [features]
 default = ["http"]
 http = ["dep:ureq"]
+# Lets the updater read http://127.0.0.1 in the desktop's test build. Never enabled in releases.
+loopback-updates = ["http"]
 # Kotlin / Swift bindings (see android-client and ios-client).
 uniffi = ["dep:uniffi", "http"]
 # Adds the `uniffi-bindgen` binary used to generate the bindings.
 bindgen = ["uniffi", "uniffi/cli"]
 
 [dev-dependencies]
+minisign-verify = "0.3.0"
 tempfile = "3.27.0"
 
 [target."cfg(unix)".dependencies]

@@ -1,246 +1,456 @@
-# Builds, signs and publishes the Windows and Android release when a `v*` tag on main is pushed.
-#
-# Repository secrets (Settings → Secrets and variables → Actions):
-#   TAURI_SIGNING_PRIVATE_KEY           contents of the Tauri updater key      (required)
-#   TAURI_SIGNING_PRIVATE_KEY_PASSWORD  its password; leave unset if it has none
-#   KUZGUN_MANIFEST_KEY                 base64 seed that signs latest.json     (required)
-#   WINDOWS_CERTIFICATE                 base64 .pfx for Authenticode           (optional)
-#   WINDOWS_CERTIFICATE_PASSWORD        its password                           (optional)
-#   ANDROID_KEYSTORE_BASE64             base64 of the Android signing keystore (optional, see below)
-#   ANDROID_KEYSTORE_PASSWORD           its password (also the key's)
-#   ANDROID_KEY_ALIAS                   the key's name, default "kuzgun"
-#
-# The Android key is the app's identity: make it once, keep it, never commit it.
-#   keytool -genkeypair -keystore kuzgun-android.jks -alias kuzgun -keyalg RSA -keysize 4096 -validity 10000
-#   base64 -w0 kuzgun-android.jks     (paste the output into ANDROID_KEYSTORE_BASE64)
-# Without it the APKs are signed with a one-time key and named "…_temporary-key.apk";
-# the in-app updater never installs those.
-#
-# Without a certificate the installers still carry the updater signatures, but
-# Windows SmartScreen shows an "unknown publisher" warning.
-#
-# The end-to-end suite drives a real window and parts of it need the public
-# internet, so run `cd e2e && npm run all` before tagging.
+# What it needs from the owner (secrets, by name) is in docs/updates/RELEASE_GUIDE.md.
 name: release
-
 on:
   push:
     tags: ['v*']
-
 permissions:
-  contents: write
-
+  contents: read
 concurrency:
-  group: release-${{ github.ref }}
+  group: kuzgun-release
   cancel-in-progress: false
 
 jobs:
-  windows:
-    runs-on: windows-latest
+  guard:
+    if: github.repository == 'itsemreyldz/kuzgun' && github.event.created && !github.event.deleted && !github.event.forced && github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
-    defaults:
-      run:
-        shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
           fetch-depth: 0
-
-      - name: The tag must be on main and match the app version
-        run: |
-          set -euo pipefail
-          git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
-          git merge-base --is-ancestor "$GITHUB_SHA" origin/main ||
-            { echo "::error::$GITHUB_REF_NAME is not on main"; exit 1; }
-          app=$(node -p "require('./desktop-client/src-tauri/tauri.conf.json').version")
-          core=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
-          if [ "v$app" != "$GITHUB_REF_NAME" ] || [ "$core" != "$app" ]; then
-            echo "::error::tag $GITHUB_REF_NAME, tauri.conf.json $app and Cargo.toml $core must agree"
-            exit 1
-          fi
-
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: |
-            shared-ui/package-lock.json
-            desktop-client/package-lock.json
+          package-manager-cache: false
+      - run: node scripts/release/chain.mjs guard
+      - run: node --test scripts/test/update-release.test.mjs
 
-      - name: Rust toolchain
-        run: rustup toolchain install stable --profile minimal && rustup default stable
-
-      - name: Install dependencies
+  build:
+    needs: [guard]
+    runs-on: windows-2025
+    timeout-minutes: 90
+    outputs:
+      id: ${{ steps.upload.outputs.artifact-id }}
+      digest: ${{ steps.inventory.outputs.digest }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Build and test without signing credentials
+        shell: bash
         run: |
+          set -euo pipefail
           npm --prefix shared-ui ci
-          npm --prefix desktop-client ci
-
-      - name: Test
-        run: |
+          npm --prefix desktop-client ci --ignore-scripts
           npm --prefix shared-ui run typecheck
           npm --prefix shared-ui test
           node --test "website/test/*.test.mjs"
           cargo test --workspace --locked
+          npm --prefix desktop-client run build -- --no-bundle --no-sign -- --locked
+          node scripts/release/chain.mjs collect binary
+      - id: inventory
+        run: node scripts/release/chain.mjs export binary payload
+      - id: upload
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: payload/
+          if-no-files-found: error
+          retention-days: 2
+          compression-level: 0
 
-      - name: Authenticode certificate
+  binary_sign:
+    needs: [build]
+    runs-on: windows-2025
+    timeout-minutes: 90
+    environment: windows-sign
+    outputs:
+      id: ${{ steps.upload.outputs.artifact-id }}
+      digest: ${{ steps.inventory.outputs.digest }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          artifact-ids: ${{ needs.build.outputs.id }}
+          merge-multiple: true
+          path: payload
+      - name: Verify exact inventory and source digest
         env:
+          EXPECTED: ${{ needs.build.outputs.digest }}
+        run: node scripts/release/chain.mjs check binary
+      - name: Apply and verify optional Authenticode signature
+        shell: pwsh
+        env:
+          REQUIRE_AUTHENTICODE: ${{ vars.REQUIRE_AUTHENTICODE }}
           WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
           WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
-        shell: pwsh
-        run: |
-          $config = '{}'
-          if ($env:WINDOWS_CERTIFICATE) {
-            $pfx = Join-Path $env:RUNNER_TEMP 'signing.pfx'
-            [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE))
-            $options = @{ FilePath = $pfx; CertStoreLocation = 'Cert:\CurrentUser\My' }
-            if ($env:WINDOWS_CERTIFICATE_PASSWORD) {
-              $options.Password = ConvertTo-SecureString $env:WINDOWS_CERTIFICATE_PASSWORD -AsPlainText -Force
-            }
-            $cert = Import-PfxCertificate @options
-            Remove-Item $pfx
-            $config = @{ bundle = @{ windows = @{
-              certificateThumbprint = $cert.Thumbprint
-              digestAlgorithm = 'sha256'
-              timestampUrl = 'http://timestamp.digicert.com'
-            } } } | ConvertTo-Json -Depth 5
-          }
-          Set-Content -Path (Join-Path $env:RUNNER_TEMP 'signing.conf.json') -Value $config -Encoding ascii
+        run: ./scripts/release/authenticode.ps1
+      - id: inventory
+        run: node scripts/release/chain.mjs export binary payload
+      - id: upload
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: payload/
+          if-no-files-found: error
+          retention-days: 2
+          compression-level: 0
 
-      - name: Build and sign the installers
+  bundle:
+    needs: [binary_sign]
+    runs-on: windows-2025
+    timeout-minutes: 90
+    outputs:
+      id: ${{ steps.upload.outputs.artifact-id }}
+      digest: ${{ steps.inventory.outputs.digest }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          artifact-ids: ${{ needs.binary_sign.outputs.id }}
+          merge-multiple: true
+          path: payload
+      - name: Verify exact inventory and source digest
+        env:
+          EXPECTED: ${{ needs.binary_sign.outputs.digest }}
+        run: node scripts/release/chain.mjs check binary
+      - name: Package the verified executable without credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm --prefix desktop-client ci --ignore-scripts
+          mkdir -p target/release
+          mv payload/kuzgun-desktop.exe target/release/
+          rmdir payload
+          node desktop-client/scripts/make-license.mjs
+          bundles=nsis,msi
+          case "$GITHUB_REF_NAME" in *-*) bundles=nsis ;; esac
+          (cd desktop-client && node node_modules/@tauri-apps/cli/tauri.js bundle --no-sign --bundles "$bundles")
+          npm --prefix desktop-client run portable
+          node scripts/release/chain.mjs collect unsigned
+      - id: inventory
+        run: node scripts/release/chain.mjs export unsigned payload
+      - id: upload
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: payload/
+          if-no-files-found: error
+          retention-days: 2
+          compression-level: 0
+
+  installer_sign:
+    needs: [bundle]
+    runs-on: windows-2025
+    timeout-minutes: 90
+    environment: windows-sign
+    outputs:
+      id: ${{ steps.upload.outputs.artifact-id }}
+      digest: ${{ steps.inventory.outputs.digest }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          artifact-ids: ${{ needs.bundle.outputs.id }}
+          merge-multiple: true
+          path: payload
+      - name: Verify exact inventory and source digest
+        env:
+          EXPECTED: ${{ needs.bundle.outputs.digest }}
+        run: node scripts/release/chain.mjs check unsigned
+      - run: npm --prefix desktop-client ci --ignore-scripts --no-audit
+      - name: Apply and verify optional Authenticode signature
+        shell: pwsh
+        env:
+          REQUIRE_AUTHENTICODE: ${{ vars.REQUIRE_AUTHENTICODE }}
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: ./scripts/release/authenticode.ps1
+      - name: Sign installers with the locked CLI
+        shell: pwsh
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        working-directory: desktop-client
         run: |
-          # A version such as 2.1.0-beta.1 is a pre-release; MSI cannot carry such a version.
-          bundles=nsis,msi
-          case "$GITHUB_REF_NAME" in *-*) bundles=nsis ;; esac
-          npm run build -- --bundles "$bundles" --config "$(cygpath -m "$RUNNER_TEMP")/signing.conf.json"
-          npm run portable
+          if (-not $env:TAURI_SIGNING_PRIVATE_KEY) { throw 'Missing updater signing identity' }
+          $version = $env:GITHUB_REF_NAME.Substring(1)
+          foreach ($file in Get-ChildItem -LiteralPath payload -File | Where-Object Extension -In '.exe','.msi') {
+            node desktop-client/node_modules/@tauri-apps/cli/tauri.js signer sign --app-version $version $file.FullName *> $null
+            if ($LASTEXITCODE -ne 0) { throw 'Installer signing failed' }
+          }
+      - id: inventory
+        run: node scripts/release/chain.mjs export installers payload
+      - id: upload
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: payload/
+          if-no-files-found: error
+          retention-days: 2
+          compression-level: 0
 
-      - name: Sign the update manifest
+  prepare:
+    needs: [installer_sign]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    outputs:
+      id: ${{ steps.upload.outputs.artifact-id }}
+      digest: ${{ steps.inventory.outputs.digest }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          artifact-ids: ${{ needs.installer_sign.outputs.id }}
+          merge-multiple: true
+          path: payload
+      - name: Verify exact inventory and source digest
+        env:
+          EXPECTED: ${{ needs.installer_sign.outputs.digest }}
+        run: node scripts/release/chain.mjs check installers
+      - run: node scripts/release/chain.mjs prepare
+      - run: node --test scripts/release/integration.test.mjs
+      - id: inventory
+        run: node scripts/release/chain.mjs export prepared payload
+      - id: upload
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: payload/
+          if-no-files-found: error
+          retention-days: 2
+          compression-level: 0
+
+  manifest:
+    needs: [prepare]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    environment: manifest-sign
+    outputs:
+      id: ${{ steps.upload.outputs.artifact-id }}
+      digest: ${{ steps.inventory.outputs.digest }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          artifact-ids: ${{ needs.prepare.outputs.id }}
+          merge-multiple: true
+          path: payload
+      - name: Verify exact inventory and source digest
+        env:
+          EXPECTED: ${{ needs.prepare.outputs.digest }}
+        run: node scripts/release/chain.mjs check prepared
+      - name: Sign manifest and source-bound checksums
         env:
           KUZGUN_MANIFEST_KEY: ${{ secrets.KUZGUN_MANIFEST_KEY }}
-        run: |
-          set -euo pipefail
-          version=${GITHUB_REF_NAME#v}
-          git tag -l --format='%(contents)' "$GITHUB_REF_NAME" > notes.md
-          [ -s notes.md ] || echo "KUZGUN $GITHUB_REF_NAME" > notes.md
-          nsis=$(ls target/release/bundle/nsis/KUZGUN_"$version"_*-setup.exe)
-          msi=$(ls target/release/bundle/msi/KUZGUN_"$version"_*.msi 2>/dev/null || true)
-          cargo run --locked -p core-vault --example release_tool -- publish \
-            --tag "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
-            --date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --notes-file notes.md \
-            --nsis "$nsis" ${msi:+--msi "$msi"} \
-            --filters core-vault/src/default_filters.txt \
-            --filter-serial "$(git log -1 --format=%ct -- core-vault/src/default_filters.txt)" \
-            --out release
-          cp "$nsis" "$nsis.sig" release/
-          if [ -n "$msi" ]; then cp "$msi" "$msi.sig" release/; fi
-          cp desktop-client/dist/KUZGUN-portable-"$version".zip release/
+        run: node scripts/release/chain.mjs seal
+      - run: node scripts/release/chain.mjs verify
+      - id: inventory
+        run: node scripts/release/chain.mjs export release payload
+      - id: upload
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: payload/
+          if-no-files-found: error
+          retention-days: 2
+          compression-level: 0
 
-      - name: Checksums and release notes
-        run: |
-          set -euo pipefail
-          (cd release && shopt -s nullglob && sha256sum -- *.exe *.msi *.zip latest.json filters.txt > SHA256SUMS.txt)
-          # The three files people actually want go first; the rest of the asset list is for tools.
-          version=${GITHUB_REF_NAME#v}
-          base="https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME"
-          row() {
-            [ -f "release/$2" ] || { echo "::error::download link without a file: $2" >&2; exit 1; }
-            printf '| %s | [%s](%s/%s) |\n' "$1" "$2" "$base" "$2"
-          }
-          {
-            printf '## İndir\n\n| Paket | Dosya |\n|---|---|\n'
-            row 'Windows Kurulum Sihirbazı (.exe)' "KUZGUN_${version}_x64-setup.exe"
-            case "$version" in *-*) ;; *) row 'Windows Kurumsal Paket (.msi)' "KUZGUN_${version}_x64_tr-TR.msi" ;; esac
-            row 'Taşınabilir Sürüm (.zip)' "KUZGUN-portable-${version}.zip"
-            printf '\n<sub>Otomatik güncelleyici imzaları (.sig), latest.json ve SHA256SUMS dosyaları aşağıdaki teknik varlıklar listesinde doğrulama amacıyla yer almaktadır.</sub>\n\n'
-            cat notes.md
-            printf '\n## SHA-256\n\n```\n'
-            cat release/SHA256SUMS.txt
-            printf '```\n\nİndirdiğiniz dosyayı PowerShell ile doğrulayın: `Get-FileHash .\\dosya -Algorithm SHA256`\n'
-          } > body.md
-
-      - name: Publish the GitHub release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          kind=--latest
-          case "$GITHUB_REF_NAME" in *-*) kind=--prerelease ;; esac
-          gh release create "$GITHUB_REF_NAME" release/* "$kind" --verify-tag --title "KUZGUN $GITHUB_REF_NAME" --notes-file body.md
-          # The beta channel reads one fixed place: keep it at the newest release of either kind.
-          gh release view beta >/dev/null 2>&1 ||
-            gh release create beta --prerelease --title "Beta channel" --notes "Holds latest.json of the newest version for the beta channel." --target "$GITHUB_SHA"
-          gh release upload beta release/latest.json --clobber
-
-  # Runs after the Windows release exists and adds the APKs to it, so a broken Android
-  # build never holds back the desktop release.
-  android:
-    needs: windows
-    runs-on: ubuntu-latest
+  publish:
+    needs: [manifest]
+    outputs:
+      release_id: ${{ steps.distribute.outputs.release_id }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
+    environment: release-publish
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          artifact-ids: ${{ needs.manifest.outputs.id }}
+          merge-multiple: true
+          path: payload
+      - name: Verify exact inventory and source digest
+        env:
+          EXPECTED: ${{ needs.manifest.outputs.digest }}
+        run: node scripts/release/chain.mjs check release
+      - name: Verify and publish immutable version assets
+        id: distribute
+        env:
+          EXPECTED: ${{ needs.manifest.outputs.digest }}
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release/publish.mjs release
 
-      - uses: actions/setup-java@v4
+  android:
+    needs: [guard]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    outputs:
+      id: ${{ steps.upload.outputs.artifact-id }}
+      digest: ${{ steps.inventory.outputs.digest }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
         with:
           distribution: temurin
           java-version: 17
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
-      - name: Rust toolchain for Android
-        run: |
-          rustup toolchain install stable --profile minimal && rustup default stable
-          rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
-          cargo install cargo-ndk --version 4.1.2 --locked
-
-      - name: Android SDK packages
+      - name: Build unsigned APKs
         run: |
           set -euo pipefail
+          rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+          cargo install cargo-ndk --version 4.1.2 --locked
           manager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$manager" --licenses > /dev/null || true
           "$manager" "ndk;28.2.13676358" "cmake;3.31.6" "platforms;android-37.2" "build-tools;36.0.0"
-
-      - name: Build, test and sign the APKs
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          KUZGUN_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KUZGUN_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-        run: |
-          set -euo pipefail
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
-          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
-            export KUZGUN_KEYSTORE="$RUNNER_TEMP/android.jks"
-            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KUZGUN_KEYSTORE"
-          else
-            echo "::warning::ANDROID_KEYSTORE_BASE64 is not set: the APKs get a one-time key and cannot update an install."
-          fi
-          node scripts/build-apk.mjs
-          rm -f "$RUNNER_TEMP/android.jks"
+          node scripts/build-apk.mjs --unsigned
+          node scripts/release/chain.mjs collect android
+      - id: inventory
+        run: node scripts/release/chain.mjs export android payload
+      - id: upload
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: payload/
+          if-no-files-found: error
+          retention-days: 2
+          compression-level: 0
 
-      - name: Add the APKs to the release
+  android_sign:
+    needs: [android]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    environment: android-sign
+    outputs:
+      id: ${{ steps.upload.outputs.artifact-id }}
+      digest: ${{ steps.inventory.outputs.digest }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          artifact-ids: ${{ needs.android.outputs.id }}
+          merge-multiple: true
+          path: payload
+      - name: Verify exact inventory and source digest
         env:
+          EXPECTED: ${{ needs.android.outputs.digest }}
+        run: node scripts/release/chain.mjs check android
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.0.0"'
+      - name: Sign and verify APKs with a permanent identity
+        env:
+          EXPECTED: ${{ needs.android.outputs.digest }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: node scripts/release/android.mjs
+      - id: inventory
+        run: node scripts/release/chain.mjs export apk signed
+      - id: upload
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: signed/
+          if-no-files-found: error
+          retention-days: 2
+          compression-level: 0
+
+  android_publish:
+    needs: [android_sign, publish]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    environment: release-publish
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          artifact-ids: ${{ needs.android_sign.outputs.id }}
+          merge-multiple: true
+          path: payload
+      - name: Verify exact inventory and source digest
+        env:
+          EXPECTED: ${{ needs.android_sign.outputs.digest }}
+        run: node scripts/release/chain.mjs check apk
+      - name: Verify and publish immutable version assets
+        env:
+          EXPECTED: ${{ needs.android_sign.outputs.digest }}
+          RELEASE_ID: ${{ needs.publish.outputs.release_id }}
           GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          (cd dist/android && sha256sum -- *.apk > SHA256SUMS-android.txt)
-          gh release upload "$GITHUB_REF_NAME" dist/android/*.apk dist/android/SHA256SUMS-android.txt --clobber
-          base="https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME"
-          gh release view "$GITHUB_REF_NAME" --json body --jq .body > body.md
-          {
-            printf '\n## Android\n\n'
-            for apk in dist/android/*.apk; do
-              name=$(basename "$apk")
-              printf -- '- [%s](%s/%s)\n' "$name" "$base" "$name"
-            done
-            printf '\nÇoğu telefon için `arm64` dosyası.\n'
-            case "$(ls dist/android)" in
-              *temporary-key*) printf '\n**Uyarı:** bu APK’lar tek seferlik anahtarla imzalandı; sonraki sürüm üzerlerine kurulamaz.\n' ;;
-            esac
-          } >> body.md
-          gh release edit "$GITHUB_REF_NAME" --notes-file body.md
+        run: node scripts/release/publish.mjs apk

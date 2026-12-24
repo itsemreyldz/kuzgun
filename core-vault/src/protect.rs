@@ -51,6 +51,47 @@ pub fn clean_url(url: &str) -> Option<String> {
     Some(out.to_string())
 }
 
+/// Words that mark an address as sealed, private to one person or part of a payment. Such an address can stop
+/// working when anything is taken off it, so it is handed on as it is.
+const SEALED_KEYS: [&str; 34] = [
+    "sig", "signature", "sign", "hmac", "hash", "checksum", "digest", "token", "access_token", "id_token", "auth", "code", "state",
+    "nonce", "key", "apikey", "api_key", "ticket", "session", "sessionid", "session_id", "sid", "invite", "invitation", "otp", "samlrequest",
+    "samlresponse", "expires", "policy", "key-pair-id", "verify", "verification", "confirm", "payment_intent",
+];
+const SEALED_WORDS: [&str; 27] = [
+    "pay", "payment", "payments", "checkout", "login", "signin", "signup", "register", "auth", "oauth", "oauth2", "sso", "saml", "invite", "invitation",
+    "join", "verify", "confirm", "reset", "activate", "unsubscribe", "odeme", "giris", "uyelik", "davet", "dogrula", "onay",
+];
+
+fn sealed(url: &url::Url) -> bool {
+    let key = |k: &str| {
+        let k = k.to_ascii_lowercase();
+        SEALED_KEYS.contains(&k.as_str()) || k.starts_with("x-amz-") || k.starts_with("x-goog-") || k.ends_with("_token") || k.ends_with("_sig")
+    };
+    let place = format!("{}/{}", url.host_str().unwrap_or_default(), url.path()).to_ascii_lowercase();
+    url.query_pairs().any(|(k, _)| key(&k)) || place.split(|c: char| !c.is_ascii_alphanumeric()).any(|w| SEALED_WORDS.contains(&w))
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LinkState {
+    /// Tracking identifiers were taken off.
+    Cleaned,
+    /// There were none.
+    Plain,
+    /// There were some, but the address might stop working without them.
+    Kept,
+}
+
+/// An address to copy or share, and what was done to it.
+pub fn link_to_share(url: &str) -> (String, LinkState) {
+    match clean_url(url) {
+        None => (url.to_string(), LinkState::Plain),
+        Some(_) if url::Url::parse(url).is_ok_and(|u| sealed(&u)) => (url.to_string(), LinkState::Kept),
+        Some(clean) => (clean, LinkState::Cleaned),
+    }
+}
+
 // ───────────────────────────── imitation addresses ─────────────────────────────
 
 /// Sites whose imitations are worth stopping: money, identity, shopping.
@@ -249,6 +290,23 @@ mod tests {
         // Cleaning a cleaned address changes nothing.
         let once = clean("https://a.example/?a=1&utm_x=2").unwrap();
         assert_eq!(clean(&once), None);
+    }
+
+    #[test]
+    fn a_link_that_could_break_is_shared_as_it_is() {
+        assert_eq!(link_to_share("https://shop.example/p?id=7&utm_source=a#x"), ("https://shop.example/p?id=7#x".into(), LinkState::Cleaned));
+        assert_eq!(link_to_share("https://shop.example/p?id=7").1, LinkState::Plain);
+        assert_eq!(link_to_share("https://shop.example/paylasim?utm_source=a").1, LinkState::Cleaned, "a word inside another one is not that word");
+        for risky in [
+            "https://files.example/a.zip?X-Amz-Signature=1&utm_source=a",
+            "https://a.example/x?Signature=1&Expires=2&gclid=3",
+            "https://shop.example/checkout/7?fbclid=1",
+            "https://login.example/?utm_source=a",
+            "https://a.example/davet/abc?utm_source=a",
+            "https://a.example/?reset_token=1&utm_source=a",
+        ] {
+            assert_eq!(link_to_share(risky), (risky.to_string(), LinkState::Kept));
+        }
     }
 
     #[test]

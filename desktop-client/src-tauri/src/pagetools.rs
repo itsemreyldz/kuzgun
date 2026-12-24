@@ -22,10 +22,11 @@ use std::{
 use tauri::{AppHandle, State, Url};
 
 /// Functions of `window.__kz` the UI may call.
-const TOOLS: [&str; 25] = [
+const TOOLS: [&str; 26] = [
     "applyPrefs", "hideLast", "reader", "paragraphs", "insertTranslations", "clearTranslations", "fingerprints",
     "highlightNew", "toc", "radar", "markSelection", "ruler", "cinema", "warm", "bubble",
     "closeBubble", "fillIdentity", "media", "control", "captions", "takeAudio", "caption", "facts", "selection", "watchTarget",
+    "unsaved",
 ];
 const MAX_ARG_BYTES: usize = 512 * 1024;
 const MAX_FORMS: usize = 50;
@@ -66,6 +67,7 @@ pub fn config(data: &VaultData, private: bool) -> ToolsConfig {
             (true, false) => "alt",
             (true, true) => "hover",
         },
+        glance: s.peek_alt_click,
         forms: s.form_recovery && !private,
         video: s.video_memory && !private,
         clipboard: s.clipboard_guard,
@@ -113,6 +115,20 @@ pub async fn compare_pages(app: AppHandle, state: State<'_, AppState>, ids: Vec<
 pub async fn pane_tool(app: AppHandle, state: State<'_, AppState>, id: String, name: String, args: Vec<Value>) -> CmdResult<Value> {
     state.with_vault(|_| Ok(()))?;
     call(&page(&app, &id)?, &name, &args)
+}
+
+/// The playing video of a page in a window of its own while its tab is away: `on`, `off`, `end`
+/// (also one the user opened) or `look`. Answers what became of it.
+#[tauri::command]
+pub async fn pane_float(app: AppHandle, state: State<'_, AppState>, id: String, what: String) -> CmdResult<String> {
+    state.with_vault(|_| Ok(()))?;
+    if !matches!(what.as_str(), "on" | "off" | "end" | "look") {
+        return Err(CmdError::new("invalid_input", "unknown request"));
+    }
+    let script = format!("window.__kz ? window.__kz.float('{what}') : 'none'");
+    // Leaving the tab is what the user did; the engine asks for such a gesture.
+    let answer = tools::evaluate_awaiting(&page(&app, &id)?, &script, what == "on")?;
+    Ok(answer.as_str().unwrap_or("none").to_owned())
 }
 
 /// Save a book-like PDF of the page: menus, floating bars and adverts left out.
@@ -289,6 +305,13 @@ impl Forms {
     pub fn clear(&self) {
         self.0.lock().clear();
     }
+}
+
+/// Which of these pages hold text the user has not sent.
+#[tauri::command]
+pub async fn pages_with_text(state: State<'_, AppState>, urls: Vec<String>) -> CmdResult<Vec<String>> {
+    state.with_vault(|_| Ok(()))?;
+    Ok(urls.into_iter().filter(|url| state.forms.get(url).is_some()).collect())
 }
 
 /// Put the kept text back into the page's empty fields; returns how many.

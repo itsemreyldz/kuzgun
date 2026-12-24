@@ -28,7 +28,7 @@ export default function AgentDrawer() {
   const { Body } = TABS.find((t) => t.id === tab)!;
   return (
     <Drawer title={tx('Sayfa ajanı')} onClose={() => useUI.getState().setPanel(null)}>
-      <div role="tablist" aria-label={tx('Sayfa ajanı')} className="flex gap-1 border-b border-line px-3 py-2">
+      <div role="tablist" aria-label={tx('Sayfa ajanı')} className="kz-segments mx-4 mt-4 shrink-0">
         {TABS.map((t) => (
           <button
             key={t.id}
@@ -36,7 +36,7 @@ export default function AgentDrawer() {
             role="tab"
             aria-selected={tab === t.id}
             onClick={() => setTab(t.id)}
-            className={`min-h-8 cursor-pointer rounded-md px-3 text-[13px] ${tab === t.id ? 'bg-accent/15 text-accent' : 'text-ink-dim hover:text-ink'}`}
+            className="kz-segment"
           >
             {tx(t.name)}
           </button>

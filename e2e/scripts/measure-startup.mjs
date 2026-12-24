@@ -6,12 +6,12 @@ import { spawn, execFileSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { connect } from '../test/standalone.mjs';
-import { ROOT, sleep } from '../test/helpers.mjs';
+import { ROOT, sleep, RUN } from '../test/helpers.mjs';
 
 const runs = Number(process.argv[2] ?? 5);
 // Extra engine switches to try, e.g. "--in-process-gpu" (the test build passes them on).
 const extra = process.argv[3] ?? '';
-const dir = join(ROOT, 'run', 'startup-timing');
+const dir = join(RUN, 'startup-timing');
 const exe = join(dir, 'kuzgun-desktop.exe');
 const port = 9377;
 const stop = () => execFileSync('powershell', ['-NoProfile', '-Command', `Get-Process kuzgun-desktop -ErrorAction SilentlyContinue | Where-Object Path -eq '${exe}' | Stop-Process -Force; exit 0`]);

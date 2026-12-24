@@ -6,6 +6,7 @@ import { clock, shortUrl } from '../../lib/telemetry';
 import type { HistoryEntry } from '../../lib/types';
 import { openUrl } from '../../components/BookmarksDrawer';
 import { Button, Empty, IconButton, inputClass, Switch } from '../../components/ui';
+import { Monogram } from '../../components/Monogram';
 import { PageFrame } from '../../components/PageFrame';
 import { ClockIcon, CloseIcon } from '../../components/icons';
 
@@ -37,7 +38,7 @@ export default function HistoryPage() {
 
   return (
     <PageFrame title={tx('Geçmiş')} testId="history-page">
-      <div className="space-y-2 border-b border-line p-3">
+      <div className="space-y-1 border-b border-line px-2 pb-2">
         <input
           type="search"
           data-autofocus
@@ -57,7 +58,7 @@ export default function HistoryPage() {
         )}
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto p-1">
+      <div className="min-h-0 flex-1 overflow-y-auto py-1">
         {days.length === 0 ? (
           <Empty icon={<ClockIcon width={24} height={24} />} title={query ? tx('Eşleşen kayıt yok') : tx('Geçmiş boş')}>
             {query ? tx('Farklı bir arama deneyin.') : tx('Ziyaret ettiğiniz sayfalar burada listelenir.')}
@@ -65,20 +66,21 @@ export default function HistoryPage() {
         ) : (
           days.map((day) => (
             <section key={day.label} aria-label={day.label}>
-              <h3 className="telemetry px-2 pt-3 text-ink-dim">{day.label}</h3>
+              <h3 className="kz-list-heading sticky top-0 z-10 bg-obsidian px-2 pt-4 pb-1.5 text-ink-dim">{day.label}</h3>
               <ul>
                 {day.items.map((h) => (
-                  <li key={h.url} className="flex items-center rounded-md hover:bg-wash/[0.05]">
-                    <button type="button" onClick={(e) => openUrl(h.url, e)} className="flex min-w-0 flex-1 cursor-pointer items-baseline gap-2 px-2 py-1.5 text-left">
-                      <time className="shrink-0 font-mono text-[10px] text-ink-faint" dateTime={new Date(h.last_visit_ms).toISOString()}>
+                  <li key={h.url} className="kz-menu-row group flex items-center rounded-[10px] hover:bg-wash/[0.05]">
+                    <button type="button" onClick={(e) => openUrl(h.url, e)} className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 px-2 py-2 text-left">
+                      <Monogram site={h} className="h-7 w-7 rounded-lg text-[13px]" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[13px]">{h.title || shortUrl(h.url)}</span>
+                        <span className="block truncate text-xs text-ink-faint">{shortUrl(h.url)}</span>
+                      </span>
+                      <time className="shrink-0 text-xs text-ink-faint tabular-nums" dateTime={new Date(h.last_visit_ms).toISOString()}>
                         {clock(h.last_visit_ms).slice(0, 5)}
                       </time>
-                      <span className="min-w-0">
-                        <span className="block truncate text-[13px]">{h.title || shortUrl(h.url)}</span>
-                        <span className="block truncate font-mono text-[11px] text-ink-faint">{shortUrl(h.url)}</span>
-                      </span>
                     </button>
-                    <IconButton label={tx('{0} kaydını sil', h.title || h.url)} onClick={() => void useUI.getState().removeHistory(h.url)} className="mr-1 h-7 min-w-7">
+                    <IconButton label={tx('{0} kaydını sil', h.title || h.url)} onClick={() => void useUI.getState().removeHistory(h.url)} className="mr-1.5 h-7 min-w-7 opacity-0 group-hover:opacity-100 focus-visible:opacity-100">
                       <CloseIcon width={14} height={14} />
                     </IconButton>
                   </li>
@@ -89,8 +91,8 @@ export default function HistoryPage() {
         )}
       </div>
 
-      <footer className="flex items-center justify-between gap-2 border-t border-line p-3">
-        <span className="telemetry text-ink-faint">{history?.length ?? 0}{' '}{tx('KAYIT')}</span>
+      <footer className="flex items-center justify-between gap-2 border-t border-line px-2 py-3">
+        <span className="telemetry text-ink-faint">{history?.length ?? 0}{' '}{tx('kayıt')}</span>
         {confirm ? (
           <span className="flex gap-2">
             <Button variant="quiet" onClick={() => setConfirm(false)}>

@@ -1,3 +1,4 @@
+import { userMedia } from '../lib/bridge';
 // A camera view that reads one pairing QR code. The camera runs only while this is on screen:
 // every track is stopped when a code is read, when it is closed and when the panel goes away.
 
@@ -70,8 +71,7 @@ export default function ScanQr({ onText, onClose }: { onText: (text: string) => 
       pending = view.requestVideoFrameCallback ? view.requestVideoFrameCallback(look) : requestAnimationFrame(look);
     };
 
-    navigator.mediaDevices
-      .getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 } }, audio: false })
+    userMedia({ video: { facingMode: 'environment', width: { ideal: 1280 } }, audio: false })
       .then(async (s) => {
         if (over) return s.getTracks().forEach((t) => t.stop());
         stream = s;

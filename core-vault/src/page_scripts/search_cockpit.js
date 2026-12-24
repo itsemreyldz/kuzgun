@@ -126,14 +126,13 @@
     svg.setAttribute('style', 'flex:none');
     shape(svg, 'path', { d: 'M42 24A18 18 0 1 1 24 6A18 18 0 0 1 42 24ZM37 37L45 45', fill: 'none', stroke: accent, 'stroke-width': '3', 'stroke-linecap': 'square' });
     const bird = shape(svg, 'g', { transform: 'translate(10.5 10) scale(0.54)' });
-    shape(bird, 'path', { d: 'M5 44L12 23L22 9L31 7L37 12L34 19L30 23L33 33L25 44L24 31L15 44ZM29 11L32 14L29 17L26 14Z', fill: '#E4E4E7', 'fill-rule': 'evenodd' });
-    shape(bird, 'path', { d: 'M37 12L47 21L33 19.5Z', fill: accent });
+    shape(bird, 'path', { d: 'M0.25 44C2.25 26 8.25 13 18.25 7C22.25 4.75 26.25 4.25 29.75 5.25C31.75 5.75 33 6.5 34 7.5C39.75 8.75 44.75 12.5 47.75 20.5C41.75 19.25 36.25 20 29.75 22.5L43.25 24.75C39.25 28.25 35.25 29.5 30.75 29L31.25 37L24.25 33.75C22.25 39.25 18.25 42.75 12.75 44Z', fill: '#E4E4E7', 'fill-rule': 'evenodd' });
     const letters = {
-      K: 'M1 0V14M9 0.5L2 7L9 13.5',
-      U: 'M1 0V10L4 13H6L9 10V0',
+      K: 'M1 0V14M9.4 0L2 7.6M4.3 5.3L10 14',
+      U: 'M1 0V8.5C1 11.5 2.6 13 5 13C7.4 13 9 11.5 9 8.5V0',
       Z: 'M0.5 1H9L1 13H9.5',
-      G: 'M9 2.5L7.5 1H3.5L1 3.5V10.5L3.5 13H6.5L9 10.5V7.5H5',
-      N: 'M1 14V1.5L9 12.5V0',
+      G: 'M9.3 3.6C8.5 1.9 7 1 5.2 1C2.6 1 1 3.3 1 7C1 10.7 2.6 13 5.2 13C7.7 13 9.3 11.3 9.3 8.6V7.6H5.6',
+      N: 'M1 14V1.2L9 12.8V0',
     };
     const word = shape(svg, 'g', { transform: 'translate(58 17)', fill: 'none', stroke: '#E4E4E7', 'stroke-width': '2' });
     [...'KUZGUN'].forEach((c, i) => shape(word, 'path', { d: letters[c], transform: 'translate(' + i * 13 + ' 0)' }));

@@ -209,6 +209,13 @@ pub fn on_devtools_event(platform: &PlatformWebview, name: &str, heard: impl Fn(
     }
 }
 
+/// Which look this page's profile asks sites for: light, or whatever the system says.
+pub fn prefer_light(platform: &PlatformWebview, on: bool) -> windows_core::Result<()> {
+    let scheme = if on { COREWEBVIEW2_PREFERRED_COLOR_SCHEME_LIGHT } else { COREWEBVIEW2_PREFERRED_COLOR_SCHEME_AUTO };
+    // SAFETY: called by `with_webview` on the owning thread.
+    unsafe { platform.controller().CoreWebView2()?.cast::<ICoreWebView2_13>()?.Profile()?.SetPreferredColorScheme(scheme) }
+}
+
 /// The engine's auto dark mode: it recolours the page but not its pictures and video.
 pub(super) unsafe fn engine_dark(core: &ICoreWebView2, on: bool) -> windows_core::Result<()> {
     core.CallDevToolsProtocolMethod(

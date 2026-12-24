@@ -1,6 +1,7 @@
 import { tx } from '../lib/lang';
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
-import { SPLIT_MAX, SPLIT_MIN, useUI } from '../store';
+import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { part } from '../lib/part';
+import { activeTab, SPLIT_MAX, SPLIT_MIN, useUI } from '../store';
 import { useFrozen } from '../lib/freeze';
 import { panes } from '../lib/panes';
 import { tagOf } from '../lib/tags';
@@ -9,13 +10,13 @@ import { ErrorPage } from './ErrorPage';
 import { ModuleBoundary } from './ModuleBoundary';
 import { StartPage } from './StartPage';
 
-const SettingsPage = lazy(() => import('../features/settings/SettingsPage'));
-const CanvasPage = lazy(() => import('../features/canvas/CanvasPage'));
-const StudioPage = lazy(() => import('../features/studio/StudioPage'));
-const HealthPage = lazy(() => import('../features/health/HealthPage'));
-const HistoryPage = lazy(() => import('../features/history/HistoryPage'));
-const DownloadsPage = lazy(() => import('../features/downloads/DownloadsPage'));
-const ReaderView = lazy(() => import('../features/reader/ReaderView'));
+const SettingsPage = part(() => import('../features/settings/SettingsPage'));
+const CanvasPage = part(() => import('../features/canvas/CanvasPage'));
+const StudioPage = part(() => import('../features/studio/StudioPage'));
+const HealthPage = part(() => import('../features/health/HealthPage'));
+const HistoryPage = part(() => import('../features/history/HistoryPage'));
+const DownloadsPage = part(() => import('../features/downloads/DownloadsPage'));
+const ReaderView = part(() => import('../features/reader/ReaderView'));
 import { CloseIcon } from './icons';
 
 const STEP = 0.02;
@@ -67,19 +68,25 @@ const OWN_PAGES: Record<NonNullable<Tab['view']>, ReactNode> = {
 
 function Page({ tab }: { tab: Tab }) {
   if (tab.error) return <ErrorPage tab={tab} />;
+  if (tab.asleep && tab.url) {
+    return (
+      <div className="grid h-full place-content-center gap-3 p-6 text-center text-ink">
+        <p role="status">{tx('Canlı sekme sınırına ulaşıldı. Bir sekmeyi kapatıp yeniden deneyin.')}</p>
+        <button type="button" className="text-accent" onClick={() => useUI.getState().selectTab(tab.id)}>{tx('Yeniden dene')}</button>
+      </div>
+    );
+  }
   if (tab.view) {
     return (
       <ModuleBoundary>
-        <Suspense fallback={null}>{OWN_PAGES[tab.view]}</Suspense>
+        {OWN_PAGES[tab.view]}
       </ModuleBoundary>
     );
   }
   if (tab.reading && tab.url) {
     return (
       <ModuleBoundary>
-        <Suspense fallback={null}>
           <ReaderView tab={tab} />
-        </Suspense>
       </ModuleBoundary>
     );
   }
@@ -113,18 +120,19 @@ function PaneHeader({ tab, focused, children }: { tab: Tab; focused: boolean; ch
  * draggable and keyboard-operable.
  */
 export function SplitViewManager() {
-  const tabs = useUI((s) => s.tabs);
+  // Only the split-pane picker needs the titles of background tabs.
+  const tabs = useUI((s) => s.split.enabled ? s.tabs : undefined);
+  const active = useUI((s) => activeTab(s) ?? s.tabs[0]);
   const activeId = useUI((s) => s.activeTabId);
   const split = useUI((s) => s.split);
   const setSplit = useUI((s) => s.setSplit);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => () => panes.suspend('drag', false), []);
 
-  const active = tabs.find((t) => t.id === activeId) ?? tabs[0];
-  const left = split.enabled ? tabs.find((t) => t.id === split.left) : undefined;
-  const right = split.enabled ? tabs.find((t) => t.id === split.right) : undefined;
+  const left = tabs?.find((t) => t.id === split.left);
+  const right = tabs?.find((t) => t.id === split.right);
 
-  if (!left || !right) {
+  if (!tabs || !left || !right) {
     if (!active) return null;
     return (
       <div className="relative h-full min-h-0 flex-1" data-testid="pane-single">
@@ -226,7 +234,7 @@ export function SplitViewManager() {
             type="button"
             aria-label={tx('Bölmeyi kapat')}
             onClick={() => useUI.getState().toggleSplit()}
-            className="grid h-5 w-5 shrink-0 cursor-pointer place-items-center rounded text-ink-dim hover:bg-wash/10 hover:text-ink"
+            className="grid h-6 w-6 shrink-0 cursor-pointer place-items-center rounded text-ink-dim hover:bg-wash/10 hover:text-ink"
           >
             <CloseIcon width={12} height={12} />
           </button>

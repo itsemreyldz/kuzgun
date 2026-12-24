@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bridge } from './lib/bridge';
 import { makeTab, MAX_LIVE_PAGES, resetUIForTests, SESSION_DELAY_MS, useUI, VISIT_DELAY_MS } from './store';
-import { makeVault, resetBridgeMock, STATS } from './test/bridgeMock';
+import { makeVault, resetBridgeMock, STATS, NO_UPDATE } from './test/bridgeMock';
 import type { ShieldEvent } from './lib/types';
 
 vi.mock('./lib/bridge', async () => (await import('./test/bridgeMock')).bridgeModule);
@@ -264,17 +264,16 @@ describe('summarize', () => {
 describe('updates', () => {
   it('reports "up to date" when nothing is new', async () => {
     b.refreshFilters.mockResolvedValue(null);
-    b.appUpdateCheck.mockResolvedValue(null);
     await useUI.getState().checkUpdates();
-    expect(useUI.getState().toast).toBe('KUZGUN güncel.');
+    expect(useUI.getState().updater.stage).toBe('current');
   });
 
-  it('announces a new app version over a filter refresh', async () => {
+  it('keeps what the shell answered, and still says that the filters were renewed', async () => {
     b.refreshFilters.mockResolvedValue({ serial: 2, version: '1', rules: 10, exceptions: 0, skipped: 0 });
-    b.appUpdateCheck.mockResolvedValue({ version: '0.2.0', current_version: '0.1.0', notes: null, date: null, downloaded: true });
+    b.updateCheck.mockResolvedValue({ ...NO_UPDATE, stage: 'found', version: '0.2.0' });
     await useUI.getState().checkUpdates();
-    expect(useUI.getState().update?.version).toBe('0.2.0');
-    expect(useUI.getState().toast).toContain('0.2.0');
+    expect(useUI.getState().updater.version).toBe('0.2.0');
+    expect(useUI.getState().toast).toContain('10');
   });
 });
 
@@ -341,6 +340,20 @@ describe('native page events', () => {
     const [, , popup] = useUI.getState().tabs;
     expect(popup).toMatchObject({ url: 'https://pop.example/', isPrivate: true });
     expect(useUI.getState().activeTabId).toBe(popup!.id);
+  });
+
+  it('links pressed with the middle button open behind the page, in the order they were pressed', () => {
+    seed();
+    const ui = () => useUI.getState();
+    ui().selectTab('a');
+    for (const n of [1, 2]) {
+      ui().applyPaneEvent({ kind: 'open_tab', id: 'a', url: `https://b.example/${n}`, behind: true });
+    }
+    expect(ui().activeTabId).toBe('a');
+    expect(ui().tabs.slice(1, 3).map((t) => [t.url, t.asleep])).toEqual([['https://b.example/1', false], ['https://b.example/2', false]]);
+    // A plain one comes to the front.
+    ui().applyPaneEvent({ kind: 'open_tab', id: 'a', url: 'https://b.example/3' });
+    expect(tabOf(ui().activeTabId!).url).toBe('https://b.example/3');
   });
 
   it('a shortcut pressed inside a page takes the keyboard back and runs', () => {

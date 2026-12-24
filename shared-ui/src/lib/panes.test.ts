@@ -15,6 +15,24 @@ beforeEach(() => {
 });
 
 describe('panes controller', () => {
+  it('sends only live pages even with 100 placeholders, then closes the last page', async () => {
+    const idle = Array.from({ length: 100 }, (_, i) => ({ id: String(i), url: '', isPrivate: false }));
+    panes.setTabs([...idle, { id: 'live', url: 'https://a.example/', isPrivate: false }]);
+    panes.setRect('live', box);
+    await frame();
+    expect(b.panesSync).toHaveBeenLastCalledWith([{ id: 'live', url: 'https://a.example/', private: false, rect: box }]);
+    panes.setTabs(idle);
+    await frame();
+    expect(b.panesSync).toHaveBeenLastCalledWith([]);
+  });
+
+  it('recovers a dropped layout without needing a second user action', async () => {
+    b.panesSync.mockRejectedValueOnce(new Error('transient'));
+    panes.setTabs([{ id: 'a', url: 'https://a.example/', isPrivate: false }]);
+    await vi.waitFor(() => expect(b.panesSync).toHaveBeenCalledTimes(2));
+    expect(b.panesSync.mock.calls[1]).toEqual(b.panesSync.mock.calls[0]);
+  });
+
   it('describes visible, hidden and start-page tabs', () => {
     panes.setTabs([
       { id: 'a', url: 'https://a.example/', isPrivate: false },
@@ -33,6 +51,40 @@ describe('panes controller', () => {
     panes.setTabs([{ id: 'a', url: 'https://a.example/', isPrivate: false }]);
     panes.setRect('a', { x: 0.4, y: 95.6, w: 999.5, h: 500.2 });
     expect(buildSpecs()[0]!.rect).toEqual({ x: 0, y: 96, w: 1000, h: 500 });
+  });
+
+  it('stops automatic retries and reports a persistent failure, then accepts the next layout', async () => {
+    const report = vi.fn();
+    const off = panes.onSyncFailure(report);
+    b.panesSync.mockRejectedValueOnce(new Error('first')).mockRejectedValueOnce(new Error('second'));
+    panes.setTabs([{ id: 'a', url: 'https://a.example/', isPrivate: false }]);
+    await vi.waitFor(() => expect(report).toHaveBeenCalledOnce());
+    await new Promise((r) => setTimeout(r, 300));
+    expect(b.panesSync).toHaveBeenCalledTimes(2);
+    panes.setTabs([]);
+    await frame();
+    expect(b.panesSync).toHaveBeenLastCalledWith([]);
+    off();
+  });
+
+  it('ignores an obsolete frame on reset and lets the user retry a failed layout', async () => {
+    const tab = { id: 'a', url: 'https://a.example/', isPrivate: false };
+    panes.setTabs([tab]);
+    panes.reset();
+    await frame();
+    expect(b.panesSync).not.toHaveBeenCalled();
+    const report = vi.fn();
+    const off = panes.onSyncFailure(report);
+    b.panesSync.mockRejectedValueOnce(new Error('first')).mockRejectedValueOnce(new Error('second'));
+    panes.setTabs([tab]);
+    await vi.waitFor(() => expect(report).toHaveBeenCalledOnce());
+    panes.setTabs([{ ...tab }]);
+    await frame();
+    expect(b.panesSync).toHaveBeenCalledTimes(2);
+    expect(panes.retryFailed()).toBe(true);
+    await vi.waitFor(() => expect(b.panesSync).toHaveBeenCalledTimes(3));
+    expect(panes.retryFailed()).toBe(false);
+    off();
   });
 
   it('any open overlay hides every page; closing the last one restores them', () => {

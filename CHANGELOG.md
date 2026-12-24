@@ -1,0 +1,36 @@
+# Changelog
+
+What changed for the people who use KUZGUN. The full notes of a version, in Turkish and English, are in [`releases/`](releases/) and on its [release page](https://github.com/itsemreyldz/kuzgun/releases).
+
+## 3.0.0 – KUZGUN Lykia
+
+Full notes: [releases/3.0.0.md](releases/3.0.0.md)
+
+### Added
+- A single 48-pixel row that joins tabs and address; the two rows of 2.x remain a choice.
+- Twelve themes, an accent colour kept readable, wallpapers, and ten optional atmospheres for the new tab.
+- A drawing editor and a PDF studio with redaction that removes what is underneath.
+- Named sessions, tab groups, selecting several tabs, and a way back after a crash.
+- Site rules and permissions that can be given once.
+- An update centre with a signature check, postponing and a way back to the previous version.
+- Settings › Performance: how pages are drawn (Automatic, Optimized, Compatibility).
+
+### Changed
+- The installer speaks six languages, registers KUZGUN with Windows as a choice only, and keeps the vault when it is removed.
+- The interface runs in an engine profile of its own, apart from the sites.
+- A vault from 2.0.1 keeps its layout and look.
+
+### Security
+- CRX3 signatures are checked before an extension is unpacked.
+- Work that finishes after a lock writes nothing.
+- Encrypted DNS no longer falls back to plain DNS.
+- Private tabs are left out of thumbnails and suggestions.
+
+### Known limits
+- No Windows code-signing certificate yet.
+- Windows' text input process keeps some memory for each page opened after a text field, until you sign out. *Optimized* drawing avoids it; it is not the default because it has not been tried with a real screen reader.
+- The MSI speaks Turkish only. The Android app is experimental.
+
+## 2.0.1
+
+See the [release page](https://github.com/itsemreyldz/kuzgun/releases/tag/v2.0.1).

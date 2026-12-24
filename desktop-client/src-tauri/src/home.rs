@@ -12,6 +12,25 @@ pub async fn pins_set(state: State<'_, AppState>, pins: Vec<DockApp>) -> CmdResu
     Ok(state.edit(|d| library::set_pins(d, &pins))?.1)
 }
 
+/// The note about what is new was closed; it does not come back.
+#[tauri::command]
+pub async fn whats_new_close(state: State<'_, AppState>) -> CmdResult<VaultView> {
+    Ok(state
+        .edit(|d| {
+            d.whats_new = false;
+            Ok(())
+        })?
+        .1)
+}
+
+/// The page where the user, and nobody else, picks the default browser.
+#[tauri::command]
+pub async fn default_apps_open() -> CmdResult<()> {
+    #[cfg(windows)]
+    std::process::Command::new("explorer.exe").arg("ms-settings:defaultapps").spawn().map_err(|e| CmdError::new("io", e.to_string()))?;
+    Ok(())
+}
+
 fn read_feed(state: &AppState, address: &str) -> Option<feeds::Feed> {
     let mut feed = feeds::parse(&watcher::fetch(state, address)?).ok()?;
     let base = Url::parse(address).ok()?;

@@ -4,7 +4,7 @@
 
 import { tx, mark } from '../lib/lang';
 import { useEffect, useState } from 'react';
-import { activeTab, useUI } from '../store';
+import { activeTab, useUI, vaultTurn } from '../store';
 import { bridge, toCmdError } from '../lib/bridge';
 import type { SitePrefs } from '../lib/types';
 import { Button, Drawer, inputClass, Switch } from './ui';
@@ -71,10 +71,9 @@ export default function PageToolsDrawer() {
 
   const save = async (patch: Partial<SitePrefs>) => {
     if (!prefs) return;
+    const keep = vaultTurn();
     try {
-      const vault = await bridge.sitePrefsSet(url, { ...prefs, ...patch });
-      useUI.setState({ vault });
-      setPrefs({ ...prefs, ...patch });
+      if (keep(await bridge.sitePrefsSet(url, { ...prefs, ...patch }))) setPrefs({ ...prefs, ...patch });
     } catch (e) {
       report(e);
     }
@@ -134,7 +133,7 @@ export default function PageToolsDrawer() {
           <p className="px-4 pt-4 text-[13px] text-ink-dim">{tx('Bu araçlar açık bir web sayfasında çalışır.')}</p>
         ) : (
           <>
-            <h3 className={heading}>{tx('OKUMA')}</h3>
+            <h3 className={heading}>{tx('Okuma')}</h3>
             <div className={group}>
               <Switch label={tx('İçindekiler')} description={tx('Sayfanın başlıklarını solda tıklanabilir liste yapar')} checked={!!modes.contents} onChange={(v) => void mode('contents', v)} />
               <Switch label={tx('Okuma perdesi')} description={tx('İmlecin durduğu paragraf aydınlık kalır')} checked={!!modes.ruler} onChange={(v) => void mode('ruler', v)} />
@@ -159,7 +158,7 @@ export default function PageToolsDrawer() {
               </div>
             </div>
 
-            <h3 className={heading}>{tx('BU SİTE İÇİN')}</h3>
+            <h3 className={heading}>{tx('Bu site için')}</h3>
             {tab.isPrivate ? (
               <p className="px-4 text-xs text-ink-dim">{tx('Gizli sekmede site tercihleri kaydedilmez.')}</p>
             ) : (
@@ -174,7 +173,7 @@ export default function PageToolsDrawer() {
 
                   <RuleStudio url={url} prefs={prefs} save={save} />
 
-                  <h3 className={heading}>{tx('GİZLENEN ÖĞELER')}</h3>
+                  <h3 className={heading}>{tx('Gizlenen öğeler')}</h3>
                   {prefs.hidden.length === 0 ? (
                     <p className="px-4 text-xs text-ink-dim">{tx('Sayfadaki bir kutuya sağ tıklayıp "Bu öğeyi kalıcı gizle" deyin.')}</p>
                   ) : (

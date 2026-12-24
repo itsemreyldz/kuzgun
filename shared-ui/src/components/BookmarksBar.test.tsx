@@ -150,6 +150,7 @@ describe('turning it on and off', () => {
     const user = userEvent.setup();
     render(<TopBar />);
     await user.click(screen.getByRole('button', { name: 'Diğer araçlar' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Görünüm' }));
     const item = await screen.findByRole('menuitemcheckbox', { name: /^Yer imleri çubuğu/ });
     expect(item).toHaveAttribute('aria-checked', 'true');
     await user.click(item);

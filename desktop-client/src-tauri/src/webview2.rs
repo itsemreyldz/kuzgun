@@ -54,12 +54,15 @@ mod transfers;
 use transfers::*;
 mod pageops;
 use pageops::*;
-pub use pageops::{reload, on_devtools_event, print_pdf, try_suspend, page_process, process_memory, set_muted, evaluate, devtools, set_force_dark, capture_png, set_memory_low, is_playing_audio, favicon, list_processes, process_time};
+pub use pageops::{reload, on_devtools_event, print_pdf, try_suspend, page_process, process_memory, set_muted, evaluate, devtools, set_force_dark, capture_png, set_memory_low, is_playing_audio, favicon, list_processes, prefer_light, process_time};
 
 #[link(name = "user32")]
 extern "system" {
     fn GetKeyState(virtual_key: i32) -> i16;
+    fn GetAsyncKeyState(virtual_key: i32) -> i16;
 }
+
+pub type Permit = Box<dyn Fn(crate::site_control::Want, &str) -> bool + Send>;
 
 /// What the hooks of one pane need from the shell.
 pub struct Hooks {
@@ -77,6 +80,10 @@ pub struct Hooks {
     pub resume_later: Box<dyn Fn(u64, Duration) + Send>,
     /// The URL of the page the pane currently shows.
     pub top_url: Box<dyn Fn() -> String + Send>,
+    /// Whether the page may have what the site at this address asks for.
+    pub permit: Permit,
+    /// Whether going to this address was just refused in this pane.
+    pub refused: Box<dyn Fn(&str) -> bool + Send>,
     pub emit: Box<dyn Fn(PaneEvent) + Send>,
     /// A navigation turned out not to replace the document (it became a download).
     pub document_kept: Box<dyn Fn(String) -> u32 + Send>,
@@ -188,6 +195,7 @@ pub fn attach_and_load(
         let hooks = std::rc::Rc::new(hooks);
         block_requests(&core, environment, &hooks)?;
         keyboard_and_focus(&controller, &core, &hooks)?;
+        permissions(&core, false, Some(hooks.clone()))?;
         popups(&core, &hooks)?;
         downloads(&core, &hooks)?;
         load_state(&core, &hooks)?;
@@ -273,7 +281,10 @@ unsafe fn block_requests(core: &ICoreWebView2, env: ICoreWebView2Environment, ho
         let top = (hooks.top_url)();
         let Some(resource_type) = resource_type(context, &url, &top) else { return Ok(()) };
         let source_url = (!top.is_empty()).then_some(top.as_str());
-        let stopped = hooks.shield.check(&Request { url: &url, source_url, resource_type }).is_blocked();
+        let internal = tauri::Url::parse(&url).is_ok_and(|u| panes::is_app_origin(&u, tauri::is_dev()));
+        // Refusing a navigation the page itself started does not stop its request: the engine has already sent it on.
+        let held = context == COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT && (hooks.refused)(&url);
+        let stopped = internal || held || hooks.shield.check(&Request { url: &url, source_url, resource_type }).is_blocked();
         crate::wall::note(&hooks.id, &top, &url, stopped);
         if stopped {
             let empty = HSTRING::new();
@@ -320,6 +331,8 @@ unsafe fn keyboard_and_focus(
                     }
                 }
                 shortcuts::Pressed::Swallow => args.SetHandled(true)?,
+                // A preview above the page closes; whatever the page does with the key happens too.
+                shortcuts::Pressed::Pass if key == 0x1B && keys.id.starts_with(panes::PREVIEW) => (keys.emit)(PaneEvent::Escape { id: keys.id.clone() }),
                 shortcuts::Pressed::Pass => {}
             }
             Ok(())
@@ -348,8 +361,12 @@ unsafe fn popups(core: &ICoreWebView2, hooks: &Shared) -> windows_core::Result<(
             args.IsUserInitiated(&mut user)?;
             let url = wide_string(|p| args.Uri(p))?;
             let top = (hooks.top_url)();
-            match panes::popup_decision(&url, &top, user.as_bool(), cfg!(debug_assertions), &hooks.shield) {
-                panes::Popup::OpenTab(url) => (hooks.emit)(PaneEvent::OpenTab { id: hooks.id.clone(), url }),
+            // VK_CONTROL and VK_SHIFT as they are now: the page, not this window, has the keyboard.
+            let held = |vk: i32| GetAsyncKeyState(vk) < 0;
+            let middle = panes::take_middle(&hooks.id);
+            let behind = middle || (user.as_bool() && held(0x11) && !held(0x10));
+            match panes::popup_decision(&url, &top, user.as_bool() || middle, cfg!(debug_assertions), &hooks.shield) {
+                panes::Popup::OpenTab(url) => (hooks.emit)(PaneEvent::OpenTab { id: hooks.id.clone(), url, behind }),
                 panes::Popup::Unsolicited => {
                     hooks.shield.report_external_block(Category::Ad, &url, Some(&top), "izinsiz açılır pencere");
                     (hooks.shield_changed)();
@@ -444,94 +461,36 @@ unsafe fn process_failed(core: &ICoreWebView2, hooks: &Shared) -> windows_core::
     )
 }
 
-/// KUZGUN's own window may use the microphone and the camera: the microphone only records after
-/// a button press (voice commands, voice notes), the camera only while the pairing scan is open and
-/// it is released when that closes. Web pages are not affected: they are separate webviews.
-pub fn allow_own_media(platform: &PlatformWebview) {
-    // SAFETY: called by `with_webview` on the owning thread.
-    let _ = unsafe {
-        platform.controller().CoreWebView2().and_then(|core| {
-            let mut token = 0i64;
-            core.add_PermissionRequested(
-                &PermissionRequestedEventHandler::create(Box::new(|_, args| {
-                    let Some(args) = args else { return Ok(()) };
-                    let mut kind = COREWEBVIEW2_PERMISSION_KIND::default();
-                    args.PermissionKind(&mut kind)?;
-                    if kind == COREWEBVIEW2_PERMISSION_KIND_MICROPHONE || kind == COREWEBVIEW2_PERMISSION_KIND_CAMERA {
-                        args.SetState(COREWEBVIEW2_PERMISSION_STATE_ALLOW)?;
-                    }
-                    Ok(())
-                })),
-                &mut token,
-            )
-        })
-    };
-}
-
-/// KUZGUN's own entries in a page's right-click menu: `(label, action)`.
-const HIDE: (&str, &str) = ("Bu öğeyi kalıcı gizle", "hide");
-const KEEP: (&str, &str) = ("Sepete ekle", "basket");
-
-/// What was right-clicked, as something to keep: a link, a picture or the selection.
-unsafe fn clicked(args: &ICoreWebView2ContextMenuRequestedEventArgs) -> windows_core::Result<String> {
-    let target = args.ContextMenuTarget()?;
-    let mut has = BOOL::default();
-    target.HasLinkUri(&mut has)?;
-    if has.as_bool() {
-        return wide_string(|p| target.LinkUri(p));
-    }
-    target.HasSourceUri(&mut has)?;
-    if has.as_bool() {
-        return wide_string(|p| target.SourceUri(p));
-    }
-    target.HasSelection(&mut has)?;
-    if has.as_bool() {
-        return wide_string(|p| target.SelectionText(p));
-    }
-    Ok(String::new())
-}
-
-unsafe fn page_menu(core: &ICoreWebView2, environment: &ICoreWebView2Environment, hooks: &Shared) -> windows_core::Result<()> {
-    let core11: ICoreWebView2_11 = core.cast()?;
-    let environment: ICoreWebView2Environment9 = environment.cast()?;
-    let hooks = hooks.clone();
+/// Tell `lost` when KUZGUN's own screen loses its process: `true` when the whole engine is gone.
+pub fn watch_interface(platform: &PlatformWebview, lost: impl Fn(bool) + 'static) {
+    let handler = ProcessFailedEventHandler::create(Box::new(move |_, args| {
+        let Some(args) = args else { return Ok(()) };
+        let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
+        // SAFETY: the engine passes live arguments to its own handler.
+        unsafe { args.ProcessFailedKind(&mut kind)? };
+        if let Some(engine_gone) = lost_interface(kind) {
+            lost(engine_gone);
+        }
+        Ok(())
+    }));
     let mut token = 0i64;
-    core11.add_ContextMenuRequested(
-        &ContextMenuRequestedEventHandler::create(Box::new(move |_, args| {
-            let Some(args) = args else { return Ok(()) };
-            let items = args.MenuItems()?;
-            let mut count = 0u32;
-            items.Count(&mut count)?;
-            let value: String = clicked(&args)?.chars().take(20_000).collect();
-            let entries: Vec<(&'static str, &str)> = if value.is_empty() { vec![HIDE] } else { vec![HIDE, KEEP] };
-            for &(label, action) in &entries {
-                let item = environment.CreateContextMenuItem(&HSTRING::from(core_vault::lang::tr(label)), None, COREWEBVIEW2_CONTEXT_MENU_ITEM_KIND_COMMAND)?;
-                let hooks = hooks.clone();
-                let kept = if action == KEEP.1 { value.clone() } else { String::new() };
-                let mut token = 0i64;
-                item.add_CustomItemSelected(
-                    &CustomItemSelectedEventHandler::create(Box::new(move |_, _| {
-                        (hooks.emit)(PaneEvent::Menu { id: hooks.id.clone(), action: action.to_string(), value: kept.clone() });
-                        Ok(())
-                    })),
-                    &mut token,
-                )?;
-                items.InsertValueAtIndex(count, &item)?;
-                count += 1;
-            }
-            // A native menu cannot be driven by a test: record it and keep it closed.
-            #[cfg(feature = "e2e")]
-            {
-                *crate::e2e::MENU.lock() = entries.iter().map(|(label, _)| core_vault::lang::tr(label).to_string()).collect();
-                *crate::e2e::CLICKED.lock() = value.clone();
-                args.SetHandled(true)?;
-            }
-            Ok(())
-        })),
-        &mut token,
-    )
+    // SAFETY: called from `with_webview` on the controller thread.
+    let _ = unsafe { platform.controller().CoreWebView2().and_then(|core| core.add_ProcessFailed(&handler, &mut token)) };
 }
 
+/// Whether the interface is gone, and if so whether the engine went with it.
+fn lost_interface(kind: COREWEBVIEW2_PROCESS_FAILED_KIND) -> Option<bool> {
+    match kind {
+        COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED => Some(true),
+        COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED => Some(false),
+        _ => None,
+    }
+}
+
+mod menu;
+use menu::page_menu;
+mod permissions;
+pub use permissions::{permissions, secure_window};
 
 #[cfg(test)]
 mod tests {
@@ -545,5 +504,10 @@ mod tests {
         assert_eq!(lost_page(COREWEBVIEW2_PROCESS_FAILED_KIND_GPU_PROCESS_EXITED), None);
         assert_eq!(lost_page(COREWEBVIEW2_PROCESS_FAILED_KIND_FRAME_RENDER_PROCESS_EXITED), None);
         assert_eq!(lost_page(COREWEBVIEW2_PROCESS_FAILED_KIND_UTILITY_PROCESS_EXITED), None);
+        // The interface answers for itself: a dead screen or a dead engine, nothing less.
+        assert_eq!(lost_interface(COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED), Some(true));
+        assert_eq!(lost_interface(COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED), Some(false));
+        assert_eq!(lost_interface(COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE), None);
+        assert_eq!(lost_interface(COREWEBVIEW2_PROCESS_FAILED_KIND_GPU_PROCESS_EXITED), None);
     }
 }

@@ -79,7 +79,7 @@ export default function Recorder() {
   return (
     <div className="space-y-4">
       <section className="space-y-2">
-        <h2 className="telemetry text-ink-dim">{tx('EKRAN KAYDI')}</h2>
+        <h2 className="telemetry text-ink-dim">{tx('Ekran kaydı')}</h2>
         <Switch label={tx('Sesi de kaydet')} checked={sound} onChange={setSound} disabled={since !== null} />
         {since === null ? (
           <Button variant="primary" onClick={() => void startRecording(sound).catch(complain)}>
@@ -97,7 +97,7 @@ export default function Recorder() {
       </section>
 
       <section className="space-y-2">
-        <h2 className="telemetry text-ink-dim">{tx('EKRANDAN OKU')}</h2>
+        <h2 className="telemetry text-ink-dim">{tx('Ekrandan oku')}</h2>
         <Button onClick={() => void take()}>{tx('Ekran görüntüsü al')}</Button>
         {picture && (
           <>

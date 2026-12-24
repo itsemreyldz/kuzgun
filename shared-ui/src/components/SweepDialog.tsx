@@ -37,7 +37,7 @@ export function SweepDialog({ keep }: { keep: string }) {
                 <label className="flex cursor-pointer items-center gap-2 rounded px-1 py-0.5 text-[13px] hover:bg-wash/[0.05]">
                   <input type="checkbox" checked={!spared.has(t.id)} onChange={() => toggle(t.id)} />
                   <span className="min-w-0 flex-1 truncate">{t.title}</span>
-                  <span className="max-w-[40%] truncate font-mono text-[11px] text-ink-faint">{shortUrl(t.url)}</span>
+                  <span className="max-w-[40%] truncate text-xs text-ink-faint">{shortUrl(t.url)}</span>
                 </label>
               </li>
             ))}

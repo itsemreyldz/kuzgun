@@ -1,12 +1,23 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const ROOT = join(here, '..');
 export const SHOTS = join(ROOT, 'shots');
+/** The copies under test live here. Two runs at the same time need a folder each (`scripts/suite.mjs`). */
+export const RUN = join(ROOT, process.env.KUZGUN_E2E_RUN || 'run');
 mkdirSync(SHOTS, { recursive: true });
+
+/** The program under test. One that is older than the built interface shows yesterday's screens and passes or fails for nothing. */
+export function programUnderTest() {
+  const exe = join(process.env.CARGO_TARGET_DIR || join(ROOT, '..', 'target'), 'debug', 'kuzgun-desktop.exe');
+  if (!existsSync(exe)) throw new Error(`build the app first: npm run build:app  (missing ${exe})`);
+  const built = join(ROOT, '..', 'shared-ui', 'dist', 'index.html');
+  if (existsSync(built) && statSync(exe).mtimeMs < statSync(built).mtimeMs) throw new Error(`${exe} is older than the interface: run npm run build:app, or set CARGO_TARGET_DIR to where it was built`);
+  return exe;
+}
 
 /** The WebdriverIO browser of the running session (set by hooks.mjs). */
 export const session = { browser: null, pid: 0 };
@@ -151,6 +162,7 @@ export async function pickInPopup(name, read = popupRead) {
     return true;
   })()`;
   await until(`popup menu line ${name}`, async () => {
+    if (read === popupRead && !(await views()).some((v) => v.label === 'popup')) return false;
     try {
       return await read(script);
     } catch {
@@ -188,17 +200,51 @@ export async function typeInPalette(command) {
   await sleep(400);
 }
 
+/** Where a command of the "Diğer araçlar" menu lives; those not named are on its first level. */
+export const MORE_GROUPS = {
+  Görünüm: ['Bölünmüş görünüm', 'Yer imleri çubuğu', 'Okuma görünümü', 'Gece modu (bu sekme)', 'Tema Stüdyosu'],
+  'Bu sayfa': ['Sayfa araçları', 'Sayfayı özetle', 'Medya ve sesli dinle', 'Ekran görüntüsü', 'Alandan metin oku', 'QR ile aktar', 'Sayfa ajanı', 'X-Ray aç/kapat'],
+  Araçlar: ['Çalışma tuvali', 'Stüdyo', 'Yerel yardımcı', 'Yerel hafıza', 'Sepet', 'Çevrimdışı çanta', 'Dosya istasyonu', 'Takip ve makrolar', 'Komut halkası', 'Oyun Modu', 'Sistem Durumu'],
+};
+/** With that menu open: walk to a command and press it. */
+export async function pickInMore(name, read = popupRead) {
+  const group = Object.keys(MORE_GROUPS).find((g) => MORE_GROUPS[g].includes(name));
+  if (group) await pickInPopup(group, read);
+  await pickInPopup(name, read);
+}
+
+/** The two-row arrangement of 2.x, which whoever comes from there keeps: most of this suite walks in it. The single row of a new
+ * profile has tests of its own (zz-single). */
+export const TWO_ROWS = { compact_bar: false, show_status_bar: true, toolbar: ['passwords', 'palette', 'clear', 'lock'] };
+
 /** Pick an entry of the "Diğer araçlar" menu. */
 export async function tool(name) {
   await beforeMenu();
   await b().$('[aria-label="Diğer araçlar"]').click();
-  await pickInPopup(name);
+  await pickInMore(name);
 }
 
 /** `kuzgun://settings` is a tab of its own; these reach into it. */
 export const settingSwitch = (label) => `//section[@data-testid="settings"]//div[normalize-space(text())="${label}"]/../../button[@role="switch"]`;
+/** One section is on screen at a time: open the one the switch is in (its name in the side list). */
+export async function settingsSection(name) {
+  const entry = await b().$(`//section[@data-testid="settings"]//nav//button[normalize-space()="${name}"]`);
+  await entry.waitForClickable({ timeout: 10000 });
+  await entry.click();
+}
+/** Walk the side list, as a person would, until the wanted control is on the page. */
+export async function findSetting(selector) {
+  const entries = '//section[@data-testid="settings"]//nav//button';
+  await b().$(entries).waitForClickable({ timeout: 10000 });
+  if (await b().$(selector).isExisting()) return b().$(selector);
+  for (const entry of await b().$$(entries)) {
+    await entry.click();
+    if (await b().$(selector).isExisting()) return b().$(selector);
+  }
+  throw new Error(`no settings section holds ${selector}`);
+}
 export async function toggleSetting(label) {
-  const button = await b().$(settingSwitch(label));
+  const button = await findSetting(settingSwitch(label));
   await button.waitForClickable({ timeout: 10000 });
   await button.click();
 }

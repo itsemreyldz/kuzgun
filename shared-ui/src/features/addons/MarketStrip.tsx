@@ -36,7 +36,7 @@ export default function MarketStrip() {
   return (
     <div className="flex h-6 shrink-0 items-center gap-3 border-t border-line bg-surface px-3" data-testid="market-strip">
       <button type="button" onClick={() => openAddon('market')} className="telemetry cursor-pointer text-ink-faint hover:text-ink">
-        {tx('PİYASA')}
+        {tx('Piyasa')}
       </button>
       <QuoteRow quotes={quotes} />
     </div>

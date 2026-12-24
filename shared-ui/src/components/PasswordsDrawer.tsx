@@ -126,7 +126,7 @@ function EntryForm({ editing, onDone }: { editing: Editing; onDone: () => void }
 
       {options && (
         <fieldset className="space-y-1.5 rounded-md border border-line p-3">
-          <legend className="telemetry px-1 text-ink-faint">{tx('ÜRETİCİ')}</legend>
+          <legend className="telemetry px-1 text-ink-faint">{tx('Üretici')}</legend>
           <label className="flex min-h-8 items-center gap-3 text-[13px]">
             {tx('Uzunluk')}
             <input
@@ -237,7 +237,7 @@ function ThisSite({ url, tabId, matches, onSaved }: { url: string; tabId: string
 
   return (
     <section aria-label={tx('Bu site')} className="space-y-2 border-b border-line p-3">
-      <h3 className="telemetry text-ink-faint">{tx('BU SİTE • {0}', hostOf(webOrigin(url)))}</h3>
+      <h3 className="telemetry text-ink-faint">{tx('Bu site • {0}', hostOf(webOrigin(url)))}</h3>
       {matches.map((m) => (
         <div key={m.id} className="flex items-center gap-2">
           <span className="min-w-0 flex-1 truncate text-[13px]">{m.username || m.title}</span>

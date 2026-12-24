@@ -42,8 +42,7 @@ import com.kuzgun.browser.model.DecoyKind
 import com.kuzgun.browser.model.Input
 import com.kuzgun.browser.model.Settings
 
-private val TAGLINE = mark("İz Bırakma. Görünmez Kal.")
-private const val TAGLINE_EN = "Zero Trace. Pure Speed."
+private val TAGLINE = mark("Kasası sizde kalan tarayıcı")
 private val STEPS = listOf(mark("Hoş geldiniz"), mark("Gizlilik"), mark("Ana parola"))
 
 @Composable
@@ -72,7 +71,6 @@ fun OnboardingScreen(busy: Boolean, error: String?, onCreate: (String, Settings)
                 when (step) {
                     0 -> {
                         Text(tx(TAGLINE), fontSize = 28.sp, color = Kz.Ink)
-                        Mono(TAGLINE_EN)
                         Text(
                             tx("Her şey cihazınızda: kasanız Argon2id ve XChaCha20-Poly1305 ile şifrelenir; sunucu, hesap veya telemetri yoktur."),
                             color = Kz.InkDim,

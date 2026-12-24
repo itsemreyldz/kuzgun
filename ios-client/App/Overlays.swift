@@ -207,7 +207,7 @@ struct ThemeStudio: View {
                 Section("Renk") {
                     ForEach(presets) { p in
                         Button {
-                            draft.accent = p.accent; draft.ghostAccent = p.ghost
+                            draft.accent = p.accent; draft.accentAuto = false; draft.ghostAccent = p.ghost
                         } label: {
                             HStack {
                                 Circle().fill(Color(hex: p.accent, fallback: .white)).frame(width: 16, height: 16)

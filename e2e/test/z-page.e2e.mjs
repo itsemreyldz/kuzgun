@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { PICK_DIR } from './hooks.mjs';
-import { besidePanel, invoke, paneKey, paneRead, session, shot, sleep, text, tool, typeAddress, until, visiblePanes, closeSettings } from './helpers.mjs';
+import { findSetting, besidePanel, invoke, paneKey, paneRead, session, shot, sleep, text, tool, typeAddress, until, visiblePanes, closeSettings } from './helpers.mjs';
 import { startSite } from './server.mjs';
 
 const $ = (sel) => session.browser.$(sel);
@@ -205,7 +205,7 @@ describe('KUZGUN desktop — page tools', function () {
 
   it('warms the light over open pages at once', async () => {
     const warmth = async (value) => {
-      const select = await $('//section[@data-testid="settings"]//label[contains(normalize-space(.),"Göz dinlendirme")]//select');
+      const select = await findSetting('//section[@data-testid="settings"]//label[contains(normalize-space(.),"Göz dinlendirme")]//select');
       await select.waitForExist({ timeout: 10000 });
       await select.selectByAttribute('value', String(value));
     };

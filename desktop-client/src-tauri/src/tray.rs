@@ -40,7 +40,7 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
 
 pub(crate) fn start(app: &AppHandle) -> tauri::Result<()> {
     let mut tray = TrayIconBuilder::with_id(ID)
-        .tooltip("KUZGUN")
+        .tooltip(core_vault::lang::DISPLAY_NAME)
         .menu(&menu(app)?)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| act(app, event.id().as_ref()))

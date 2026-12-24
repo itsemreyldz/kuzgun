@@ -3,6 +3,7 @@ app/src/main/jniLibs/
 app/src/main/java/uniffi/
 
 .gradle/
+.kotlin/
 build/
 local.properties
 *.iml

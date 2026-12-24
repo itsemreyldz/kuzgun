@@ -42,6 +42,8 @@ pub struct ToolsConfig {
     pub gestures: bool,
     /// Link preview: "", "alt" (while Alt is held) or "hover".
     pub preview: &'static str,
+    /// Alt and a click open a link above the page.
+    pub glance: bool,
     pub forms: bool,
     pub video: bool,
     pub clipboard: bool,

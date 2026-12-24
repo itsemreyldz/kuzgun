@@ -3,7 +3,7 @@
 import { tx } from './lang';
 import type { SessionTab, Tab } from './types';
 
-export type SpaceId = 'daily' | 'work' | 'school' | 'research' | 'game' | 'ghost';
+export type SpaceId = 'daily' | 'work' | 'school' | 'research' | 'dev' | 'finance' | 'game' | 'ghost';
 
 /** Named when asked, so the name follows the language. */
 const named = (id: SpaceId, name: () => string) => ({
@@ -20,8 +20,10 @@ const named = (id: SpaceId, name: () => string) => ({
 export const SPACES = [
   named('daily', () => tx('Kişisel')),
   named('work', () => tx('İş')),
-  named('school', () => tx('Okul')),
+  named('school', () => tx('Üniversite')),
   named('research', () => tx('Araştırma')),
+  named('dev', () => tx('Geliştirme')),
+  named('finance', () => tx('Finans')),
   named('game', () => tx('Oyun')),
 ];
 
@@ -31,6 +33,10 @@ export const GHOST_SPACE = { id: 'ghost' as SpaceId, get label() {
   }, get short() {
     return tx('Hayalet');
   } };
+
+/** A quiet colour for each space; the everyday one has none. */
+const TONES: Partial<Record<SpaceId, string>> = { work: '#5B7DB1', school: '#8A76B8', research: '#4F9A94', dev: '#5C9A72', finance: '#A98A4E', game: '#B06A84' };
+export const spaceTone = (id: SpaceId): string | null => TONES[id] ?? null;
 
 export const spaceOf = (id: SpaceId) => (id === 'ghost' ? GHOST_SPACE : SPACES.find((s) => s.id === id)!);
 

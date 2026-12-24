@@ -1,5 +1,7 @@
+import { useMenuKeys } from '../lib/useMenuKeys';
+import { BackIcon, ForwardIcon, CheckIcon } from './icons';
 import { tx } from '../lib/lang';
-import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { usePaneSuspend } from '../lib/panes';
 
 import type { MenuItem, MenuProps } from './Menu';
@@ -12,41 +14,31 @@ export function MenuInPage({
   slider,
   onClose,
 }: MenuProps) {
+  const originalFocus = useRef(document.activeElement);
   const box = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState(at);
   const [sub, setSub] = useState<MenuItem | null>(null);
   usePaneSuspend(true, 'menu');
 
-  const buttons = () => Array.from(box.current?.querySelectorAll<HTMLButtonElement>('button:not([disabled])') ?? []);
+  const { onKey, remember } = useMenuKeys(box, sub, () => setSub(null), onClose);
 
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
-    const opener = document.activeElement;
+
     const r = el.getBoundingClientRect();
     setPos({
       x: Math.max(4, Math.min(at.x, window.innerWidth - r.width - 4)),
       y: Math.max(4, Math.min(at.y, window.innerHeight - r.height - 4)),
     });
-    buttons()[0]?.focus();
-    return () => {
-      if (opener instanceof HTMLElement && opener.isConnected && el.contains(document.activeElement)) opener.focus();
-    };
   }, [at.x, at.y, sub]);
-
-  const onKey = (e: KeyboardEvent) => {
-    const all = buttons();
-    const cur = all.indexOf(document.activeElement as HTMLButtonElement);
-    const to = (i: number) => all[(i + all.length) % all.length]?.focus();
-    if (e.key === 'ArrowDown') to(cur + 1);
-    else if (e.key === 'ArrowUp') to(cur - 1);
-    else if (e.key === 'Home') to(0);
-    else if (e.key === 'End') to(all.length - 1);
-    else if (e.key === 'Escape' || e.key === 'Tab') onClose();
-    else return;
-    e.preventDefault();
-    e.stopPropagation();
-  };
+  useLayoutEffect(() => {
+    const opener = originalFocus.current;
+    const el = box.current;
+    return () => {
+      if (opener instanceof HTMLElement && opener.isConnected && el?.contains(document.activeElement)) opener.focus();
+    };
+  }, []);
 
   return (
     <div className="fixed inset-0 z-[58]" data-no-ring onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
@@ -63,9 +55,9 @@ export function MenuInPage({
             type="button"
             role="menuitem"
             onClick={() => setSub(null)}
-            className="flex min-h-8 w-full cursor-pointer items-center gap-2.5 rounded-md border-b border-line px-2.5 text-left text-[13px] text-ink-dim hover:bg-wash/[0.08]"
+            className="kz-menu-row flex min-h-8 w-full cursor-pointer items-center gap-2.5 rounded-md border-b border-line px-2.5 text-left text-[13px] text-ink-dim hover:bg-wash/[0.08]"
           >
-            <span className="w-4 shrink-0" aria-hidden="true">‹</span>
+            <BackIcon width={16} height={16} aria-hidden="true" />
             {tx('Geri')}
           </button>
         ) : (
@@ -79,22 +71,25 @@ export function MenuInPage({
             aria-checked={it.checked}
             disabled={it.disabled}
             aria-haspopup={it.items ? 'menu' : undefined}
-            onClick={() => {
-              if (it.items) return setSub(it);
+            onClick={(e) => {
+              if (it.items) {
+                remember(e.currentTarget);
+                return setSub(it);
+              }
               onClose();
               it.run?.();
             }}
-            className={`flex min-h-8 w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-left text-[13px] hover:bg-wash/[0.08] focus-visible:bg-wash/[0.08] disabled:cursor-default disabled:opacity-40 ${
-              it.separated ? 'mt-1 border-t border-line pt-1' : ''
+            className={`kz-menu-row flex min-h-8 w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-left text-[13px] hover:bg-wash/[0.08] focus-visible:bg-wash/[0.08] disabled:cursor-default disabled:opacity-40 ${
+              it.separated ? 'kz-menu-parted' : ''
             }`}
           >
             <span className="grid w-4 shrink-0 place-items-center text-ink-dim" aria-hidden="true">
               {it.icon}
             </span>
             <span className="flex-1">{it.label}</span>
-            {it.checked && <span aria-hidden="true">✓</span>}
-            {it.items && <span aria-hidden="true">›</span>}
-            {it.hint && <span className="font-mono text-[10px] text-ink-faint">{it.hint}</span>}
+            {it.checked && <CheckIcon width={15} height={15} className="text-accent" aria-hidden="true" />}
+            {it.items && <ForwardIcon width={14} height={14} aria-hidden="true" />}
+            {it.hint && <span className="text-[11px] text-ink-faint">{it.hint}</span>}
           </button>
         ))}
       </div>

@@ -66,7 +66,7 @@ export function ClipboardCapsule() {
 
   return (
     <div role="region" aria-label={tx('Kopyalanan bağlantı')} className="flex shrink-0 items-center gap-2 border-b border-line bg-surface px-3 py-1">
-      <span className="telemetry shrink-0 text-ink-faint">{tx('PANO')}</span>
+      <span className="telemetry shrink-0 text-ink-faint">{tx('Kopyalanan')}</span>
       <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-ink-dim" title={link}>
         {link}
       </span>

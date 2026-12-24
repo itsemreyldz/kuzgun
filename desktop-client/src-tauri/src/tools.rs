@@ -200,8 +200,8 @@ pub fn evaluate_quietly(wv: &tauri::Webview, script: &str, gesture: bool) -> Cmd
 }
 
 /// Like [`evaluate_quietly`], for a script that is a promise: the value it resolves to.
-pub fn evaluate_awaiting(wv: &tauri::Webview, script: &str) -> CmdResult<serde_json::Value> {
-    let params = serde_json::json!({ "expression": script, "returnByValue": true, "awaitPromise": true, "timeout": 8000 });
+pub fn evaluate_awaiting(wv: &tauri::Webview, script: &str, gesture: bool) -> CmdResult<serde_json::Value> {
+    let params = serde_json::json!({ "expression": script, "returnByValue": true, "awaitPromise": true, "userGesture": gesture, "timeout": 8000 });
     let reply = devtools(wv, "Runtime.evaluate", params.to_string())?;
     let reply: serde_json::Value = serde_json::from_str(&reply).map_err(CmdError::internal)?;
     if !reply["exceptionDetails"].is_null() {
@@ -429,10 +429,10 @@ pub async fn pane_screenshot(app: AppHandle, id: String, full: bool) -> CmdResul
     reply["data"].as_str().map(str::to_string).ok_or_else(|| CmdError::new("engine", "no picture was taken"))
 }
 
-/// The address without its tracking identifiers.
+/// The address to hand on, and whether tracking identifiers were taken off it.
 #[tauri::command]
-pub fn clean_link(url: String) -> String {
-    core_vault::protect::clean_url(&url).unwrap_or(url)
+pub fn clean_link(url: String) -> (String, core_vault::protect::LinkState) {
+    core_vault::protect::link_to_share(&url)
 }
 
 /// Save a picture made by the UI; nothing, if the user closed the window.
@@ -539,6 +539,12 @@ pub fn game_set_manual(app: AppHandle, state: State<'_, AppState>, on: bool) -> 
 #[tauri::command]
 pub fn dpi_running(state: State<'_, AppState>) -> bool {
     state.dpi_port.is_some()
+}
+
+/// What came of the last name the proxy asked for: nothing (none asked yet), an answer, or no server in reach.
+#[tauri::command]
+pub fn dpi_names() -> Option<bool> {
+    crate::proxy::names_answer()
 }
 
 #[tauri::command]

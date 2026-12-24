@@ -80,7 +80,12 @@ pub fn derive_key(password: &[u8], salt: &Salt) -> Result<SecureKey> {
         return Err(Error::EmptyPassword);
     }
     let mut out = [0u8; crate::memory::KEY_LEN];
-    let res = argon2()?.hash_password_into(password, salt, &mut out);
+    // Own the scratch space so all blocks are wiped on success and error.
+    let mut blocks = Zeroizing::new(Vec::new());
+    let count = ARGON2_M_COST_KIB as usize;
+    blocks.try_reserve_exact(count).map_err(|_| Error::Kdf("allocation failed".into()))?;
+    blocks.resize_with(count, argon2::Block::default);
+    let res = argon2()?.hash_password_into_with_memory(password, salt, &mut out, &mut blocks[..]);
     let key = match res {
         Ok(()) => SecureKey::from_slice(&out),
         Err(e) => Err(Error::Kdf(e.to_string())),

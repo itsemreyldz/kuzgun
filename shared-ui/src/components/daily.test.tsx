@@ -6,6 +6,8 @@ import { bridge } from '../lib/bridge';
 import { groupTabs } from '../lib/groups';
 import { panes } from '../lib/panes';
 import { snoozeChoices } from '../lib/snooze';
+import { connectionHere } from './AddressBar';
+import { ErrorPage } from './ErrorPage';
 import { isLive, makeTab, resetUIForTests, useUI } from '../store';
 import { makeVault, resetBridgeMock, STATS } from '../test/bridgeMock';
 import type { Tab, VaultData } from '../lib/types';
@@ -34,6 +36,23 @@ beforeEach(() => {
   resetBridgeMock();
   resetUIForTests();
   panes.reset();
+});
+
+it('keeps the native tab list stable while only titles change', async () => {
+  await bootApp();
+  act(() => unlocked([tab('a'), tab('b')]));
+  const publish = vi.spyOn(panes, 'setTabs');
+  try {
+    act(() => useUI.setState({ tabs: [ui().tabs[0]!, { ...ui().tabs[1]!, title: 'Updated' }] }));
+    expect(publish).not.toHaveBeenCalled();
+    act(() => useUI.setState({ tabs: [ui().tabs[0]!, { ...ui().tabs[1]!, isPrivate: true }] }));
+    expect(publish).toHaveBeenCalledTimes(1);
+    expect(panes.allowsThumbnail('b')).toBe(false);
+    act(() => useUI.setState({ ghost: true }));
+    expect(publish).toHaveBeenLastCalledWith([]);
+  } finally {
+    publish.mockRestore();
+  }
 });
 
 describe('tab sound', () => {
@@ -101,6 +120,15 @@ describe('imitation addresses', () => {
     expect(isLive(ui().tabs[0]!)).toBe(true);
   });
 
+  it('marks the letters that differ, and speaks of no safe connection', () => {
+    unlocked([{ ...tab('a'), url: 'https://paypa1.com/' }]);
+    expect(connectionHere(ui().tabs[0])).toBe('sealed');
+    ui().applyPaneEvent({ kind: 'lookalike', id: 'a', url: 'https://paypa1.com/', shown: 'paypa1.com', imitates: 'paypal.com' });
+    expect(connectionHere(ui().tabs[0])).toBeNull();
+    const { container } = render(<ErrorPage tab={ui().tabs[0]!} />);
+    expect([...container.querySelectorAll('mark')].map((m) => m.textContent)).toEqual(['1']);
+  });
+
   // The page typed away from may finish loading after the next address was stopped.
   it('keeps the warning when the previous page finishes late', () => {
     unlocked([tab('a')]);
@@ -147,8 +175,8 @@ describe('arranging tabs', () => {
   });
 
   it('groups tabs of one site without moving the others', () => {
-    const rows = groupTabs([tab('a', 'https://x.example/1'), tab('b'), tab('c', 'https://x.example/2'), tab('d', '')]);
-    expect(rows.map((r) => ('group' in r ? `${r.group.site}:${r.group.tabs.map((t) => t.id).join('')}` : r.tab.id))).toEqual([
+    const rows = groupTabs([tab('a', 'https://x.example/1'), tab('b'), tab('c', 'https://x.example/2'), tab('d', '')], true);
+    expect(rows.map((r) => ('group' in r ? `${r.group.name}:${r.group.tabs.map((t) => t.id).join('')}` : r.tab.id))).toEqual([
       'x.example:ac',
       'b',
       'd',
@@ -213,6 +241,7 @@ describe('changing settings', () => {
     b.updateSettings.mockImplementation((settings) => new Promise((done) => answers.push(() => done(makeVault({ settings })))));
     render(<SettingsPage />);
     const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Sekmeler ve düzen' }));
     await user.click(bar());
     await user.click(rail());
     expect(b.updateSettings).toHaveBeenLastCalledWith(expect.objectContaining({ show_status_bar: false, vertical_tabs: true }));
@@ -227,6 +256,7 @@ describe('changing settings', () => {
     unlocked([tab('a')]);
     b.updateSettings.mockRejectedValue({ code: 'io', message: 'disk dolu' });
     render(<SettingsPage />);
+    await userEvent.click(screen.getByRole('button', { name: 'Sekmeler ve düzen' }));
     await userEvent.setup().click(bar());
     expect(bar()).toHaveAttribute('aria-checked', 'true');
     expect(saved().show_status_bar).toBe(true);

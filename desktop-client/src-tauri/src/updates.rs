@@ -1,6 +1,10 @@
 //! Signed filter list and application updates.
 
+pub(crate) mod center;
+
 use super::*;
+use core_vault::updater::{artifact_info, current_target, release_allowed, Manifest, UpdateInfo};
+use tauri::utils::{config::BundleType, platform::bundle_type};
 use core_vault::migrator::CURRENT_SCHEMA;
 use tauri_plugin_notification::NotificationExt;
 
@@ -53,17 +57,13 @@ pub(crate) async fn updater_refresh_filters(state: State<'_, AppState>) -> CmdRe
     refresh_filters(&state).await
 }
 
-#[derive(Serialize, Clone)]
-pub(super) struct AppUpdateView {
-    pub(super) version: String,
-    pub(super) current_version: String,
-    pub(super) notes: Option<String>,
-    pub(super) date: Option<String>,
-    pub(super) downloaded: bool,
-}
-
 pub(super) fn update_error(e: tauri_plugin_updater::Error) -> CmdError {
     CmdError::new("update", e.to_string())
+}
+
+/// The package is not signed by the key this program trusts.
+fn unsigned(e: tauri_plugin_updater::Error) -> CmdError {
+    CmdError::new("signature", e.to_string())
 }
 
 const RELEASES: &str = "https://github.com/itsemreyldz/kuzgun/releases/download";
@@ -79,78 +79,156 @@ fn manifests(beta: bool) -> Vec<String> {
     }
 }
 
-fn urls(list: Vec<String>) -> CmdResult<Vec<Url>> {
-    list.iter().map(|u| Url::parse(u).map_err(CmdError::internal)).collect()
+/// The one key a release manifest is trusted by. Test builds may bring their own, for a server on this computer.
+fn trusted_key() -> String {
+    #[cfg(feature = "e2e")]
+    if let Ok(key) = std::env::var("KUZGUN_E2E_UPDATE_KEY") {
+        return key;
+    }
+    CORE_UPDATE_PUBKEY_B64.into()
+}
+
+#[cfg(feature = "e2e")]
+fn test_server() -> Option<String> {
+    std::env::var("KUZGUN_E2E_UPDATE_SERVER").ok().filter(|u| u.starts_with("http://127.0.0.1:"))
 }
 
 /// The updater, with the exit cleanup run before an installer takes the process down.
 fn builder(app: &AppHandle) -> tauri_plugin_updater::UpdaterBuilder {
     let handle = app.clone();
-    app.updater_builder().on_before_exit(move || crate::leaving(&handle))
-}
-
-/// Fetch the package (the updater checks its signature), reporting progress.
-async fn fetch(app: &AppHandle, update: &tauri_plugin_updater::Update) -> CmdResult<Vec<u8>> {
-    let handle = app.clone();
-    let mut received = 0u64;
-    update
-        .download(
-            move |chunk, total| {
-                received += chunk as u64;
-                let _ = handle.emit(EVT_UPDATE_PROGRESS, (received, total));
-            },
-            || {},
-        )
-        .await
-        .map_err(update_error)
-}
-
-/// Look for an app update; with `download` the package is fetched (and its
-/// signature verified by the Tauri updater) but *not* installed.
-pub(super) async fn check_app_update(app: &AppHandle, state: &AppState, download: bool) -> CmdResult<Option<AppUpdateView>> {
-    let channel = urls(manifests(state.data_dir.join(BETA_MARKER).exists()))?;
-    let updater = builder(app).endpoints(channel).map_err(update_error)?.build().map_err(update_error)?;
-    let Some(update) = updater.check().await.map_err(update_error)? else {
-        return Ok(None);
-    };
-    // A portable copy only announces the new version: the package is an installer.
-    let download = download && !state.portable;
-    let mut view = AppUpdateView {
-        version: update.version.clone(),
-        current_version: update.current_version.clone(),
-        notes: update.body.clone(),
-        date: update.date.map(|d| d.to_string()),
-        downloaded: false,
-    };
-    if download {
-        let bytes = fetch(app, &update).await?;
-        *state.pending_update.lock() = Some((update, bytes));
-        view.downloaded = true;
+    let builder = app.updater_builder().on_before_exit(move || crate::leaving(&handle));
+    #[cfg(feature = "e2e")]
+    if let Ok(key) = std::env::var("KUZGUN_E2E_UPDATE_SIGNER") {
+        return builder.pubkey(key);
     }
-    Ok(Some(view))
+    builder
 }
 
-#[tauri::command]
-pub(crate) async fn app_update_check(app: AppHandle, state: State<'_, AppState>) -> CmdResult<Option<AppUpdateView>> {
-    check_app_update(&app, &state, false).await
+struct Offer {
+    manifest: Manifest,
+    endpoint: String,
+    target: String,
+    info: UpdateInfo,
 }
 
-/// Install the downloaded update (downloading it first if needed) and restart.
-#[tauri::command]
-pub(crate) async fn app_update_install(app: AppHandle, state: State<'_, AppState>) -> CmdResult<()> {
-    if state.portable {
-        return Err(CmdError::new("portable", "a portable copy is updated by replacing its folder"));
-    }
-    let pending = state.pending_update.lock().take();
-    let (update, bytes) = match pending {
-        Some(p) => p,
-        None => {
-            check_app_update(&app, &state, true).await?.ok_or_else(|| CmdError::new("no_update", "already up to date"))?;
-            state.pending_update.lock().take().ok_or_else(|| CmdError::internal("update vanished"))?
+fn select_target(manifest: &Manifest, platform: String, bundle: Option<BundleType>) -> String {
+    let suffix = match bundle {
+        Some(BundleType::Msi) => "msi",
+        Some(BundleType::Nsis) => "nsis",
+        _ => return platform,
+    };
+    let key = format!("{platform}-{suffix}");
+    if manifest.platforms.contains_key(&key) { key } else { platform }
+}
+
+fn changed() -> CmdError {
+    CmdError::new("update", "the selected update has changed")
+}
+
+async fn offer(beta: bool, previous: Option<String>) -> CmdResult<Option<Offer>> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let key = pubkey_from_b64(&trusted_key())?;
+        let current = env!("CARGO_PKG_VERSION");
+        resolve_offer(beta, previous.as_deref(), current, |endpoint| {
+            let mut cfg = UpdaterConfig::new(key, current);
+            cfg.manifest_url = endpoint.into();
+            cfg.signature_url = format!("{endpoint}.sig");
+            Updater::new(cfg, HttpFetcher::new()).fetch_manifest()
+        })
+    }).await.map_err(CmdError::internal)?
+}
+
+fn resolve_offer(
+    beta: bool,
+    previous: Option<&str>,
+    current: &str,
+    mut fetch_manifest: impl FnMut(&str) -> Result<Manifest, CoreError>,
+) -> CmdResult<Option<Offer>> {
+    let endpoints = match previous {
+        Some(version) => vec![format!("{RELEASES}/v{version}/latest.json")],
+        None => manifests(beta),
+    };
+    #[cfg(feature = "e2e")]
+    let endpoints = test_server().map_or(endpoints, |base| vec![format!("{base}/{}/latest.json", if beta { "beta" } else { "stable" })]);
+    for (index, endpoint) in endpoints.iter().enumerate() {
+        let manifest = match fetch_manifest(endpoint) {
+            Err(CoreError::Net(_)) if index + 1 < endpoints.len() => continue,
+            other => other?,
+        };
+        let allow_beta = beta && index == 0;
+        if !release_allowed(&manifest.version, current, allow_beta, previous)? {
+            return Ok(None);
         }
-    };
-    update.install(bytes).map_err(update_error)?;
-    app.restart()
+        let target = select_target(&manifest, current_target(), bundle_type());
+        let asset = manifest.platforms.get(&target).ok_or_else(|| CmdError::new("update", "missing platform"))?;
+        let info = artifact_info(&manifest, asset)?;
+        if asset.signature.as_deref().unwrap_or("").trim().is_empty() {
+            return Err(CmdError::new("update", "missing package signature"));
+        }
+        return Ok(Some(Offer { manifest, endpoint: endpoint.clone(), target, info }));
+    }
+    Ok(None)
+}
+
+pub(super) struct Package {
+    update: tauri_plugin_updater::Update,
+    bytes: Vec<u8>,
+}
+
+/// `progress` hears how much has arrived and answers whether to go on.
+async fn fetch(app: &AppHandle, offer: Offer, progress: impl FnMut(u64) -> bool + Send + 'static) -> CmdResult<Package> {
+    // Construct the native installer from the authenticated snapshot.
+    let updater = installer(builder(app), &offer)?;
+    let info = offer.info.clone();
+    let bytes = tauri::async_runtime::spawn_blocking(move || {
+        HttpFetcher::new().read_artifact(&info, progress)
+    }).await.map_err(CmdError::internal)??;
+    authenticate_package(updater, offer, bytes).await
+}
+
+fn installer(builder: tauri_plugin_updater::UpdaterBuilder, offer: &Offer) -> CmdResult<tauri_plugin_updater::Updater> {
+    let wanted = offer.info.version.clone();
+    builder
+        .timeout(std::time::Duration::from_secs(30))
+        .target(&offer.target)
+        .endpoints(vec![Url::parse(&offer.endpoint).map_err(CmdError::internal)?])
+        .map_err(update_error)?
+        .version_comparator(move |_, release| release.version.to_string() == wanted)
+        .build().map_err(update_error)
+}
+
+async fn authenticate_package(updater: tauri_plugin_updater::Updater, offer: Offer, bytes: Vec<u8>) -> CmdResult<Package> {
+    core_vault::updater::verify_artifact(&bytes, &offer.info).map_err(|e| CmdError::new("integrity", e.to_string()))?;
+    let metadata = serde_json::to_value(&offer.manifest).map_err(CmdError::internal)?;
+    let mut update = updater.restore_update(metadata).map_err(update_error)?.ok_or_else(changed)?;
+    if !matches_offer(&offer, &update.version, &update.download_url, &update.signature)? {
+        return Err(changed());
+    }
+    match update.verify(&bytes) {
+        // Legacy minisign comments omit the version. The signed manifest binds that
+        // version to these exact bytes. Keep the plugin's normal legacy verification.
+        Err(tauri_plugin_updater::Error::MissingSignedVersion) => {
+            update = updater.check().await.map_err(update_error)?.ok_or_else(changed)?;
+            let live: Manifest = serde_json::from_value(update.raw_json.clone()).map_err(CmdError::internal)?;
+            if live != offer.manifest || !matches_offer(&offer, &update.version, &update.download_url, &update.signature)? {
+                return Err(changed());
+            }
+            update.verify(&bytes).map_err(unsigned)?;
+        }
+        result => result.map_err(unsigned)?,
+    }
+    Ok(Package { update, bytes })
+}
+
+fn matches_offer(offer: &Offer, version: &str, url: &Url, signature: &str) -> CmdResult<bool> {
+    let asset = &offer.manifest.platforms[&offer.target];
+    Ok(version == offer.info.version && *url == Url::parse(&asset.url).map_err(CmdError::internal)?
+        && asset.signature.as_deref() == Some(signature))
+}
+
+// The user can change channels during a check, a download or while a package is pending.
+fn still_allowed(version: &str, current: &str, data_dir: &Path) -> CmdResult<bool> {
+    Ok(release_allowed(version, current, data_dir.join(BETA_MARKER).exists(), None)?)
 }
 
 #[derive(Serialize)]
@@ -190,18 +268,14 @@ pub(crate) fn app_previous_version(state: State<'_, AppState>) -> CmdResult<Opti
 /// Put the previous version back: download and verify its signed installer, make the
 /// vault readable for it, then install. If the installer cannot start, undo.
 #[tauri::command]
-pub(crate) async fn app_rollback(app: AppHandle, state: State<'_, AppState>) -> CmdResult<()> {
+pub(crate) async fn app_rollback(version: String, app: AppHandle, state: State<'_, AppState>) -> CmdResult<()> {
     state.with_vault(|_| Ok(()))?;
     let ran = previous(&state).ok_or_else(|| CmdError::new("no_update", "there is no earlier version"))?;
-    let wanted = ran.version.clone();
-    let updater = builder(&app)
-        .endpoints(urls(vec![format!("{RELEASES}/v{wanted}/latest.json")])?)
-        .map_err(update_error)?
-        .version_comparator(move |_, offered| offered.version.to_string() == wanted)
-        .build()
-        .map_err(update_error)?;
-    let update = updater.check().await.map_err(update_error)?.ok_or_else(|| CmdError::new("no_update", "that version is not published"))?;
-    let package = fetch(&app, &update).await?;
+    if ran.version != version { return Err(changed()); }
+    let offer = offer(false, Some(version)).await?.ok_or_else(changed)?;
+    let Package { update, bytes: package } = fetch(&app, offer, |_| true).await?;
+    state.with_vault(|_| Ok(()))?;
+    if previous(&state).as_ref() != Some(&ran) { return Err(changed()); }
 
     // Nothing may save over the older vault from here on.
     crate::vault_commands::vault_lock(app.clone(), app.state::<AppState>());
@@ -218,48 +292,5 @@ pub(crate) async fn app_rollback(app: AppHandle, state: State<'_, AppState>) -> 
     app.restart()
 }
 
-/// Background loop: first check shortly after launch, then every 6 hours.
-/// Honours the auto-update preference; app packages are downloaded and
-/// verified but only installed when the user confirms.
-pub(super) fn spawn_background_updates(app: AppHandle) {
-    std::thread::spawn(move || {
-        std::thread::sleep(FIRST_CHECK_DELAY);
-        let mut announced: Option<String> = None;
-        loop {
-            let state = app.state::<AppState>();
-            if state.auto_update_enabled() {
-                tauri::async_runtime::block_on(async {
-                    if let Ok(Some(f)) = refresh_filters(&state).await {
-                        let _ = app.emit(EVT_FILTERS_UPDATED, f);
-                    }
-                    if let Ok(Some(u)) = check_app_update(&app, &state, true).await {
-                        // The system says it once per version; the card stays in the window.
-                        if announced.as_deref() != Some(u.version.as_str()) {
-                            announced = Some(u.version.clone());
-                            let body = format!("{} v{}", core_vault::lang::tr("Yeni güncelleme hazır"), u.version);
-                            let _ = app.notification().builder().title("KUZGUN").body(body).show();
-                        }
-                        let _ = app.emit(EVT_UPDATE_READY, u);
-                    }
-                });
-            }
-            std::thread::sleep(CHECK_INTERVAL);
-        }
-    });
-}
-
-// ───────────────────────────── bootstrap ─────────────────────────────
-
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn beta_looks_at_its_own_file_and_falls_back_to_stable() {
-        assert_eq!(manifests(false), [core_vault::updater::DEFAULT_MANIFEST_URL]);
-        let beta = manifests(true);
-        assert!(beta[0].ends_with("/releases/download/beta/latest.json"));
-        assert_eq!(beta[1], core_vault::updater::DEFAULT_MANIFEST_URL);
-        assert_eq!(urls(beta).unwrap().len(), 2);
-    }
-}
+mod tests;

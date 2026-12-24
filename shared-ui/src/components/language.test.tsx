@@ -87,8 +87,9 @@ describe('switching', () => {
     // The app remounts its screens on a change of language.
     view.unmount();
     render(<SettingsPage />);
-    expect(screen.getByText('Design und Farben', { exact: false })).toBeDefined();
-    expect(screen.queryByText('Tema ve renkler')).toBeNull();
-    expect(tx('{0} SEKME', 3)).toBe(de['{0} SEKME']!.replace('{0}', '3'));
+    expect(screen.getByRole('button', { name: 'Tabs und Anordnung' })).toBeDefined();
+    expect(screen.queryByText('Sekmeler ve düzen')).toBeNull();
+    expect(screen.getByTestId('language')).toHaveFocus();
+    expect(tx('{0} sekme', 3)).toBe(de['{0} sekme']!.replace('{0}', '3'));
   });
 });

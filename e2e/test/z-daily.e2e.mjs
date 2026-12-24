@@ -1,8 +1,10 @@
 // The everyday protections and comforts on the real app. Runs last: the vault
 // exists and is unlocked.
 import assert from 'node:assert/strict';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { unlock } from './hooks.mjs';
-import { evalInPane, invoke, paneKey, paneRead, session, shot, sleep, tabMenu, text, tool, typeAddress, until, visiblePanes, closeSettings, settingSwitch, toggleSetting, pickInPopup, beforeMenu } from './helpers.mjs';
+import { findSetting, evalInPane, invoke, paneKey, paneRead, session, shot, sleep, tabMenu, text, tool, typeAddress, until, visiblePanes, closeSettings, settingSwitch, toggleSetting, pickInPopup, beforeMenu } from './helpers.mjs';
 import { startSite } from './server.mjs';
 
 const $ = (sel) => session.browser.$(sel);
@@ -110,7 +112,7 @@ describe('KUZGUN desktop — window layout', function () {
   it('opens Settings as a page of its own, and the site reaches the bottom without a status bar', async () => {
     await tool('Ayarlar');
     await until('settings instead of the site', async () => (await visiblePanes()).length === 0);
-    await $(settingSwitch('Alt durum çubuğu')).waitForDisplayed({ timeout: 10000 });
+    await (await findSetting(settingSwitch('Alt durum çubuğu'))).waitForDisplayed({ timeout: 10000 });
     // It fills the page area, and what is drawn in the middle belongs to it.
     const drawn = await session.browser.execute(() => {
       const page = document.querySelector('[data-testid="settings"]');
@@ -133,7 +135,7 @@ describe('KUZGUN desktop — window layout', function () {
     });
     await shot('42-no-status-bar');
     await tool('Ayarlar');
-    await $(settingSwitch('Alt durum çubuğu')).waitForExist({ timeout: 10000 });
+    await findSetting(settingSwitch('Alt durum çubuğu'));
     // Back on, with a second change made before the first one is saved: neither may undo the other.
     await session.browser.executeAsync(
       (bar, group, done) => {
@@ -173,17 +175,48 @@ describe('KUZGUN desktop — window layout', function () {
     await closeSettings();
   });
 
+  it('puts the user’s own picture behind the new tab, encrypted in the vault', async () => {
+    await session.browser.keys(['Control', 't']);
+    await click('//button[@aria-label="Sayfayı düzenle"]');
+    const picture = await session.browser.execute(() => {
+      const canvas = Object.assign(document.createElement('canvas'), { width: 3000, height: 1500 });
+      const pen = canvas.getContext('2d');
+      pen.fillStyle = '#103A8C';
+      pen.fillRect(0, 0, 3000, 1500);
+      return canvas.toDataURL('image/png').split(',')[1];
+    });
+    const { data_dir } = await invoke('app_info');
+    const file = join(data_dir, 'test-duvar.png');
+    writeFileSync(file, Buffer.from(picture, 'base64'));
+    const backdrop = () => session.browser.execute(() => document.querySelector('[data-testid="start-page"] > [data-testid="backdrop"] > div')?.style.backgroundImage ?? '');
+    await (await $('input[aria-label="Kendi resmini seç"]')).addValue(file);
+    await until('the picture is worn', async () => (await backdrop()).startsWith('url("blob:'), { timeout: 15000 });
+    const { data } = await invoke('vault_snapshot');
+    const { id, hue, light } = data.theme.wallpaper;
+    assert.equal(id, 'own');
+    assert.ok(light < 15 && hue > 240 && hue < 290, `tone: ${hue} ${light}`);
+    assert.equal(data.own_wallpaper.key, '', 'the file key stays in the shell');
+    const stored = join(data_dir, 'vault', 'blobs', `${data.own_wallpaper.id}.bin`);
+    assert.ok(!readFileSync(stored).includes('JFIF'), 'no readable picture on disk');
+    await shot('44-own-picture');
+    await click('button=Resmi kaldır');
+    await until('gone from the page and the disk', async () => (await backdrop()) === '' && !existsSync(stored));
+    await session.browser.keys('Escape');
+    await session.browser.keys(['Control', 'w']);
+  });
+
   it('switches the whole look with a theme', async () => {
-    await click('[aria-label="Tema Stüdyosu"]');
-    await click('button*=Buzlu Kristal');
+    await tool('Tema Stüdyosu');
+    await click('//*[@role="dialog"]//label[normalize-space()="Koyu"]');
+    await click('//*[@role="dialog"]//label[normalize-space()="Okyanus"]');
     await click('button=Kaydet');
     const background = () => session.browser.execute(() => getComputedStyle(document.body).backgroundColor);
-    await until('frost background', async () => (await background()) === 'rgb(11, 16, 24)');
-    await shot('44-frost');
-    await click('[aria-label="Tema Stüdyosu"]');
-    await click('button*=Kuzgun Gece');
+    await until('ocean background', async () => (await background()) === 'rgb(4, 29, 38)');
+    await shot('44-ocean');
+    await tool('Tema Stüdyosu');
+    await click('//*[@role="dialog"]//label[normalize-space()="Grafit"]');
     await click('button=Kaydet');
-    await until('onyx background', async () => (await background()) === 'rgb(9, 9, 11)');
+    await until('graphite background', async () => (await background()) === 'rgb(23, 24, 27)');
   });
 });
 
@@ -224,10 +257,10 @@ describe('KUZGUN desktop — address bar answers and the vault', function () {
     await onPage('/', 'Kuzgun Test Sayfası');
     await click('[aria-label="Kalkan denetimi"]');
     await click('button=Siteyi onar');
-    await until('shield off for this site', async () => /SHIELD OFF/.test(await text('header')), { timeout: 15000 });
+    await until('shield off for this site', async () => /Kalkan kapalı/.test(await text('header')), { timeout: 15000 });
     assert.deepEqual((await invoke('vault_snapshot')).data.shield_exceptions, ['127.0.0.1']);
     await click('[role="dialog"][aria-label="Kalkan denetimi"] [role="switch"]');
-    await until('shield on again', async () => /SHIELD ON/.test(await text('header')), { timeout: 15000 });
+    await until('shield on again', async () => $('header [data-protecting="true"]').isExisting(), { timeout: 15000 });
     await session.browser.keys('Escape');
   });
 

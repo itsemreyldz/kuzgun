@@ -28,21 +28,33 @@ fn portable_mode_is_chosen_by_flag_file_or_env() {
 
 #[test]
 fn navigation_policy() {
-    let shield = Shield::with_defaults();
-    assert!(navigation_allowed(&url("tauri://localhost/index.html"), false, &shield));
-    assert!(navigation_allowed(&url("http://tauri.localhost/"), false, &shield));
-    assert!(navigation_allowed(&url("https://example.org/"), false, &shield));
-    assert!(!navigation_allowed(&url("file:///C:/Windows/win.ini"), false, &shield));
-    assert!(!navigation_allowed(&url("javascript:alert(1)"), false, &shield));
-    // the dev server is exempt from blocking rules in debug builds only
-    let block_localhost = Shield::new_empty();
-    block_localhost.hot_reload(":5173/$document").unwrap();
-    assert!(!navigation_allowed(&url("http://localhost:5173/"), false, &block_localhost));
-    assert!(navigation_allowed(&url("http://localhost:5173/"), true, &block_localhost));
-    let strict = Shield::new_empty();
-    strict.hot_reload("||bad.example^$document").unwrap();
-    assert!(!navigation_allowed(&url("https://www.bad.example/x"), false, &strict));
-    assert!(navigation_allowed(&url("https://good.example/x"), false, &strict));
+    let app = if cfg!(windows) { "http://tauri.localhost/" } else { "tauri://localhost/" };
+    assert!(navigation_allowed(&url(app), false));
+    assert!(navigation_allowed(&url(&format!("{app}index.html#settings")), false));
+    assert!(!navigation_allowed(&url(app), true));
+    assert!(navigation_allowed(&url("http://localhost:5173/"), true));
+    assert!(!navigation_allowed(&url("http://localhost:5173/"), false));
+    for raw in [
+        "https://example.org/", "file:///C:/Windows/win.ini", "javascript:alert(1)", "about:blank",
+        "http://tauri.localhost.evil.test/", "http://ipc.localhost/", "http://tauri.localhost:81/",
+        "http://user@tauri.localhost/", "http://localhost:5174/", "http://tauri.localhost/other",
+        "blob:http://tauri.localhost/id", "data:text/html,hello", "https://tauri.localhost/",
+    ] {
+        for dev in [true, false] {
+            assert!(!navigation_allowed(&url(raw), dev), "{raw}");
+        }
+    }
+}
+
+#[test]
+fn command_scopes() {
+    assert!(shell_command("main", "vault_lock"));
+    assert!(shell_command(launcher::LABEL, "spotlight_context"));
+    assert!(shell_command(popup::LABEL, "popup_context"));
+    for label in ["pane-1", "extension", "main-other", launcher::LABEL, popup::LABEL] {
+        assert!(!shell_command(label, "vault_lock"));
+        assert!(!shell_command(label, "spotlight_unregistered"));
+    }
 }
 
 #[test]
@@ -86,4 +98,15 @@ fn third_party_cookies_are_blocked_unless_the_user_allowed_them() {
 #[test]
 fn default_core_pubkey_is_well_formed() {
     assert!(pubkey_from_b64(CORE_UPDATE_PUBKEY_B64).is_ok());
+}
+
+#[test]
+fn malformed_vault_data_is_not_echoed_in_ipc_errors() {
+    let private = "synthetic-private-field";
+    let bad = serde_json::from_str::<u32>(&format!("\"{private}\"")).unwrap_err();
+    for error in [CoreError::Json(bad), CoreError::Migration(private.into()),
+                  CoreError::Io(std::io::Error::other(private))] {
+        let wire = serde_json::to_string(&CmdError::from(error)).unwrap();
+        assert!(!wire.contains(private));
+    }
 }

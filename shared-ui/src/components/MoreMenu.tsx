@@ -1,87 +1,85 @@
 import { tx } from '../lib/lang';
 import { useState } from 'react';
-import { activeTab, useUI } from '../store';
-import { useBookmarksBarOn } from './BookmarksBar';
+import { isOn, isReady, runAction, staysOn, ActionIcon } from '../features/actions/run';
+import { ACTIONS, known, type ActionId } from '../lib/actionList';
+import { SPACES } from '../lib/spaces';
+import { useUI } from '../store';
+import { waiting } from '../features/updates/say';
+import { LayersIcon, GridIcon, MoreIcon, PaletteIcon, RefreshIcon, ScanIcon } from './icons';
 import { Menu, type MenuItem } from './Menu';
-import { openRing } from './RadialCommandRing';
 import { IconButton } from './ui';
-import {
-  ActivityIcon,
-  ClockIcon,
-  EraserIcon,
-  EyeIcon,
-  FolderIcon,
-  GamepadIcon,
-  GearIcon,
-  GridIcon,
-  MoonIcon,
-  MoreIcon,
-  NoteIcon,
-  PaletteIcon,
-  PuzzleIcon,
-  QrIcon,
-  RingIcon,
-  ScanIcon,
-  SparkIcon,
-  SplitIcon,
-  StarIcon,
-  SyncIcon,
-  VolumeIcon,
-} from './icons';
+
+const line = (id: ActionId, separated = false): MenuItem => {
+  const s = useUI.getState();
+  return {
+    label: tx(ACTIONS[id].name),
+    icon: <ActionIcon id={id} />,
+    hint: ACTIONS[id].keys,
+    ...(staysOn(id) ? { checked: isOn(id, s) } : {}),
+    disabled: !isReady(id, s),
+    separated,
+    run: () => runAction(id),
+  };
+};
+
+/** The commands the toolbar shows: the compact bar has no room for clearing. */
+export const toolbarActions = (compact: boolean): ActionId[] =>
+  known(useUI.getState().vault?.data.settings.toolbar ?? []).filter((id) => !(compact && id === 'clear'));
+
+/** The menu: what is wanted every day on top, the rest by what it is about. */
+export function moreItems({ compact }: { compact: boolean }): MenuItem[] {
+  const s = useUI.getState();
+  // What was taken off the toolbar is found here.
+  const shown = toolbarActions(compact);
+  const missing = (['passwords', 'palette', 'clear', 'lock'] as const).filter((id) => !shown.includes(id));
+  return [
+    ...(waiting(s.updater)
+      ? [{ label: s.updater.stage === 'ready' ? tx('Güncelleme hazır') : tx('Yeni güncelleme'), icon: <RefreshIcon width={16} height={16} />, run: () => s.openSettings('updates') }]
+      : []),
+    line('bookmarks', waiting(s.updater)),
+    line('history'),
+    line('downloads'),
+    {
+      label: tx('Çalışma alanları'),
+      icon: <LayersIcon width={16} height={16} />,
+      items: SPACES.map((space) => ({ label: space.label, checked: s.space === space.id, run: () => s.switchSpace(space.id) })),
+    },
+    {
+      label: tx('Görünüm'),
+      icon: <PaletteIcon width={16} height={16} />,
+      separated: true,
+      items: [line('split'), line('calm'), line('bookmarks_bar'), line('reading'), line('dark'), line('theme', true)],
+    },
+    {
+      label: tx('Bu sayfa'),
+      icon: <ScanIcon width={16} height={16} />,
+      items: [line('page_tools'), line('summarize'), line('media'), line('screenshot', true), line('read_area'), line('qr'), line('agent', true), line('xray')],
+    },
+    {
+      label: tx('Araçlar'),
+      icon: <GridIcon width={16} height={16} />,
+      items: [line('sessions'), line('duplicates', true), line('canvas'), line('studio'), line('ai'), line('memory'), line('basket', true), line('bag'), line('station'), line('auto'), line('ring', true), line('game'), line('health')],
+    },
+    line('sync', true),
+    line('extensions'),
+    ...missing.map((id) => line(id)),
+    line('settings'),
+  ];
+}
 
 /** The "more tools" menu at the end of the toolbar. */
 export function MoreButton({ compact = false }: { compact?: boolean }) {
   const [at, setAt] = useState<{ x: number; y: number } | null>(null);
-  const xray = useUI((s) => s.xray);
-  const dark = useUI((s) => activeTab(s)?.dark ?? false);
-  const barOn = useBookmarksBarOn();
-
-  const items = (): MenuItem[] => {
-    const s = useUI.getState();
-    // On the compact bar the buttons that do not fit the line are the first entries here.
-    const tucked: MenuItem[] = compact
-      ? [
-          { label: tx('Bölünmüş görünüm'), icon: <SplitIcon width={14} height={14} />, checked: s.split.enabled, run: () => s.toggleSplit() },
-          { label: tx('Oyun Modu'), icon: <GamepadIcon width={14} height={14} />, checked: s.pulse.active, run: () => void s.toggleGameMode() },
-          { label: tx('Tema Stüdyosu'), icon: <PaletteIcon width={14} height={14} />, run: () => s.setThemeOpen(true) },
-          { label: tx('Oturumu Temizle'), icon: <EraserIcon width={14} height={14} />, run: () => s.setClearOpen(true) },
-        ]
-      : [];
-    return [
-      ...tucked,
-      { label: tx('Yer imleri'), icon: <StarIcon width={14} height={14} />, hint: 'Ctrl+B', separated: compact, run: () => s.setPanel('bookmarks') },
-      { label: tx('Yer imleri çubuğu'), icon: <StarIcon width={14} height={14} />, hint: 'Ctrl+Shift+B', checked: barOn, run: () => s.toggleBookmarksBar() },
-      { label: tx('Geçmiş'), icon: <ClockIcon width={14} height={14} />, hint: 'Ctrl+H', run: () => s.openHistory() },
-      { label: tx('X-Ray aç/kapat'), icon: <EyeIcon width={14} height={14} />, checked: xray, separated: true, run: () => s.toggleXray() },
-      { label: tx('Sayfa araçları'), icon: <ScanIcon width={14} height={14} />, run: () => s.setPanel('page') },
-      { label: tx('Sayfayı özetle'), icon: <SparkIcon width={14} height={14} />, run: () => void s.summarize() },
-      { label: tx('Okuma görünümü'), icon: <NoteIcon width={14} height={14} />, run: () => s.toggleReading() },
-      { label: tx('Yerel yardımcı'), icon: <SparkIcon width={14} height={14} />, run: () => s.setPanel('ai') },
-      { label: tx('Sayfa ajanı'), icon: <SparkIcon width={14} height={14} />, run: () => s.setPanel('agent') },
-      { label: tx('Medya ve sesli dinle'), icon: <VolumeIcon width={14} height={14} />, run: () => s.setPanel('media') },
-      { label: tx('Sepet'), icon: <FolderIcon width={14} height={14} />, run: () => s.setPanel('basket') },
-      { label: tx('Çevrimdışı çanta'), icon: <FolderIcon width={14} height={14} />, run: () => s.setPanel('bag') },
-      { label: tx('Yerel hafıza'), icon: <ClockIcon width={14} height={14} />, run: () => s.setPanel('memory') },
-      { label: tx('Çalışma tuvali'), icon: <GridIcon width={14} height={14} />, run: () => s.openCanvas() },
-      { label: tx('Stüdyo'), icon: <GridIcon width={14} height={14} />, run: () => s.openStudio() },
-      { label: tx('Sistem Durumu'), icon: <ActivityIcon width={14} height={14} />, run: () => s.openHealth() },
-      { label: tx('Takip ve makrolar'), icon: <FolderIcon width={14} height={14} />, run: () => s.setPanel('auto') },
-      { label: tx('Dosya istasyonu'), icon: <PuzzleIcon width={14} height={14} />, run: () => s.setPanel('station') },
-      { label: tx('Ekran görüntüsü'), icon: <ScanIcon width={14} height={14} />, run: () => void s.screenshot(false) },
-      { label: tx('Komut halkası'), icon: <RingIcon width={14} height={14} />, run: () => openRing() },
-      { label: tx('Gece modu (bu sekme)'), icon: <MoonIcon width={14} height={14} />, hint: 'Alt+D', checked: dark, separated: true, run: () => void s.toggleForceDark() },
-      { label: tx('Alandan metin oku'), icon: <ScanIcon width={14} height={14} />, hint: 'Alt+S', run: () => void s.readArea() },
-      { label: tx('QR ile aktar'), icon: <QrIcon width={14} height={14} />, hint: 'Alt+Q', run: () => void s.showQr() },
-      { label: tx('Cihaz Eşitleme'), icon: <SyncIcon width={14} height={14} />, separated: true, run: () => s.setPanel('sync') },
-      { label: tx('Eklentiler'), icon: <PuzzleIcon width={14} height={14} />, run: () => s.setPanel('extensions') },
-      { label: tx('Ayarlar'), icon: <GearIcon width={14} height={14} />, run: () => s.openSettings() },
-    ];
-  };
+  // The menu is built from the state as it is when it opens, and again when that changes.
+  const news = useUI((s) => waiting(s.updater));
+  useUI((s) => at && `${s.xray} ${s.split.enabled} ${s.pulse.active} ${s.space} ${s.activeTabId}`);
 
   return (
     <>
       <IconButton
         label={tx('Diğer araçlar')}
+        hint={news ? tx('Yeni güncelleme') : undefined}
+        data-news={news || undefined}
         aria-haspopup="menu"
         aria-expanded={!!at}
         onClick={(e) => {
@@ -91,7 +89,7 @@ export function MoreButton({ compact = false }: { compact?: boolean }) {
       >
         <MoreIcon width={16} height={16} />
       </IconButton>
-      {at && <Menu label={tx('Diğer araçlar')} at={at} items={items()} onClose={() => setAt(null)} />}
+      {at && <Menu label={tx('Diğer araçlar')} at={at} items={moreItems({ compact })} onClose={() => setAt(null)} />}
     </>
   );
 }

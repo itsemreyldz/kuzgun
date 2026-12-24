@@ -282,6 +282,22 @@ fn fingerprint_reports_feed_xray_and_script_is_embedded() {
 }
 
 #[test]
+fn a_pause_ends_by_itself_and_covers_one_site() {
+    let s = shield("||ads.net^");
+    let on = |page: &str| matches!(s.check(&Request { url: "https://ads.net/a.js", source_url: Some(page), resource_type: ResourceType::Script }), Verdict::Allow);
+    s.pause("https://www.Shop.com/x", now_ms() + 60_000);
+    assert!(on("https://shop.com/") && !on("https://news.com/"));
+    assert_eq!(s.paused(), ["shop.com"]);
+    s.resume(Some("https://shop.com/"));
+    assert!(!on("https://shop.com/"));
+    s.pause("https://shop.com/", now_ms() - 1);
+    assert!(!on("https://shop.com/") && s.paused().is_empty());
+    s.pause("https://shop.com/", now_ms() + 60_000);
+    s.resume(None);
+    assert!(!on("https://shop.com/"));
+}
+
+#[test]
 fn site_exceptions_switch_the_shield_off_for_one_site_only() {
     let s = shield("||t.net^");
     s.set_exceptions(["Shop.com".to_string()]);

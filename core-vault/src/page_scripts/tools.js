@@ -198,7 +198,7 @@
     tocEl = make('nav', 'position: fixed; left: 8px; top: 8px; max-height: calc(100vh - 16px); width: 240px; overflow: auto; z-index: 2147483646; padding: 8px; border-radius: 10px; background: rgba(13,14,18,.96); border: 1px solid rgba(255,255,255,.12); box-shadow: 0 16px 40px rgba(0,0,0,.45); font: 13px/1.4 Segoe UI, sans-serif; text-align: left;');
     tocEl.setAttribute('data-kz-toc', '');
     tocEl.setAttribute('aria-label', 'İçindekiler');
-    tocEl.appendChild(make('div', 'color: #A1A1AA; font-size: 11px; font-weight: 600; padding: 2px 6px 6px;', 'İÇİNDEKİLER'));
+    tocEl.appendChild(make('div', 'color: #A1A1AA; font-size: 11px; font-weight: 600; padding: 2px 6px 6px;', 'İçindekiler'));
     for (const h of headings) {
       const indent = 6 + (Number(h.tagName[1]) - 1) * 10;
       const item = make('button', 'all: unset; display: block; box-sizing: border-box; width: 100%; cursor: pointer; padding: 4px 6px 4px ' + indent + 'px; border-radius: 6px; color: #E4E4E7;', clean(h.textContent).slice(0, 120));
@@ -382,6 +382,19 @@
     }, true);
     addEventListener('mouseout', () => { clearTimeout(wait); asked = ''; }, true);
     addEventListener('keydown', (e) => { if (e.key === 'Alt' && e.isTrusted && over) ask(); }, true);
+  }
+
+  // ───────────── a link opened above the page: Alt and a click ─────────────
+  if (cfg.glance) {
+    // Last in line: a page that uses Alt+click itself has already said so.
+    addEventListener('click', (e) => {
+      if (!e.isTrusted || e.defaultPrevented || e.button !== 0 || !e.altKey || e.ctrlKey || e.shiftKey || e.metaKey) return;
+      const link = e.composedPath().find((n) => n.tagName === 'A' && n.href);
+      if (!link || !/^https?:/.test(link.href)) return;
+      e.preventDefault();
+      closeBubble();
+      post('glance', { u: link.href });
+    });
   }
 
   // ───────────── mouse gestures: drag with the right button ─────────────
@@ -628,6 +641,53 @@
     return true;
   };
 
+  /** The video this browser put into a small window of its own when its tab went away. */
+  let floated = null;
+  const floating = () => {
+    if (!floated) return 'none';
+    if (doc.pictureInPictureElement === floated) return 'on';
+    // Closing the little window pauses the video; its way back to the page does not.
+    return floated.paused && !floated.ended ? 'closed' : 'back';
+  };
+  const float = async (what) => {
+    if (what === 'look') return floating();
+    if (what === 'on') {
+      const size = (m) => m.videoWidth * m.videoHeight;
+      const best = players()
+        .filter((m) => m.tagName === 'VIDEO' && !m.paused && !m.ended && !m.muted && m.volume > 0 && size(m) > 0)
+        .sort((a, b) => size(b) - size(a))[0];
+      if (!best || doc.pictureInPictureElement) return 'none';
+      if (!doc.pictureInPictureEnabled || best.disablePictureInPicture) return 'refused';
+      try {
+        await best.requestPictureInPicture();
+      } catch {
+        return 'refused';
+      }
+      floated = best;
+      return 'on';
+    }
+    const was = floating();
+    floated = null;
+    if (doc.pictureInPictureElement && (was === 'on' || what === 'end')) await doc.exitPictureInPicture().catch(() => {});
+    return was === 'closed' ? 'closed' : 'back';
+  };
+
+  // ───────────── text the user typed and has not sent ─────────────
+  const drafts = new Set();
+  const written = (el) => clean(typeof el.value === 'string' ? el.value : el.textContent);
+  addEventListener('input', (e) => {
+    const el = e.composedPath()[0];
+    if (!e.isTrusted || !editing(el) || /^(search|range|color|checkbox|radio)$/.test(el.type || '') || el.closest('[role="search"]')) return;
+    drafts.add(el);
+  }, true);
+  addEventListener('submit', (e) => {
+    for (const el of drafts) if (e.target.contains(el)) drafts.delete(el);
+  }, true);
+  const unsaved = () => {
+    for (const el of drafts) if (!el.isConnected || !written(el)) drafts.delete(el);
+    return drafts.size > 0;
+  };
+
   // ───────────── live captions: short recordings of the playing video ─────────────
   let recording = null;
   let chunk = '';
@@ -724,7 +784,7 @@
   const api = Object.freeze({
     applyPrefs, hideLast, reader, paragraphs, insertTranslations, clearTranslations, fingerprints, highlightNew,
     toc, radar, markSelection, ruler, cinema, warm, cleanPrint, bubble, closeBubble,
-    restoreForm, fillIdentity, media, control, captions, takeAudio, caption, facts, watchTarget,
+    restoreForm, fillIdentity, media, control, float, unsaved, captions, takeAudio, caption, facts, watchTarget,
     selection: () => String(getSelection()).slice(0, 5000),
   });
   Object.defineProperty(window, '__kz', { value: api });

@@ -19,7 +19,7 @@ function ReportCard({ report, remove }: { report: Report; remove: () => void }) 
         {report.name} <span className="font-normal text-ink-dim">{new Date(report.made_ms).toLocaleString()}</span>
       </h3>
       <p className="mt-1 text-[13px] whitespace-pre-wrap">{report.text}</p>
-      <p className="telemetry mt-2 text-ink-dim">{tx('KAYNAKLAR')}</p>
+      <p className="telemetry mt-2 text-ink-dim">{tx('Kaynaklar')}</p>
       <ol className="text-xs">
         {report.sources.map((s, i) => (
           <li key={s.url}>

@@ -21,7 +21,7 @@ fn only_the_timed_choices_have_a_limit() {
 fn the_sealed_password_comes_back_only_as_it_was_and_not_from_another_file() {
     let sealed = dpapi::protect(b"correct horse battery").expect("this account can seal");
     assert!(!sealed.windows(7).any(|w| w == b"correct"), "the password is not in the file");
-    assert_eq!(&**dpapi::unprotect(&sealed).expect("and open it again"), b"correct horse battery");
+    assert!(dpapi::unprotect(&sealed).is_some_and(|v| v.as_slice() == b"correct horse battery"));
     let mut broken = sealed.clone();
     let last = broken.len() - 1;
     broken[last] ^= 0xff;
@@ -31,12 +31,61 @@ fn the_sealed_password_comes_back_only_as_it_was_and_not_from_another_file() {
 
 #[cfg(windows)]
 #[test]
-fn a_seal_is_written_beside_the_vault_and_forgotten_on_request() {
-    let dir = std::env::temp_dir().join(format!("kuzgun-autolock-{}", std::process::id()));
-    fs::create_dir_all(&dir).unwrap();
-    seal(&dir, b"pw").unwrap();
-    assert_eq!(&**unseal(&dir).unwrap(), b"pw");
-    forget(&dir);
-    assert!(unseal(&dir).is_none());
-    let _ = fs::remove_dir_all(&dir);
+fn device_record_is_not_the_password_and_cannot_cross_vaults() {
+    let dir = tempfile::tempdir().unwrap();
+    let other = tempfile::tempdir().unwrap();
+    let password = b"synthetic-test-secret";
+    let mut v = Vault::create(dir.path(), password).unwrap();
+    let _other = Vault::create(other.path(), password).unwrap();
+    seal(&v).unwrap();
+    let record = unseal(dir.path()).unwrap();
+    assert!(record.starts_with(b"\xffKZ2") && record.len() == 36);
+    assert!(!record.windows(password.len()).any(|part| part == password));
+    assert!(Vault::unlock_device(dir.path(), &record, true).is_err());
+    v.data_mut().settings.auto_lock = AutoLock::Session;
+    v.save().unwrap();
+    assert!(Vault::unlock_device(dir.path(), &record, true).is_ok());
+    assert!(Vault::unlock_device(other.path(), &record, false).is_err());
+    assert!(Vault::unlock_device(dir.path(), &record[..35], true).is_err());
+    v.change_password(b"synthetic-new-secret").unwrap();
+    assert!(Vault::unlock_device(dir.path(), &record, true).is_err());
+    forget(dir.path());
+    assert!(unseal(dir.path()).is_none());
+}
+
+#[cfg(windows)]
+#[test]
+fn legacy_session_migrates_without_rewriting_vault_data() {
+    let dir = tempfile::tempdir().unwrap();
+    let password = b"legacy-synthetic";
+    let mut v = Vault::create(dir.path(), password).unwrap();
+    v.data_mut().settings.auto_lock = AutoLock::Session;
+    let generation = v.save().unwrap();
+    let path = dir.path().join(FILE);
+    fs::write(&path, dpapi::protect(password).unwrap()).unwrap();
+    let old = unseal(dir.path()).unwrap();
+    let opened = Vault::unlock_device(dir.path(), &old, true).unwrap();
+    seal(&opened).unwrap();
+    let new = unseal(dir.path()).unwrap();
+    assert!(!new.as_slice().eq(password));
+    assert_eq!(Vault::unlock_device(dir.path(), &new, true).unwrap().generation(), generation);
+    fs::write(&path, vec![0; 65537]).unwrap();
+    assert!(unseal(dir.path()).is_none());
+    assert!(Vault::unlock(dir.path(), password).is_ok());
+}
+
+#[cfg(windows)]
+#[test]
+fn a_sharing_violation_cannot_revive_a_locked_session() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let root = tempfile::tempdir().unwrap();
+    let v = Vault::create(root.path(), b"synthetic-test").unwrap();
+    seal(&v).unwrap();
+    let held = fs::OpenOptions::new().read(true).share_mode(1).open(root.path().join(FILE)).unwrap();
+    forget(root.path());
+    drop(held);
+    assert!(root.path().join(FILE).exists());
+    assert!(unseal(root.path()).is_none());
+    seal(&v).unwrap();
+    assert!(unseal(root.path()).is_some());
 }

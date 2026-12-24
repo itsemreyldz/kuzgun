@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Turkish texts of the MSI. What is not named here comes from Tauri or from WiX's own Turkish. -->
+<WixLocalization Culture="tr-tr" xmlns="http://schemas.microsoft.com/wix/2006/localization">
+  <String Id="LaunchApp">KUZGUN’u aç</String>
+  <String Id="DowngradeErrorMessage">[ProductName] uygulamasının daha yeni bir sürümü zaten kurulu.</String>
+  <String Id="PathEnvVarFeature">KUZGUN’un klasörünü PATH ortam değişkenine ekler; KUZGUN her yerden adıyla başlatılabilir.</String>
+  <String Id="InstallAppFeature">KUZGUN tarayıcısı</String>
+  <String Id="WelcomeDlgTitle" Overridable="yes">{\WixUI_Font_Bigger}KUZGUN Lykia’ya hoş geldiniz</String>
+  <String Id="WelcomeDlgDescription" Overridable="yes">Sürüm 3.0.0
+
+KUZGUN bu bilgisayardaki herkes için kurulacak. Varsayılan tarayıcınız değişmez; eski kasanız ve ayarlarınız yerinde kalır.</String>
+  <String Id="InstallDirDlgTitle" Overridable="yes">{\WixUI_Font_Title}Klasör</String>
+  <String Id="InstallDirDlgDescription" Overridable="yes">Kasanız bu klasörde değil, Windows kullanıcı klasörünüzde durur.</String>
+  <String Id="ExitDialogTitle" Overridable="yes">{\WixUI_Font_Bigger}KUZGUN hazır</String>
+  <String Id="ExitDialogDescription" Overridable="yes">Varsayılan tarayıcıyı Windows ayarlarındaki Varsayılan uygulamalar sayfasında siz seçersiniz.</String>
+  <String Id="VerifyReadyDlgRemoveText" Overridable="yes">Kaldır’a tıklayınca KUZGUN bu bilgisayardan kaldırılır. Kasanız, profiliniz, yer imleriniz ve indirdiğiniz dosyalar yerinde kalır.</String>
+</WixLocalization>

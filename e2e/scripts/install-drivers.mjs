@@ -1,29 +1,16 @@
 // Installs what the suite needs: tauri-driver (cargo) and the msedgedriver that matches the
-// machine's WebView2 runtime *exactly* (a different build is rejected at session start).
+// machine's WebView2 runtime (the suite refuses to start with a driver of another major version).
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createWriteStream, existsSync, mkdirSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pipeline } from 'node:stream/promises';
 import { Readable } from 'node:stream';
+import { webview2Version } from './webview2.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const dir = join(here, '..', 'drivers');
 mkdirSync(dir, { recursive: true });
-
-function webview2Version() {
-  const keys = [
-    'HKLM\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}',
-    'HKLM\SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}',
-    'HKCU\Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}',
-  ];
-  for (const k of keys) {
-    const r = spawnSync('reg', ['query', k, '/v', 'pv'], { encoding: 'utf8' });
-    const m = /pv\s+REG_SZ\s+([\d.]+)/.exec(r.stdout ?? '');
-    if (m) return m[1];
-  }
-  throw new Error('WebView2 runtime not found');
-}
 
 const version = webview2Version();
 const exe = join(dir, 'msedgedriver.exe');

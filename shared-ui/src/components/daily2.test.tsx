@@ -182,15 +182,15 @@ describe('where was I, and this week', () => {
     b.privacySummary.mockResolvedValue({ today: 0, week: 0 });
     const first = render(<StartPage tabId="a" />);
     await waitFor(() => expect(b.privacySummary).toHaveBeenCalled());
-    expect(screen.queryByRole('region', { name: 'BUGÜN KORUNAN GİZLİLİK' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Bugün korunan gizlilik' })).toBeNull();
     first.unmount();
 
     b.privacySummary.mockResolvedValue({ today: 40, week: 1200 });
     render(<StartPage tabId="a" />);
-    const week = await screen.findByRole('region', { name: 'BUGÜN KORUNAN GİZLİLİK' });
+    const week = await screen.findByRole('region', { name: 'Bugün korunan gizlilik' });
     expect(week).toHaveTextContent('40');
     expect(week).toHaveTextContent('1.200');
-    expect(week).toHaveTextContent('KOTA (TAHMİNİ)');
+    expect(week).toHaveTextContent('Kota (tahmini)');
     expect(week).toHaveTextContent('72 MB');
   });
 });

@@ -2,7 +2,11 @@
 //! removed and imitation addresses are held back. Runs inside navigation
 //! callbacks, so it keeps its own switches instead of reading the vault.
 
-use core_vault::protect::{self, Lookalike};
+use core_vault::{
+    migrator::SiteRule,
+    protect::{self, Lookalike},
+    site_rules,
+};
 use parking_lot::Mutex;
 use std::{
     collections::{HashMap, HashSet},
@@ -24,6 +28,18 @@ pub enum Verdict {
     Insecure,
     /// The site is closed while a focus session runs.
     Focus,
+    /// The user's rule opens this site in another work space or account container.
+    Elsewhere,
+}
+
+/// Exceptions remembered in one run.
+const MAX_HERE: usize = 256;
+
+/// Where an ordinary tab is open. Private tabs, the dock and the canvas have no place: no rule moves them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Place {
+    pub space: String,
+    pub container: String,
 }
 
 pub struct Guards {
@@ -39,6 +55,10 @@ pub struct Guards {
     cleaned: Mutex<HashMap<String, (String, Instant)>>,
     /// A running focus session: when it ends and what it closes.
     focus: Mutex<Option<(Instant, Vec<String>)>>,
+    rules: Mutex<Vec<SiteRule>>,
+    places: Mutex<HashMap<String, Place>>,
+    /// Tab and site the user wants to stay together despite the rule (this run only).
+    here: Mutex<HashSet<(String, String)>>,
 }
 
 impl Default for Guards {
@@ -53,6 +73,9 @@ impl Default for Guards {
             allowed: Mutex::default(),
             cleaned: Mutex::default(),
             focus: Mutex::default(),
+            rules: Mutex::default(),
+            places: Mutex::default(),
+            here: Mutex::default(),
         }
     }
 }
@@ -104,6 +127,39 @@ impl Guards {
         self.allowed.lock().clear();
         self.plain.lock().clear();
         self.cleaned.lock().clear();
+        self.here.lock().clear();
+    }
+
+    pub fn set_rules(&self, rules: Vec<SiteRule>) {
+        *self.rules.lock() = rules;
+    }
+
+    /// The tabs that are open and where, before any of them loads.
+    pub fn set_places(&self, places: HashMap<String, Place>) {
+        *self.places.lock() = places;
+    }
+
+    /// "Open it here this once".
+    pub fn stay_here(&self, pane: &str, url: &str) {
+        if let Some(host) = host_of(url) {
+            let mut here = self.here.lock();
+            if here.len() >= MAX_HERE {
+                here.clear();
+            }
+            here.insert((pane.to_string(), host));
+        }
+    }
+
+    fn elsewhere(&self, pane: &str, url: &str) -> bool {
+        let rules = self.rules.lock();
+        let Some(rule) = site_rules::rule_for(&rules, url) else { return false };
+        let places = self.places.lock();
+        let Some(place) = places.get(pane) else { return false };
+        let fits = |wanted: &str, is: &str| wanted.is_empty() || wanted == is;
+        if fits(&rule.space, &place.space) && fits(&rule.container, &place.container) {
+            return false;
+        }
+        !host_of(url).is_some_and(|h| self.here.lock().contains(&(pane.to_string(), h)))
     }
 
     pub fn set_focus(&self, session: Option<(Instant, Vec<String>)>) {
@@ -124,6 +180,9 @@ impl Guards {
                     return Verdict::Warn(found);
                 }
             }
+        }
+        if self.elsewhere(pane, url) {
+            return Verdict::Elsewhere;
         }
         if self.insecure(url) {
             return Verdict::Insecure;
@@ -157,6 +216,27 @@ mod tests {
         assert_eq!(g.judge("t2", dirty, now), Verdict::Clean("https://a.example/p".into()), "per tab");
         assert!(matches!(g.judge("t1", dirty, now + LOOP_WINDOW), Verdict::Clean(_)), "a later click is cleaned again");
         assert_eq!(g.judge("t1", "https://a.example/p?id=1", now), Verdict::Pass);
+    }
+
+    #[test]
+    fn a_ruled_site_leaves_the_wrong_place_before_anything_is_requested() {
+        let g = Guards::default();
+        let now = Instant::now();
+        let rule = |host: &str, space: &str, container: &str| SiteRule { host: host.into(), subdomains: true, space: space.into(), container: container.into(), exempt: false };
+        g.set_rules(vec![rule("bank.example", "", "personal"), rule("work.example", "work", "")]);
+        let place = |space: &str, container: &str| Place { space: space.into(), container: container.into() };
+        g.set_places([("daily".into(), place("daily", "")), ("work".into(), place("work", "ws-work")), ("own".into(), place("daily", "personal"))].into());
+        assert_eq!(g.judge("daily", "https://www.bank.example/", now), Verdict::Elsewhere);
+        assert_eq!(g.judge("daily", "https://work.example/", now), Verdict::Elsewhere);
+        assert_eq!(g.judge("own", "https://bank.example/", now), Verdict::Pass, "already where it belongs");
+        assert_eq!(g.judge("work", "https://a.work.example/", now), Verdict::Pass);
+        assert_eq!(g.judge("private", "https://bank.example/", now), Verdict::Pass, "a private tab has no place");
+        g.stay_here("daily", "https://bank.example/giris");
+        assert_eq!(g.judge("daily", "https://bank.example/hesap", now), Verdict::Pass, "this once");
+        assert_eq!(g.judge("work", "https://bank.example/", now), Verdict::Elsewhere, "in that tab only");
+        g.set_places([("daily".into(), place("daily", ""))].into());
+        g.forget();
+        assert_eq!(g.judge("daily", "https://bank.example/", now), Verdict::Elsewhere);
     }
 
     #[test]

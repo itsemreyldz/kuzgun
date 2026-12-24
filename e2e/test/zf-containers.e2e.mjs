@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { ROOT, sleep, until } from './helpers.mjs';
+import { sleep, until, RUN } from './helpers.mjs';
 import { startSite } from './server.mjs';
 import { startStandalone } from './standalone.mjs';
 
@@ -27,11 +27,11 @@ describe('KUZGUN desktop — account containers', function () {
     await sync();
   };
   const cookie = (id) => read(id, 'document.cookie');
-  const temporary = (id) => join(ROOT, 'run', 'containers', 'KuzgunData', 'containers', 'temp', id);
+  const temporary = (id) => join(RUN, 'containers', 'KuzgunData', 'containers', 'temp', id);
 
   before(async () => {
     site = await startSite();
-    app = await startStandalone('Zq7!mTr-4Vx#Lw9pRb2', { name: 'containers', port: 0 });
+    app = await startStandalone('Zq7!mTr-4Vx#Lw9pRb2', { name: 'containers', port: 0, twoRows: true });
   });
   after(async () => {
     app?.stop();
@@ -61,7 +61,7 @@ describe('KUZGUN desktop — account containers', function () {
     assert.equal(await cookie('everyday'), 'hesap=gunluk', 'and the everyday one is untouched');
     await add('space4', 'ws-work');
     assert.equal(await cookie('space4'), 'alan=is');
-    assert.ok(existsSync(join(ROOT, 'run', 'containers', 'KuzgunData', 'containers', 'a', 'ws-work')));
+    assert.ok(existsSync(join(RUN, 'containers', 'KuzgunData', 'containers', 'a', 'ws-work')));
     await drop('space1');
     await drop('space2');
     await drop('space3');

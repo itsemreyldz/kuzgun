@@ -61,5 +61,27 @@ pub fn combo_ok(combo: &str) -> bool {
     !(matches!(combo, "ctrl+c" | "ctrl+v" | "ctrl+x" | "ctrl+a" | "ctrl+z" | "ctrl+y" | "alt+f4" | "alt+tab") || (mods == "alt+shift" && digit))
 }
 
+/// The quick bar's keys work in every program, and are kept beside the other shortcuts under this name.
+pub const LAUNCHER: &str = "launcher";
+pub const LAUNCHER_DEFAULT: &str = "alt+space";
+
+/// Whether `combo` may be taken from every other program while KUZGUN runs. Ctrl or Alt with a
+/// letter is copying, saving or a menu elsewhere, and Ctrl+Alt with one is AltGr, which types.
+pub fn launcher_ok(combo: &str) -> bool {
+    let Some((mods, key)) = combo.rsplit_once('+') else { return false };
+    if key == "space" {
+        return matches!(mods, "alt" | "alt+shift" | "ctrl+shift" | "ctrl+alt");
+    }
+    if key.len() > 1 {
+        return key != "f4" && key != "tab" && combo_ok(&format!("ctrl+{key}")) && matches!(mods, "alt" | "alt+shift" | "ctrl" | "ctrl+shift" | "ctrl+alt");
+    }
+    matches!(mods, "ctrl+shift" | "alt+shift") && combo_ok(combo)
+}
+
+/// The quick bar's keys: the user's choice, or the default.
+pub fn launcher_keys(custom: &BTreeMap<String, String>) -> &str {
+    custom.get(LAUNCHER).map(String::as_str).filter(|combo| launcher_ok(combo)).unwrap_or(LAUNCHER_DEFAULT)
+}
+
 #[cfg(test)]
 mod tests;

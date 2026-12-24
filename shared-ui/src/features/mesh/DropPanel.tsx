@@ -116,7 +116,7 @@ export default function DropPanel() {
 
   return (
     <div className="space-y-2" data-testid="drop">
-      <h4 className="telemetry text-ink-faint">{tx('KUZGUN DROP • YALNIZ BU AĞDA')}</h4>
+      <h4 className="telemetry text-ink-faint">{tx('KUZGUN Drop • Yalnız bu ağda')}</h4>
       <div className="flex gap-2">
         <Button
           disabled={!tab || !/^https?:/i.test(tab.url)}

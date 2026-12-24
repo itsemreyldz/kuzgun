@@ -8,7 +8,7 @@ use std::time::Duration;
 /// Containers whose sign-ins are kept between sessions.
 pub const KEPT: [&str; 3] = ["work", "personal", "shopping"];
 /// The work spaces; one that keeps its sign-ins apart has a container named `ws-<space>`.
-const SPACES: [&str; 5] = ["daily", "work", "school", "research", "game"];
+const SPACES: [&str; 7] = ["daily", "work", "school", "research", "dev", "finance", "game"];
 /// A throw-away profile of one tab.
 pub const TEMPORARY: &str = "temp";
 const ROOT: &str = "containers";
@@ -34,7 +34,9 @@ pub fn known(container: &str) -> bool {
 pub fn folder(data_dir: &Path, container: &str, tab: &str, decoy: bool) -> Option<PathBuf> {
     let root = data_dir.join(ROOT);
     if container == TEMPORARY {
-        Some(root.join("temp").join(tab))
+        Some(root.join("temp").join(if decoy { format!("b.{tab}") } else { tab.to_owned() }))
+    } else if decoy && container.is_empty() {
+        Some(root.join("b").join("day"))
     } else if is_kept(container) {
         Some(root.join(if decoy { "b" } else { "a" }).join(container))
     } else {
@@ -74,9 +76,11 @@ pub fn remove_soon(path: PathBuf, mark: Option<PathBuf>) {
 
 /// A temporary tab's page was closed: its cookies and cache go with it.
 pub fn discard(data_dir: &Path, tab: &str) {
-    let path = data_dir.join(ROOT).join("temp").join(tab);
-    if path.exists() {
-        remove_soon(path, None);
+    for name in [tab.to_owned(), format!("b.{tab}")] {
+        let path = data_dir.join(ROOT).join("temp").join(name);
+        if path.exists() {
+            remove_soon(path, None);
+        }
     }
 }
 
@@ -112,18 +116,20 @@ mod tests {
     fn keeps_containers_apart_and_only_accepts_known_ones() {
         let dir = Path::new("data");
         assert_eq!(folder(dir, "", "t1", false), None);
+        assert_eq!(folder(dir, "", "t1", true), Some(dir.join(ROOT).join("b/day")));
         assert_eq!(folder(dir, "../x", "t1", false), None);
         assert!(!known("../x") && known("") && known("work") && known("temp"));
         assert_ne!(folder(dir, "work", "t1", false), folder(dir, "personal", "t1", false));
         assert_eq!(folder(dir, "work", "t1", false), folder(dir, "work", "t2", false));
         assert_ne!(folder(dir, "work", "t1", false), folder(dir, "work", "t1", true));
         assert_ne!(folder(dir, "temp", "t1", false), folder(dir, "temp", "t2", false));
+        assert_ne!(folder(dir, "temp", "t1", false), folder(dir, "temp", "t1", true));
     }
 
     #[test]
     fn a_work_space_can_keep_its_sign_ins_apart_and_nothing_else_passes_for_one() {
         let dir = Path::new("data");
-        for space in ["daily", "work", "school", "research", "game"] {
+        for space in SPACES {
             let name = format!("ws-{space}");
             assert!(known(&name) && is_kept(&name), "{name}");
             assert!(folder(dir, &name, "t1", false).is_some());
@@ -135,7 +141,7 @@ mod tests {
         for bad in ["ws-ghost", "ws-", "ws-..", "ws-work/..", "ws-Work", "WS-work", "ws-work "] {
             assert!(!known(bad) && folder(dir, bad, "t", false).is_none(), "{bad:?}");
         }
-        assert_eq!(kept_all().len(), 8);
+        assert_eq!(kept_all().len(), 10);
         assert!(kept_all().iter().all(|c| is_kept(c)));
     }
 

@@ -1,0 +1,992 @@
+/* The shape of the shell. Colours come from the tokens of index.css; never animate a native pane's bounds. */
+:root {
+  --kz-tint: color-mix(in srgb, var(--kz-accent) 13%, var(--kz-surface));
+  /* A tray is the one raised surface content sits on: no border, a step of light instead. */
+  --kz-tray: var(--kz-surface);
+  --kz-mono-l: 0.33;
+  --kz-mono-c: 0.055;
+}
+:root[data-mode='light'] {
+  --kz-mono-l: 0.925;
+  --kz-mono-c: 0.04;
+}
+
+/* ── Plumage: every site has its own place on a raven's sheen ─────────── */
+.kz-mono {
+  color: oklch(0.91 0.05 var(--h));
+  background: linear-gradient(150deg, oklch(calc(var(--kz-mono-l) + 0.05) var(--kz-mono-c) var(--h)), oklch(calc(var(--kz-mono-l) - 0.03) var(--kz-mono-c) calc(var(--h) + 24)));
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+:root[data-mode='light'] .kz-mono {
+  color: oklch(0.38 0.085 var(--h));
+}
+.kz-tray {
+  background-color: var(--kz-tray);
+  border: 1px solid color-mix(in srgb, var(--kz-wash) 5%, transparent);
+}
+
+/* ── Frame and plate: the window is the frame, the open tab and its tools are one plate ── */
+.kz-chrome,
+.kz-rail,
+.kz-status {
+  /* The plate is the ground itself, so an own page flows out of the toolbar without a seam. */
+  --frame: color-mix(in srgb, #000 24%, var(--kz-bg));
+  --plate: var(--kz-bg);
+  --well: var(--kz-surface);
+  background-color: var(--frame);
+}
+:root[data-mode='light'] :is(.kz-chrome, .kz-rail, .kz-status) {
+  --frame: color-mix(in srgb, var(--kz-ink) 6.5%, var(--kz-bg));
+}
+/* A private tab colours its whole plate, so it is never mistaken for an ordinary one. */
+.kz-chrome[data-private] {
+  --plate: color-mix(in srgb, var(--kz-ghost) 13%, var(--kz-bg));
+}
+:root[data-mode='light'] .kz-chrome[data-private] {
+  --plate: color-mix(in srgb, var(--kz-ghost) 6%, var(--kz-bg));
+}
+.kz-toolbar {
+  background-color: var(--plate);
+}
+.kz-chrome [data-testid='bookmarks-bar'] {
+  background-color: var(--plate);
+  border-top-color: transparent;
+}
+.kz-chrome .kz-address {
+  background-color: var(--well);
+  border-color: color-mix(in srgb, var(--kz-wash) 6%, transparent);
+  border-radius: var(--kz-r-address);
+  transition-duration: var(--kz-short);
+}
+.kz-chrome .kz-address:hover:not(:focus-within) {
+  border-color: var(--kz-line-strong);
+}
+/* Focus is one quiet line of the accent and a little lift, not a coloured frame around the field. */
+.kz-chrome .kz-address:focus-within {
+  border-color: color-mix(in srgb, var(--kz-accent) 62%, transparent);
+  box-shadow: var(--kz-lift);
+}
+
+/* The dressed address stands in for the field's own text until the field is used. */
+.kz-address:not(:focus-within) input[data-dressed] {
+  color: transparent;
+}
+.kz-address:focus-within .kz-resting-address {
+  display: none;
+}
+/* On a new tab the search in the middle is the one to see. */
+.kz-chrome .kz-address[data-resting]:not(:hover, :focus-within) input::placeholder {
+  color: transparent;
+}
+.kz-chrome .kz-address[data-resting]:not(:hover, :focus-within) {
+  background-color: transparent;
+  border-color: transparent;
+}
+
+/* ── Tabs ─────────────────────────────────────────────────────────────── */
+.kz-chrome .kz-tab {
+  margin-top: 6px;
+  border-color: transparent;
+  border-radius: var(--kz-r-tab);
+}
+.kz-chrome .kz-tab:not(.kz-selected-tab) {
+  margin-block: 6px 4px;
+}
+/* The plate the open tab stands on: rounded above, flowing into the toolbar below. */
+.kz-chrome .kz-selected-tab::before {
+  content: '';
+  position: absolute;
+  inset: 0 -8px;
+  z-index: -1;
+  pointer-events: none;
+  transform-origin: 50% 100%;
+  background:
+    radial-gradient(circle at 0 0, transparent 7.5px, var(--plate) 8px) 0 100% / 8px 8px no-repeat,
+    radial-gradient(circle at 100% 0, transparent 7.5px, var(--plate) 8px) 100% 100% / 8px 8px no-repeat,
+    radial-gradient(circle at 100% 100%, var(--plate) 9.5px, transparent 10px) 8px 0 / 10px 10px no-repeat,
+    radial-gradient(circle at 0 100%, var(--plate) 9.5px, transparent 10px) calc(100% - 8px) 0 / 10px 10px no-repeat,
+    linear-gradient(var(--plate) 0 0) 50% 0 / calc(100% - 36px) 10px no-repeat,
+    linear-gradient(var(--plate) 0 0) 50% 100% / calc(100% - 16px) calc(100% - 10px) no-repeat;
+  animation: kz-plate var(--kz-enter) var(--kz-spring) both;
+}
+@keyframes kz-plate {
+  from {
+    opacity: 0;
+    transform: translateY(calc(5px * var(--kz-far)));
+  }
+}
+.kz-chrome [role='tablist'] {
+  padding-inline: 8px;
+}
+/* ── The single line: one piece of graphite or porcelain, 48 pixels high ── */
+.kz-chrome[data-compact] {
+  --frame: var(--kz-surface);
+  --plate: color-mix(in srgb, var(--kz-wash) 9%, var(--frame));
+  --well: color-mix(in srgb, #000 26%, var(--frame));
+}
+:root[data-mode='light'] .kz-chrome[data-compact] {
+  --frame: color-mix(in srgb, var(--kz-ink) 3.5%, var(--kz-bg));
+  --plate: color-mix(in srgb, #fff 92%, var(--kz-surface));
+  --well: color-mix(in srgb, var(--kz-ink) 6%, var(--frame));
+}
+.kz-chrome[data-compact][data-private] {
+  --frame: color-mix(in srgb, var(--kz-ghost) 12%, var(--kz-surface));
+}
+:root[data-mode='light'] .kz-chrome[data-compact][data-private] {
+  --frame: color-mix(in srgb, var(--kz-ghost) 7%, var(--kz-bg));
+}
+.kz-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 30rem) minmax(max-content, 1fr);
+  align-items: center;
+  column-gap: 12px;
+  height: 48px;
+}
+.kz-row[data-room='tight'] {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 22rem) minmax(max-content, 1fr);
+}
+/* Many tabs: the address stays in the middle, and the tabs beside it close up to their marks. */
+.kz-row[data-room='crowded'] {
+  grid-template-columns: minmax(0, 1fr) clamp(11rem, 21vw, 22rem) minmax(max-content, 1fr);
+}
+.kz-row .kz-tab {
+  container-type: inline-size;
+}
+.kz-row[data-room='tight'] .kz-tab {
+  min-width: 90px;
+}
+/* A title of one letter tells nothing: the open tab keeps its name, the others are their marks. */
+.kz-row[data-room='crowded'] .kz-tab:not(.kz-selected-tab) {
+  width: 44px;
+  min-width: 38px;
+}
+.kz-row[data-room='crowded'] .kz-selected-tab {
+  min-width: 116px;
+}
+@container (max-width: 76px) {
+  .kz-tab [role='tab'] {
+    justify-content: center;
+    padding-inline: 0;
+  }
+  .kz-tab [role='tab'] > :not(:first-child),
+  .kz-tab [role='tab'] ~ :not([data-tag]) {
+    display: none;
+  }
+}
+.kz-row .kz-icon-key {
+  color: color-mix(in srgb, var(--kz-ink) 84%, var(--frame));
+}
+.kz-row .kz-icon-key[aria-pressed='true'] {
+  color: var(--kz-accent-ink);
+}
+.kz-row .kz-icon-key:enabled:active {
+  background-color: color-mix(in srgb, var(--kz-wash) 14%, transparent);
+}
+/* Where to go is drawn a little firmer than what to do. */
+.kz-row .kz-steer svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.9;
+}
+.kz-row .kz-steer .kz-icon-key:disabled {
+  opacity: 0.38;
+}
+/* The keys of Windows are not one more group of ours. */
+.kz-window-keys {
+  align-self: stretch;
+  margin-left: 14px;
+}
+.kz-chrome[data-compact] .kz-address {
+  height: 32px;
+  border-color: transparent;
+}
+.kz-chrome[data-compact] .kz-address:not(:focus-within, [data-resting]) {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--kz-wash) 5%, transparent);
+}
+.kz-chrome[data-compact] .kz-address:focus-within {
+  background-color: color-mix(in srgb, #000 34%, var(--frame));
+}
+:root[data-mode='light'] .kz-chrome[data-compact] .kz-address:focus-within {
+  background-color: #fff;
+}
+/* The same room is kept free on both sides, so the site stands in the middle of the field. */
+.kz-resting-site {
+  inset: 0 66px;
+}
+.kz-chrome[data-compact] [role='tablist'] {
+  align-items: center;
+  gap: 2px;
+  padding-inline: 6px;
+}
+.kz-chrome[data-compact] .kz-tab,
+.kz-chrome[data-compact] .kz-tab:not(.kz-selected-tab) {
+  height: 32px;
+  margin-block: 0;
+}
+.kz-chrome[data-compact] .kz-selected-tab::before {
+  inset: 0;
+  border-radius: var(--kz-r-tab);
+  background: var(--plate);
+  box-shadow: var(--kz-edge);
+}
+:root[data-mode='light'] .kz-chrome[data-compact] .kz-selected-tab::before {
+  box-shadow: 0 1px 2px rgb(22 28 45 / 9%);
+}
+.kz-rail .kz-tab {
+  margin: 1px 8px;
+  border-radius: var(--kz-r-control);
+  border-color: transparent;
+}
+.kz-rail [role='tablist'] {
+  padding-block: 8px;
+}
+.kz-rail .kz-selected-tab {
+  background-color: var(--plate);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 12%);
+}
+/* Chosen together with others: a ring, so the open tab's plate stays its own sign. */
+.kz-tab[data-marked] {
+  background-color: color-mix(in srgb, var(--kz-accent) 16%, transparent);
+  box-shadow: inset 0 0 0 1.5px var(--kz-accent-ink);
+}
+/* Colour alone does not carry the choice when contrast matters. */
+:root[data-contrast='high'] .kz-selected-tab {
+  box-shadow: inset 0 0 0 2px var(--kz-accent-ink);
+}
+@media (prefers-contrast: more), (forced-colors: active) {
+  .kz-selected-tab {
+    box-shadow: inset 0 0 0 2px var(--kz-accent-ink);
+    outline: 2px solid transparent;
+    outline-offset: -2px;
+  }
+}
+
+/* ── One of a few: a sunken row whose chosen part is raised ──────────── */
+.kz-segments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 3px;
+  border-radius: calc(var(--kz-r-control) + 3px);
+  background-color: color-mix(in srgb, var(--kz-wash) 6%, transparent);
+}
+.kz-segment-option {
+  display: grid;
+  align-items: center;
+}
+.kz-dot {
+  width: 28px;
+  height: 28px;
+}
+.kz-dot:is(:has(input[type='radio']:checked), [data-on]) {
+  box-shadow: 0 0 0 2px var(--kz-ink);
+}
+/* The engine's own colour field, as a wheel: "any other colour". */
+.kz-color {
+  appearance: none;
+  padding: 0;
+  border: 0;
+  background: conic-gradient(from 90deg, #e5484d, #f5a623, #46a758, #0e9aa7, #345fe5, #a855c8, #e5484d);
+}
+.kz-color::-webkit-color-swatch {
+  border: 0;
+  opacity: 0;
+}
+.kz-sticky-foot {
+  position: sticky;
+  bottom: -20px;
+  margin: 16px -20px -20px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--kz-line);
+  background-color: var(--kz-surface);
+}
+.kz-sample-frame {
+  background-color: color-mix(in srgb, #000 24%, var(--kz-bg));
+}
+:root[data-mode='light'] .kz-sample-frame {
+  background-color: color-mix(in srgb, var(--kz-ink) 6.500%, var(--kz-bg));
+}
+.kz-segment,
+.kz-segment-option {
+  min-height: 28px;
+  padding-inline: 12px;
+  border-radius: var(--kz-r-control);
+  color: var(--kz-ink-dim);
+  font-size: 0.8125rem;
+  cursor: pointer;
+  transition: background-color var(--kz-short) ease-out, color var(--kz-short) ease-out;
+}
+.kz-segment:hover,
+.kz-segment-option:hover {
+  color: var(--kz-ink);
+}
+.kz-segment-option:has(input:checked),
+.kz-segment:is([aria-selected='true'], [aria-pressed='true']) {
+  background-color: var(--kz-raised);
+  box-shadow: var(--kz-edge), var(--kz-lift);
+  color: var(--kz-ink);
+  font-weight: 600;
+}
+:root[data-mode='light'] .kz-segment-option:has(input:checked),
+:root[data-mode='light'] .kz-segment:is([aria-selected='true'], [aria-pressed='true']) {
+  background-color: var(--kz-surface);
+}
+.kz-choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding-inline: 14px;
+  border: 1px solid transparent;
+  border-radius: var(--kz-r-field);
+  background-color: color-mix(in srgb, var(--kz-wash) 4.5%, transparent);
+  font-size: 0.875rem;
+  cursor: pointer;
+  transition: background-color var(--kz-short) ease-out, border-color var(--kz-short) ease-out;
+}
+.kz-choice:hover {
+  background-color: color-mix(in srgb, var(--kz-wash) 8%, transparent);
+}
+.kz-choice[aria-pressed='true'] {
+  border-color: var(--kz-accent-ink);
+  background-color: color-mix(in srgb, var(--kz-accent) 10%, transparent);
+}
+:root[data-contrast='high'] .kz-segment-option:has(input:checked),
+:root[data-contrast='high'] .kz-segment:is([aria-selected='true'], [aria-pressed='true']) {
+  outline: 2px solid var(--kz-accent-ink);
+}
+@media (forced-colors: active) {
+  .kz-swatch:has(input:checked) .kz-swatch-tile,
+  .kz-segment-option:has(input:checked),
+  .kz-segment:is([aria-selected='true'], [aria-pressed='true']) {
+    outline: 2px solid;
+  }
+}
+
+/* ── Tick boxes ───────────────────────────────────────────────────────── */
+input[type='checkbox'] {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  appearance: none;
+  border: 1.5px solid color-mix(in srgb, var(--kz-ink) 45%, transparent);
+  border-radius: 6px;
+  background: transparent center / 14px 14px no-repeat;
+  cursor: pointer;
+  transition: background-color var(--kz-short) ease-out, border-color var(--kz-short) ease-out;
+}
+input[type='checkbox']:hover {
+  border-color: var(--kz-ink-dim);
+}
+input[type='checkbox']:checked {
+  border-color: var(--kz-accent-ink);
+  background-color: var(--kz-accent-ink);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2309090b' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.500l4.500 4.500L19 7.500'/%3E%3C/svg%3E");
+}
+:root[data-mode='light'] input[type='checkbox']:checked {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.500l4.500 4.500L19 7.500'/%3E%3C/svg%3E");
+}
+input[type='checkbox']:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+@media (forced-colors: active) {
+  input[type='checkbox'] {
+    appearance: auto;
+  }
+}
+
+/* ── Controls ─────────────────────────────────────────────────────────── */
+.kz-window-key,
+.kz-icon-key,
+.kz-control,
+.kz-menu-row {
+  transition-duration: var(--kz-short);
+}
+.kz-control,
+.kz-icon-key,
+.kz-window-key {
+  transition-property: background-color, color, border-color, scale;
+}
+.kz-control {
+  letter-spacing: -0.005em;
+}
+.kz-icon-key {
+  border-radius: var(--kz-r-control);
+}
+.kz-window-key svg {
+  flex: none;
+}
+/* One arrow in both looks, instead of the engine's own. */
+select {
+  appearance: none;
+  cursor: pointer;
+  padding-right: 30px !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237f7f8a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 9.500l5 5 5-5'/%3E%3C/svg%3E");
+  background-position: right 9px top 50%;
+  background-size: 16px 16px;
+  background-repeat: no-repeat;
+}
+option {
+  background: var(--kz-surface);
+  color: var(--kz-ink);
+}
+.kz-tray select,
+.kz-tray input:not([type='checkbox'], [type='radio'], [type='range']) {
+  background-color: color-mix(in srgb, var(--kz-wash) 5%, var(--kz-bg));
+}
+.kz-search {
+  background-color: var(--kz-surface);
+  border-color: color-mix(in srgb, var(--kz-wash) 7%, transparent);
+  border-radius: calc(20px * var(--kz-round));
+  box-shadow: var(--kz-lift);
+}
+.kz-search:hover:not(:focus-within) {
+  border-color: var(--kz-line-strong);
+}
+.kz-search:focus-within {
+  border-color: color-mix(in srgb, var(--kz-accent) 62%, transparent);
+  box-shadow: var(--kz-elevation);
+}
+.kz-search input:focus-visible {
+  outline: none;
+}
+.kz-go {
+  background-color: color-mix(in srgb, var(--kz-wash) 8%, transparent);
+  color: var(--kz-ink-dim);
+  transition: background-color var(--kz-short), color var(--kz-short), scale var(--kz-short);
+}
+.kz-go:hover:not(:disabled),
+.kz-search:has(input:not(:placeholder-shown)):focus-within .kz-go:not(:disabled) {
+  background-color: var(--kz-accent-ink);
+  color: var(--kz-on-accent);
+}
+.kz-go:disabled {
+  opacity: 0.5;
+}
+
+/* ── Start page ───────────────────────────────────────────────────────── */
+.kz-home {
+  /* One search and a shelf rest above the horizon; with modules below them everything moves up. */
+  padding-block: clamp(32px, 23vh, 300px) 72px;
+  container-type: inline-size;
+}
+.kz-home:has(.kz-module:not(:empty)) {
+  padding-top: clamp(28px, 11vh, 120px);
+}
+/* News waits for an answer: its buttons are on the screen without scrolling, above the place of a message. */
+.kz-home:has(.kz-news) {
+  padding-top: clamp(20px, 6vh, 96px);
+}
+.kz-home .kz-search {
+  max-width: 620px;
+  margin-inline: auto;
+}
+.kz-link:hover {
+  background-color: color-mix(in srgb, var(--kz-wash) 5%, transparent);
+}
+.kz-link:hover > span:not(.kz-mono) {
+  color: var(--kz-ink);
+}
+.kz-launch svg {
+  color: var(--kz-faint);
+  transition: color var(--kz-short);
+}
+.kz-launch:is(:hover, :focus-visible, [aria-expanded='true']) svg {
+  color: var(--kz-accent-ink);
+}
+.kz-modules {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+}
+.kz-module {
+  min-width: 0;
+  padding: 16px 18px;
+  border-radius: var(--kz-r-panel);
+}
+/* A module with nothing to say leaves no empty card behind. */
+.kz-module:empty {
+  display: none;
+}
+@container (min-width: 700px) {
+  .kz-modules {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .kz-module-wide {
+    grid-column: 1 / -1;
+  }
+}
+/* Whatever stands on the ground itself needs a ground of its own once there is a picture. */
+[data-picture] .kz-over-tray {
+  background-color: color-mix(in srgb, var(--kz-surface) 84%, transparent);
+  color: var(--kz-ink);
+}
+[data-picture='light'] .kz-lockup {
+  color: #f6f7fb;
+}
+[data-picture='dark'] .kz-lockup {
+  color: #15171c;
+}
+[data-picture] .kz-over {
+  width: fit-content;
+  margin-inline: auto;
+  padding: 14px 26px 12px;
+  border-radius: var(--kz-r-panel);
+}
+.kz-swatch-tile {
+  transition: border-color var(--kz-short), box-shadow var(--kz-short);
+}
+.kz-swatch:hover .kz-swatch-tile {
+  border-color: var(--kz-line-strong);
+}
+.kz-swatch:has(input:checked) .kz-swatch-name {
+  color: var(--kz-ink);
+  font-weight: 600;
+}
+.kz-swatch:has(input:focus-visible) .kz-swatch-tile,
+.kz-dot:has(input:focus-visible),
+.kz-segment-option:has(input:focus-visible) {
+  outline: 2px solid var(--kz-accent-ink);
+  outline-offset: 3px;
+}
+.kz-swatch:has(input:checked) .kz-swatch-tile {
+  border-color: var(--kz-accent-ink);
+  box-shadow: 0 0 0 2px var(--kz-accent-ink);
+}
+/* The columns follow the card's own width: two cards may stand side by side on a wide page. */
+section:has(> .kz-stats) {
+  container-type: inline-size;
+}
+.kz-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 0;
+}
+.kz-stats > * {
+  padding-inline: 18px;
+  border-left: 1px solid var(--kz-line);
+}
+.kz-stats > :nth-child(odd) {
+  padding-left: 0;
+  border-left: 0;
+}
+@container (min-width: 620px) {
+  .kz-stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .kz-stats > :nth-child(3) {
+    padding-left: 18px;
+    border-left: 1px solid var(--kz-line);
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  :root:not([data-effects='off']) .kz-link-tile {
+    transition: transform var(--kz-enter) var(--kz-spring);
+  }
+  :root:not([data-effects='off']) .kz-link:hover .kz-link-tile {
+    transform: translateY(-2px);
+  }
+}
+
+/* ── Own pages ────────────────────────────────────────────────────────── */
+.kz-private h1,
+.kz-page > h1,
+.kz-settings-nav h1 {
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+.kz-page > h1 {
+  padding-block: 36px 16px;
+}
+.kz-settings-nav .kz-menu-row {
+  border-radius: var(--kz-r-control);
+}
+.kz-settings-nav .kz-menu-row[aria-current] {
+  background-color: color-mix(in srgb, var(--kz-wash) 8%, transparent);
+}
+.kz-settings-nav .kz-menu-row[aria-current] svg {
+  color: var(--kz-accent-ink);
+}
+.kz-settings-nav svg {
+  flex: none;
+}
+.kz-setting > :first-child {
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.kz-setting > :first-child > span {
+  margin-top: 2px;
+}
+/* Rows a section draws by itself keep the rhythm of the others. */
+.kz-preferences {
+  border-radius: var(--kz-r-panel);
+}
+.kz-preferences > :not(.kz-setting) {
+  min-height: 52px;
+  padding-block: 10px;
+}
+.kz-preferences select {
+  max-width: 48%;
+}
+.kz-empty > span:first-child {
+  color: var(--kz-faint);
+}
+.kz-empty > span:first-child svg {
+  width: 30px;
+  height: 30px;
+  stroke-width: 1.3;
+}
+
+/* ── Panels and dialogs ───────────────────────────────────────────────── */
+/* The page shrinks beside a drawer, so nothing is ever behind it to show through. */
+.kz-drawer {
+  background-color: var(--kz-surface);
+}
+.kz-drawer > header {
+  min-height: 52px;
+  padding-inline: 18px 10px;
+}
+.kz-drawer > header svg,
+.kz-dialog svg {
+  flex-shrink: 0;
+}
+.glass.kz-dialog {
+  /* Opaque: over the darkened page a see-through sheet would turn grey, and blurring it costs a frame. */
+  background: var(--kz-surface);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border-radius: var(--kz-r-dialog);
+}
+/* ── Frosted: one sheet over a picture of ours, in the same window, so what lies behind truly shows ── */
+.kz-pane,
+[data-picture] :is(.kz-shelf, .kz-resume, .kz-over, .kz-module),
+[data-picture] .kz-search,
+[data-testid='start-page']:has([data-picture]) > .kz-edit {
+  /* Thinner than the glass of menus: the user's own choice of glass moves both. */
+  background-color: color-mix(in srgb, var(--kz-surface) calc((var(--kz-glass-a) - var(--kz-thin)) * 100%), transparent);
+  -webkit-backdrop-filter: blur(var(--kz-glass-blur)) saturate(165%);
+  backdrop-filter: blur(var(--kz-glass-blur)) saturate(165%);
+  border: 1px solid color-mix(in srgb, #fff 13%, transparent);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 13%), 0 10px 30px -12px rgb(4 12 28 / 45%);
+}
+:root {
+  --kz-thin: 0.26;
+}
+:root[data-mode='light'] :is(.kz-pane, [data-picture] :is(.kz-shelf, .kz-resume, .kz-over, .kz-module, .kz-search), .kz-edit) {
+  border-color: rgb(255 255 255 / 62%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 80%), 0 10px 30px -14px rgb(20 50 70 / 30%);
+}
+/* On thin glass the quieter inks step up: what lies behind may be of any light. */
+:is(.kz-pane, [data-picture] :is(.kz-shelf, .kz-resume, .kz-module), [data-testid='start-page'] > .kz-edit) .text-ink-faint,
+:is(.kz-pane, [data-picture] :is(.kz-shelf, .kz-resume, .kz-module)) .text-ink-dim,
+[data-testid='start-page']:has([data-picture]) > .kz-edit,
+[data-picture] .kz-link > span {
+  color: color-mix(in srgb, var(--kz-ink) 86%, var(--kz-surface));
+}
+[data-picture] .kz-search input::placeholder,
+[data-picture] .kz-search > svg {
+  color: color-mix(in srgb, var(--kz-ink) 45%, var(--kz-ink-dim));
+  opacity: 1;
+}
+/* Never taller than the window: what does not fit is scrolled inside, the way on stays in view. */
+.kz-pane {
+  display: flex;
+  flex-direction: column;
+  max-width: 440px;
+  max-height: 100%;
+  padding: 34px 32px 22px;
+  border-radius: calc(26px * var(--kz-round));
+}
+.kz-pane:is([data-step='1'], [data-step='4']) {
+  max-width: 520px;
+}
+.kz-pane[data-step='2'] {
+  max-width: 520px;
+}
+@media (min-width: 860px) {
+  .kz-pane[data-step='2'] {
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 32px;
+    max-width: 900px;
+  }
+  .kz-pane[data-step='2'] > :first-child {
+    align-self: center;
+  }
+}
+/* Where a password is typed, and wherever glass is not wanted or cannot be drawn, the sheet is solid. */
+.kz-pane:has(input[type='password'], input[autocomplete$='password']) {
+  background-color: var(--kz-surface);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:root:is([data-effects='off'], [data-contrast='high']) {
+  --kz-thin: -1;
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  :root {
+    --kz-thin: -1;
+  }
+}
+@supports not (backdrop-filter: blur(1px)) {
+  :root {
+    --kz-thin: -1;
+  }
+}
+.kz-generation {
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  color: color-mix(in srgb, currentColor 74%, transparent);
+}
+.kz-news {
+  background-color: color-mix(in srgb, var(--kz-surface) 96%, transparent);
+  border: 1px solid var(--kz-line);
+}
+/* Without a picture there is nothing to see through to. */
+.kz-shelf {
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+  padding: 10px 14px 8px;
+  border-radius: calc(22px * var(--kz-round));
+}
+.kz-home:not([data-picture]) .kz-resume {
+  background-color: var(--kz-tray);
+  border: 1px solid color-mix(in srgb, var(--kz-wash) 5%, transparent);
+}
+.kz-toast {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Menus, palette, shield: the same in popup windows and inline ─────── */
+.glass:is([role='menu'], .kz-palette, .kz-shield, .kz-suggest) {
+  border-radius: var(--kz-r-menu);
+  border-color: var(--kz-line-strong);
+}
+.glass[role='menu'] {
+  padding: 5px;
+}
+.glass[role='menu'] .kz-menu-row {
+  gap: 10px;
+  border-radius: var(--kz-r-control);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.kz-menu-row svg {
+  flex: none;
+}
+/* The rule between two groups stands in the gap, so every line of a menu has the same height. */
+.kz-menu-parted {
+  position: relative;
+  margin-top: 9px;
+}
+.kz-menu-parted::before {
+  position: absolute;
+  inset: -5px 8px auto;
+  height: 1px;
+  background-color: var(--kz-line);
+  content: '';
+}
+.kz-menu-row:focus-visible,
+.kz-palette [role='option'][aria-selected='true'] {
+  background-color: var(--kz-tint);
+  color: var(--kz-ink);
+}
+/* The tint takes contrast away from the quietest text: the count and the key of the row in use step up. */
+.kz-menu-row:focus-visible .text-ink-faint {
+  color: var(--kz-ink-dim);
+}
+/* The caret and the lit glass say where the keys go; a ring cut off by the card would only be a stray line. */
+.kz-palette input:focus-visible {
+  outline: none;
+}
+.kz-palette .kz-query-icon {
+  position: absolute;
+  top: 15px;
+  left: 16px;
+  pointer-events: none;
+  color: var(--kz-ink-dim);
+}
+.kz-palette:focus-within .kz-query-icon {
+  color: var(--kz-accent-ink);
+}
+.kz-palette [role='option'] {
+  min-height: 36px;
+  border-radius: var(--kz-r-control);
+  transition: background-color var(--kz-short) ease-out;
+}
+.kz-palette [role='option'][aria-selected='true'] :is(kbd, .text-ink-faint, .text-ink-dim) {
+  color: var(--kz-ink);
+}
+/* A box to tick is as easy to hit as any button. */
+label:has(> input[type='checkbox']) {
+  min-height: 24px;
+}
+.kz-shield > header {
+  min-height: 48px;
+}
+.kz-shield > [role='status'] {
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.kz-error h1 {
+  line-height: 1.25;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+.kz-error > p {
+  line-height: 1.6;
+}
+.kz-error > p.font-mono {
+  overflow-wrap: anywhere;
+}
+.kz-error > div {
+  row-gap: 10px;
+}
+
+/* The drawing sheet: what is see-through shows as squares. The page itself is the user's, not the theme's. */
+.kz-paper {
+  background: repeating-conic-gradient(color-mix(in srgb, var(--kz-ink) 9%, var(--kz-surface)) 0 25%, var(--kz-surface) 0 50%) 0 0 / 16px 16px;
+  box-shadow: 0 0 0 1px var(--kz-line-strong), 0 12px 40px rgb(0 0 0 / 22%);
+}
+.kz-grid {
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--kz-accent) 26%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--kz-accent) 26%, transparent) 1px, transparent 1px);
+}
+.kz-colour {
+  width: 22px;
+  height: 22px;
+  cursor: pointer;
+  border: 1px solid color-mix(in srgb, var(--kz-ink) 28%, transparent);
+  border-radius: 7px;
+}
+.kz-colour[aria-pressed='true'] {
+  box-shadow: 0 0 0 2px var(--kz-surface), 0 0 0 4px var(--kz-accent);
+}
+.kz-colour-none {
+  background: linear-gradient(to top right, transparent calc(50% - 1px), var(--kz-ghost) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px));
+}
+.kz-print {
+  display: none;
+}
+@media print {
+  [data-printing] body > :not(.kz-print) {
+    display: none !important;
+  }
+  .kz-print {
+    display: block;
+  }
+  .kz-print img {
+    max-width: 100%;
+    max-height: 100vh;
+  }
+}
+
+/* ── Choices that sit in a row ─────────────────────────────────────── */
+.kz-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  color: var(--kz-ink-dim);
+  background-color: color-mix(in srgb, var(--kz-wash) 5%, transparent);
+  box-shadow: inset 0 0 0 1px transparent;
+  transition: background-color var(--kz-short), color var(--kz-short), box-shadow var(--kz-short);
+}
+.kz-chip:hover {
+  color: var(--kz-ink);
+  background-color: color-mix(in srgb, var(--kz-wash) 9%, transparent);
+}
+.kz-chip:has(:checked) {
+  font-weight: 600;
+  color: var(--kz-ink);
+  background-color: color-mix(in srgb, var(--kz-accent) 16%, var(--kz-surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--kz-accent) 60%, transparent);
+}
+.kz-chip:has(:focus-visible) {
+  outline: 2px solid var(--kz-accent);
+  outline-offset: 2px;
+}
+
+/* ── Software update ───────────────────────────────────────────────── */
+.kz-update {
+  border-radius: inherit;
+  color: var(--kz-ink);
+}
+.kz-daylight {
+  -webkit-mask-image: linear-gradient(90deg, transparent 42%, #000 66%);
+  mask-image: linear-gradient(90deg, transparent 42%, #000 66%);
+  color: var(--kz-ink-dim);
+}
+.kz-daylight-ground {
+  fill: var(--kz-tray);
+}
+.kz-daylight-sun {
+  transition: transform calc(var(--kz-long, 280ms) * 2) var(--kz-ease, ease-out);
+}
+.kz-progress-track {
+  background-color: color-mix(in srgb, var(--kz-wash) 12%, transparent);
+}
+.kz-progress-fill {
+  transition: width 120ms linear;
+}
+/* The length is not known: a piece travels, only while something is being done. */
+.kz-progress-track[data-open] .kz-progress-fill {
+  width: 28%;
+  animation: kz-travel 1.4s ease-in-out infinite;
+}
+@keyframes kz-travel {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(357%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kz-progress-track[data-open] .kz-progress-fill {
+    width: 100%;
+    opacity: 0.45;
+    animation: none;
+  }
+}
+:root[data-motion='off'] .kz-progress-track[data-open] .kz-progress-fill {
+  width: 100%;
+  opacity: 0.45;
+  animation: none;
+}
+.kz-note {
+  position: relative;
+  padding-left: 14px;
+}
+.kz-note::before {
+  position: absolute;
+  top: 0.62em;
+  left: 2px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background-color: var(--kz-accent);
+  content: '';
+}
+/* A new version waits: a small mark on the menu, nothing that moves or talks. */
+button[data-news] {
+  position: relative;
+}
+button[data-news]::after {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--kz-accent);
+  content: '';
+}

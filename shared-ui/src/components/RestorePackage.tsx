@@ -19,9 +19,8 @@ export function RestorePackage() {
   };
 
   return (
-    <form onSubmit={submit} className="mt-6 border-t border-line pt-4">
-      <p className="mb-2 text-[13px] text-ink-dim">{tx('Başka bilgisayardan mı geliyorsunuz? .kuzgun-vault dosyanız veya paketinizle kasanızı geri getirin.')}</p>
-      <Button variant="quiet" onClick={() => void bridge.recoveryPick().then((p) => p && setPath(p), () => {})}>
+    <form onSubmit={submit} className="mt-2">
+      <Button variant="quiet" className="w-full" title={tx('Başka bilgisayardan mı geliyorsunuz? .kuzgun-vault dosyanız veya paketinizle kasanızı geri getirin.')} onClick={() => void bridge.recoveryPick().then((p) => p && setPath(p), () => {})}>
         {tx('Kurtarma paketinden geri yükle')}
       </Button>
       {path && (

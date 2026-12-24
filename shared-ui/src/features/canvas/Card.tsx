@@ -126,7 +126,7 @@ function TextBody({ card, change }: { card: BoardCard; change: Change }) {
   );
 }
 
-const KIND = { web: mark('WEB'), note: mark('NOT'), quote: mark('ALINTI'), table: mark('TABLO') };
+const KIND = { web: mark('Web'), note: mark('Not'), quote: mark('Alıntı'), table: mark('Tablo') };
 
 export default function Card({
   card,

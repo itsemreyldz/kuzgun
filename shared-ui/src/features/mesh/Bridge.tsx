@@ -1,6 +1,7 @@
 // The live bridge to the user's other device: pairing, then what goes across.
 
-import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { part } from '../../lib/part';
 import { tx } from '../../lib/lang';
 import { bridge } from '../../lib/bridge';
 import { problem } from '../../components/syncProblem';
@@ -15,7 +16,7 @@ import DropPanel from './DropPanel';
 type Offer = Omit<SyncOffer, 'name'>;
 
 // The QR decoder is loaded only when the camera is asked for.
-const ScanQr = lazy(() => import('../../components/ScanQr'));
+const ScanQr = part(() => import('../../components/ScanQr'));
 
 function Connected() {
   const { clip, tasks, shared } = useMesh();
@@ -128,7 +129,7 @@ export default function Bridge() {
 
   return (
     <section className="space-y-2.5" data-testid="bridge">
-      <h3 className="telemetry text-ink-faint">{tx('CANLI KÖPRÜ • AÇIK KALAN BAĞLANTI')}</h3>
+      <h3 className="telemetry text-ink-faint">{tx('Canlı köprü • Açık kalan bağlantı')}</h3>
       {state === 'connected' ? (
         <Connected />
       ) : state === 'waiting' && offer ? (
@@ -152,9 +153,7 @@ export default function Bridge() {
             {tx('Köprü kodu oluştur')}
           </Button>
           {scanning ? (
-            <Suspense fallback={null}>
               <ScanQr onText={scanned} onClose={() => setScanning(false)} />
-            </Suspense>
           ) : (
             <Button className="w-full" onClick={() => setScanning(true)}>
               {tx('Köprü QR kodunu okut')}

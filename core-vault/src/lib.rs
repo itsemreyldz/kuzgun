@@ -27,6 +27,8 @@ pub mod ai;
 pub mod automation;
 pub mod backups;
 pub mod blobs;
+pub mod capsules;
+pub mod site_rules;
 pub mod boards;
 pub mod redact;
 pub mod report;
@@ -254,6 +256,27 @@ impl Vault {
 
     /// Unlock an existing vault, transparently migrating older schemas.
     pub fn unlock(dir: impl Into<PathBuf>, password: &[u8]) -> Result<Vault> {
+        Self::open_using(dir, None, |salt| crypto::derive_key(password, salt))
+    }
+
+    /// Only for an authenticated platform wrapper. The marker cannot be a UTF-8 password.
+    pub fn wrap_device_key<T>(&self, wrap: impl FnOnce(&[u8]) -> T) -> T {
+        let mut record = Zeroizing::new([0u8; 4 + memory::KEY_LEN]);
+        record[..4].copy_from_slice(b"\xffKZ2");
+        record[4..].copy_from_slice(self.key.expose());
+        wrap(&record[..])
+    }
+
+    /// Legacy credentials contain UTF-8 passwords. Never restore a snapshot automatically.
+    pub fn unlock_device(dir: impl Into<PathBuf>, record: &[u8], session: bool) -> Result<Vault> {
+        Self::open_using(dir, Some(session), |salt| match record.strip_prefix(b"\xffKZ2") {
+            Some(key) => SecureKey::from_slice(key),
+            None if std::str::from_utf8(record).is_ok() => crypto::derive_key(record, salt),
+            None => Err(Error::Decrypt),
+        })
+    }
+
+    fn open_using(dir: impl Into<PathBuf>, device: Option<bool>, derive: impl FnOnce(&Salt) -> Result<SecureKey>) -> Result<Vault> {
         let dir = dir.into();
         if !Vault::exists(&dir) {
             return Err(Error::NoVault);
@@ -263,15 +286,20 @@ impl Vault {
         // until the password has opened it.
         let (loaded, restored_from) = match store.load() {
             Ok(Some(loaded)) => (loaded, None),
+            Err(e @ (Error::Io(_) | Error::InvalidInput(_))) => return Err(e),
+            broken if device.is_some() => return Err(broken.err().unwrap_or(Error::NoVault)),
             broken => match backups::list(&dir).into_iter().find_map(|(at, file)| backups::read(&file).map(|payload| (at, payload))) {
                 Some((at, payload)) => (storage::Loaded { generation: 0, payload, slot: storage::Slot::A, recovered: true }, Some(at)),
                 None => (broken?.ok_or(Error::NoVault)?, None),
             },
         };
         let salt = crypto::peek_salt(&loaded.payload)?;
-        let key = crypto::derive_key(password, &salt)?;
+        let key = derive(&salt)?;
         let plain = crypto::open_with_key(&key, &loaded.payload)?;
         let migrated = migrator::migrate_bytes(&plain)?;
+        if device == Some(true) && migrated.data.settings.auto_lock != migrator::AutoLock::Session {
+            return Err(Error::Decrypt);
+        }
         let mut vault = Vault {
             store,
             key,
@@ -370,10 +398,17 @@ impl Vault {
     pub fn change_password(&mut self, new_password: &[u8]) -> Result<()> {
         let salt = crypto::generate_salt()?;
         let key = crypto::derive_key(new_password, &salt)?;
+        // Do not discard the current key or snapshots before the replacement commits.
+        let plain = Zeroizing::new(self.data.to_bytes()?);
+        let sealed = crypto::seal_with_key(&key, &salt, &plain)?;
+        self.generation = self.store.rekey(&sealed)?;
         self.salt = salt;
-        self.key = key; // old key is wiped by SecureKey::drop
-        // Older copies would still open with the old password.
-        self.forget_older_copies()
+        self.key = key;
+        self.recovered = false;
+        backups::forget(self.store.dir());
+        self.backed_up_ms = 0;
+        self.snapshot(&sealed);
+        Ok(())
     }
 }
 
@@ -385,6 +420,9 @@ impl std::fmt::Debug for Vault {
             .finish_non_exhaustive()
     }
 }
+
+#[cfg(test)]
+mod device_tests;
 
 #[cfg(test)]
 mod vault_tests {
@@ -531,9 +569,10 @@ mod vault_tests {
     #[test]
     fn newer_schema_is_refused_and_left_untouched() {
         let d = tempdir().unwrap();
-        write_raw_vault(d.path(), b"pw", r#"{"schema_version":16}"#);
+        let newer = CURRENT_SCHEMA + 1;
+        write_raw_vault(d.path(), b"pw", &format!(r#"{{"schema_version":{newer}}}"#));
         let before = std::fs::read(d.path().join(SLOT_A_FILE)).unwrap();
-        assert!(matches!(Vault::unlock(d.path(), b"pw"), Err(Error::UnsupportedVersion(16))));
+        assert!(matches!(Vault::unlock(d.path(), b"pw"), Err(Error::UnsupportedVersion(v)) if v == newer));
         assert_eq!(std::fs::read(d.path().join(SLOT_A_FILE)).unwrap(), before);
     }
 

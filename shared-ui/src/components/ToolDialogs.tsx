@@ -15,6 +15,7 @@ import { QrImage } from './QrImage';
 import { ImportPicker } from './ImportPicker';
 import { PhoneBridge } from './PhoneBridge';
 import { CompareBoard } from './CompareBoard';
+import { DuplicatesDialog } from '../features/tabs/DuplicatesDialog';
 
 export { qrPath } from './QrImage';
 
@@ -58,7 +59,7 @@ function QrDialog({ text, selection }: { text: string; selection: boolean }) {
           <QrImage qr={qr} label={tx('QR kodu')} />
         ) : null}
       </div>
-      <p className="telemetry mt-3 text-ink-faint">{selection ? tx('SEÇİLİ METİN') : tx('SAYFA ADRESİ')}</p>
+      <p className="telemetry mt-3 text-ink-faint">{selection ? tx('Seçili metin') : tx('Sayfa adresi')}</p>
       <p className="max-h-16 overflow-y-auto break-all font-mono text-[11px] text-ink-dim">{text}</p>
       <div className="mt-4 flex justify-end gap-2">
         <Button variant="quiet" onClick={() => void useUI.getState().copyText(text, tx('Panoya kopyalandı.'))}>
@@ -217,7 +218,7 @@ function RotateDialog() {
     >
       {profile && (
         <p className="mt-3 font-mono text-[11px] text-ink-dim" data-testid="current-profile">
-          {tx('ŞİMDİKİ {0}: {1} • {2} çekirdek • {3} GB • {4}×{5}', profile.id, profile.brand, profile.cores, profile.memory_gb, profile.screen_w, profile.screen_h)}
+          {tx('Şimdiki {0}: {1} • {2} çekirdek • {3} GB • {4}×{5}', profile.id, profile.brand, profile.cores, profile.memory_gb, profile.screen_w, profile.screen_h)}
         </p>
       )}
       <ul className="mt-3 list-disc space-y-1 pl-5 text-[13px] text-ink-dim marker:text-ghost">
@@ -306,6 +307,8 @@ export default function ToolDialogs({ tool }: { tool: ToolDialog }) {
   switch (tool.kind) {
     case 'phone':
       return <PhoneBridge />;
+    case 'duplicates':
+      return <DuplicatesDialog />;
     case 'compare':
       return <CompareBoard />;
     case 'import':
@@ -317,7 +320,7 @@ export default function ToolDialogs({ tool }: { tool: ToolDialog }) {
     case 'share':
       return <ShareDialog quote={tool.quote} title={tool.title} url={tool.url} />;
     case 'shot':
-      return <ShotEditor image={tool.image} name={tool.name} />;
+      return <ShotEditor image={tool.image} name={tool.name} region={tool.region} />;
     case 'rotate':
       return <RotateDialog />;
     case 'email':

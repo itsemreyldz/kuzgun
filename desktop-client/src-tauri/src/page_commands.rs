@@ -130,8 +130,15 @@ pub(super) fn prefetch_target(url: &str) -> Option<(String, u16)> {
 
 /// Resolve a host while the user is still typing, warming the system DNS cache.
 #[tauri::command]
-pub(crate) async fn net_prefetch(state: State<'_, AppState>, url: String) -> CmdResult<bool> {
-    let allowed = state.vault.lock().as_ref().is_some_and(|v| v.data().settings.preconnect);
+pub(crate) async fn net_prefetch(state: State<'_, AppState>, url: String, id: String) -> CmdResult<bool> {
+    state.panes.refuse_tunnelled(&id)?;
+    if state.dpi_port.is_some() || !state.panes.allows_direct_dns(&id) {
+        return Ok(false);
+    }
+    let allowed = state.vault.lock().as_ref().is_some_and(|v| {
+        let settings = &v.data().settings;
+        settings.preconnect && !settings.dpi_optimize
+    });
     let Some(target) = prefetch_target(&url).filter(|_| allowed) else { return Ok(false) };
     tauri::async_runtime::spawn_blocking(move || target.to_socket_addrs().is_ok())
         .await
@@ -208,7 +215,7 @@ pub(crate) async fn page_summary(app: AppHandle, state: State<'_, AppState>, url
     // The document on screen is the truth: apps built by script, videos and signed-in pages
     // only exist there. A sleeping tab has none, so its address is fetched instead.
     if let Some(wv) = id.as_deref().and_then(|id| panes::webview(&app, id)) {
-        if let Ok(page) = tools::evaluate_awaiting(&wv, EXTRACT_JS).and_then(|v| serde_json::from_value::<Extract>(v).map_err(CmdError::internal)) {
+        if let Ok(page) = tools::evaluate_awaiting(&wv, EXTRACT_JS, false).and_then(|v| serde_json::from_value::<Extract>(v).map_err(CmdError::internal)) {
             return Ok(summarize_extract(page, SUMMARY_SENTENCES));
         }
     }
@@ -268,6 +275,7 @@ pub(crate) async fn session_clear(app: AppHandle, state: State<'_, AppState>, cl
     }
     state.erase(|d| {
         d.session.clear();
+        core_vault::capsules::forget_automatic(d);
         if clear_history {
             d.history.clear();
             d.seen.clear();

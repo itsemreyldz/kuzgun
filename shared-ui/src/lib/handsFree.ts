@@ -1,3 +1,4 @@
+import { userMedia } from './bridge';
 // Listening without a button. The microphone stays open only while the user has this
 // on; sentences are cut at silences and only those that begin with "Kuzgun" are
 // used, so that nothing else overheard can become a command or a web search.
@@ -33,7 +34,7 @@ const LEAD_MS = 4000;
 
 /** Open the microphone and hand over each sentence. Returns the way to stop. */
 export async function listen(onSentence: (audio: Blob) => void): Promise<() => void> {
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  const stream = await userMedia({ audio: true });
   const context = new AudioContext();
   const analyser = context.createAnalyser();
   context.createMediaStreamSource(stream).connect(analyser);

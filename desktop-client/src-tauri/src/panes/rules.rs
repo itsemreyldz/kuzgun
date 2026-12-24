@@ -33,6 +33,9 @@ pub struct PaneSpec {
     /// Tunnel the page must go through; empty = none.
     #[serde(default)]
     pub tunnel: String,
+    /// Work space of an ordinary tab. Private tabs, the dock and the canvas name none.
+    #[serde(default)]
+    pub space: Option<String>,
     pub rect: Option<PaneRect>,
     /// The latest [`PaneEvent::Kept`] mark the interface had heard of for this tab.
     #[serde(default)]
@@ -57,7 +60,8 @@ pub enum PaneEvent {
     /// A browser shortcut pressed while the page had the keyboard.
     Shortcut { id: String, action: Shortcut },
     /// A user-initiated popup / `target=_blank` link.
-    OpenTab { id: String, url: String },
+    /// `behind`: asked for with the middle button or Ctrl, so the page in front stays there.
+    OpenTab { id: String, url: String, behind: bool },
     /// The document finished loading.
     Loaded { id: String },
     /// The colour the page names for browser chrome, as #RRGGBB; `None` when it names none.
@@ -70,6 +74,9 @@ pub enum PaneEvent {
     Insecure { id: String, url: String },
     /// A site closed by the running focus session.
     FocusHeld { id: String, url: String },
+    /// The user's site rule wants this address opened in another place; nothing was requested.
+    /// `current` is what the pane still shows ("" if none).
+    Elsewhere { id: String, url: String, current: String },
     /// The page started or stopped making sound, or was muted.
     Audio { id: String, playing: bool, muted: bool },
     /// A download whose name hides what it runs was refused.
@@ -84,7 +91,11 @@ pub enum PaneEvent {
     Word { id: String, word: String, context: String, x: f64, y: f64 },
     /// A copied payment address was replaced by something else and has been put back.
     Swapped { id: String, address: String },
-    /// A KUZGUN entry picked in the page's right-click menu.
+    /// The page asked for something it has no permission for, and was refused.
+    Asked { id: String, url: String, what: crate::site_control::Want },
+    /// Escape was pressed in a preview (see [`PREVIEW`]).
+    Escape { id: String },
+    /// A KUZGUN entry picked in the page's right-click menu, or a link clicked with Alt (`glance`).
     /// `value`: the link, picture or text that was right-clicked, when kept.
     Menu { id: String, action: String, value: String },
     /// The page at `url` started playing something that can be saved.
@@ -96,19 +107,22 @@ pub enum PaneEvent {
     Crashed { id: String, frozen: bool },
 }
 
+/// How the id of a page shown above another one starts.
+pub const PREVIEW: &str = "peek-";
+
 // ───────────────────────────── validation ─────────────────────────────
 
-pub(super) fn valid_id(id: &str) -> bool {
+pub(crate) fn valid_id(id: &str) -> bool {
     !id.is_empty() && id.len() <= 64 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
 /// True for URLs that would be served by (or be mistaken for) the app itself.
-pub(super) fn is_app_origin(url: &Url, dev: bool) -> bool {
+pub(crate) fn is_app_origin(url: &Url, dev: bool) -> bool {
     let host = url.host_str().unwrap_or_default().to_ascii_lowercase();
-    if APP_HOSTS.contains(&host.as_str()) {
+    if APP_HOSTS.contains(&host.trim_end_matches('.')) {
         return true;
     }
-    dev && url.port_or_known_default() == Some(DEV_PORT) && matches!(host.as_str(), "localhost" | "127.0.0.1" | "[::1]")
+    dev && url.port_or_known_default() == Some(DEV_PORT) && matches!(host.trim_end_matches('.'), "localhost" | "127.0.0.1" | "[::1]")
 }
 
 /// Check what the UI sent and normalise the URLs (so later comparisons are exact).
@@ -145,14 +159,36 @@ pub fn validate(specs: Vec<PaneSpec>, dev: bool) -> Result<Vec<PaneSpec>, String
 
 // ───────────────────────────── navigation gate ─────────────────────────────
 
+/// The last press of the middle button on a link: the page and when. The engine does not say how a new page
+/// was asked for, and telling the shell uses up the page's one user gesture, so the press stands in for both, once.
+static MIDDLE: parking_lot::Mutex<Option<(String, std::time::Instant)>> = parking_lot::Mutex::new(None);
+const MIDDLE_HOLDS: std::time::Duration = std::time::Duration::from_secs(2);
+
+pub(super) fn middle_pressed(id: &str) {
+    *MIDDLE.lock() = Some((id.to_string(), std::time::Instant::now()));
+}
+
+/// Whether this page's new window comes from such a press; it counts for one window only.
+pub fn take_middle(id: &str) -> bool {
+    let mut last = MIDDLE.lock();
+    if !last.as_ref().is_some_and(|(page, _)| page == id) {
+        return false;
+    }
+    last.take().is_some_and(|(_, at)| at.elapsed() < MIDDLE_HOLDS)
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum PaneCommand {
     Ring { x: f64, y: f64 },
+    /// The middle button went down on a link.
+    Behind,
     Key(Shortcut),
     /// `(api, page url)` pairs reported by the fingerprint guard.
     Fingerprint(Vec<(String, String)>),
     Gesture(String),
     Peek { url: String, x: f64, y: f64 },
+    /// Open this link above the page.
+    Glance(String),
     Word { word: String, context: String, x: f64, y: f64 },
     Form(FormText),
     VideoSpeed(u16),
@@ -181,11 +217,13 @@ pub(super) fn parse_command(url: &Url, token: &str) -> Option<PaneCommand> {
     let c = |k: &str| q.get(k).and_then(|v| v.parse::<f64>().ok()).filter(|v| v.is_finite() && v.abs() < 100_000.0);
     match url.path() {
         "/ring" => Some(PaneCommand::Ring { x: c("x")?, y: c("y")? }),
+        "/behind" => Some(PaneCommand::Behind),
         "/gesture" => q.get("g").filter(|g| matches!(g.as_str(), "back" | "forward" | "close")).cloned().map(PaneCommand::Gesture),
         "/peek" => {
             let target = q.get("u").filter(|u| u.len() <= MAX_URL_LEN && is_page_url(u))?;
             Some(PaneCommand::Peek { url: target.clone(), x: c("x")?, y: c("y")? })
         }
+        "/glance" => q.get("u").filter(|u| u.len() <= MAX_URL_LEN && is_page_url(u)).cloned().map(PaneCommand::Glance),
         "/word" => {
             let word = clip(q.get("w")?.trim(), 60);
             let context = clip(q.get("c").map(String::as_str).unwrap_or_default(), 200);
@@ -311,16 +349,17 @@ pub enum Op {
 
 /// Diff the desired state against the live panes. Closes come first.
 pub fn plan(existing: &HashMap<String, PaneEntry>, specs: &[PaneSpec], fallback: PaneRect) -> Vec<Op> {
-    let mut closes = Vec::new();
+    let mut removed = Vec::new();
     let mut ops = Vec::new();
 
     for id in existing.keys() {
         let wanted = specs.iter().any(|s| &s.id == id && !s.url.is_empty());
         if !wanted {
-            closes.push(Op::Close { id: id.clone() });
+            removed.push(id);
         }
     }
-    closes.sort_by(|a, b| format!("{a:?}").cmp(&format!("{b:?}"))); // deterministic
+    removed.sort_unstable();
+    let mut closes: Vec<_> = removed.into_iter().map(|id| Op::Close { id: id.clone() }).collect();
 
     for s in specs.iter().filter(|s| !s.url.is_empty()) {
         let create = |ops: &mut Vec<Op>| {
@@ -336,7 +375,7 @@ pub fn plan(existing: &HashMap<String, PaneEntry>, specs: &[PaneSpec], fallback:
         };
         match existing.get(&s.id) {
             None => create(&mut ops),
-            Some(e) if e.private != s.private || e.container != s.container || e.tunnel != s.tunnel => {
+            Some(e) if e.url.is_empty() || e.private != s.private || e.container != s.container || e.tunnel != s.tunnel => {
                 closes.push(Op::Close { id: s.id.clone() });
                 create(&mut ops);
             }
@@ -368,8 +407,7 @@ pub fn plan(existing: &HashMap<String, PaneEntry>, specs: &[PaneSpec], fallback:
     closes
 }
 
-/// Record an operation in the registry (done *before* it is executed so that
-/// navigation callbacks fired during execution find the entry).
+/// Record a transition. Only create and navigate must precede native callbacks.
 pub fn commit(entries: &mut HashMap<String, PaneEntry>, op: &Op) {
     match op {
         Op::Create { id, url, private, container, tunnel, rect, show } => {

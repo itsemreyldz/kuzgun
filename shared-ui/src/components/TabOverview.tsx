@@ -4,8 +4,9 @@ import { thumbs } from '../lib/thumbs';
 import { shortUrl } from '../lib/telemetry';
 import { useUI } from '../store';
 import { Modal } from './ui';
-import { monogram } from './TabStrip';
-import { CloseIcon, EyeOffIcon, PlusIcon } from './icons';
+import { Monogram } from './Monogram';
+import { TabMark } from './TabStrip';
+import { CloseIcon, PlusIcon } from './icons';
 
 /** Picture the page that is on screen, then show the overview over it. */
 export async function openTabOverview(): Promise<void> {
@@ -41,17 +42,17 @@ export function TabOverview() {
                   useUI.getState().selectTab(tab.id);
                   close();
                 }}
-                className={`block w-full cursor-pointer overflow-hidden rounded-lg border text-left ${on ? 'border-accent ring-1 ring-accent' : 'border-line hover:border-line-strong'}`}
+                className={`block w-full cursor-pointer overflow-hidden rounded-xl text-left transition-colors duration-150 ${on ? 'bg-wash/[0.12]' : 'bg-wash/[0.045] hover:bg-wash/[0.08]'}`}
               >
                 {picture ? (
                   <img src={picture} alt="" className="aspect-[8/5] w-full object-cover" />
                 ) : (
-                  <span aria-hidden="true" className="grid aspect-[8/5] w-full place-items-center bg-wash/[0.05] font-mono text-lg font-semibold text-ink-dim">
-                    {tab.isPrivate ? <EyeOffIcon width={20} height={20} /> : monogram(tab)}
+                  <span aria-hidden="true" className="grid aspect-[8/5] w-full place-items-center text-ink-dim">
+                    {tab.isPrivate || tab.view || !tab.url ? <span className="flex scale-[2.4]"><TabMark t={tab} /></span> : <Monogram site={tab} className="h-11 w-11 rounded-xl text-lg" />}
                   </span>
                 )}
-                <span className="block truncate px-2 pt-1 text-xs">{tab.title}</span>
-                <span className="block truncate px-2 pb-1.5 font-mono text-[10px] text-ink-faint">{tab.view ? `kuzgun://${tab.view}` : tab.url ? shortUrl(tab.url) : tx('yeni sekme')}</span>
+                <span className={`block truncate px-3 pt-2 text-[13px] ${on ? 'font-semibold' : ''}`}>{tab.title}</span>
+                <span className="block truncate px-3 pb-2.5 text-[11px] text-ink-dim">{tab.view ? `kuzgun://${tab.view}` : tab.url ? shortUrl(tab.url) : tx('yeni sekme')}</span>
               </button>
               {!tab.pinned && (
                 <button
@@ -74,7 +75,7 @@ export function TabOverview() {
               useUI.getState().newTab();
               close();
             }}
-            className="grid aspect-[8/5] h-full min-h-24 w-full cursor-pointer place-items-center rounded-lg border border-dashed border-line text-ink-dim hover:border-line-strong hover:text-ink"
+            className="grid aspect-[8/5] h-full min-h-24 w-full cursor-pointer place-items-center rounded-xl bg-wash/[0.025] text-ink-dim transition-colors duration-150 hover:bg-wash/[0.06] hover:text-ink"
           >
             <PlusIcon width={22} height={22} />
           </button>

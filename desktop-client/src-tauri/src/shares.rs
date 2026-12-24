@@ -3,7 +3,7 @@
 use crate::{open_vault, AppState, CmdError, CmdResult, VaultView};
 use core_vault::{memory::SecureBytes, quick_unlock, shares, Error as CoreError, Vault};
 use serde::Serialize;
-use std::{fs, path::Path, sync::atomic::Ordering};
+use std::{fs, path::Path};
 use tauri::{AppHandle, State};
 
 #[derive(Serialize)]
@@ -36,19 +36,21 @@ pub fn shares_status(state: State<'_, AppState>) -> Option<SharesStatus> {
 #[tauri::command]
 pub async fn shares_create(state: State<'_, AppState>, password: String, needed: u8, total: u8) -> CmdResult<Vec<String>> {
     let password = SecureBytes::from_string(password);
-    if !state.with_vault(|v| Ok(v.matches(password.expose())?))? {
-        return Err(CoreError::Decrypt.into());
-    }
-    let made = shares::split(password.expose(), needed, total)?;
-    fs::write(folder(&state).join(shares::FILE), &made.file).map_err(|e| CmdError::new("io", e.to_string()))?;
-    Ok(made.shares.iter().map(|s| s.to_string()).collect())
+    state.with_vault(|v| {
+        if !v.matches(password.expose())? { return Err(CoreError::Decrypt.into()); }
+        let made = shares::split(password.expose(), needed, total)?;
+        crate::autolock::write_credential(&v.dir().join(shares::FILE), &made.file)?;
+        Ok(made.shares.iter().map(|s| s.to_string()).collect())
+    })
 }
 
 #[tauri::command]
 pub async fn shares_remove(app: tauri::AppHandle) -> CmdResult<()> {
     crate::vault_commands::off_main(&app, |state| {
-        state.with_vault(|_| Ok(()))?;
-        let _ = fs::remove_file(folder(state).join(shares::FILE));
+        state.with_vault(|v| {
+            let _ = fs::remove_file(v.dir().join(shares::FILE));
+            Ok(())
+        })?;
         Ok(())
     })
     .await
@@ -67,6 +69,7 @@ fn explain(error: CoreError) -> CmdError {
 /// used, and everything else that held the old password, stop working.
 #[tauri::command]
 pub async fn shares_recover(app: AppHandle, state: State<'_, AppState>, parts: Vec<String>, new_password: String) -> CmdResult<VaultView> {
+    let parts = zeroize::Zeroizing::new(parts);
     let new_password = SecureBytes::from_string(new_password);
     crate::hello::superseded();
     if new_password.expose().is_empty() || parts.len() > usize::from(shares::MAX_SHARES) {
@@ -78,7 +81,6 @@ pub async fn shares_recover(app: AppHandle, state: State<'_, AppState>, parts: V
         let typed: Vec<&str> = parts.iter().map(String::as_str).collect();
         shares::join(&file, &typed).map_err(explain)?
     };
-    state.decoy_session.store(false, Ordering::SeqCst);
     let out = open_vault(&app, &state, move |dir| {
         let mut vault = Vault::unlock(dir.clone(), &old)?;
         vault.change_password(new_password.expose())?;

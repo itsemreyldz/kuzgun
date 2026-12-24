@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "KUZGUN",
-  "version": "2.0.1",
+  "version": "3.0.0",
   "identifier": "com.kuzgun.browser",
   "build": {
     "frontendDist": "../../shared-ui/dist",
@@ -14,7 +14,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "KUZGUN",
+        "title": "KUZGUN Lykia",
         "width": 1280,
         "height": 800,
         "minWidth": 900,
@@ -29,7 +29,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; frame-src 'none'; form-action 'none'"
     }
   },
   "bundle": {
@@ -45,12 +45,11 @@
     "createUpdaterArtifacts": true,
     "category": "Utility",
     "fileAssociations": [
-      { "ext": ["pdf"], "name": "KUZGUN PDF", "description": "PDF", "role": "Viewer" },
-      { "ext": ["html", "htm"], "name": "KUZGUN HTML", "description": "HTML", "role": "Viewer" },
       { "ext": ["kuzgun-vault"], "name": "KUZGUN Vault", "description": "KUZGUN", "role": "Editor" }
     ],
-    "shortDescription": "KUZGUN — Zero Trace. Pure Speed.",
-    "longDescription": "KUZGUN is a local-first, end-to-end encrypted, serverless browser OS. İz Bırakma. Görünmez Kal.",
+    "shortDescription": "KUZGUN — a local-first browser",
+    "longDescription": "KUZGUN is a browser that keeps its vault encrypted on this computer and has no server of its own.",
+    "publisher": "KUZGUN",
     "copyright": "© KUZGUN",
     "icon": [
       "icons/32x32.png",
@@ -62,7 +61,10 @@
     ],
     "windows": {
       "wix": {
-        "language": "tr-TR",
+        "version": "3.0.0",
+        "language": { "tr-TR": { "localePath": "installer/msi/tr-TR.wxl" } },
+        "fragmentPaths": ["installer/msi/offers.wxs"],
+        "componentRefs": ["KzOffers"],
         "bannerPath": "installer/banner.bmp",
         "dialogImagePath": "installer/dialog.bmp"
       },
@@ -70,10 +72,25 @@
         "installMode": "both",
         "languages": [
           "Turkish",
-          "English"
+          "English",
+          "German",
+          "Russian",
+          "Spanish",
+          "French"
         ],
+        "customLanguageFiles": {
+          "Turkish": "installer/nsis/Turkish.nsh",
+          "English": "installer/nsis/English.nsh",
+          "German": "installer/nsis/German.nsh",
+          "Russian": "installer/nsis/Russian.nsh",
+          "Spanish": "installer/nsis/Spanish.nsh",
+          "French": "installer/nsis/French.nsh"
+        },
+        "installerHooks": "installer/nsis/hooks.nsh",
         "displayLanguageSelector": true,
         "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico",
+        "uninstallerHeaderImage": "installer/header.bmp",
         "headerImage": "installer/header.bmp",
         "sidebarImage": "installer/sidebar.bmp",
         "compression": "lzma"

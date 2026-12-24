@@ -1,25 +1,40 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { inputClass, Switch } from '../../components/ui';
-import { SearchIcon } from '../../components/icons';
+import { SearchIcon, PaletteIcon, ShieldIcon, GlobeIcon, ActivityIcon, SyncIcon, GridIcon, LockIcon, ClockIcon, GearIcon, RefreshIcon, SplitIcon, StarIcon } from '../../components/icons';
 import { locale, tx } from '../../lib/lang';
 import type { Settings } from '../../lib/types';
 import { useUI } from '../../store';
 import { SECTIONS, type Row, type Section } from './sections';
 
+const sectionIcons: Record<string, typeof SearchIcon> = {
+  look: PaletteIcon, layout: SplitIcon, privacy: ShieldIcon, search: SearchIcon, browsing: GlobeIcon,
+  speed: ActivityIcon, network: SyncIcon, workspaces: GridIcon, vault: LockIcon,
+  updates: RefreshIcon, snoozed: ClockIcon, app: GearIcon, about: StarIcon,
+};
+
+function SectionIcon({ id }: { id: string }) {
+  const Icon = sectionIcons[id] ?? GearIcon;
+  return <Icon aria-hidden="true" width={16} height={16} />;
+}
+
 const rowId = (row: Row) => (row.kind === 'custom' ? row.id : row.key);
 
-/** The sections and rows whose words contain every word of the search. */
+/** The sections, groups and rows whose words contain every word of the search. */
 function matching(query: string): Section[] {
   const fold = (s: string) => s.toLocaleLowerCase(locale());
   const words = fold(query).split(/\s+/).filter(Boolean);
-  if (!words.length) return SECTIONS;
   return SECTIONS.map((section) => ({
     ...section,
-    rows: section.rows.filter((row) => {
-      const text = fold([tx(section.title), tx(row.label), row.hint ? tx(row.hint) : ''].join(' '));
-      return words.every((w) => text.includes(w));
-    }),
-  })).filter((s) => s.rows.length);
+    groups: section.groups
+      .map((group) => ({
+        ...group,
+        rows: group.rows.filter((row) => {
+          const text = fold([tx(section.title), group.title ? tx(group.title) : '', tx(row.label), row.hint ? tx(row.hint) : ''].join(' '));
+          return words.every((w) => text.includes(w));
+        }),
+      }))
+      .filter((group) => group.rows.length),
+  })).filter((s) => s.groups.length);
 }
 
 function SettingRow({ row, settings }: { row: Row; settings: Settings }) {
@@ -38,7 +53,7 @@ function SettingRow({ row, settings }: { row: Row; settings: Settings }) {
   }
   const options = row.options(settings);
   return (
-    <label className="flex min-h-11 items-center justify-between gap-4 py-1.5 text-[13px] font-medium">
+    <label className="kz-setting flex min-h-[52px] items-center justify-between gap-5 py-2.5 text-[13px] font-medium">
       <span className="min-w-0">
         {tx(row.label)}
         {row.hint && <span className="block text-xs font-normal text-ink-dim">{tx(row.hint)}</span>}
@@ -47,7 +62,7 @@ function SettingRow({ row, settings }: { row: Row; settings: Settings }) {
         value={settings[row.key]}
         disabled={row.off?.(settings)}
         onChange={(e) => set({ [row.key]: typeof settings[row.key] === 'number' ? Number(e.target.value) : e.target.value })}
-        className={`${inputClass} !w-40 shrink-0 disabled:opacity-40`}
+        className={`${inputClass} !w-44 shrink-0 disabled:opacity-40`}
       >
         {options.map(([value, label]) => (
           <option key={value} value={value}>
@@ -59,64 +74,78 @@ function SettingRow({ row, settings }: { row: Row; settings: Settings }) {
   );
 }
 
-/** `kuzgun://settings`: its own tab, with a section list, a search box and cards. */
+/** `kuzgun://settings`: its own tab. One section at a time; the search looks through all of them. */
 export default function SettingsPage() {
   const settings = useUI((s) => s.vault?.data.settings);
   const [query, setQuery] = useState('');
-  const [current, setCurrent] = useState(SECTIONS[0]!.id);
+  const asked = useUI((s) => s.settingsSection);
+  const [current, setCurrent] = useState(asked ?? SECTIONS[0]!.id);
+  const body = useRef<HTMLDivElement>(null);
+  // Whoever sent the user here named the section; from then on it is theirs to leave.
+  useEffect(() => {
+    if (!asked) return;
+    setCurrent(asked);
+    setQuery('');
+    useUI.setState({ settingsSection: null });
+  }, [asked]);
   if (!settings) return null;
-  const sections = matching(query);
+  const searching = !!query.trim();
+  const sections = searching ? matching(query) : SECTIONS.filter((s) => s.id === current);
   const go = (id: string) => {
     setCurrent(id);
     setQuery('');
-    // After the cleared search has brought every section back.
-    requestAnimationFrame(() => document.getElementById(`settings-${id}`)?.scrollIntoView?.({ block: 'start' }));
+    if (body.current) body.current.scrollTop = 0;
   };
 
   return (
     <section aria-label={tx('Ayarlar')} data-testid="settings" className="flex h-full min-h-0 flex-col bg-obsidian md:flex-row">
-      <nav aria-label={tx('Ayar bölümleri')} className="shrink-0 overflow-x-auto border-b border-line p-2 md:w-56 md:overflow-y-auto md:border-r md:border-b-0 md:p-3">
-        <h1 className="mb-3 hidden px-2 text-lg font-semibold md:block">{tx('Ayarlar')}</h1>
-        <ul className="flex gap-1 md:flex-col">
+      <nav aria-label={tx('Ayar bölümleri')} className="kz-settings-nav shrink-0 overflow-x-auto border-b border-line p-2 md:w-60 md:overflow-y-auto md:border-b-0 md:py-6 md:pr-2 md:pl-5">
+        <h1 className="mb-4 hidden px-3 text-[22px] font-semibold md:block">{tx('Ayarlar')}</h1>
+        <ul className="flex gap-0.5 md:flex-col">
           {SECTIONS.map((s) => (
             <li key={s.id} className="shrink-0">
               <button
                 type="button"
-                aria-current={!query && current === s.id ? 'true' : undefined}
+                aria-current={!searching && current === s.id ? 'true' : undefined}
                 onClick={() => go(s.id)}
-                className="w-full cursor-pointer rounded-md px-2.5 py-1.5 text-left text-[13px] whitespace-nowrap text-ink-dim hover:bg-wash/5 hover:text-ink aria-[current]:bg-wash/8 aria-[current]:text-ink"
+                className="flex w-full cursor-pointer items-center gap-2.5 kz-menu-row rounded-lg px-3 py-2 text-left text-[13px] whitespace-nowrap text-ink-dim hover:bg-wash/5 hover:text-ink aria-[current]:bg-wash/8 aria-[current]:font-semibold aria-[current]:text-ink"
               >
-                {tx(s.title)}
+                <SectionIcon id={s.id} />{tx(s.title)}
               </button>
             </li>
           ))}
         </ul>
       </nav>
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-[820px] px-4 py-4 md:px-6">
+      <div ref={body} className="min-h-0 flex-1 overflow-y-auto">
+        <div className="w-full max-w-[760px] px-4 py-4 md:px-8 md:py-6">
           <div className="sticky top-0 z-10 -mx-1 bg-obsidian px-1 pb-3">
             <div className="relative">
-              <SearchIcon aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-faint" />
+              <SearchIcon aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-ink-faint" width={16} height={16} />
               <input
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 aria-label={tx('Ayarlarda ara')}
                 placeholder={tx('Ayarlarda ara')}
-                className="h-10 w-full rounded-lg border border-line-strong bg-surface pr-3 pl-9 text-[13px] placeholder:text-ink-faint"
+                className="kz-field kz-tray h-10 w-full rounded-xl pr-3 pl-10 text-[13px] placeholder:text-ink-faint"
               />
             </div>
           </div>
           {sections.length === 0 && <p className="py-6 text-center text-sm text-ink-dim">{tx('Aramanızla eşleşen ayar yok.')}</p>}
           {sections.map((section) => (
-            <div key={section.id} id={`settings-${section.id}`} className="scroll-mt-16 pb-5">
-              <h2 className="pb-1.5 text-[13px] font-semibold">{tx(section.title)}</h2>
-              {section.note && <p className="pb-1.5 text-xs text-ink-dim">{tx(section.note)}</p>}
-              <div className="divide-y divide-line rounded-lg border border-line bg-surface px-4 py-1">
-                {section.rows.map((row) => (
-                  <SettingRow key={rowId(row)} row={row} settings={settings} />
-                ))}
-              </div>
+            <div key={section.id} id={`settings-${section.id}`} className="pt-1 pb-6">
+              <h2 className="kz-section-title px-1 pb-2.5">{tx(section.title)}</h2>
+              {section.note && <p className="-mt-1.5 px-1 pb-2.5 text-xs text-ink-dim">{tx(section.note)}</p>}
+              {section.groups.map((group) => (
+                <div key={rowId(group.rows[0]!)} className="mb-5">
+                  {group.title && <h3 className="kz-list-heading px-1 pb-1.5 text-ink-dim">{tx(group.title)}</h3>}
+                  <div className="kz-preferences kz-tray divide-y divide-line px-4">
+                    {group.rows.map((row) => (
+                      <SettingRow key={rowId(row)} row={row} settings={settings} />
+                    ))}
+                  </div>
+                </div>
+              ))}
             </div>
           ))}
         </div>

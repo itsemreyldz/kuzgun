@@ -24,8 +24,8 @@ export const popup = {
     return bridge.popupOpen(kind, box(at), payload);
   },
 
-  close(): Promise<void> {
-    return bridge.popupClose();
+  close(serial: number): Promise<void> {
+    return bridge.popupClose(serial);
   },
 
   /** Hear a choice made in a popup. Returns the way to stop listening. */

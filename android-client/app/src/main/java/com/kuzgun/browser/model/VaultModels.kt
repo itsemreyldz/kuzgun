@@ -39,7 +39,7 @@ data class Settings(
     @SerialName("high_contrast") val highContrast: Boolean = false,
     @SerialName("dpi_optimize") val dpiOptimize: Boolean = false,
     @SerialName("extensions_enabled") val extensionsEnabled: Boolean = false,
-    @SerialName("show_status_bar") val showStatusBar: Boolean = true,
+    @SerialName("show_status_bar") val showStatusBar: Boolean = false,
     @SerialName("strip_tracking") val stripTracking: Boolean = true,
     @SerialName("lookalike_warning") val lookalikeWarning: Boolean = true,
     @SerialName("capture_guard") val captureGuard: Boolean = true,
@@ -63,15 +63,33 @@ data class Settings(
     @SerialName("parcel_card") val parcelCard: Boolean = false,
     @SerialName("restore_session") val restoreSession: Boolean = false,
     @SerialName("home_hidden") val homeHidden: List<String> = emptyList(),
+    @SerialName("home_order") val homeOrder: List<String> = emptyList(),
+    @SerialName("home_wide") val homeWide: List<String> = emptyList(),
     @SerialName("download_limit_kbps") val downloadLimitKbps: Int = 0,
     @SerialName("clipboard_links") val clipboardLinks: Boolean = true,
     @SerialName("recall") val recall: Boolean = false,
-    @SerialName("compact_bar") val compactBar: Boolean = false,
+    @SerialName("compact_bar") val compactBar: Boolean = true,
     @SerialName("bookmarks_bar") val bookmarksBar: Boolean = false,
     /** "session", "5m", "15m", "30m", "1h" or "on_close" (desktop lock choices; mirrored). */
     @SerialName("auto_lock") val autoLock: String = "on_close",
     @SerialName("clipboard_clear_secs") val clipboardClearSecs: Int = 0,
     val workspaces: Map<String, WorkspacePrefs> = emptyMap(),
+    val ring: List<String> = listOf("private", "summarize", "xray", "ghost"),
+    val toolbar: List<String> = listOf("lock"),
+    @SerialName("tab_width") val tabWidth: Int = 208,
+    @SerialName("rail_width") val railWidth: Int = 224,
+    @SerialName("panel_width") val panelWidth: Int = 400,
+    @SerialName("peek_alt_click") val peekAltClick: Boolean = true,
+    @SerialName("mini_links") val miniLinks: Boolean = false,
+    @SerialName("site_rules") val siteRules: List<SiteRule> = emptyList(),
+    @SerialName("duplicate_hint") val duplicateHint: Boolean = true,
+    @SerialName("auto_pip") val autoPip: Boolean = false,
+    @SerialName("tab_islands") val tabIslands: Boolean = false,
+    @SerialName("never_sleep") val neverSleep: List<String> = emptyList(),
+    @SerialName("battery_saver") val batterySaver: Boolean = true,
+    @SerialName("heavy_alert") val heavyAlert: Boolean = false,
+    @SerialName("update_download") val updateDownload: Boolean = true,
+    @SerialName("update_metered") val updateMetered: Boolean = false,
 )
 
 @Serializable
@@ -79,6 +97,19 @@ data class WorkspacePrefs(
     @SerialName("bookmarks_bar") val bookmarksBar: Boolean? = null,
     val accent: String? = null,
     val isolated: Boolean = false,
+    val preset: String? = null,
+    @SerialName("light_preset") val lightPreset: String? = null,
+    val wallpaper: String? = null,
+)
+
+/** Where the desktop opens a site (mirrored). */
+@Serializable
+data class SiteRule(
+    val host: String = "",
+    val subdomains: Boolean = false,
+    val space: String = "",
+    val container: String = "",
+    val exempt: Boolean = false,
 )
 
 @Serializable
@@ -87,18 +118,61 @@ enum class DecoyKind {
     @SerialName("weather") Weather,
 }
 
+/** The picture behind the desktop's new tab page (mirrored). */
+@Serializable
+data class Wallpaper(
+    val id: String = "",
+    val x: Int = 50,
+    val y: Int = 50,
+    val scale: Int = 100,
+    val brightness: Int = 100,
+    val dim: Int = 0,
+    val saturation: Int = 100,
+    val blur: Int = 0,
+    val hue: Int? = null,
+    val light: Int = 50,
+)
+
+/** What moves behind the desktop's new tab page (mirrored). */
+@Serializable
+data class Atmosphere(
+    val id: String = "",
+    val density: Int = 50,
+    val speed: Int = 50,
+    val wind: Int = 10,
+    val touch: Boolean = true,
+    val play: Boolean = false,
+)
+
 @Serializable
 data class Theme(
     /** Desktop surface palette; mirrored so that saving the theme here does not reset it. */
-    val preset: String = "onyx",
+    val preset: String = "graphite",
+    @SerialName("light_preset") val lightPreset: String = "porcelain",
     /** "light", "obsidian" or "system" (desktop; mirrored). */
-    val mode: String = "obsidian",
-    val accent: String = "#10B981",
+    val mode: String = "system",
+    @SerialName("accent_auto") val accentAuto: Boolean = true,
+    val accent: String = "#345FE5",
     @SerialName("ghost_accent") val ghostAccent: String = "#E11D48",
     @SerialName("glass_opacity") val glassOpacity: Float = 0.92f,
     @SerialName("glass_blur") val glassBlur: Int = 24,
     @SerialName("site_tint") val siteTint: Boolean = true,
-)
+    val tone: String = "site",
+    val motion: String = "balanced",
+    val density: String = "balanced",
+    val corners: String = "soft",
+    @SerialName("text_size") val textSize: Int = 100,
+    val wallpaper: Wallpaper = Wallpaper(id = "lykia"),
+    val atmosphere: Atmosphere = Atmosphere(),
+) {
+    /** The phone is always dark: "the theme's own accent" is the dark default's, not the deeper one drawn for light pages. */
+    val shownAccent: String get() = if (accentAuto) DARK_ACCENT else accent
+
+    companion object {
+        /** Graphite's accent (`shared-ui/src/lib/themes.ts`). */
+        const val DARK_ACCENT = "#86A6FF"
+    }
+}
 
 @Serializable
 data class Bookmark(

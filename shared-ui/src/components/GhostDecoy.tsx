@@ -112,7 +112,7 @@ export function GhostDecoy() {
         </main>
       )}
 
-      <footer className="mx-auto max-w-4xl px-4 pb-8 pt-2 text-xs text-stone-500">{tx('© {0} Tüm hakları saklıdır.', now.getFullYear())}</footer>
+      <footer className="mx-auto max-w-4xl px-4 pb-8 pt-2 text-xs text-stone-600">{tx('© {0} Tüm hakları saklıdır.', now.getFullYear())}</footer>
     </div>
   );
 }

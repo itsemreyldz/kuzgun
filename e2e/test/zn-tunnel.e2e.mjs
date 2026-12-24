@@ -80,7 +80,7 @@ describe('KUZGUN desktop — tab tunnel', function () {
     await new Promise((done) => stun.bind(0, '127.0.0.1', done));
     proxy = socks();
     socksPort = await listen(proxy);
-    app = await startStandalone(PASSWORD, { name: 'tunnel', port: 0 });
+    app = await startStandalone(PASSWORD, { name: 'tunnel', port: 0, twoRows: true });
     await app.call('addons_set', { id: 'tunnel', on: true });
     await app.call('addon_tunnels_set', { tunnels: [{ id: 't1', name: 'Test', address: `socks5://127.0.0.1:${socksPort}` }] });
   });

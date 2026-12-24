@@ -14,7 +14,7 @@ pub const MAX_BOOKMARKS: usize = 5_000;
 pub const MAX_FOLDERS: usize = 100;
 pub const MAX_FOLDER_CHARS: usize = 60;
 pub const MAX_HISTORY: usize = 2_000;
-pub const MAX_SESSION_TABS: usize = 64;
+pub const MAX_SESSION_TABS: usize = 300;
 pub const MAX_SYNC_MARKS: usize = 20_000;
 const MAX_TITLE_CHARS: usize = 200;
 const MAX_TAG_LEN: usize = 24;
@@ -201,9 +201,9 @@ const MAX_COVER_LEN: usize = 60_000;
 pub const MAX_DOCK_APPS: usize = 4;
 const KEPT_DAYS: u32 = 14;
 /// Work spaces besides the everyday one.
-const SPACES: [&str; 4] = ["work", "school", "research", "game"];
+pub(crate) const SPACES: [&str; 6] = ["work", "school", "research", "game", "dev", "finance"];
 /// Containers kept between sessions (temporary tabs are never saved).
-const CONTAINERS: [&str; 3] = ["work", "personal", "shopping"];
+pub(crate) const CONTAINERS: [&str; 3] = ["work", "personal", "shopping"];
 
 /// A cover is a small picture carried inside the address itself, so showing it
 /// never asks any server for anything.
@@ -243,7 +243,7 @@ pub fn dock_add(data: &mut VaultData, title: &str, url: &str) -> Result<()> {
     if data.dock.len() >= MAX_DOCK_APPS {
         return Err(Error::InvalidInput("the dock is full"));
     }
-    data.dock.push(DockApp { url: checked.url, title: checked.title });
+    data.dock.push(DockApp { url: checked.url, title: checked.title, space: String::new() });
     Ok(())
 }
 
@@ -254,16 +254,17 @@ pub fn dock_remove(data: &mut VaultData, url: &str) {
 pub const MAX_PINS: usize = 12;
 pub const MAX_FEEDS: usize = 12;
 
-/// Replace the pinned sites with this ordered list; repeats are dropped.
+/// Replace the pinned sites with this ordered list; repeats within a work space are dropped.
 pub fn set_pins(data: &mut VaultData, pins: &[DockApp]) -> Result<()> {
     let mut out: Vec<DockApp> = Vec::new();
     for pin in pins {
         let checked = Bookmark::checked(&pin.title, &pin.url, 0)?;
-        if !out.iter().any(|p| p.url == checked.url) {
-            out.push(DockApp { url: checked.url, title: checked.title });
+        let space = if SPACES.contains(&pin.space.as_str()) { pin.space.clone() } else { String::new() };
+        if !out.iter().any(|p| p.url == checked.url && p.space == space) {
+            out.push(DockApp { url: checked.url, title: checked.title, space });
         }
     }
-    if out.len() > MAX_PINS {
+    if out.iter().any(|pin| out.iter().filter(|p| p.space == pin.space).count() > MAX_PINS) {
         return Err(Error::InvalidInput("too many pinned sites"));
     }
     data.pins = out;
@@ -278,7 +279,7 @@ pub fn feed_add(data: &mut VaultData, title: &str, url: &str) -> Result<()> {
     if data.feeds.len() >= MAX_FEEDS {
         return Err(Error::InvalidInput("too many news feeds"));
     }
-    data.feeds.push(DockApp { url: checked.url, title: checked.title });
+    data.feeds.push(DockApp { url: checked.url, title: checked.title, space: String::new() });
     Ok(())
 }
 
@@ -380,14 +381,19 @@ pub fn remove_history(data: &mut VaultData, url: &str) {
 
 // ───────────────────────────── session ─────────────────────────────
 
+const MAX_GROUP_CHARS: usize = 40;
+
 fn valid_tag(tag: &str) -> bool {
     !tag.is_empty() && tag.len() <= MAX_TAG_LEN && tag.bytes().all(|b| b.is_ascii_lowercase() || b == b'-')
 }
 
 /// Replace the saved session. Non-web entries are dropped, not rejected.
 pub fn set_session(data: &mut VaultData, tabs: Vec<SessionTab>) {
-    data.session = tabs
-        .into_iter()
+    data.session = clean_tabs(tabs);
+}
+
+pub(crate) fn clean_tabs(tabs: Vec<SessionTab>) -> Vec<SessionTab> {
+    tabs.into_iter()
         .filter(|t| is_web_url(&t.url))
         .take(MAX_SESSION_TABS)
         .map(|t| SessionTab {
@@ -396,9 +402,10 @@ pub fn set_session(data: &mut VaultData, tabs: Vec<SessionTab>) {
             space: if SPACES.contains(&t.space.as_str()) { t.space } else { String::new() },
             container: if CONTAINERS.contains(&t.container.as_str()) { t.container } else { String::new() },
             tunnel: if crate::addons::tunnel_id_ok(&t.tunnel) { t.tunnel } else { String::new() },
+            group: t.group.trim().chars().filter(|c| !c.is_control()).take(MAX_GROUP_CHARS).collect(),
             ..t
         })
-        .collect();
+        .collect()
 }
 
 // ───────────────────────────── per-site shield ─────────────────────────────
@@ -469,6 +476,7 @@ mod card_tests {
             space: space.into(),
             container: String::new(),
             tunnel: String::new(),
+            group: String::new(),
         };
         set_session(&mut data, vec![tab("work"), tab("ghost"), tab("yok"), tab("")]);
         let kept: Vec<&str> = data.session.iter().map(|t| t.space.as_str()).collect();

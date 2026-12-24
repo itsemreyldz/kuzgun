@@ -37,11 +37,14 @@ describe('KUZGUN desktop — keyboard and contrast', function () {
     }
   });
   after(async () => {
-    await settings(async () => {
-      await toggleSetting('Klavye kipi');
-      await toggleSetting('Yüksek kontrast');
-    });
-    site.close();
+    try {
+      await settings(async () => {
+        await toggleSetting('Klavye kipi');
+        await toggleSetting('Yüksek kontrast');
+      });
+    } finally {
+      await site?.close();
+    }
   });
 
   it('draws stronger lines in high contrast', async () => {

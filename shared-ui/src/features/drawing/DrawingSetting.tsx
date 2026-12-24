@@ -1,0 +1,62 @@
+// How pages are drawn on this computer. Kept beside the vault, not in it (see drawing.rs).
+import { useEffect, useState } from 'react';
+import { Button, inputClass } from '../../components/ui';
+import { bridge } from '../../lib/bridge';
+import { tx } from '../../lib/lang';
+import type { Drawing, DrawingChoice } from '../../lib/types';
+import { useUI } from '../../store';
+
+const CHOICES: [DrawingChoice, () => string][] = [
+  ['auto', () => tx('Otomatik')],
+  ['optimized', () => tx('Optimize')],
+  ['compatible', () => tx('Uyumluluk')],
+];
+
+const MEANING: Record<DrawingChoice, () => string> = {
+  auto: () => tx('Açılışta ekran okuyucu gibi bir yardımcı araç çalışıyorsa Uyumluluk, çalışmıyorsa Optimize kullanılır.'),
+  optimized: () => tx('Uzun kullanımda Windows’un yazı girişinde bellek birikmez. Ekran okuyucu ve sesle denetim odaktaki öğeyi bulamayabilir.'),
+  compatible: () => tx('Yardımcı araçlarla en uyumlu yol. Çok sayfa açılınca Windows’un yazı girişi, oturum kapanana dek bellek biriktirir.'),
+};
+
+export function DrawingSetting() {
+  const [state, setState] = useState<Drawing | null>(null);
+  useEffect(() => {
+    const look = () => void bridge.drawingState().then(setState, () => {});
+    look();
+    // A reader may have been started, or closed, in the meantime.
+    const unlisten = bridge.onAppFocus(look);
+    return () => void unlisten.then((stop) => stop());
+  }, []);
+  if (!state) return null;
+
+  const choose = (choice: DrawingChoice) =>
+    void bridge.drawingChoose(choice).then(setState, () => useUI.setState({ toast: tx('Ayar kaydedilemedi.') }));
+
+  return (
+    <>
+      <label className="flex min-h-11 items-center justify-between gap-4 py-1.5 text-[13px] font-medium">
+        <span className="min-w-0">
+          {tx('Sayfa çizimi')}
+          <span className="block text-xs font-normal text-ink-dim">
+            {state.optimized ? tx('Şu an: Optimize') : tx('Şu an: Uyumluluk')}
+            {state.assisted && ` · ${tx('yardımcı araç çalışıyor')}`}
+          </span>
+        </span>
+        <select value={state.choice} onChange={(e) => choose(e.target.value as DrawingChoice)} className={`${inputClass} !w-52 shrink-0`}>
+          {CHOICES.map(([value, label]) => (
+            <option key={value} value={value}>
+              {label()}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className="pb-2 text-xs leading-relaxed text-ink-dim">{MEANING[state.choice]()}</p>
+      {state.next !== state.optimized && (
+        <div className="flex min-h-11 items-center justify-between gap-3" role="status">
+          <span className="text-xs text-warn">{tx('Yeniden başlatınca geçerli olur')}</span>
+          <Button onClick={() => void bridge.appRelaunch()}>{tx('Şimdi yeniden başlat')}</Button>
+        </div>
+      )}
+    </>
+  );
+}

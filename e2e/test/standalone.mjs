@@ -1,11 +1,11 @@
 // A second copy of the app launched WITHOUT WebDriver and driven over the DevTools protocol.
 // Two things cannot be tested under WebDriver: Google never finishes its bot check there, and
-// msedgedriver forces every webview into one profile folder, while KUZGUN keeps its own screen
-// and the web pages in separate profiles when extensions are on.
+// msedgedriver forces every webview into one profile, while KUZGUN keeps its own screen
+// and the web pages in separate profiles of one browser process.
 import { execFileSync, spawn } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ROOT, sleep, until } from './helpers.mjs';
+import { programUnderTest, ROOT, sleep, TWO_ROWS, until, RUN } from './helpers.mjs';
 
 export function connect(url) {
   const ws = new WebSocket(url);
@@ -13,21 +13,28 @@ export function connect(url) {
   let id = 0;
   ws.onmessage = (m) => {
     const msg = JSON.parse(m.data);
-    waiting.get(msg.id)?.(msg);
+    const answer = waiting.get(msg.id);
+    waiting.delete(msg.id);
+    answer?.(msg);
   };
   const send = (method, params = {}) =>
     new Promise((resolve) => {
+      // A closed socket drops what is sent without a word: whoever asked would wait for ever.
+      if (ws.readyState !== WebSocket.OPEN) return resolve({});
       waiting.set(++id, resolve);
       ws.send(JSON.stringify({ id, method, params }));
     });
   const evaluate = async (expression) => {
     const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
-    if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description);
+    if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description ?? JSON.stringify(r.result.exceptionDetails));
     return r.result?.result?.value;
   };
   return new Promise((resolve, reject) => {
     // The app may exit before answering (it restarts or closes itself).
-    ws.onclose = () => waiting.forEach((answer) => answer({}));
+    ws.onclose = () => {
+      waiting.forEach((answer) => answer({}));
+      waiting.clear();
+    };
     ws.onopen = () => resolve({ send, evaluate, close: () => ws.close() });
     ws.onerror = () => reject(new Error('DevTools connection failed'));
   });
@@ -42,22 +49,29 @@ const find = (selector) =>
 /**
  * Start a fresh portable app in `run/<name>` with its own empty vault; returns helpers to drive it.
  * `env` adds to the app's environment. `port` is the DevTools port; 0 lets each browser process pick
- * its own (needed when the app restarts itself or runs two profiles), but Chromium then reports
- * `navigator.webdriver`, which Google refuses.
+ * its own (needed when the app restarts itself or opens a container), but Chromium then reports
+ * `navigator.webdriver`, which Google refuses. `drawing` is how pages are drawn (drawing.rs); without it, what a new
+ * computer gets, unless the whole run asks for one with KUZGUN_E2E_DRAWING. `twoRows` puts the vault in the arrangement of 2.x before its first use.
  */
-export async function startStandalone(password, { name = 'standalone', env = {}, port = 9377 } = {}) {
-  const dir = join(ROOT, 'run', name);
+export async function startStandalone(password, { name = 'standalone', env = {}, port = 0, beforeCreate, program, twoRows = false, drawing = process.env.KUZGUN_E2E_DRAWING } = {}) {
+  const dir = join(RUN, name);
   const exe = join(dir, 'kuzgun-desktop.exe');
   const data = join(dir, 'KuzgunData');
   // A copy stopped a moment ago may still be letting go of its files.
   rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
   mkdirSync(dir, { recursive: true });
-  copyFileSync(join(ROOT, '..', 'target', 'debug', 'kuzgun-desktop.exe'), exe);
+  copyFileSync(program ?? programUnderTest(), exe);
+  if (drawing) {
+    mkdirSync(data, { recursive: true });
+    writeFileSync(join(data, 'pages.drawing'), drawing);
+  }
 
   const environment = {
     ...process.env,
     KUZGUN_PORTABLE: '1',
     KUZGUN_E2E_SECOND_INSTANCE: '1',
+    // As in hooks.mjs: another program coming to the front does not close this copy's menus.
+    KUZGUN_E2E_KEEP_MENUS: '1',
     KUZGUN_E2E_IMPORT_ROOT: join(dir, 'no-browsers'),
     WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}`,
     ...env,
@@ -78,23 +92,23 @@ export async function startStandalone(password, { name = 'standalone', env = {},
   const stop = () => {
     for (const pid of pids()) {
       try {
-        execFileSync('taskkill', ['/F', '/PID', String(pid), '/T'], { stdio: 'ignore' });
-      } catch {
-        /* already gone */
+        // Only the process whose executable path was matched above. A tree
+        // kill requires privileges that a Windows AppContainer does not have.
+        process.kill(pid);
+      } catch (error) {
+        if (error.code !== 'ESRCH') throw error;
       }
     }
   };
 
   const portFile = (folder) => join(data, folder, 'EBWebView', 'DevToolsActivePort');
-  const forgetPorts = () => ['webview', 'webview-ui'].forEach((folder) => rmSync(portFile(folder), { force: true }));
-  /** With port 0 the chosen one is written into the profile of KUZGUN's own screen. */
+  const forgetPorts = () => rmSync(portFile('webview'), { force: true });
+  /** With port 0 the browser process writes the chosen one into its data folder. */
   const chosenPort = () => {
-    // That screen has its own profile while extensions are on.
-    const folder = existsSync(join(data, 'extensions.on')) ? 'webview-ui' : 'webview';
-    return readFileSync(portFile(folder), 'utf8').split('\n')[0].trim();
+    return readFileSync(portFile('webview'), 'utf8').split('\n')[0].trim();
   };
-  const targets = async () => {
-    const all = await (await fetch(`http://127.0.0.1:${port || chosenPort()}/json`)).json();
+  const targets = async (endpoint = port || chosenPort()) => {
+    const all = await (await fetch(`http://127.0.0.1:${endpoint}/json`)).json();
     return all.filter((t) => t.type === 'page');
   };
 
@@ -134,22 +148,27 @@ export async function startStandalone(password, { name = 'standalone', env = {},
     await shell.send('Input.dispatchKeyEvent', { type: 'keyUp', ...key });
   };
   const unlock = async () => {
-    await type('//label[normalize-space()="Ana parola"]/../input', password);
+    await type('input[type=password]', password);
     await click('//button[normalize-space()="Kasayı aç"]');
     await waitFor('[data-testid="browser"]', 90000);
   };
 
   /**
    * Start again and open the vault. `press` makes the app restart itself (its own button);
-   * without it the process is ended and started anew. `open: false` leaves the lock screen alone
+   * without it KUZGUN is closed and started anew, or cut off first (`crash`). `open: false` leaves the lock screen alone
    * (a vault left as a session opens by itself).
    */
-  const restart = async (press, { open = true } = {}) => {
+  const restart = async (press, { open = true, crash = false } = {}) => {
     const old = pids();
     if (press) {
       forgetPorts();
       await press();
     } else {
+      if (!crash) {
+        await call('e2e_exit').catch(() => {});
+        await until('an ordinary end', () => !pids().some((p) => old.includes(p)), { timeout: 8000 }).catch(() => {});
+      }
+      shell?.close();
       stop();
     }
     await until('old process gone', () => !pids().some((p) => old.includes(p)), { timeout: 20000, interval: 500 });
@@ -165,14 +184,17 @@ export async function startStandalone(password, { name = 'standalone', env = {},
   try {
     launch();
     await attach();
-    await call('vault_create', { password });
+    if (beforeCreate) await beforeCreate({ send: shell.send, evaluate: shell.evaluate, click, type, waitFor, pid: () => pids()[0] });
+    // The first run may have made it by itself.
+    if (!(await call('app_info')).vault_exists) await call('vault_create', { password });
+    if (twoRows) await call('vault_update_settings', { settings: { ...(await call('vault_snapshot')).data.settings, ...TWO_ROWS } });
   } catch (e) {
     stop();
     throw e;
   }
 
   return {
-    stop,
+    stop: () => { shell?.close(); stop(); },
     pids,
     call,
     click,
@@ -180,16 +202,25 @@ export async function startStandalone(password, { name = 'standalone', env = {},
     enter,
     waitFor,
     restart,
+    /** Connect again after KUZGUN's own screen was replaced (`fresh`: by a new engine process). */
+    async reattach(fresh = false) {
+      if (fresh) forgetPorts();
+      await attach();
+    },
+    data,
+    exe,
     evaluate: (expression) => shell.evaluate(expression),
     /** A raw DevTools command to KUZGUN's own screen (keys, screenshots). */
     send: (method, params) => shell.send(method, params),
     /** Open `url` in a native page and return a handle once a page of `host` exists. */
-    async open(url, host, extra = {}) {
+    async open(url, host, extra = {}, profile = 'webview') {
       await call('panes_sync', { panes: [{ id: 'standalone', url, private: false, rect: { x: 0, y: 81, w: 1200, h: 700 }, ...extra }] });
-      const target = await until(`page on ${host}`, async () => (await targets()).find((t) => new URL(t.url).hostname.includes(host)), { timeout: 30000 });
+      // The engine writes the file only for a port it chose itself.
+      const pages = async () => targets(port || readFileSync(portFile(profile), 'utf8').split('\n')[0].trim());
+      const target = await until(`page on ${host}`, async () => (await pages().catch(() => [])).find((t) => !t.url.includes('tauri.localhost') && new URL(t.url).hostname.includes(host)), { timeout: 30000 });
       const page = await connect(target.webSocketDebuggerUrl);
       return {
-        url: async () => (await targets()).find((t) => t.id === target.id)?.url ?? '',
+        url: async () => (await pages()).find((t) => t.id === target.id)?.url ?? '',
         evaluate: page.evaluate,
         send: page.send,
         screenshot: async () => (await page.send('Page.captureScreenshot', { format: 'png' })).result?.data,

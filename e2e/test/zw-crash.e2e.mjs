@@ -33,7 +33,7 @@ describe('KUZGUN desktop — one page process fails', function () {
       res.end(`<!doctype html><meta charset="utf-8"><title>${req.headers.host}</title><body>sayfa ${req.headers.host}</body>`);
     });
     port = await new Promise((done) => site.listen(0, '127.0.0.1', () => done(site.address().port)));
-    app = await startStandalone(PASSWORD, { name: 'crash', port: 0 });
+    app = await startStandalone(PASSWORD, { name: 'crash', port: 0, twoRows: true });
     await app.restart();
     await open(`http://127.0.0.1:${port}/`);
     first = await paneOf('127.0.0.1');
@@ -76,7 +76,7 @@ describe('KUZGUN desktop — a page stops answering', function () {
       res.end('<!doctype html><meta charset="utf-8"><title>donar</title><body style="margin:0"><button style="width:300px;height:300px">x</button><p id="m">canlı</p></body>');
     });
     where = await new Promise((done) => server.listen(0, '127.0.0.1', () => done(server.address().port)));
-    shell = await startStandalone(PASSWORD, { name: 'frozen', port: 0 });
+    shell = await startStandalone(PASSWORD, { name: 'frozen', port: 0, twoRows: true });
     await shell.restart();
     await shell.type('#address-bar', `http://127.0.0.1:${where}/`);
     await shell.enter();

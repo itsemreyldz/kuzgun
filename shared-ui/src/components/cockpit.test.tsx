@@ -1,14 +1,14 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../App';
 import { bridge, windowControls } from '../lib/bridge';
 import { buildSpecs, panes } from '../lib/panes';
 import { makeTab, resetUIForTests, useUI } from '../store';
 import { makeVault, resetBridgeMock, STATS } from '../test/bridgeMock';
 import type { Tab, VaultData } from '../lib/types';
-import { prefetchTarget } from './AddressBar';
 import { StatusBar, TopBar } from './Chrome';
+import { moreItems } from './MoreMenu';
 import { paletteItems, searchPalette } from './CommandPalette';
 
 vi.mock('../lib/bridge', async () => (await import('../test/bridgeMock')).bridgeModule);
@@ -16,6 +16,9 @@ vi.mock('../lib/bridge', async () => (await import('../test/bridgeMock')).bridge
 const b = vi.mocked(bridge);
 const wc = vi.mocked(windowControls);
 const tab = (id: string, url = '', over: Partial<Tab> = {}) => makeTab({ id, url, ...over });
+
+// The settings are a part of their own: how long the first import takes on a busy computer is not what is tested here.
+beforeAll(() => import('../features/settings/SettingsPage'));
 
 beforeEach(() => {
   resetBridgeMock();
@@ -40,7 +43,6 @@ async function bootApp(data: Partial<VaultData> = {}) {
   return userEvent.setup();
 }
 
-const activeView = () => useUI.getState().tabs.find((t) => t.id === useUI.getState().activeTabId)?.view;
 const bm = (id: string, title: string, url: string, folder = '') => ({ id, title, url, folder, created_ms: 1 });
 const visit = (url: string, title: string) => ({ url, title, last_visit_ms: Date.now(), visits: 3 });
 
@@ -120,11 +122,29 @@ describe('the compact bar', () => {
     for (const name of ['Bölünmüş görünüm', 'Tema Stüdyosu', 'Oyun Modu', 'Oturumu Temizle']) expect(screen.queryByRole('button', { name })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Diğer araçlar' }));
     const menu = await screen.findByRole('menu', { name: 'Diğer araçlar' });
-    // The two switches are checkable entries.
-    for (const name of ['Bölünmüş görünüm', 'Oyun Modu']) expect(within(menu).getByRole('menuitemcheckbox', { name })).toBeInTheDocument();
-    for (const name of ['Tema Stüdyosu', 'Oturumu Temizle']) expect(within(menu).getByRole('menuitem', { name })).toBeInTheDocument();
-    await user.click(within(menu).getByRole('menuitem', { name: 'Tema Stüdyosu' }));
+    const line = (name: string, role = 'menuitem') => within(menu).getByRole(role, { name });
+    expect(line('Oturumu Temizle')).toBeInTheDocument();
+    // The two switches are checkable entries, each in its group.
+    await user.click(line('Araçlar'));
+    expect(line('Oyun Modu', 'menuitemcheckbox')).toBeInTheDocument();
+    await user.click(line('Geri'));
+    await user.click(line('Görünüm'));
+    expect(line('Bölünmüş görünüm', 'menuitemcheckbox')).toBeInTheDocument();
+    await user.click(line('Tema Stüdyosu'));
     expect(useUI.getState().themeOpen).toBe(true);
+  });
+
+  it('is short, and leads to every command it ever had', () => {
+    unlocked([tab('a', 'https://site.example/')]);
+    const items = moreItems({ compact: true });
+    expect(items.length).toBeLessThanOrEqual(12);
+    const all = items.flatMap((i) => i.items ?? [i]);
+    expect(all.every((i) => i.run)).toBe(true);
+    expect(all.map((i) => i.label)).toEqual(expect.arrayContaining([
+      'Bölünmüş görünüm', 'Oyun Modu', 'Tema Stüdyosu', 'Oturumu Temizle', 'Yer imleri', 'Yer imleri çubuğu', 'Geçmiş', 'X-Ray aç/kapat', 'Sayfa araçları', 'Sayfayı özetle',
+      'Okuma görünümü', 'Yerel yardımcı', 'Sayfa ajanı', 'Medya ve sesli dinle', 'Sepet', 'Çevrimdışı çanta', 'Yerel hafıza', 'Çalışma tuvali', 'Stüdyo', 'Sistem Durumu', 'Takip ve makrolar',
+      'Dosya istasyonu', 'Ekran görüntüsü', 'Komut halkası', 'Gece modu (bu sekme)', 'Alandan metin oku', 'QR ile aktar', 'Cihaz Eşitleme', 'Eklentiler', 'Ayarlar',
+    ]));
   });
 
   it('keeps the lock, the passwords and the search on the line', () => {
@@ -135,13 +155,44 @@ describe('the compact bar', () => {
 });
 
 describe('the address bar', () => {
-  it('is a centred pill, not a full-width box', () => {
+  it('does not expose private tab metadata in ordinary suggestions or commands', async () => {
+    await bootApp();
+    act(() => unlocked([tab('a'), tab('b', 'https://private-only.example/', { title: 'private-only', isPrivate: true })]));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Adres çubuğu' }), { target: { value: 'private-only' } });
+    expect(screen.queryByRole('option', { name: /private-only/ })).toBeNull();
+    expect(paletteItems().some(item => item.id === 'tab:b')).toBe(false);
+  });
+
+  it('does not prefetch for a tunnel or after joining a public network', async () => {
+    await bootApp();
+    const edit = (value: string) => fireEvent.change(screen.getByRole('combobox', { name: 'Adres çubuğu' }), { target: { value } });
+    act(() => unlocked([tab('a', '', { tunnel: 'work' })]));
+    b.netPrefetch.mockClear();
+    edit('tunnel.example');
+    await act(() => new Promise<void>(resolve => setTimeout(resolve, 180)));
+    act(() => unlocked([tab('b')]));
+    edit('public.example');
+    act(() => useUI.setState({ openWifi: true }));
+    await act(() => new Promise<void>(resolve => setTimeout(resolve, 180)));
+    expect(b.netPrefetch).not.toHaveBeenCalled();
+  });
+
+  it('resolves once per origin while editing without sending paths or queries', async () => {
+    await bootApp();
+    b.netPrefetch.mockClear();
+    for (const value of ['https://example.org/one?x=1', 'https://example.org/two']) {
+      fireEvent.change(screen.getByRole('combobox', { name: 'Adres çubuğu' }), { target: { value } });
+      await act(() => new Promise<void>(resolve => setTimeout(resolve, 180)));
+    }
+    expect(b.netPrefetch).toHaveBeenCalledTimes(1);
+    expect(b.netPrefetch).toHaveBeenCalledWith('https://example.org', useUI.getState().activeTabId);
+  });
+  it('is centred, not a full-width box', () => {
     unlocked([tab('a', 'https://site.example/')]);
     render(<TopBar />);
     const form = screen.getByRole('search');
-    expect(form.className).toContain('rounded-full');
-    // Focus is shown on the whole pill, not as a square box around the text.
-    expect(form.className).toContain('focus-within:ring-2');
+    // Its shape and its focus come from the tokens, on the whole field and not around the text.
+    expect(form.className).toContain('kz-address');
     expect(form.parentElement!.className).toMatch(/max-w-2xl/);
     expect(form.parentElement!.className).toContain('mx-auto');
   });
@@ -173,9 +224,9 @@ describe('window chrome', () => {
   });
 
   it('carries every command of the command bar', () => {
-    unlocked([tab('a')]);
+    unlocked([tab('a', 'https://site.example/')]);
     render(<TopBar />);
-    for (const name of ['Geri', 'İleri', 'Yenile', 'Kalkan denetimi', 'Yer imi ekle', 'İndirmeler', 'Komut paleti', 'Bölünmüş görünüm', 'Tema Stüdyosu', 'Diğer araçlar', 'Oturumu Temizle', 'Kasayı kilitle']) {
+    for (const name of ['Geri', 'İleri', 'Yenile', 'Kalkan denetimi', 'Yer imi ekle', 'İndirmeler', 'Komut paleti', 'Diğer araçlar', 'Oturumu Temizle', 'Kasayı kilitle']) {
       expect(screen.getByRole('button', { name })).toBeInTheDocument();
     }
   });
@@ -183,11 +234,11 @@ describe('window chrome', () => {
   it('badges the address capsule with the shield state, global and per site', () => {
     unlocked([tab('a', 'https://news.example/')]);
     render(<TopBar />);
-    expect(screen.getByText('SHIELD ON')).toBeInTheDocument();
+    expect(screen.getByText('Kalkan açık')).toBeInTheDocument();
     act(() => useUI.setState({ stats: { ...STATS, enabled: false } }));
-    expect(screen.getByText('SHIELD OFF')).toBeInTheDocument();
+    expect(screen.getByText('Kalkan kapalı')).toBeInTheDocument();
     act(() => useUI.setState({ stats: STATS, vault: makeVault({ shield_exceptions: ['news.example'] }) }));
-    expect(screen.getByText('SHIELD OFF')).toBeInTheDocument();
+    expect(screen.getByText('Kalkan kapalı')).toBeInTheDocument();
   });
 
   it('drives back / forward / reload, and disables them on the start page', async () => {
@@ -220,13 +271,25 @@ describe('window chrome', () => {
     expect(screen.getByRole('button', { name: 'İndirmeler: 1 sürüyor, yüzde 25' })).toBeInTheDocument();
   });
 
+  it('surfaces interrupted and failed transfers even during other progress', () => {
+    unlocked([tab('a')]);
+    const file = { id: 1, pane: 'a', file_name: 'f', host: 'h', received: 0, total: 100 };
+    useUI.setState({ downloads: [{ ...file, state: 'interrupted' }] });
+    render(<TopBar />);
+    expect(screen.getByTestId('download-badge')).toHaveTextContent('!1');
+    expect(screen.getByRole('button', { name: /İndirmeler.*1 yarıda kaldı/ })).toBeInTheDocument();
+    act(() => useUI.setState({ downloads: [{ ...file, state: 'failed' }, { ...file, id: 2, state: 'active' }] }));
+    expect(screen.getByRole('button', { name: /İndirmeler.*1 sürüyor.*1 başarısız/ })).toBeInTheDocument();
+    expect(screen.getByTestId('download-badge')).toHaveTextContent('!1');
+  });
+
   it('keeps a 26px status bar with counters and shortcut hints', () => {
     unlocked([tab('a'), tab('b', 'https://b.example/', { asleep: true })]);
     useUI.setState({ stats: { ...STATS, blocked_total: 7 } });
     const { container } = render(<StatusBar />);
     expect(container.querySelector('footer')).toHaveClass('h-[26px]');
-    expect(screen.getByLabelText('Durum özeti')).toHaveTextContent('7 İSTEK ENGELLENDİ');
-    expect(screen.getByTestId('tab-count')).toHaveTextContent('2 SEKME • 1 UYUYOR');
+    expect(screen.getByLabelText('Durum özeti')).toHaveTextContent('7 istek engellendi');
+    expect(screen.getByTestId('tab-count')).toHaveTextContent('2 sekme • 1 uyuyor');
     expect(screen.getByLabelText('Klavye kısayolları')).toHaveTextContent('Komutlar');
   });
 });
@@ -321,19 +384,13 @@ describe('address bar', () => {
     const user = await bootApp(data);
     const input = screen.getByRole('combobox', { name: 'Adres çubuğu' });
     await user.type(input, 'docs');
-    await waitFor(() => expect(b.netPrefetch).toHaveBeenCalledWith('https://docs.example/guide'));
+    await waitFor(() => expect(b.netPrefetch).toHaveBeenCalledWith('https://docs.example', useUI.getState().activeTabId));
     b.netPrefetch.mockClear();
     await user.keyboard('{Escape}');
     act(() => void useUI.getState().newTab({ isPrivate: true }));
     await user.type(screen.getByRole('combobox', { name: 'Adres çubuğu' }), 'docs.example');
     await act(() => new Promise<void>((r) => setTimeout(r, 200)));
     expect(b.netPrefetch).not.toHaveBeenCalled();
-  });
-
-  it('only treats real addresses as prefetch targets', () => {
-    expect(prefetchTarget('kuzgun nedir', undefined)).toBeNull();
-    expect(prefetchTarget('do', undefined)).toBeNull();
-    expect(prefetchTarget('example.org', undefined)).toBe('https://example.org/');
   });
 });
 
@@ -352,6 +409,8 @@ describe('shield card', () => {
     await user.click(screen.getByRole('button', { name: 'Kalkan denetimi' }));
     const card = screen.getByRole('dialog', { name: 'Kalkan denetimi' });
     expect(within(card).getByText('news.example')).toBeInTheDocument();
+    expect(within(card).queryByText('spy.example')).toBeNull();
+    await user.click(within(card).getByRole('button', { name: /^Engellenenler ve bağlantılar/ }));
     expect(within(card).getByText('spy.example')).toBeInTheDocument();
     expect(within(card).queryByText('ads.example')).toBeNull();
     await user.click(within(card).getByRole('switch', { name: 'Bu sitede Kalkan' }));
@@ -382,12 +441,17 @@ describe('keyboard shortcuts', () => {
     expect(fireEvent.keyDown(window, { key: 'F5' })).toBe(false); // the shell must never reload
   });
 
-  it('Ctrl+L focuses the address bar; Ctrl+B and Ctrl+K open their surfaces', async () => {
+  it('Ctrl+L focuses the one field to type in; Ctrl+B and Ctrl+K open their surfaces', async () => {
     await bootApp();
-    const input = screen.getByRole('combobox', { name: 'Adres çubuğu' });
-    input.blur();
+    // A new tab has its search in the middle; on a page it is the address field.
+    screen.getByRole('combobox', { name: 'Adres çubuğu' }).blur();
     act(() => void press('l'));
-    expect(input).toHaveFocus();
+    expect(screen.getByRole('combobox', { name: 'KUZGUN Arama' })).toHaveFocus();
+    const tabs = useUI.getState().tabs;
+    act(() => useUI.setState({ tabs: [tab('a', 'https://site.example/')], activeTabId: 'a' }));
+    act(() => void press('l'));
+    expect(screen.getByRole('combobox', { name: 'Adres çubuğu' })).toHaveFocus();
+    act(() => useUI.setState({ tabs, activeTabId: tabs[0]!.id }));
     act(() => void press('b'));
     expect(screen.getByRole('dialog', { name: 'Yer imleri' })).toBeInTheDocument();
     act(() => void press('k'));
@@ -483,7 +547,9 @@ describe('drawers', () => {
     const user = await bootApp();
     act(() => useUI.getState().openSettings());
     const drawer = await screen.findByRole('region', { name: 'Ayarlar' });
+    await user.click(within(drawer).getByRole('button', { name: 'Gizlilik' }));
     expect(drawer).toHaveTextContent('yeniden başlatıldığında');
+    await user.click(within(drawer).getByRole('button', { name: 'Performans' }));
     await user.click(within(drawer).getByRole('switch', { name: 'Sekme uyutma' }));
     expect(b.updateSettings).toHaveBeenCalledWith(expect.objectContaining({ memory_saver: false }));
   });
@@ -500,62 +566,5 @@ describe('clearing the session', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Temizle' }));
     expect(b.sessionClear).toHaveBeenCalledWith(true);
     expect(screen.queryByRole('dialog', { name: 'Oturumu temizle' })).toBeNull();
-  });
-});
-
-describe('start and error pages', () => {
-  it('offers the previous session and quick access cards', async () => {
-    const user = await bootApp({
-      bookmarks: [bm('1', 'Örnek', 'https://example.com/')],
-      session: [{ url: 'https://old.example/', title: 'Eski sayfa', pinned: false, tag: null }],
-    });
-    const page = screen.getByTestId('start-page');
-    expect(within(page).getByRole('region', { name: 'Neredeydim' })).toHaveTextContent('Eski sayfa');
-    expect(within(page).getByRole('button', { name: /Örneks*YER İMİ/ })).toBeInTheDocument();
-    await user.click(within(page).getByRole('button', { name: 'Devam et' }));
-    expect(useUI.getState().tabs.map((t) => t.title)).toEqual(['Eski sayfa']);
-  });
-
-  it('runs quick actions and puts sections away for good', async () => {
-    b.updateSettings.mockImplementation(async (settings) => makeVault({ settings }));
-    const user = await bootApp();
-    const page = screen.getByTestId('start-page');
-    expect(within(page).getByRole('region', { name: 'HIZLI NOT' })).toBeInTheDocument();
-    await user.click(within(page).getByRole('button', { name: 'Sayfayı düzenle' }));
-    await user.click(within(page).getByRole('checkbox', { name: 'Hızlı not' }));
-    expect(within(page).queryByRole('region', { name: 'HIZLI NOT' })).toBeNull();
-    expect(b.updateSettings).toHaveBeenLastCalledWith(expect.objectContaining({ home_hidden: ['note'] }));
-    await user.click(within(page).getByRole('checkbox', { name: 'Hızlı not' }));
-    expect(within(page).getByRole('region', { name: 'HIZLI NOT' })).toBeInTheDocument();
-
-    await user.click(within(page).getByRole('button', { name: 'İndirmeler' }));
-    expect(activeView()).toBe('downloads');
-  });
-
-  it('reopens the previous session by itself when asked to', async () => {
-    await bootApp({
-      settings: { ...makeVault().data.settings, restore_session: true },
-      session: [{ url: 'https://old.example/', title: 'Eski sayfa', pinned: false, tag: null }],
-    });
-    expect(useUI.getState().tabs.map((t) => t.title)).toEqual(['Eski sayfa']);
-    expect(useUI.getState().restore).toBeNull();
-  });
-
-  it('explains a load error in Turkish and retries', async () => {
-    const user = await bootApp();
-    act(() => useUI.setState({ tabs: [tab('a', 'https://yok.example/')], activeTabId: 'a' }));
-    act(() => useUI.getState().applyPaneEvent({ kind: 'load_error', id: 'a', url: 'https://yok.example/', code: 'dns' }));
-    const error = screen.getByTestId('error-page');
-    expect(error).toHaveTextContent('Sunucu bulunamadı');
-    expect(screen.queryByTestId('native-pane')).toBeNull();
-    await user.click(within(error).getByRole('button', { name: 'Yeniden dene' }));
-    expect(b.paneHistory).toHaveBeenCalledWith('a', 'reload');
-    expect(screen.getByTestId('native-pane')).toBeInTheDocument();
-  });
-
-  it('discards the webview of a sleeping tab by sending no address', async () => {
-    await bootApp();
-    act(() => useUI.setState({ tabs: [tab('a', 'https://a.example/'), tab('z', 'https://z.example/', { asleep: true })], activeTabId: 'a' }));
-    expect(buildSpecs().map((s) => s.url)).toEqual(['https://a.example/', '']);
   });
 });

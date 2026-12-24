@@ -54,7 +54,7 @@ export default function Cite() {
       )}
       {sources.length > 0 && (
         <section className="space-y-2 border-t border-line pt-3">
-          <h3 className="telemetry text-ink-faint">{tx('KAYNAKÇA • {0}', sources.length)}</h3>
+          <h3 className="telemetry text-ink-faint">{tx('Kaynakça • {0}', sources.length)}</h3>
           <ul aria-label={tx('Kaynakça')} className="space-y-1.5">
             {sources.map((s) => (
               <li key={s.url} className="flex items-start gap-2 text-xs">

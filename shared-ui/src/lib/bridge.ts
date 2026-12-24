@@ -1,21 +1,26 @@
-import { tx } from './lang';
 // Typed wrappers over the Tauri commands. This is the only module that
 // touches `@tauri-apps/api`; components and the store depend on this surface,
 // which keeps them testable without a native shell.
 
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
+import { siteCalls, smallCalls } from './bridgeParts';
+import { call, toCmdError } from './ipc';
 import type {
   AppInfo,
-  AppUpdate,
-  CmdError,
+  UpdateStatus,
   DecoyKind,
+  Drawing,
+  DrawingChoice,
   DownloadItem,
   FilterRefresh,
   HistoryEntry,
   PageSummary,
   ResourceType,
+  CapsuleCard,
+  CapsuleVersion,
   SessionTab,
+  SpotlightOrder,
   Settings,
   ShieldEvent,
   ShieldStats,
@@ -41,6 +46,8 @@ import type {
   PinnedSite,
   News,
   ImportSource,
+  ImportPreview,
+  LastRun,
   PulseStatus,
   QrMatrix,
   Region,
@@ -83,15 +90,7 @@ import type {
 } from './types';
 
 export { isNativeShell };
-
-/** Normalise whatever invoke() rejected with into a `CmdError`. */
-export function toCmdError(e: unknown): CmdError {
-  if (e && typeof e === 'object' && 'code' in e && 'message' in e) {
-    const { code, message } = e as CmdError;
-    return { code: String(code), message: String(message) };
-  }
-  return { code: 'internal', message: typeof e === 'string' ? e : tx('Bilinmeyen hata') };
-}
+export { toCmdError };
 
 export interface HubStatus {
   hardware: { ram_mb: number; vram_mb: number; cores: number };
@@ -122,19 +121,24 @@ export interface MeshStatus {
   shared: string[];
 }
 
-async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
-  try {
-    return await invoke<T>(cmd, args);
-  } catch (e) {
-    throw toCmdError(e);
+/** Called only by the QR scanner, voice note and hands-free buttons. */
+export async function userMedia(constraints: MediaStreamConstraints): Promise<MediaStream> {
+  if ('__TAURI_INTERNALS__' in window) {
+    if (!navigator.userActivation?.isActive || !!constraints.audio === !!constraints.video) {
+      throw new DOMException('Media requires a user action', 'NotAllowedError');
+    }
+    await call<void>('shell_media_intent', { camera: !!constraints.video });
   }
+  return navigator.mediaDevices.getUserMedia(constraints);
 }
 
 export const bridge = {
+  ...siteCalls,
+  ...smallCalls,
   appInfo: () => call<AppInfo>('app_info'),
   langSet: (lang: string) => call<void>('lang_set', { lang }),
   /** The look on screen: the shell keeps the choice for the next start and recolours its window. */
-  shellTheme: (mode: string, light: boolean) => call<void>('shell_theme', { mode, light }),
+  shellTheme: (mode: string, light: boolean, look: string) => call<void>('shell_theme', { mode, light, look }),
 
   vaultCreate: (password: string) => call<VaultView>('vault_create', { password }),
   vaultUnlock: (password: string) => call<VaultView>('vault_unlock', { password }),
@@ -150,6 +154,8 @@ export const bridge = {
   dockRemove: (url: string) => call<VaultView>('dock_remove', { url }),
   /** Requests blocked in the last seven days. */
   insecureAllow: (url: string) => call<void>('insecure_allow', { url }),
+  /** Let this tab show a site that a rule sends elsewhere (this run only). */
+  ruleStayHere: (id: string, url: string) => call<void>('rule_stay_here', { id, url }),
   networkOpen: () => call<boolean>('network_open'),
   onNetwork: (cb: (open: boolean) => void): Promise<UnlistenFn> => listen<boolean>('kuzgun://network', (e) => cb(e.payload)),
   /** Windows is running low on memory. */
@@ -160,24 +166,26 @@ export const bridge = {
   healthStop: (agent: string) => call<void>('health_stop', { agent }),
   healthReport: (faults: Fault[]) => call<string>('health_report', { faults }),
   healthReportSave: (faults: Fault[]) => call<string | null>('health_report_save', { faults }),
-  launcherStatus: () => call<{ listening: boolean }>('launcher_status'),
+  launcherStatus: () => call<{ listening: boolean; spare: string | null }>('launcher_status'),
   spotlightContext: () => call<LauncherContext>('spotlight_context'),
   spotlightSearch: (query: string) => call<LauncherHit[]>('spotlight_search', { query }),
   spotlightOpen: (url: string) => call<void>('spotlight_open', { url }),
   spotlightNotes: () => call<void>('spotlight_notes'),
+  spotlightRun: (id: string) => call<void>('spotlight_run', { id }),
   spotlightCopy: (id: string) => call<number>('spotlight_copy', { id }),
   spotlightAi: (translate: boolean, text: string) => call<string>('spotlight_ai', { translate, text }),
+  spotlightFit: (height: number) => call<void>('spotlight_fit', { height }),
   spotlightClose: () => call<void>('spotlight_close'),
   /** The serial of the popup that opened, or null when the click only closed the previous one. */
   popupOpen: (kind: PopupKind, anchor: PopupAnchor, payload: unknown) => call<number | null>('popup_open', { kind, anchor, payload }),
   popupNotify: (action: unknown) => call<void>('popup_notify', { action }),
-  popupClose: () => call<void>('popup_close'),
+  popupClose: (serial?: number) => call<void>('popup_close', { serial }),
   popupFit: (height: number) => call<void>('popup_fit', { height }),
   popupContext: () => call<PopupContext>('popup_context'),
   popupAction: (action: unknown) => call<void>('popup_action', { action }),
   onPopupAction: (cb: (action: unknown) => void): Promise<UnlistenFn> => listen<unknown>('kuzgun://popup-action', (e) => cb(e.payload)),
   onPopupClosed: (cb: (serial: number) => void): Promise<UnlistenFn> => listen<number>('kuzgun://popup-closed', (e) => cb(e.payload)),
-  onSpotlight: (cb: (to: { url?: string; panel?: 'records' }) => void): Promise<UnlistenFn> => listen<{ url?: string; panel?: 'records' }>('spotlight-open', (e) => cb(e.payload)),
+  onSpotlight: (cb: (to: SpotlightOrder) => void): Promise<UnlistenFn> => listen<SpotlightOrder>('spotlight-open', (e) => cb(e.payload)),
   /** Files handed over by the operating system, taken once. */
   takeOpened: () => call<Opened[]>('take_opened'),
   onOpened: (cb: () => void): Promise<UnlistenFn> => listen('kuzgun://opened', () => cb()),
@@ -221,6 +229,14 @@ export const bridge = {
   historyRecord: (url: string, title: string) => call<HistoryEntry | null>('history_record', { url, title }),
   historyRemove: (url: string) => call<VaultView>('history_remove', { url }),
   historyClear: () => call<VaultView>('history_clear'),
+  /** Of these addresses, the ones whose page holds text that was not sent. */
+  pagesWithText: (urls: string[]) => call<string[]>('pages_with_text', { urls }),
+  capsulesList: () => call<CapsuleCard[]>('capsules_list'),
+  capsuleOpen: (id: string, version: number) => call<CapsuleVersion>('capsule_open', { id, version }),
+  capsuleSave: (name: string, version: CapsuleVersion) => call<CapsuleCard[]>('capsule_save', { name, version }),
+  capsuleRemove: (id: string) => call<CapsuleCard[]>('capsule_remove', { id }),
+  runBegin: () => call<LastRun>('run_begin'),
+  runFront: (front: number | null) => call<void>('run_front', { front }),
   sessionSave: (tabs: SessionTab[]) => call<void>('session_save', { tabs }),
   /** "Oturumu Temizle": cookies, caches, telemetry, downloads and the saved session. */
   sessionClear: (clearHistory: boolean) => call<VaultView>('session_clear', { clearHistory }),
@@ -239,7 +255,7 @@ export const bridge = {
   onDownloadsChanged: (cb: () => void): Promise<UnlistenFn> => listen('kuzgun://downloads', () => cb()),
 
   /** Resolve a host ahead of navigation (DNS warm-up). */
-  netPrefetch: (url: string) => call<boolean>('net_prefetch', { url }),
+  netPrefetch: (url: string, id: string) => call<boolean>('net_prefetch', { url, id }),
 
   shieldCheck: (url: string, sourceUrl: string | null, resourceType: ResourceType = 'document') =>
     call<Verdict>('shield_check', { url, sourceUrl, resourceType }),
@@ -276,6 +292,7 @@ export const bridge = {
   onPaneEvent: (cb: (e: PaneEvent) => void): Promise<UnlistenFn> => listen<PaneEvent>('kuzgun://pane', (e) => cb(e.payload)),
   /** Back / forward / reload inside one page webview. */
   paneHistory: (id: string, action: 'back' | 'forward' | 'reload') => call<void>('pane_history', { id, action }),
+  paneFloat: (id: string, what: 'on' | 'off' | 'end' | 'look') => call<'on' | 'off' | 'none' | 'refused' | 'closed' | 'back'>('pane_float', { id, what }),
   panesAudible: () => call<string[]>('panes_audible'),
   /** Move the keyboard from a page webview back to the browser UI. */
   shellFocus: () => call<void>('shell_focus'),
@@ -283,8 +300,11 @@ export const bridge = {
 
   /** Browsers on this PC that have bookmarks (only their bookmark files are read). */
   importSources: () => call<ImportSource[]>('import_sources'),
-  importBookmarks: (sources: string[]) => call<ImportResult>('import_bookmarks', { sources }),
-  importTabs: (sources: string[]) => call<OpenTab[]>('import_tabs', { sources }),
+  importPreview: (sources: string[]) => call<ImportPreview>('import_preview', { sources }),
+  importPreviewFile: () => call<ImportPreview | null>('import_preview_file'),
+  importApply: (turn: number, rows: number[], tabs: boolean) => call<ImportResult & { tabs: OpenTab[] }>('import_apply', { turn, rows, tabs }),
+  importCancel: () => call<void>('import_cancel'),
+  importUndo: () => call<{ removed: number; view: VaultView }>('import_undo'),
   /** Pick a password CSV export; `null` if the window was closed. */
   importPasswordsCsv: () => call<ImportResult | null>('import_passwords_csv'),
   importDeleteCsv: () => call<boolean>('import_delete_csv'),
@@ -308,7 +328,14 @@ export const bridge = {
 
   /** Whether this run sends page traffic through the DoH / fragmentation proxy. */
   dpiRunning: () => call<boolean>('dpi_running'),
+  /** Whether the encrypted name servers answered when last asked; null when nothing was asked yet. */
+  dpiNames: () => call<boolean | null>('dpi_names'),
   appRelaunch: () => call<void>('app_relaunch'),
+
+  drawingState: () => call<Drawing>('drawing_state'),
+  drawingChoose: (choice: DrawingChoice) => call<Drawing>('drawing_choose', { choice }),
+  /** A screen reader or another tool was started after KUZGUN, which chose its way of drawing without it. */
+  onDrawing: (cb: () => void): Promise<UnlistenFn> => listen('kuzgun://drawing', () => cb()),
 
   passwordsList: (query: string) => call<CredentialMeta[]>('passwords_list', { query }),
   passwordsForUrl: (url: string) => call<CredentialMeta[]>('passwords_for_url', { url }),
@@ -359,6 +386,11 @@ export const bridge = {
   windowPlace: (screen: string) => call<void>('window_place', { screen }),
   windowScreens: () => call<number>('window_screens'),
   documentsList: () => call<DocumentMeta[]>('documents_list'),
+  wallpaperSet: (data: string) => call<VaultView>('wallpaper_set', { data }),
+  wallpaperRead: () => call<ArrayBuffer>('wallpaper_read'),
+  whatsNewClose: () => call<VaultView>('whats_new_close'),
+  defaultAppsOpen: () => call<void>('default_apps_open'),
+  wallpaperRemove: () => call<VaultView>('wallpaper_remove'),
   documentsAdd: (name: string, mime: string, data: string) => call<string>('documents_add', { name, mime, data }),
   documentsOpen: (id: string, page: number) => call<OpenedDocument>('documents_open', { id, page }),
   documentsExport: (id: string) => call<string | null>('documents_export', { id }),
@@ -425,7 +457,8 @@ export const bridge = {
   /** Pick a recording or video and save its subtitles; null if the user closed a window. */
   subtitleFile: () => call<{ path: string; srt: string } | null>('subtitle_file'),
   notesAddPage: (url: string, title: string, body: string) => call<string>('notes_add_page', { url, title, body }),
-  cleanLink: (url: string) => call<string>('clean_link', { url }),
+  /** An address to hand on, and what was done to it (`kept`: cleaning could have broken it). */
+  cleanLink: (url: string) => call<[url: string, state: 'cleaned' | 'plain' | 'kept']>('clean_link', { url }),
   /** A picture made here, kept temporarily on the download shelf. */
   shelfAdd: (name: string, data: string) => call<number>('shelf_add', { name, data }),
   /** Hand a downloaded file to the upload box of the open page. */
@@ -455,7 +488,9 @@ export const bridge = {
   agentPage: <T,>(pane: string, op: string, args: object) => call<T>('agent_page', { pane, op, args }),
   studioPage: (file: string, page: number) => call<{ png: string; pages: number; width: number; height: number }>('studio_page', { file, page }),
   studioScan: (file: string, page: number) => call<{ kind: string; text: string; x: number; y: number; w: number; h: number }[]>('studio_scan', { file, page }),
-  studioAnnotate: (file: string, marks: object[], name: string) => call<string | null>('studio_annotate', { file, marks, name }),
+  studioFind: (file: string, page: number, words: string) => call<{ x: number; y: number; w: number; h: number }[]>('studio_find', { file, page, words }),
+  studioSigned: (file: string) => call<boolean>('studio_signed', { file }),
+  studioAnnotate: (file: string, marks: object[], name: string, pages: string | null) => call<string | null>('studio_annotate', { file, marks, name, pages }),
   studioFlatten: (pages: { jpeg: string; width: number; height: number }[], name: string) => call<string | null>('studio_flatten', { pages, name }),
   studioSqlite: (file: string, table: string | null) => call<{ tables: string[]; rows: string[][]; total: number }>('studio_sqlite', { file, table }),
   studioRequest: (request: { method: string; url: string; headers: [string, string][]; body: string }) => call<{ status: number; headers: [string, string][]; body: string; millis: number; truncated: boolean }>('studio_request', { request }),
@@ -532,15 +567,16 @@ export const bridge = {
   boardRemove: (id: string) => call<void>('board_remove', { id }),
 
   refreshFilters: () => call<FilterRefresh | null>('updater_refresh_filters'),
-  appUpdateCheck: () => call<AppUpdate | null>('app_update_check'),
-  appUpdateInstall: () => call<void>('app_update_install'),
+  updateStatus: () => call<UpdateStatus>('update_status'),
+  updateCheck: () => call<UpdateStatus>('update_check'),
+  updateDownload: () => call<UpdateStatus>('update_download'),
+  updateCancel: () => call<void>('update_cancel'),
+  updateInstall: (version: string) => call<void>('update_install', { version }),
+  updateNewsSeen: () => call<void>('update_news_seen'),
 
-  onUpdateReady: (cb: (u: AppUpdate) => void): Promise<UnlistenFn> =>
-    listen<AppUpdate>('kuzgun://update-ready', (e) => cb(e.payload)),
-  onUpdateProgress: (cb: (received: number, total: number | null) => void): Promise<UnlistenFn> =>
-    listen<[number, number | null]>('kuzgun://update-progress', (e) => cb(e.payload[0], e.payload[1])),
+  onUpdateStatus: (cb: (s: UpdateStatus) => void): Promise<UnlistenFn> => listen<UpdateStatus>('kuzgun://update-status', (e) => cb(e.payload)),
   appPreviousVersion: () => call<{ version: string; restores_vault: boolean } | null>('app_previous_version'),
-  appRollback: () => call<void>('app_rollback'),
+  appRollback: (version: string) => call<void>('app_rollback', { version }),
   onFiltersUpdated: (cb: (f: FilterRefresh) => void): Promise<UnlistenFn> =>
     listen<FilterRefresh>('kuzgun://filters-updated', (e) => cb(e.payload)),
 };

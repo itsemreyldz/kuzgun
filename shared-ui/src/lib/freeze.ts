@@ -21,9 +21,10 @@ export async function freeze(ids: string[]): Promise<boolean> {
   const shown = ids.filter((id) => panes.shows(id));
   if (shown.length < ids.filter((id) => panes.rectOf(id)).length) return false;
   try {
-    const pictures = await Promise.all(shown.map(async (id) => [id, `data:image/png;base64,${await bridge.paneScreenshot(id, false)}`] as const));
+    const eligible = shown.filter(panes.allowsThumbnail);
+    const pictures = await Promise.all(eligible.map(async (id) => [id, `data:image/png;base64,${await bridge.paneScreenshot(id, false)}`] as const));
     if (mine !== generation) return false;
-    useFrozen.setState(Object.fromEntries(pictures), true);
+    useFrozen.setState(Object.fromEntries(pictures.filter(([id]) => panes.allowsThumbnail(id))), true);
   } catch {
     return false;
   }

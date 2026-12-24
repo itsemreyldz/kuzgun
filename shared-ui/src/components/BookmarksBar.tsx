@@ -1,3 +1,4 @@
+import { folderTitle } from '../lib/reading';
 import { useState, type MouseEvent } from 'react';
 import { bookmarksBarOn, chipsOf } from '../lib/bookmarksBar';
 import { tx } from '../lib/lang';
@@ -5,6 +6,7 @@ import type { Bookmark } from '../lib/types';
 import { activeTab, useUI } from '../store';
 import { openUrl } from './BookmarksDrawer';
 import { Menu, type MenuItem } from './Menu';
+import { Monogram } from './Monogram';
 import { IconButton } from './ui';
 import { FolderIcon, PlusIcon } from './icons';
 
@@ -62,9 +64,7 @@ export function BookmarksBar() {
               }}
               className={chip}
             >
-              <span aria-hidden="true" className="grid h-4 w-4 shrink-0 place-items-center rounded bg-wash/10 font-mono text-[10px] font-semibold text-ink">
-                {[...(c.bookmark.title || c.bookmark.url)][0]?.toUpperCase()}
-              </span>
+              <Monogram site={c.bookmark} className="h-4 w-4 rounded text-[9.5px]" />
               <span className="truncate">{c.bookmark.title || c.bookmark.url}</span>
             </button>
           ) : (
@@ -74,7 +74,7 @@ export function BookmarksBar() {
               aria-haspopup="menu"
               onClick={(e) =>
                 setMenu({
-                  label: c.name,
+                  label: folderTitle(c.name),
                   ...below(e),
                   items: c.items.map((b) => ({ label: b.title || b.url, run: () => openUrl(b.url) })),
                 })
@@ -82,7 +82,7 @@ export function BookmarksBar() {
               className={chip}
             >
               <FolderIcon width={13} height={13} aria-hidden="true" />
-              <span className="truncate">{c.name}</span>
+              <span className="truncate">{folderTitle(c.name)}</span>
             </button>
           ),
         )}

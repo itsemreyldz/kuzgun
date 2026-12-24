@@ -53,6 +53,21 @@ fn path(dir: &Path, id: &str) -> Result<PathBuf> {
     Ok(dir.join(format!("{id}.bin")))
 }
 
+/// All of it or nothing: on a full disk no half of a file stays behind to keep it full.
+fn write_whole(target: &Path, bytes: &[u8]) -> Result<()> {
+    let temporary = target.with_extension("tmp");
+    let written = fs::write(&temporary, bytes).and_then(|()| fs::rename(&temporary, target));
+    if written.is_err() {
+        let _ = fs::remove_file(&temporary);
+    }
+    Ok(written?)
+}
+
+/// How much room a stored file takes; 0 when it is gone.
+pub fn size(dir: &Path, id: &str) -> u64 {
+    path(dir, id).ok().and_then(|target| fs::metadata(target).ok()).map_or(0, |m| m.len())
+}
+
 pub fn seal(dir: &Path, data: &[u8]) -> Result<BlobRef> {
     if data.len() > MAX_BLOB_BYTES {
         return Err(Error::InvalidInput("the file is too large"));
@@ -62,9 +77,7 @@ pub fn seal(dir: &Path, data: &[u8]) -> Result<BlobRef> {
     let sealed = crypto::encrypt(&key, data, id.as_bytes())?;
     fs::create_dir_all(dir)?;
     let target = path(dir, &id)?;
-    let temporary = target.with_extension("tmp");
-    fs::write(&temporary, sealed)?;
-    fs::rename(&temporary, &target)?;
+    write_whole(&target, &sealed)?;
     Ok(BlobRef { id, key: hex(key.expose()) })
 }
 
@@ -84,6 +97,19 @@ pub fn remove(dir: &Path, id: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_file_that_cannot_be_finished_leaves_nothing() {
+        let dir = std::env::temp_dir().join(format!("kz-blobs-{}", hex(&crypto::random_bytes::<8>().unwrap())));
+        // A folder in its place refuses the last step, as a full disk refuses an earlier one.
+        fs::create_dir_all(dir.join("whole.bin")).unwrap();
+        assert!(write_whole(&dir.join("whole.bin"), b"words").is_err());
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 1, "only the folder");
+        let blob = seal(&dir, b"words").unwrap();
+        assert!(size(&dir, &blob.id) > 5);
+        assert_eq!(size(&dir, "../elsewhere"), 0);
+        fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn keeps_files_unreadable_and_detects_tampering() {

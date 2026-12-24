@@ -10,7 +10,7 @@ export default function BridgeChip() {
   if (!connected) return null;
   return (
     <button type="button" onClick={() => useUI.getState().setPanel('sync')} className="telemetry shrink-0 cursor-pointer rounded border border-accent/50 px-1.5 text-accent">
-      {tx('KÖPRÜ AÇIK')}
+      {tx('Köprü açık')}
     </button>
   );
 }

@@ -53,26 +53,30 @@ const env = {
   ANDROID_NDK_HOME: ndk,
   PATH: [cmake && join(cmake, 'bin'), process.env.PATH].filter(Boolean).join(windows ? ';' : ':'),
 };
+// Neither Cargo nor Gradle needs the identity used by the local signing step.
+for (const key of ['ANDROID_KEYSTORE_BASE64', 'KUZGUN_KEYSTORE', 'KUZGUN_KEYSTORE_PASSWORD',
+  'KUZGUN_KEY_ALIAS', 'ANDROID_KEYSTORE_PASSWORD', 'ANDROID_KEY_ALIAS', 'KUZGUN_SIGN_PASSWORD']) delete env[key];
 const run = (command, args, options = {}) => execFileSync(command, args, { stdio: 'inherit', cwd: root, env, ...options });
 const java = join(javaHome, 'bin', exe('java'));
 const step = (text) => console.log(`\n== ${text}`);
 
 step('Rust core for Android');
 const jni = join(project, 'app', 'src', 'main', 'jniLibs');
-run('cargo', ['ndk', '-t', 'arm64-v8a', '-t', 'armeabi-v7a', '-t', 'x86_64', '-P', '26', '-o', jni, 'build', '-p', 'core-vault', '--release', '--features', 'uniffi']);
+run('cargo', ['ndk', '-t', 'arm64-v8a', '-t', 'armeabi-v7a', '-t', 'x86_64', '-P', '26', '-o', jni, 'build', '--locked', '-p', 'core-vault', '--release', '--features', 'uniffi']);
 
 step('Kotlin bindings');
 // Read from a build for this computer: the release profile strips what the generator needs.
-run('cargo', ['build', '-p', 'core-vault', '--features', 'uniffi']);
+run('cargo', ['build', '--locked', '-p', 'core-vault', '--features', 'uniffi']);
 const hostLibrary = windows ? 'core_vault.dll' : process.platform === 'darwin' ? 'libcore_vault.dylib' : 'libcore_vault.so';
 const bindings = join(project, 'app', 'src', 'main', 'java');
 rmSync(join(bindings, 'uniffi'), { recursive: true, force: true });
-run('cargo', ['run', '-q', '-p', 'core-vault', '--features', 'bindgen', '--bin', 'uniffi-bindgen', '--', 'generate', '--library', join(root, 'target', 'debug', hostLibrary), '--language', 'kotlin', '--no-format', '--out-dir', bindings]);
+run('cargo', ['run', '--locked', '-q', '-p', 'core-vault', '--features', 'bindgen', '--bin', 'uniffi-bindgen', '--', 'generate', '--library', join(root, 'target', 'debug', hostLibrary), '--language', 'kotlin', '--no-format', '--out-dir', bindings]);
 
 step('Gradle: unit tests and release build');
 rmSync(join(project, 'app', 'build', 'outputs'), { recursive: true, force: true });
 run(java, ['-jar', join(project, 'gradle', 'wrapper', 'gradle-wrapper.jar'), 'testDebugUnitTest', 'assembleRelease', '--no-daemon'], { cwd: project });
 
+if (process.argv.includes('--unsigned')) process.exit(0);
 step('Signing');
 const version = JSON.parse(readFileSync(join(root, 'desktop-client', 'src-tauri', 'tauri.conf.json'), 'utf8')).version;
 const apksigner = join(buildTools, 'lib', 'apksigner.jar');

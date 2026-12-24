@@ -36,6 +36,58 @@ const opened = async (): Promise<MenuPayload> => {
 };
 
 describe('a menu in the native shell', () => {
+  it('reconciles a close before the open reply, ignoring older serials and late clicks', async () => {
+    let resolve!: (serial: number) => void;
+    b.popupOpen.mockImplementationOnce(() => new Promise((done) => { resolve = done; }));
+    const onClose = vi.fn();
+    const run = vi.fn();
+    render(<Menu label="x" at={{ x: 0, y: 0 }} onClose={onClose} items={[{ label: 'A', run }]} />);
+    await opened();
+    closed(6);
+    closed(7);
+    expect(onClose).not.toHaveBeenCalled();
+    resolve(7);
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    closed(7);
+    choose({ do: 'menu', id: '0' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it('closes only its own serial when the opener unmounts before the open reply', async () => {
+    let resolve!: (serial: number) => void;
+    b.popupOpen.mockImplementationOnce(() => new Promise((done) => { resolve = done; }));
+    const onClose = vi.fn();
+    const view = render(<Menu label="x" at={{ x: 0, y: 0 }} onClose={onClose} items={[]} />);
+    await opened();
+    view.unmount();
+    resolve(42);
+    await waitFor(() => expect(b.popupClose).toHaveBeenCalledWith(42));
+    expect(stops.action).toHaveBeenCalledTimes(1);
+    expect(stops.closed).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('does not end twice when the window closes just after a choice', async () => {
+    const onClose = vi.fn();
+    const run = vi.fn();
+    render(<Menu label="x" at={{ x: 0, y: 0 }} onClose={onClose} items={[{ label: 'A', run }]} />);
+    await opened();
+    choose({ do: 'menu', id: '0' });
+    closed(7);
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('releases partial subscriptions and ends the session if a listener fails', async () => {
+    b.onPopupClosed.mockRejectedValueOnce(new Error('listener unavailable'));
+    const onClose = vi.fn();
+    render(<Menu label="x" at={{ x: 0, y: 0 }} onClose={onClose} items={[]} />);
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(stops.action).toHaveBeenCalledTimes(1);
+    expect(b.popupOpen).not.toHaveBeenCalled();
+  });
+
   it('floats in the popup window with plain data and never hides the pages', async () => {
     const run = vi.fn();
     panes.setTabs([{ id: 't1', url: 'https://a.test/', isPrivate: false }]);

@@ -44,7 +44,7 @@ describe('model hub', () => {
     await user.click((await screen.findAllByText('İndir (665 MB)'))[0]!);
     expect(b.hubDownload).toHaveBeenCalledWith('kucuk');
     await user.click(await screen.findByText('Çalıştır'));
-    expect(await screen.findByText('ÇALIŞIYOR')).toBeInTheDocument();
+    expect(await screen.findByText('Çalışıyor')).toBeInTheDocument();
     expect(changed).toHaveBeenCalledTimes(2);
   });
 

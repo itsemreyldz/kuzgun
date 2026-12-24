@@ -1,11 +1,15 @@
 // Starting, the vault and locking.
+import { keepDrawing } from '../../features/draw/kept';
+import { keepPdf } from '../../features/studio/keptPdf';
 import { isLang, loadLanguage, tx } from '../../lib/lang';
 import { bridge, isNativeShell, toCmdError } from '../../lib/bridge';
+import { forgetOwnPicture } from '../../lib/ownPicture';
 import { thumbs } from '../../lib/thumbs';
 import { errorText } from '../../i18n';
+import type { VaultView } from '../../lib/types';
 import { type UIState } from '../types';
 import { emptySummary, noSplit, closedOverlays, activeTab } from '../model';
-import { darkened, cancelTimers, saveSessionNow } from '../effects';
+import { darkened, sentAudio, cancelTimers, saveSessionNow } from '../effects';
 import { type Context } from '../context';
 import { memo } from '../memo';
 
@@ -38,13 +42,23 @@ export function sessionSlice(ctx: Context) {
       }
     },
 
-    async createVault(password, settings, preset, hello) {
+    async createVault(password, settings, theme, hello) {
       set({ busy: true, error: null });
       try {
         await bridge.vaultCreate(password);
-        let view = await bridge.updateSettings(settings);
-        if (preset && preset !== view.data.theme.preset) view = await bridge.updateTheme({ ...view.data.theme, preset });
         let welcomeNote: string | null = null;
+        let view: VaultView;
+        try {
+          view = await bridge.updateSettings(settings);
+          // A look that was not chosen stays "untouched", so it never outranks one from another device.
+          if (theme && JSON.stringify(theme) !== JSON.stringify(view.data.theme)) view = await bridge.updateTheme(theme);
+        } catch (e) {
+          // The vault exists now: going back to "create" would only say so for ever.
+          const made = await bridge.vaultSnapshot().catch(() => null);
+          if (!made) throw e;
+          view = made;
+          welcomeNote = tx('Kasanız hazır, ama seçimleriniz kaydedilemedi; Ayarlar’dan yeniden yapın.');
+        }
         if (hello) {
           await bridge.helloEnable(password).catch(() => {
             welcomeNote = tx('Parmak iziyle açma kurulamadı; Ayarlar’dan yeniden deneyebilirsiniz.');
@@ -144,6 +158,10 @@ export function sessionSlice(ctx: Context) {
           get().setPanel('sync');
           continue;
         }
+        if (item.kind === 'link' && get().vault?.data.settings.mini_links) {
+          await get().openSmall(item.url);
+          continue;
+        }
         const blank = get().tabs.find((t) => t.id === get().activeTabId && !t.url && !t.view);
         get().newTab({ url: item.url });
         if (blank) get().closeTab(blank.id);
@@ -152,8 +170,9 @@ export function sessionSlice(ctx: Context) {
 
     fromTray(action) {
       const s = get();
-      if (s.phase !== 'unlocked' || s.welcome) return;
+      if (s.phase !== 'unlocked') return;
       if (action === 'lock') return void s.lock();
+      if (s.welcome) return;
       // The panic screen stays up: the tray must not open anything behind it.
       if (s.ghost) return;
       if (action === 'new-tab') s.newTab();
@@ -165,17 +184,31 @@ export function sessionSlice(ctx: Context) {
     },
 
     async lock() {
+      ctx.pendingNavigation.clear();
       await saveSessionNow();
       cancelTimers();
       await bridge.vaultLock();
+      memo.vaultEpoch++;
+      memo.savedSession = '';
+      memo.settingsTurn++;
+      memo.playOrder = [];
       memo.closed = [];
       memo.visited.clear();
+      memo.stay.clear();
+      memo.noFloat.clear();
+      memo.heavy.clear();
+      memo.suggested.clear();
       set({ passkeyWaiting: false });
       thumbs.clear();
+      forgetOwnPicture();
+      keepDrawing(null);
+      keepPdf(null);
       set({
         ...closedOverlays,
         vault: null,
         phase: 'locked',
+        calm: false,
+        downloads: [],
         welcome: false,
         tabs: [],
         activeTabId: null,
@@ -184,9 +217,13 @@ export function sessionSlice(ctx: Context) {
         lastSeq: 0,
         summary: emptySummary,
         restore: null,
+        cutOff: null,
         pageModes: {},
         basket: [],
         mediaPages: {},
+        grants: [],
+        asked: {},
+        shieldPauses: {},
         dockOpen: null,
         dockLive: [],
         canvasPages: [],
@@ -198,6 +235,7 @@ export function sessionSlice(ctx: Context) {
         revealed: false,
       });
       darkened.clear();
+      sentAudio.clear();
     },
   } satisfies Partial<UIState>;
 }

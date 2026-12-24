@@ -5,18 +5,21 @@ import { Button } from '../../components/ui';
 import { bridge } from '../../lib/bridge';
 import { tx } from '../../lib/lang';
 import type { VaultView } from '../../lib/types';
-import { useUI } from '../../store';
+import { useUI, vaultTurn } from '../../store';
 import { complain } from './AddonsDrawer';
 import type { SdkEntry, SdkMeta } from './sdkTypes';
 import { ToolRunner } from './ToolRunner';
 
 /** What the user is asked to agree to before anything is added. */
 function Consent({ meta, text, onDone }: { meta: SdkMeta; text: string; onDone: (installed: boolean) => void }) {
-  const install = () =>
+  const install = () => {
+    const keep = vaultTurn();
     void bridge.sdkInstall(text).then((view) => {
+      if (!keep(view)) return;
       useUI.getState().adoptVault(view);
       onDone(true);
     }, complain);
+  };
   return (
     <section aria-label={tx('Yükleme onayı')} className="space-y-1.5 rounded-md border border-accent p-2.5 text-xs">
       <p className="text-sm font-medium">
@@ -53,9 +56,13 @@ export default function Store() {
   const load = () => bridge.sdkList().then(setInstalled, complain);
   useEffect(() => void load(), []);
 
-  const adopt = (view: VaultView) => {
-    useUI.getState().adoptVault(view);
-    void load();
+  const adopt = () => {
+    const keep = vaultTurn();
+    return (view: VaultView) => {
+      if (!keep(view)) return;
+      useUI.getState().adoptVault(view);
+      void load();
+    };
   };
 
   const consider = (text: string) => bridge.sdkCheck(text).then((meta) => setAsking({ meta, text }), complain);
@@ -109,11 +116,11 @@ export default function Store() {
               {p.kind === 'tool' ? (
                 <Button onClick={() => setRunning(p.id)}>{tx('Aç: {0}', p.name)}</Button>
               ) : (
-                <Button aria-pressed={look === p.id} onClick={() => void bridge.sdkTheme(look === p.id ? '' : p.id).then(adopt, complain)}>
+                <Button aria-pressed={look === p.id} onClick={() => void bridge.sdkTheme(look === p.id ? '' : p.id).then(adopt(), complain)}>
                   {look === p.id ? tx('Temayı kapat') : tx('Temayı kullan')}
                 </Button>
               )}
-              <Button variant="quiet" onClick={() => void bridge.sdkRemove(p.id).then(adopt, complain)}>
+              <Button variant="quiet" onClick={() => void bridge.sdkRemove(p.id).then(adopt(), complain)}>
                 {tx('Kaldır')}
               </Button>
             </div>

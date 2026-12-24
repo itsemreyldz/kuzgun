@@ -107,7 +107,7 @@ pub async fn recall_keep(app: AppHandle, state: State<'_, AppState>, pane: Strin
             None => return Ok(false),
         }
     } else {
-        let page: Extract = serde_json::from_value(tools::evaluate_awaiting(&wv, &extract_quietly())?).map_err(CmdError::internal)?;
+        let page: Extract = serde_json::from_value(tools::evaluate_awaiting(&wv, &extract_quietly(), false)?).map_err(CmdError::internal)?;
         let text = [page.description.as_str(), page.text.as_str(), page.transcript.as_str()].join("\n").trim().to_string();
         (page.title.clone(), text)
     };

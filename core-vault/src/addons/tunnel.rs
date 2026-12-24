@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 pub const MAX_TUNNELS: usize = 8;
 const MAX_NAME_CHARS: usize = 40;
 /// The work spaces of the interface.
-const SPACES: [&str; 6] = ["daily", "work", "school", "research", "game", "ghost"];
+const SPACES: [&str; 8] = ["daily", "work", "school", "research", "game", "dev", "finance", "ghost"];
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Tunnel {

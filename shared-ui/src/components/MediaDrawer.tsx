@@ -68,7 +68,7 @@ function Players() {
   return (
     <section aria-label={tx('Sekmelerdeki oynatıcılar')}>
       <div className="flex items-center gap-2">
-        <h3 className={`${heading} flex-1`}>{tx('SEKMELERDE ÇALANLAR')}</h3>
+        <h3 className={`${heading} flex-1`}>{tx('Sekmelerde çalanlar')}</h3>
         <Button variant="quiet" onClick={() => void load()}>
           {tx('Yenile')}
         </Button>
@@ -80,7 +80,7 @@ function Players() {
             <li key={`${g.id}-${p.i}`} className="rounded-md border border-line p-2" data-testid="player">
               <p className="truncate text-[13px] font-medium">{g.title}</p>
               <p className="telemetry text-ink-dim">
-                {p.video ? tx('VİDEO') : tx('SES')} • {p.paused ? tx('DURDU') : tx('ÇALIYOR')} • {clock(p.time)}
+                {p.video ? tx('Video') : tx('Sesli içerik')} • {p.paused ? tx('Durdu') : tx('Çalıyor')} • {clock(p.time)}
                 {p.duration ? ` / ${clock(p.duration)}` : ''}
               </p>
               <div className="mt-1 flex flex-wrap gap-1">
@@ -132,7 +132,7 @@ function Downloads() {
 
   return (
     <section aria-label={tx('Bu sayfadaki medya')}>
-      <h3 className={heading}>{tx('BU SAYFADAN KAYDET')}</h3>
+      <h3 className={heading}>{tx('Bu sayfadan kaydet')}</h3>
       {!streams.length && (
         <p className="text-xs text-ink-dim">{tx('Kaydedilebilecek bir dosya görülmedi. Videoyu başlatıp yeniden bakın.')}</p>
       )}
@@ -189,7 +189,7 @@ function Listen() {
 
   return (
     <section aria-label={tx('Sesli dinle')}>
-      <h3 className={heading}>{tx('SESLİ DİNLE')}</h3>
+      <h3 className={heading}>{tx('Sesli dinle')}</h3>
       <p className="mb-2 text-xs text-ink-dim">
         {state === 'idle' ? tx('Açık yazıyı reklamsız olarak Windows’taki seslerle okur.') : tx('Okunan: {0}', title)}
       </p>

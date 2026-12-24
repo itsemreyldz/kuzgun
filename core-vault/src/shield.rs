@@ -189,6 +189,8 @@ pub struct Shield {
     rules: RwLock<Arc<RuleSet>>,
     /// Registrable domains the user switched the shield off for.
     exceptions: RwLock<HashSet<String>>,
+    /// Sites the shield is off for until a time (Unix milliseconds); never written down.
+    paused: RwLock<HashMap<String, u64>>,
     /// Hosts the user blocked on particular sites.
     chosen: RwLock<Vec<BlockedHost>>,
     enabled: AtomicBool,
@@ -213,6 +215,7 @@ impl Shield {
         Shield {
             rules: RwLock::new(Arc::new(RuleSet::default())),
             exceptions: RwLock::new(HashSet::new()),
+            paused: RwLock::default(),
             chosen: RwLock::default(),
             enabled: AtomicBool::new(true),
             events: Mutex::new(VecDeque::with_capacity(MAX_EVENTS)),
@@ -259,13 +262,42 @@ impl Shield {
         *self.exceptions.write() = sites.into_iter().map(|s| s.to_ascii_lowercase()).collect();
     }
 
+    /// Leave the shield off for the site of `url` until `until`.
+    pub fn pause(&self, url: &str, until: u64) {
+        if let Some(p) = parse_url(&lowered(url)) {
+            self.paused.write().insert(registrable_domain(p.host).to_string(), until);
+        }
+    }
+
+    /// End the pause of one site, or of all.
+    pub fn resume(&self, url: Option<&str>) {
+        match url {
+            None => self.paused.write().clear(),
+            Some(url) => {
+                if let Some(p) = parse_url(&lowered(url)) {
+                    self.paused.write().remove(registrable_domain(p.host));
+                }
+            }
+        }
+    }
+
+    /// The sites paused right now.
+    pub fn paused(&self) -> Vec<String> {
+        let now = now_ms();
+        self.paused.read().iter().filter(|(_, until)| now < **until).map(|(site, _)| site.clone()).collect()
+    }
+
     pub fn set_blocked_hosts(&self, list: Vec<BlockedHost>) {
         *self.chosen.write() = list;
     }
 
     fn is_excepted_host(&self, host: &str) -> bool {
         let set = self.exceptions.read();
-        !set.is_empty() && set.contains(registrable_domain(host))
+        if !set.is_empty() && set.contains(registrable_domain(host)) {
+            return true;
+        }
+        let paused = self.paused.read();
+        !paused.is_empty() && paused.get(registrable_domain(host)).is_some_and(|until| now_ms() < *until)
     }
 
     /// `true` if the user switched the shield off for the site of `url`.

@@ -6,9 +6,10 @@ import { activeTab, useUI } from '../store';
 import { bridge, toCmdError } from '../lib/bridge';
 import { errorText } from '../i18n';
 import type { Article, DiffLine, SnapshotMeta } from '../lib/types';
+import { sizeText } from '../lib/files';
 import { hostOf } from '../lib/url';
-import { Button, Drawer, IconButton, Modal } from './ui';
-import { TrashIcon } from './icons';
+import { Button, Drawer, Empty, IconButton, Modal } from './ui';
+import { FolderIcon, TrashIcon } from './icons';
 
 const say = (message: string) => useUI.getState().showToast(message);
 const complain = (e: unknown) => {
@@ -82,6 +83,7 @@ function Compare({ lines, onClose }: { lines: DiffLine[]; onClose: () => void })
 export default function BagDrawer() {
   const tab = useUI(activeTab);
   const [copies, setCopies] = useState<SnapshotMeta[]>([]);
+  const [saving, setSaving] = useState(false);
   const [article, setArticle] = useState<Article | null>(null);
   const [compared, setCompared] = useState<DiffLine[] | null>(null);
   const reload = useCallback(() => void bridge.bagList().then(setCopies, complain), []);
@@ -89,24 +91,28 @@ export default function BagDrawer() {
   const onPage = !!tab?.url?.startsWith('http');
 
   const save = async () => {
+    setSaving(true);
     try {
       await bridge.bagSave(tab!.id);
       say(tx('Sayfa reklamsız haliyle çantaya kaydedildi.'));
       reload();
     } catch (e) {
       complain(e);
+    } finally {
+      setSaving(false);
     }
   };
 
   return (
     <Drawer title={tx('Çevrimdışı çanta')} onClose={() => useUI.getState().setPanel(null)}>
       <div className="border-b border-line p-3">
-        <Button variant="primary" className="w-full" disabled={!onPage} onClick={() => void save()}>
-          {tx('Bu sayfayı çantaya kaydet')}
+        <Button variant="primary" className="w-full" disabled={!onPage || saving} aria-busy={saving} onClick={() => void save()}>
+          {saving ? tx('Kaydediliyor…') : tx('Bu sayfayı çantaya kaydet')}
         </Button>
         <p className="mt-2 text-xs text-ink-dim">{tx('Yalnız yazı saklanır, şifreli olarak. Aynı sayfayı yeniden kaydederseniz eski kopyası da durur.')}</p>
+        {copies.length > 0 && <p className="mt-1 text-xs text-ink-dim">{tx('{0} kopya bu bilgisayarda {1} yer tutuyor.', copies.length, sizeText(copies.reduce((sum, c) => sum + c.bytes, 0)))}</p>}
       </div>
-      <ul className="min-h-0 flex-1 overflow-y-auto" aria-label={tx('Kaydedilen sayfalar')}>
+      {copies.length > 0 && <ul className="min-h-0 flex-1 overflow-y-auto" aria-label={tx('Kaydedilen sayfalar')}>
         {byPage(copies).map(([url, list]) => (
           <li key={url} className="border-b border-line px-4 py-2">
             <p className="truncate text-[13px] font-medium" title={url}>
@@ -123,6 +129,7 @@ export default function BagDrawer() {
                   >
                     {tx('{0} kopyasını oku', when(c.saved_ms))}
                   </button>
+                  <span className="shrink-0 text-[11px] text-ink-dim tabular-nums">{sizeText(c.bytes)}</span>
                   <Button
                     variant="quiet"
                     aria-label={tx('{0} kopyasını şimdiki sayfayla karşılaştır', when(c.saved_ms))}
@@ -140,8 +147,8 @@ export default function BagDrawer() {
             </ul>
           </li>
         ))}
-        {copies.length === 0 && <li className="p-4 text-[13px] text-ink-dim">{tx('Henüz kaydedilmiş sayfa yok.')}</li>}
-      </ul>
+      </ul>}
+      {copies.length === 0 && <Empty icon={<FolderIcon width={24} height={24} />} title={tx('Henüz kaydedilmiş sayfa yok.')} />}
       {article && <Reader article={article} onClose={() => setArticle(null)} />}
       {compared && <Compare lines={compared} onClose={() => setCompared(null)} />}
     </Drawer>

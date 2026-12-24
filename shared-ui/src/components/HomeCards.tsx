@@ -7,19 +7,20 @@ import { siteOf } from '../lib/site';
 import { titleFor } from '../lib/url';
 import type { PinnedSite } from '../lib/types';
 import { openUrl } from './BookmarksDrawer';
-import { monogram } from './TabStrip';
+import { Monogram } from './Monogram';
+import { PinIcon } from './icons';
 import { Button } from './ui';
 
 const MAX_CARDS = 8;
 // One shared empty list: a new one on every read would re-render for ever.
 const NONE: PinnedSite[] = [];
-const heading = 'telemetry mb-2 text-ink-faint';
+const heading = 'kz-list-heading mb-3 text-ink-dim';
 const field = 'h-9 w-full rounded-lg border border-line-strong bg-surface px-3 text-[13px] placeholder:text-ink-faint';
 
 export interface QuickLink {
   url: string;
   title: string;
-  source: 'SABİTLİ' | 'YER İMİ' | 'SIK ZİYARET';
+  source: 'Sabitli' | 'Yer imi' | 'Sık ziyaret';
 }
 
 /** Pinned sites in the user's order, then bookmarks, then the most visited; one card per site. */
@@ -28,7 +29,8 @@ export function quickLinks(
   history: { url: string; title: string; visits: number }[],
   pins: PinnedSite[] = [],
 ): QuickLink[] {
-  const out: QuickLink[] = pins.map((p) => ({ url: p.url, title: p.title || titleFor(p.url), source: mark('SABİTLİ') }));
+  const out: QuickLink[] = pins.map((p) => ({ url: p.url, title: p.title || titleFor(p.url), source: mark('Sabitli') }));
+  if (out.length >= MAX_CARDS) return out;
   const sites = new Set(pins.map((p) => siteOf(p.url) || p.url));
   const add = (url: string, title: string, source: QuickLink['source']) => {
     const key = siteOf(url) || url;
@@ -36,8 +38,14 @@ export function quickLinks(
     sites.add(key);
     out.push({ url, title: title || titleFor(url), source });
   };
-  for (const b of bookmarks) add(b.url, b.title, mark('YER İMİ'));
-  for (const h of [...history].sort((a, b) => b.visits - a.visits)) add(h.url, h.title, mark('SIK ZİYARET'));
+  for (const b of bookmarks) {
+    add(b.url, b.title, mark('Yer imi'));
+    if (out.length === MAX_CARDS) return out;
+  }
+  for (const h of [...history].sort((a, b) => b.visits - a.visits)) {
+    add(h.url, h.title, mark('Sık ziyaret'));
+    if (out.length === MAX_CARDS) break;
+  }
   return out;
 }
 
@@ -50,11 +58,15 @@ export function moved<T>(list: T[], from: number, to: number): T[] {
 }
 
 export function QuickAccess() {
-  const data = useUI((s) => s.vault?.data);
-  const links = useMemo(() => quickLinks(data?.bookmarks ?? [], data?.history ?? [], data?.pins ?? []), [data?.bookmarks, data?.history, data?.pins]);
-  const pins = data?.pins ?? [];
+  const all = useUI((s) => s.vault?.data.pins) ?? NONE;
+  const space = useUI((s) => s.space);
+  // A work space shows its own favourites first, then the ones that belong everywhere.
+  const pins = useMemo(() => [...(space === 'daily' ? [] : all.filter((p) => p.space === space)), ...all.filter((p) => !p.space)], [all, space]);
+  const bookmarks = useUI((s) => s.vault?.data.bookmarks);
+  const history = useUI((s) => s.vault?.data.history);
+  const links = useMemo(() => quickLinks(bookmarks ?? [], history ?? [], pins), [bookmarks, history, pins]);
   const [dragged, setDragged] = useState<number | null>(null);
-  const save = (next: PinnedSite[]) => void useUI.getState().setPins(next);
+  const save = (next: PinnedSite[]) => void useUI.getState().setPins([...next, ...all.filter((p) => !pins.includes(p))]);
 
   const onKey = (e: KeyboardEvent, index: number) => {
     const step = e.altKey ? (e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0) : 0;
@@ -63,22 +75,19 @@ export function QuickAccess() {
     save(moved(pins, index, index + step));
   };
 
+  // Nothing to offer yet: nothing is said about it either.
+  if (links.length === 0) return null;
   return (
-    <section aria-labelledby="quick-h">
-      <h2 id="quick-h" className={heading}>
-        {tx('HIZLI ERİŞİM')}
+    <section aria-labelledby="quick-h" className="kz-shelf">
+      <h2 id="quick-h" className="sr-only">
+        {tx('Hızlı erişim')}
       </h2>
-      {links.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-line px-4 py-6 text-center text-xs text-ink-dim">
-          {tx('Henüz kart yok. Yer imi ekledikçe ve gezindikçe burada görünecek.')}
-        </p>
-      ) : (
-        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <ul className="kz-links flex flex-wrap justify-center gap-x-1 gap-y-2">
           {links.map((l, index) => {
-            const pinned = l.source === 'SABİTLİ';
+            const pinned = l.source === 'Sabitli';
             return (
               <li
-                key={l.url}
+                key={`${l.source} ${l.url}`}
                 draggable={pinned}
                 onDragStart={(e) => {
                   setDragged(index);
@@ -93,47 +102,43 @@ export function QuickAccess() {
                   setDragged(null);
                 }}
                 onDragEnd={() => setDragged(null)}
-                className="group relative"
+                className="group relative w-[88px]"
               >
                 <button
                   type="button"
                   onClick={(e) => openUrl(l.url, e)}
                   onKeyDown={pinned ? (e) => onKey(e, index) : undefined}
-                  title={pinned ? tx('Sürükleyerek veya Alt+ok tuşlarıyla sıralayın') : undefined}
-                  className="flex h-full w-full cursor-pointer flex-col gap-2 rounded-lg border border-line bg-surface p-3 text-left transition-colors hover:border-line-strong hover:bg-raised"
+                  title={pinned ? tx('Sürükleyerek veya Alt+ok tuşlarıyla sıralayın') : l.title}
+                  className="kz-link flex w-full cursor-pointer flex-col items-center gap-2 rounded-xl px-1 pt-2 pb-1.5"
                 >
-                  <span aria-hidden="true" className="grid h-7 w-7 place-items-center rounded-md bg-wash/[0.08] font-mono text-xs font-semibold">
-                    {monogram(l)}
-                  </span>
-                  <span className="min-w-0 max-w-full">
-                    <span className="block truncate text-[13px]">{l.title}</span>
-                    <span className="telemetry block text-ink-faint">{tx(l.source)}</span>
-                  </span>
+                  <Monogram site={l} className="kz-link-tile h-12 w-12 rounded-[14px] text-lg" />
+                  <span className="block w-full truncate text-center text-xs text-ink-dim">{l.title}</span>
+                  <span className="sr-only">{tx(l.source)}</span>
                 </button>
                 <button
                   type="button"
                   aria-label={`${pinned ? tx('Sabitlemeyi kaldır') : tx('Sabitle')}: ${l.title}`}
                   aria-pressed={pinned}
-                  onClick={() => save(pinned ? pins.filter((p) => p.url !== l.url) : [...pins, { url: l.url, title: l.title }])}
-                  className="absolute right-1.5 top-1.5 cursor-pointer rounded px-1.5 py-0.5 text-[11px] text-ink-dim opacity-0 hover:bg-wash/[0.08] focus-visible:opacity-100 group-hover:opacity-100"
+                  onClick={() => save(pinned ? pins.filter((_, i) => i !== index) : [...pins, { url: l.url, title: l.title, ...(space === 'daily' ? {} : { space }) }])}
+                  title={pinned ? tx('Sabitlemeyi kaldır') : tx('Sabitle')}
+                  className={`kz-tray absolute right-1 top-0.5 grid h-6 w-6 cursor-pointer place-items-center rounded-full opacity-0 transition-opacity duration-150 hover:text-ink focus-visible:opacity-100 group-hover:opacity-100 ${pinned ? 'text-accent' : 'text-ink-dim'}`}
                 >
-                  {pinned ? tx('Kaldır') : tx('Sabitle')}
+                  <PinIcon width={12} height={12} />
                 </button>
               </li>
             );
           })}
         </ul>
-      )}
     </section>
   );
 }
 
 export function Stat({ label, value, children }: { label: string; value: ReactNode; children?: ReactNode }) {
   return (
-    <div className="rounded-lg border border-line bg-surface p-3">
+    <div className="min-w-0">
       <p className="telemetry text-ink-faint">{label}</p>
-      <p className="mt-1 font-mono text-xl font-semibold tabular-nums">{value}</p>
-      <div className="mt-1 text-xs text-ink-dim">{children}</div>
+      <p className="mt-0.5 text-[22px] leading-tight font-semibold tracking-tight tabular-nums">{value}</p>
+      <div className="mt-0.5 text-xs text-ink-dim">{children}</div>
     </div>
   );
 }
@@ -157,19 +162,19 @@ export function PrivacyToday({ blocked }: { blocked: number }) {
   return (
     <section aria-labelledby="today-h">
       <h2 id="today-h" className={heading}>
-        {tx('BUGÜN KORUNAN GİZLİLİK')}
+        {tx('Bugün korunan gizlilik')}
       </h2>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <Stat label={tx('BUGÜN')} value={summary.today.toLocaleString(locale())}>
+      <div className="kz-stats">
+        <Stat label={tx('Bugün')} value={summary.today.toLocaleString(locale())}>
           {tx('engellenen izleyici ve reklam')}
         </Stat>
-        <Stat label={tx('BU HAFTA')} value={summary.week.toLocaleString(locale())}>
+        <Stat label={tx('Bu hafta')} value={summary.week.toLocaleString(locale())}>
           {tx('engellenen istek')}
         </Stat>
-        <Stat label={tx('KOTA (TAHMİNİ)')} value={savedData(summary.week)}>
+        <Stat label={tx('Kota (tahmini)')} value={savedData(summary.week)}>
           {tx('bu hafta indirilmeyen veri')}
         </Stat>
-        <Stat label={tx('ZAMAN (TAHMİNİ)')} value={savedTime(summary.week)}>
+        <Stat label={tx('Zaman (tahmini)')} value={savedTime(summary.week)}>
           {tx('bu hafta beklenmeyen süre')}
         </Stat>
       </div>
@@ -212,8 +217,8 @@ export function NewsCard() {
   return (
     <section aria-labelledby="news-h">
       <div className="mb-2 flex items-center justify-between gap-2">
-        <h2 id="news-h" className="telemetry text-ink-faint">
-          {tx('HABER AKIŞI')}
+        <h2 id="news-h" className="kz-list-heading text-ink-dim">
+          {tx('Haber akışı')}
         </h2>
         {feeds.length > 0 && (
           <Button variant="quiet" disabled={busy} onClick={() => void work(() => useUI.getState().loadNews())}>
@@ -222,10 +227,10 @@ export function NewsCard() {
         )}
       </div>
       {items.length > 0 && (
-        <ul className="mb-2 divide-y divide-line rounded-lg border border-line bg-surface">
+        <ul className="mb-3 divide-y divide-line">
           {items.map((i) => (
             <li key={i.url}>
-              <button type="button" onClick={(e) => openUrl(i.url, e)} className="flex w-full cursor-pointer items-baseline gap-3 px-3 py-2 text-left hover:bg-raised">
+              <button type="button" onClick={(e) => openUrl(i.url, e)} className="flex w-full cursor-pointer items-baseline gap-3 rounded-md px-2 py-2.5 text-left hover:bg-wash/[0.05]">
                 <span className="min-w-0 flex-1 truncate text-[13px]">{i.title}</span>
                 <span className="telemetry shrink-0 text-ink-faint">
                   {i.feed} {day(i.published)}
@@ -240,7 +245,7 @@ export function NewsCard() {
           {tx('Okunamayan akış: {0}', news.failed.join(', '))}
         </p>
       )}
-      <details className="rounded-lg border border-line bg-surface px-3 py-2" open={feeds.length === 0 ? undefined : false}>
+      <details className="kz-tray rounded-xl px-4 py-2.5" open={feeds.length === 0 ? undefined : false}>
         <summary className="cursor-pointer text-[13px] text-ink-dim">{tx('Akışları düzenle ({0})', feeds.length)}</summary>
         <form onSubmit={add} className="mt-2 flex gap-2">
           <input name="feed" aria-label={tx('Haber akışı adresi (RSS)')} placeholder={tx('Haber akışı adresi (RSS)')} autoComplete="off" spellCheck={false} className={field} />
@@ -285,7 +290,7 @@ export function QuickNote() {
   return (
     <section aria-labelledby="note-h">
       <h2 id="note-h" className={heading}>
-        {tx('HIZLI NOT')}
+        {tx('Hızlı not')}
       </h2>
       <form onSubmit={(e) => void save(e)}>
         <textarea
@@ -297,7 +302,7 @@ export function QuickNote() {
             setText(e.target.value);
             setSaved(false);
           }}
-          className="w-full resize-y rounded-lg border border-line-strong bg-surface p-3 text-[13px] placeholder:text-ink-faint"
+          className="kz-field kz-tray w-full resize-y rounded-xl p-3.5 text-[13px] placeholder:text-ink-faint"
         />
         <div className="mt-1 flex items-center justify-between gap-2">
           <p role="status" className="text-xs text-ink-faint">

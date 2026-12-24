@@ -1,6 +1,7 @@
 // The designer tool: the page's type and colours, and a picture to measure on.
 
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { part } from '../../lib/part';
 import { tx } from '../../lib/lang';
 import { bridge } from '../../lib/bridge';
 import { panes } from '../../lib/panes';
@@ -9,7 +10,7 @@ import { useUI } from '../../store';
 import { complain } from './AddonsDrawer';
 import { useWebTab } from './state';
 
-const PictureTool = lazy(() => import('./PictureTool'));
+const PictureTool = part(() => import('./PictureTool'));
 
 interface Found {
   width: number;
@@ -59,14 +60,12 @@ export default function Design() {
       </div>
       {found && (
         <>
-          {list(tx('YAZI TİPLERİ'), found.fonts, false)}
-          {list(tx('RENKLER'), found.colors, true)}
+          {list(tx('Yazı tipleri'), found.fonts, false)}
+          {list(tx('Renkler'), found.colors, true)}
         </>
       )}
       {picture && (
-        <Suspense fallback={null}>
           <PictureTool png={picture.png} pageWidth={picture.width} onClose={() => setPicture(null)} />
-        </Suspense>
       )}
     </div>
   );

@@ -53,6 +53,8 @@ public struct Settings: Codable, Equatable {
     public var gameModeAuto: Bool
     public var launcher: Bool
     public var betaChannel: Bool
+    public var updateDownload: Bool
+    public var updateMetered: Bool
     public var keyboardMode: Bool
     public var singleKeys: [String: String]
     public var shortcuts: [String: String]
@@ -83,6 +85,8 @@ public struct Settings: Codable, Equatable {
     public var parcelCard: Bool
     public var restoreSession: Bool
     public var homeHidden: [String]
+    public var homeOrder: [String]
+    public var homeWide: [String]
     public var downloadLimitKbps: Int
     public var clipboardLinks: Bool
     public var recall: Bool
@@ -92,6 +96,20 @@ public struct Settings: Codable, Equatable {
     public var autoLock: String
     public var clipboardClearSecs: Int
     public var workspaces: [String: WorkspacePrefs]
+    public var ring: [String]
+    public var toolbar: [String]
+    public var tabWidth: Int
+    public var railWidth: Int
+    public var panelWidth: Int
+    public var peekAltClick: Bool
+    public var miniLinks: Bool
+    public var siteRules: [SiteRule]
+    public var duplicateHint: Bool
+    public var autoPip: Bool
+    public var tabIslands: Bool
+    public var neverSleep: [String]
+    public var batterySaver: Bool
+    public var heavyAlert: Bool
 
     enum CodingKeys: String, CodingKey {
         case autoUpdate = "auto_update", shieldEnabled = "shield_enabled"
@@ -100,7 +118,7 @@ public struct Settings: Codable, Equatable {
         case saveHistory = "save_history", memorySaver = "memory_saver"
         case sleepAfterMinutes = "sleep_after_minutes", preconnect
         case searchCockpit = "search_cockpit", cookieBanners = "cookie_banners"
-        case youtubeCleaner = "youtube_cleaner", gameModeAuto = "game_mode_auto", launcher, betaChannel = "beta_channel", keyboardMode = "keyboard_mode", singleKeys = "single_keys", shortcuts, highContrast = "high_contrast", dpiOptimize = "dpi_optimize"
+        case youtubeCleaner = "youtube_cleaner", gameModeAuto = "game_mode_auto", launcher, betaChannel = "beta_channel", updateDownload = "update_download", updateMetered = "update_metered", keyboardMode = "keyboard_mode", singleKeys = "single_keys", shortcuts, highContrast = "high_contrast", dpiOptimize = "dpi_optimize"
         case extensionsEnabled = "extensions_enabled"
         case showStatusBar = "show_status_bar", stripTracking = "strip_tracking"
         case lookalikeWarning = "lookalike_warning", captureGuard = "capture_guard"
@@ -121,17 +139,32 @@ public struct Settings: Codable, Equatable {
         case sunsetAt = "sunset_at"
         case parcelCard = "parcel_card"
         case restoreSession = "restore_session", homeHidden = "home_hidden"
+        case homeOrder = "home_order", homeWide = "home_wide"
         case downloadLimitKbps = "download_limit_kbps", clipboardLinks = "clipboard_links", recall
         case compactBar = "compact_bar", bookmarksBar = "bookmarks_bar", autoLock = "auto_lock"
         case clipboardClearSecs = "clipboard_clear_secs", workspaces
+        case ring
+        case toolbar
+        case tabWidth = "tab_width"
+        case railWidth = "rail_width"
+        case panelWidth = "panel_width"
+        case peekAltClick = "peek_alt_click"
+        case miniLinks = "mini_links"
+        case siteRules = "site_rules"
+        case duplicateHint = "duplicate_hint"
+        case autoPip = "auto_pip"
+        case tabIslands = "tab_islands"
+        case neverSleep = "never_sleep"
+        case batterySaver = "battery_saver"
+        case heavyAlert = "heavy_alert"
     }
 
     public init(autoUpdate: Bool = true, shieldEnabled: Bool = true, blockThirdPartyCookies: Bool = true,
                 fingerprintGuard: Bool = true, ghostDecoy: DecoyKind = .news, saveHistory: Bool = true,
                 memorySaver: Bool = true, sleepAfterMinutes: Int = 15, preconnect: Bool = true,
                 searchCockpit: Bool = true, cookieBanners: Bool = true, youtubeCleaner: Bool = true,
-                gameModeAuto: Bool = true, launcher: Bool = false, betaChannel: Bool = false, keyboardMode: Bool = false, singleKeys: [String: String] = [:], shortcuts: [String: String] = [:], highContrast: Bool = false, dpiOptimize: Bool = false, extensionsEnabled: Bool = false,
-                showStatusBar: Bool = true, stripTracking: Bool = true, lookalikeWarning: Bool = true,
+                gameModeAuto: Bool = true, launcher: Bool = false, betaChannel: Bool = false, updateDownload: Bool = true, updateMetered: Bool = false, keyboardMode: Bool = false, singleKeys: [String: String] = [:], shortcuts: [String: String] = [:], highContrast: Bool = false, dpiOptimize: Bool = false, extensionsEnabled: Bool = false,
+                showStatusBar: Bool = false, stripTracking: Bool = true, lookalikeWarning: Bool = true,
                 captureGuard: Bool = true, verticalTabs: Bool = false, groupTabs: Bool = false, autoDuck: Bool = true,
                 publicWifiShield: Bool = true,
                 linkHints: Bool = true,
@@ -149,18 +182,32 @@ public struct Settings: Codable, Equatable {
                 sunsetAt: String = "",
                 parcelCard: Bool = false,
                 restoreSession: Bool = false,
-                homeHidden: [String] = [],
+                homeHidden: [String] = [], homeOrder: [String] = [], homeWide: [String] = [],
                 downloadLimitKbps: Int = 0,
                 clipboardLinks: Bool = true, recall: Bool = false,
-                compactBar: Bool = false, bookmarksBar: Bool = false, autoLock: String = "on_close",
-                clipboardClearSecs: Int = 0, workspaces: [String: WorkspacePrefs] = [:]) {
+                compactBar: Bool = true, bookmarksBar: Bool = false, autoLock: String = "on_close",
+                clipboardClearSecs: Int = 0, workspaces: [String: WorkspacePrefs] = [:],
+                ring: [String] = ["private", "summarize", "xray", "ghost"],
+                toolbar: [String] = ["lock"],
+                tabWidth: Int = 208,
+                railWidth: Int = 224,
+                panelWidth: Int = 400,
+                peekAltClick: Bool = true,
+                miniLinks: Bool = false,
+                siteRules: [SiteRule] = [],
+                duplicateHint: Bool = true,
+                autoPip: Bool = false,
+                tabIslands: Bool = false,
+                neverSleep: [String] = [],
+                batterySaver: Bool = true,
+                heavyAlert: Bool = false) {
         self.autoUpdate = autoUpdate; self.shieldEnabled = shieldEnabled
         self.blockThirdPartyCookies = blockThirdPartyCookies
         self.fingerprintGuard = fingerprintGuard; self.ghostDecoy = ghostDecoy
         self.saveHistory = saveHistory; self.memorySaver = memorySaver
         self.sleepAfterMinutes = sleepAfterMinutes; self.preconnect = preconnect
         self.searchCockpit = searchCockpit; self.cookieBanners = cookieBanners
-        self.youtubeCleaner = youtubeCleaner; self.gameModeAuto = gameModeAuto; self.launcher = launcher; self.betaChannel = betaChannel; self.keyboardMode = keyboardMode; self.singleKeys = singleKeys; self.shortcuts = shortcuts; self.highContrast = highContrast; self.dpiOptimize = dpiOptimize
+        self.youtubeCleaner = youtubeCleaner; self.gameModeAuto = gameModeAuto; self.launcher = launcher; self.betaChannel = betaChannel; self.updateDownload = updateDownload; self.updateMetered = updateMetered; self.keyboardMode = keyboardMode; self.singleKeys = singleKeys; self.shortcuts = shortcuts; self.highContrast = highContrast; self.dpiOptimize = dpiOptimize
         self.extensionsEnabled = extensionsEnabled
         self.showStatusBar = showStatusBar; self.stripTracking = stripTracking
         self.lookalikeWarning = lookalikeWarning; self.captureGuard = captureGuard
@@ -181,10 +228,25 @@ public struct Settings: Codable, Equatable {
         self.sunsetAt = sunsetAt
         self.parcelCard = parcelCard
         self.restoreSession = restoreSession; self.homeHidden = homeHidden
+        self.homeOrder = homeOrder; self.homeWide = homeWide
         self.downloadLimitKbps = downloadLimitKbps; self.clipboardLinks = clipboardLinks
         self.recall = recall
         self.compactBar = compactBar; self.bookmarksBar = bookmarksBar; self.autoLock = autoLock
         self.clipboardClearSecs = clipboardClearSecs; self.workspaces = workspaces
+        self.ring = ring
+        self.toolbar = toolbar
+        self.tabWidth = tabWidth
+        self.railWidth = railWidth
+        self.panelWidth = panelWidth
+        self.peekAltClick = peekAltClick
+        self.miniLinks = miniLinks
+        self.siteRules = siteRules
+        self.duplicateHint = duplicateHint
+        self.autoPip = autoPip
+        self.tabIslands = tabIslands
+        self.neverSleep = neverSleep
+        self.batterySaver = batterySaver
+        self.heavyAlert = heavyAlert
     }
 
     public init(from decoder: Decoder) throws {
@@ -204,13 +266,15 @@ public struct Settings: Codable, Equatable {
         gameModeAuto = try c.decodeIfPresent(Bool.self, forKey: .gameModeAuto) ?? true
         launcher = try c.decodeIfPresent(Bool.self, forKey: .launcher) ?? false
         betaChannel = try c.decodeIfPresent(Bool.self, forKey: .betaChannel) ?? false
+        updateDownload = try c.decodeIfPresent(Bool.self, forKey: .updateDownload) ?? true
+        updateMetered = try c.decodeIfPresent(Bool.self, forKey: .updateMetered) ?? false
         keyboardMode = try c.decodeIfPresent(Bool.self, forKey: .keyboardMode) ?? false
         singleKeys = try c.decodeIfPresent([String: String].self, forKey: .singleKeys) ?? [:]
         shortcuts = try c.decodeIfPresent([String: String].self, forKey: .shortcuts) ?? [:]
         highContrast = try c.decodeIfPresent(Bool.self, forKey: .highContrast) ?? false
         dpiOptimize = try c.decodeIfPresent(Bool.self, forKey: .dpiOptimize) ?? false
         extensionsEnabled = try c.decodeIfPresent(Bool.self, forKey: .extensionsEnabled) ?? false
-        showStatusBar = try c.decodeIfPresent(Bool.self, forKey: .showStatusBar) ?? true
+        showStatusBar = try c.decodeIfPresent(Bool.self, forKey: .showStatusBar) ?? false
         stripTracking = try c.decodeIfPresent(Bool.self, forKey: .stripTracking) ?? true
         lookalikeWarning = try c.decodeIfPresent(Bool.self, forKey: .lookalikeWarning) ?? true
         captureGuard = try c.decodeIfPresent(Bool.self, forKey: .captureGuard) ?? true
@@ -234,14 +298,30 @@ public struct Settings: Codable, Equatable {
         parcelCard = try c.decodeIfPresent(Bool.self, forKey: .parcelCard) ?? false
         restoreSession = try c.decodeIfPresent(Bool.self, forKey: .restoreSession) ?? false
         homeHidden = try c.decodeIfPresent([String].self, forKey: .homeHidden) ?? []
+        homeOrder = try c.decodeIfPresent([String].self, forKey: .homeOrder) ?? []
+        homeWide = try c.decodeIfPresent([String].self, forKey: .homeWide) ?? []
         downloadLimitKbps = try c.decodeIfPresent(Int.self, forKey: .downloadLimitKbps) ?? 0
         clipboardLinks = try c.decodeIfPresent(Bool.self, forKey: .clipboardLinks) ?? true
         recall = try c.decodeIfPresent(Bool.self, forKey: .recall) ?? false
-        compactBar = try c.decodeIfPresent(Bool.self, forKey: .compactBar) ?? false
+        compactBar = try c.decodeIfPresent(Bool.self, forKey: .compactBar) ?? true
         bookmarksBar = try c.decodeIfPresent(Bool.self, forKey: .bookmarksBar) ?? false
         autoLock = try c.decodeIfPresent(String.self, forKey: .autoLock) ?? "on_close"
         clipboardClearSecs = try c.decodeIfPresent(Int.self, forKey: .clipboardClearSecs) ?? 0
         workspaces = try c.decodeIfPresent([String: WorkspacePrefs].self, forKey: .workspaces) ?? [:]
+        ring = try c.decodeIfPresent([String].self, forKey: .ring) ?? ["private", "summarize", "xray", "ghost"]
+        toolbar = try c.decodeIfPresent([String].self, forKey: .toolbar) ?? ["lock"]
+        tabWidth = try c.decodeIfPresent(Int.self, forKey: .tabWidth) ?? 208
+        railWidth = try c.decodeIfPresent(Int.self, forKey: .railWidth) ?? 224
+        panelWidth = try c.decodeIfPresent(Int.self, forKey: .panelWidth) ?? 400
+        peekAltClick = try c.decodeIfPresent(Bool.self, forKey: .peekAltClick) ?? true
+        miniLinks = try c.decodeIfPresent(Bool.self, forKey: .miniLinks) ?? false
+        siteRules = try c.decodeIfPresent([SiteRule].self, forKey: .siteRules) ?? []
+        duplicateHint = try c.decodeIfPresent(Bool.self, forKey: .duplicateHint) ?? true
+        autoPip = try c.decodeIfPresent(Bool.self, forKey: .autoPip) ?? false
+        tabIslands = try c.decodeIfPresent(Bool.self, forKey: .tabIslands) ?? false
+        neverSleep = try c.decodeIfPresent([String].self, forKey: .neverSleep) ?? []
+        batterySaver = try c.decodeIfPresent(Bool.self, forKey: .batterySaver) ?? true
+        heavyAlert = try c.decodeIfPresent(Bool.self, forKey: .heavyAlert) ?? false
     }
 }
 
@@ -250,11 +330,16 @@ public struct WorkspacePrefs: Codable, Equatable {
     public var bookmarksBar: Bool?
     public var accent: String?
     public var isolated: Bool
+    public var preset: String?
+    public var lightPreset: String?
+    public var wallpaper: String?
 
-    enum CodingKeys: String, CodingKey { case bookmarksBar = "bookmarks_bar", accent, isolated }
+    enum CodingKeys: String, CodingKey { case bookmarksBar = "bookmarks_bar", accent, isolated, preset, lightPreset = "light_preset", wallpaper }
 
-    public init(bookmarksBar: Bool? = nil, accent: String? = nil, isolated: Bool = false) {
+    public init(bookmarksBar: Bool? = nil, accent: String? = nil, isolated: Bool = false,
+                preset: String? = nil, lightPreset: String? = nil, wallpaper: String? = nil) {
         self.bookmarksBar = bookmarksBar; self.accent = accent; self.isolated = isolated
+        self.preset = preset; self.lightPreset = lightPreset; self.wallpaper = wallpaper
     }
 
     public init(from decoder: Decoder) throws {
@@ -262,6 +347,75 @@ public struct WorkspacePrefs: Codable, Equatable {
         bookmarksBar = try c.decodeIfPresent(Bool.self, forKey: .bookmarksBar)
         accent = try c.decodeIfPresent(String.self, forKey: .accent)
         isolated = try c.decodeIfPresent(Bool.self, forKey: .isolated) ?? false
+        preset = try c.decodeIfPresent(String.self, forKey: .preset)
+        lightPreset = try c.decodeIfPresent(String.self, forKey: .lightPreset)
+        wallpaper = try c.decodeIfPresent(String.self, forKey: .wallpaper)
+    }
+}
+
+/// Where the desktop opens a site (mirrored).
+public struct SiteRule: Codable, Equatable {
+    public var host: String
+    public var subdomains: Bool
+    public var space: String
+    public var container: String
+    public var exempt: Bool
+
+    public init(host: String, subdomains: Bool = false, space: String = "", container: String = "", exempt: Bool = false) {
+        self.host = host; self.subdomains = subdomains; self.space = space
+        self.container = container; self.exempt = exempt
+    }
+}
+
+/// The picture behind the desktop's new tab page (mirrored).
+public struct Wallpaper: Codable, Equatable {
+    public var id = ""
+    public var x = 50
+    public var y = 50
+    public var scale = 100
+    public var brightness = 100
+    public var dim = 0
+    public var saturation = 100
+    public var blur = 0
+    public var hue: Int? = nil
+    public var light = 50
+
+    public init(id: String = "") { self.id = id }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(String.self, forKey: .id) ?? ""
+        x = try c.decodeIfPresent(Int.self, forKey: .x) ?? 50
+        y = try c.decodeIfPresent(Int.self, forKey: .y) ?? 50
+        scale = try c.decodeIfPresent(Int.self, forKey: .scale) ?? 100
+        brightness = try c.decodeIfPresent(Int.self, forKey: .brightness) ?? 100
+        dim = try c.decodeIfPresent(Int.self, forKey: .dim) ?? 0
+        saturation = try c.decodeIfPresent(Int.self, forKey: .saturation) ?? 100
+        blur = try c.decodeIfPresent(Int.self, forKey: .blur) ?? 0
+        hue = try c.decodeIfPresent(Int.self, forKey: .hue)
+        light = try c.decodeIfPresent(Int.self, forKey: .light) ?? 50
+    }
+}
+
+/// What moves behind the desktop's new tab page (mirrored).
+public struct Atmosphere: Codable, Equatable {
+    public var id = ""
+    public var density = 50
+    public var speed = 50
+    public var wind = 10
+    public var touch = true
+    public var play = false
+
+    public init() {}
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(String.self, forKey: .id) ?? ""
+        density = try c.decodeIfPresent(Int.self, forKey: .density) ?? 50
+        speed = try c.decodeIfPresent(Int.self, forKey: .speed) ?? 50
+        wind = try c.decodeIfPresent(Int.self, forKey: .wind) ?? 10
+        touch = try c.decodeIfPresent(Bool.self, forKey: .touch) ?? true
+        play = try c.decodeIfPresent(Bool.self, forKey: .play) ?? false
     }
 }
 
@@ -275,13 +429,25 @@ public struct Theme: Codable, Equatable {
     public var glassOpacity: Double
     public var glassBlur: Int
     public var siteTint: Bool
+    // The rest is the desktop's; mirrored for the same reason.
+    public var lightPreset: String = "porcelain"
+    public var accentAuto: Bool = true
+    public var tone: String = "site"
+    public var motion: String = "balanced"
+    public var density: String = "balanced"
+    public var corners: String = "soft"
+    public var textSize: Int = 100
+    public var wallpaper: Wallpaper = Wallpaper(id: "lykia")
+    public var atmosphere: Atmosphere = Atmosphere()
 
     enum CodingKeys: String, CodingKey {
         case preset, mode, accent, ghostAccent = "ghost_accent", glassOpacity = "glass_opacity"
         case glassBlur = "glass_blur", siteTint = "site_tint"
+        case lightPreset = "light_preset", accentAuto = "accent_auto", tone, motion, density, corners
+        case textSize = "text_size", wallpaper, atmosphere
     }
 
-    public init(preset: String = "onyx", mode: String = "obsidian", accent: String = "#10B981", ghostAccent: String = "#E11D48",
+    public init(preset: String = "graphite", mode: String = "system", accent: String = "#345FE5", ghostAccent: String = "#E11D48",
                 glassOpacity: Double = 0.92, glassBlur: Int = 24, siteTint: Bool = true) {
         self.preset = preset; self.mode = mode; self.accent = accent; self.ghostAccent = ghostAccent
         self.glassOpacity = glassOpacity; self.glassBlur = glassBlur; self.siteTint = siteTint
@@ -289,14 +455,27 @@ public struct Theme: Codable, Equatable {
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        preset = try c.decodeIfPresent(String.self, forKey: .preset) ?? "onyx"
-        accent = try c.decodeIfPresent(String.self, forKey: .accent) ?? "#10B981"
+        preset = try c.decodeIfPresent(String.self, forKey: .preset) ?? "graphite"
+        accent = try c.decodeIfPresent(String.self, forKey: .accent) ?? "#345FE5"
         ghostAccent = try c.decodeIfPresent(String.self, forKey: .ghostAccent) ?? "#E11D48"
         glassOpacity = try c.decodeIfPresent(Double.self, forKey: .glassOpacity) ?? 0.92
-        mode = try c.decodeIfPresent(String.self, forKey: .mode) ?? "obsidian"
+        mode = try c.decodeIfPresent(String.self, forKey: .mode) ?? "system"
         glassBlur = try c.decodeIfPresent(Int.self, forKey: .glassBlur) ?? 24
         siteTint = try c.decodeIfPresent(Bool.self, forKey: .siteTint) ?? true
+        lightPreset = try c.decodeIfPresent(String.self, forKey: .lightPreset) ?? "porcelain"
+        accentAuto = try c.decodeIfPresent(Bool.self, forKey: .accentAuto) ?? true
+        tone = try c.decodeIfPresent(String.self, forKey: .tone) ?? "site"
+        motion = try c.decodeIfPresent(String.self, forKey: .motion) ?? "balanced"
+        density = try c.decodeIfPresent(String.self, forKey: .density) ?? "balanced"
+        corners = try c.decodeIfPresent(String.self, forKey: .corners) ?? "soft"
+        textSize = try c.decodeIfPresent(Int.self, forKey: .textSize) ?? 100
+        wallpaper = try c.decodeIfPresent(Wallpaper.self, forKey: .wallpaper) ?? Wallpaper(id: "lykia")
+        atmosphere = try c.decodeIfPresent(Atmosphere.self, forKey: .atmosphere) ?? Atmosphere()
     }
+
+    /// The phone is always dark: "the theme's own accent" is the dark default's (graphite), not the deeper one drawn for light pages.
+    public static let darkAccent = "#86A6FF"
+    public var shownAccent: String { accentAuto ? Theme.darkAccent : accent }
 }
 
 public struct Bookmark: Codable, Equatable, Identifiable {

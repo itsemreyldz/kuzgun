@@ -35,7 +35,7 @@ export function RequestWall({ tabId, url }: { tabId: string; url: string }) {
   return (
     <div className="border-t border-line px-4 py-2">
       <p className="telemetry mb-1 text-ink-faint">
-        {tx('BU SAYFANIN BAĞLANDIĞI SUNUCULAR')} • {list.length}
+        {tx('Bu sayfanın bağlandığı sunucular')} • {list.length}
       </p>
       {list.length === 0 ? (
         <p className="py-2 text-xs text-ink-dim">{tx('Henüz bir istek görülmedi.')}</p>

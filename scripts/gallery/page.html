@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; media-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>KUZGUN Lykia galerisi</title>
+<style>
+:root{color-scheme:light dark;--frame:light-dark(#e4e2dd,#101215);--plate:light-dark(#fbfaf8,#1b1e23);--well:light-dark(#efede9,#14171b);--ink:light-dark(#1c1e22,#eceef1);--dim:light-dark(#595c64,#a9aeb8);--line:light-dark(#1c1e2224,#eceef124);--accent:light-dark(#1f5f86,#86bfe0);--on:light-dark(#fff,#0d1a22);--warn:light-dark(#8a4b00,#f0b35e)}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--frame);color:var(--ink);font:15px/1.55 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
+a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+header.top{padding:40px clamp(16px,4vw,56px) 20px}
+h1{margin:0;font-size:34px;font-weight:600;letter-spacing:-.01em;line-height:1.2}
+.lead{margin:8px 0 0;max-width:68ch;color:var(--dim)}
+nav{position:sticky;top:0;z-index:3;display:flex;flex-wrap:wrap;gap:2px;padding:8px clamp(16px,4vw,56px);background:var(--frame);border-bottom:1px solid var(--line)}
+nav a{padding:6px 12px;border-radius:8px;color:var(--ink);text-decoration:none;white-space:nowrap}
+nav a:hover{background:var(--plate)}
+section{padding:36px clamp(16px,4vw,56px) 8px;scroll-margin-top:90px}
+h2{margin:0 0 4px;font-size:22px;font-weight:600}
+h3{margin:22px 0 6px;font-size:17px}h4,h5{margin:16px 0 4px;font-size:15px}
+.note{margin:0 0 16px;max-width:76ch;color:var(--dim)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px;align-items:center}
+.pick{display:flex;padding:3px;border-radius:10px;background:var(--well)}
+.pick button{border:0;background:none;color:var(--ink);font:inherit;min-height:30px;padding:3px 12px;border-radius:7px;cursor:pointer}
+.pick button[aria-pressed=true]{background:var(--plate);box-shadow:0 1px 2px #0003}
+input[type=search]{font:inherit;min-height:36px;width:min(280px,100%);padding:4px 12px;border-radius:9px;border:1px solid var(--line);background:var(--plate);color:var(--ink)}
+.count{color:var(--dim)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:18px 16px}
+.card{display:block;width:100%;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.card img,.still img,.still video{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;object-position:top;border-radius:10px;border:1px solid var(--line);background:var(--well)}
+.still.whole img{aspect-ratio:auto;object-fit:contain}
+.card b,.still b{display:block;margin-top:7px;font-weight:600}
+.card small,.still small{display:block;color:var(--dim);font-size:13px}
+.gap{padding:12px 14px;border-radius:10px;background:var(--well);color:var(--warn)}
+.card .gap{display:grid;place-items:center;aspect-ratio:16/10;text-align:center}
+.still{margin:0}
+.report,.packages{max-width:1180px;margin:0 0 18px;padding:6px 22px 18px;border-radius:12px;background:var(--plate)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;font-size:14px}
+th,td{padding:6px 12px 6px 0;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
+th{font-weight:600;color:var(--dim)}
+code{font:13px "Cascadia Mono",Consolas,monospace;overflow-wrap:anywhere}
+dialog{width:100vw;height:100vh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:var(--frame);color:var(--ink)}
+dialog::backdrop{background:#000a}
+.viewer{display:flex;flex-direction:column;height:100%}
+.viewer .bar{margin:0;padding:10px 16px;border-bottom:1px solid var(--line)}
+.viewer h2{font-size:17px;margin:0 auto 0 0}
+.viewer button.plain{border:1px solid var(--line);background:var(--plate);color:var(--ink);font:inherit;min-height:34px;padding:3px 12px;border-radius:8px;cursor:pointer}
+.stage{flex:1;min-height:0;overflow:auto;padding:16px;display:grid;place-items:center}
+.stage.real{place-items:start}
+.stage img{display:block;max-width:100%;max-height:calc(100vh - 150px)}
+.stage.real img{max-width:none;max-height:none}
+.side{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+.side figure{margin:0}.side figcaption,.legend{color:var(--dim);font-size:13px;margin:0 0 6px}
+.wipe{position:relative;width:fit-content;line-height:0}
+.wipe .old{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--cut)) 0 0)}
+.wipe i{position:absolute;top:0;bottom:0;left:var(--cut);width:2px;background:var(--accent)}
+.cut{display:flex;gap:10px;align-items:center;justify-content:center;padding:8px 16px 14px}
+.cut input{width:min(520px,60vw);accent-color:var(--accent)}
+footer{padding:28px clamp(16px,4vw,56px) 48px;color:var(--dim)}
+@media(max-width:760px){.side{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header class="top"><h1 id="title">KUZGUN Lykia</h1><p class="lead" id="lead"></p></header>
+<nav aria-label="Bölümler"><a href="#ekranlar">Ekranlar</a><a href="#ilk">İlk karşılaşma</a><a href="#yonler">Yönler</a><a href="#ortamlar">Ortamlar</a><a href="#guncelleme">Güncelleme</a><a href="#kurulum">Kurulum ve ilk deneyim</a><a href="#marka">Marka</a><a href="#temalar">Temalar</a><a href="#hareket">Hareket</a><a href="#performans">Performans</a><a href="#denemeler">Karşılaştırmalar</a><a href="#paketler">Paketler</a><a href="#kabul">Kabul</a><a href="#kapsam">Kapsam ve testler</a></nav>
+<main>
+<section id="ekranlar"><h2>Ekranlar</h2><p class="note">Kareler Windows’un çizdiği gerçek pencerelerdir, sentetik bir kasayla alındı. Menülerin siyah köşeleri çekim yönteminden gelir: PrintWindow saydamlık taşımaz.</p>
+<div class="bar"><div class="pick" id="looks" role="group" aria-label="Tema"><button data-v="">İki tema</button><button data-v="light">Açık</button><button data-v="dark">Koyu</button></div>
+<div class="pick" id="kinds" role="group" aria-label="Hangi kareler"><button data-v="">Hepsi</button><button data-v="both">Öncesi olanlar</button><button data-v="new">Yeni ekranlar</button><button data-v="gone">Eksik kareler</button></div>
+<input type="search" id="find" aria-label="Ekran ara" placeholder="Ekran ara"><span class="count" id="count" role="status"></span></div>
+<div class="grid" id="screens"></div></section>
+<section id="ilk"><h2>İlk karşılaşma, ayrıntılı</h2><p class="note">Kurulum adımları, kilit, yeni sekme, canlı sayfa ve Kalkan: dar, normal ve geniş pencerede; 1, 2 ve 12 sekmeyle; yeni ve 2.x’ten gelen profilde.</p><div class="grid" id="first"></div></section>
+<section id="yonler"><h2>Üç tasarım yönü</h2><p class="note" id="variants-note"></p><div class="grid" id="variants"></div></section>
+<section id="ortamlar"><h2>Yeni sekme ortamları</h2><p class="note">Kapalı gelir; yalnız KUZGUN’un kendi yeni sekmesinde çizilir. İşlemci, bellek ve kare süreleri Performans bölümündedir.</p><div class="grid" id="atmosphere"></div></section>
+<section id="guncelleme"><h2>Yazılım güncelleme</h2><p class="note">Yerel bir deneme sunucusu ve deneme anahtarlarıyla, gerçek pencerede. Gerçek bir yayın yapılmadı.</p><div class="grid" id="updates"></div></section>
+<section id="kurulum"><h2>Kurulum ve ilk deneyim</h2><p class="note">Kurulum kareleri ayrı kimlikli test ikizinden alındı; kullanıcının kurulu kopyasına dokunulmadı. Her kart paket türünü, dili, temayı, ölçeği ve adayı söyler.</p><div class="grid" id="setup"></div></section>
+<section id="marka"><h2>Marka</h2><p class="note">Seçilen işaret ve elenen iki yön. Kaynakların tamamı elle yazılmış SVG’dir.</p><div class="grid" id="brand"></div></section>
+<section id="temalar"><h2>On iki tema</h2><div class="grid" id="themes"></div></section>
+<section id="hareket"><h2>Hareket</h2><p class="note">Durağan karelerden akıcılık sonucu çıkarılmaz; kare süreleri Performans bölümündedir.</p><div class="grid" id="motion"></div></section>
+<section id="performans"><h2>Performans</h2>{{PERFORMANCE}}</section>
+<section id="denemeler"><h2>Karşılaştırmalar ve kullanılmayan denemeler</h2><div class="grid" id="studies"></div></section>
+<section id="paketler"><h2>Paketler</h2><div class="packages">{{PACKAGES}}</div></section>
+<section id="kabul"><h2>Kabul kontrolleri</h2><p class="note" id="verdicts"></p><div class="bar"><div class="pick" id="states" role="group" aria-label="Durum"></div><input type="search" id="seek" aria-label="Kontrol ara" placeholder="Kontrol ara"></div><div class="scroll report" tabindex="0"><table><thead id="heads"></thead><tbody id="rows"></tbody></table></div></section>
+<section id="kapsam"><h2>Kapsam ve testler</h2>{{SCOPE}}</section>
+</main>
+<footer>Bu sayfa çevrimdışı çalışır; hiçbir yerden bir şey indirmez.</footer>
+<dialog id="viewer" aria-labelledby="name"><div class="viewer">
+<div class="bar"><h2 id="name"></h2><div class="pick" id="modes" role="group" aria-label="Görünüm"><button data-v="after">Yeni</button><button data-v="before">Önceki</button><button data-v="wipe">Sürgü</button><button data-v="side">Yan yana</button></div>
+<button class="plain" id="real" aria-pressed="false">Gerçek boyut</button><button class="plain" id="back" aria-label="Önceki ekran">←</button><button class="plain" id="next" aria-label="Sonraki ekran">→</button><button class="plain" id="shut">Kapat</button></div>
+<div class="stage" id="stage" tabindex="0"></div>
+<div class="cut" id="cut" hidden><label for="slide">Önce</label><input id="slide" type="range" min="0" max="100" value="50"><span>Sonra</span></div>
+</div></dialog>
+<script type="application/json" id="data">{{DATA}}</script>
+<script>
+const data = JSON.parse(document.getElementById('data').textContent);
+const $ = (id) => document.getElementById(id);
+const LOOK = { light: 'Açık', dark: 'Koyu' };
+const make = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const capital = (s) => s.charAt(0).toLocaleUpperCase('tr') + s.slice(1);
+const url = (path) => path.split('/').map(encodeURIComponent).join('/');
+const picture = (src, alt) => { const i = make('img', { alt, loading: 'lazy', decoding: 'async' }); i.onerror = () => i.replaceWith(make('span', { className: 'gap', textContent: 'Görsel açılamadı: ' + src })); i.src = url(src); return i; };
+$('title').textContent = data.about.title ?? 'KUZGUN Lykia';
+$('lead').textContent = data.about.lead ?? '';
+let look = '', kind = '', shown = [], at = 0, mode = 'after', real = false, opener = null;
+const group = (id, get, set) => { const sync = () => { for (const b of $(id).children) b.setAttribute('aria-pressed', String(b.dataset.v === get())); }; $(id).onclick = (e) => { const b = e.target.closest('button'); if (b && !b.disabled) { set(b.dataset.v); sync(); } }; sync(); return sync; };
+const wanted = (s) => (!look || s.look === look) && (!kind || (kind === 'both' ? s.before && s.after : kind === 'new' ? !s.before : !s.after)) && s.name.toLocaleLowerCase('tr').includes($('find').value.trim().toLocaleLowerCase('tr'));
+function list() {
+  shown = data.screens.filter(wanted);
+  $('count').textContent = shown.length + ' kare, ' + data.screens.filter((s) => !s.after).length + ' eksik';
+  $('screens').replaceChildren(...shown.map((s, i) => { const b = make('button', { className: 'card', type: 'button' }, s.after ? picture(s.after, '') : make('span', { className: 'gap', textContent: 'Bu ekranın yeni karesi yok' }), make('b', { textContent: capital(s.name.replace(/-/g, ' ')) }), make('small', { textContent: LOOK[s.look] + (s.before ? ', önceki hâli var' : ', yeni ekran') })); b.onclick = () => open(i, b); return b; }));
+}
+group('looks', () => look, (v) => { look = v; list(); });
+group('kinds', () => kind, (v) => { kind = v; list(); });
+$('find').oninput = list;
+const syncModes = group('modes', () => mode, (v) => { mode = v; draw(); });
+function open(i, from) { at = i; opener = from; draw(); $('viewer').showModal(); $('stage').focus(); }
+function draw() {
+  const s = shown[at]; const stage = $('stage'); const title = capital(s.name.replace(/-/g, ' '));
+  for (const b of $('modes').children) b.disabled = b.dataset.v === 'after' ? !s.after : b.dataset.v === 'before' ? !s.before : !(s.before && s.after);
+  const now = [...$('modes').children].find((b) => b.dataset.v === mode)?.disabled ? (s.after ? 'after' : 'before') : mode;
+  for (const b of $('modes').children) b.setAttribute('aria-pressed', String(b.dataset.v === now));
+  $('name').textContent = title + ', ' + LOOK[s.look].toLocaleLowerCase('tr') + ' (' + (at + 1) + '/' + shown.length + ')';
+  stage.classList.toggle('real', real); $('real').setAttribute('aria-pressed', String(real)); $('cut').hidden = now !== 'wipe';
+  const figure = (src, name) => make('figure', {}, make('figcaption', { textContent: name }), picture(src, title + ', ' + name));
+  if (!s.after && !s.before) stage.replaceChildren(make('p', { className: 'gap', textContent: 'Bu ekranın karesi yok.' }));
+  else if (now === 'wipe') { const old = picture(s.before, ''); old.className = 'old'; const w = make('div', { className: 'wipe' }, picture(s.after, title), old, make('i')); w.id = 'wipe'; stage.replaceChildren(w); slide(); }
+  else if (now === 'side') stage.replaceChildren(make('div', { className: 'side' }, figure(s.before, 'Önce'), figure(s.after, 'Sonra')));
+  else stage.replaceChildren(picture(s[now], title));
+}
+const slide = () => $('wipe')?.style.setProperty('--cut', $('slide').value + '%');
+$('slide').oninput = slide;
+const step = (d) => { at = (at + d + shown.length) % shown.length; draw(); };
+$('next').onclick = () => step(1); $('back').onclick = () => step(-1); $('shut').onclick = () => $('viewer').close(); $('real').onclick = () => { real = !real; draw(); };
+$('viewer').onclose = () => opener?.focus();
+$('viewer').onkeydown = (e) => { if (e.target === $('slide')) return; if (e.key === 'ArrowRight') step(1); else if (e.key === 'ArrowLeft') step(-1); else return; e.preventDefault(); };
+const still = (p, whole) => make('figure', { className: 'still' + (whole ? ' whole' : '') }, p.film ? make('video', { src: url(p.src), controls: true, preload: 'metadata' }) : picture(p.src, ''), make('b', { textContent: capital(p.name) }));
+const put = (id, list, whole) => $(id).replaceChildren(...(list.length ? list.map((p) => still(p, whole)) : [make('p', { className: 'gap', textContent: 'Bu bölüm için kayıt yok.' })]));
+put('brand', data.brand, true); put('themes', data.themes); put('motion', data.motion, true); put('studies', data.studies, true);
+$('setup').replaceChildren(...(data.setup.length ? data.setup.map((s) => make('figure', { className: 'still whole' }, s.src && !s.missing ? picture(s.src, s.title) : make('p', { className: 'gap', textContent: s.src ? 'Kare eksik: ' + s.file : 'Desteklenmeyen veya görüntüsü olmayan yüzey' }), make('b', { textContent: s.title }), make('small', { textContent: [s.package, s.lang, s.theme, s.dpi, s.version, s.kind].filter(Boolean).join(', ') }), make('small', { textContent: s.note ?? '' }))) : [make('p', { className: 'gap', textContent: 'Kurulum kaydı yok.' })]));
+for (const [id, list] of Object.entries(data.shelves)) $(id).replaceChildren(...(list.length ? list.map((p) => { const a = make('a', { href: url(p.src), target: '_blank' }, picture(p.src, '')); return make('figure', { className: 'still' }, a, make('b', { textContent: capital(p.name.replace(/^[\d ]+/, '')) }), make('small', { textContent: LOOK[p.look] ?? '' })); }) : [make('p', { className: 'gap', textContent: 'Bu bölüm için kayıt yok.' })]));
+$('variants-note').textContent = data.about.variants ?? '';
+if (data.acceptance) {
+  const { head, rows } = data.acceptance; const state = head.indexOf('Durum'); const cols = head.map((h, i) => i).filter((i) => !['Hedef', 'Aday', 'Tasarım onayı'].includes(head[i]));
+  const counts = {}; for (const r of rows) counts[r[state]] = (counts[r[state]] ?? 0) + 1;
+  $('verdicts').textContent = rows.length + ' kontrol: ' + Object.entries(counts).map(([k, v]) => k + ' ' + v).join(', ') + '. Son tasarım onayı ürün sahibinindir; bütün satırlarda beklemededir.';
+  $('heads').replaceChildren(make('tr', {}, ...cols.map((i) => make('th', { scope: 'col', textContent: head[i] }))));
+  let only = '';
+  const rowsShown = () => { const w = $('seek').value.trim().toLocaleLowerCase('tr'); $('rows').replaceChildren(...rows.filter((r) => (!only || r[state] === only) && (r[0] + ' ' + r[1]).toLocaleLowerCase('tr').includes(w)).map((r) => make('tr', {}, ...cols.map((i) => make('td', { textContent: r[i] }))))); };
+  $('states').replaceChildren(...['', ...Object.keys(counts)].map((k) => { const b = make('button', { type: 'button', textContent: k || 'Hepsi' }); b.dataset.v = k; return b; }));
+  group('states', () => only, (v) => { only = v; rowsShown(); }); $('seek').oninput = rowsShown; rowsShown();
+}
+list();
+</script>
+</body>
+</html>

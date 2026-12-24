@@ -50,12 +50,27 @@ export interface FilterRefresh {
   skipped: number;
 }
 
-export interface AppUpdate {
+/** A release that was installed here, kept from its signed manifest. */
+export interface InstalledRelease {
   version: string;
-  current_version: string;
-  notes: string | null;
+  date: string;
+  notes: string;
+  at_ms: number;
+}
+
+/** Where an update stands (`updates/center.rs`). What is not known is null. */
+export interface UpdateStatus {
+  stage: 'idle' | 'checking' | 'current' | 'found' | 'downloading' | 'verifying' | 'ready' | 'installing' | 'offline' | 'failed';
+  reason: 'signature' | 'integrity' | 'disk' | 'network' | 'installer' | 'manifest' | null;
+  version: string | null;
   date: string | null;
-  downloaded: boolean;
+  notes: string | null;
+  size: number | null;
+  received: number;
+  metered: boolean;
+  checked_ms: number;
+  installed: InstalledRelease | null;
+  news: boolean;
 }
 
 /** Error shape thrown by every command (see CmdError in main.rs). */
@@ -92,7 +107,7 @@ export interface PageFile {
 }
 
 /** A file the operating system handed to KUZGUN. */
-export type Opened = { kind: 'page'; url: string } | { kind: 'package'; path: string };
+export type Opened = { kind: 'page' | 'link'; url: string } | { kind: 'package'; path: string };
 
 /** Why a tab shows an error screen instead of its page. */
 export interface TabError {
@@ -123,6 +138,8 @@ export interface Tab {
   pinned: boolean;
   /** Workspace label id (see lib/tags.ts). */
   tag: string | null;
+  /** Name of the group the user (or an accepted suggestion) put it in. */
+  group?: string;
   /** The page was discarded to free memory; it reloads when selected. */
   asleep: boolean;
   /** When the tab was last on screen (ms). */
@@ -130,6 +147,10 @@ export interface Tab {
   error: TabError | null;
   /** Forced dark mode is on for this tab. */
   dark: boolean;
+  /** Its video plays in a small window of its own while the tab is away. */
+  floating?: boolean;
+  /** It held text the user had not sent when it was frozen. */
+  draft?: boolean;
   /** The page is making sound right now. */
   playing: boolean;
   muted: boolean;
@@ -153,15 +174,41 @@ export interface PulseStatus {
 export interface ImportSource {
   id: 'chrome' | 'edge' | 'brave' | 'firefox';
   name: string;
-  bookmarks: number;
+}
+
+/** How the run before this one ended. */
+export interface LastRun {
+  /** Runs in a row that were cut off; 0 after an ordinary end. */
+  cut_off: number;
+  /** Place in the saved session of the tab that was in front. */
+  front: number | null;
+}
+
+/** One entry of what was read, and what importing it would do. */
+export interface ImportRow {
+  title: string;
+  url: string;
+  folder: string;
+  fate: 'new' | 'have' | 'twice' | 'unusable';
+  /** Title of the bookmark that has this address already. */
+  existing: string | null;
+}
+
+export interface ImportPreview {
+  turn: number;
+  rows: ImportRow[];
   /** Pages the browser has open. */
   tabs: number;
+  /** How many more bookmarks fit. */
+  room: number;
 }
 
 /** A site pinned to the new-tab page, or a news feed. */
 export interface PinnedSite {
   url: string;
   title: string;
+  /** The only work space that shows this pin; none = every one. */
+  space?: string;
 }
 
 export interface News {
@@ -242,12 +289,14 @@ export interface Macro {
   screen: string;
 }
 
+/** A page kept in the offline bag; `bytes`: the room it takes. */
 export interface SnapshotMeta {
   id: string;
   url: string;
   title: string;
   saved_ms: number;
   excerpt: string;
+  bytes: number;
 }
 
 export interface Article {
@@ -286,4 +335,15 @@ export interface WatchChange {
   url: string;
   before: string;
   after: string;
+}
+
+/** How this computer draws pages (drawing.rs). */
+export type DrawingChoice = 'auto' | 'optimized' | 'compatible';
+export interface Drawing {
+  choice: DrawingChoice;
+  /** What this run uses, and what the next start would. */
+  optimized: boolean;
+  next: boolean;
+  /** A screen reader or a similar tool is running. */
+  assisted: boolean;
 }

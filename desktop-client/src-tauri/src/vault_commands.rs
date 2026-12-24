@@ -20,7 +20,7 @@ pub(crate) fn app_info(state: State<'_, AppState>) -> AppInfo {
     AppInfo {
         name: "KUZGUN",
         version: env!("CARGO_PKG_VERSION"),
-        portable: state.portable,
+        portable: !crate::updates::center::installs_itself(&state),
         data_dir: state.data_dir.display().to_string(),
         target: core_vault::updater::current_target(),
         vault_exists: Vault::exists(state.vault_dir()),
@@ -46,27 +46,55 @@ pub(crate) fn vault_exists(state: State<'_, AppState>) -> bool {
     Vault::exists(state.vault_dir())
 }
 
+// Serialize expensive opens and rekeys without blocking a lock request.
+struct Transition<'a>(&'a AtomicBool);
+
+impl<'a> Transition<'a> {
+    fn begin(state: &'a AppState) -> CmdResult<Self> {
+        state.transitioning.compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+            .map_err(|_| CmdError::new("busy", "vault operation in progress"))?;
+        Ok(Self(&state.transitioning))
+    }
+}
+
+impl Drop for Transition<'_> {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::SeqCst);
+    }
+}
+
 pub(super) async fn open_vault<F>(app: &AppHandle, state: &AppState, op: F) -> CmdResult<VaultView>
 where
     F: FnOnce(PathBuf) -> Result<Vault, CoreError> + Send + 'static,
 {
+    let epoch = state.vault_epoch.load(Ordering::SeqCst);
+    let _transition = Transition::begin(state)?;
+    if state.vault.lock().is_some() {
+        return Err(CmdError::new("already_open", "vault already open"));
+    }
     let dir = state.vault_dir();
     // Argon2id takes a few hundred ms: keep it off the IPC thread.
     let mut vault = tauri::async_runtime::spawn_blocking(move || op(dir))
         .await
         .map_err(CmdError::internal)??;
+    if state.vault_epoch.load(Ordering::SeqCst) != epoch { return Err(CmdError::locked()); }
     if vault.data().hardware_seed == 0 {
         vault.data_mut().hardware_seed = core_vault::identity::random_seed()?;
         vault.save()?;
     }
     tools::watch_games(app, state, vault.data().settings.game_mode_auto);
-    crate::launcher::apply(app, vault.data().settings.launcher);
+    crate::launcher::apply(app, &vault.data().settings);
     state.filter_serial.fetch_max(vault.data().filter_serial, Ordering::SeqCst);
     state.mirror_settings(&vault.data().settings);
     state.shield.set_exceptions(vault.data().shield_exceptions.iter().cloned());
     state.shield.set_blocked_hosts(vault.data().blocked_hosts.clone());
     let out = view(&vault);
-    *state.vault.lock() = Some(vault);
+    {
+        let mut slot = state.vault.lock();
+        if state.vault_epoch.load(Ordering::SeqCst) != epoch { return Err(CmdError::locked()); }
+        state.decoy_session.store(vault.dir() == state.decoy_dir(), Ordering::SeqCst);
+        *slot = Some(vault);
+    }
     watcher::refresh(app, state);
     research::refresh(app, state);
     crate::autolock::rearm(app);
@@ -76,31 +104,24 @@ where
 #[tauri::command]
 pub(crate) async fn vault_create(app: AppHandle, state: State<'_, AppState>, password: String) -> CmdResult<VaultView> {
     let pw = SecureBytes::from_string(password);
-    state.decoy_session.store(false, Ordering::SeqCst);
     open_vault(&app, &state, move |dir| Vault::create(dir, pw.expose())).await
 }
 
 #[tauri::command]
 pub(crate) async fn vault_unlock(app: AppHandle, state: State<'_, AppState>, password: String) -> CmdResult<VaultView> {
     let pw = SecureBytes::from_string(password);
-    let remembered = zeroize::Zeroizing::new(pw.expose().to_vec());
     // A waiting fingerprint request must not answer after the password has.
     crate::hello::superseded();
     let decoy = state.decoy_dir();
-    let used_decoy = Arc::new(AtomicBool::new(false));
-    let flag = used_decoy.clone();
     let out = open_vault(&app, &state, move |dir| match Vault::unlock(dir, pw.expose()) {
         Err(CoreError::Decrypt) if Vault::exists(&decoy) => {
-            let vault = Vault::unlock(decoy, pw.expose())?;
-            flag.store(true, Ordering::SeqCst);
-            Ok(vault)
+            Vault::unlock(decoy, pw.expose())
         }
         other => other,
     })
     .await?;
-    state.decoy_session.store(used_decoy.load(Ordering::SeqCst), Ordering::SeqCst);
-    crate::autolock::after_unlock(&state, Some(&remembered));
-    if !used_decoy.load(Ordering::SeqCst) {
+    crate::autolock::after_unlock(&state, true);
+    if !state.decoy_session.load(Ordering::SeqCst) {
         let dir = state.vault_dir();
         tauri::async_runtime::spawn_blocking(move || crate::hello::forget_unusable(&dir)).await.map_err(CmdError::internal)?;
     }
@@ -112,15 +133,25 @@ pub(crate) async fn vault_unlock(app: AppHandle, state: State<'_, AppState>, pas
 #[tauri::command]
 pub(crate) fn vault_lock(app: AppHandle, state: State<'_, AppState>) {
     // Dropping the Vault zeroizes and unlocks its key.
+    state.vault_epoch.fetch_add(1, Ordering::SeqCst);
+    crate::hello::superseded();
     crate::autolock::stop();
-    crate::autolock::forget(&state.vault_dir());
     state.keep_blocked_count();
     state.watch.stop();
     state.research.stop();
-    *state.vault.lock() = None;
+    {
+        let mut slot = state.vault.lock();
+        *slot = None;
+        state.decoy_session.store(false, Ordering::SeqCst);
+        crate::autolock::forget(&state.vault_dir());
+    }
+    #[cfg(windows)]
+    crate::panes::end_session(&app);
+    crate::window::take_media_intent(false);
     // It says "off" while locked: nothing about the reports shows.
     tray::relabel(&app);
     crate::launcher::close(&app);
+    crate::small::close(&app);
     *state.capture.lock() = None;
     *state.pending_login.lock() = None;
     state.copied.wipe();
@@ -136,8 +167,10 @@ pub(crate) fn vault_lock(app: AppHandle, state: State<'_, AppState>) {
     state.shield.set_blocked_hosts(Vec::new());
     wall::forget(None);
     passkeys::disarm(&app);
+    site_control::forget(&state);
+    moving::forget();
+    crate::last_run::end(&state.data_dir);
     recall::close();
-    state.decoy_session.store(false, Ordering::SeqCst);
     state.panes.guards.forget();
     state.panes.guards.set_focus(None);
     state.forms.clear();
@@ -145,6 +178,7 @@ pub(crate) fn vault_lock(app: AppHandle, state: State<'_, AppState>) {
     media::forget();
     state.panes.guards.set(true, true);
     state.panes.guards.set_public_shield(true);
+    state.panes.guards.set_rules(Vec::new());
 }
 
 /// Copies the whole vault view, which a big vault makes long enough to freeze the windows: off the main thread.
@@ -155,7 +189,10 @@ pub(crate) async fn vault_snapshot(app: AppHandle) -> Option<VaultView> {
 
 #[tauri::command]
 pub(crate) async fn vault_change_password(state: State<'_, AppState>, new_password: String) -> CmdResult<VaultView> {
+    crate::hello::superseded();
     let pw = SecureBytes::from_string(new_password);
+    let epoch = state.vault_epoch.load(Ordering::SeqCst);
+    let _transition = Transition::begin(&state)?;
     // Take the vault out so the slow KDF does not hold the state lock.
     let mut vault = state.vault.lock().take().ok_or_else(CmdError::locked)?;
     let (vault, res) = tauri::async_runtime::spawn_blocking(move || {
@@ -168,7 +205,11 @@ pub(crate) async fn vault_change_password(state: State<'_, AppState>, new_passwo
     if res.is_ok() {
         crate::shares::forget_password_copies(vault.dir());
     }
-    *state.vault.lock() = Some(vault);
+    {
+        let mut slot = state.vault.lock();
+        if state.vault_epoch.load(Ordering::SeqCst) != epoch { return Err(CmdError::locked()); }
+        *slot = Some(vault);
+    }
     res?;
     Ok(out)
 }
@@ -195,13 +236,13 @@ pub(crate) async fn vault_update_settings(app: AppHandle, state: State<'_, AppSt
         Ok(out)
     })
     .await?;
-    crate::launcher::apply(&app, settings.launcher);
+    crate::launcher::apply(&app, &settings);
     #[cfg(windows)]
     let _ = app.run_on_main_thread(crate::webview2::reset_throttles);
     tools::watch_games(&app, &state, settings.game_mode_auto);
     tools::pulse_changed(&app);
     crate::autolock::rearm(&app);
-    crate::autolock::after_unlock(&state, None);
+    crate::autolock::after_unlock(&state, false);
     Ok(out)
 }
 
@@ -313,6 +354,7 @@ pub(crate) async fn history_clear(state: State<'_, AppState>) -> CmdResult<Vault
     recall::forget_all(&state);
     state.erase(|d| {
         d.history.clear();
+        core_vault::capsules::forget_automatic(d);
         d.seen.clear();
         d.addons.prices.clear();
         d.addons.read.clear();
@@ -323,7 +365,12 @@ pub(crate) async fn history_clear(state: State<'_, AppState>) -> CmdResult<Vault
 pub(crate) async fn session_save(app: AppHandle, state: State<'_, AppState>, tabs: Vec<SessionTab>) -> CmdResult<()> {
     let blocked = state.take_blocked();
     off_main(&app, move |state| {
+        // The first save of a run replaces the session of the last one: keep that first.
+        let first = crate::capsules::first_save(state);
         state.edit(|d| {
+            if first {
+                core_vault::capsules::keep_last(d, now_ms());
+            }
             library::set_session(d, tabs);
             library::count_blocked(d, today(), blocked);
             Ok(())

@@ -1,100 +1,7 @@
 import { vi } from 'vitest';
-import type { ShieldStats, VaultView } from '../lib/types';
+import { makeVault, STATS } from './vaultFixture';
 
-export const STATS: ShieldStats = {
-  enabled: true,
-  rules: 120,
-  exceptions: 4,
-  list_version: '2026.12.07',
-  blocked_total: 0,
-  ads: 0,
-  trackers: 0,
-  fingerprints: 0,
-  cookies: 0,
-  malware: 0,
-};
-
-export function makeVault(over: Partial<VaultView['data']> = {}): VaultView {
-  return {
-    data: {
-      schema_version: 7,
-      settings: {
-        auto_update: true,
-        shield_enabled: true,
-        block_third_party_cookies: true,
-        fingerprint_guard: true,
-        ghost_decoy: 'news',
-        save_history: true,
-        memory_saver: true,
-        sleep_after_minutes: 15,
-        preconnect: true,
-        search_cockpit: true,
-        cookie_banners: true,
-        youtube_cleaner: true,
-        game_mode_auto: true,
-        launcher: false,
-        beta_channel: false,
-        keyboard_mode: false,
-        single_keys: {},
-        shortcuts: {},
-        high_contrast: false,
-        dpi_optimize: false,
-        extensions_enabled: false,
-        show_status_bar: true,
-        strip_tracking: true,
-        lookalike_warning: true,
-        public_wifi_shield: true,
-        capture_guard: true,
-        vertical_tabs: false,
-        group_tabs: false,
-        auto_duck: true,
-        link_hints: true,
-        mouse_gestures: true,
-        link_preview: true,
-        link_preview_hover: false,
-        form_recovery: true,
-        video_memory: true,
-        clipboard_guard: true,
-        dictionary: false,
-        warm_filter: 0,
-        webrtc_guard: true,
-        auto_dark: false,
-        sunset_at: '',
-        parcel_card: false,
-        change_highlight: true,
-        restore_session: false,
-        home_hidden: [],
-        download_limit_kbps: 0,
-        clipboard_links: true,
-        recall: false,
-        compact_bar: false,
-        bookmarks_bar: false,
-        auto_lock: 'on_close',
-        clipboard_clear_secs: 0,
-        workspaces: {},
-      },
-      theme: { preset: 'onyx', mode: 'obsidian', accent: '#10B981', ghost_accent: '#E11D48', glass_opacity: 0.92, glass_blur: 24, site_tint: true },
-      bookmarks: [],
-      folders: [],
-      history: [],
-      session: [],
-      shield_exceptions: [],
-      filter_serial: 1,
-      hardware_seed: 42,
-      snoozed: [],
-      sites: [],
-      macros: [],
-      dock: [],
-      local: { ai_endpoint: 'http://127.0.0.1:11434', ai_model: '', ai_embed_model: '', speech_endpoint: '', speech_model: 'whisper-1', ffmpeg: '' },
-      ...over,
-    },
-    generation: 1,
-    recovered: false,
-    restored_from: null,
-    migrated_from: null,
-    key_locked: true,
-  };
-}
+export { makeVault, STATS };
 
 const fn = <T extends (...a: never[]) => unknown>() => vi.fn<T>();
 
@@ -135,6 +42,7 @@ export const bridgeModule = {
     dockRemove: fn(),
     privacySummary: fn(),
     insecureAllow: fn(),
+    ruleStayHere: fn(),
     networkOpen: fn(),
     onNetwork: fn(),
     onTray: fn(),
@@ -169,6 +77,13 @@ export const bridgeModule = {
     historyRemove: fn(),
     historyClear: fn(),
     sessionSave: fn(),
+    runBegin: fn(),
+    runFront: fn(),
+    pagesWithText: fn(),
+    capsulesList: fn(),
+    capsuleOpen: fn(),
+    capsuleSave: fn(),
+    capsuleRemove: fn(),
     sessionClear: fn(),
     downloadsList: fn(),
     downloadCancel: fn(),
@@ -186,6 +101,20 @@ export const bridgeModule = {
     shieldSetSite: fn(),
     siteShredSet: fn(),
     siteShred: fn(),
+    siteGrant: fn(),
+    siteGrantEnd: fn(),
+    shieldPause: fn(),
+    siteKept: fn(),
+    siteWipe: fn(),
+    smallWindowOpen: fn(),
+    smallWindowShow: fn(),
+    smallWindowClose: fn(),
+    smallWindowHome: fn(),
+    mainWindowForward: fn(),
+    onSmall: fn(),
+    smallContext: fn(),
+    smallAct: fn(),
+    onGrants: fn(),
     wallRequests: fn(),
     wallBlock: fn(),
     aliasAddressSet: fn(),
@@ -203,6 +132,7 @@ export const bridgeModule = {
     bagCompare: fn(),
     onShieldChanged: fn(),
     panesAudible: fn(),
+    paneFloat: fn(),
     shellFocus: fn(),
     paneFocus: fn(),
     shieldCheck: fn(),
@@ -215,16 +145,22 @@ export const bridgeModule = {
     panesSync: fn(),
     onPaneEvent: fn(),
     refreshFilters: fn(),
-    appUpdateCheck: fn(),
-    appUpdateInstall: fn(),
-    onUpdateReady: fn(),
-    onUpdateProgress: fn(),
+    updateStatus: fn(),
+    updateCheck: fn(),
+    updateDownload: fn(),
+    updateCancel: fn(),
+    updateInstall: fn(),
+    updateNewsSeen: fn(),
+    onUpdateStatus: fn(),
     appPreviousVersion: fn(),
     appRollback: fn(),
     onFiltersUpdated: fn(),
     importSources: fn(),
-    importBookmarks: fn(),
-    importTabs: fn(),
+    importPreview: fn(),
+    importPreviewFile: fn(),
+    importApply: fn(),
+    importCancel: fn(),
+    importUndo: fn(),
     importPasswordsCsv: fn(),
     importDeleteCsv: fn(),
     qrCode: fn(),
@@ -243,6 +179,8 @@ export const bridgeModule = {
     studioPage: fn(),
     studioScan: fn(),
     studioAnnotate: fn(),
+    studioFind: fn(),
+    studioSigned: fn(),
     studioFlatten: fn(),
     studioSqlite: fn(),
     studioRequest: fn(),
@@ -322,7 +260,11 @@ export const bridgeModule = {
     gameSetManual: fn(),
     onGameChanged: fn(),
     dpiRunning: fn(),
+    dpiNames: fn(),
     appRelaunch: fn(),
+    drawingState: fn(),
+    drawingChoose: fn(),
+    onDrawing: fn(),
     passwordsList: fn(),
     passwordsForUrl: fn(),
     passwordsFillCode: fn(),
@@ -344,8 +286,10 @@ export const bridgeModule = {
     spotlightSearch: fn(),
     spotlightOpen: fn(),
     spotlightNotes: fn(),
+    spotlightRun: fn(),
     spotlightCopy: fn(),
     spotlightAi: fn(),
+    spotlightFit: fn(),
     spotlightClose: fn(),
     onSpotlight: fn(),
     popupOpen: fn(),
@@ -378,6 +322,11 @@ export const bridgeModule = {
     windowPlace: fn(),
     windowScreens: fn(),
     documentsList: fn(),
+    wallpaperSet: fn(),
+    wallpaperRead: fn(),
+    wallpaperRemove: fn(),
+    whatsNewClose: fn(),
+    defaultAppsOpen: fn(),
     documentsAdd: fn(),
     documentsOpen: fn(),
     documentsExport: fn(),
@@ -457,6 +406,9 @@ export const bridgeModule = {
 };
 
 /** Reset every mock to a benign default (allow everything, empty telemetry). */
+/** Nothing asked yet. */
+export const NO_UPDATE = { stage: 'idle' as const, reason: null, version: null, date: null, notes: null, size: null, received: 0, metered: false, checked_ms: 0, installed: null, news: false };
+
 export function resetBridgeMock() {
   const b = bridgeModule.bridge as Record<string, ReturnType<typeof vi.fn>>;
   for (const f of Object.values(b)) f.mockReset();
@@ -468,11 +420,13 @@ export function resetBridgeMock() {
   b.ghostBurn!.mockResolvedValue(undefined);
   b.langSet!.mockResolvedValue(undefined);
   b.shellTheme!.mockResolvedValue(undefined);
+  b.updateNewsSeen!.mockResolvedValue(undefined);
   b.panesSync!.mockResolvedValue(undefined);
   b.onPaneEvent!.mockResolvedValue(() => {});
   b.vaultLock!.mockResolvedValue(undefined);
-  b.onUpdateReady!.mockResolvedValue(() => {});
-  b.onUpdateProgress!.mockResolvedValue(() => {});
+  b.onUpdateStatus!.mockResolvedValue(() => {});
+  b.updateStatus!.mockResolvedValue(NO_UPDATE);
+  b.updateCheck!.mockResolvedValue({ ...NO_UPDATE, stage: 'current', checked_ms: 1_700_000_000_000 });
   b.appPreviousVersion!.mockResolvedValue(null);
   b.appRollback!.mockResolvedValue(undefined);
   b.onFiltersUpdated!.mockResolvedValue(() => {});
@@ -480,6 +434,9 @@ export function resetBridgeMock() {
   b.onDownloadsChanged!.mockResolvedValue(() => {});
   b.historyRecord!.mockResolvedValue(null);
   b.sessionSave!.mockResolvedValue(undefined);
+  b.pagesWithText!.mockResolvedValue([]);
+  b.capsulesList!.mockResolvedValue([]);
+  b.ruleStayHere!.mockResolvedValue(undefined);
   b.downloadsList!.mockResolvedValue([]);
   b.downloadCancel!.mockResolvedValue(undefined);
   b.downloadResume!.mockResolvedValue(undefined);
@@ -487,10 +444,14 @@ export function resetBridgeMock() {
   b.downloadReveal!.mockResolvedValue(undefined);
   b.netPrefetch!.mockResolvedValue(true);
   b.panesAudible!.mockResolvedValue([]);
+  b.paneFloat!.mockResolvedValue('none');
   b.shellFocus!.mockResolvedValue(undefined);
   b.paneFocus!.mockResolvedValue(undefined);
   b.paneHistory!.mockResolvedValue(undefined);
   b.importSources!.mockResolvedValue([]);
+  b.runBegin!.mockResolvedValue({ cut_off: 0, front: null });
+  b.runFront!.mockResolvedValue(undefined);
+  b.importCancel!.mockResolvedValue(undefined);
   b.clipboardWrite!.mockResolvedValue(undefined);
   b.paneSelection!.mockResolvedValue('');
   b.paneForceDark!.mockImplementation(async (_id: string, on: boolean) => (on ? 'on' : 'off'));
@@ -503,6 +464,8 @@ export function resetBridgeMock() {
   b.onNetwork!.mockResolvedValue(() => {});
   b.onTray!.mockResolvedValue(() => {});
   b.onPressure!.mockResolvedValue(() => {});
+  b.onDrawing!.mockResolvedValue(() => {});
+  b.drawingState!.mockResolvedValue({ choice: 'compatible', optimized: false, next: false, assisted: false });
   b.onAppFocus!.mockResolvedValue(() => {});
   b.takeOpened!.mockResolvedValue([]);
   b.onOpened!.mockResolvedValue(() => {});
@@ -527,7 +490,7 @@ export function resetBridgeMock() {
   b.helloEnable!.mockResolvedValue(undefined);
   b.helloDisable!.mockResolvedValue(undefined);
   b.sharesStatus!.mockResolvedValue(null);
-  b.launcherStatus!.mockResolvedValue({ listening: false });
+  b.launcherStatus!.mockResolvedValue({ listening: false, spare: null });
   b.healthSnapshot!.mockResolvedValue({ processes: [], agents: [] });
   b.healthStop!.mockResolvedValue(undefined);
   b.healthReport!.mockResolvedValue('KUZGUN error report');
@@ -536,6 +499,7 @@ export function resetBridgeMock() {
   b.popupOpen!.mockResolvedValue(7);
   b.popupClose!.mockResolvedValue(undefined);
   b.popupFit!.mockResolvedValue(undefined);
+  b.spotlightFit!.mockResolvedValue(undefined);
   b.popupNotify!.mockResolvedValue(undefined);
   b.popupAction!.mockResolvedValue(undefined);
   b.onPopupAction!.mockResolvedValue(() => {});
@@ -567,8 +531,11 @@ export function resetBridgeMock() {
   b.extensionsDiscard!.mockResolvedValue(undefined);
   b.identityGet!.mockResolvedValue({ id: 'AB12CD34', cores: 8, memory_gb: 8, screen_w: 1920, screen_h: 1080, gpu_vendor: 'Google Inc. (Intel)', brand: 'Google Chrome' });
   b.dpiRunning!.mockResolvedValue(false);
+  b.dpiNames!.mockResolvedValue(null);
   b.appRelaunch!.mockResolvedValue(undefined);
   b.paneSetAudio!.mockResolvedValue(undefined);
+  b.siteKept!.mockResolvedValue({ cookies: 0, bytes: 0 });
+  for (const name of ['smallWindowOpen', 'smallWindowShow', 'smallWindowClose', 'smallWindowHome', 'mainWindowForward', 'smallAct']) b[name]!.mockResolvedValue(undefined);
   b.lookalikeAllow!.mockResolvedValue(undefined);
   b.windowCaptureGuard!.mockResolvedValue(undefined);
   b.decoyStatus!.mockResolvedValue(false);

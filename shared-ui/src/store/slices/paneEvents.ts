@@ -4,12 +4,16 @@ import { bridge } from '../../lib/bridge';
 import { isDockPane, isSidePane } from '../../lib/dock';
 import { panes } from '../../lib/panes';
 import { OPEN_RING_EVENT } from '../../lib/radial';
+import { originOf } from '../../lib/permits';
 import { titleFor } from '../../lib/url';
 import { isHexColor } from '../../lib/color';
 import { type UIState } from '../types';
-import { HELD_BACK, publicNetwork } from '../model';
+import { HELD_BACK, newTabTitle, publicNetwork } from '../model';
 import { dressPage, needsDressing, scheduleVisit } from '../effects';
 import { type Context } from '../context';
+import { sendElsewhere } from './placing';
+import { peekHeard } from './peek';
+import { smallHeard } from './small';
 import { heardPlaying } from '../audioDebounce';
 
 /** Pages whose frozen process the user asked to end: they load again when it is gone. */
@@ -38,9 +42,11 @@ export function paneEventsSlice(ctx: Context) {
       // wishes older than the mark, so the old address must never travel with it.
       if (ev.kind === 'kept') patchTab(ev.id, (t) => ({ ...t, url: ev.url, title: t.url === ev.url ? t.title : titleFor(ev.url), kept: ev.mark }));
       if (get().ghost && ev.kind !== 'ghost') return;
+      if (smallHeard(ctx, ev) || peekHeard(ctx, ev)) return;
       switch (ev.kind) {
         case 'kept':
         case 'location':
+          if (ev.kind === 'location' && panes.outdated(ev.id, ev.url)) break;
           // The page moved on its own (link, redirect, script): follow it without re-navigating.
           patchTab(ev.id, (t) => (t.url === ev.url ? t : { ...t, url: ev.url, title: titleFor(ev.url), reading: false, error: null, tint: sameSite(t.url, ev.url) ? t.tint : null }));
           forgetModes(ev.id);
@@ -89,7 +95,7 @@ export function paneEventsSlice(ctx: Context) {
         case 'open_tab': {
           const opener = get().tabs.find((t) => t.id === ev.id);
           // A link stays in its opener's container (a temporary one gets its own, still apart).
-          if (opener) get().newTab({ url: ev.url, isPrivate: opener.isPrivate, after: opener.id, tag: opener.tag, from: opener.id, container: opener.container });
+          if (opener) get().newTab({ url: ev.url, isPrivate: opener.isPrivate, after: opener.id, tag: opener.tag, from: opener.id, container: opener.container, ...(ev.behind ? { behind: 'awake' as const } : {}) });
           else if (isSidePane(ev.id)) get().newTab({ url: ev.url });
           break;
         }
@@ -127,10 +133,20 @@ export function paneEventsSlice(ctx: Context) {
           if (ev.action === 'basket') {
             get().addToBasket([ev.value]);
             set({ toast: tx('Sepete eklendi.') });
-          } else {
+          } else if (ev.action === 'glance') get().openPeek(ev.id, ev.value);
+          else if (ev.action === 'clean') void get().copyClean(ev.value);
+          else {
             void get().hideElement(ev.id);
           }
           break;
+        case 'asked': {
+          const wish = { origin: originOf(ev.url), what: ev.what };
+          set((s) => {
+            const known = s.asked[ev.id] ?? [];
+            return known.some((k) => k.origin === wish.origin && k.what === wish.what) ? {} : { asked: { ...s.asked, [ev.id]: [...known, wish].slice(-8) } };
+          });
+          break;
+        }
         case 'media':
           set((s) => {
             const known = s.mediaPages[ev.id] ?? [];
@@ -163,6 +179,16 @@ export function paneEventsSlice(ctx: Context) {
         case 'focus_held':
           patchTab(ev.id, (t) => ({ ...t, url: ev.url, title: titleFor(ev.url), error: { code: 'focus', url: ev.url } }));
           break;
+        case 'elsewhere': {
+          const tab = get().tabs.find((t) => t.id === ev.id);
+          if (!tab) break;
+          // The page did not leave: the tab says again what it shows, or is blank as before.
+          patchTab(ev.id, (t) => (ev.current ? { ...t, url: ev.current, title: t.url === ev.current ? t.title : titleFor(ev.current), error: null } : { ...t, url: '', title: newTabTitle(), error: null }));
+          const sent = sendElsewhere(ctx, { ...tab, url: ev.url, back: ev.id });
+          if (!sent) void get().stayHere(ev.id, ev.url);
+          else if (!ev.current && get().tabs.some((t) => t.id === ev.id)) get().closeTab(ev.id);
+          break;
+        }
         case 'insecure':
           patchTab(ev.id, (t) => ({ ...t, url: ev.url, title: titleFor(ev.url), error: { code: 'insecure', url: ev.url } }));
           break;

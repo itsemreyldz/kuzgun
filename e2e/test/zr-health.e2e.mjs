@@ -34,18 +34,18 @@ describe('KUZGUN desktop — system health', function () {
     await typeAddress('kuzgun://health');
     await $('[data-testid="health"]').waitForDisplayed({ timeout: 15000 });
 
-    await until('a total', async () => /Toplam: [\d.]+ MB bellek/.test(await textOf('[data-testid="health-total"]')), { timeout: 20000 });
+    await until('a total', async () => /Toplam: [\d.]+ MiB ayrılmış özel bellek/.test(await textOf('[data-testid="health-total"]')), { timeout: 20000 });
     const tabs = '//section[@aria-label="Sekmeler"]';
-    await until('the article is measured', async () => /Uzun Makale\s+[\d.]+ MB bellek/.test(await textOf(tabs)), { timeout: 20000 });
+    await until('the article is measured', async () => /Uzun Makale\s+[\d.]+ MiB ayrılmış özel bellek/.test(await textOf(tabs)), { timeout: 20000 });
     const engine = await textOf('//section[@aria-label="Motor ve çekirdek"]');
-    assert.match(engine, /KUZGUN çekirdeği\s+[\d.]+ MB/);
-    assert.match(engine, /Motor ana süreci\s+[\d.]+ MB/);
+    assert.match(engine, /KUZGUN çekirdeği\s+[\d.]+ MiB/);
+    assert.match(engine, /Motor ana süreci\s+[\d.]+ MiB/);
     await shot('sistem-durumu');
 
     // The numbers are Windows' own: compare the shell's with what the system reports.
     const own = (await invoke('health_snapshot')).processes.find((p) => p.pid === session.pid);
     const told = Number(execFileSync('powershell', ['-NoProfile', '-Command', `(Get-Process -Id ${session.pid}).PrivateMemorySize64`], { encoding: 'utf8' }));
-    console.log(`      shell: ${(own.memory / 1048576).toFixed(1)} MB here, ${(told / 1048576).toFixed(1)} MB by Windows`);
+    console.log(`      shell: ${(own.memory / 1048576).toFixed(1)} MiB here, ${(told / 1048576).toFixed(1)} MiB by Windows`);
     assert.ok(Math.abs(own.memory - told) < Math.max(told * 0.2, 4 * 1048576), 'the shell memory figure is off');
 
     const before = (await panes()).length;

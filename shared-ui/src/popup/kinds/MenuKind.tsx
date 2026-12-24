@@ -1,7 +1,9 @@
+import { useMenuKeys } from '../../lib/useMenuKeys';
+import { BackIcon, ForwardIcon, CheckIcon } from '../../components/icons';
 // A menu, drawn in the popup window from plain data. The main window keeps the
 // functions; this only says which line was chosen.
 
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useRef, useState } from 'react';
 import { bridge } from '../../lib/bridge';
 import { tx } from '../../lib/lang';
 import type { MenuNode, MenuPayload } from '../../lib/popupTypes';
@@ -10,23 +12,7 @@ export default function MenuKind({ payload, onChoose }: { payload: MenuPayload; 
   const box = useRef<HTMLDivElement>(null);
   const [sub, setSub] = useState<MenuNode | null>(null);
   const [level, setLevel] = useState(payload.slider?.value ?? 0);
-  const buttons = () => Array.from(box.current?.querySelectorAll<HTMLButtonElement>('button:not([disabled])') ?? []);
-
-  useEffect(() => {
-    buttons()[0]?.focus();
-  }, [sub]);
-
-  const onKey = (e: KeyboardEvent) => {
-    const all = buttons();
-    const cur = all.indexOf(document.activeElement as HTMLButtonElement);
-    const to = (i: number) => all[(i + all.length) % all.length]?.focus();
-    if (e.key === 'ArrowDown') to(cur + 1);
-    else if (e.key === 'ArrowUp') to(cur - 1);
-    else if (e.key === 'Home') to(0);
-    else if (e.key === 'End') to(all.length - 1);
-    else return;
-    e.preventDefault();
-  };
+  const { onKey, remember } = useMenuKeys(box, sub, () => setSub(null));
 
   return (
     <div
@@ -41,9 +27,9 @@ export default function MenuKind({ payload, onChoose }: { payload: MenuPayload; 
           type="button"
           role="menuitem"
           onClick={() => setSub(null)}
-          className="flex min-h-8 w-full cursor-pointer items-center gap-2.5 rounded-md border-b border-line px-2.5 text-left text-[13px] text-ink-dim hover:bg-wash/[0.08]"
+          className="kz-menu-row flex min-h-8 w-full cursor-pointer items-center gap-2.5 rounded-md border-b border-line px-2.5 text-left text-[13px] text-ink-dim hover:bg-wash/[0.08]"
         >
-          <span className="w-4 shrink-0" aria-hidden="true">‹</span>
+          <BackIcon width={16} height={16} aria-hidden="true" />
           {tx('Geri')}
         </button>
       )}
@@ -74,17 +60,21 @@ export default function MenuKind({ payload, onChoose }: { payload: MenuPayload; 
           aria-checked={it.checked}
           disabled={it.disabled}
           aria-haspopup={it.items ? 'menu' : undefined}
-          onClick={() => (it.items ? setSub(it) : onChoose(it.id))}
-          className={`flex min-h-8 w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-left text-[13px] hover:bg-wash/[0.08] focus-visible:bg-wash/[0.08] disabled:cursor-default disabled:opacity-40 ${
-            it.separated ? 'mt-1 border-t border-line pt-1' : ''
+          onClick={(e) => {
+            if (!it.items) return onChoose(it.id);
+            remember(e.currentTarget);
+            setSub(it);
+          }}
+          className={`kz-menu-row flex min-h-8 w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-left text-[13px] hover:bg-wash/[0.08] focus-visible:bg-wash/[0.08] disabled:cursor-default disabled:opacity-40 ${
+            it.separated ? 'kz-menu-parted' : ''
           }`}
         >
           {/* The markup is the static SVG of one of KUZGUN's own icons, made by the main window. */}
           <span className="grid w-4 shrink-0 place-items-center text-ink-dim" aria-hidden="true" dangerouslySetInnerHTML={it.icon ? { __html: it.icon } : undefined} />
           <span className="flex-1">{it.label}</span>
-          {it.checked && <span aria-hidden="true">✓</span>}
-          {it.items && <span aria-hidden="true">›</span>}
-          {it.hint && <span className="font-mono text-[10px] text-ink-faint">{it.hint}</span>}
+          {it.checked && <CheckIcon width={15} height={15} className="text-accent" aria-hidden="true" />}
+          {it.items && <ForwardIcon width={14} height={14} aria-hidden="true" />}
+          {it.hint && <span className="text-[11px] text-ink-faint">{it.hint}</span>}
         </button>
       ))}
     </div>

@@ -171,7 +171,7 @@ fn run(app: &AppHandle, state: &AppState, topic: &Topic) -> CmdResult<()> {
     saved?;
     if !state.quiet_notices.load(Ordering::Relaxed) {
         // Only the topic's name: the text stays in the vault.
-        let _ = app.notification().builder().title("KUZGUN").body(&report.name).show();
+        let _ = app.notification().builder().title(core_vault::lang::DISPLAY_NAME).body(&report.name).show();
     }
     let _ = app.emit_to(panes::MAIN_LABEL, EVT_RESEARCH, &report.name);
     Ok(())

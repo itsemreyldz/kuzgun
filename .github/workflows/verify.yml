@@ -1,0 +1,83 @@
+# Every push and pull request is built and tested. Nothing here can sign or publish: there are no secrets and no write access.
+name: verify
+on:
+  push:
+    branches: ['**']
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scripts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: node scripts/audit.mjs
+      - run: node --test "website/test/*.test.mjs" "scripts/test/*.test.mjs"
+
+  interface:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: npm --prefix shared-ui ci
+      - run: npm --prefix shared-ui run typecheck
+      - run: npm --prefix shared-ui test
+
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: npm --prefix shared-ui ci
+      - run: npm --prefix shared-ui run build
+      - run: cargo test --workspace --locked
+      - run: cargo clippy --workspace --all-targets --locked
+
+  # Somebody who has the published version, on a Windows that never saw KUZGUN: its packages, then ours over them.
+  upgrade:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: npm --prefix shared-ui ci
+      - run: npm --prefix desktop-client ci --ignore-scripts
+      - shell: bash
+        run: |
+          echo '{ "bundle": { "createUpdaterArtifacts": false } }' > unsigned.json
+          (cd desktop-client && node node_modules/@tauri-apps/cli/tauri.js build --no-sign --bundles nsis,msi --config ../unsigned.json -- --locked)
+      - shell: pwsh
+        run: e2e/scripts/clean-upgrade.ps1 (Get-ChildItem target/release/bundle/nsis/*-setup.exe).FullName
+      - shell: pwsh
+        run: |
+          Remove-Item "$env:APPDATA/com.kuzgun.browser", "$env:LOCALAPPDATA/com.kuzgun.browser" -Recurse -Force -ErrorAction SilentlyContinue
+          e2e/scripts/clean-upgrade.ps1 (Get-ChildItem target/release/bundle/msi/*.msi).FullName

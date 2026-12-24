@@ -117,9 +117,10 @@ describe('the auto-lock choice', () => {
     expect(screen.queryByLabelText('Onay için ana parolanız')).toBeNull();
   });
 
-  it('lives in the vault section of Settings', () => {
+  it('lives in the vault section of Settings', async () => {
     unlocked('on_close');
     render(<SettingsPage />);
+    await userEvent.click(screen.getByRole('button', { name: 'Kasa' }));
     expect(select()).toBeInTheDocument();
   });
 });
@@ -129,6 +130,7 @@ describe('how long a copied secret stays on the clipboard', () => {
     unlocked('on_close');
     const user = userEvent.setup();
     render(<SettingsPage />);
+    await user.click(screen.getByRole('button', { name: 'Gizlilik' }));
     const list = screen.getByRole('combobox', { name: /Panodaki parola ne kadar kalsın/ });
     expect(Array.from((list as HTMLSelectElement).options).map((o) => o.text)).toEqual(['Hiç silinmesin', '30 saniye', '5 dakika', '1 saat', '2 saat']);
     expect(list).toHaveValue('0');

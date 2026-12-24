@@ -107,7 +107,7 @@ describe('KUZGUN desktop — the studio', function () {
     assert.equal(surface, 'browser');
 
     await press('Kaydı başlat');
-    await $('//button[contains(normalize-space(),"KAYIT • DURDUR")]').waitForDisplayed({ timeout: 10000 });
+    await $('//button[contains(normalize-space(),"Kayıt • Durdur")]').waitForDisplayed({ timeout: 10000 });
     await new Promise((r) => setTimeout(r, 2000));
     await shot('studyo-kayit');
     await press('Durdur ve kaydet');

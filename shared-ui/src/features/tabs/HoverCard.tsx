@@ -36,9 +36,9 @@ export function useHoverCard(vertical: boolean) {
   };
 
   const measure = (t: Tab) => {
-    if (!isLive(t)) return setMemory({ id: t.id, text: t.asleep ? tx('Uyuyor: bellek kullanmıyor') : '' });
+    if (!isLive(t)) return setMemory({ id: t.id, text: t.asleep ? tx('Uyuyor. Seçtiğinizde sayfa yeniden yüklenir.') : '' });
     void bridge.paneMemory(t.id).then(
-      (bytes) => bytes && setMemory({ id: t.id, text: tx('Bellek: yaklaşık {0} MB', Math.max(1, Math.round(bytes / 1_048_576))) }),
+      (bytes) => bytes && setMemory({ id: t.id, text: tx('Sürece ayrılan özel bellek {0} MiB. Süreç paylaşılabilir.', Math.max(1, Math.round(bytes / 1_048_576))) }),
       () => {},
     );
   };
@@ -82,11 +82,11 @@ function Card({ shown, memory }: { shown: Shown; memory: string }) {
   const picture = tab.isPrivate ? undefined : (frozen ?? thumbs.get(tab.id));
   const left = Math.max(8, Math.min(shown.x, window.innerWidth - WIDTH - 8));
   return (
-    <div role="tooltip" className="kz-pop pointer-events-none fixed z-50 overflow-hidden rounded-lg border border-line-strong bg-surface shadow-xl" style={{ left, top: shown.y, width: WIDTH }}>
+    <div role="tooltip" className="kz-pop pointer-events-none fixed z-50 overflow-hidden rounded-[14px] border border-line-strong bg-surface shadow-xl" style={{ left, top: shown.y, width: WIDTH }}>
       {picture && <img src={picture} alt="" className="h-36 w-full border-b border-line object-cover object-top" />}
-      <div className="space-y-1 p-2.5">
+      <div className="space-y-1 px-3.5 py-3">
         <p className="line-clamp-2 text-[13px] font-medium">{tab.title}</p>
-        {tab.url && <p className="truncate font-mono text-[11px] text-ink-dim">{tab.url.replace(/^https?:\/\/(www\.)?/, '')}</p>}
+        {tab.url && <p className="truncate text-xs text-ink-dim">{tab.url.replace(/^https?:\/\/(www\.)?/, '')}</p>}
         {memory && <p className="telemetry text-ink-faint">{memory}</p>}
         {tab.isPrivate && <p className="telemetry text-ink-faint">{tx('Gizli sekme: önizleme tutulmaz')}</p>}
       </div>

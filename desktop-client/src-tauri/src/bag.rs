@@ -23,6 +23,14 @@ pub struct Article {
     blocks: Vec<Block>,
 }
 
+/// A saved copy and the room it takes on this computer.
+#[derive(Serialize)]
+pub struct Kept {
+    #[serde(flatten)]
+    meta: SnapshotMeta,
+    bytes: u64,
+}
+
 #[derive(Deserialize)]
 struct Read {
     title: String,
@@ -56,8 +64,9 @@ pub async fn bag_save(app: AppHandle, state: State<'_, AppState>, pane: String) 
 }
 
 #[tauri::command]
-pub async fn bag_list(state: State<'_, AppState>) -> CmdResult<Vec<SnapshotMeta>> {
-    state.with_vault(|v| Ok(records::list_snapshots(v.data())))
+pub async fn bag_list(state: State<'_, AppState>) -> CmdResult<Vec<Kept>> {
+    let (dir, list) = state.with_vault(|v| Ok((v.dir().join("blobs"), records::list_snapshots(v.data()))))?;
+    Ok(list.into_iter().map(|meta| Kept { bytes: blobs::size(&dir, &meta.id), meta }).collect())
 }
 
 #[tauri::command]

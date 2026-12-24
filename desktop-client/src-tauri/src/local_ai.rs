@@ -15,9 +15,38 @@ const MODEL_TIMEOUT: Duration = Duration::from_secs(180);
 const LIST_TIMEOUT: Duration = Duration::from_secs(5);
 const MAX_REPLY_BYTES: u64 = 4 * 1024 * 1024;
 
+use ureq::unversioned::{
+    resolver::{DefaultResolver, ResolvedSocketAddrs, Resolver},
+    transport::{DefaultConnector, NextTimeout},
+};
+
+#[derive(Debug)]
+struct LocalResolver;
+
+fn check_addresses(addrs: &[std::net::SocketAddr]) -> Result<(), ureq::Error> {
+    if addrs.is_empty() || addrs.iter().any(|a| !ai::is_local_ip(a.ip())) {
+        return Err(ureq::Error::HostNotFound);
+    }
+    Ok(())
+}
+
+impl Resolver for LocalResolver {
+    fn resolve(
+        &self,
+        uri: &ureq::http::Uri,
+        config: &ureq::config::Config,
+        timeout: NextTimeout,
+    ) -> Result<ResolvedSocketAddrs, ureq::Error> {
+        // Validate the exact addresses passed to TCP, without a second DNS lookup.
+        let addrs = DefaultResolver::default().resolve(uri, config, timeout)?;
+        check_addresses(&addrs)?;
+        Ok(addrs)
+    }
+}
+
 fn agent(timeout: Duration) -> ureq::Agent {
     let config = ureq::Agent::config_builder().timeout_global(Some(timeout)).max_redirects(0).proxy(None).build();
-    ureq::Agent::new_with_config(config)
+    ureq::Agent::with_parts(config, DefaultConnector::default(), LocalResolver)
 }
 
 /// Tell the user's own automation about something. Only ever on this computer or
@@ -280,3 +309,7 @@ mod tests {
         assert_eq!(transcribe(&LocalConfig::default(), b"x", "a", "b", "json").unwrap_err().code, "speech_unset");
     }
 }
+
+#[cfg(test)]
+#[path = "local_ai/tests.rs"]
+mod transport_tests;

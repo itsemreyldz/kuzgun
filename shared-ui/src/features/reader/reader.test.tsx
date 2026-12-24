@@ -68,6 +68,22 @@ describe('reading view', () => {
     expect(screen.getByTestId('native-pane')).toBeInTheDocument();
   });
 
+  it('gives the page back on Escape, but not while something lies on top or a box is typed in', async () => {
+    const user = userEvent.setup();
+    await open();
+    const box = document.body.appendChild(document.createElement('input'));
+    box.focus();
+    await user.keyboard('{Escape}');
+    box.remove();
+    const above = document.body.appendChild(document.createElement('div'));
+    above.setAttribute('role', 'dialog');
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('article')).toBeInTheDocument();
+    above.remove();
+    await user.keyboard('{Escape}');
+    expect(screen.getByTestId('native-pane')).toBeInTheDocument();
+  });
+
   it('remembers the chosen paper, typeface and size', async () => {
     const user = userEvent.setup();
     const first = await open();
@@ -80,6 +96,16 @@ describe('reading view', () => {
     expect(await screen.findByRole('article')).toHaveStyle({ fontSize: '19px' });
     expect(screen.getByRole('button', { name: 'Sepya' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'Serif' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('starts on light paper in the light look, on dark paper otherwise', async () => {
+    document.documentElement.dataset.mode = 'light';
+    const first = await open();
+    expect(screen.getByRole('button', { name: 'Aydınlık' })).toHaveAttribute('aria-pressed', 'true');
+    first.unmount();
+    delete document.documentElement.dataset.mode;
+    render(<SplitViewManager />);
+    expect(await screen.findByRole('button', { name: 'Koyu' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('reads aloud with a voice installed on this computer', async () => {

@@ -89,18 +89,37 @@ export const ERROR_COPY: Record<TabError['code'], { title: string; body: string 
   },
 };
 
+/** The address with the letters marked that are not those of the real one: `1` and `l` look alike. */
+function Marked({ shown, real }: { shown: string; real: string | null }) {
+  const [a, b] = [[...shown], [...(real ?? '')]];
+  if (a.length !== b.length) return <>{shown}</>;
+  return (
+    <>
+      {a.map((c, i) =>
+        c === b[i] ? (
+          c
+        ) : (
+          <mark key={i} className="rounded-[3px] bg-white px-0.5 text-black">
+            {c}
+          </mark>
+        ),
+      )}
+    </>
+  );
+}
+
 /** A full red warning: going on is possible, but never the highlighted choice. */
 function LookalikeWarning({ tab }: { tab: Tab }) {
   const { url, shown, imitates } = tab.error!;
   // Not the shared Button: its translucent look is unreadable on red.
   const safe = 'min-h-9 cursor-pointer rounded-md bg-white px-3.5 text-[13px] font-semibold text-black hover:bg-white/90';
   return (
-    <div className="flex h-full items-center justify-center overflow-y-auto bg-ghost p-6 text-white" data-testid="lookalike-page">
-      <div className="max-w-md" role="alert">
+    <div className="flex h-full overflow-y-auto bg-ghost p-6 text-white" data-testid="lookalike-page">
+      <div className="kz-error m-auto w-full max-w-md" role="alert">
         <AlertIcon width={36} height={36} />
-        <h1 className="mt-3 text-xl font-semibold">{ERROR_COPY.lookalike.title}</h1>
-        <p className="mt-1 text-[13px]">{ERROR_COPY.lookalike.body}</p>
-        <p className="mt-3 break-all rounded-md bg-black/30 px-3 py-2 font-mono text-sm">{shown}</p>
+        <h1 className="mt-4 text-2xl font-semibold tracking-tight">{ERROR_COPY.lookalike.title}</h1>
+        <p className="mt-2 text-sm leading-relaxed">{ERROR_COPY.lookalike.body}</p>
+        <p className="mt-3 break-all rounded-md bg-black/30 px-3 py-2 font-mono text-sm" aria-label={shown}><Marked shown={shown ?? ''} real={imitates ?? null} /></p>
         {imitates && (
           <p className="mt-2 text-[13px]">
             {tx('Gerçek site:')}{' '}<strong className="font-mono">{imitates}</strong>
@@ -131,11 +150,11 @@ function LookalikeWarning({ tab }: { tab: Tab }) {
 function CertificateWarning({ tab }: { tab: Tab }) {
   const safe = 'min-h-9 cursor-pointer rounded-md bg-white px-3.5 text-[13px] font-semibold text-black hover:bg-white/90';
   return (
-    <div className="flex h-full items-center justify-center overflow-y-auto bg-ghost p-6 text-white" data-testid="error-page">
-      <div className="max-w-md" role="alert">
+    <div className="flex h-full overflow-y-auto bg-ghost p-6 text-white" data-testid="error-page">
+      <div className="kz-error m-auto w-full max-w-md" role="alert">
         <AlertIcon width={36} height={36} />
-        <h1 className="mt-3 text-xl font-semibold">{ERROR_COPY.certificate.title}</h1>
-        <p className="mt-1 text-[13px]">{ERROR_COPY.certificate.body}</p>
+        <h1 className="mt-4 text-2xl font-semibold tracking-tight">{ERROR_COPY.certificate.title}</h1>
+        <p className="mt-2 text-sm leading-relaxed">{ERROR_COPY.certificate.body}</p>
         <p className="mt-2 text-[13px]">
           {tx('Halka açık Wi-Fi’deyseniz ağdan çıkın. Bilgisayarınızın tarihi yanlışsa da bu uyarı görünür.')}
         </p>
@@ -158,11 +177,11 @@ function InsecureWarning({ tab }: { tab: Tab }) {
   const url = tab.error!.url;
   const safe = 'min-h-9 cursor-pointer rounded-md bg-white px-3.5 text-[13px] font-semibold text-black hover:bg-white/90';
   return (
-    <div className="flex h-full items-center justify-center overflow-y-auto bg-ghost p-6 text-white" data-testid="insecure-page">
-      <div className="max-w-md" role="alert">
+    <div className="flex h-full overflow-y-auto bg-ghost p-6 text-white" data-testid="insecure-page">
+      <div className="kz-error m-auto w-full max-w-md" role="alert">
         <AlertIcon width={36} height={36} />
-        <h1 className="mt-3 text-xl font-semibold">{ERROR_COPY.insecure.title}</h1>
-        <p className="mt-1 text-[13px]">{ERROR_COPY.insecure.body}</p>
+        <h1 className="mt-4 text-2xl font-semibold tracking-tight">{ERROR_COPY.insecure.title}</h1>
+        <p className="mt-2 text-sm leading-relaxed">{ERROR_COPY.insecure.body}</p>
         <p className="mt-3 break-all rounded-md bg-black/30 px-3 py-2 font-mono text-sm">{shortUrl(url, 160)}</p>
         <div className="mt-4 flex flex-wrap gap-2">
           <button type="button" className={safe} onClick={() => void useUI.getState().navigate(tab.id, url.replace(/^http:/i, 'https:'))}>
@@ -196,13 +215,13 @@ export function ErrorPage({ tab }: { tab: Tab }) {
   };
 
   return (
-    <div className="flex h-full items-center justify-center overflow-y-auto bg-obsidian p-6" data-testid="error-page">
-      <div className="max-w-md" role="alert">
+    <div className="flex h-full overflow-y-auto bg-obsidian p-6" data-testid="error-page">
+      <div className="kz-error m-auto w-full max-w-md" role="alert">
         <span className={blocked ? 'text-accent' : 'text-warn'}>
           {blocked ? <ShieldIcon width={28} height={28} /> : <AlertIcon width={28} height={28} />}
         </span>
         <h1 className="mt-3 text-lg font-semibold">{copy.title}</h1>
-        <p className="mt-1 text-[13px] text-ink-dim">{copy.body}</p>
+        <p className="mt-2 text-sm leading-relaxed text-ink-dim">{copy.body}</p>
         <p className="mt-3 break-all rounded-md border border-line bg-surface px-3 py-2 font-mono text-xs text-ink-dim">{shortUrl(error.url, 160)}</p>
         <div className="mt-4 flex flex-wrap gap-2">
           {held ? (
@@ -231,7 +250,7 @@ export function ErrorPage({ tab }: { tab: Tab }) {
             {tx('Başka bir adres gir')}
           </Button>
         </div>
-        <p className="telemetry mt-5 text-ink-faint">{tx('HATA KODU • {0}', error.code)}</p>
+        <p className="telemetry mt-5 text-ink-faint">{tx('Hata kodu • {0}', error.code)}</p>
       </div>
     </div>
   );

@@ -1,78 +1,66 @@
+import { useEffect, useRef, type CSSProperties, type FormEvent } from 'react';
 import { tx } from '../lib/lang';
-import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
-import { activeTab, publicNetwork, useUI } from '../store';
-import { localAnswer, moneyAnswer, moneyQuery, type Answer } from '../lib/answers';
-import { bridge } from '../lib/bridge';
-import type { Rates } from '../lib/types';
-import { usePaneSuspend } from '../lib/panes';
 import { siteOf } from '../lib/site';
-import { suggest, type Suggestion } from '../lib/suggest';
-import { isSearchUrl, normalizeInput } from '../lib/url';
-import { shortUrl } from '../lib/telemetry';
+import { activeTab, useUI } from '../store';
+import { hostOf } from '../lib/url';
+import type { Tab } from '../lib/types';
+import { LockIcon, RefreshIcon, ShieldIcon, StarIcon } from './icons';
+import { OmniList, useOmni } from './omni';
 import { ShieldPopover } from './ShieldPopover';
-import { ClockIcon, GlobeIcon, ShieldIcon, StarIcon } from './icons';
+import { PermissionChip } from '../features/shield/PermissionChip';
 
-const PREFETCH_DELAY_MS = 120;
-const KIND_LABEL: Record<Suggestion['kind'], string> = { get tab() {
-    return tx('SEKMEYE GEÇ');
-  }, get bookmark() {
-    return tx('YER İMİ');
-  }, get history() {
-    return tx('GEÇMİŞ');
-  } };
+export { prefetchTarget } from './omni';
 
-/** The address worth resolving ahead of Enter, or `null` (searches and partial words are not). */
-export function prefetchTarget(typed: string, best: Suggestion | undefined): string | null {
-  const text = typed.trim().toLowerCase();
-  if (text.length < 3) return null;
-  if (best && best.url.replace(/^https?:\/\/(www\.)?/, '').toLowerCase().startsWith(text.replace(/^https?:\/\/(www\.)?/, ''))) {
-    return best.url;
-  }
-  const url = normalizeInput(typed);
-  return url && !isSearchUrl(url) ? url : null;
+/** The search field in the middle of a new tab (StartPage). */
+export const HOME_SEARCH = 'home-search';
+
+/** The address at rest: the site stands out, the rest steps back. Typing works on the whole address. */
+function RestingAddress({ url }: { url: string }) {
+  const host = hostOf(url);
+  const at = host ? url.indexOf(host) : -1;
+  if (at < 0) return null;
+  const site = siteOf(url);
+  const lead = host.endsWith(site) ? host.slice(0, host.length - site.length) : '';
+  const scheme = url.slice(0, at);
+  return (
+    <span aria-hidden="true" className="kz-resting-address pointer-events-none absolute inset-0 truncate px-1.5 text-[13.5px] leading-8 text-ink-dim">
+      {scheme === 'https://' ? '' : scheme}
+      {lead === 'www.' ? '' : lead}
+      <span className="font-medium text-ink">{lead ? site : host}</span>
+      {url.slice(at + host.length).replace(/^\/$/, '')}
+    </span>
+  );
 }
 
-/** The day's rates, asked for at most once every six hours. */
-let rateCache: { at: number; rates: Promise<Rates> } | null = null;
-function dailyRates(): Promise<Rates> {
-  if (!rateCache || Date.now() - rateCache.at > 6 * 3_600_000) {
-    const rates = bridge.exchangeRates();
-    rateCache = { at: Date.now(), rates };
-    rates.catch(() => (rateCache = null));
-  }
-  return rateCache.rates;
+/** How the page came here. The shield beside it speaks of trackers, never of this. */
+export function connectionOf(url: string): 'sealed' | 'open' | 'local' | null {
+  if (/^https:/i.test(url)) return 'sealed';
+  if (!/^http:/i.test(url)) return null;
+  return /^(localhost|127(\.\d+){3}|\[::1\])$/i.test(hostOf(url)) ? 'local' : 'open';
+}
+export const CONNECTIONS = { sealed: () => tx('Şifreli bağlantı'), open: () => tx('Şifresiz bağlantı'), local: () => tx('Bu bilgisayardaki sayfa') };
+
+/** The same for a tab; nothing was sent for a page that did not open, so nothing is said of a connection. */
+export const connectionHere = (tab: Tab | undefined) => (!tab?.url || (tab.error && !['crashed', 'frozen'].includes(tab.error.code)) ? null : connectionOf(tab.url));
+
+/** In the single line only the site itself rests in the middle; the whole address comes with the focus. */
+function RestingSite({ url, name, how }: { url: string; name?: string; how: ReturnType<typeof connectionOf> }) {
+  const host = hostOf(url);
+  return (
+    <span aria-hidden="true" className="kz-resting-address kz-resting-site pointer-events-none absolute flex items-center justify-center gap-1.5 text-[13px]">
+      {how === 'sealed' && <LockIcon width={13} height={13} className="shrink-0 text-ink-faint" />}
+      {how === 'open' && <span className="shrink-0 rounded-[6px] bg-warn/12 px-1.5 text-[11px] leading-[18px] text-warn">{tx('Şifresiz')}</span>}
+      {/* What is cut off is the front: the end of a name is the site, and must be seen. */}
+      <span className={`truncate ${name ? 'text-ink-dim' : 'font-medium text-ink'}`} dir={name ? undefined : 'rtl'}>
+        <bdi dir="ltr">{name ?? host.replace(/^www\./, '')}</bdi>
+      </span>
+    </span>
+  );
 }
 
-/** What the typed text works out to, if it is a question KUZGUN can answer itself. */
-function useAnswer(typed: string): Answer | null {
-  const local = useMemo(() => localAnswer(typed), [typed]);
-  const money = useMemo(() => moneyQuery(typed), [typed]);
-  const [rated, setRated] = useState<{ typed: string; answer: Answer } | null>(null);
-  useEffect(() => {
-    if (!money) return;
-    let current = true;
-    // A short pause so half-typed currency names do not start a download.
-    const id = window.setTimeout(() => {
-      void dailyRates().then(
-        (rates) => {
-          const answer = moneyAnswer(money, rates);
-          if (current && answer) setRated({ typed, answer });
-        },
-        () => current && setRated({ typed, answer: { text: tx('Kur alınamadı'), copy: '', note: tx('İnternet bağlantınızı kontrol edin') } }),
-      );
-    }, 250);
-    return () => {
-      current = false;
-      window.clearTimeout(id);
-    };
-  }, [money, typed]);
-  return local ?? (money && rated?.typed === typed ? rated.answer : null);
-}
-
-/** Address capsule: shield badge, autocomplete from local data only, bookmark star. */
-export function AddressBar() {
+/** The address field: shield badge, suggestions from local data only, bookmark star. */
+export function AddressBar({ style, oneRow = false }: { style?: CSSProperties; oneRow?: boolean }) {
   const tab = useUI(activeTab);
-  const tabs = useUI((s) => s.tabs);
   const vault = useUI((s) => s.vault?.data);
   const shieldOn = useUI((s) => s.stats?.enabled !== false);
   const events = useUI((s) => s.events);
@@ -81,207 +69,105 @@ export function AddressBar() {
   const focusRequest = useUI((s) => s.addressFocus);
 
   const input = useRef<HTMLInputElement>(null);
-  const address = tab?.view ? `kuzgun://${tab.view}` : (tab?.url ?? '');
-  const [value, setValue] = useState(address);
-  const [editing, setEditing] = useState(false);
-  const [index, setIndex] = useState(-1);
-  const warmed = useRef(new Set<string>());
-
-  useEffect(() => {
-    setValue(address);
-    setEditing(false);
-    setIndex(-1);
-  }, [tab?.id, address]);
+  const omni = useOmni(input, tab?.view ? `kuzgun://${tab.view}` : (tab?.url ?? ''));
+  // A new tab has its search in the middle; the field up here waits quietly until it is wanted.
+  const resting = !!tab && !tab.url && !tab.view;
 
   useEffect(() => {
     if (!focusRequest) return;
-    input.current?.focus();
-    input.current?.select();
+    const home = document.getElementById(HOME_SEARCH) as HTMLInputElement | null;
+    const field = home ?? input.current;
+    field?.focus();
+    field?.select();
   }, [focusRequest]);
-
-  const suggestions = useMemo(
-    () =>
-      editing && vault
-        ? suggest(value, { tabs, bookmarks: vault.bookmarks, history: vault.history, currentTabId: tab?.id })
-        : [],
-    [editing, value, tabs, vault, tab?.id],
-  );
-  const answer = useAnswer(editing ? value : '');
-  const open = suggestions.length > 0 || !!answer;
-  usePaneSuspend(open, 'suggest'); // the list drops over the page
-
-  // Warm up DNS for the likely destination. Never from a private tab.
-  const preconnect = vault?.settings.preconnect && !tab?.isPrivate;
-  useEffect(() => {
-    // Nothing is resolved ahead on a network anyone can listen to.
-    if (!editing || !preconnect || publicNetwork(useUI.getState())) return;
-    const url = prefetchTarget(value, suggestions[0]);
-    if (!url || warmed.current.has(url)) return;
-    const id = window.setTimeout(() => {
-      warmed.current.add(url);
-      void bridge.netPrefetch(url).catch(() => {});
-    }, PREFETCH_DELAY_MS);
-    return () => window.clearTimeout(id);
-  }, [value, editing, preconnect, suggestions]);
-
-  const done = () => {
-    setEditing(false);
-    setIndex(-1);
-    input.current?.blur();
-  };
-
-  const choose = (s: Suggestion) => {
-    done();
-    if (!tab) return;
-    if (s.kind === 'tab' && s.tabId) useUI.getState().selectTab(s.tabId);
-    else void useUI.getState().navigate(tab.id, s.url);
-  };
-
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    const picked = suggestions[index];
-    if (picked) return choose(picked);
-    if (!tab) return;
-    done();
-    // Only what is typed here opens KUZGUN's own pages: a site can never ask for them.
-    const own = /^kuzgun:\/\/(settings|canvas|studio|health|history|downloads)\/?$/i.exec(value.trim())?.[1]?.toLowerCase();
-    if (own) {
-      const s = useUI.getState();
-      return { settings: s.openSettings, canvas: s.openCanvas, studio: s.openStudio, health: s.openHealth, history: s.openHistory, downloads: s.openDownloads }[own as 'health']();
-    }
-    void useUI.getState().navigate(tab.id, value);
-  };
-
-  const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'ArrowDown' && open) setIndex((i) => (i + 1) % suggestions.length);
-    else if (e.key === 'ArrowUp' && open) setIndex((i) => (i <= 0 ? suggestions.length - 1 : i - 1));
-    else if (e.key === 'Escape') {
-      if (editing) {
-        setEditing(false);
-        setIndex(-1);
-        setValue(address);
-        requestAnimationFrame(() => input.current?.select());
-      }
-    } else return;
-    e.preventDefault();
-  };
 
   const site = siteOf(tab?.url);
   const excepted = !!site && !!vault?.shield_exceptions.includes(site);
-  const protecting = shieldOn && !excepted;
+  const paused = useUI((s) => !!s.shieldPauses[site]);
+  const protecting = shieldOn && !excepted && !paused;
   const blockedHere = site ? events.filter((e) => siteOf(e.source) === site).length : 0;
+  const how = connectionHere(tab);
+  const atRest = omni.field.value === (tab?.view ? `kuzgun://${tab.view}` : tab?.url);
   const bookmarked = !!tab?.url && !!vault?.bookmarks.some((b) => b.url === tab.url);
 
   return (
-    <div className="relative mx-auto w-full min-w-0 max-w-2xl flex-1">
+    <div data-testid="address" className={`relative mx-auto w-full min-w-0 ${oneRow ? '' : 'max-w-2xl flex-1'}`} style={style}>
       <form
-        onSubmit={submit}
+        onSubmit={(e: FormEvent) => {
+          e.preventDefault();
+          omni.go();
+        }}
         role="search"
-        className="flex h-8 items-center gap-1 rounded-full border border-line bg-obsidian pl-1.5 pr-1 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/30"
+        data-resting={resting || undefined}
+        data-one-row={oneRow || undefined}
+        className="kz-address relative flex h-[34px] items-center gap-1 border pl-1 pr-1 transition-[border-color,box-shadow,background-color]"
       >
         <button
           type="button"
           aria-label={tx('Kalkan denetimi')}
           aria-expanded={shieldOpen}
-          title={tx('Kalkan denetimi')}
+          data-protecting={protecting}
+          title={protecting ? tx('Kalkan açık') : tx('Kalkan kapalı')}
           onClick={() => setShieldOpen(!shieldOpen)}
-          className={`telemetry flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded px-1.5 ${
-            protecting ? 'text-accent hover:bg-accent/10' : 'bg-warn/10 text-warn hover:bg-warn/20'
+          className={`telemetry flex h-[26px] shrink-0 cursor-pointer items-center gap-1 rounded-[10px] px-1.5 transition-colors duration-150 ${
+            protecting ? 'text-ink-dim hover:bg-wash/8 hover:text-ink' : 'bg-warn/10 text-warn hover:bg-warn/20'
           }`}
         >
-          <ShieldIcon width={13} height={13} />
-          {protecting ? tx('SHIELD ON') : tx('SHIELD OFF')}
-          {blockedHere > 0 && <span className="rounded bg-wash/10 px-1 text-ink">{blockedHere}</span>}
+          <ShieldIcon width={16} height={16} />
+          {/* On is the ordinary state and needs no words on screen; off always does. */}
+          <span className={protecting ? 'sr-only' : ''}>{protecting ? tx('Kalkan açık') : tx('Kalkan kapalı')}</span>
+          {blockedHere > 0 && <span className="pr-0.5">{blockedHere}</span>}
         </button>
-        <span aria-hidden="true" className="h-4 w-px bg-line" />
+        <PermissionChip />
         <label htmlFor="address-bar" className="sr-only">
           {tx('Adres çubuğu')}
         </label>
-        <input
-          ref={input}
+        <div className="relative h-full min-w-0 flex-1">
+          <input
+          {...omni.field}
           id="address-bar"
-          role="combobox"
-          aria-expanded={open}
+          data-dressed={((site || (oneRow && tab?.view)) && atRest) || undefined}
+          aria-describedby={how ? 'address-connection' : undefined}
           aria-controls="address-suggestions"
-          aria-autocomplete="list"
-          aria-activedescendant={index >= 0 ? `suggestion-${index}` : undefined}
-          value={value}
-          onChange={(e) => {
-            setValue(e.target.value);
-            setEditing(true);
-            setIndex(-1);
-          }}
+          aria-activedescendant={omni.index >= 0 ? `address-suggestion-${omni.index}` : undefined}
           onFocus={(e) => e.currentTarget.select()}
-          onBlur={() => {
-            setEditing(false);
-            setIndex(-1);
-          }}
-          onKeyDown={onKey}
           placeholder={tab?.isPrivate ? tx('Gizli arama veya adres') : tx('Ara veya adres gir')}
-          autoComplete="off"
-          spellCheck={false}
-          className="h-full min-w-0 flex-1 bg-transparent px-1.5 font-mono text-xs outline-none placeholder:text-ink-faint"
+          className="h-full w-full bg-transparent px-1.5 text-[13.5px] outline-none placeholder:text-ink-faint"
         />
-        <button
-          type="button"
-          aria-label={bookmarked ? tx('Yer imini düzenle') : tx('Yer imi ekle')}
-          aria-pressed={bookmarked}
-          title={tx('{0} (Ctrl+D)', bookmarked ? tx('Yer imini düzenle') : tx('Yer imi ekle'))}
-          disabled={!tab?.url}
-          onClick={() => void useUI.getState().bookmarkCurrent()}
-          className={`grid h-6 w-6 shrink-0 cursor-pointer place-items-center rounded hover:bg-wash/10 disabled:cursor-default disabled:opacity-30 ${
-            bookmarked ? 'text-warn' : 'text-ink-dim'
-          }`}
-        >
-          <StarIcon width={14} height={14} fill={bookmarked ? 'currentColor' : 'none'} />
-        </button>
+          {!oneRow && site && tab?.url && atRest && <RestingAddress url={tab.url} />}
+        </div>
+        {oneRow && tab && (resting ? !omni.field.value : atRest && (site || tab.view)) && <RestingSite how={how} url={tab.url} name={resting ? tx('Yeni sekme') : tab.view ? tab.title : undefined} />}
+        {how && (
+          <span id="address-connection" className="sr-only">
+            {CONNECTIONS[how]()}
+          </span>
+        )}
+        {tab?.url && (
+          <button
+            type="button"
+            aria-label={bookmarked ? tx('Yer imini düzenle') : tx('Yer imi ekle')}
+            aria-pressed={bookmarked}
+            title={tx('{0} (Ctrl+D)', bookmarked ? tx('Yer imini düzenle') : tx('Yer imi ekle'))}
+            onClick={() => void useUI.getState().bookmarkCurrent()}
+            className={`grid h-[26px] w-[26px] shrink-0 cursor-pointer place-items-center rounded-[10px] hover:bg-wash/8 ${bookmarked ? 'text-accent' : 'text-ink-dim'}`}
+          >
+            <StarIcon width={16} height={16} fill={bookmarked ? 'currentColor' : 'none'} />
+          </button>
+        )}
+        {oneRow && tab?.url && (
+          <button
+            type="button"
+            aria-label={tx('Yenile')}
+            title={`${tx('Yenile')} (Ctrl+R)`}
+            onClick={() => void useUI.getState().pageAction('reload')}
+            className="grid h-[26px] w-[26px] shrink-0 cursor-pointer place-items-center rounded-[10px] text-ink-dim hover:bg-wash/8 hover:text-ink"
+          >
+            <RefreshIcon width={15} height={15} />
+          </button>
+        )}
       </form>
 
-      {open && (
-        <div className="glass kz-pop absolute inset-x-0 top-9 z-50 rounded-lg p-1 shadow-2xl">
-          {answer && (
-            <button
-              type="button"
-              data-testid="instant-answer"
-              // mousedown, not click: the input's blur would remove the list first
-              onMouseDown={(e) => {
-                e.preventDefault();
-                void useUI.getState().copyText(answer.copy, tx('Sonuç panoya kopyalandı.'));
-              }}
-              className="kz-spot flex min-h-9 w-full cursor-pointer items-center gap-2.5 rounded-md px-2 text-left hover:bg-wash/[0.08]"
-            >
-              <span className="min-w-0 truncate font-mono text-sm text-accent">{answer.text}</span>
-              <span className="min-w-0 flex-1 truncate text-[11px] text-ink-faint">{answer.note}</span>
-              <span className="telemetry shrink-0 text-ink-faint">{tx('KOPYALA')}</span>
-            </button>
-          )}
-        <ul id="address-suggestions" role="listbox" aria-label={tx('Adres önerileri')}>
-          {suggestions.map((s, i) => (
-            <li
-              key={s.url}
-              id={`suggestion-${i}`}
-              role="option"
-              aria-selected={i === index}
-              // mousedown, not click: the input's blur would remove the list first
-              onMouseDown={(e) => {
-                e.preventDefault();
-                choose(s);
-              }}
-              onMouseEnter={() => setIndex(i)}
-              className={`flex min-h-8 cursor-pointer items-center gap-2.5 rounded-md px-2 ${i === index ? 'bg-wash/[0.08]' : ''}`}
-            >
-              <span aria-hidden="true" className="text-ink-faint">
-                {s.kind === 'bookmark' ? <StarIcon width={13} height={13} /> : s.kind === 'history' ? <ClockIcon width={13} height={13} /> : <GlobeIcon width={13} height={13} />}
-              </span>
-              <span className="min-w-0 max-w-[50%] truncate text-[13px]">{s.title}</span>
-              <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-ink-faint">{shortUrl(s.url, 80)}</span>
-              <span className="telemetry shrink-0 text-ink-faint">{KIND_LABEL[s.kind]}</span>
-            </li>
-          ))}
-        </ul>
-        </div>
-      )}
-
+      <OmniList omni={omni} name="address" className="top-[42px]" />
       {shieldOpen && <ShieldPopover />}
     </div>
   );

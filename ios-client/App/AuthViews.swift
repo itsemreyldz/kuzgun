@@ -49,7 +49,6 @@ struct OnboardingView: View {
     private var welcome: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(tagline).font(.system(size: 28, weight: .semibold)).foregroundStyle(Kz.ink)
-            Mono(taglineEN)
             Text("Her şey cihazınızda: kasanız Argon2id ve XChaCha20-Poly1305 ile şifrelenir; sunucu, hesap veya telemetri yoktur.")
                 .foregroundStyle(Kz.inkDim)
             Text("Kalkan varsayılan açıktır: izleyiciler, reklamlar, üçüncü taraf çerezler ve parmak izi denemeleri engellenir.")

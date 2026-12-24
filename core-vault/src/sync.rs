@@ -306,6 +306,8 @@ pub fn merge(data: &mut VaultData, incoming: Snapshot, now_ms: u64) -> SyncRepor
     if let Some(theirs) = incoming.settings.filter(|_| settings_at > data.settings_updated_ms) {
         let merged = Settings {
             auto_update: data.settings.auto_update,
+            update_download: data.settings.update_download,
+            update_metered: data.settings.update_metered,
             dpi_optimize: data.settings.dpi_optimize,
             extensions_enabled: data.settings.extensions_enabled,
             sleep_after_minutes: theirs.sleep_after_minutes.clamp(1, 1440),

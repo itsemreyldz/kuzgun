@@ -37,3 +37,8 @@ export function clampCenter(p: Point, radius: number, margin: number, vw: number
 
 /** Window event that opens the ring (optionally at `detail: { x, y }`, otherwise in the middle). */
 export const OPEN_RING_EVENT = 'kuzgun:open-ring';
+
+/** Open the ring in "sticky" (click / keyboard) mode from anywhere. */
+export function openRing(at?: Point): void {
+  window.dispatchEvent(new CustomEvent(OPEN_RING_EVENT, { detail: at }));
+}

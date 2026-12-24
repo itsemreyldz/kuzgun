@@ -4,11 +4,12 @@ import { type Parked, type SpaceId } from '../lib/spaces';
 import { type ContainerId } from '../lib/containers';
 import { type Ambient } from '../lib/ambient';
 import { type BasketItem } from '../lib/basket';
-import { type News, type PasskeyNews, type PinnedSite, type AppInfo, type AppUpdate, type CmdError, type DownloadItem, type PageSummary, type PaneEvent, type PulseStatus, type Region, type SessionTab, type Settings, type ShieldEvent, type ShieldStats, type ShortcutAction, type Tab, type Theme, type ThemePreset, type ToolDialog, type VaultView } from '../lib/types';
+import type { Grant, GrantNews, Want } from '../lib/types/sites';
+import { type News, type PasskeyNews, type PinnedSite, type AppInfo, type CmdError, type DownloadItem, type PageSummary, type PaneEvent, type PulseStatus, type Region, type SessionTab, type Settings, type ShieldEvent, type ShieldStats, type ShortcutAction, type Tab, type Theme, type ToolDialog, type UpdateStatus, type VaultView } from '../lib/types';
 
 export type Phase = 'booting' | 'native_required' | 'onboarding' | 'locked' | 'unlocked';
 export type SplitOrientation = 'row' | 'col';
-export type Panel = 'bookmarks' | 'passwords' | 'records' | 'sync' | 'extensions' | 'page' | 'ai' | 'media' | 'station' | 'basket' | 'bag' | 'auto' | 'memory' | 'agent' | 'summary' | 'addons';
+export type Panel = 'bookmarks' | 'passwords' | 'records' | 'sync' | 'extensions' | 'page' | 'ai' | 'media' | 'station' | 'basket' | 'sessions' | 'bag' | 'auto' | 'memory' | 'agent' | 'summary' | 'addons';
 
 /** Reading aids that are on inside a tab's page; gone when the page changes. */
 export type PageMode = 'ruler' | 'cinema' | 'contents' | 'radar';
@@ -32,15 +33,38 @@ export const MAX_CLOSED_TABS = 25;
 
 export interface ClosedTab {
   url: string;
+  title: string;
   tag: string | null;
   container?: ContainerId;
   tunnel?: string;
+  group?: string;
   /** Id of the tab it sat after. */
   after: string | undefined;
 }
 
 /** Share of its chosen volume a playing tab keeps while a newer one plays. */
 export const DUCK_FACTOR = 0.2;
+
+export interface Peek {
+  id: string;
+  /** The tab the link was in. */
+  from: string | null;
+  url: string;
+  title: string;
+  isPrivate: boolean;
+  container?: ContainerId;
+  tunnel?: string;
+  /** It was refused or did not load. */
+  failed: boolean;
+}
+
+/** The page of another program's link, in the small window. */
+export interface Small {
+  id: string;
+  url: string;
+  title: string;
+  failed: boolean;
+}
 
 export interface SplitState {
   enabled: boolean;
@@ -78,6 +102,8 @@ export interface UIState {
   error: CmdError | null;
   busy: boolean;
   toast: string | null;
+  /** What can be done about the notice that says `text`; it goes with that notice. */
+  offer: { text: string; label: string; run: () => void } | null;
 
   ghost: boolean;
   xray: boolean;
@@ -101,22 +127,37 @@ export interface UIState {
   tabs: Tab[];
   activeTabId: string | null;
   split: SplitState;
+  /** The tools are put away (see `setCalm`). */
+  calm: boolean;
+  /** The page shown above the one on screen. */
+  peek: Peek | null;
+  small: Small | null;
+  /** Open a link of another program in the small window, or where its rule sends it. */
+  openSmall: (url: string) => Promise<void>;
+  /** The page becomes a tab; `quiet`: without being shown, because another link takes its place. */
+  keepSmall: (quiet?: boolean) => Promise<void>;
+  closeSmall: () => void;
+  fromSmall: (news: { action: 'keep' | 'close' | 'reload'; page: string }) => void;
 
   stats: ShieldStats | null;
   events: ShieldEvent[];
   lastSeq: number;
-  update: AppUpdate | null;
-  /** The running download of an update, in bytes. */
-  updateProgress: { received: number; total: number | null } | null;
+  /** Where an update stands, as the shell tells it. */
+  updater: UpdateStatus;
+  /** The section the settings page is asked to show. */
+  settingsSection: string | null;
+  closeWhatsNew: () => Promise<boolean>;
   /** "Remind me later": the card stays away until then. */
   updateHiddenUntil: number;
   summary: SummaryState;
   downloads: DownloadItem[];
   /** Tabs from the previous session, offered until restored or dismissed. */
   restore: SessionTab[] | null;
+  /** The last run was cut off: how many in a row, and the offered tab that was in front. */
+  cutOff: { times: number; suspect: number | null } | null;
 
   boot: () => Promise<void>;
-  createVault: (password: string, settings: Settings, preset?: ThemePreset, hello?: boolean) => Promise<boolean>;
+  createVault: (password: string, settings: Settings, theme?: Theme, hello?: boolean) => Promise<boolean>;
   /** The last step of the first run is on screen: the vault is open, the browser not yet shown. */
   welcome: boolean;
   /** Something the first run could not do, said on its last step. */
@@ -141,9 +182,17 @@ export interface UIState {
   fromPasskey: (news: PasskeyNews) => void;
   lock: () => Promise<void>;
 
-  newTab: (opts?: { isPrivate?: boolean; url?: string; after?: string; tag?: string | null; from?: string; container?: ContainerId; tunnel?: string; view?: Tab['view'] }) => string;
+  newTab: (opts?: { isPrivate?: boolean; url?: string; after?: string; tag?: string | null; from?: string; container?: ContainerId; tunnel?: string; view?: Tab['view']; here?: boolean; group?: string; title?: string; behind?: 'awake' | 'asleep' }) => string;
+  /** Show an address in this tab although a site rule sends it elsewhere. */
+  stayHere: (id: string, url: string) => Promise<void>;
+  /** Put tabs in a group of this name (a new one without it). */
+  groupThem: (ids: string[], name?: string) => void;
+  ungroup: (ids: string[]) => void;
+  renameGroup: (from: string, to: string) => void;
+  /** Only the page and a slim bar that says where it is. */
+  setCalm: (on: boolean) => void;
   /** Show `kuzgun://settings`: the tab that already has it, or this blank one, or a new one. */
-  openSettings: () => void;
+  openSettings: (section?: string) => void;
   /** The same for `kuzgun://canvas`. */
   openCanvas: () => void;
   /** The same for `kuzgun://studio`. */
@@ -206,6 +255,8 @@ export interface UIState {
   /** Keep the right-clicked element of a page hidden. */
   hideElement: (id: string) => Promise<void>;
   closeOtherTabs: (id: string) => void;
+  /** Close these together (pinned ones stay), with one way back. */
+  closeTabs: (ids: string[]) => void;
   selectTab: (id: string) => void;
   cycleTab: (step: 1 | -1) => void;
   togglePin: (id: string) => void;
@@ -252,6 +303,8 @@ export interface UIState {
   setPalette: (open: boolean) => void;
   setShieldOpen: (open: boolean) => void;
   setClearOpen: (open: boolean) => void;
+  /** Store the user's own new-tab picture (base64 JPEG), or remove it. */
+  keepPicture: (data: string | null) => Promise<boolean>;
   saveTheme: (theme: Theme) => Promise<boolean>;
   saveSettings: (settings: Settings) => Promise<boolean>;
   setSplit: (patch: Partial<SplitState>) => void;
@@ -280,7 +333,10 @@ export interface UIState {
   refreshDownloads: () => Promise<void>;
   downloadAction: (id: number, action: 'cancel' | 'save' | 'remove' | 'reveal' | 'resume') => Promise<void>;
   clearSession: (clearHistory: boolean) => Promise<void>;
-  restoreSession: () => void;
+  /** Open what is on offer, or only these places of it. */
+  restoreSession: (places?: number[]) => void;
+  /** Put saved tabs beside the ones that are open; `active` and `split` are places in the list. */
+  openSaved: (tabs: SessionTab[], active: number, split: { left: number; right: number } | null) => void;
   dismissRestore: () => void;
 
   openTool: (tool: ToolDialog | null) => void;
@@ -290,16 +346,41 @@ export interface UIState {
   /** Recognise the selected part of the captured page; the text goes to the clipboard. */
   finishRead: (region: Region) => Promise<void>;
   shareSelection: () => Promise<void>;
-  screenshot: (full: boolean) => Promise<void>;
+  /** What is on screen, a part of it to be chosen, or the whole page. */
+  screenshot: (what: 'screen' | 'region' | 'page') => Promise<void>;
   /** Rewrite the clipboard as plain text, dropping fonts and colours. */
+  /** Copy an address (or the page on screen) without its tracking identifiers. */
+  copyClean: (url?: string) => Promise<void>;
+  /** Show a link above the page it is on. */
+  openPeek: (from: string, url: string) => void;
+  closePeek: () => void;
+  /** The preview becomes a tab, as it is: the page is not loaded again. */
+  keepPeek: (split?: boolean) => void;
   plainClipboard: () => Promise<void>;
   basket: BasketItem[];
   addToBasket: (values: string[]) => void;
   /** Addresses of each tab that played something savable. */
   mediaPages: Record<string, string[]>;
+  /** Permissions in force; they live in the shell's memory only. */
+  grants: Grant[];
+  /** Tab id → what its page asked for and was refused. */
+  asked: Record<string, { origin: string; what: Want }[]>;
+  /** Site → until when the Shield is off there (Unix milliseconds). */
+  shieldPauses: Record<string, number>;
+  /** `minutes` null: until the vault locks. */
+  grantSite: (tabId: string, what: Want, minutes: number | null) => Promise<void>;
+  endGrant: (id: number) => Promise<void>;
+  hearGrants: (news: GrantNews) => void;
+  /** 0 minutes puts the Shield back at once. */
+  pauseShield: (url: string, minutes: number) => Promise<void>;
+  /** Erase what the site of a tab keeps in that tab's account. */
+  wipeSite: (tabId: string) => Promise<void>;
   showQr: () => Promise<void>;
   rotateIdentity: () => Promise<void>;
-  importBookmarks: (sources: string[]) => Promise<void>;
+  /** Import the chosen rows of a preview, with the pages that were open if wanted. */
+  bringBookmarks: (turn: number, rows: number[], tabs: boolean) => Promise<boolean>;
+  /** Take the last import back. */
+  unbringBookmarks: () => Promise<void>;
   /** Add tabs brought from another browser, not yet loaded. */
   addAsleep: (pages: { url: string; title: string }[]) => void;
   /** Write the open tabs into the vault now (before they are sent to another device). */
@@ -323,11 +404,23 @@ export interface UIState {
   sleepBackgroundTabs: () => Promise<void>;
   /** Windows is short of memory: let go of what is not on screen, and say so. */
   easeMemory: () => Promise<void>;
+  /** Other tabs came on screen: a playing video goes along in its own window, and back with its tab. */
+  followVideo: (prev: Pick<UIState, 'split' | 'activeTabId' | 'ghost'>) => void;
+  /** Running on battery: background pages rest sooner. */
+  onBattery: boolean;
+  setOnBattery: (on: boolean) => void;
+  /** Look once whether a page in the background uses unusually much, and say so. */
+  lookForHeavy: () => Promise<void>;
+  /** Keep a site's tabs awake, or no longer. */
+  toggleNeverSleep: (host: string) => void;
 
   checkUpdates: () => Promise<void>;
-  installUpdate: () => Promise<void>;
+  downloadUpdate: () => Promise<void>;
+  installUpdate: (version: string) => Promise<void>;
+  seenUpdate: () => Promise<void>;
+  openReleases: () => void;
   /** Put the version that ran before back; the app restarts itself. */
-  rollback: () => Promise<void>;
-  showToast: (msg: string | null) => void;
+  rollback: (version: string) => Promise<void>;
+  showToast: (msg: string | null, action?: { label: string; run: () => void }) => void;
   clearError: () => void;
 }

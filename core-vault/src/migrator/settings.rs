@@ -1,6 +1,6 @@
 //! The choices the user makes: switches and colours. Part of the vault schema.
 
-use super::is_hex_color;
+use super::{is_hex_color, theme::ThemePreset};
 use crate::{Error, Result};
 use serde::{Deserialize, Serialize};
 
@@ -16,6 +16,10 @@ pub enum DecoyKind {
 #[serde(default)]
 pub struct Settings {
     pub auto_update: bool,
+    /// Fetch a found update in the background; it is still installed only when the user says so.
+    pub update_download: bool,
+    /// Also fetch it over a connection that is paid by the amount.
+    pub update_metered: bool,
     pub shield_enabled: bool,
     pub block_third_party_cookies: bool,
     pub fingerprint_guard: bool,
@@ -36,7 +40,7 @@ pub struct Settings {
     pub youtube_cleaner: bool,
     /// Turn game mode on by itself while a full-screen game runs.
     pub game_mode_auto: bool,
-    /// Alt+Space opens the quick launcher from anywhere (off: it is the Windows window menu).
+    /// The quick launcher opens from anywhere with `keymap::launcher_keys` (off: no key is taken).
     pub launcher: bool,
     /// Offer pre-release versions too.
     pub beta_channel: bool,
@@ -99,6 +103,10 @@ pub struct Settings {
     pub restore_session: bool,
     /// New-tab page modules the user has put away.
     pub home_hidden: Vec<String>,
+    /// Order of the new tab's modules; those not named follow in their own order.
+    pub home_order: Vec<String>,
+    /// Modules that take the whole width.
+    pub home_wide: Vec<String>,
     /// Speed limit for downloads in KiB per second; 0 means none.
     pub download_limit_kbps: u32,
     /// Offer to open a web address found on the clipboard when the window gets the focus.
@@ -115,6 +123,49 @@ pub struct Settings {
     pub clipboard_clear_secs: u32,
     /// What a workspace changes: its own bookmarks bar, accent and cookie jar. Key = workspace id.
     pub workspaces: std::collections::BTreeMap<String, WorkspacePrefs>,
+    /// What the command ring offers, clockwise from the top (`ActionId` in the interface).
+    pub ring: Vec<String>,
+    /// The buttons at the end of the toolbar, in order.
+    pub toolbar: Vec<String>,
+    /// Widest a tab gets, in px.
+    pub tab_width: u16,
+    /// Width of the tab rail, in px.
+    pub rail_width: u16,
+    /// Width of the side panels, in px.
+    pub panel_width: u16,
+    /// Alt and a click open a link as a preview above the page.
+    pub peek_alt_click: bool,
+    /// Links from other programs open in a small window of their own.
+    pub mini_links: bool,
+    /// Sites that always open in one work space or account container.
+    pub site_rules: Vec<SiteRule>,
+    /// Offer the tab that already shows an address that is being opened.
+    pub duplicate_hint: bool,
+    /// Keep a playing video in a small window when its tab is left.
+    pub auto_pip: bool,
+    /// Offer to group the tabs that were opened from one another.
+    pub tab_islands: bool,
+    /// Sites whose tabs are never put to sleep.
+    pub never_sleep: Vec<String>,
+    /// Put background tabs to sleep sooner while on battery.
+    pub battery_saver: bool,
+    /// Say when the page in front keeps the processor busy.
+    pub heavy_alert: bool,
+}
+
+/// Where the pages of a site open. The most exact rule wins; a rule never moves a private tab.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SiteRule {
+    pub host: String,
+    /// Also the addresses in front of the host (`mail.` of `example.com`).
+    pub subdomains: bool,
+    /// Work space, or empty for whichever is open.
+    pub space: String,
+    /// Account container, or empty for the work space's own profile.
+    pub container: String,
+    /// The host is left out of a wider rule instead.
+    pub exempt: bool,
 }
 
 /// When the vault locks without being asked.
@@ -160,21 +211,55 @@ pub struct WorkspacePrefs {
     pub accent: Option<String>,
     /// Its tabs keep their cookies and storage apart from every other workspace.
     pub isolated: bool,
+    /// Looks and picture of its own; `None` follows the general ones.
+    pub preset: Option<ThemePreset>,
+    pub light_preset: Option<ThemePreset>,
+    /// A built-in picture, or empty for none.
+    pub wallpaper: Option<String>,
 }
 
 /// What the clipboard-clear choices offer, in seconds.
 pub const CLIPBOARD_CLEAR_CHOICES: [u32; 5] = [0, 30, 300, 3600, 7200];
 
+/// Names of interface actions, each once. Which names exist is the interface's business.
+fn action_ids(ids: Vec<String>, least: usize, most: usize) -> Result<Vec<String>> {
+    let mut out: Vec<String> = Vec::new();
+    for id in ids {
+        if id.is_empty() || id.len() > 32 || !id.bytes().all(|b| b.is_ascii_lowercase() || b == b'_') {
+            return Err(Error::InvalidInput("unknown action"));
+        }
+        if !out.contains(&id) {
+            out.push(id);
+        }
+    }
+    if !(least..=most).contains(&out.len()) {
+        return Err(Error::InvalidInput("too few or too many actions"));
+    }
+    Ok(out)
+}
+
 impl Settings {
     /// Reject what the screen cannot have produced.
-    pub fn validated(self) -> Result<Settings> {
+    pub fn validated(mut self) -> Result<Settings> {
         if !CLIPBOARD_CLEAR_CHOICES.contains(&self.clipboard_clear_secs) {
             return Err(Error::InvalidInput("clipboard wait is not one of the offered choices"));
         }
         if self.workspaces.len() > 32 {
             return Err(Error::InvalidInput("too many workspaces"));
         }
-        for (id, prefs) in &self.workspaces {
+        self.site_rules = crate::site_rules::validated(self.site_rules)?;
+        self.ring = action_ids(self.ring, 3, 8)?;
+        self.toolbar = action_ids(self.toolbar, 0, 8)?;
+        self.tab_width = self.tab_width.clamp(120, 320);
+        self.rail_width = self.rail_width.clamp(160, 400);
+        self.panel_width = self.panel_width.clamp(320, 640);
+        self.never_sleep = self.never_sleep.iter().filter_map(|h| crate::sites::host_key(&format!("http://{h}/"))).take(200).collect();
+        for (id, prefs) in &mut self.workspaces {
+            prefs.preset = prefs.preset.filter(|p| p.fits_dark());
+            prefs.light_preset = prefs.light_preset.filter(|p| p.fits_light());
+            if prefs.wallpaper.as_deref().is_some_and(|w| !super::theme::wallpaper_id_ok(w)) {
+                return Err(Error::InvalidInput("unknown wallpaper"));
+            }
             if id.is_empty() || id.len() > 64 {
                 return Err(Error::InvalidInput("workspace id must be 1-64 characters"));
             }
@@ -190,6 +275,8 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             auto_update: true,
+            update_download: true,
+            update_metered: false,
             shield_enabled: true,
             block_third_party_cookies: true,
             fingerprint_guard: true,
@@ -210,7 +297,7 @@ impl Default for Settings {
             high_contrast: false,
             dpi_optimize: false,
             extensions_enabled: false,
-            show_status_bar: true,
+            show_status_bar: false,
             strip_tracking: true,
             lookalike_warning: true,
             public_wifi_shield: true,
@@ -233,73 +320,32 @@ impl Default for Settings {
             sunset_at: String::new(),
             parcel_card: false,
             restore_session: false,
-            home_hidden: Vec::new(),
+            // A new tab begins with the search and the favourites; the rest is one click away.
+            home_hidden: ["actions", "clock", "recent", "reading", "spaces", "today", "note", "news", "vault"].map(String::from).to_vec(),
+            home_order: Vec::new(),
+            home_wide: Vec::new(),
             download_limit_kbps: 0,
             clipboard_links: true,
             recall: false,
-            compact_bar: false,
+            compact_bar: true,
             bookmarks_bar: false,
             auto_lock: AutoLock::OnClose,
             clipboard_clear_secs: 0,
             workspaces: Default::default(),
-        }
-    }
-}
-
-/// The surface palette; the accent colours are chosen on top of it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
-#[serde(rename_all = "snake_case")]
-pub enum ThemePreset {
-    /// "Kuzgun Gece".
-    #[default]
-    Onyx,
-    /// "Buzlu Kristal".
-    Frost,
-    /// "Zümrüt Gölge".
-    Emerald,
-    /// "Saf OLED Siyah".
-    Oled,
-}
-
-/// Light or dark surfaces.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
-#[serde(rename_all = "snake_case")]
-pub enum ThemeMode {
-    /// "Saf Beyaz".
-    Light,
-    /// The dark surfaces of `ThemePreset`.
-    #[default]
-    Obsidian,
-    /// Light or dark as the operating system is.
-    System,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct Theme {
-    pub preset: ThemePreset,
-    pub mode: ThemeMode,
-    /// Primary accent (cold emerald by default).
-    pub accent: String,
-    /// Alert colour for panic / destructive actions.
-    pub ghost_accent: String,
-    pub glass_opacity: f32,
-    /// Blur behind glass surfaces in px (0-48).
-    pub glass_blur: u8,
-    /// Tint the toolbar with the colour a page names in its theme-color.
-    pub site_tint: bool,
-}
-
-impl Default for Theme {
-    fn default() -> Self {
-        Self {
-            preset: ThemePreset::Onyx,
-            mode: ThemeMode::Obsidian,
-            accent: "#10B981".into(),
-            ghost_accent: "#E11D48".into(),
-            glass_opacity: 0.92,
-            glass_blur: 24,
-            site_tint: true,
+            ring: ["private", "summarize", "xray", "ghost"].map(String::from).to_vec(),
+            toolbar: vec!["lock".into()],
+            tab_width: 208,
+            rail_width: 224,
+            panel_width: 400,
+            peek_alt_click: true,
+            mini_links: false,
+            site_rules: Vec::new(),
+            duplicate_hint: true,
+            auto_pip: false,
+            tab_islands: false,
+            never_sleep: Vec::new(),
+            battery_saver: true,
+            heavy_alert: false,
         }
     }
 }

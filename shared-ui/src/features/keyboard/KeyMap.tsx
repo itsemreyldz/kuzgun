@@ -2,15 +2,10 @@
 
 import { useState, type KeyboardEvent } from 'react';
 import { tx } from '../../lib/lang';
-import { SHORTCUTS, SINGLE, comboOf, comboOk, singleKeys } from '../../lib/shortcuts';
+import { makeMatcher } from '../../lib/suggest';
+import { SHORTCUTS, SINGLE, comboName, comboOf, comboOk, launcherKeys, singleKeys } from '../../lib/shortcuts';
 import { Button } from '../../components/ui';
 import { useUI } from '../../store';
-
-const shown = (combo: string) =>
-  combo
-    .split('+')
-    .map((part) => (part.length === 1 || /^f\d+$/.test(part) ? part.toUpperCase() : part[0]!.toUpperCase() + part.slice(1)))
-    .join('+');
 
 interface Row {
   action: string;
@@ -19,7 +14,8 @@ interface Row {
   changed: boolean;
 }
 
-function Rows({ rows, name, onKey, onReset }: { rows: Row[]; name: string; onKey: (action: string, e: KeyboardEvent) => string | null; onReset: (action: string) => void }) {
+/** Shortcuts with their keys and the button that records new ones. `plain`: no heading of its own. */
+export function Rows({ rows, name, plain, onKey, onReset }: { rows: Row[]; name: string; plain?: boolean; onKey: (action: string, e: KeyboardEvent) => string | null; onReset: (action: string) => void }) {
   const [waiting, setWaiting] = useState<string | null>(null);
   const [problem, setProblem] = useState('');
   const record = (action: string, e: KeyboardEvent) => {
@@ -34,7 +30,7 @@ function Rows({ rows, name, onKey, onReset }: { rows: Row[]; name: string; onKey
   };
   return (
     <section aria-label={name}>
-      <h4 className="telemetry mt-3 text-ink-faint">{name}</h4>
+      {!plain && <h4 className="telemetry mt-3 text-ink-faint">{name}</h4>}
       <ul>
         {rows.map((row) => (
           <li key={row.action} className="flex min-h-9 items-center gap-3 text-[13px]">
@@ -84,6 +80,7 @@ function Rows({ rows, name, onKey, onReset }: { rows: Row[]; name: string; onKey
 export function KeyMap() {
   const settings = useUI((s) => s.vault?.data.settings);
   const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
   if (!settings) return null;
   const chosen = settings.shortcuts ?? {};
   const singles = settings.single_keys ?? {};
@@ -100,6 +97,7 @@ export function KeyMap() {
     if (!combo || !comboOk(combo)) return tx('Ctrl veya Alt ile birlikte (ya da F tuşu) basın; kopyalama gibi düzenleme tuşları verilemez.');
     const other = SHORTCUTS.find(([a]) => a !== action && comboFor(a) === combo);
     if (other) return taken(other[2]);
+    if (settings.launcher && launcherKeys(chosen) === combo) return taken('Hızlı çubuk');
     save({ shortcuts: { ...chosen, [action]: combo } });
     return null;
   };
@@ -112,6 +110,24 @@ export function KeyMap() {
     return null;
   };
 
+  const matches = makeMatcher(query.trim());
+  const wanted = (rows: Row[]) => (query.trim() ? rows.filter((r) => matches(r.label, r.keys)) : rows);
+  const shortcuts = wanted(SHORTCUTS.map(([action, , label]) => ({ action, label: tx(label), keys: comboName(comboFor(action)), changed: action in chosen })));
+  const alone = settings.keyboard_mode ? wanted(SINGLE.map(([action, , label]) => ({ action, label: tx(label), keys: singleFor(action).toUpperCase(), changed: action in singles }))) : [];
+  // The quick bar has a setting of its own; its key stays.
+  const ownKeys = Object.keys(chosen).some((a) => a !== 'launcher') || Object.keys(singles).length > 0;
+  const resetAll = async () => {
+    const before = { shortcuts: chosen, single_keys: singles };
+    await useUI.getState().saveSettings({ ...settings, shortcuts: chosen.launcher ? { launcher: chosen.launcher } : {}, single_keys: {} });
+    useUI.getState().showToast(tx('Kısayollar varsayılana döndü.'), {
+      label: tx('Geri al'),
+      run: () => {
+        const now = useUI.getState().vault?.data.settings;
+        if (now) void useUI.getState().saveSettings({ ...now, ...before });
+      },
+    });
+  };
+
   return (
     <div className="py-2">
       <div className="flex min-h-11 items-center justify-between gap-3">
@@ -122,16 +138,32 @@ export function KeyMap() {
       </div>
       {open && (
         <>
-          <Rows
+          <div className="mt-2 flex items-center gap-2">
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              aria-label={tx('Kısayol veya işlem ara')}
+              placeholder={tx('Kısayol veya işlem ara')}
+              className="kz-field h-9 min-w-0 flex-1 rounded-lg px-3 text-[13px] placeholder:text-ink-faint"
+            />
+            {ownKeys && (
+              <Button variant="quiet" onClick={() => void resetAll()}>
+                {tx('Tümünü varsayılana döndür')}
+              </Button>
+            )}
+          </div>
+          {shortcuts.length + alone.length === 0 && <p className="py-4 text-center text-xs text-ink-dim">{tx('Eşleşen sonuç yok.')}</p>}
+          {shortcuts.length > 0 && <Rows
             name={tx('Kısayollar')}
-            rows={SHORTCUTS.map(([action, , label]) => ({ action, label: tx(label), keys: shown(comboFor(action)), changed: action in chosen }))}
+            rows={shortcuts}
             onKey={shortcut}
             onReset={(action) => save({ shortcuts: without(chosen, action) })}
-          />
-          {settings.keyboard_mode && (
+          />}
+          {alone.length > 0 && (
             <Rows
               name={tx('Tek tuşlar')}
-              rows={SINGLE.map(([action, , label]) => ({ action, label: tx(label), keys: singleFor(action).toUpperCase(), changed: action in singles }))}
+              rows={alone}
               onKey={single}
               onReset={(action) => save({ single_keys: without(singles, action) })}
             />

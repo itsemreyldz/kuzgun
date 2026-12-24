@@ -77,7 +77,7 @@ function Pdf() {
 
   return (
     <section aria-label={tx('PDF')}>
-      <h3 className={heading}>{tx('PDF BİRLEŞTİR VE AYIR')}</h3>
+      <h3 className={heading}>{tx('PDF birleştir ve ayır')}</h3>
       <Files label={tx('PDF dosyalarını bırakın veya seçin')} accept=".pdf,application/pdf" onFiles={(f) => setFiles((old) => [...old, ...f])} />
       <ol className="mt-2 space-y-1">
         {files.map((f, i) => (
@@ -154,7 +154,7 @@ function Pictures() {
 
   return (
     <section aria-label={tx('Görsel dönüştürücü')}>
-      <h3 className={heading}>{tx('GÖRSEL DÖNÜŞTÜR VE KÜÇÜLT')}</h3>
+      <h3 className={heading}>{tx('Görsel dönüştür ve küçült')}</h3>
       <div className="flex gap-2">
         <label className="flex-1 text-xs text-ink-dim">
           {tx('Biçim')}
@@ -217,7 +217,7 @@ function Media() {
 
   return (
     <section aria-label={tx('Ses ve video dönüştürücü')}>
-      <h3 className={heading}>{tx('SES VE VİDEO DÖNÜŞTÜR')}</h3>
+      <h3 className={heading}>{tx('Ses ve video dönüştür')}</h3>
       {ready === false && (
         <p className="mb-2 text-xs text-ink-dim">
           {tx('Bu iş için bilgisayarınızda ffmpeg gerekir (ücretsiz). Kurduysanız dosyasını gösterin.')}

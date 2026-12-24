@@ -3,8 +3,6 @@
 import { tx, mark } from './lib/lang';
 import type { Category, DecoyKind } from './lib/types';
 
-export const TAGLINE = mark('İz Bırakma. Görünmez Kal.');
-export const TAGLINE_EN = 'Zero Trace. Pure Speed.';
 
 export const ERRORS: Record<string, string> = {
   get wrong_password() {
@@ -171,19 +169,19 @@ export function errorText(code: string, fallback: string): string {
 
 export const CATEGORY_LABEL: Record<Category, string> = {
   get ad() {
-    return tx('REKLAM');
+    return tx('Reklam');
   },
   get tracker() {
-    return tx('İZLEYİCİ');
+    return tx('İzleyici');
   },
   get fingerprint() {
-    return tx('PARMAK İZİ');
+    return tx('Parmak izi');
   },
   get cookie() {
-    return tx('ÇEREZ');
+    return tx('Çerez');
   },
   get malware() {
-    return tx('ZARARLI');
+    return tx('Zararlı');
   },
 };
 

@@ -4,6 +4,8 @@ import { contrastRatio, isHexColor } from './color';
 
 /** The most of a site's colour that is mixed into a surface. */
 export const TINT_MAX = 0.22;
+/** The same for a tone of the user's own (wallpaper, work space). */
+export const TONE_MAX = 0.12;
 
 /** The text colours that must stay readable, and the three surfaces they sit on. */
 export interface Palette {
@@ -30,14 +32,21 @@ export function mixHex(from: string, to: string, share: number): string {
   return '#' + a.map((c, i) => Math.round(c + (b[i]! - c) * share).toString(16).padStart(2, '0')).join('');
 }
 
+/** A colour with much of its colourfulness taken out, its lightness kept: a loud site stays a hint. */
+export function muted(hex: string): string {
+  const [r, g, b] = channels(hex);
+  const grey = Math.round(0.2126 * r! + 0.7152 * g! + 0.0722 * b!).toString(16).padStart(2, '0');
+  return mixHex(hex, `#${grey}${grey}${grey}`, 0.4);
+}
+
 /**
  * The surfaces with as much of `tint` mixed in as the text allows: ink keeps 7:1 and faint text
  * 4.5:1 on every one of them. A colour that is not a #RRGGBB leaves the surfaces alone.
  */
-export function tintedSurfaces(palette: Palette, tint: string): Tinted {
+export function tintedSurfaces(palette: Palette, tint: string, most: number = TINT_MAX): Tinted {
   const plain: Tinted = { bg: palette.bg, surface: palette.surface, raised: palette.raised, share: 0 };
   if (!isHexColor(tint)) return plain;
-  for (let step = Math.round(TINT_MAX * 100); step > 0; step--) {
+  for (let step = Math.round(most * 100); step > 0; step--) {
     const share = step / 100;
     const mixed = { bg: mixHex(palette.bg, tint, share), surface: mixHex(palette.surface, tint, share), raised: mixHex(palette.raised, tint, share) };
     const readable = [mixed.bg, mixed.surface, mixed.raised].every(

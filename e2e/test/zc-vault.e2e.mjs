@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PICK_DIR, unlock } from './hooks.mjs';
-import { invoke, paneRead, session, shot, sleep, text, tool, typeAddress, until, visiblePanes, closeSettings, typeInPalette, closeOwnPage } from './helpers.mjs';
+import { findSetting, invoke, paneRead, session, shot, sleep, text, tool, typeAddress, until, visiblePanes, closeSettings, typeInPalette, closeOwnPage } from './helpers.mjs';
 import { startSite } from './server.mjs';
 
 const PASSWORD = 'Zq7!mTr-4Vx#Lw9pRb2';
@@ -103,7 +103,7 @@ describe('KUZGUN desktop — vault and data', function () {
   it('hands a finished download to the page’s upload box', async () => {
     await typeAddress(`${site.url}file`);
     await palette('İndirmeleri aç');
-    await until('download finished', async () => /KAPANINCA SİLİNİR/.test(await text('[data-testid="downloads-page"]')), { timeout: 20000 });
+    await until('download finished', async () => /kapanınca silinir/.test(await text('[data-testid="downloads-page"]')), { timeout: 20000 });
     await click('[aria-label="kuzgun-rapor.txt dosyasını sayfaya yükle"]');
     await until('file in the upload box', async () => (await paneRead(page.label, 'document.getElementById("dosya").files[0]?.name')) === 'kuzgun-rapor.txt');
     await closeOwnPage('downloads-page');
@@ -128,7 +128,7 @@ describe('KUZGUN desktop — vault and data', function () {
     writeFileSync(wallpaper, Buffer.from(png, 'base64'));
 
     await tool('Ayarlar');
-    await (await $(byLabel('Paket parolası (en az 10 karakter)'))).setValue(PASSWORD);
+    await (await findSetting(byLabel('Paket parolası (en az 10 karakter)'))).setValue(PASSWORD);
     await click('button=Tek dosya olarak kaydet');
     await until('package written', () => existsSync(join(PICK_DIR, 'KUZGUN.kuzgun-vault')), { timeout: 30000 });
     assert.ok(!readFileSync(join(PICK_DIR, 'KUZGUN.kuzgun-vault'), 'latin1').includes('deniz'));
@@ -201,14 +201,14 @@ describe('KUZGUN desktop — vault and data', function () {
       const shown = await visiblePanes();
       return shown.length === 2 && shown.some((v) => v.url.includes('/second')) && shown.some((v) => v.url.includes('/fiyat'));
     }, { timeout: 30000 });
-    await click('[aria-label="Bölünmüş görünüm"]');
+    await tool('Bölünmüş görünüm');
     await invoke('macro_remove', { name: 'Deneme' });
     await invoke('macro_remove', { name: 'Açık sayfalar' });
   });
 
   it('unlocks with the device sign-in after it is turned on', async () => {
     await tool('Ayarlar');
-    await click('//div[normalize-space()="Parmak iziyle aç"]/../../button[@role="switch"]');
+    await (await findSetting('//div[normalize-space()="Parmak iziyle aç"]/../../button[@role="switch"]')).click();
     await (await $(byLabel('Onay için ana parolanız'))).setValue(PASSWORD);
     await click("button=Parmak iziyle açmayı etkinleştir");
     await until('turned on', async () => (await invoke('hello_status')).enabled, { timeout: 30000 });

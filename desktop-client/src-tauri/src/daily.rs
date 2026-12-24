@@ -4,7 +4,7 @@
 
 use crate::{panes, tools, AppState, CmdError, CmdResult};
 use core_vault::{library, memory::SecureBytes, rates, Vault};
-use std::{sync::atomic::Ordering, time::Duration};
+use std::time::Duration;
 use tauri::{AppHandle, State};
 
 #[tauri::command]
@@ -22,6 +22,12 @@ pub fn lookalike_allow(state: State<'_, AppState>, url: String) {
 #[tauri::command]
 pub fn insecure_allow(state: State<'_, AppState>, url: String) {
     state.panes.guards.allow_plain(&url);
+}
+
+/// "Bu kez burada aç" for a site a rule sends elsewhere.
+#[tauri::command]
+pub fn rule_stay_here(state: State<'_, AppState>, id: String, url: String) {
+    state.panes.guards.stay_here(&id, &url);
 }
 
 /// Keep the window out of screenshots, recordings and remote-desktop views.
@@ -95,9 +101,13 @@ pub async fn clipboard_read() -> CmdResult<String> {
     Ok(text)
 }
 
-fn fetch_rates() -> Result<rates::Rates, core_vault::Error> {
+/// Asks the bank; blocks until it has answered.
+pub(crate) fn fetch_rates() -> Result<rates::Rates, core_vault::Error> {
     let net = |e: ureq::Error| core_vault::Error::Net(e.to_string());
-    let config = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(10))).https_only(true).build();
+    // The bank's server leaves out its intermediate certificate, which the built-in list cannot make up for. Windows can: it
+    // checks the certificate as strictly, and fetches the missing link from its issuer, as it does for web pages.
+    let tls = ureq::tls::TlsConfig::builder().root_certs(ureq::tls::RootCerts::PlatformVerifier).build();
+    let config = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(10))).https_only(true).tls_config(tls).build();
     let mut response = ureq::Agent::new_with_config(config).get(rates::SOURCE_URL).call().map_err(net)?;
     rates::parse(&response.body_mut().with_config().limit(256 * 1024).read_to_string().map_err(net)?)
 }
@@ -113,23 +123,33 @@ pub async fn exchange_rates() -> CmdResult<rates::Rates> {
 // commands behave exactly as in a vault that has no second password, and never
 // touch the first one.
 
-fn in_decoy(state: &AppState) -> bool {
-    state.decoy_session.load(Ordering::SeqCst)
-}
-
 #[tauri::command]
 pub fn decoy_status(state: State<'_, AppState>) -> CmdResult<bool> {
-    state.with_vault(|_| Ok(!in_decoy(&state) && Vault::exists(state.decoy_dir())))
+    state.with_vault(|v| Ok(v.dir() == state.vault_dir() && Vault::exists(state.decoy_dir())))
 }
 
-fn create_decoy(main: std::path::PathBuf, decoy: std::path::PathBuf, password: &[u8]) -> Result<(), core_vault::Error> {
-    if Vault::unlock(&main, password).is_ok() {
+/// Roll back a crash between the two directory renames. Never replace a live vault.
+pub(crate) fn recover_decoy_swap(data: &std::path::Path) -> std::io::Result<()> {
+    let decoy = data.join("vault-2");
+    let previous = decoy.with_extension("previous");
+    if !decoy.try_exists()? && Vault::exists(&previous) {
+        std::fs::rename(previous, decoy)?;
+    }
+    Ok(())
+}
+
+fn create_decoy(main: &Vault, decoy: std::path::PathBuf, password: &[u8]) -> Result<(), core_vault::Error> {
+    if main.matches(password)? {
         return Err(core_vault::Error::InvalidInput("the second password must differ from the first"));
     }
-    if Vault::exists(&decoy) {
-        std::fs::remove_dir_all(&decoy)?;
+    // Finish the replacement before moving the existing vault out of the way.
+    let staged = decoy.with_extension("pending");
+    let previous = decoy.with_extension("previous");
+    if staged.try_exists()? || previous.try_exists()? || (decoy.try_exists()? && !Vault::exists(&decoy)) {
+        return Err(core_vault::Error::InvalidInput("unfinished vault replacement"));
     }
-    let mut vault = Vault::create(decoy, password)?;
+    if password.is_empty() { return Err(core_vault::Error::EmptyPassword); }
+    let mut vault = Vault::create(&staged, password)?;
     for (title, url) in [
         ("Vikipedi", "https://tr.wikipedia.org/"),
         ("Hava durumu", "https://www.mgm.gov.tr/"),
@@ -138,33 +158,40 @@ fn create_decoy(main: std::path::PathBuf, decoy: std::path::PathBuf, password: &
         library::add_bookmark(vault.data_mut(), title, url, "", crate::now_ms())?;
     }
     vault.save()?;
+    drop(vault);
+    let replacing = decoy.try_exists()?;
+    if replacing { std::fs::rename(&decoy, &previous)?; }
+    if let Err(e) = std::fs::rename(&staged, &decoy) {
+        if replacing { std::fs::rename(&previous, &decoy)?; }
+        return Err(e.into());
+    }
+    if replacing { std::fs::remove_dir_all(previous)?; }
     Ok(())
 }
 
 #[tauri::command]
-pub async fn decoy_set(state: State<'_, AppState>, password: String) -> CmdResult<()> {
+pub async fn decoy_set(app: AppHandle, password: String) -> CmdResult<()> {
     let password = SecureBytes::from_string(password);
-    state.with_vault(|_| Ok(()))?;
-    if in_decoy(&state) {
-        return Ok(());
-    }
-    let (main, decoy) = (state.vault_dir(), state.decoy_dir());
-    tauri::async_runtime::spawn_blocking(move || create_decoy(main, decoy, password.expose()))
-        .await
-        .map_err(CmdError::internal)??;
-    Ok(())
+    crate::vault_commands::off_main(&app, move |state| {
+        state.with_vault(|v| {
+            if v.dir() == state.vault_dir() {
+                create_decoy(v, state.decoy_dir(), password.expose())?;
+            }
+            Ok(())
+        })
+    }).await
 }
 
 #[tauri::command]
 pub async fn decoy_remove(app: AppHandle) -> CmdResult<()> {
     crate::vault_commands::off_main(&app, |state| {
-        state.with_vault(|_| Ok(()))?;
-        if !in_decoy(state) && Vault::exists(state.decoy_dir()) {
-            std::fs::remove_dir_all(state.decoy_dir()).map_err(CmdError::internal)?;
-        }
-        Ok(())
-    })
-    .await
+        state.with_vault(|v| {
+            if v.dir() == state.vault_dir() && Vault::exists(state.decoy_dir()) {
+                std::fs::remove_dir_all(state.decoy_dir()).map_err(|_| CmdError::new("io", "cannot remove vault"))?;
+            }
+            Ok(())
+        })
+    }).await
 }
 
 #[cfg(test)]
@@ -172,17 +199,30 @@ mod tests {
     use super::*;
 
     #[test]
+    fn interrupted_swap_restores_the_original() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("vault-2");
+        Vault::create(path.with_extension("previous"), b"test-original").unwrap();
+        Vault::create(path.with_extension("pending"), b"test-pending").unwrap();
+        recover_decoy_swap(root.path()).unwrap();
+        assert!(Vault::unlock(&path, b"test-original").is_ok());
+        assert!(Vault::unlock(&path, b"test-pending").is_err());
+    }
+
+    #[test]
     fn the_decoy_has_its_own_password_and_innocent_content() {
         let dir = tempfile::tempdir().unwrap();
         let (main, decoy) = (dir.path().join("vault"), dir.path().join("vault-2"));
-        Vault::create(&main, b"the real one").unwrap();
-        assert!(create_decoy(main.clone(), decoy.clone(), b"the real one").is_err(), "same password refused");
+        let real = Vault::create(&main, b"the real one").unwrap();
+        assert!(create_decoy(&real, decoy.clone(), b"the real one").is_err(), "same password refused");
         assert!(!Vault::exists(&decoy));
-        create_decoy(main.clone(), decoy.clone(), b"the other one").unwrap();
+        create_decoy(&real, decoy.clone(), b"the other one").unwrap();
         assert_eq!(Vault::unlock(&decoy, b"the other one").unwrap().data().bookmarks.len(), 3);
         assert!(Vault::unlock(&main, b"the other one").is_err());
         // Setting it again replaces it.
-        create_decoy(main, decoy.clone(), b"a third one").unwrap();
+        assert!(create_decoy(&real, decoy.clone(), b"").is_err());
+        assert!(Vault::unlock(&decoy, b"the other one").is_ok());
+        create_decoy(&real, decoy.clone(), b"a third one").unwrap();
         assert!(Vault::unlock(&decoy, b"the other one").is_err());
         assert!(Vault::unlock(&decoy, b"a third one").is_ok());
     }

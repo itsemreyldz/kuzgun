@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { unlock } from './hooks.mjs';
-import { invoke, paneRead, ROOT, session, shot, tool, typeAddress, until, visiblePanes } from './helpers.mjs';
+import { invoke, paneRead, session, shot, tool, typeAddress, until, visiblePanes, RUN } from './helpers.mjs';
 import { startSite } from './server.mjs';
 
 const PASSWORD = 'Zq7!mTr-4Vx#Lw9pRb2';
@@ -26,10 +26,10 @@ const closePanel = async () => {
 
 /** Every file of the page memory under the test profile. */
 const memoryFiles = () =>
-  readdirSync(join(ROOT, 'run'), { recursive: true })
+  readdirSync(RUN, { recursive: true })
     .map(String)
     .filter((path) => /[\\/]recall[\\/][0-9a-f]{32}\.bin$/.test(path))
-    .map((path) => readFileSync(join(ROOT, 'run', path)));
+    .map((path) => readFileSync(join(RUN, path)));
 
 describe('KUZGUN desktop — local memory', function () {
   let site;

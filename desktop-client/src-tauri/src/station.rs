@@ -103,7 +103,7 @@ fn page_set(ranges: &str, total: u32) -> CmdResult<BTreeSet<u32>> {
     Ok(out)
 }
 
-fn keep_pages(mut document: Document, ranges: &str) -> CmdResult<Document> {
+pub(crate) fn keep_pages(mut document: Document, ranges: &str) -> CmdResult<Document> {
     let total = u32::try_from(document.get_pages().len()).map_err(bad)?;
     let wanted = page_set(ranges, total)?;
     let drop: Vec<u32> = (1..=total).filter(|n| !wanted.contains(n)).collect();

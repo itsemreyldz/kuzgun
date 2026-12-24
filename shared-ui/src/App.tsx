@@ -1,16 +1,18 @@
 import { tx } from './lib/lang';
-import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { isLive, nextSleepAt, nextSuspendAt, useUI, visibleIds } from './store';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { part } from './lib/part';
+import { isLive, nextSleepAt, nextSuspendAt, useUI, visibleIds, type UIState } from './store';
 import { spaceTunnel } from './features/addons/tunnelRoute';
 import { applyTheme } from './lib/theme';
-import { accentFor, isolationContainer } from './lib/workspaces';
+import { isolationContainer } from './lib/workspaces';
+import { useLook } from './features/workspaces/useLook';
+import { PeekView } from './features/tabs/PeekView';
+import { CalmBar } from './features/focus/CalmBar';
 import { bridge } from './lib/bridge';
 import { installSpotlight } from './lib/spotlight';
 import { TabStrip } from './components/TabStrip';
 import { BookmarksDrawer } from './components/BookmarksDrawer';
 import { StatusBar, TitleStrip, TopBar } from './components/Chrome';
-import { useRecording } from './features/studio/capture';
-import { useMesh } from './features/mesh/state';
 import { ClearSessionDialog } from './components/ClearSessionDialog';
 import { CommandPalette } from './components/PalettePopup';
 import { GhostDecoy } from './components/GhostDecoy';
@@ -33,29 +35,31 @@ import { Drawer, Modal, Toast } from './components/ui';
 import { ModuleBoundary } from './components/ModuleBoundary';
 import { ClipboardCapsule } from './features/clipboard/ClipboardCapsule';
 import { UpdateCard } from './features/updates/UpdateCard';
-import { TAGLINE } from './i18n';
-import { panes, usePaneSuspend } from './lib/panes';
+import { panes, usePaneSuspend, type PaneTab } from './lib/panes';
 import { popup } from './lib/popup';
 import { useShortcuts } from './features/keyboard/useShortcuts';
 
 const TOAST_MS = 4000;
-const ToolDialogs = lazy(() => import('./components/ToolDialogs'));
-const OnboardingWizard = lazy(() => import('./features/onboarding/OnboardingWizard').then((m) => ({ default: m.OnboardingWizard })));
-const MarketStrip = lazy(() => import('./features/addons/MarketStrip'));
-const PasswordsDrawer = lazy(() => import('./components/PasswordsDrawer'));
-const RecordsDrawer = lazy(() => import('./components/RecordsDrawer'));
-const SyncDrawer = lazy(() => import('./components/SyncDrawer'));
-const ExtensionsDrawer = lazy(() => import('./components/ExtensionsDrawer'));
-const AddonsDrawer = lazy(() => import('./features/addons/AddonsDrawer'));
-const PageToolsDrawer = lazy(() => import('./components/PageToolsDrawer'));
-const AiDrawer = lazy(() => import('./components/AiDrawer'));
-const MediaDrawer = lazy(() => import('./components/MediaDrawer'));
-const StationDrawer = lazy(() => import('./components/StationDrawer'));
-const BasketDrawer = lazy(() => import('./components/BasketDrawer'));
-const BagDrawer = lazy(() => import('./components/BagDrawer'));
-const MemoryDrawer = lazy(() => import('./features/memory/MemoryDrawer'));
-const AgentDrawer = lazy(() => import('./features/agent/AgentDrawer'));
-const AutomationDrawer = lazy(() => import('./components/AutomationDrawer'));
+/** A notice that offers something stays long enough to be reached. */
+const OFFER_MS = 9000;
+const ToolDialogs = part(() => import('./components/ToolDialogs'));
+const OnboardingWizard = part(async () => ({ default: (await import('./features/onboarding/OnboardingWizard')).OnboardingWizard }));
+const MarketStrip = part(() => import('./features/addons/MarketStrip'), () => <div className="h-6 shrink-0" />);
+const PasswordsDrawer = part(() => import('./components/PasswordsDrawer'));
+const RecordsDrawer = part(() => import('./components/RecordsDrawer'));
+const SyncDrawer = part(() => import('./components/SyncDrawer'));
+const ExtensionsDrawer = part(() => import('./components/ExtensionsDrawer'));
+const AddonsDrawer = part(() => import('./features/addons/AddonsDrawer'));
+const PageToolsDrawer = part(() => import('./components/PageToolsDrawer'));
+const AiDrawer = part(() => import('./components/AiDrawer'));
+const MediaDrawer = part(() => import('./components/MediaDrawer'));
+const StationDrawer = part(() => import('./components/StationDrawer'));
+const BasketDrawer = part(() => import('./components/BasketDrawer'));
+const SessionsDrawer = part(() => import('./features/sessions/SessionsDrawer'));
+const BagDrawer = part(() => import('./components/BagDrawer'));
+const MemoryDrawer = part(() => import('./features/memory/MemoryDrawer'));
+const AgentDrawer = part(() => import('./features/agent/AgentDrawer'));
+const AutomationDrawer = part(() => import('./components/AutomationDrawer'));
 
 function NativeRequired() {
   return (
@@ -65,13 +69,16 @@ function NativeRequired() {
       <p className="max-w-md text-[13px] text-ink-dim">
         {tx('Bu arayüz yalnız KUZGUN masaüstü uygulamasında çalışır; kasa ve Kalkan oradadır. Lütfen uygulamayı açın.')}
       </p>
-      <p className="telemetry text-ink-faint">{tx(TAGLINE)}</p>
     </main>
   );
 }
 
 /** Tell the shell which tabs exist. Locked or ghosted ⇒ none: every page webview is closed. */
-function usePaneTabs() {
+function PaneBindings() {
+  const previous = useRef<PaneTab[]>([]);
+  useEffect(() => panes.onSyncFailure(() => {
+    useUI.getState().showToast(tx('Sayfa görüntülenemedi. Sekmeyi yeniden yükleyin.'));
+  }), []);
   const tabs = useUI((s) => s.tabs);
   const phase = useUI((s) => s.phase);
   const ghost = useUI((s) => s.ghost);
@@ -81,24 +88,43 @@ function usePaneTabs() {
   const around = useUI(spaceTunnel);
   // A work space that keeps its sign-ins apart opens its tabs in a container of its own.
   const apart = useUI((s) => (s.vault ? isolationContainer(s.vault.data.settings, s.space) : ''));
+  const space = useUI((s) => s.space);
+  const peek = useUI((s) => s.peek);
+  const small = useUI((s) => s.small);
   const live = phase === 'unlocked' && !ghost;
   useEffect(() => {
+    if (!live) {
+      previous.current = [];
+      panes.setTabs([]);
+      return;
+    }
     // A sleeping or blocked tab sends no address: its webview is discarded.
-    const pages = tabs.map((t) => ({ id: t.id, url: isLive(t) ? t.url : '', isPrivate: t.isPrivate, container: t.container || (t.isPrivate ? undefined : apart) || undefined, tunnel: t.tunnel || around, kept: t.kept }));
+    const pages = tabs.map((t) => ({ id: t.id, url: isLive(t) ? t.url : '', isPrivate: t.isPrivate, container: t.container || (t.isPrivate ? undefined : apart) || undefined, tunnel: t.tunnel || around, space: t.isPrivate ? undefined : space, kept: t.kept }));
     // Pinned apps the user opened keep their page until they are unpinned.
     const apps = dock.map((url) => ({ id: dockPaneId(url), url, isPrivate: false, tunnel: around }));
     const boards = cards.map((c) => ({ ...c, isPrivate: false, tunnel: around }));
-    panes.setTabs(live ? [...pages, ...apps, ...boards] : []);
-  }, [tabs, dock, cards, around, apart, live]);
+    // Titles, loading progress and audio do not change native page ownership.
+    const above = peek ? [{ id: peek.id, url: peek.url, isPrivate: peek.isPrivate, container: peek.container || (peek.isPrivate ? undefined : apart) || undefined, tunnel: peek.tunnel || around, space: peek.isPrivate ? undefined : space }] : [];
+    const aside = small ? [{ id: small.id, url: small.failed ? '' : small.url, isPrivate: false, container: apart || undefined, tunnel: around, space }] : [];
+    const next: PaneTab[] = [...pages, ...apps, ...boards, ...above, ...aside];
+    const last = previous.current;
+    if (last.length === next.length && next.every((page, i) => {
+      const old = last[i]!;
+      return old.id === page.id && old.url === page.url && old.isPrivate === page.isPrivate &&
+        old.container === page.container && old.tunnel === page.tunnel && old.space === page.space && old.kept === page.kept;
+    })) return;
+    previous.current = next;
+    panes.setTabs(previous.current);
+  }, [tabs, dock, cards, peek, small, around, apart, space, live]);
+  return null;
 }
 
-/** The colour of the work space that is open, for as long as it is. */
-function useWorkspaceAccent() {
-  const accent = useUI((s) => (s.vault ? accentFor(s.vault.data.settings, s.space, s.vault.data.theme.accent) : null));
-  const theme = useUI((s) => s.vault?.data.theme);
+/** The look of the work space that is open, for as long as it is. */
+function useWorkspaceLook() {
+  const theme = useLook();
   useEffect(() => {
-    if (theme && accent) applyTheme({ ...theme, accent });
-  }, [theme, accent]);
+    if (theme) applyTheme(theme);
+  }, [theme]);
 }
 
 /** One timer for the next tab that becomes due, instead of polling. */
@@ -109,6 +135,36 @@ function useMemorySaver() {
     const id = window.setTimeout(() => void useUI.getState().sleepIdleTabs(), Math.max(1000, at - Date.now() + 250));
     return () => window.clearTimeout(id);
   }, [at]);
+}
+
+/** On battery background pages rest sooner. The engine tells when the plug goes in or out. */
+function useBattery() {
+  useEffect(() => {
+    let battery: { charging: boolean; addEventListener: Document['addEventListener']; removeEventListener: Document['removeEventListener'] } | null = null;
+    let alive = true;
+    const tell = () => useUI.getState().setOnBattery(!!battery && !battery.charging);
+    const ask = (navigator as { getBattery?: () => Promise<NonNullable<typeof battery>> }).getBattery;
+    void ask?.call(navigator).then((b) => {
+      if (!alive) return;
+      battery = b;
+      b.addEventListener('chargingchange', tell);
+      tell();
+    }, () => {});
+    return () => {
+      alive = false;
+      battery?.removeEventListener('chargingchange', tell);
+    };
+  }, []);
+}
+
+/** After a change of tabs, one look at what the pages left behind use (only if asked for). */
+function useHeavyAlert() {
+  const tab = useUI((s) => (s.phase === 'unlocked' && s.vault?.data.settings.heavy_alert ? s.activeTabId : null));
+  useEffect(() => {
+    if (!tab) return;
+    const id = window.setTimeout(() => void useUI.getState().lookForHeavy(), 15_000);
+    return () => window.clearTimeout(id);
+  }, [tab]);
 }
 
 /** Picture the tab in front once it has settled, for the Ctrl+Tab grid. */
@@ -170,6 +226,14 @@ function useDueTimers() {
     const id = window.setTimeout(() => void useUI.getState().wakeSnoozed(), Math.min(2 ** 31 - 1, Math.max(0, wake - Date.now() + 250)));
     return () => window.clearTimeout(id);
   }, [wake]);
+  const back = useUI((s) => Object.values(s.shieldPauses).reduce<number | null>((min, t) => (min === null ? t : Math.min(min, t)), null));
+  useEffect(() => {
+    if (back === null) return;
+    const id = window.setTimeout(() => {
+      useUI.setState((s) => ({ shieldPauses: Object.fromEntries(Object.entries(s.shieldPauses).filter(([, until]) => until > Date.now())) }));
+    }, Math.max(0, back - Date.now() + 50));
+    return () => window.clearTimeout(id);
+  }, [back]);
   useEffect(() => {
     if (alarm === null) return;
     const id = window.setTimeout(() => useUI.getState().fireAlarms(), Math.max(0, alarm - Date.now()));
@@ -233,7 +297,6 @@ function DropZones() {
  * address suggestions do this from inside their own components.)
  */
 function Overlays() {
-  const xray = useUI((s) => s.xray);
   const theme = useUI((s) => s.themeOpen);
   const panel = useUI((s) => s.panel);
   const dragging = useUI((s) => s.dragTab !== null);
@@ -241,7 +304,6 @@ function Overlays() {
   const clear = useUI((s) => s.clearOpen);
   const tool = useUI((s) => s.tool);
   usePaneSuspend(tool !== null, 'tool');
-  usePaneSuspend(xray, 'xray');
   usePaneSuspend(theme, 'theme');
   // A side panel does not hide the pages: the page area shrinks beside it.
   usePaneSuspend(dragging, 'drag');
@@ -268,7 +330,6 @@ function Overlays() {
       {panel === 'summary' && <SummaryPanel />}
       {panel === 'bookmarks' && <BookmarksDrawer />}
 
-      <Suspense fallback={null}>
         {panel === 'passwords' && <PasswordsDrawer />}
         {panel === 'records' && <RecordsDrawer />}
         {panel === 'sync' && <SyncDrawer />}
@@ -279,11 +340,11 @@ function Overlays() {
         {panel === 'media' && <MediaDrawer />}
         {panel === 'station' && <StationDrawer />}
         {panel === 'basket' && <BasketDrawer />}
+        {panel === 'sessions' && <SessionsDrawer />}
         {panel === 'bag' && <BagDrawer />}
         {panel === 'memory' && <MemoryDrawer />}
         {panel === 'agent' && <AgentDrawer />}
         {panel === 'auto' && <AutomationDrawer />}
-      </Suspense>
       </ModuleBoundary>
       {palette && <CommandPalette />}
       {clear && <ClearSessionDialog />}
@@ -295,30 +356,35 @@ function Overlays() {
             </Modal>
           )}
         >
-          <Suspense fallback={null}>
             <ToolDialogs tool={tool} />
-          </Suspense>
         </ModuleBoundary>
       )}
     </>
   );
 }
 
+/** Whether a native page is on screen, over which nothing of ours can be drawn. */
+const pageShown = (s: UIState) => visibleIds(s).some((id) => s.tabs.some((t) => t.id === id && isLive(t)));
+
 function Browser() {
   useMemorySaver();
   useSuspender();
+  useBattery();
+  useHeavyAlert();
   useThumbnails();
   useSunset();
   useDueTimers();
-  const panel = useUI((s) => s.panel);
+  const panel = useUI((s) => s.panel !== null || s.xray);
   const vertical = useUI((s) => !!s.vault?.data.settings.vertical_tabs);
   // A page that went full screen has the window to itself; the interface comes back when it leaves.
   const full = useUI((s) => s.fullscreen !== null);
-  // While the screen is recorded the bar stays, hidden or not: it says so.
-  const recording = useRecording((s) => s.since !== null);
-  const bridged = useMesh((s) => s.state === 'connected');
-  const showStatus = useUI((s) => s.vault?.data.settings.show_status_bar !== false) || recording || bridged;
-  const noticeOnly = useUI((s) => !showStatus && !!s.toast);
+  // Only the page, by the user's wish: the bar that is left says where it is, and what is going on.
+  const calm = useUI((s) => s.calm);
+  const bare = full || calm;
+  // Without it the top bar says what must be seen: a recording, a bridge, an open network, a focus session.
+  const showStatus = useUI((s) => s.vault?.data.settings.show_status_bar !== false) && !calm;
+  const noticeOnly = useUI((s) => !showStatus && !!s.toast && pageShown(s));
+  const widths = useWidths();
   const market = useUI((s) => !!s.vault?.data.addons?.strip && s.vault.data.addons.on.includes('market'));
   useEffect(() => {
     // First fill; after that the shell pushes changes (nothing polls while idle).
@@ -329,36 +395,45 @@ function Browser() {
   }, []);
 
   return (
-    <div className="flex h-full flex-col" data-testid="browser" style={{ '--kz-status': showStatus ? '26px' : '0px' } as CSSProperties}>
-      {!full && <TopBar />}
+    <div className="flex h-full flex-col" data-testid="browser" style={{ '--kz-status': showStatus ? '26px' : '0px', ...widths } as CSSProperties}>
+      {!full && (calm ? <CalmBar /> : <TopBar />)}
       {!full && <UpdateCard />}
-      {!full && <ClipboardCapsule />}
+      {!bare && <ClipboardCapsule />}
       <div className="flex min-h-0 flex-1">
-        {vertical && !full && <TabStrip vertical />}
-        {!full && <Dock />}
+        {vertical && !bare && <TabStrip vertical />}
+        {!bare && <Dock />}
         <main className="relative flex min-h-0 min-w-0 flex-1 flex-col" style={panel ? { marginRight: 'var(--kz-drawer)' } : undefined}>
           <SplitViewManager />
           <DropZones />
+          <PeekView />
         </main>
       </div>
-      {market && !full && (
-        <Suspense fallback={<div className="h-6 shrink-0" />}>
+      {market && !bare && (
           <MarketStrip />
-        </Suspense>
       )}
       {showStatus && !full && <StatusBar />}
-      {/* Notices need a strip of their own: native pages would cover them. */}
+      {/* Over a native page a notice needs a strip of its own for as long as it stands; our own pages lie under it. */}
       {noticeOnly && !full && <div className="h-[26px] shrink-0" />}
       <Overlays />
     </div>
   );
 }
 
-/** A full screen below the window's own title strip. */
-function Framed({ light = false, children }: { light?: boolean; children: ReactNode }) {
+/** How wide the user wants tabs, the tab rail and the side panels. */
+function useWidths() {
+  const tab = useUI((s) => s.vault?.data.settings.tab_width);
+  const rail = useUI((s) => s.vault?.data.settings.rail_width);
+  const panel = useUI((s) => s.vault?.data.settings.panel_width);
+  return { ...(tab ? { '--kz-tab': `${tab}px` } : {}), ...(rail ? { '--kz-rail': `${rail}px` } : {}), ...(panel ? { '--kz-drawer': `min(${panel}px, 100vw)` } : {}) };
+}
+
+/** A full screen below the window's own title strip, or, with `over`, behind it: a picture reaches the edge. */
+function Framed({ light = false, over = false, children }: { light?: boolean; over?: boolean; children: ReactNode }) {
   return (
-    <div className="flex h-full flex-col">
-      <TitleStrip light={light} />
+    <div className="relative flex h-full flex-col">
+      <div className={over ? 'absolute inset-x-0 top-0 z-20' : 'contents'}>
+        <TitleStrip light={light} />
+      </div>
       <div className="min-h-0 flex-1">{children}</div>
     </div>
   );
@@ -369,12 +444,12 @@ export default function App() {
   const welcome = useUI((s) => s.welcome);
   const ghost = useUI((s) => s.ghost);
   const toast = useUI((s) => s.toast);
+  const offer = useUI((s) => s.offer);
   const showToast = useUI((s) => s.showToast);
   const boot = useUI((s) => s.boot);
 
   useShortcuts();
-  usePaneTabs();
-  useWorkspaceAccent();
+  useWorkspaceLook();
   useCaptureGuard();
   const gameMode = useUI((s) => s.pulse.active);
 
@@ -403,17 +478,19 @@ export default function App() {
 
   useEffect(() => {
     if (!toast) return;
-    const id = window.setTimeout(() => showToast(null), TOAST_MS);
+    const id = window.setTimeout(() => showToast(null), offer?.text === toast ? OFFER_MS : TOAST_MS);
     return () => window.clearTimeout(id);
-  }, [toast, showToast]);
+  }, [toast, offer, showToast]);
 
   const mini = useUI((s) => s.mini);
+  const floating = useUI((s) => s.phase !== 'unlocked' || ((s.vault?.data.settings.show_status_bar === false || s.calm) && !pageShown(s)));
   const lang = useUI((s) => s.lang);
   // The panic screen only disguises an unlocked browser; other phases keep their own screens.
   const showDecoy = ghost && phase === 'unlocked';
 
   return (
     <div className={`h-full ${showDecoy ? 'ghost-mode' : ''}`}>
+      <PaneBindings />
       {/* A new key repaints every text when the language changes. */}
       <div key={`${showDecoy ? 'decoy' : phase}-${lang}`} className="kz-fade h-full">
         {showDecoy ? (
@@ -423,20 +500,18 @@ export default function App() {
         ) : phase === 'unlocked' && !welcome ? (
           <Browser />
         ) : (
-          <Framed>
+          <Framed over={phase !== 'booting' && phase !== 'native_required'}>
             {phase === 'booting' ? (
               <div className="flex h-full items-center justify-center">
                 <p className="telemetry text-ink-dim" role="status">
-                  {tx('KUZGUN BAŞLATILIYOR…')}
+                  {tx('KUZGUN başlatılıyor…')}
                 </p>
               </div>
             ) : phase === 'native_required' ? (
               <NativeRequired />
             ) : phase === 'onboarding' || welcome ? (
               <ModuleBoundary>
-                <Suspense fallback={null}>
                   <OnboardingWizard />
-                </Suspense>
               </ModuleBoundary>
             ) : (
               <UnlockScreen />
@@ -446,7 +521,7 @@ export default function App() {
       </div>
       {!showDecoy && phase === 'unlocked' && !welcome && <RadialCommandRing />}
       {!showDecoy && phase === 'unlocked' && !welcome && mini && <MiniBar />}
-      {!showDecoy && <Toast message={toast} onClose={() => showToast(null)} />}
+      {!showDecoy && <Toast floating={floating} message={toast} action={offer?.text === toast ? offer : null} onClose={() => showToast(null)} />}
     </div>
   );
 }

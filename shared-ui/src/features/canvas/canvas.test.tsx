@@ -51,7 +51,7 @@ describe('canvas page', () => {
   it('moves a card with the arrow keys and deletes a board only after asking', async () => {
     b.boardsList.mockResolvedValue([board({ cards: [{ ...newCard('note', 100, 100), id: 'n1' }] })]);
     render(<CanvasPage />);
-    const bar = await screen.findByLabelText('NOT: ok tuşlarıyla taşıyın');
+    const bar = await screen.findByLabelText('Not: ok tuşlarıyla taşıyın');
     fireEvent.keyDown(bar, { key: 'ArrowRight' });
     await waitFor(() => expect(saved().cards[0]).toMatchObject({ x: 120, y: 100 }), { timeout: 2000 });
     await userEvent.click(screen.getByRole('button', { name: 'Panoyu sil' }));
@@ -59,6 +59,31 @@ describe('canvas page', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Sil' }));
     expect(b.boardRemove).toHaveBeenCalledWith('p1');
     expect(screen.getByText(/Henüz pano yok/)).toBeInTheDocument();
+  });
+
+  it('takes steps back and forward, one for each pause, and keeps places through zooming', async () => {
+    const user = userEvent.setup();
+    b.boardsList.mockResolvedValue([board({ cards: [{ ...newCard('note', 100, 100), id: 'n1' }] })]);
+    const view = render(<CanvasPage />);
+    const bar = await screen.findByLabelText('Not: ok tuşlarıyla taşıyın');
+    expect(screen.getByRole('button', { name: 'Geri al' })).toBeDisabled();
+    // Three presses in a row are one move.
+    for (let i = 0; i < 3; i++) fireEvent.keyDown(bar, { key: 'ArrowRight' });
+    await waitFor(() => expect(saved().cards[0]).toMatchObject({ x: 160, y: 100 }), { timeout: 2000 });
+    await user.click(screen.getByRole('button', { name: 'Kartı sil' }));
+    expect(screen.queryByLabelText('Not metni')).toBeNull();
+    fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+    expect(screen.getByLabelText('Not metni')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Uzaklaştır' }));
+    await user.click(screen.getByRole('button', { name: 'Yakınlaştır' }));
+    await user.click(screen.getByRole('button', { name: 'Geri al' }));
+    await waitFor(() => expect(saved().cards[0]).toMatchObject({ x: 100, y: 100 }), { timeout: 2000 });
+    fireEvent.keyDown(window, { key: 'y', ctrlKey: true });
+    await waitFor(() => expect(saved().cards[0]).toMatchObject({ x: 160, y: 100 }), { timeout: 2000 });
+    // Typing belongs to its own field.
+    fireEvent.keyDown(screen.getByLabelText('Not metni'), { key: 'z', ctrlKey: true });
+    view.unmount();
+    expect(saved().cards[0]).toMatchObject({ x: 160, y: 100 });
   });
 
   it('asks the window for a page for a web card that fits, and gives it back on leaving', async () => {

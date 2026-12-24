@@ -36,6 +36,22 @@ describe('network without a password', () => {
   });
 });
 
+describe('a page that could not be loaded', () => {
+  it.each([
+    ['timeout', 'Zaman aşımı'],
+    ['offline', 'İnternet bağlantısı yok'],
+    ['dns', 'Sunucu bulunamadı'],
+    ['connect', 'Bağlantı kurulamadı'],
+  ] as const)('says what happened (%s) and can be tried again', async (code, title) => {
+    useUI.setState({ tabs: [makeTab({ id: 'a', url: 'https://a.example/', error: { code, url: 'https://a.example/' } })] });
+    render(<ErrorPage tab={ui().tabs[0]!} />);
+    expect(screen.getByRole('heading', { name: title })).toBeInTheDocument();
+    expect(screen.getByText(/a\.example/)).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Yeniden dene' }));
+    await waitFor(() => expect(ui().tabs[0]!.error).toBeNull());
+  });
+});
+
 describe('USB key', () => {
   it('lists the sticks and remembers the chosen one', async () => {
     b.usbKeyStatus.mockResolvedValueOnce(null).mockResolvedValue({ name: 'ANAHTAR', present: true });

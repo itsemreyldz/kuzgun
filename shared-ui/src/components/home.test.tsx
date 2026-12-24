@@ -1,4 +1,7 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { Profiler } from 'react';
+import { TitleStrip } from './Chrome';
+import { windowControls } from '../lib/bridge';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bridge } from '../lib/bridge';
@@ -24,9 +27,46 @@ beforeEach(() => {
 });
 
 describe('pinned sites', () => {
+  it('stops reading bookmarks and history when all slots are full', () => {
+    const bookmarks = Array.from({ length: 8 }, (_, i) => ({ url: 'https://site' + i + '.example', title: 'site' }));
+    const read = vi.fn(() => 'https://unused.example');
+    const extra = { get url() { return read(); }, title: 'extra', visits: 10 };
+    expect(quickLinks([...bookmarks, extra], [extra])).toHaveLength(8);
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it('does not redraw links on unrelated vault writes', () => {
+    unlocked();
+    const rendered = vi.fn();
+    render(<Profiler id="links" onRender={rendered}><QuickAccess /></Profiler>);
+    rendered.mockClear();
+    const vault = useUI.getState().vault!;
+    act(() => useUI.setState({ vault: { ...vault, data: { ...vault.data } } }));
+    expect(rendered).not.toHaveBeenCalled();
+  });
+
+  it('coalesces a resize burst and cancels queued work on unmount', async () => {
+    vi.useFakeTimers();
+    try {
+      const controls = vi.mocked(windowControls);
+      const view = render(<TitleStrip />);
+      await act(async () => {});
+      const resize = controls.onResized.mock.calls.at(-1)![0];
+      controls.isMaximized.mockClear();
+      for (let i = 0; i < 60; i++) resize();
+      await act(async () => { await vi.advanceTimersByTimeAsync(20); });
+      expect(controls.isMaximized).toHaveBeenCalledTimes(1);
+      resize();
+      view.unmount();
+      await vi.advanceTimersByTimeAsync(20);
+      expect(controls.isMaximized).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it('come first in the user order and are not repeated', () => {
     const links = quickLinks([{ url: 'https://iki.example/baska', title: 'Aynı site' }, { url: 'https://uc.example/', title: 'Üç' }], [], pins);
-    expect(links.map((l) => [l.title, l.source])).toEqual([['Bir', 'SABİTLİ'], ['İki', 'SABİTLİ'], ['Üç', 'YER İMİ']]);
+    expect(links.map((l) => [l.title, l.source])).toEqual([['Bir', 'Sabitli'], ['İki', 'Sabitli'], ['Üç', 'Yer imi']]);
     expect(moved([1, 2, 3], 2, 0)).toEqual([3, 1, 2]);
     expect(moved([1, 2], 0, 5)).toEqual([1, 2]);
   });
@@ -36,7 +76,7 @@ describe('pinned sites', () => {
     b.pinsSet.mockResolvedValue(makeVault());
     render(<QuickAccess />);
     const card = (name: RegExp) => screen.getByRole('button', { name });
-    fireEvent.keyDown(card(/Birs*SABİTLİ/), { key: 'ArrowRight', altKey: true });
+    fireEvent.keyDown(card(/Bir\s*Sabitli/), { key: 'ArrowRight', altKey: true });
     expect(b.pinsSet).toHaveBeenLastCalledWith([pins[1], pins[0]]);
 
     const items = screen.getAllByRole('listitem');
@@ -89,7 +129,7 @@ describe('news and notes', () => {
     b.notesSave.mockResolvedValue('n1');
     render(<QuickNote />);
     const user = userEvent.setup();
-    await user.type(screen.getByLabelText('Hızlı not'), 'Süt al{enter}ve ekmek');
+    await user.type(screen.getByRole('textbox', { name: 'Hızlı not' }), 'Süt al{enter}ve ekmek');
     await user.click(screen.getByRole('button', { name: 'Notu kaydet' }));
     expect(b.notesSave).toHaveBeenCalledWith(null, 'Süt al', 'Süt al\nve ekmek');
     expect(await screen.findByText('Not şifreli kasaya kaydedildi.')).toBeInTheDocument();

@@ -1,19 +1,33 @@
 import type { Theme, ThemeMode, VaultData } from './types';
 import { isHexColor, legibleOn, readableOn } from './color';
+import { faintOf, paletteOf, RESTING_HUE, surfacesOf, type Palette } from './themes';
+import { NO_ATMOSPHERE } from './atmosphere';
+import { NO_WALLPAPER, wallpaperHue } from './wallpapers';
 
 /** The colours of an installed theme package, when one is in use. */
 type Look = NonNullable<NonNullable<VaultData['addons']>['look']>;
 
 let look: Look | null = null;
 
-const LOOK_VARS = [
-  ['--kz-bg', 'background'],
-  ['--kz-surface', 'surface'],
-  ['--kz-raised', 'raised'],
-] as const;
-
-/** The surfaces of Pure White (index.css); an accent has to be legible on all of them. */
-export const LIGHT_SURFACES = ['#ffffff', '#f7f7f9', '#ededf1'] as const;
+/** What a new vault wears (`Theme::default` in core-vault/src/migrator/theme.rs). */
+export const DEFAULT_THEME: Theme = {
+  preset: 'graphite',
+  light_preset: 'porcelain',
+  mode: 'system',
+  accent_auto: true,
+  accent: '#345FE5',
+  ghost_accent: '#E11D48',
+  glass_opacity: 0.92,
+  glass_blur: 24,
+  site_tint: true,
+  tone: 'site',
+  motion: 'balanced',
+  density: 'balanced',
+  corners: 'soft',
+  text_size: 100,
+  wallpaper: { ...NO_WALLPAPER, id: 'lykia' },
+  atmosphere: NO_ATMOSPHERE,
+};
 
 const lightQuery = (): MediaQueryList => window.matchMedia('(prefers-color-scheme: light)');
 
@@ -42,7 +56,9 @@ function follow(on: boolean): void {
 }
 
 /** Who is told which look is on screen (the main window tells the native shell). */
-let announce: ((mode: ThemeMode, light: boolean) => void) | null = null;
+/** `look`: the palettes of both sides and their grounds, the way the shell keeps them for the next start. */
+type Shown = { mode: ThemeMode; light: boolean; look: string };
+let announce: ((shown: Shown) => void) | null = null;
 let announced = '';
 
 export function announceTheme(to: typeof announce): void {
@@ -50,42 +66,95 @@ export function announceTheme(to: typeof announce): void {
   announced = '';
 }
 
-/** Push the vault theme into the CSS variables the whole UI is built on. */
+/** Whether things are to stand still: by choice, for a game, or because the system asks. */
+export const calm = (root: HTMLElement = document.documentElement) =>
+  root.dataset.effects === 'off' || root.dataset.motion === 'off' || !!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+
+/** The side a dissolve that has not painted yet is going to. */
+let dissolvingTo: string | null = null;
+
+/**
+ * Paint the other side at once. A control that fades its own colour would still be white on a page that is already dark:
+ * the fades are held until the new colours are in place, and find nothing left to do afterwards.
+ */
+function flip(theme: Theme, root: HTMLElement): void {
+  root.dataset.flipping = '';
+  paint(theme, root);
+  void root.offsetWidth;
+  delete root.dataset.flipping;
+}
+
+/**
+ * Push the vault theme into the CSS variables the whole UI is built on. Going between light and dark
+ * is a short dissolve; everything else (an accent being dragged) shows at once.
+ */
 export function applyTheme(theme: Theme, root: HTMLElement = document.documentElement): void {
+  const shown = root.dataset.mode;
   lastTheme = { theme, root };
   follow(theme.mode === 'system');
+  const flips = !!shown && shown !== resolvedMode(theme.mode);
+  if (!flips) return paint(theme, root);
+  if (document.hidden || calm(root) || !document.startViewTransition) return flip(theme, root);
+  // A choice is applied when it is made and again when it is saved. A second dissolve to the same side would cancel the first
+  // one and then have nothing left to dissolve; the first paints the newest theme anyway.
+  const to = resolvedMode(theme.mode);
+  if (dissolvingTo === to) return;
+  dissolvingTo = to;
+  const change = document.startViewTransition(() => {
+    dissolvingTo = null;
+    if (lastTheme) flip(lastTheme.theme, lastTheme.root);
+  });
+  // A second change skips the first dissolve; that is not an error.
+  change.ready.catch(() => {});
+}
+
+/** The palette on screen, with the colours of a theme package laid over it. */
+export function shownPalette(theme: Theme, side: 'light' | 'dark'): Palette {
+  const base = paletteOf(side, side === 'light' ? theme.light_preset : theme.preset, wallpaperHue(theme.wallpaper) ?? RESTING_HUE);
+  // A theme package is made of dark colours: it only paints the dark look.
+  if (side === 'light' || !look) return base;
+  const { background, surface, raised, accent } = look.colors;
+  const or = (colour: string | undefined, else_: string) => (colour && isHexColor(colour) ? colour : else_);
+  // The quiet text of a packaged theme is the grey the package was checked against.
+  return { ...base, ground: or(background, base.ground), surface: or(surface, base.surface), raised: or(raised, base.raised), accent: or(accent, base.accent), ink: '#ECECEF', dim: '#A1A1AA' };
+}
+
+/** The accent a theme shows on a palette: its own, or the user's made readable. */
+export function shownAccent(theme: Theme, palette: Palette, side: 'light' | 'dark'): string {
+  const dressed = side === 'dark' && look?.colors.accent;
+  const accent = dressed || theme.accent_auto || !isHexColor(theme.accent) ? palette.accent : theme.accent;
+  return side === 'light' ? legibleOn(accent, surfacesOf(palette)) : accent;
+}
+
+const within = (v: number, low: number, high: number) => Math.min(high, Math.max(low, v));
+
+function paint(theme: Theme, root: HTMLElement): void {
   const mode = resolvedMode(theme.mode);
-  root.dataset.mode = mode;
-  const key = `${theme.mode} ${mode}`;
+  const preset = mode === 'light' ? theme.light_preset : theme.preset;
+  const palette = shownPalette(theme, mode);
+  const accent = shownAccent(theme, palette, mode);
+  Object.assign(root.dataset, { mode, theme: preset, motion: theme.motion, density: theme.density, corners: theme.corners });
+  const grounds = (['light', 'dark'] as const).map((side) => (side === mode ? palette : shownPalette(theme, side)).ground);
+  const worn = [theme.light_preset, theme.preset, ...grounds].join(' ');
+  const key = `${theme.mode} ${mode} ${worn}`;
   if (announce && key !== announced) {
     announced = key;
-    announce(theme.mode, mode === 'light');
+    announce({ mode: theme.mode, light: mode === 'light', look: worn });
   }
-  root.dataset.theme = theme.preset;
-  // A theme package is made of dark colours: it only paints the dark look.
-  const dressed = mode === 'dark' ? look : null;
-  const accent = dressed?.colors.accent ?? theme.accent;
-  if (isHexColor(accent)) {
-    root.style.setProperty('--kz-accent', accent);
-    const ink = mode === 'light' ? legibleOn(accent, LIGHT_SURFACES) : accent;
-    root.style.setProperty('--kz-accent-ink', ink);
-    root.style.setProperty('--kz-on-accent', readableOn(ink));
-  }
-  if (isHexColor(theme.ghost_accent)) root.style.setProperty('--kz-ghost', theme.ghost_accent);
-  if (Number.isFinite(theme.glass_blur)) {
-    root.style.setProperty('--kz-glass-blur', `${Math.min(48, Math.max(0, Math.round(theme.glass_blur)))}px`);
-  }
-  if (Number.isFinite(theme.glass_opacity)) {
-    root.style.setProperty('--kz-glass-a', String(Math.min(0.95, Math.max(0.3, theme.glass_opacity))));
-  }
-  for (const [name, key] of LOOK_VARS) {
-    const colour = dressed?.colors[key];
-    if (colour && isHexColor(colour)) root.style.setProperty(name, colour);
-    else root.style.removeProperty(name);
-  }
-  // The faintest text of a packaged theme is the grey the package was checked against.
-  if (dressed) root.style.setProperty('--kz-faint', '#a1a1aa');
-  else root.style.removeProperty('--kz-faint');
+  const set = (name: string, value: string) => root.style.setProperty(name, value);
+  set('--kz-bg', palette.ground);
+  set('--kz-surface', palette.surface);
+  set('--kz-raised', palette.raised);
+  set('--kz-ink', palette.ink);
+  set('--kz-ink-dim', palette.dim);
+  set('--kz-faint', faintOf(palette));
+  set('--kz-accent', accent);
+  set('--kz-accent-ink', accent);
+  set('--kz-on-accent', readableOn(accent));
+  if (isHexColor(theme.ghost_accent)) set('--kz-ghost', theme.ghost_accent);
+  if (Number.isFinite(theme.glass_blur)) set('--kz-glass-blur', `${within(Math.round(theme.glass_blur), 0, 48)}px`);
+  if (Number.isFinite(theme.glass_opacity)) set('--kz-glass-a', String(within(theme.glass_opacity, 0.3, 0.95)));
+  set('--kz-text', String(within(theme.text_size || 100, 85, 130) / 100));
 }
 
 /** The theme of a vault, with the theme package it has in use. */

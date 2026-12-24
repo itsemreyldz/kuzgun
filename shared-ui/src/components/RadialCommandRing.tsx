@@ -1,30 +1,20 @@
 import { tx } from '../lib/lang';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useUI } from '../store';
-import { clampCenter, OPEN_RING_EVENT, pickSegment, ringPositions, type Point } from '../lib/radial';
+import { ActionIcon, isOn, isReady, runAction } from '../features/actions/run';
+import { ACTIONS, DEFAULT_RING, known, nameOf } from '../lib/actionList';
+import { clampCenter, OPEN_RING_EVENT, openRing, pickSegment, ringPositions, type Point } from '../lib/radial';
 import { usePaneSuspend } from '../lib/panes';
-import { EraserIcon, EyeIcon, EyeOffIcon, SparkIcon } from './icons';
 
 /** Hold time before the ring opens: right button on desktop, finger on touch. */
 export const HOLD_MS_MOUSE = 350;
 export const HOLD_MS_TOUCH = 500;
 const RADIUS = 104;
+/** Fewer than this is not a ring. */
+const MIN_RING = 3;
 const DEAD_ZONE = 34;
 const MOVE_CANCEL_PX = 10;
-export { OPEN_RING_EVENT };
-
-/** Open the ring in "sticky" (click / keyboard) mode from anywhere. */
-export function openRing(at?: Point) {
-  window.dispatchEvent(new CustomEvent(OPEN_RING_EVENT, { detail: at }));
-}
-
-interface Item {
-  id: 'private' | 'summarize' | 'xray' | 'ghost';
-  label: string;
-  icon: ReactNode;
-  danger?: boolean;
-  run: () => void;
-}
+export { OPEN_RING_EVENT, openRing };
 
 interface OpenState {
   center: Point;
@@ -39,7 +29,11 @@ const isEditable = (t: EventTarget | null) =>
 const hasOwnMenu = (t: EventTarget | null) => t instanceof Element && !!t.closest('[data-no-ring]');
 
 export function RadialCommandRing() {
-  const xray = useUI((s) => s.xray);
+  const chosen = useUI((s) => s.vault?.data.settings.ring);
+  // The names follow what is on.
+  useUI((s) => s.xray);
+  const list = known(chosen ?? []);
+  const ids = list.length >= MIN_RING ? list : DEFAULT_RING;
   const [open, setOpen] = useState<OpenState | null>(null);
   const [hover, setHover] = useState(-1);
   const openRef = useRef<OpenState | null>(null);
@@ -47,33 +41,7 @@ export function RadialCommandRing() {
   const timer = useRef<number | null>(null);
   const press = useRef<{ x: number; y: number; id: number } | null>(null);
 
-  const items: Item[] = [
-    {
-      id: 'private',
-      label: tx('Yeni Gizli Sekme'),
-      icon: <EyeOffIcon width={22} height={22} />,
-      run: () => useUI.getState().newTab({ isPrivate: true }),
-    },
-    {
-      id: 'summarize',
-      label: tx('Sayfayı Özetle'),
-      icon: <SparkIcon width={24} height={24} />,
-      run: () => void useUI.getState().summarize(),
-    },
-    {
-      id: 'xray',
-      label: xray ? tx('X-Ray Kapat') : tx('X-Ray Aç'),
-      icon: <EyeIcon width={24} height={24} />,
-      run: () => useUI.getState().toggleXray(),
-    },
-    {
-      id: 'ghost',
-      label: tx('Hayalet Mod (bellekten sil)'),
-      icon: <EraserIcon width={22} height={22} />,
-      danger: true,
-      run: () => void useUI.getState().setGhost(true),
-    },
-  ];
+  const items = ids.map((id) => ({ id, label: tx(nameOf(id, isOn(id, useUI.getState()))), danger: ACTIONS[id].danger, off: !isReady(id, useUI.getState()), run: () => runAction(id) }));
   const itemsRef = useRef(items);
   itemsRef.current = items;
 
@@ -88,7 +56,7 @@ export function RadialCommandRing() {
     (i: number) => {
       const it = itemsRef.current[i];
       show(null);
-      it?.run();
+      if (it && !it.off) it.run();
     },
     [show],
   );
@@ -223,13 +191,14 @@ export function RadialCommandRing() {
               autoFocus={sticky && i === 0}
               tabIndex={sticky ? 0 : -1}
               aria-label={it.label}
+              aria-disabled={it.off || undefined}
               onClick={() => choose(i)}
               className={`absolute left-0 top-0 grid h-14 w-14 cursor-pointer place-items-center rounded-full border bg-raised transition-transform duration-100 hover:border-line-strong ${
                 active ? (it.danger ? 'border-ghost' : 'border-accent') : 'border-line'
-              } ${it.danger ? 'text-danger-ink' : 'text-ink'}`}
+              } ${it.danger ? 'text-danger-ink' : 'text-ink'} ${it.off ? 'opacity-45' : ''}`}
               style={{ transform: `translate(${pos.x - 28}px, ${pos.y - 28}px) scale(${active ? 1.14 : 1})` }}
             >
-              {it.icon}
+              <ActionIcon id={it.id} size={22} />
             </button>
           );
         })}

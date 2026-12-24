@@ -37,3 +37,15 @@ fn takes_a_whole_address_line_and_leaves_ordinary_text() {
     assert!(kinds("Toplam 12 sayfa, 2026 yılında no itiraz").is_empty());
     assert!(kinds("Sipariş numarası 12345678901").is_empty());
 }
+
+#[test]
+fn finds_words_whatever_their_case_and_across_a_space() {
+    let page = [line("Ödeme Şartları ve ödeme günü"), line("Toplam")];
+    // First and last word under each box; the words stand 0.1 apart.
+    let boxes = |wanted: &str| locate(&page, wanted).iter().map(|p| ((p.x * 10.0).round() as i32, ((p.x + p.w - 0.08) * 10.0).round() as i32)).collect::<Vec<_>>();
+    assert_eq!(boxes("ödeme"), [(0, 0), (3, 3)]);
+    assert_eq!(boxes("odeme sartlari"), [(0, 1)], "one box over both words");
+    // Part of a word marks the whole word: half a word would leave the rest to be read.
+    assert_eq!(boxes("art"), [(1, 1)]);
+    assert!(boxes("  ").is_empty() && boxes("yok").is_empty());
+}

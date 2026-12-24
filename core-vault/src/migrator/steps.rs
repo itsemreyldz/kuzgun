@@ -13,8 +13,11 @@ pub struct Migrated {
 
 pub(super) type Step = fn(Value) -> Result<Value>;
 
+/// The accent of every 2.x vault that did not choose one.
+const V2_X_ACCENT: &str = "#10B981";
+
 /// `MIGRATIONS[n]` upgrades schema `n + 1` to `n + 2`.
-pub(super) const MIGRATIONS: &[Step] = &[v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6, v6_to_v7, v7_to_v8, v8_to_v9, v9_to_v10, v10_to_v11, v11_to_v12, v12_to_v13, v13_to_v14, v14_to_v15];
+pub(super) const MIGRATIONS: &[Step] = &[v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6, v6_to_v7, v7_to_v8, v8_to_v9, v9_to_v10, v10_to_v11, v11_to_v12, v12_to_v13, v13_to_v14, v14_to_v15, v15_to_v16];
 
 pub(super) fn obj(v: &mut Value) -> Result<&mut Map<String, Value>> {
     v.as_object_mut()
@@ -25,14 +28,13 @@ pub(super) fn v1_to_v2(mut v: Value) -> Result<Value> {
     let root = obj(&mut v)?;
 
     // theme_accent -> theme { accent, ghost_accent, glass_opacity }
-    let defaults = Theme::default();
     let accent = root
         .remove("theme_accent")
         .and_then(|a| a.as_str().map(str::to_owned))
-        .unwrap_or(defaults.accent);
+        .unwrap_or_else(|| V2_X_ACCENT.into());
     root.insert(
         "theme".into(),
-        json!({ "accent": accent, "ghost_accent": defaults.ghost_accent, "glass_opacity": defaults.glass_opacity }),
+        json!({ "accent": accent, "ghost_accent": "#E11D48", "glass_opacity": 0.92 }),
     );
 
     // settings gain the new switches (existing values are preserved)
@@ -108,7 +110,7 @@ pub(super) fn v4_to_v5(mut v: Value) -> Result<Value> {
     if customised(root.get("settings"), serde_json::to_value(Settings::default())?) {
         root.insert("settings_updated_ms".into(), json!(1));
     }
-    if customised(root.get("theme"), serde_json::to_value(Theme::default())?) {
+    if customised(root.get("theme"), theme_of_2_x()) {
         root.insert("theme_updated_ms".into(), json!(1));
     }
     root.insert("schema_version".into(), json!(5));
@@ -182,6 +184,39 @@ pub(super) fn v14_to_v15(mut v: Value) -> Result<Value> {
     Ok(v)
 }
 
+pub(super) fn v15_to_v16(mut v: Value) -> Result<Value> {
+    let root = obj(&mut v)?;
+    // 3.0 has other colours by default; a vault that exists keeps the look it had, including
+    // whatever it never wrote down because it was the default then.
+    let mut theme = match root.remove("theme") {
+        Some(Value::Object(m)) => m,
+        _ => Map::new(),
+    };
+    if let Value::Object(was) = theme_of_2_x() {
+        for (key, value) in was {
+            theme.entry(key).or_insert(value);
+        }
+    }
+    root.insert("theme".into(), Value::Object(theme));
+    // The new tab page keeps what it showed; its new modules wait until they are asked for.
+    let mut settings = match root.remove("settings") {
+        Some(Value::Object(m)) => m,
+        _ => Map::new(),
+    };
+    let hidden = settings.entry("home_hidden").or_insert_with(|| json!([]));
+    if let Some(list) = hidden.as_array_mut() {
+        list.extend(["clock", "recent", "reading", "spaces"].map(|id| json!(id)));
+    }
+    // So do the bars: what was the default then is written down now that the default is another.
+    settings.entry("show_status_bar").or_insert(json!(true));
+    settings.entry("compact_bar").or_insert(json!(false));
+    settings.entry("toolbar").or_insert_with(|| json!(["passwords", "palette", "clear", "lock"]));
+    root.insert("settings".into(), Value::Object(settings));
+    root.insert("whats_new".into(), json!(true));
+    root.insert("schema_version".into(), json!(16));
+    Ok(v)
+}
+
 /// Upgrade an arbitrary decoded payload to the current schema.
 pub fn migrate(mut value: Value) -> Result<Migrated> {
     let from = value
@@ -206,4 +241,13 @@ pub fn migrate(mut value: Value) -> Result<Migrated> {
 /// Decode raw plaintext bytes and migrate them.
 pub fn migrate_bytes(plaintext: &[u8]) -> Result<Migrated> {
     migrate(serde_json::from_slice(plaintext)?)
+}
+
+/// What a vault wore before 3.0 where it says nothing: the factory look of 2.x.
+fn theme_of_2_x() -> Value {
+    json!({
+        "preset": "onyx", "light_preset": "white", "mode": "obsidian", "accent": V2_X_ACCENT, "accent_auto": false,
+        "ghost_accent": "#E11D48", "glass_opacity": 0.92, "glass_blur": 24, "site_tint": true,
+        "wallpaper": { "id": "" }
+    })
 }

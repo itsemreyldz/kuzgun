@@ -29,10 +29,17 @@ pub(super) const PANE_SCRIPT: &str = r#"
   addEventListener('mouseup', (e) => { if (e.button === 2) cancel(); }, true);
   addEventListener('contextmenu', (e) => { if (swallow) { swallow = false; e.preventDefault(); e.stopPropagation(); } else { cancel(); } }, true);
 
+  // The engine does not say how a new page was asked for: the middle button on a link opens it behind
+  // this one; with Shift it comes to the front. (Ctrl is read from the keyboard by the shell.)
+  addEventListener('mousedown', (e) => {
+    if (!e.isTrusted || e.shiftKey || e.button !== 1) return;
+    if (e.composedPath().some((n) => n.localName === 'a' && n.href)) send('behind', '');
+  }, true);
+
   // Browser shortcuts while a page has the keyboard. WebView2 handles these natively
   // before they reach the page; this is the path for the other engines.
   const KEYS = { t: 'new_tab', w: 'close_tab', l: 'focus_address', r: 'reload', d: 'bookmark', b: 'bookmarks', h: 'history', j: 'downloads', k: 'palette' };
-  const SHIFT_KEYS = { n: 'new_private_tab', r: 'reload', t: 'reopen_tab', x: 'ghost', b: 'bookmarks_bar' };
+  const SHIFT_KEYS = { n: 'new_private_tab', r: 'reload', t: 'reopen_tab', x: 'ghost', b: 'bookmarks_bar', f: 'calm' };
   const ALT_KEYS = { d: 'force_dark', s: 'read_area', q: 'qr_code', r: 'reading' };
   addEventListener('keydown', (e) => {
     if (!e.isTrusted) return;
@@ -98,7 +105,7 @@ pub(super) fn page_setup(state: &AppState, private: bool) -> PageSetup {
         youtube: s.youtube_cleaner,
         search_cockpit: s.search_cockpit,
         accent: data.theme.accent.clone(),
-        skip: data.shield_exceptions.clone(),
+        skip: data.shield_exceptions.iter().cloned().chain(state.shield.paused()).collect(),
         ..Default::default()
     };
     // Test builds treat local test pages as the search engine / as YouTube.
@@ -167,6 +174,7 @@ pub(super) fn handle_navigation(
         NavDecision::Command(cmd) => {
             match cmd {
                 PaneCommand::Ring { x, y } => emit(app, &PaneEvent::Ring { id: id.to_string(), x, y }),
+                PaneCommand::Behind => middle_pressed(id),
                 PaneCommand::Key(Shortcut::Ghost) => emit(app, &PaneEvent::Ghost),
                 PaneCommand::Key(action) => emit(app, &PaneEvent::Shortcut { id: id.to_string(), action }),
                 PaneCommand::Fingerprint(list) => {
@@ -177,6 +185,7 @@ pub(super) fn handle_navigation(
                 }
                 PaneCommand::Gesture(gesture) => emit(app, &PaneEvent::Gesture { id: id.to_string(), gesture }),
                 PaneCommand::Peek { url, x, y } => emit(app, &PaneEvent::Peek { id: id.to_string(), url, x, y }),
+                PaneCommand::Glance(url) => emit(app, &PaneEvent::Menu { id: id.to_string(), action: "glance".into(), value: url }),
                 PaneCommand::Word { word, context, x, y } => {
                     emit(app, &PaneEvent::Word { id: id.to_string(), word, context, x, y })
                 }
@@ -234,6 +243,7 @@ pub(super) fn hold_navigation(app: &AppHandle, entries: &Mutex<HashMap<String, P
         ),
         Verdict::Insecure => emit(app, &PaneEvent::Insecure { id: id.to_string(), url: url.to_string() }),
         Verdict::Focus => emit(app, &PaneEvent::FocusHeld { id: id.to_string(), url: url.to_string() }),
+        Verdict::Elsewhere => emit(app, &PaneEvent::Elsewhere { id: id.to_string(), url: url.to_string(), current }),
         Verdict::Pass => {}
     }
     false
@@ -248,7 +258,8 @@ pub(super) fn create_pane(
     rect: PaneRect,
     show: bool,
 ) -> Result<(), String> {
-    let window = app.get_window(MAIN_LABEL).ok_or("main window missing")?;
+    let (window, own) = crate::small::home_of(app, id).ok_or("main window missing")?;
+    let rect = own.unwrap_or(rect);
     let parsed = Url::parse(url).map_err(|e| e.to_string())?;
     let token = new_token()?;
     let setup = page_setup(state, private);
@@ -335,7 +346,7 @@ pub(super) fn create_pane(
         builder = builder.on_new_window(move |u, _| {
             // These engines already require a user gesture for new windows.
             if let Popup::OpenTab(url) = popup_decision(u.as_str(), "", true, cfg!(debug_assertions), &popup_shield) {
-                emit(&popup_app, &PaneEvent::OpenTab { id: popup_id.clone(), url });
+                emit(&popup_app, &PaneEvent::OpenTab { behind: take_middle(&popup_id), id: popup_id.clone(), url });
             }
             tauri::webview::NewWindowResponse::Deny
         });
@@ -370,7 +381,10 @@ pub(super) fn install_hooks(
     let download_app = app.clone();
     let kept_entries = state.panes.entries.clone();
     let loaded_entries = state.panes.entries.clone();
+    let refused_entries = state.panes.entries.clone();
+    let refused_id = id.to_string();
     let kept_id = id.to_string();
+    let (permit_app, permit_id) = (app.clone(), id.to_string());
     let hooks = crate::webview2::Hooks {
         id: id.to_string(),
         shield: state.shield.clone(),
@@ -388,6 +402,8 @@ pub(super) fn install_hooks(
                 let _ = app.run_on_main_thread(move || crate::webview2::resume_download(download));
             });
         }),
+        permit: Box::new(move |what, asking| crate::site_control::judge(&permit_app, &permit_id, asking, what)),
+        refused: Box::new(move |url| refused_entries.lock().get(&refused_id).is_some_and(|e| e.blocked.as_deref() == Some(url))),
         top_url: Box::new(move || entries.lock().get(&entry_id).map(|e| e.committed.clone()).unwrap_or_default()),
         emit: Box::new(move |event| {
             // A reloaded page starts at full volume again.
@@ -423,7 +439,11 @@ pub(super) fn install_hooks(
     let target = url.to_string();
     let failed_app = app.clone();
     let failed_id = id.to_string();
+    let auto_dark = state.with_vault(|v| Ok(v.data().settings.auto_dark)).unwrap_or(false);
+    let light = crate::appearance::page_prefers_light(auto_dark);
     wv.with_webview(move |platform| {
+        // A page in the wrong colours is still a page.
+        let _ = crate::webview2::prefer_light(&platform, light);
         // Fail closed: a page that cannot be filtered is not loaded.
         let extensions = extensions.map(|set| {
             let report: crate::webview2::Report =

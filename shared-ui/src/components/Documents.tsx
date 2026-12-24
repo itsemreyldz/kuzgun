@@ -115,7 +115,7 @@ export function Documents() {
 
   return (
     <section aria-label={tx('Belge kasası')}>
-      <h3 className="telemetry px-4 pt-4 pb-1 text-ink-faint">{tx('BELGE KASASI')}</h3>
+      <h3 className="telemetry px-4 pt-4 pb-1 text-ink-faint">{tx('Belge kasası')}</h3>
       <ul>
         {docs.map((d) => (
           <li key={d.id} className="flex min-h-11 flex-wrap items-center gap-2 border-b border-line px-4 py-1">

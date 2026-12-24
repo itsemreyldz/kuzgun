@@ -2,6 +2,9 @@
 // what the shield, the cookie policy and the download manager really do. No internet needed.
 import http from 'node:http';
 
+/** Sites still listening. A site left open would keep the test process alive after its last test. */
+export const openSites = new Set();
+
 export const FILE_BODY = 'KUZGUN indirme doğrulaması\n'.repeat(2000);
 
 /** 12 MB whose every byte depends on its place, so a wrongly joined file shows. */
@@ -92,6 +95,11 @@ export async function startSite() {
       return send('image/png', Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'));
     }
 
+    // Sends the visitor on to another address.
+    if (url.pathname === '/yonlendir') {
+      res.writeHead(302, { location: url.searchParams.get('u') });
+      return res.end();
+    }
     // A page with a picture behind a script-like address, a counter pixel and a sound.
     if (url.pathname === '/dosyalar') {
       return send(
@@ -237,6 +245,15 @@ export async function startSite() {
          </script>`,
         { 'set-cookie': 'server_track=1; SameSite=None; Secure; Path=/' },
       );
+    } else if (url.pathname === '/broken-file') {
+      res.writeHead(200, {
+        'content-type': 'application/octet-stream',
+        'content-disposition': 'attachment; filename="interrupted.txt"',
+        'content-length': Buffer.byteLength(FILE_BODY),
+        'cache-control': 'no-store',
+      });
+      res.write(FILE_BODY.slice(0, 256));
+      setTimeout(() => res.destroy(), 250);
     } else if (url.pathname === '/file') {
       send('application/octet-stream', FILE_BODY, {
         'content-disposition': 'attachment; filename="kuzgun-rapor.txt"',
@@ -303,6 +320,29 @@ export async function startSite() {
         'text/html; charset=utf-8',
         `<!doctype html><meta charset="utf-8"><title>Ses Sayfası</title><audio id="tone" src="/ton.wav" loop></audio>
          <script>addEventListener('keydown', () => tone.play())</script>`,
+      );
+    } else if (url.pathname === '/film') {
+      // A drawn picture with a quiet tone, as a video that starts with a click; `?no` keeps it in its page.
+      send(
+        'text/html; charset=utf-8',
+        `<!doctype html><meta charset="utf-8"><title>Film Sayfası</title>
+         <video id="film" width="320" height="180"${url.searchParams.has('no') ? ' disablepictureinpicture' : ''}></video><textarea id="not"></textarea>
+         <script>
+           const c = Object.assign(document.createElement('canvas'), { width: 320, height: 180 });
+           const g = c.getContext('2d');
+           let n = 0;
+           setInterval(() => { g.fillStyle = 'hsl(' + (n += 4) + ' 60% 50%)'; g.fillRect(0, 0, 320, 180); }, 50);
+           addEventListener('pointerup', async () => {
+             if (film.srcObject) return;
+             const a = new AudioContext();
+             const o = a.createOscillator(), v = a.createGain(), d = a.createMediaStreamDestination();
+             v.gain.value = 0.02;
+             o.connect(v).connect(d);
+             o.start();
+             film.srcObject = new MediaStream([...c.captureStream(20).getVideoTracks(), ...d.stream.getAudioTracks()]);
+             await film.play();
+           });
+         </script>`,
       );
     } else if (url.pathname === '/ton.wav') {
       const rate = 8000;
@@ -426,7 +466,7 @@ export async function startSite() {
   });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const port = server.address().port;
-  return {
+  const site = {
     url: `http://127.0.0.1:${port}/`,
     hits,
     speech,
@@ -434,6 +474,8 @@ export async function startSite() {
     asked,
     count: (path) => hits.filter((h) => h.path === path).length,
     story,
-    close: () => new Promise((resolve) => (server.closeAllConnections(), server.close(resolve))),
+    close: () => new Promise((resolve) => (openSites.delete(site), server.closeAllConnections(), server.close(resolve))),
   };
+  openSites.add(site);
+  return site;
 }

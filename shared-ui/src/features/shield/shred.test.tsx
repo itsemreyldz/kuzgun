@@ -48,6 +48,7 @@ describe('wiping a site when its tab closes', () => {
     expect([coveredBy(['shop.example'], 'https://m.shop.example/'), coveredBy(['shop.example'], 'https://notshop.example/')]).toEqual([true, false]);
     open([]);
     const view = render(<ShieldPopover />);
+    fireEvent.click(screen.getByRole('button', { name: 'Site verisi' }));
     const box = screen.getByRole('switch', { name: SWITCH });
     expect(box.getAttribute('aria-checked')).toBe('false');
     fireEvent.click(box);
@@ -55,6 +56,7 @@ describe('wiping a site when its tab closes', () => {
     view.unmount();
     open(['shop.example']);
     render(<ShieldPopover />);
+    fireEvent.click(screen.getByRole('button', { name: 'Site verisi' }));
     expect(screen.getByRole('switch', { name: SWITCH }).getAttribute('aria-checked')).toBe('true');
   });
 });

@@ -133,7 +133,12 @@ fn archives_are_unpacked_including_crx_and_one_wrapping_folder() {
     // CRX3: "Cr24", version 3, header length, header, then the zip.
     let crx = d.path().join("b.crx");
     zip_of(&crx, &[("pkg/manifest.json", manifest), ("pkg/c.js", b"1")], b"Cr24\x03\x00\x00\x00\x04\x00\x00\x00HEAD");
-    let staged = store.stage(&crx).unwrap();
+    assert_eq!(code(store.stage(&crx)), "ext_archive");
+    fs::copy(&plain, &crx).unwrap();
+    assert_eq!(code(store.stage(&crx)), "ext_archive");
+    let wrapped = d.path().join("wrapped.zip");
+    zip_of(&wrapped, &[("pkg/manifest.json", manifest), ("pkg/c.js", b"1")], b"");
+    let staged = store.stage(&wrapped).unwrap();
     store.install(&staged.id).unwrap();
     assert!(store.files(&staged.id).join("c.js").exists());
     assert_eq!(code(store.stage(&d.path().join("missing.zip"))), "ext_archive");

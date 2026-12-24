@@ -228,10 +228,10 @@ fun ThemeStudio(saved: Theme, onSave: (Theme) -> Unit, onClose: () -> Unit) {
                 Text(tx("Tema Stüdyosu"), fontSize = 20.sp, color = Kz.Ink)
                 Text(tx("Kaydedene kadar kasaya yazılmaz."), color = Kz.InkDim, fontSize = 13.sp)
                 PRESETS.forEach { p ->
-                    val on = draft.accent.equals(p.accent, true) && draft.ghostAccent.equals(p.ghost, true)
+                    val on = draft.shownAccent.equals(p.accent, true) && draft.ghostAccent.equals(p.ghost, true)
                     FilterChip(
                         selected = on,
-                        onClick = { draft = draft.copy(accent = p.accent, ghostAccent = p.ghost) },
+                        onClick = { draft = draft.copy(accent = p.accent, accentAuto = false, ghostAccent = p.ghost) },
                         label = { Text(tx(p.name)) },
                         leadingIcon = { Box(Modifier.size(14.dp).background(parseHex(p.accent, Color.White), CircleShape)) },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
@@ -242,12 +242,12 @@ fun ThemeStudio(saved: Theme, onSave: (Theme) -> Unit, onClose: () -> Unit) {
                     value = draft.glassOpacity,
                     onValueChange = { draft = draft.copy(glassOpacity = it) },
                     valueRange = 0.3f..0.95f,
-                    colors = SliderDefaults.colors(thumbColor = parseHex(draft.accent, Color.White), activeTrackColor = parseHex(draft.accent, Color.White)),
+                    colors = SliderDefaults.colors(thumbColor = parseHex(draft.shownAccent, Color.White), activeTrackColor = parseHex(draft.shownAccent, Color.White)),
                 )
                 Glass(Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Mono("NODE #00418 • XCHACHA20 ACTIVE")
-                        Text(tx("Kalkan"), color = Color.Black, fontSize = 12.sp, modifier = Modifier.background(parseHex(draft.accent, Color.White), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 4.dp))
+                        Text(tx("Kalkan"), color = Color.Black, fontSize = 12.sp, modifier = Modifier.background(parseHex(draft.shownAccent, Color.White), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 4.dp))
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {

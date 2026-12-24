@@ -17,6 +17,8 @@ New-Item -ItemType Directory -Force $stage | Out-Null
 Copy-Item $exe (Join-Path $stage 'KUZGUN.exe')
 Set-Content -Path (Join-Path $stage 'portable.flag') -Value 'KUZGUN portable mode' -Encoding ascii
 Copy-Item (Join-Path $root 'desktop-client\src-tauri\EULA_TR_EN.txt') $stage
+# So nobody takes this program for the setup.
+Copy-Item (Join-Path $root 'desktop-client\src-tauri\installer\TASINABILIR-PORTABLE.txt') $stage
 
 $zip = "$stage.zip"
 if (Test-Path $zip) { Remove-Item $zip -Force }

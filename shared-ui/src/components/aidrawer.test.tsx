@@ -1,10 +1,10 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AiDrawer from './AiDrawer';
 import ToolDialogs from './ToolDialogs';
 import { bridge } from '../lib/bridge';
-import { useAi, defineWord, lens, runCommand } from '../lib/aiSession';
+import { useAi, defineWord, lens, question, runCommand, summarize } from '../lib/aiSession';
 import { makeTab, resetUIForTests, useUI } from '../store';
 import { makeVault, resetBridgeMock, STATS } from '../test/bridgeMock';
 import type { Settings, Tab } from '../lib/types';
@@ -100,6 +100,52 @@ describe('local assistant panel', () => {
   });
 });
 
+describe('a late answer', () => {
+  const slow = () => {
+    let answer!: (text: string) => void;
+    b.aiChat.mockImplementationOnce(() => new Promise((done) => { answer = done; }));
+    return (text: string) => answer(text);
+  };
+
+  it('is told to nobody after a lock, not even when a vault is open again', async () => {
+    unlocked([tab('a')]);
+    const answer = slow();
+    const asked = question('Ne diyor?');
+    await vi.waitFor(() => expect(b.aiChat).toHaveBeenCalled());
+    useUI.setState({ phase: 'locked' });
+    unlocked([tab('a')]);
+    answer('Gizli cevap');
+    await asked;
+    expect(useAi.getState()).toMatchObject({ busy: null, answer: null, chats: {} });
+  });
+
+  it('is thrown away once the user gave up, and the next question can be asked', async () => {
+    unlocked([tab('a')]);
+    const answer = slow();
+    render(<AiDrawer />);
+    const asked = summarize();
+    await userEvent.click(await screen.findByRole('button', { name: 'Vazgeç' }));
+    expect(useAi.getState().busy).toBeNull();
+    b.aiChat.mockResolvedValueOnce('İkinci cevap');
+    await act(async () => summarize());
+    await act(async () => (answer('İlk cevap'), asked));
+    expect(useAi.getState().answer?.text).toBe('İkinci cevap');
+  });
+
+  it('is shown beside the page it is about, not the one opened since', async () => {
+    unlocked([tab('a'), tab('b')]);
+    const answer = slow();
+    const asked = summarize();
+    await vi.waitFor(() => expect(b.aiChat).toHaveBeenCalled());
+    render(<AiDrawer />);
+    act(() => useUI.setState({ activeTabId: 'b' }));
+    await act(async () => (answer('A sayfasının özeti'), asked));
+    expect(screen.queryByText('A sayfasının özeti')).toBeNull();
+    act(() => useUI.setState({ activeTabId: 'a' }));
+    expect(screen.getByText('A sayfasının özeti')).toBeInTheDocument();
+  });
+});
+
 describe('on the page', () => {
   it('explains a double-clicked word only when the dictionary is switched on', async () => {
     unlocked([tab('a')], { dictionary: false });
@@ -134,7 +180,7 @@ describe('on the page', () => {
 describe('clean sharing', () => {
   it('offers the cleaned link and says how to get a quote picture', async () => {
     unlocked([tab('a')]);
-    b.cleanLink.mockResolvedValue('https://a.example/');
+    b.cleanLink.mockResolvedValue(['https://a.example/', 'cleaned']);
     await ui().shareSelection();
     expect(ui().tool).toEqual({ kind: 'share', quote: '', title: 'a', url: 'https://a.example/' });
     render(<ToolDialogs tool={ui().tool!} />);

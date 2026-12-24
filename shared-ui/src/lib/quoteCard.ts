@@ -45,8 +45,8 @@ export function drawCard({ quote, title, url }: Card): string {
   if (!ctx) throw new Error('drawing is not available');
   const style = getComputedStyle(document.documentElement);
   const colour = (name: string) => style.getPropertyValue(name).trim();
-  const body = `${SIZE}px 'Inter Variable', sans-serif`;
-  const small = `26px 'Inter Variable', sans-serif`;
+  const body = `${SIZE}px 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif`;
+  const small = `26px 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif`;
 
   ctx.font = body;
   const short = quote.length > MAX_QUOTE ? `${quote.slice(0, MAX_QUOTE).trimEnd()}…` : quote;

@@ -1,0 +1,36 @@
+// The commands about one site and about the small window; `bridge` holds them with the others.
+import { listen, type UnlistenFn } from '@tauri-apps/api/event';
+import { call } from './ipc';
+import type { Theme } from './types';
+import type { GrantNews, SiteKept, Want } from './types/sites';
+
+export interface SmallView {
+  url: string;
+  title: string;
+  failed: boolean;
+}
+
+export type SmallAct = 'keep' | 'close' | 'reload' | 'drag' | 'minimize';
+
+export const siteCalls = {
+  siteGrant: (tab: string, origin: string, what: Want, minutes: number | null) => call<void>('site_grant', { tab, origin, what, minutes }),
+  siteGrantEnd: (id: number) => call<void>('site_grant_end', { id }),
+  shieldPause: (url: string, minutes: number) => call<number | null>('shield_pause', { url, minutes }),
+  siteKept: (tab: string) => call<SiteKept>('site_kept', { tab }),
+  siteWipe: (tab: string) => call<string[]>('site_wipe', { tab }),
+  onGrants: (cb: (news: GrantNews) => void): Promise<UnlistenFn> => listen('kuzgun://grants', (e) => cb(e.payload as GrantNews)),
+};
+
+export const smallCalls = {
+  smallWindowOpen: (page: string, view: SmallView) => call<void>('small_window_open', { page, view }),
+  smallWindowShow: (page: string, view: SmallView) => call<void>('small_window_show', { page, view }),
+  smallWindowClose: () => call<void>('small_window_close'),
+  /** Hand the living page to the main window; `stay` when another page takes its place there. */
+  smallWindowHome: (page: string, stay: boolean) => call<void>('small_window_home', { page, stay }),
+  mainWindowForward: () => call<void>('main_window_forward'),
+  onSmall: (cb: (news: { action: 'keep' | 'close' | 'reload'; page: string }) => void): Promise<UnlistenFn> =>
+    listen('kuzgun://small', (e) => cb(e.payload as { action: 'keep' | 'close' | 'reload'; page: string })),
+  // The only two the small window itself may call.
+  smallContext: () => call<{ view: SmallView | null; lang: string; theme: Theme | null }>('small_context'),
+  smallAct: (action: SmallAct) => call<void>('small_act', { action }),
+};

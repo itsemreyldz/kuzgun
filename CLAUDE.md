@@ -1,7 +1,7 @@
-﻿# CLAUDE.md — KUZGUN OS (Sıfır İz Masaüstü Tarayıcı)
+﻿# CLAUDE.md — KUZGUN (yerel öncelikli masaüstü tarayıcı)
 
 KUZGUN (`com.kuzgun.browser`) yerel-öncelikli, uçtan uca şifreli, sunucusuz bir tarayıcıdır.
-Slogan: *"İz Bırakma. Görünmez Kal."* / *"Zero Trace. Pure Speed."*
+Tanım cümlesi: *"Kasası sizde kalan tarayıcı"* / *"The browser whose vault stays with you"*. Görünmezlik veya anonimlik vaadi yazılmaz.
 
 ## 1. Değişmez ilkeler
 
@@ -9,7 +9,7 @@ Slogan: *"İz Bırakma. Görünmez Kal."* / *"Zero Trace. Pure Speed."*
    GitHub Releases üzerindeki imzalı statik dosyalardan gelir.
 2. **Sıfır telemetri.** Uygulama kendisi hakkında hiçbir yere veri göndermez.
 3. **Sıfır arka plan yükü.** Boşta zamanlayıcı/döngü yok (olay tabanlı çalış), ağır UI parçaları
-   `React.lazy` ile yüklenir, kapalı özellik hiç çalışmaz.
+   `lib/part.tsx` ile yüklenir, kapalı özellik hiç çalışmaz.
 4. **Yer tutucu yok.** `TODO`, `unimplemented!()`, sahte veri veya yarım özellik yazılmaz.
    Çalışmayan/ölçülmeyen bir şey çalışıyor/ölçülmüş gibi sunulmaz.
 5. **Güvenli varsayılan.** Kalkan, parmak izi koruması ve otomatik güncelleme açık gelir.
@@ -85,11 +85,13 @@ Kasa şeması değişince Android ve iOS modelleri de güncellenir; yoksa mobild
   köprüsü; pano yalnız anahtarı açıkken dinlenir), `addons.rs` (eklenti komutları; `addons/online.rs` internete
 soran ikisi), `panes/route.rs` (tünelli sayfanın motor ayarları), `sandbox.rs` (dış araçların yorumlayıcısı:
 QuickJS ve wasmi), `sdk.rs` (paket ve mağaza komutları), `launcher.rs` (Alt+Space ve `spotlight` penceresi),
-`shares.rs` (kurtarma parçası komutları), `health.rs` (süreç ölçümü, arka plan işini durdurma, hata raporu), `popup.rs` (menü ve komut paleti pencereleri), `autolock.rs` (otomatik kasa kilidi, `session.bin`), `appearance.rs` (tema kipi işareti), `tint.rs` (site rengi), `mesh/dropbox.rs` (KUZGUN Drop gelen kutusu).
+`shares.rs` (kurtarma parçası komutları), `health.rs` (süreç ölçümü, arka plan işini durdurma, hata raporu), `popup.rs` (menü ve komut paleti pencereleri), `autolock.rs` (otomatik kasa kilidi, `session.bin`), `appearance.rs` (tema kipi işareti), `tint.rs` (site rengi), `drawing.rs` (sayfaların çizim kipi), `mesh/dropbox.rs` (KUZGUN Drop gelen kutusu).
 * Sayfa betikleri webview oluşturulurken sabitlenir: ayar değişikliği yeni açılan sayfalarda geçerlidir.
 
 ### Bozulmaması gerekenler (her biri gerçek bir hatadan)
 
+* Bir webview'a eklenen `WebResourceRequested` işleyicisi, kabuğun diğer süzgeçlerine uyan istekleri de görür: `ipc.localhost`
+  durdurulursa komutlar ham bayt taşıyamayan yedek ileti yoluna düşer (`webview2/permissions.rs`).
 * `window.__kz` sayfa betiklerince de çağrılabilir: üzerindeki hiçbir şey kabuğa mesaj göndermez.
 * KUZGUN’un kendi çalıştırdığı betik `tools::run_quietly` / `evaluate_quietly` ile koşar; `eval` sayfada
   kullanıcı hareketi sayılır.
@@ -111,8 +113,10 @@ QuickJS ve wasmi), `sdk.rs` (paket ve mağaza komutları), `launcher.rs` (Alt+Sp
   başlamazsa geri alır. Eski biçimli kopya yoksa geri alma sunulmaz.
 * Parolalar kasa görünümüne ve FFI'ye çıkmaz (`public_view`). IPC yalnız `main` webview'ından kabul
   edilir. Parola için sayfa → kabuk mesajı eklenmez: doldurma ve okuma kullanıcının isteğiyle yapılır.
-* Eklentiler açıkken arayüz **ayrı bir profil klasöründe** çalışır. msedgedriver tüm webview'ları tek
-  klasöre zorladığı için eklenti testleri WebDriver'sız kopyada (`e2e/test/standalone.mjs`) koşar.
+* Arayüz, sayfalarla **aynı WebView2 motorunu** ama **ayrı bir motor profilini** kullanır (`window.rs`, `INTERFACE_PROFILE`):
+  çerez, depolama, önbellek, izin ve eklentiler ayrıdır, ikinci bir motor süreci açılmaz. Arayüz süreci veya motor ölürse kasa
+  kilitlenir ve arayüz geri gelir (`interface_lost`). msedgedriver eklentileri tek klasöre zorladığı için eklenti testleri
+  WebDriver'sız kopyada (`e2e/test/standalone.mjs`) koşar.
 * Yanıltma kasası kendini ele vermez: içindeyken `decoy_*` komutları ikinci parolası olmayan bir kasa
   gibi davranır ve asıl kasaya dokunmaz.
 * Ana pencerede `dragDropEnabled: false` kalır; açılırsa Windows'ta sekme sürükleme çalışmaz.
@@ -142,7 +146,7 @@ QuickJS ve wasmi), `sdk.rs` (paket ve mağaza komutları), `launcher.rs` (Alt+Sp
   işi geçersiz kılar (yanıltma kasasına asıl kasanın raporu düşmez).
 * Karartma içeren PDF kopyasının bütün sayfaları resimden yeniden kurulur; metnin üstüne kutu çizmek karartma
   sayılmaz.
-* Ekran kaydı sürerken durum çubuğu ayarla gizlenmiş olsa da görünür; kilitleme ve gizli oturum kaydı atar.
+* Ekran kaydı, cihaz köprüsü, açık Wi-Fi ve odak oturumu durum çubuğu kapalıyken üst çubukta görünür; kilitleme ve gizli oturum kaydı atar.
 * Test derlemesi ekran yakalamaya gerçek ekranı değil KUZGUN’un kendi penceresini verir; bu anahtarlar yayın
   derlemesine girmez.
 * Model merkezi yalnız `core-vault/src/models.rs` içindeki sabit adres, boyut ve SHA-256 ile indirir; dinamik liste yok.
@@ -166,7 +170,8 @@ QuickJS ve wasmi), `sdk.rs` (paket ve mağaza komutları), `launcher.rs` (Alt+Sp
 * `kuzgun://` sayfaları yalnız adres çubuğuna yazılınca veya arayüz düğmesiyle açılır; `navigate` bunları tanımaz
   (sayfadan gelen adres de oradan geçer).
 * Sistem Durumu yalnız ekrandayken ölçer; motorun söylemediği bir kullanım (eklenti başına) tahmin edilip gösterilmez.
-* Aynı anda iki pencere testi koşusu çalışmaz: ikisi de `e2e/run` klasörünü kullanır ve birbirini bozar.
+* İki pencere testi koşusu yalnız ayrı klasörle (`KUZGUN_E2E_RUN`) yan yana çalışır; `e2e/scripts/suite.mjs` paketi böyle ikiye böler. WebDriver kullanan
+  yarı tektir: ikinci bir WebDriver koşusu birincinin sürücüsünü kapatır.
 * Testin sentetik (CDP) tuşları motorun kısayol kancasından geçmez, yalnız sayfa betiğine ulaşır: atanmış
   kısayol gerçek tuşla (`e2e_ctrl_press`) denenir.
 * Android'de biyometri yalnız `BIOMETRIC_STRONG`'dur; `DEVICE_CREDENTIAL` eklenmez.
@@ -211,6 +216,11 @@ QuickJS ve wasmi), `sdk.rs` (paket ve mağaza komutları), `launcher.rs` (Alt+Sp
   belirteçleriyle verir; bileşenlerde `white/NN` yazılmaz (açık kipte `wash` siyaha döner). Kip, ilk boyamadan önce
   `appearance.rs` işaret dosyasından okunur. Sayfa webview'larına arka plan rengi verilmez. Tema paketleri yalnız koyu görünümü boyar.
 * Site rengi yalnız `<meta name="theme-color">` etiketinden okunur (`tint.rs`); sayfanın pikseli örneklenmez, popup'lar boyanmaz.
+* Açık görünümde siteler de açık tercih alır (`appearance::sites_prefer_light`); diğer durumlarda sistemi izler, "Siteleri koyu aç" önceliklidir.
+  Windows teması değişince pencere kitaplığı sistem tercihini bütün sayfalara yazar; ardından yeniden uygulanır (`tell_pages`).
+* Hızlı çubuğun tuşu `settings.shortcuts["launcher"]` içindedir (varsayılan Alt+Space). Tuş başka programdaysa alınmaya çalışılmaz: Ayarlar
+  dolu olduğunu söyler ve Windows'un boş dediği bir tuşu sunar. Menü ve hızlı çubuk klavyeyi `popup::when_left` ile alır; yoksa odaktan
+  çıkışı kaçırıp her şeyin üstünde kalabilir.
 * Üst alan yüksekliği ölçülür (`--kz-top`, `useTopHeight`); çekmeceler sabit piksel kullanmaz. Tek satırlı çubukta sığmayan
   araçlar Diğer menüsüne taşınır. Sekme genişliği en az 120 px'tir ve yatay kayar.
 * Otomatik kilit: "oturum" seçeneğinde ana parola Windows DPAPI ile `session.bin` içine mühürlenir (aynı Windows kullanıcısı
@@ -232,20 +242,86 @@ QuickJS ve wasmi), `sdk.rs` (paket ve mağaza komutları), `launcher.rs` (Alt+Sp
   siyah olur (`assets/amoled/night.js`); "İmha Et ve Çık" boş sekme listesini kaydedip kasayı kilitler; simgeyi gizleme
   `LauncherEntry` takma adını kapatır (uygulama Ayarlar > Uygulamalar, bağlantı veya paylaşım menüsünden açılır).
 
-## 3. Tasarım sistemi — "Executive Dark Pro"
+### 3.0'da (Lykia) eklenenler (her biri gerçek bir hatadan veya bir kararından)
+
+* Sürüm yedi yerde yazar (`tauri.conf.json`, `Cargo.toml`, üç `package.json`, iOS, MSI metni); `scripts/test/version.test.mjs` hepsini
+  karşılaştırır. MSI sayısal sürüm ister: `alpha.N` → `.N`, `beta.N` → `.10N`, `rc.N` → `.20N`.
+* Kurulum (`src-tauri/installer/`): NSIS altı dildedir, MSI yalnız Türkçedir. KUZGUN Windows'a **aday** olarak yazılır, hiçbir dosya
+  türünün varsayılanı alınmaz (2.0.1 `.pdf` ve `.html`'i alıyordu; `KzGiveBack` geri verir). Kaldırma kasayı ancak ikinci, "Hayır"ı seçili
+  gelen onaydan sonra siler. Dil dosyaları BOM'suz yazılır (tauri kendisi ekler). Kurulum testi yalnız "KUZGUN Kurulum Testi" ikiziyle yapılır
+  (`desktop-client/scripts/setup-walk.ps1` başka paketi reddeder). Verileri silen kaldırma betiği kullanıcı bağlamında bırakır: makineye yazılan
+  kayıtlar `SetContext`'ten sonra silinir, yoksa kaldırılmış KUZGUN Windows'un listelerinde kalır.
+* Varsayılan tarayıcıyı yalnız kullanıcı, Windows'un kendi ayarında değiştirir (Ayarlar > Uygulama düğmesi o sayfayı açar).
+* 2.x kasası görünümünü aynen korur (`accent_auto: false`); yenilikler bir kez söylenir (`whats_new`). Geçiş ve geri dönüş iki gerçek
+  programla `e2e/scripts/from-two.mjs` ile denenir.
+* Arayüz penceresinde parmak izi koruması çalışmaz: gürültüsü kullanıcının çizdiği ve dışa aktardığı resme karışıyordu. Sayfalarda sürer.
+* Site izinleri önce reddeder, sonra sorar; "bu kez" izni yalnız bellektedir. Küçük pencere yalnız kendi
+  komutlarını çağırabilir (`small_context`, `small_act`).
+* İptal edilen gezinmenin isteği yine de yola çıkabilir: adresi durduran koruma gezinmeden **önce** karar verir. Önceki adresin geç gelen
+  olayı yenisini değiştirmez.
+* Dondurulmuş (uyuyan) sayfaya soru sorulamaz: yarım kalan yazı sayfa donmadan önce not edilir (`draft`).
+* Açılır menünün düğmesi 300 ms yalnız **odak kaybıyla** kapanan menü için sağırdır; Esc'den veya seçimden sonraki tıklama hemen açar.
+* Çizim ve PDF: karartma piksel düzeyinde kalıcıdır, dışa aktarılan dosyada altındaki yazı bulunmaz; kaydedilmemiş çizim sormadan kapanmaz.
+* `React.lazy` + `Suspense` kullanılmaz: yedeği bir kez çizilince React asıl içeriği 300 ms bekletir (menü 410 ms, ilk açılış 666 ms idi).
+  Sonradan yüklenen parça `part(() => import(...))` ile yazılır.
+* Yeni profil tek satırlı çubukla açılır (48 px; altta 0 px, yan panel kapalı). 2.x'ten gelen kasa iki satırını ve durum çubuğunu korur
+  (`v15_to_v16` bunları açıkça yazar); geçiş yalnız “Sade Lykia düzenini uygula” ile olur (Yenilikler kartı, Ayarlar > Sekmeler ve düzen, komut
+  paleti). Adres alanı her genişlikte ortada kalır; çok sekmede sekmeler simgeye daralır. Pencere testleri iki satırda koşar (`TWO_ROWS`).
+* Buzlu cam yalnız aynı webview'daki resmin üstünde kurulur (`kz-pane`, yeni sekme rafı ve araması). Ayrı pencere olan menüler, parola yazılan
+  kart, yüksek karşıtlık, efektsiz kip ve “saydamlığı azalt” isteğinde yüzey opaktır.
+* Kullanıcının gördüğü ad her yerde “KUZGUN Lykia”dır (`core_vault::lang::DISPLAY_NAME`); teknik sürüm yalnız Hakkında'dadır, ön sürüm ayrıca
+  belirtilir. `productName` KUZGUN kalır: kurulum klasörü ve kaldırma kaydı ondan türer.
+* Yeni sekmenin ortamı (kar, yağmur… on sahne, `features/atmosphere`) kapalı gelir ve kapalıyken kodu bile yüklenmez. Yalnız açık yeni sekmede,
+  pencere öndeyken çizer; odak gidince, pilde, “hareketi azalt”ta tek durağan resimdir. Sekme şeridine ve adres alanına hiçbir şey düşmez:
+  orası güvenilir alandır. Zamanlayıcı kurmaz; yavaş bilgisayarda kendisi küçülür.
+* Güncellemenin tek durum kaynağı kabuktur (`updates/center.rs`); arayüz yüzde veya “güncel” uydurmaz. Kullanıcıya sürüm numarası değil tarih
+  söylenir; numara Hakkında › Teknik ayrıntılar'dadır. Bildirim sürüm başına bir kezdir. “Kapatırken güncelle” yoktur: Windows kurulumu
+  programı yeniden açar. Ayrıntı: `docs/updates/`.
+* Alfa sürümleri hiçbir kanala düşmez; beta ve RC Beta kanalına, kararlı herkese gider (`scripts/release/`). Sıradan gönderim yalnız
+  `verify.yml`'yi çalıştırır; o dosyaya sır veya yazma izni eklenmez (testi var).
+* Sözlüğe yazan araç testte gerçek sözlüğe dokunmaz: `add-text.mjs` geçici kopyayla denenir (gerçek dosyaları çoğaltmıştı).
+* Mica/Acrylic ve Three.js denendi ve ölçümle reddedildi (`docs/lykia/DENEYLER.md`).
+* Kilitten, vazgeçmeden veya kasa değişiminden sonra biten iş ekrana ve kasaya yazmaz: başlamadan önce `holding()` / `vaultTurn()` alınır,
+  bitince sorulur. Sonradan gelen cevap yalnız sorulduğu sayfaya aittir.
+* Sayfanın kabuğa gönderdiği `kuzgun-cmd://` iletisi sayfanın kullanıcı hareketini harcar: orta tuşla açılan bağlantının arkada kalacağına
+  kabuk karar verir (`take_middle`, bir kez, 2 sn); Ctrl’yi de kabuk okur.
+* Açılmayan sayfanın adresinin yanında kilit işareti durmaz (`connectionHere`); taklit adreste farklı harf işaretlenir.
+* Şifreli ad sunucularına ulaşılamazsa düz DNS’e geçilmez; Ayarlar › Ağ son sorgunun gerçek sonucunu söyler (`dpi_names`).
+* Adres çubuğuna yazılan her adres motorun geri alma geçmişinde bir belge düğümü tutar (en çok 1000 adım). Sızıntı değildir.
+* Sayfaların iki çizim kipi vardır (`drawing.rs`, Ayarlar › Performans). Varsayılan **Uyumluluk**’tur: görsel kip (“Window to Visual”) `ctfmon`’daki izi
+  bitirir ama “odaktaki öğe” sorusuna sayfayı değil pencereyi verir; gerçek ekran okuyucuyla doğrulanmadan varsayılan yapılmaz. Seçim kasada değil
+  `pages.drawing` dosyasındadır; motorun ortam değişkeni her açılışta yazılır **veya silinir**, çünkü yeniden başlatma eskisini devralır.
+  `ctfmon` gibi sistem süreçlerine dokunulmaz (`docs/lykia/DENEYLER.md`).
+
+## 3. Tasarım sistemi — "Lykia"
 
 | Rol | Değer |
 |---|---|
-| Zemin / yüzey | `#09090B` / `#0D0E12` |
-| Sınır | `1px solid rgba(255,255,255,0.08)` |
-| Vurgu (tek renk, kullanıcı değiştirebilir) | `#10B981` (alternatif `#38BDF8`) |
-| Panik / yıkıcı eylem | `#E11D48`, uyarı `#F59E0B` |
-| Yazı | Inter Variable, JetBrains Mono Variable (paket içinde, uzaktan font yok) |
+| Paletler | on iki tema, yalnız `shared-ui/src/lib/themes.ts`; yeni kasada açık Porselen, koyu Grafit, kip sistemi izler |
+| İlk kare | `index.css` varsayılan çiftin kopyasıdır (testi var); seçim kasa dışında `theme.mode` ve `theme.look` dosyalarındadır |
+| Vurgu | tek renk; temanınki veya kullanıcınınki, okunur hale getirilerek |
+| Yarıçap, hareket, yoğunluk | `--kz-r-*`, `--kz-pace`/`--kz-*`, `--kz-control/row/setting` belirteçleri |
+| Yazı | Windows'un kendi yazı tipi (Segoe UI Variable, Cascadia Mono); paketten veya uzaktan yazı tipi yüklenmez |
+| Marka | `features/brand` (SVG yolları `scripts/brand.mjs` ile üretilir); görünen ad “KUZGUN Lykia” |
+| Duvar kâğıtları | `shared-ui/src/assets/wallpapers` içindeki kendi çizimlerimiz; kullanıcının resmi kasada şifreli durur |
 
 Neon ışın, WebGL arka plan, boşta süren animasyon, kesik köşe ve emoji ikon **yoktur** (yükleme iskeletinin
 parıltısı yalnız bir şey yüklenirken çalışır). Renkler
 bileşenlerde ham hex yerine tema değişkenleriyle kullanılır. Erişilebilirlik: 4.5:1 kontrast,
 görünür odak, ikon düğmelerinde `aria-label`, `prefers-reduced-motion`.
+
+Biçim dili (`surfaces.css`):
+* **Çerçeve, plaka, kuyu:** pencere çerçevesi en koyu katmandır; açık sekme ile araç çubuğu tek plakadır (`--plate`), adres
+  alanı plakanın içindeki kuyudur. Açık sekme çizgiyle değil plakayla belli olur; gizli sekme plakayı boyar (`data-private`).
+* **Tüy rengi:** siteler uzaktan simge indirmeden `Monogram` ile tanınır; renk site adından hesaplanır, kendi sayfalarımız
+  simge alır. Bu renkler anlam taşımaz; durum yalnız vurgu, uyarı ve tehlike renkleriyle anlatılır.
+* **Tepsi:** gruplar kenarlıklı kart değil sessiz zemindir (`kz-tray`); satır ayracı bir pikseldir.
+* Etiketler cümle düzenindedir; CSS `uppercase` ve tam büyük harfli metin kullanılmaz. Eş aralıklı yazı yalnız kod, özet
+  değeri ve kısayoldadır.
+* Araç çubuğunda her gün kullanılanlar durur; Bölünmüş görünüm, Oyun Modu ve Tema Stüdyosu Diğer menüsündedir.
+* Hareket kısadır ve yalnız bir eyleme yanıttır; dört düzeyi vardır, sistemin "hareketi azalt" isteği her zaman önceliklidir. Koyu/açık geçişi `startViewTransition` ile bir kez erir.
+* Soluk yazı, çerçeve ve tuş etiketi zemininde de 4,5:1 okunur (`washesOf`, `frameOf`; testi var). Dokunulan öğe en az 24 × 24 pikseldir.
+* Görünüm değişince `node e2e/scripts/review-windows.mjs <dark|light>` koşar: 69 ekranın resmini alır, kontrastı, adları ve hedef boylarını denetler.
 
 ## 4. Doğrulama
 
@@ -259,7 +335,8 @@ node scripts/audit.mjs                     # her commit öncesi
 ```
 
 Yayın paketi: `desktop-client` içinde `npm run build` (NSIS + MSI), ardından `npm run portable`.
-Yayımlama: sürümü `tauri.conf.json` ve `Cargo.toml`'da artır, main'e `v<sürüm>` etiketi at; `-` içeren sürüm
+Yayımlama: `node scripts/release.mjs <patch|minor|major|alpha|beta|rc|stable>` planı gösterir, `--go` yazar ve etiketler, `--push` gönderir
+(`docs/updates/RELEASE_GUIDE.md`); `-` içeren sürüm
 (`2.1.0-beta.1`) ön sürümdür (MSI'sız) ve Beta kanalı `beta` adlı sürümdeki `latest.json`'ı okur
 (gerekli GitHub gizli değişkenleri iş akışının başında yazılıdır). `README.md`'deki doğrudan indirme
 bağlantıları sürüm numarası içerir; her sürümde güncellenir.
@@ -267,5 +344,6 @@ Site `wrangler.jsonc` ile Cloudflare Workers'ta statik varlık olarak yayımlan�
 (<https://kuzgun.itsemreyldz.workers.dev>); yayımlanmayacak dosyalar `website/.assetsignore`'dadır.
 İmza anahtarları depoya asla girmez ve çıktıya yazdırılmaz.
 
-`PRIVACY.md` / `TERMS.md` değişince `node website/tools/build-legal.mjs` çalıştır. Yeni bir ağ
+`PRIVACY.md` / `TERMS.md` değişince `docs/legal/` içindeki İngilizce çevirisi de değişir ve `node website/tools/build.mjs` çalışır. Sitenin kaynağı
+`website/tools/`’dur; indirme bölümü yalnız yayımlanmış sürümden yazılır (`pin-release.mjs`). Yeni bir ağ
 bağlantısı eklenirse `PRIVACY.md`'deki tabloya yazılır.

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ACCENT_CHOICES, accentFor, isolationContainer, withWorkspace } from './workspaces';
+import { ACCENT_CHOICES, isolationContainer, lookFor, withWorkspace } from './workspaces';
+import { DEFAULT_THEME } from './theme';
 import type { Settings } from './types';
 
 const prefs = (over = {}) => ({ bookmarks_bar: null, accent: null, isolated: false, ...over });
@@ -20,13 +21,13 @@ describe('a workspace that keeps its sign-ins apart', () => {
 
 describe('the colour of a workspace', () => {
   it('is its own when it has one that is a real colour', () => {
-    expect(accentFor(settings({ work: prefs({ accent: '#38BDF8' }) }), 'work', '#10B981')).toBe('#38BDF8');
+    expect(lookFor(settings({ work: prefs({ accent: '#38BDF8' }) }), 'work', DEFAULT_THEME)).toMatchObject({ accent: '#38BDF8', accent_auto: false });
   });
 
   it('falls back to the general colour for none, an unknown space or something that is not a colour', () => {
-    expect(accentFor(settings(), 'work', '#10B981')).toBe('#10B981');
-    expect(accentFor(settings({ work: prefs({ accent: null }) }), 'work', '#10B981')).toBe('#10B981');
-    expect(accentFor(settings({ work: prefs({ accent: 'red; background:url(x)' }) }), 'work', '#10B981')).toBe('#10B981');
+    expect(lookFor(settings(), 'work', DEFAULT_THEME)).toEqual(DEFAULT_THEME);
+    expect(lookFor(settings({ work: prefs({ accent: null }) }), 'work', DEFAULT_THEME)).toEqual(DEFAULT_THEME);
+    expect(lookFor(settings({ work: prefs({ accent: 'red; background:url(x)' }) }), 'work', DEFAULT_THEME)).toEqual(DEFAULT_THEME);
   });
 
   it('offers a few colours that read well on both looks', () => {
@@ -48,5 +49,16 @@ describe('changing one workspace', () => {
     expect(one.workspaces.work).toEqual(prefs({ accent: '#38BDF8' }));
     const back = withWorkspace(one, 'work', { accent: null });
     expect(back.workspaces).toEqual({});
+  });
+});
+
+describe('the look of one workspace', () => {
+  it('wears its own themes and picture; an empty picture is a choice too', () => {
+    const general = { ...DEFAULT_THEME, wallpaper: { ...DEFAULT_THEME.wallpaper, id: 'own', hue: 30, dim: 40 } };
+    const own = settings({ dev: prefs({ preset: 'midnight', light_preset: 'glacier', wallpaper: '' }) });
+    expect(lookFor(own, 'dev', general)).toMatchObject({ preset: 'midnight', light_preset: 'glacier', wallpaper: { id: '', dim: 0 } });
+    expect(lookFor(own, 'daily', general)).toBe(general);
+    // The same picture keeps the light and crop the user gave it.
+    expect(lookFor(settings({ dev: prefs({ wallpaper: 'own' }) }), 'dev', general).wallpaper.dim).toBe(40);
   });
 });

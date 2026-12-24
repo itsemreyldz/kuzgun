@@ -1,3 +1,4 @@
+import { folderTitle } from '../lib/reading';
 import { tx } from '../lib/lang';
 import { useState, type FormEvent, type MouseEvent } from 'react';
 import { activeTab, useUI } from '../store';
@@ -8,7 +9,7 @@ import { pngBlob, toCover } from '../lib/cover';
 import { panes } from '../lib/panes';
 import type { Bookmark } from '../lib/types';
 import { Button, Drawer, Empty, Field, IconButton, inputClass } from './ui';
-import { monogram } from './TabStrip';
+import { Monogram } from './Monogram';
 import { CloseIcon, EditIcon, FolderIcon, GridIcon, PlusIcon, StarIcon } from './icons';
 
 /** Open in the current tab; Ctrl/⌘-click or middle click opens a new one. */
@@ -55,7 +56,7 @@ function EditForm({ bookmark, folders }: { bookmark: Bookmark; folders: string[]
           <option value="">{tx('Klasörsüz')}</option>
           {folders.map((f) => (
             <option key={f} value={f}>
-              {f}
+              {folderTitle(f)}
             </option>
           ))}
         </select>
@@ -144,8 +145,8 @@ function FolderHeader({ name, count }: { name: string; count: number }) {
   return (
     <div className="group flex items-center gap-2 px-2 pt-3">
       <FolderIcon width={13} height={13} className="text-ink-faint" />
-      <h3 className="telemetry flex-1 truncate text-ink-dim">
-        {name} • {count}
+      <h3 className="kz-list-heading flex-1 truncate text-ink-dim">
+        {folderTitle(name)} • {count}
       </h3>
       <IconButton label={tx('{0} klasörünü yeniden adlandır', name)} onClick={() => setRenaming(name)} className="h-6 min-w-6">
         <EditIcon width={13} height={13} />
@@ -176,9 +177,7 @@ function Cards({ items, folders, editing }: { items: Bookmark[]; folders: string
               {b.cover ? (
                 <img src={b.cover} alt="" className="aspect-[8/5] w-full object-cover" />
               ) : (
-                <span aria-hidden="true" className="grid aspect-[8/5] w-full place-items-center bg-wash/[0.05] font-mono text-lg font-semibold text-ink-dim">
-                  {monogram(b)}
-                </span>
+                <Monogram site={b} className="aspect-[8/5] w-full text-2xl" />
               )}
               <span className="block truncate px-2 pt-1.5 text-[13px]">{b.title}</span>
               <span className="line-clamp-2 min-h-[1.9rem] px-2 pb-1.5 text-[11px] text-ink-dim">{b.note || shortUrl(b.url)}</span>
@@ -264,14 +263,14 @@ export function BookmarksDrawer() {
         )}
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto p-1">
+      <div className="min-h-0 flex-1 overflow-y-auto p-1.5">
         {groups.length === 0 ? (
           <Empty icon={<StarIcon width={24} height={24} />} title={query ? tx('Eşleşen yer imi yok') : tx('Henüz yer imi yok')}>
             {query ? tx('Farklı bir arama deneyin.') : tx('Adres çubuğundaki yıldıza veya Ctrl+D’ye basın. Yer imleri kasanızda şifreli saklanır.')}
           </Empty>
         ) : (
           groups.map((g) => (
-            <section key={g.name || 'root'} aria-label={g.name || tx('Klasörsüz yer imleri')}>
+            <section key={g.name || 'root'} aria-label={g.name ? folderTitle(g.name) : tx('Klasörsüz yer imleri')}>
               {g.name && <FolderHeader name={g.name} count={g.items.length} />}
               {cards ? <Cards items={g.items} folders={folders} editing={editing} /> : <ul>
                 {g.items.map((b) => (
@@ -279,15 +278,18 @@ export function BookmarksDrawer() {
                     {editing === b.id ? (
                       <EditForm bookmark={b} folders={folders} />
                     ) : (
-                      <div className="group flex items-center rounded-md hover:bg-wash/[0.05]">
+                      <div className="kz-menu-row group flex items-center rounded-[10px] hover:bg-wash/[0.05]">
                         <button
                           type="button"
                           onClick={(e) => openUrl(b.url, e)}
                           onAuxClick={(e) => openUrl(b.url, e)}
-                          className="min-w-0 flex-1 cursor-pointer px-2 py-1.5 text-left"
+                          className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 px-2 py-2 text-left"
                         >
-                          <span className="block truncate text-[13px]">{b.title}</span>
-                          <span className="block truncate font-mono text-[11px] text-ink-faint">{shortUrl(b.url)}</span>
+                          <Monogram site={b} className="h-7 w-7 rounded-lg text-[13px]" />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-[13px]">{b.title}</span>
+                            <span className="block truncate text-xs text-ink-faint">{shortUrl(b.url)}</span>
+                          </span>
                         </button>
                         <IconButton label={tx('{0} yer imini düzenle', b.title)} onClick={() => useUI.getState().setEditingBookmark(b.id)} className="h-7 min-w-7">
                           <EditIcon width={14} height={14} />

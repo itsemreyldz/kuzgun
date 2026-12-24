@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- KUZGUN as one of the browsers and viewers Windows can offer, the same entries the NSIS setup writes.
+     No default is changed: links and files stay with the program the user has chosen. -->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Fragment>
+    <DirectoryRef Id="INSTALLDIR">
+      <Component Id="KzOffers" Guid="*">
+        <RegistryKey Root="HKLM" Key="Software\Clients\StartMenuInternet\[ProductName]">
+          <RegistryValue Type="string" Value="[ProductName]" KeyPath="yes" />
+          <RegistryValue Key="DefaultIcon" Type="string" Value="[#Path],0" />
+          <RegistryValue Key="shell\open\command" Type="string" Value="&quot;[#Path]&quot;" />
+          <RegistryKey Key="Capabilities">
+            <RegistryValue Name="ApplicationName" Type="string" Value="[ProductName]" />
+            <RegistryValue Name="ApplicationDescription" Type="string" Value="Kasası bu bilgisayarda şifreli duran tarayıcı" />
+            <RegistryValue Name="ApplicationIcon" Type="string" Value="[#Path],0" />
+            <RegistryValue Key="URLAssociations" Name="http" Type="string" Value="[ProductName].Link" />
+            <RegistryValue Key="URLAssociations" Name="https" Type="string" Value="[ProductName].Link" />
+            <RegistryValue Key="FileAssociations" Name=".htm" Type="string" Value="[ProductName].Document" />
+            <RegistryValue Key="FileAssociations" Name=".html" Type="string" Value="[ProductName].Document" />
+            <RegistryValue Key="FileAssociations" Name=".pdf" Type="string" Value="[ProductName].Document" />
+          </RegistryKey>
+        </RegistryKey>
+        <RegistryValue Root="HKLM" Key="Software\RegisteredApplications" Name="[ProductName]" Type="string" Value="Software\Clients\StartMenuInternet\[ProductName]\Capabilities" />
+        <RegistryKey Root="HKLM" Key="Software\Classes\[ProductName].Link">
+          <RegistryValue Type="string" Value="[ProductName]" />
+          <RegistryValue Key="DefaultIcon" Type="string" Value="[#Path],0" />
+          <RegistryValue Key="shell\open\command" Type="string" Value="&quot;[#Path]&quot; &quot;%1&quot;" />
+        </RegistryKey>
+        <RegistryKey Root="HKLM" Key="Software\Classes\[ProductName].Document">
+          <RegistryValue Type="string" Value="[ProductName]" />
+          <RegistryValue Key="DefaultIcon" Type="string" Value="[#Path],0" />
+          <RegistryValue Key="shell\open\command" Type="string" Value="&quot;[#Path]&quot; &quot;%1&quot;" />
+        </RegistryKey>
+        <RegistryValue Root="HKLM" Key="Software\Classes\.htm\OpenWithProgids" Name="[ProductName].Document" Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\.html\OpenWithProgids" Name="[ProductName].Document" Type="string" Value="" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\.pdf\OpenWithProgids" Name="[ProductName].Document" Type="string" Value="" />
+      </Component>
+    </DirectoryRef>
+    <!-- The program file belongs to this feature; what names it has to belong there as well. -->
+    <FeatureRef Id="ShortcutsFeature">
+      <ComponentRef Id="KzOffers" />
+    </FeatureRef>
+  </Fragment>
+</Wix>

@@ -3,7 +3,6 @@
 
 use crate::{CmdError, CmdResult};
 use core_vault::addons::{self, Asset, Holding, LeakQuery, Quote};
-use core_vault::rates;
 use serde::Serialize;
 use std::collections::{BTreeSet, HashMap};
 use std::time::Duration;
@@ -39,8 +38,7 @@ pub struct Market {
 
 /// Dollar, euro, gold and bitcoin are always shown; then what is held.
 pub fn market(holdings: &[Holding]) -> CmdResult<Market> {
-    let bank = get(rates::SOURCE_URL, true, false).ok_or_else(|| CmdError::new("network", "the central bank did not answer"))?;
-    let rates = rates::parse(&bank)?;
+    let rates = crate::daily::fetch_rates().map_err(|_| CmdError::new("network", "the central bank did not answer"))?;
     let mut wanted: Vec<(Asset, String)> = vec![(Asset::Fx, "USD".into()), (Asset::Fx, "EUR".into()), (Asset::Gold, "XAU".into()), (Asset::Crypto, "bitcoin".into())];
     for h in holdings {
         let pair = (h.asset, h.symbol.clone());

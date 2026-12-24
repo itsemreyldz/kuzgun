@@ -54,7 +54,7 @@ describe('KUZGUN desktop — built-in add-ons', function () {
     await button('Bu sayfadan kaynak çıkar');
     await until('a citation', async () => (await textOf('[data-testid="citation"]')).includes('Uzun Makale'));
     await button('Kaynakçaya ekle');
-    await until('kept', async () => (await textOf('aside')).includes('KAYNAKÇA • 1'));
+    await until('kept', async () => (await textOf('aside')).includes('Kaynakça • 1'));
     await close();
   });
 

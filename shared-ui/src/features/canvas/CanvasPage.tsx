@@ -6,7 +6,10 @@ import { bridge, toCmdError } from '../../lib/bridge';
 import { cardPaneId } from '../../lib/dock';
 import type { Board, CardKind } from '../../lib/types';
 import { useUI } from '../../store';
-import { Button, inputClass, Modal } from '../../components/ui';
+import { Button, Empty, IconButton, inputClass, Modal } from '../../components/ui';
+import * as hist from '../draw/history';
+import { ToolIcon } from '../draw/ToolIcon';
+import { GridIcon } from '../../components/icons';
 import Card from './Card';
 import { freeSpot, liveCards, MAX_LIVE, newBoard, newCard, patchCard, removeCard, STILL, toFront, toggleLink, type View, ZOOMS } from './model';
 import { arrows, drag } from './drag';
@@ -25,10 +28,19 @@ function useBoards() {
   const [boards, setBoards] = useState<Board[] | null>(null);
   const [board, setBoard] = useState<Board | null>(null);
   const pending = useRef<Board | null>(null);
+  // Steps back and forward on the open board; changes without a pause between them are one step.
+  const steps = useRef<hist.History<Board> | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  /** Another board: its steps start here. */
+  const show = useCallback((next: Board | null) => {
+    steps.current = next && hist.start(next);
+    setBoard(next);
+  }, []);
 
   const flush = useCallback(() => {
     clearTimeout(timer.current);
+    if (steps.current) steps.current = hist.seal(steps.current);
     const next = pending.current;
     pending.current = null;
     if (next?.name.trim()) void bridge.boardSave(next).catch(report);
@@ -38,10 +50,10 @@ function useBoards() {
     void bridge.boardsList().then((all) => {
       const sorted = [...all].sort((a, b) => b.updated_ms - a.updated_ms);
       setBoards(sorted);
-      setBoard(sorted[0] ?? null);
+      show(sorted[0] ?? null);
     }, report);
     return flush;
-  }, [flush]);
+  }, [flush, show]);
 
   useEffect(() => {
     const unlisten = bridge.onMesh((e) => {
@@ -49,25 +61,43 @@ function useBoards() {
       void bridge.boardsList().then((all) => {
         setBoards(all);
         // An edit of ours that is still waiting to be saved goes first.
-        setBoard((current) => (pending.current ? current : (all.find((b) => b.id === (current?.id ?? e.id)) ?? current)));
+        if (pending.current) return;
+        const theirs = all.find((b) => b.id === (steps.current?.now.id ?? e.id));
+        // Steps from before the other device's change would undo that change too.
+        if (theirs) show(theirs);
       }, report);
     });
     return () => void unlisten.then((stop) => stop());
-  }, []);
+  }, [show]);
 
-  const change = useCallback(
-    (edit: (current: Board) => Board) =>
-      setBoard((current) => {
-        if (!current) return current;
-        const next = edit(current);
-        if (next === current) return current;
-        pending.current = next;
-        clearTimeout(timer.current);
-        timer.current = setTimeout(flush, SAVE_AFTER_MS);
-        return next;
-      }),
+  const keep = useCallback(
+    (next: hist.History<Board>) => {
+      steps.current = next;
+      pending.current = next.now;
+      setBoard(next.now);
+      clearTimeout(timer.current);
+      timer.current = setTimeout(flush, SAVE_AFTER_MS);
+    },
     [flush],
   );
+
+  /** `quiet`: kept, but not a step of its own (a card brought to the front by a press). */
+  const change = useCallback(
+    (edit: (current: Board) => Board, quiet = false) => {
+      const h = steps.current;
+      if (!h) return;
+      const next = edit(h.now);
+      if (next === h.now) return;
+      const apart = next.cards.length !== h.now.cards.length || next.links.length !== h.now.links.length;
+      keep(quiet ? { ...h, now: next } : hist.push(h, next, apart ? null : 'edit'));
+    },
+    [keep],
+  );
+
+  /** One step back or forward. */
+  const step = (go: typeof hist.undo) => {
+    if (steps.current) keep(go(steps.current));
+  };
 
   // The list follows the open board, so switching away and back loses nothing.
   const listed = boards?.map((b) => (b.id === board?.id ? board : b)) ?? null;
@@ -75,13 +105,13 @@ function useBoards() {
   const open = (next: Board) => {
     flush();
     setBoards(listed);
-    setBoard(next);
+    show(next);
   };
   const create = () => {
     flush();
     const next = newBoard(tx('Pano {0}', (listed?.length ?? 0) + 1));
     setBoards([...(listed ?? []), next]);
-    setBoard(next);
+    show(next);
     void bridge.boardSave(next).catch(report);
   };
   const remove = () => {
@@ -90,15 +120,24 @@ function useBoards() {
     pending.current = null;
     const rest = (listed ?? []).filter((b) => b.id !== board.id);
     setBoards(rest);
-    setBoard(rest[0] ?? null);
+    show(rest[0] ?? null);
     void bridge.boardRemove(board.id).catch(report);
   };
 
-  return { boards: listed, board, change, open, create, remove };
+  return {
+    boards: listed,
+    board,
+    change,
+    open,
+    create,
+    remove,
+    undo: steps.current?.past.length ? () => step(hist.undo) : null,
+    redo: steps.current?.next.length ? () => step(hist.redo) : null,
+  };
 }
 
 export default function CanvasPage() {
-  const { boards, board, change, open, create, remove } = useBoards();
+  const { boards, board, change, open, create, remove, undo, redo } = useBoards();
   const [view, setView] = useState<View>({ x: 24, y: 24, zoom: 1 });
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [joining, setJoining] = useState<string | null>(null);
@@ -131,6 +170,21 @@ export default function CanvasPage() {
   }, [wanted, addresses]);
   // Leaving the canvas closes its pages.
   useEffect(() => () => useUI.setState({ canvasPages: [] }), []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const key = e.key.toLowerCase();
+      if (!e.ctrlKey || e.altKey || (key !== 'z' && key !== 'y')) return;
+      // A field takes back its own typing; a question on top comes first.
+      if ((e.target as HTMLElement).closest?.('input, textarea, select') || document.querySelector('[role="dialog"]')) return;
+      const run = key === 'y' || e.shiftKey ? redo : undo;
+      e.preventDefault();
+      setJoining(null);
+      run?.();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [undo, redo]);
 
   const zoom = (step: number) => {
     const at = ZOOMS.indexOf(view.zoom as (typeof ZOOMS)[number]);
@@ -187,6 +241,9 @@ export default function CanvasPage() {
                 {tx(label)}
               </Button>
             ))}
+            <span className="mx-1 h-5 w-px bg-line" aria-hidden="true" />
+            <IconButton label={tx('Geri al')} hint="Ctrl+Z" disabled={!undo} onClick={() => undo?.()}><ToolIcon name="undo" /></IconButton>
+            <IconButton label={tx('Yinele')} hint="Ctrl+Y" disabled={!redo} onClick={() => redo?.()}><ToolIcon name="redo" /></IconButton>
             <span className="ml-auto flex items-center gap-1">
               <Button aria-label={tx('Uzaklaştır')} disabled={view.zoom === ZOOMS[0]} onClick={() => zoom(-1)}>
                 −
@@ -203,7 +260,11 @@ export default function CanvasPage() {
       </div>
 
       {!board ? (
-        boards && <p className="p-6 text-[13px] text-ink-dim">{tx('Henüz pano yok. "Yeni pano" ile başlayın; panolar şifreli kasada durur.')}</p>
+        boards && (
+          <Empty icon={<GridIcon width={24} height={24} />} title={tx('Henüz pano yok')}>
+            {tx('"Yeni pano" ile başlayın; panolar şifreli kasada durur.')}
+          </Empty>
+        )
       ) : (
         <div
           ref={plane}
@@ -243,7 +304,7 @@ export default function CanvasPage() {
                     setJoining(null);
                     change((b) => removeCard(b, card.id));
                   }}
-                  front={() => change((b) => toFront(b, card.id))}
+                  front={() => change((b) => toFront(b, card.id), true)}
                   join={() => join(card.id)}
                 />
               ))}

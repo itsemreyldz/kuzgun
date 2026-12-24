@@ -48,14 +48,19 @@ describe('OnboardingWizard', () => {
     const view = makeVault();
     b.vaultCreate.mockResolvedValue(view);
     b.updateSettings.mockResolvedValue(view);
+    b.updateTheme.mockResolvedValue(view);
     const user = userEvent.setup();
     render(<OnboardingWizard />);
 
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('İz Bırakma. Görünmez Kal.');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Lykia’ya hoş geldiniz');
     await user.click(screen.getByRole('button', { name: 'Başla' }));
 
     // step 2: pick the weather decoy and turn third-party-cookie blocking off
     await user.click(await screen.findByLabelText('Hava durumu'));
+    const clipboard = screen.getByRole('switch', { name: /Kopyalanan parolaları/ });
+    expect(clipboard).toBeChecked();
+    await user.click(clipboard);
+    expect(clipboard).not.toBeChecked();
     await user.click(screen.getByRole('switch', { name: 'Üçüncü taraf çerezleri engelle' }));
     await user.click(screen.getByRole('button', { name: 'Devam' }));
     // step 3: tabs down the side
@@ -83,6 +88,8 @@ describe('OnboardingWizard', () => {
     await waitFor(() => expect(b.vaultCreate).toHaveBeenCalledWith(STRONG));
     expect(b.updateSettings).toHaveBeenCalledWith({
       auto_update: true, // on by default, as the constitution requires
+      update_download: true,
+      update_metered: false,
       shield_enabled: true,
       block_third_party_cookies: false,
       fingerprint_guard: true,
@@ -95,7 +102,7 @@ describe('OnboardingWizard', () => {
       cookie_banners: true,
       youtube_cleaner: true,
       game_mode_auto: true,
-      launcher: false, // Alt+Space is the Windows window menu until the user says otherwise
+      launcher: false, // no key is taken from other programs until the user says so
       beta_channel: false,
       keyboard_mode: false,
       single_keys: {},
@@ -103,7 +110,7 @@ describe('OnboardingWizard', () => {
       high_contrast: false,
       dpi_optimize: false,
       extensions_enabled: false, // off until the user asks for it
-      show_status_bar: true,
+      show_status_bar: false, // nothing stays at the bottom of a new window
       strip_tracking: true,
       lookalike_warning: true,
       public_wifi_shield: true,
@@ -126,7 +133,9 @@ describe('OnboardingWizard', () => {
       parcel_card: false,
       change_highlight: true,
       restore_session: false,
-      home_hidden: [],
+      home_hidden: ['actions', 'clock', 'recent', 'reading', 'spaces', 'today', 'note', 'news', 'vault'],
+      home_order: [],
+      home_wide: [],
       download_limit_kbps: 0,
       clipboard_links: true,
       recall: false,
@@ -135,6 +144,20 @@ describe('OnboardingWizard', () => {
       auto_lock: 'on_close',
       clipboard_clear_secs: 0,
       workspaces: {},
+      ring: ['private', 'summarize', 'xray', 'ghost'],
+      toolbar: ['lock'],
+      tab_width: 208,
+      rail_width: 224,
+      panel_width: 400,
+      peek_alt_click: true,
+      mini_links: false,
+      site_rules: [],
+      duplicate_hint: true,
+      auto_pip: false,
+      tab_islands: false,
+      never_sleep: [],
+      battery_saver: true,
+      heavy_alert: false,
     });
     expect(useUI.getState().phase).toBe('unlocked');
     expect(b.helloEnable).not.toHaveBeenCalled();
@@ -152,13 +175,27 @@ describe('OnboardingWizard', () => {
     expect(preview).toHaveTextContent('AramalarDuckDuckGo');
   });
 
+  it('keeps every choice when the user goes back and forward again', async () => {
+    const user = userEvent.setup();
+    render(<OnboardingWizard />);
+    expect(screen.queryByRole('button', { name: 'Geri' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Başla' }));
+    await user.click(await screen.findByRole('radio', { name: /^Hayalet/ }));
+    await user.click(screen.getByRole('button', { name: 'Devam' }));
+    await user.click(await screen.findByRole('radio', { name: 'Solda dikey' }));
+    await user.click(screen.getByRole('button', { name: 'Geri' }));
+    expect(await screen.findByRole('radio', { name: /^Hayalet/ })).toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Devam' }));
+    expect(await screen.findByRole('radio', { name: 'Solda dikey' })).toBeChecked();
+  });
+
   it('sets up Windows Hello when this computer has it, then ends on the import step', async () => {
     const view = makeVault();
     b.vaultCreate.mockResolvedValue(view);
     b.updateSettings.mockResolvedValue(view);
     b.helloStatus.mockResolvedValue({ supported: true, enabled: false });
     b.helloEnable.mockRejectedValue({ code: 'internal', message: 'iptal' });
-    b.importSources.mockResolvedValue([{ id: 'chrome', name: 'Chrome', bookmarks: 2, tabs: 0 }]);
+    b.importSources.mockResolvedValue([{ id: 'chrome', name: 'Chrome' }]);
     const user = userEvent.setup();
     render(<OnboardingWizard />);
     await toPasswordStep(user);
@@ -168,7 +205,10 @@ describe('OnboardingWizard', () => {
     await user.click(screen.getByLabelText(/kurtarılamayacağını anlıyorum/));
     await user.click(screen.getByRole('button', { name: 'Kasayı oluştur' }));
 
-    expect(await screen.findByRole('checkbox', { name: /Chrome/ })).toBeChecked();
+    // Another browser is not read before it was chosen.
+    expect(await screen.findByRole('checkbox', { name: /Chrome/ })).not.toBeChecked();
+    expect(b.importPreview).not.toHaveBeenCalled();
+    expect(b.updateSettings).toHaveBeenCalledWith(expect.objectContaining({ clipboard_clear_secs: 30 }));
     expect(b.helloEnable).toHaveBeenCalledWith(STRONG);
     // The vault exists even though Hello did not work, and the step says so.
     expect(screen.getByRole('alert')).toHaveTextContent('Parmak iziyle açma kurulamadı');
@@ -243,14 +283,14 @@ describe('RadialCommandRing', () => {
 
     const menu = await screen.findByRole('menu', { name: 'Komut halkası' });
     expect(within(menu).getAllByRole('menuitem').map((i) => i.getAttribute('aria-label'))).toEqual([
-      'Yeni Gizli Sekme',
-      'Sayfayı Özetle',
-      'X-Ray Aç',
+      'Yeni gizli sekme',
+      'Sayfayı özetle',
+      'X-Ray aç/kapat',
       'Hayalet Mod (bellekten sil)',
     ]);
 
     mouse('pointerMove', 500, 300); // straight up → "Yeni Gizli Sekme"
-    expect(await screen.findByText('Yeni Gizli Sekme', { selector: 'p' })).toBeInTheDocument();
+    expect(await screen.findByText('Yeni gizli sekme', { selector: 'p' })).toBeInTheDocument();
     mouse('pointerUp', 500, 300);
 
     const tabs = useUI.getState().tabs;
@@ -367,7 +407,7 @@ describe('RadialCommandRing', () => {
     const user = userEvent.setup();
     render(<RadialCommandRing />);
     act(() => openRing());
-    await user.click(await screen.findByRole('menuitem', { name: 'Sayfayı Özetle' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Sayfayı özetle' }));
     await waitFor(() => expect(b.pageSummary).toHaveBeenCalledWith('https://example.com/article', expect.any(String)));
   });
 });
@@ -378,7 +418,7 @@ describe('XRayOverlay', () => {
   it('renders nothing while closed', () => {
     useUI.setState({ xray: false, events: [ev(1, 'tracker')] });
     render(<XRayOverlay />);
-    expect(screen.queryByRole('complementary')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('lists blocked items newest first and filters by category', async () => {
@@ -389,16 +429,18 @@ describe('XRayOverlay', () => {
       events: [ev(1, 'tracker', 'https://old.example/a.js'), ev(2, 'fingerprint', 'canvas.toDataURL'), ev(3, 'ad', 'https://new.example/b.js')],
     });
     render(<XRayOverlay />);
-    const panel = await screen.findByRole('complementary', { name: /X-Ray/ });
+    const panel = await screen.findByRole('dialog', { name: /X-Ray/ });
     const items = within(panel).getAllByRole('listitem');
     expect(items).toHaveLength(3);
     expect(items[0]).toHaveTextContent('new.example/b.js');
     expect(items[2]).toHaveTextContent('old.example/a.js');
     expect(within(panel).getByText('canvas.toDataURL')).toBeInTheDocument(); // fingerprint targets are API names, not URLs
 
-    await user.click(within(panel).getByRole('button', { name: /PARMAK İZİ 1/ }));
+    // Only the kinds there are can be chosen.
+    expect(within(panel).queryByRole('button', { name: /Çerez/ })).toBeNull();
+    await user.click(within(panel).getByRole('button', { name: /Parmak izi 1/ }));
     expect(within(panel).getAllByRole('listitem')).toHaveLength(1);
-    await user.click(within(panel).getByRole('button', { name: /TÜMÜ 3/ }));
+    await user.click(within(panel).getByRole('button', { name: /Tümü 3/ }));
     expect(within(panel).getAllByRole('listitem')).toHaveLength(3);
   });
 
@@ -413,7 +455,7 @@ describe('XRayOverlay', () => {
     const user = userEvent.setup();
     useUI.setState({ xray: true });
     render(<XRayOverlay />);
-    await user.click(await screen.findByRole('button', { name: /X-Ray.*kapat/ }));
+    await user.click(await screen.findByRole('button', { name: 'Paneli kapat' }));
     expect(useUI.getState().xray).toBe(false);
   });
 });

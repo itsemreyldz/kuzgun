@@ -39,6 +39,7 @@ afterEach(() => {
 });
 
 function shell() {
+  panes.setTabs(useUI.getState().tabs);
   render(
     <>
       <TabStrip />
@@ -58,7 +59,7 @@ describe('the card shown over a resting pointer', () => {
     const card = screen.getByRole('tooltip');
     expect(card).toHaveTextContent('Birinci');
     expect(card).toHaveTextContent('a.example/yol');
-    expect(card).toHaveTextContent('Bellek: yaklaşık 50 MB');
+    expect(card).toHaveTextContent('Sürece ayrılan özel bellek 50 MiB. Süreç paylaşılabilir.');
     expect(panes.shows('a')).toBe(false);
     expect(screen.getByTestId('native-pane').querySelector('img')?.getAttribute('src')).toBe('data:image/png;base64,AAAA');
   });
@@ -70,7 +71,8 @@ describe('the card shown over a resting pointer', () => {
     fireEvent.mouseLeave(tabButton(/Birinci/).parentElement!);
     fireEvent.mouseEnter(tabButton(/İkinci/).parentElement!);
     await wait(20);
-    expect(screen.getByRole('tooltip')).toHaveTextContent('Uyuyor: bellek kullanmıyor');
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Uyuyor. Seçtiğinizde sayfa yeniden yüklenir.');
+    expect(screen.getByRole('tooltip')).not.toHaveTextContent('bellek kullanmıyor');
     expect(panes.shows('a')).toBe(false);
     fireEvent.mouseLeave(tabButton(/İkinci/).parentElement!);
     await wait(500);

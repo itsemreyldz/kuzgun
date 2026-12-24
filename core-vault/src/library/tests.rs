@@ -89,6 +89,7 @@ fn session_keeps_only_web_tabs_and_valid_tags() {
         space: String::new(),
         container: String::new(),
         tunnel: String::new(),
+        group: String::new(),
         url: url.into(),
         title: "t".repeat(500),
         pinned: true,
@@ -99,7 +100,7 @@ fn session_keeps_only_web_tabs_and_valid_tags() {
     assert_eq!(d.session[0].tag.as_deref(), Some("work"));
     assert_eq!(d.session[1].tag, None);
     assert_eq!(d.session[0].title.chars().count(), 200);
-    set_session(&mut d, (0..200).map(|i| tab(&format!("https://x.example/{i}"), None)).collect());
+    set_session(&mut d, (0..400).map(|i| tab(&format!("https://x.example/{i}"), None)).collect());
     assert_eq!(d.session.len(), MAX_SESSION_TABS);
 }
 
@@ -110,6 +111,7 @@ fn session_remembers_which_work_space_a_tab_was_in() {
         space: space.into(),
         container: String::new(),
         tunnel: String::new(),
+        group: String::new(),
         url: "https://a.example/".into(),
         title: "A".into(),
         pinned: false,
@@ -192,4 +194,15 @@ fn only_what_was_added_to_a_known_page_is_worth_marking() {
     remove_history(&mut d, &newest);
     assert!(d.seen.iter().all(|p| p.url != newest));
     assert!(d.public_view().seen.is_empty());
+}
+
+#[test]
+fn a_work_space_has_favourites_of_its_own() {
+    let mut d = VaultData::default();
+    let pin = |n: usize, space: &str| DockApp { url: format!("https://p{n}.example/"), title: String::new(), space: space.into() };
+    set_pins(&mut d, &[pin(1, ""), pin(1, "work"), pin(1, "work"), pin(2, "ghost")]).unwrap();
+    assert_eq!(d.pins.iter().map(|p| p.space.as_str()).collect::<Vec<_>>(), ["", "work", ""], "the same page may be in two places; an unknown place is everywhere");
+    let many = |space: &str| (0..MAX_PINS).map(|n| pin(n, space)).collect::<Vec<_>>();
+    set_pins(&mut d, &[many(""), many("work")].concat()).unwrap();
+    assert!(set_pins(&mut d, &[many("work"), vec![pin(99, "work")]].concat()).is_err(), "each place has its own limit");
 }

@@ -1,0 +1,102 @@
+// Every command there is a button for, once: the More menu, the command palette, the quick bar, the command
+// ring and the toolbar all take their names from here. What a command does is in features/actions/run.tsx.
+// No store in this file, so the quick bar's own window can use it.
+
+import { mark } from './lang';
+
+export interface ActionRecord {
+  /** The short name, for menus and buttons. */
+  name: string;
+  /** What the palette calls it, when a sentence helps. */
+  say?: string;
+  /** The same two while it is on. */
+  nameOn?: string;
+  sayOn?: string;
+  /** As in "Ctrl+Shift+N". */
+  keys?: string;
+  /** Needs an open web page. */
+  page?: true;
+  danger?: true;
+  /** Destroys something or needs this window: not offered by the quick bar. */
+  inside?: true;
+}
+
+const records = {
+  new_tab: { name: mark('Yeni sekme'), keys: 'Ctrl+T' },
+  private: { name: mark('Yeni gizli sekme'), keys: 'Ctrl+Shift+N' },
+  reopen: { name: mark('Kapatılan sekmeyi geri aç'), keys: 'Ctrl+Shift+T' },
+  overview: { name: mark('Tüm sekmeleri göster'), inside: true },
+  bookmarks: { name: mark('Yer imleri'), say: mark('Yer imlerini aç'), keys: 'Ctrl+B' },
+  history: { name: mark('Geçmiş'), say: mark('Geçmişi aç'), keys: 'Ctrl+H' },
+  downloads: { name: mark('İndirmeler'), say: mark('İndirmeleri aç'), keys: 'Ctrl+J' },
+  sessions: { name: mark('Kayıtlı oturumlar') },
+  duplicates: { name: mark('Yinelenen sekmeleri toparla') },
+  passwords: { name: mark('Parolalar') },
+  records: { name: mark('Notlar, kartlar, belgeler') },
+  palette: { name: mark('Komut paleti'), keys: 'Ctrl+K', inside: true },
+  split: { name: mark('Bölünmüş görünüm'), sayOn: mark('Bölünmüş görünümü kapat') },
+  bookmarks_bar: { name: mark('Yer imleri çubuğu'), say: mark('Yer imleri çubuğunu aç/kapat'), keys: 'Ctrl+Shift+B' },
+  calm: { name: mark('Sade görünüm'), say: mark('Sade görünüm (yalnız sayfa)'), sayOn: mark('Araçları göster'), keys: 'Ctrl+Shift+F' },
+  reading: { name: mark('Okuma görünümü') },
+  dark: { name: mark('Gece modu (bu sekme)'), say: mark('Gece modunu aç'), sayOn: mark('Gece modunu kapat'), keys: 'Alt+D', page: true },
+  theme: { name: mark('Tema Stüdyosu') },
+  mini: { name: mark('Mini mod') },
+  page_tools: { name: mark('Sayfa araçları'), say: mark('Sayfa araçları (okuma, yazı, video, gizlenen öğeler)') },
+  summarize: { name: mark('Sayfayı özetle') },
+  media: { name: mark('Medya ve sesli dinle'), say: mark('Medya (çalanlar, kaydet, sesli dinle)') },
+  screenshot: { name: mark('Ekran görüntüsü'), say: mark('Ekran görüntüsü: görünen alan'), page: true },
+  screenshot_region: { name: mark('Ekran görüntüsü: bölge seç'), page: true },
+  screenshot_full: { name: mark('Ekran görüntüsü: tüm sayfa'), page: true },
+  read_area: { name: mark('Alandan metin oku'), say: mark('Ekrandaki alandan metin oku'), keys: 'Alt+S', page: true, inside: true },
+  lens: { name: mark('Sihirli mercek (alanı seçip çevir)'), page: true, inside: true },
+  qr: { name: mark('QR ile aktar'), say: mark('QR kod ile aktar'), keys: 'Alt+Q', page: true },
+  agent: { name: mark('Sayfa ajanı') },
+  xray: { name: mark('X-Ray aç/kapat'), nameOn: mark('X-Ray Kapat') },
+  shield: { name: mark('Kalkan denetimi') },
+  persona: { name: mark('Sahte kimlikle formu doldur'), page: true, inside: true },
+  alias: { name: mark('Kayıt formunu takma kimlikle doldur'), page: true, inside: true },
+  copy_clean: { name: mark('Temiz bağlantıyı kopyala'), page: true },
+  share: { name: mark('Temiz paylaş (alıntı görseli, temiz bağlantı)'), page: true, inside: true },
+  canvas: { name: mark('Çalışma tuvali') },
+  studio: { name: mark('Stüdyo') },
+  ai: { name: mark('Yerel yardımcı'), say: mark('Yerel yardımcı (özet, çeviri, soru, altyazı, sesli komut)') },
+  memory: { name: mark('Yerel hafıza'), say: mark('Yerel hafıza (okuduklarınızda arayın)') },
+  basket: { name: mark('Sepet'), say: mark('Sepet (topla ve sürükle)') },
+  bag: { name: mark('Çevrimdışı çanta'), say: mark('Çevrimdışı çanta (sayfayı sakla, eski kopyaları oku)') },
+  station: { name: mark('Dosya istasyonu'), say: mark('Dosya istasyonu (PDF, görsel, ses dönüştürme)') },
+  auto: { name: mark('Takip ve makrolar'), say: mark('Takip ve makrolar (fiyat gözcüsü, çoklu sayfa)') },
+  phone: { name: mark('Telefona dosya veya metin gönder') },
+  compare: { name: mark('Karşılaştırma tahtası') },
+  redact: { name: mark('Hassas bilgileri gizle (metin temizleyici)') },
+  plain: { name: mark('Panodaki biçimi temizle'), inside: true },
+  ring: { name: mark('Komut halkası'), inside: true },
+  game: { name: mark('Oyun Modu'), say: mark('Oyun Modunu aç'), sayOn: mark('Oyun Modunu kapat') },
+  health: { name: mark('Sistem Durumu') },
+  sync: { name: mark('Cihaz Eşitleme') },
+  extensions: { name: mark('Eklentiler') },
+  addons: { name: mark('Yerleşik eklentiler') },
+  identity: { name: mark('Yeni Donanım Profili Üret'), inside: true },
+  email: { name: mark('@kuzgun.invalid Geçici E-Posta Üret') },
+  import: { name: mark('Başka tarayıcıdan geçiş (yer imi, sekme, parola)') },
+  updates: { name: mark('Güncellemeleri denetle'), inside: true },
+  settings: { name: mark('Ayarlar') },
+  clear_history: { name: mark('Geçmişi temizle'), danger: true, inside: true },
+  clear: { name: mark('Oturumu Temizle'), danger: true, inside: true },
+  ghost: { name: mark('Hayalet Mod (bellekten sil)'), say: mark('Panik ekranı (bellekten sil)'), keys: 'Ctrl+Shift+X', danger: true, inside: true },
+  lock: { name: mark('Kasayı kilitle'), inside: true },
+} satisfies Record<string, ActionRecord>;
+
+export type ActionId = keyof typeof records;
+export const ACTIONS: Record<ActionId, ActionRecord> = records;
+export const isAction = (id: string): id is ActionId => Object.hasOwn(ACTIONS, id);
+
+/** What a stored list still means: unknown commands of another version are left out. */
+export const known = (ids: readonly string[]): ActionId[] => ids.filter(isAction);
+
+export const nameOf = (id: ActionId, on = false): string => (on ? ACTIONS[id].nameOn : undefined) ?? ACTIONS[id].name;
+export const sayOf = (id: ActionId, on = false): string => (on ? ACTIONS[id].sayOn : undefined) ?? ACTIONS[id].say ?? ACTIONS[id].name;
+/** "Ctrl ⇧ N", the way the palette prints keys. */
+export const keysOf = (id: ActionId): string | undefined => ACTIONS[id].keys?.replace('Shift', '⇧').split('+').join(' ');
+
+export const DEFAULT_RING: readonly ActionId[] = ['private', 'summarize', 'xray', 'ghost'];
+export const DEFAULT_TOOLBAR: readonly ActionId[] = ['passwords', 'palette', 'clear', 'lock'];

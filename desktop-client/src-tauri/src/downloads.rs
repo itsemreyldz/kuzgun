@@ -1,9 +1,9 @@
-//! Zero-trace download manager.
+//! Session download manager.
 //!
-//! Files land in a session cache inside the app's data directory. Nothing
-//! reaches the user's folders until they press "Kaydet"; the cache and the list
-//! are wiped on start, on exit and by "Oturumu Temizle". Files the user saved
-//! are theirs and are never touched again. The list lives only in RAM.
+//! Files are staged under the profile, or the AppContainer's temporary
+//! directory. Only "Kaydet" moves them to the user's download folder.
+//! Cleanup runs at startup, on exit and on "Oturumu Temizle". The list
+//! lives only in memory. Saved files are outside the cache.
 
 pub mod segmented;
 
@@ -145,9 +145,57 @@ pub struct Downloads {
     limit: AtomicU64,
 }
 
+/// WebView2 in an AppContainer can reject a destination that the host itself
+/// can write to. Keep staging in the container's own temporary storage. A
+/// stable, profile-specific child lets the next launch clear an unclean exit.
+fn cache_path(data: &Path, scoped_temp: Option<&Path>) -> PathBuf {
+    match scoped_temp {
+        Some(temp) => {
+            let digest = Sha256::digest(data.as_os_str().as_encoded_bytes());
+            let profile = u64::from_le_bytes(digest[..8].try_into().expect("SHA-256 prefix"));
+            temp.join(format!("kuzgun-downloads-{profile:016x}"))
+        }
+        None => data.join("downloads-cache"),
+    }
+}
+
+#[cfg(windows)]
+fn in_app_container() -> bool {
+    use windows::Win32::{
+        Foundation::{CloseHandle, HANDLE},
+        Security::{GetTokenInformation, TokenIsAppContainer, TOKEN_QUERY},
+        System::Threading::{GetCurrentProcess, OpenProcessToken},
+    };
+    // SAFETY: query only our own process. The result is a DWORD, and the
+    // handle is released on both success and failure of the query.
+    unsafe {
+        let mut token = HANDLE::default();
+        if OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token).is_err() {
+            return false;
+        }
+        let mut flag = 0u32;
+        let mut len = 0;
+        let result = GetTokenInformation(
+            token, TokenIsAppContainer, Some(std::ptr::from_mut(&mut flag).cast()),
+            std::mem::size_of_val(&flag) as u32, &mut len,
+        );
+        let _ = CloseHandle(token);
+        result.is_ok() && flag != 0
+    }
+}
+
 impl Downloads {
+    pub fn for_profile(data: &Path) -> Self {
+        #[cfg(windows)]
+        let temp = in_app_container().then(std::env::temp_dir);
+        #[cfg(not(windows))]
+        let temp: Option<PathBuf> = None;
+        Self::new(cache_path(data, temp.as_deref()))
+    }
+
     /// Starts empty: whatever a previous (possibly killed) session left is deleted.
     pub fn new(cache_dir: PathBuf) -> Self {
+        // Saved files have a different parent and are outside this cleanup.
         let _ = fs::remove_dir_all(&cache_dir);
         Self { cache_dir, inner: Mutex::new(Inner::default()), limit: AtomicU64::new(0) }
     }
@@ -234,10 +282,16 @@ impl Downloads {
 
     /// Register a download and return its id and the cache path to write to.
     pub fn begin(&self, pane: &str, suggested: &str, host: &str, total: u64) -> io::Result<(u64, PathBuf)> {
-        fs::create_dir_all(&self.cache_dir)?;
         let name = sanitize_file_name(suggested);
         let mut inner = self.inner.lock();
-        let path = unique_path(&self.cache_dir, &name, |p| inner.items.iter().any(|i| i.path == p));
+        // Record a failed start too. The UI gets the status, never the cache
+        // path or the OS error. No file is associated with a failed setup.
+        let prepared = fs::create_dir_all(&self.cache_dir);
+        let path = if prepared.is_ok() {
+            unique_path(&self.cache_dir, &name, |p| inner.items.iter().any(|i| i.path == p))
+        } else {
+            PathBuf::new()
+        };
         inner.next_id += 1;
         let id = inner.next_id;
         inner.items.push(DownloadItem {
@@ -247,7 +301,7 @@ impl Downloads {
             host: host.to_string(),
             received: 0,
             total,
-            state: DownloadState::Active,
+            state: if prepared.is_ok() { DownloadState::Active } else { DownloadState::Failed },
             path: path.clone(),
             source: String::new(),
             parts: 0,
@@ -259,7 +313,7 @@ impl Downloads {
                 self.delete_cached(&old);
             }
         }
-        Ok((id, path))
+        prepared.map(|()| (id, path))
     }
 
     /// Record progress. Returns `true` when the visible percentage (or, for
@@ -335,7 +389,10 @@ impl Downloads {
 
     /// Drop the whole list and the session cache.
     pub fn wipe(&self) {
-        self.inner.lock().items.drain(..).for_each(|i| i.stop());
+        // Serialize with begin/save. A new transfer must not start between
+        // draining the session list and removing the old directory.
+        let mut inner = self.inner.lock();
+        inner.items.drain(..).for_each(|i| i.stop());
         let _ = fs::remove_dir_all(&self.cache_dir);
     }
 

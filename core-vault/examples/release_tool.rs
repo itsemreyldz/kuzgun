@@ -16,7 +16,8 @@
 //! `publish` writes `latest.json`, `latest.json.sig` and `filters.txt` into
 //! `--out`. The signing seed comes from `KUZGUN_MANIFEST_KEY`, and the result is
 //! checked against the public key built into the client before anything is kept.
-//! Each package needs the `<package>.sig` file that `tauri build` writes.
+//! CI uses `prepare` with the same arguments plus --source and --config.
+//! It verifies the signed installers without access to the manifest key.
 
 use base64::Engine;
 use core_vault::crypto::blake3_hex;
@@ -115,7 +116,29 @@ fn package(path: &str) -> Result<Package, String> {
     Ok(Package { name, bytes, signature })
 }
 
-fn publish(args: &[String]) -> Result<(), String> {
+fn verify_installer(p: &Package, version: &str, public: &str) -> Result<(), String> {
+    use minisign_verify::{PublicKey, Signature};
+    let decode = |s: &str| {
+        String::from_utf8(B64.decode(s.trim()).map_err(|_| "bad base64")?)
+            .map_err(|_| "bad text")
+    };
+    let key = PublicKey::decode(&decode(public)?).map_err(|_| "bad updater public key")?;
+    let sig = Signature::decode(&decode(&p.signature)?).map_err(|_| "bad installer signature")?;
+    key.verify(&p.bytes, &sig, false).map_err(|_| "installer verification failed")?;
+    let versions: Vec<_> = sig.trusted_comment().split('\t')
+        .filter_map(|f| f.strip_prefix("version:")).collect();
+    if versions != [version] {
+        return Err("installer version mismatch".into());
+    }
+    let names: Vec<_> = sig.trusted_comment().split('\t')
+        .filter_map(|f| f.strip_prefix("file:")).collect();
+    if names != [p.name.as_str()] {
+        return Err("installer file mismatch".into());
+    }
+    Ok(())
+}
+
+fn publish(args: &[String], prepare: bool) -> Result<(), String> {
     let get = |flag: &str| -> Result<&str, String> {
         let i = args.iter().position(|a| a == flag).ok_or_else(|| format!("missing {flag}"))?;
         args.get(i + 1).map(String::as_str).ok_or_else(|| format!("{flag} needs a value"))
@@ -132,6 +155,32 @@ fn publish(args: &[String]) -> Result<(), String> {
         filter_serial: get("--filter-serial")?.parse().map_err(|_| "--filter-serial must be a number")?,
     };
     let out = Path::new(get("--out")?);
+    let config_path = if prepare { get("--config")? } else { "desktop-client/src-tauri/tauri.conf.json" };
+    let config: serde_json::Value = serde_json::from_slice(&read(config_path)?)
+        .map_err(|_| "invalid app configuration")?;
+    let key = config["plugins"]["updater"]["pubkey"].as_str().ok_or("missing updater key")?;
+    let version = release.tag.strip_prefix('v').ok_or("invalid release tag")?;
+    if config["version"].as_str() != Some(version) || release.msi.is_some() == version.contains('-')
+        || release.repo != "itsemreyldz/kuzgun" || release.nsis.name != format!("KUZGUN_{version}_x64-setup.exe")
+        || release.msi.as_ref().is_some_and(|p| p.name != format!("KUZGUN_{version}_x64_tr-TR.msi"))
+    {
+        return Err("unexpected release version, repository or bundle set".into());
+    }
+    for p in std::iter::once(&release.nsis).chain(release.msi.iter()) {
+        verify_installer(p, version, key)?;
+    }
+    if prepare {
+        let source = get("--source")?;
+        if source.len() != 40 || !source.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return Err("invalid source commit".into());
+        }
+        let mut manifest = serde_json::to_value(release.manifest()).map_err(|e| e.to_string())?;
+        manifest["source_commit"] = source.into();
+        let raw = serde_json::to_vec_pretty(&manifest).map_err(|e| e.to_string())?;
+        std::fs::create_dir_all(out).map_err(|e| e.to_string())?;
+        std::fs::write(out.join("latest.json"), raw).map_err(|e| e.to_string())?;
+        return std::fs::write(out.join("filters.txt"), release.filters).map_err(|e| e.to_string());
+    }
     let seed = std::env::var("KUZGUN_MANIFEST_KEY").map_err(|_| "KUZGUN_MANIFEST_KEY is not set")?;
     let public = pubkey_from_b64(CORE_UPDATE_PUBKEY_B64).map_err(|e| e.to_string())?;
     let (raw, signature) = sign_manifest(&release.manifest(), &seed, &public)?;
@@ -156,7 +205,8 @@ fn main() {
         ["hash", path] => std::fs::read(path)
             .map_err(|e| format!("{path}: {e}"))
             .map(|bytes| println!("{}  {}", blake3_hex(&bytes), bytes.len())),
-        ["publish", ..] => publish(&args[1..]),
+        ["publish", ..] => publish(&args[1..], false),
+        ["prepare", ..] => publish(&args[1..], true),
         _ => Err("usage: release_tool keygen | hash <file> | publish --tag … (see the file header)".into()),
     };
     if let Err(message) = result {
@@ -169,6 +219,27 @@ fn main() {
 mod tests {
     use super::*;
     use core_vault::updater::{check_update, pending_filter_update, verify_filter_list};
+
+    #[test]
+    fn new_releases_require_a_valid_versioned_installer() {
+        // Public tauri-plugin-updater 2.14.1 test vectors (MIT or Apache-2.0).
+        const PUBLIC_KEY: &str = "untrusted comment: minisign public key: A49EF4746FA6E6D7\nRWTX5qZvdPSepDGWg2bz8n6ArQnBMwgQK1geVosorcbLzcunD+KJ+cYe";
+        const SIGNATURE: &str = "untrusted comment: signature from tauri secret key\nRUTX5qZvdPSepPF2zsjvP/L/TQtBLRnWRvaq+4omK1UEugtQp/USrGiI1v762sDy3id3aor7bRC9ETyeot6lMHHrWoZ5hjUM1Qc=\ntrusted comment: timestamp:1791649051\tfile:payload\tversion:2.0.0\nDDq2CLOEl5cQmC2eJRHlnZPVViOZsu1CjpPKQoei4A/XBfkDqGO0B+QMrcrHgEQ5qV3mne75tdFWhJpqUXh9AA==";
+        const UNVERSIONED_PUBLIC_KEY: &str = "untrusted comment: minisign public key E7620F1842B4E81F\nRWQf6LRCGA9i53mlYecO4IzT51TGPpvWucNSCh1CBM0QTaLn73Y7GFO3";
+        const UNVERSIONED_SIGNATURE: &str = "untrusted comment: signature from minisign secret key\nRUQf6LRCGA9i559r3g7V1qNyJDApGip8MfqcadIgT9CuhV3EMhHoN1mGTkUidF/z7SrlQgXdy8ofjb7bNJJylDOocrCo8KLzZwo=\ntrusted comment: timestamp:1633700835\tfile:test\tprehashed\nwLMDjy9FLAuxZ3q4NlEvkgtyhrr0gtTu6KC4KBJdITbbOeAi1zBIYo0v4iTgt8jJpIidRJnp94ABQkJAgAooBQ==";
+        let mut p = Package { name: "payload".into(), bytes: b"test".to_vec(), signature: B64.encode(SIGNATURE) };
+        let public = B64.encode(PUBLIC_KEY);
+        verify_installer(&p, "2.0.0", &public).unwrap();
+        p.name = "different.msi".into();
+        assert!(verify_installer(&p, "2.0.0", &public).is_err());
+        p.name = "payload".into();
+        assert!(verify_installer(&p, "2.0.1", &public).is_err());
+        p.bytes[0] ^= 1;
+        assert!(verify_installer(&p, "2.0.0", &public).is_err());
+        p.bytes[0] ^= 1;
+        p.signature = B64.encode(UNVERSIONED_SIGNATURE);
+        assert!(verify_installer(&p, "2.0.0", &B64.encode(UNVERSIONED_PUBLIC_KEY)).is_err());
+    }
 
     fn release() -> Release {
         let package = |name: &str, body: &[u8]| Package {

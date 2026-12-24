@@ -107,7 +107,7 @@ describe('game mode', () => {
     expect(s().toast).toContain('Oyun algılandığı');
   });
 
-  it('has a toolbar switch and a status badge', async () => {
+  it('has a switch in the More menu and a status badge', async () => {
     unlocked([tab('a')]);
     b.gameSetManual.mockResolvedValue(on);
     render(
@@ -116,12 +116,18 @@ describe('game mode', () => {
         <StatusBar />
       </>,
     );
-    const button = screen.getByRole('button', { name: 'Oyun Modu' });
-    expect(button).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.queryByText('GAMER PULSE AKTİF')).toBeNull();
-    await userEvent.setup().click(button);
-    expect(await screen.findByText('GAMER PULSE AKTİF')).toBeInTheDocument();
-    expect(button).toHaveAttribute('aria-pressed', 'true');
+    const user = userEvent.setup();
+    const entry = async () => {
+      await user.click(screen.getByRole('button', { name: 'Diğer araçlar' }));
+      await user.click(await screen.findByRole('menuitem', { name: 'Araçlar' }));
+      return screen.findByRole('menuitemcheckbox', { name: 'Oyun Modu' });
+    };
+    const off = await entry();
+    expect(off).toHaveAttribute('aria-checked', 'false');
+    expect(screen.queryByText('Gamer Pulse aktif')).toBeNull();
+    await user.click(off);
+    expect(await screen.findByText('Gamer Pulse aktif')).toBeInTheDocument();
+    expect(await entry()).toHaveAttribute('aria-checked', 'true');
   });
 });
 
@@ -139,12 +145,12 @@ describe('QR bridge', () => {
     await s().showQr();
     expect(await screen.findByRole('img', { name: 'QR kodu' })).toBeInTheDocument();
     expect(b.qrCode).toHaveBeenCalledWith('https://a.example/');
-    expect(screen.getByText('SAYFA ADRESİ')).toBeInTheDocument();
+    expect(screen.getByText('Sayfa adresi')).toBeInTheDocument();
 
     s().openTool(null);
     b.paneSelection.mockResolvedValue('  seçili cümle ');
     await s().showQr();
-    expect(await screen.findByText('SEÇİLİ METİN')).toBeInTheDocument();
+    expect(await screen.findByText('Seçili metin')).toBeInTheDocument();
     expect(b.qrCode).toHaveBeenLastCalledWith('seçili cümle');
     await userEvent.setup().click(screen.getByRole('button', { name: 'Metni kopyala' }));
     expect(b.clipboardWrite).toHaveBeenCalledWith('seçili cümle');
@@ -223,8 +229,9 @@ describe('identity tools', () => {
   it('is reachable from the shield card and the palette', async () => {
     unlocked([tab('a')]);
     render(<ShieldPopover />);
-    expect(await screen.findByText('AB12CD34')).toBeInTheDocument();
     const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Koruma ayrıntıları' }));
+    expect(await screen.findByText('AB12CD34')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '@kuzgun.invalid Geçici E-Posta Üret' }));
     expect(s().tool).toEqual({ kind: 'email' });
     await user.click(screen.getByRole('button', { name: 'Yeni Donanım Profili Üret' }));
@@ -239,39 +246,79 @@ describe('identity tools', () => {
 
 describe('bookmark import', () => {
   const sources = [
-    { id: 'chrome' as const, name: 'Chrome', bookmarks: 12, tabs: 0 },
-    { id: 'edge' as const, name: 'Edge', bookmarks: 3, tabs: 0 },
+    { id: 'chrome' as const, name: 'Chrome' },
+    { id: 'edge' as const, name: 'Edge' },
   ];
-
-  it('imports only the ticked browsers and reports the result', async () => {
+  const row = (n: number, over: object = {}) => ({ title: `Sayfa ${n}`, url: `https://s${n}.example/`, folder: 'Chrome', fate: 'new' as const, existing: null, ...over });
+  const rows = [row(0), row(1, { folder: 'Chrome · İş' }), row(2, { folder: 'Chrome · İş' }), row(3, { fate: 'have', existing: 'Benim sayfam' }), row(4, { fate: 'unusable', url: 'javascript:1' })];
+  const open = async () => {
     unlocked([tab('a')]);
     b.importSources.mockResolvedValue(sources);
-    b.importBookmarks.mockResolvedValue({ report: { added: 12, duplicates: 1, skipped: 0 }, view: makeVault() });
+    b.importPreview.mockResolvedValue({ turn: 7, rows, tabs: 1, room: 100 });
     render(<Tools />);
     s().openTool({ kind: 'import' });
-    const user = userEvent.setup();
-    await user.click(await screen.findByRole('checkbox', { name: /Edge/ }));
-    await user.click(screen.getByRole('button', { name: 'İçe aktar' }));
+    return userEvent.setup();
+  };
+
+  it('reads a browser only once it was chosen, and adds only what stays ticked', async () => {
+    const user = await open();
+    const chrome = await screen.findByRole('checkbox', { name: /Chrome/ });
+    expect(screen.getByRole('button', { name: 'Oku' })).toBeDisabled();
+    expect(b.importPreview).not.toHaveBeenCalled();
+    await user.click(chrome);
+    await user.click(screen.getByRole('button', { name: 'Oku' }));
+    expect(b.importPreview).toHaveBeenCalledWith(['chrome']);
+    expect(await screen.findByText('3 yeni yer imi, 1 yinelenen, 1 aktarılamayan. Henüz hiçbir şey eklenmedi.')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /^Chrome · İş/ }));
+    await user.click(screen.getByRole('checkbox', { name: /Sayfa 1/ }));
+    expect((screen.getByRole('checkbox', { name: 'Chrome · İş klasörünün tamamı' }) as HTMLInputElement).indeterminate).toBe(true);
+    await user.click(screen.getByRole('button', { name: /^Chrome 1/ }));
+    expect(screen.getByRole('checkbox', { name: /Benim sayfam/ })).toBeDisabled();
+
+    b.importApply.mockResolvedValue({ report: { added: 2, duplicates: 0, skipped: 0 }, view: makeVault(), tabs: [] });
+    await user.click(screen.getByRole('button', { name: '2 yer imini ekle' }));
     await waitFor(() => expect(s().tool).toBeNull());
-    expect(b.importBookmarks).toHaveBeenCalledWith(['chrome']);
-    expect(s().toast).toBe('12 yer imi eklendi (1 zaten vardı, 0 atlandı).');
+    expect(b.importApply).toHaveBeenCalledWith(7, [0, 2], false);
+    expect(s().toast).toBe('2 yer imi eklendi.');
+    b.importUndo.mockResolvedValue({ removed: 2, view: makeVault() });
+    await s().unbringBookmarks();
+    expect(s().toast).toBe('Aktarım geri alındı: 2 yer imi çıkarıldı.');
+  });
+
+  it('forgets what was read when the preview is left', async () => {
+    const user = await open();
+    await user.click(await screen.findByRole('checkbox', { name: /Edge/ }));
+    await user.click(screen.getByRole('button', { name: 'Oku' }));
+    await user.click(await screen.findByRole('button', { name: 'Vazgeç' }));
+    expect(b.importCancel).toHaveBeenCalled();
+    expect(await screen.findByRole('button', { name: 'Oku' })).toBeInTheDocument();
+    expect(b.importApply).not.toHaveBeenCalled();
+  });
+
+  it('takes a bookmark file, and says when it holds none', async () => {
+    const user = await open();
+    b.importPreviewFile.mockRejectedValueOnce({ code: 'invalid_input', message: 'no bookmarks' }).mockResolvedValueOnce({ turn: 8, rows: [row(0, { folder: 'Yer imi dosyası' })], tabs: 0, room: 0 });
+    await user.click(await screen.findByRole('button', { name: 'HTML dosyası seç' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Dosya okunamadı ya da içinde yer imi yok.');
+    await user.click(screen.getByRole('button', { name: 'HTML dosyası seç' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Kasada 0 yer imlik yer kaldı');
   });
 
   it('brings open tabs along without loading them, and logins from a picked file', async () => {
-    unlocked([tab('a')]);
-    b.importSources.mockResolvedValue([{ id: 'firefox', name: 'Firefox', bookmarks: 0, tabs: 1 }]);
-    b.importTabs.mockResolvedValue([{ url: 'https://acik.example/', title: 'Açık' }]);
-    b.importBookmarks.mockResolvedValue({ report: { added: 0, duplicates: 0, skipped: 0 }, view: makeVault() });
+    const user = await open();
+    b.importApply.mockResolvedValue({ report: { added: 0, duplicates: 0, skipped: 0 }, view: makeVault(), tabs: [{ url: 'https://acik.example/', title: 'Açık' }] });
     b.importPasswordsCsv.mockResolvedValue({ report: { added: 3, duplicates: 1, skipped: 0 }, view: makeVault() });
-    render(<Tools />);
-    s().openTool({ kind: 'import' });
-    const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Parola dosyası seç' }));
     expect(await screen.findByText(/3 parola eklendi \(1 zaten vardı, 0 atlandı\)/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'CSV dosyasını sil' }));
     expect(b.importDeleteCsv).toHaveBeenCalled();
-    await user.click(screen.getByRole('button', { name: 'İçe aktar' }));
+    await user.click(screen.getByRole('checkbox', { name: /Chrome/ }));
+    await user.click(screen.getByRole('button', { name: 'Oku' }));
+    await user.click(await screen.findByRole('checkbox', { name: 'Açık 1 sekmeyi de uyuyan sekme olarak ekle' }));
+    await user.click(screen.getByRole('button', { name: '3 yer imini ekle' }));
     await waitFor(() => expect(s().tool).toBeNull());
+    expect(b.importApply).toHaveBeenCalledWith(7, [0, 1, 2], true);
     expect(s().tabs.map((t) => [t.url, t.asleep])).toContainEqual(['https://acik.example/', true]);
   });
 });
@@ -283,6 +330,7 @@ describe('settings', () => {
     unlocked([tab('a')]);
     b.updateSettings.mockImplementation(async (settings) => makeVault({ settings }));
     render(<SettingsPage />);
+    await userEvent.click(screen.getByRole('button', { name: 'Ağ' }));
     const toggle = screen.getByRole('switch', { name: DPI });
     expect(toggle).not.toBeChecked();
     const panel = screen.getByRole('region', { name: 'Ayarlar' });
@@ -294,5 +342,18 @@ describe('settings', () => {
     expect(b.updateSettings).toHaveBeenCalledWith(expect.objectContaining({ dpi_optimize: true }));
     await user.click(await within(panel).findByRole('button', { name: 'Şimdi yeniden başlat' }));
     expect(b.appRelaunch).toHaveBeenCalled();
+  });
+
+  it.each([
+    [null, 'Henüz bir site adresi sorulmadı'],
+    [true, 'şifreli yanıtlandı'],
+    [false, 'Şifreli ad sunucularına ulaşılamıyor'],
+  ])('says what came of asking for names, never more (%s)', async (names, says) => {
+    unlocked([tab('a')], { settings: { ...makeVault().data.settings, dpi_optimize: true } });
+    b.dpiRunning.mockResolvedValue(true);
+    b.dpiNames.mockResolvedValue(names);
+    render(<SettingsPage />);
+    await userEvent.click(screen.getByRole('button', { name: 'Ağ' }));
+    expect(await screen.findByText(new RegExp(says))).toBeInTheDocument();
   });
 });

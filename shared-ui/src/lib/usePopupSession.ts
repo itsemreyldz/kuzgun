@@ -2,6 +2,9 @@
 // closing, and take the window away if the opener is removed while it is up.
 
 import { useEffect, useRef } from 'react';
+import { errorText } from '../i18n';
+import { useUI } from '../store';
+import { toCmdError } from './bridge';
 import { popup } from './popup';
 import type { PopupAction, PopupAnchor, PopupKind } from './popupTypes';
 
@@ -25,35 +28,50 @@ export function usePopupSession(session: PopupSession): void {
     let live = true;
     let finished = false;
     let mine: number | null = null;
+    const earlyClosures = new Set<number>();
     const stops: Array<() => void> = [];
 
+    const unsubscribe = () => stops.splice(0).forEach((stop) => stop());
+    const report = (error: unknown) => {
+      const err = toCmdError(error);
+      useUI.getState().showToast(errorText(err.code, err.message));
+    };
     const done = () => {
+      if (!live || finished) return;
       finished = true;
+      unsubscribe();
       latest.current.onEnd();
     };
 
     void (async () => {
       const payload = await latest.current.payload();
-      // Listening starts before the popup does, so nothing it says is missed.
-      stops.push(
-        await popup.onAction((a) => {
-          if (latest.current.onAction(a)) done();
-        }),
-        await popup.onClosed((serial) => {
-          if (serial === mine) done();
-        }),
-      );
-      if (!live) return stops.forEach((stop) => stop());
+      if (!live) return;
+      // Retain each subscription immediately, including when the next one fails.
+      stops.push(await popup.onAction((a) => {
+        if (live && !finished && latest.current.onAction(a)) done();
+      }));
+      if (!live || finished) return unsubscribe();
+      stops.push(await popup.onClosed((serial) => {
+        // Focus loss can close the native window before popup_open returns.
+        if (mine === null) earlyClosures.add(serial);
+        else if (serial === mine) done();
+      }));
+      if (!live || finished) return unsubscribe();
       mine = await popup.open(latest.current.kind, latest.current.anchor, payload);
-      // Refused: the click that closed the last one. Nothing opened, so nothing to wait for.
-      if (mine === null) done();
-    })();
+      if (mine === null || earlyClosures.has(mine)) done();
+      else if (!live && !finished) await popup.close(mine);
+    })().catch((error) => {
+      unsubscribe();
+      if (live && !finished) {
+        report(error);
+        done();
+      }
+    });
 
     return () => {
       live = false;
-      stops.forEach((stop) => stop());
-      // Taken out of the page while open (not by a choice): the window goes too.
-      if (mine !== null && !finished) void popup.close();
+      unsubscribe();
+      if (mine !== null && !finished) void popup.close(mine).catch(report);
     };
   }, []);
 }

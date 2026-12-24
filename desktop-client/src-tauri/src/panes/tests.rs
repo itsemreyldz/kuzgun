@@ -11,7 +11,7 @@ fn rect(x: f64) -> PaneRect {
 }
 
 fn spec(id: &str, u: &str, r: Option<PaneRect>) -> PaneSpec {
-    PaneSpec { id: id.into(), url: u.into(), private: false, container: String::new(), tunnel: String::new(), rect: r, kept: 0 }
+    PaneSpec { id: id.into(), url: u.into(), private: false, container: String::new(), tunnel: String::new(), space: None, rect: r, kept: 0 }
 }
 
 fn entry(u: &str, shown: bool, r: Option<PaneRect>) -> PaneEntry {
@@ -19,6 +19,73 @@ fn entry(u: &str, shown: bool, r: Option<PaneRect>) -> PaneEntry {
 }
 
 // ── validation ──
+
+#[test]
+fn failed_native_steps_are_replanned_and_a_clean_retry_is_idempotent() {
+    let id = "a".to_string();
+    for op in [
+        Op::Navigate { id: id.clone(), url: "https://next.example/".into() },
+        Op::Place { id: id.clone(), rect: rect(8.0) },
+        Op::Hide { id: id.clone() },
+        Op::Show { id: id.clone() },
+        Op::Close { id: id.clone() },
+    ] {
+        let shown = !matches!(op, Op::Show { .. });
+        let entries = Mutex::new(HashMap::from([(id.clone(), entry("https://old.example/", shown, Some(rect(0.0))))]));
+        let mut target = entries.lock().clone();
+        commit(&mut target, &op);
+        let specs: Vec<_> = target.iter().map(|(k, e)| spec(k, &e.url, if e.shown { e.rect } else { None })).collect();
+        assert!(apply_plan(&entries, std::slice::from_ref(&op), |_| Err("refused".into())).is_err());
+        let retry = plan(&entries.lock(), &specs, FALLBACK);
+        assert!(retry.contains(&op), "{op:?} must be retried");
+        apply_plan(&entries, &retry, |_| Ok(())).unwrap();
+        assert!(plan(&entries.lock(), &specs, FALLBACK).is_empty());
+    }
+}
+
+#[test]
+fn failed_close_prevents_replacement_but_other_closes_continue() {
+    let original = entry("https://old.example/", true, Some(rect(0.0)));
+    let entries = Mutex::new(HashMap::from([("a".into(), original.clone()), ("b".into(), original.clone())]));
+    let mut replacement = spec("a", "https://new.example/", Some(rect(0.0)));
+    replacement.private = true;
+    let ops = plan(&entries.lock(), &[replacement], FALLBACK);
+    let result = apply_plan(&entries, &ops, |op| match op {
+        Op::Close { id } if id == "a" => Err("busy".into()),
+        Op::Close { .. } => Ok(()),
+        _ => panic!("must not create a replacement after failed close"),
+    });
+    assert!(result.is_err());
+    assert_eq!(*entries.lock(), HashMap::from([("a".into(), original)]));
+}
+
+#[test]
+fn navigation_failure_preserves_a_newer_document_callback() {
+    let entries = Mutex::new(HashMap::from([("a".into(), entry("https://old.example/", true, None))]));
+    let op = Op::Navigate { id: "a".into(), url: "https://next.example/".into() };
+    let _ = apply_plan(&entries, &[op], |_| {
+        let mut map = entries.lock();
+        assert_eq!(map["a"].url, "https://next.example/");
+        map.get_mut("a").unwrap().keep_document("https://kept.example/".into(), 2);
+        Err("late response".into())
+    });
+    assert_eq!(entries.lock()["a"].url, "https://kept.example/");
+}
+
+#[test]
+fn partially_created_pane_is_closed_before_retry() {
+    let entries = Mutex::new(HashMap::new());
+    let specs = [spec("a", "https://new.example/", Some(rect(0.0)))];
+    let ops = plan(&entries.lock(), &specs, FALLBACK);
+    let mut cleanup = false;
+    let _ = apply_plan(&entries, &ops, |op| {
+        cleanup |= matches!(op, Op::Close { .. });
+        Err("failed".into())
+    });
+    assert!(cleanup);
+    let retry = plan(&entries.lock(), &specs, FALLBACK);
+    assert!(matches!(retry.as_slice(), [Op::Close { .. }, Op::Create { .. }]));
+}
 
 #[test]
 fn validate_normalises_and_rejects() {
@@ -83,6 +150,7 @@ fn page_commands_need_the_secret_token() {
     assert_eq!(d("kuzgun-cmd://deadbeef/key?k=ghost"), NavDecision::Block);
     assert_eq!(d("kuzgun-cmd:///key?k=ghost"), NavDecision::Block);
     assert_eq!(d(&format!("kuzgun-cmd://{TOKEN}/format-disk")), NavDecision::Block);
+    assert_eq!(d(&format!("kuzgun-cmd://{TOKEN}/behind")), NavDecision::Command(PaneCommand::Behind));
     assert_eq!(d(&format!("kuzgun-cmd://{TOKEN}/ring?x=NaN&y=1")), NavDecision::Block);
     assert_eq!(d(&format!("kuzgun-cmd://{TOKEN}/ring?x=1")), NavDecision::Block);
 }
@@ -284,8 +352,13 @@ fn events_serialise_with_a_kind_tag() {
     assert_eq!(serde_json::to_string(&PaneEvent::Ghost).unwrap(), r#"{"kind":"ghost"}"#);
     let key = PaneEvent::Shortcut { id: "a".into(), action: Shortcut::NextTab };
     assert_eq!(serde_json::to_string(&key).unwrap(), r#"{"kind":"shortcut","id":"a","action":"next_tab"}"#);
-    let open = PaneEvent::OpenTab { id: "a".into(), url: "u".into() };
-    assert_eq!(serde_json::to_string(&open).unwrap(), r#"{"kind":"open_tab","id":"a","url":"u"}"#);
+    let open = PaneEvent::OpenTab { id: "a".into(), url: "u".into(), behind: true };
+    assert_eq!(serde_json::to_string(&open).unwrap(), r#"{"kind":"open_tab","id":"a","url":"u","behind":true}"#);
+    // One press speaks for one window of its own page.
+    middle_pressed("a");
+    assert!(!take_middle("b"));
+    assert!(take_middle("a"));
+    assert!(!take_middle("a"));
     let failed = PaneEvent::LoadError { id: "a".into(), url: "u".into(), code: "dns".into() };
     assert_eq!(serde_json::to_string(&failed).unwrap(), r#"{"kind":"load_error","id":"a","url":"u","code":"dns"}"#);
     let full = PaneEvent::Fullscreen { id: "a".into(), on: true };
@@ -316,4 +389,63 @@ fn a_tab_may_be_made_louder_than_the_page_but_only_up_to_three_times() {
     let panes = Panes::default();
     assert!(panes.set_audio("tab1", AudioLevel { muted: false, volume: 300 }).is_ok());
     assert!(panes.set_audio("tab1", AudioLevel { muted: false, volume: 301 }).is_err());
+}
+
+#[test]
+#[ignore = "local planning benchmark"]
+fn measure_sync_planning() {
+    use std::{hint::black_box, time::Instant};
+    for count in [1, 24] {
+        let address = format!("https://example.test/{}", "a".repeat(512));
+        let specs: Vec<_> = (0..count).map(|n| spec(&format!("t{n}"), &address, None)).collect();
+        let entries = Mutex::new(specs.iter().map(|s| (s.id.clone(), entry(&address, false, None))).collect::<HashMap<_, _>>());
+        for (name, wanted) in [("unchanged", specs.as_slice()), ("close", &[][..])] {
+            let mut times = [0; 5];
+            for elapsed in &mut times {
+                let start = Instant::now();
+                for _ in 0..1000 {
+                    let snapshot = entries.lock();
+                    black_box(plan(&snapshot, black_box(wanted), rect(0.0)));
+                }
+                *elapsed = start.elapsed().as_micros();
+            }
+            times.sort_unstable();
+            println!("{name} {count} panes: {} us per 1000", times[2]);
+        }
+    }
+}
+
+#[cfg(windows)]
+#[test]
+fn continuity_only_for_the_last_ordinary_controller() {
+    let mut entries = HashMap::new();
+    let close = [Op::Close { id: "a".into() }];
+    let ordinary = entry("https://example.test/", true, None);
+    for (private, container, tunnel) in [(true, "", ""), (false, "work", ""), (false, "", "route")] {
+        entries.insert("a".into(), PaneEntry {
+            private, container: container.into(), tunnel: tunnel.into(), ..ordinary.clone()
+        });
+        assert!(!session::closes_last_normal(&entries, &close, false));
+    }
+    entries.insert("a".into(), ordinary.clone());
+    assert!(!session::closes_last_normal(&entries, &close, true));
+    assert!(!session::closes_last_normal(&entries, &[], false));
+    assert!(session::closes_last_normal(&entries, &close, false));
+    entries.insert("b".into(), ordinary);
+    assert!(!session::closes_last_normal(&entries, &close, false));
+}
+
+#[test]
+fn direct_dns_respects_native_pane_privacy() {
+    let panes = Panes::default();
+    assert!(!panes.allows_direct_dns(""));
+    assert!(panes.allows_direct_dns("new"));
+    let mut page = entry("https://example.org", true, None);
+    page.private = true;
+    panes.entries.lock().insert("private".into(), page);
+    let mut routed = entry("https://example.org", true, None);
+    routed.tunnel = "route".into();
+    panes.entries.lock().insert("routed".into(), routed);
+    assert!(!panes.allows_direct_dns("private"));
+    assert!(!panes.allows_direct_dns("routed"));
 }

@@ -3,8 +3,9 @@
 // user's machines.
 
 import { tx } from '../lib/lang';
-import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
-import { activeTab, useUI } from '../store';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { part } from '../lib/part';
+import { activeTab, useUI, vaultTurn } from '../store';
 import { bridge } from '../lib/bridge';
 import { parseVoiceCommand } from '../lib/ai';
 import * as session from '../lib/aiSession';
@@ -18,7 +19,7 @@ import { Skeleton } from '../features/panel/parts';
 const EMPTY: LocalConfig = { ai_endpoint: 'http://127.0.0.1:11434', ai_model: '', ai_embed_model: '', speech_endpoint: '', speech_model: '', ffmpeg: '' };
 
 const heading = 'telemetry mb-1 mt-4 text-ink-dim';
-const ModelHub = lazy(() => import('../features/hub/ModelHub'));
+const ModelHub = part(() => import('../features/hub/ModelHub'));
 
 /** Where the model runs; closed once it works. */
 function Servers() {
@@ -46,9 +47,10 @@ function Servers() {
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
+    const keep = vaultTurn();
     try {
       const vault = await bridge.localConfigSet(config);
-      useUI.setState({ vault });
+      if (!keep(vault)) return;
       setConfig(vault.data.local);
       await check();
     } catch (err) {
@@ -72,9 +74,7 @@ function Servers() {
         </Button>
       </div>
       {hub && (
-        <Suspense fallback={<Skeleton label={tx('Yükleniyor…')} />}>
           <ModelHub onChange={() => void check()} />
-        </Suspense>
       )}
       {open && (
         <form onSubmit={(e) => void save(e)} className="mt-2 flex flex-col gap-2">
@@ -180,7 +180,7 @@ function PageNotes({ url, title }: { url: string; title: string }) {
 
   return (
     <section>
-      <h3 className={heading}>{tx('BU SAYFANIN NOTLARI')}</h3>
+      <h3 className={heading}>{tx('Bu sayfanın notları')}</h3>
       <ul className="space-y-1">
         {notes.map((n) => (
           <li key={n.id} className="flex items-start gap-2 rounded-md border border-line p-2 text-[13px]">
@@ -220,7 +220,7 @@ export default function AiDrawer() {
   const tab = useUI(activeTab);
   const busy = useAi((s) => s.busy);
   const error = useAi((s) => s.error);
-  const answer = useAi((s) => s.answer);
+  const found = useAi((s) => s.answer);
   const captionsTab = useAi((s) => s.captionsTab);
   const handsFree = useAi((s) => s.handsFree);
   const chat = useAi((s) => (tab ? s.chats[tab.id] : undefined));
@@ -231,6 +231,8 @@ export default function AiDrawer() {
   const url = tab?.url && /^https?:/.test(tab.url) && !tab.error ? tab.url : '';
   const turns = chat && chat.url === url ? chat.turns : [];
   const idle = !!url && !busy;
+  // An answer that came late, or was left behind, belongs to its own page.
+  const answer = found && (!found.url || (found.tabId === tab?.id && found.url === url)) ? found : null;
 
   const send = (e: FormEvent) => {
     e.preventDefault();
@@ -249,7 +251,7 @@ export default function AiDrawer() {
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
         <Servers />
 
-        <h3 className={heading}>{tx('BU SAYFA')}</h3>
+        <h3 className={heading}>{tx('Bu sayfa')}</h3>
         <div className="flex flex-wrap gap-2">
           <Button disabled={!idle} onClick={() => void session.summarize()}>
             {tx('Özetle')}
@@ -265,7 +267,14 @@ export default function AiDrawer() {
           </Button>
         </div>
 
-        {busy && <Skeleton label={busy} shown />}
+        {busy && (
+          <>
+            <Skeleton label={busy} shown />
+            <Button variant="quiet" className="mt-1" onClick={session.giveUp}>
+              {tx('Vazgeç')}
+            </Button>
+          </>
+        )}
         {error && (
           <p role="alert" className="mt-2 text-[13px] text-danger-ink">
             {error}
@@ -276,7 +285,7 @@ export default function AiDrawer() {
           <AnswerCard answer={answer} busy={!!busy} onClose={() => useAi.setState({ answer: null })} onMoments={() => void session.keyMoments(answer.text)} />
         )}
 
-        <h3 className={heading}>{tx('SAYFAYA SOR')}</h3>
+        <h3 className={heading}>{tx('Sayfaya sor')}</h3>
         <ul className="space-y-2" aria-live="polite">
           {turns.map((t, i) => (
             <li
@@ -295,7 +304,7 @@ export default function AiDrawer() {
           </Button>
         </form>
 
-        <h3 className={heading}>{tx('VİDEO VE SES')}</h3>
+        <h3 className={heading}>{tx('Video ve ses')}</h3>
         <Switch
           label={tx('Canlı altyazı')}
           description={tx('Sayfada oynayan videonun sözlerini altında gösterir.')}
@@ -313,7 +322,7 @@ export default function AiDrawer() {
           {tx('Dosyadan altyazı çıkar')}
         </Button>
 
-        <h3 className={heading}>{tx('SESLİ KOMUT')}</h3>
+        <h3 className={heading}>{tx('Sesli komut')}</h3>
         <p className="mb-2 text-xs text-ink-dim">
           {tx('“Hava durumu ara”, “sayfayı özetle”, “yeni sekme”, “sekmeyi kapat”, “geri git” diyebilirsiniz.')}
         </p>

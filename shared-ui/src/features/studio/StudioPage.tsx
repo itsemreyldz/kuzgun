@@ -1,24 +1,30 @@
 // `kuzgun://studio`: tools for documents and developers. Each part is loaded when opened.
 
-import { lazy, Suspense, useState } from 'react';
+import { useState, type ComponentType } from 'react';
+import { part } from '../../lib/part';
 import { mark, tx } from '../../lib/lang';
+import { keptDrawing } from '../draw/kept';
+
+/** Only the PDF part has something to hand to the drawing part. */
+type Part = ComponentType<{ toDrawing?: () => void }>;
 
 const SECTIONS = [
-  { id: 'pdf', name: mark('PDF'), Body: lazy(() => import('./PdfStudio')) },
-  { id: 'data', name: mark('Veri'), Body: lazy(() => import('./DataReader')) },
-  { id: 'api', name: mark('API'), Body: lazy(() => import('./ApiStation')) },
-  { id: 'record', name: mark('Kayıt'), Body: lazy(() => import('./Recorder')) },
-  { id: 'proof', name: mark('Kanıt'), Body: lazy(() => import('./Proof')) },
+  { id: 'pdf', name: mark('PDF'), Body: part(() => import('./PdfStudio')) },
+  { id: 'draw', name: mark('Çizim'), Body: part(() => import('../draw/DrawStudio')) },
+  { id: 'data', name: mark('Veri'), Body: part(() => import('./DataReader')) },
+  { id: 'api', name: mark('API'), Body: part(() => import('./ApiStation')) },
+  { id: 'record', name: mark('Kayıt'), Body: part(() => import('./Recorder')) },
+  { id: 'proof', name: mark('Kanıt'), Body: part(() => import('./Proof')) },
 ] as const;
 
 export default function StudioPage() {
-  const [section, setSection] = useState<(typeof SECTIONS)[number]['id']>('pdf');
-  const { Body } = SECTIONS.find((s) => s.id === section)!;
+  const [section, setSection] = useState<(typeof SECTIONS)[number]['id']>(() => (keptDrawing() ? 'draw' : 'pdf'));
+  const Body = SECTIONS.find((s) => s.id === section)!.Body as Part;
   return (
     <section data-testid="studio" aria-label={tx('Stüdyo')} className="h-full w-full overflow-y-auto bg-obsidian">
-      <div className="mx-auto max-w-4xl px-6 py-5">
-        <h1 className="text-lg font-semibold">{tx('Stüdyo')}</h1>
-        <div role="tablist" aria-label={tx('Stüdyo')} className="my-3 flex flex-wrap gap-1 border-b border-line pb-2">
+      <div className={`mx-auto px-6 py-5 ${section === 'draw' ? 'max-w-[1600px]' : 'max-w-4xl'}`}>
+        <h1 className="text-[1.75rem] font-semibold tracking-tight">{tx('Stüdyo')}</h1>
+        <div role="tablist" aria-label={tx('Stüdyo')} className="kz-segments my-4">
           {SECTIONS.map((s) => (
             <button
               key={s.id}
@@ -26,15 +32,13 @@ export default function StudioPage() {
               role="tab"
               aria-selected={section === s.id}
               onClick={() => setSection(s.id)}
-              className={`min-h-8 cursor-pointer rounded-md px-3 text-[13px] ${section === s.id ? 'bg-accent/15 text-accent' : 'text-ink-dim hover:text-ink'}`}
+              className="kz-segment"
             >
               {tx(s.name)}
             </button>
           ))}
         </div>
-        <Suspense fallback={null}>
-          <Body />
-        </Suspense>
+          <Body toDrawing={() => setSection('draw')} />
       </div>
     </section>
   );

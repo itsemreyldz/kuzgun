@@ -18,7 +18,7 @@ export default function FocusChip() {
   const minutes = Math.max(1, Math.ceil((until - now) / 60_000));
   return (
     <button type="button" onClick={() => openAddon('focus')} className="telemetry shrink-0 cursor-pointer rounded border border-accent/50 px-1.5 text-accent">
-      {phase === 'work' ? tx('ODAK • {0} DK', minutes) : tx('MOLA • {0} DK', minutes)}
+      {phase === 'work' ? tx('Odak • {0} dk', minutes) : tx('Mola • {0} dk', minutes)}
     </button>
   );
 }

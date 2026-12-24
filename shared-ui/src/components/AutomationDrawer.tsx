@@ -2,7 +2,7 @@
 
 import { tx, mark } from '../lib/lang';
 import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
-import { activeTab, useUI } from '../store';
+import { activeTab, useUI, vaultTurn } from '../store';
 import { bridge, toCmdError } from '../lib/bridge';
 import { errorText } from '../i18n';
 import type { WatchTarget, Watcher } from '../lib/types';
@@ -88,7 +88,7 @@ function Watchers() {
 
   return (
     <section aria-label={tx('Değişim gözcüsü')}>
-      <h3 className={heading}>{tx('DEĞİŞİM GÖZCÜSÜ')}</h3>
+      <h3 className={heading}>{tx('Değişim gözcüsü')}</h3>
       {target ? (
         <WatchForm
           target={target}
@@ -156,9 +156,9 @@ function Macros() {
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
+    const keep = vaultTurn();
     try {
-      const vault = await bridge.macroSave({ name, urls, split, screen });
-      useUI.setState({ vault });
+      if (!keep(await bridge.macroSave({ name, urls, split, screen }))) return;
       setName('');
       say(tx('Makro kaydedildi.'));
     } catch (err) {
@@ -168,7 +168,7 @@ function Macros() {
 
   return (
     <section aria-label={tx('Makrolar')}>
-      <h3 className={heading}>{tx('MAKROLAR')}</h3>
+      <h3 className={heading}>{tx('Makrolar')}</h3>
       <ul>
         {macros.map((m, i) => (
           <li key={m.name} className={`${row} flex items-center gap-2`}>
@@ -182,7 +182,7 @@ function Macros() {
             <Button aria-label={tx('{0} makrosunu çalıştır', m.name)} onClick={() => useUI.getState().runMacro(i)}>
               {tx('Aç')}
             </Button>
-            <IconButton label={tx('{0} makrosunu sil', m.name)} onClick={() => void bridge.macroRemove(m.name).then((vault) => useUI.setState({ vault }), complain)}>
+            <IconButton label={tx('{0} makrosunu sil', m.name)} onClick={() => void bridge.macroRemove(m.name).then(vaultTurn(), complain)}>
               <TrashIcon width={13} height={13} />
             </IconButton>
           </li>

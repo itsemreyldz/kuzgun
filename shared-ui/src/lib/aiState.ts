@@ -6,6 +6,8 @@ import type * as ai from './ai';
 
 export interface Answer {
   tabId: string;
+  /** The page it is about: shown beside that page only. Without one it is about a file. */
+  url?: string;
   title: string;
   text: string;
   /** Found by KUZGUN's own word scan, without a model. */

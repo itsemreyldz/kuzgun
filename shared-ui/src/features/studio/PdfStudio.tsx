@@ -1,17 +1,23 @@
-// Highlight, sign and black out a PDF. The pages are drawn on this computer.
+// Highlight, comment, sign, search and black out a PDF. The pages are drawn on this computer.
 
-import { useState, type PointerEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { mark, tx } from '../../lib/lang';
 import { bridge, toCmdError } from '../../lib/bridge';
 import { errorText } from '../../i18n';
 import { stem, toBase64 } from '../../lib/files';
 import { useUI } from '../../store';
-import { Button } from '../../components/ui';
-import { burn, drawn, type Mark, type Point, type Tool } from './marks';
+import { Button, inputClass } from '../../components/ui';
+import { docOfPng } from '../draw/files';
+import * as hist from '../draw/history';
+import { keepDrawing, keptDrawing } from '../draw/kept';
+import { keepPdf, keptPdf, type OpenPdf } from './keptPdf';
+import { burn, drawn, pageList, type Mark, type Tool } from './marks';
+import { Layer } from './PdfLayer';
 
 const TOOLS: { id: Tool; name: string }[] = [
   { id: 'redact', name: mark('Karart') },
   { id: 'highlight', name: mark('Vurgula') },
+  { id: 'note', name: mark('Not') },
   { id: 'ink', name: mark('İmza çiz') },
 ];
 const KINDS: Record<string, string> = {
@@ -28,79 +34,56 @@ const complain = (e: unknown) => {
   const err = toCmdError(e);
   say(errorText(err.code, err.message));
 };
+/** Thrown between two pages when the user stops a long job. */
+class Stopped extends Error {}
 
-interface Open {
-  name: string;
-  data: string;
-  pages: number;
-}
-interface Shown {
-  page: number;
-  png: string;
-}
-
-function Layer({ marks, tool, add }: { marks: Mark[]; tool: Tool; add: (from: Point, path: Point[]) => void }) {
-  const [drag, setDrag] = useState<{ from: Point; path: Point[] } | null>(null);
-  const at = (e: PointerEvent<SVGSVGElement>): Point => {
-    const box = e.currentTarget.getBoundingClientRect();
-    return [(e.clientX - box.left) / (box.width || 1), (e.clientY - box.top) / (box.height || 1)];
-  };
-  const preview = drag ? drawn(tool, 0, drag.from, drag.path) : null;
-  return (
-    <svg
-      data-testid="pdf-layer"
-      viewBox="0 0 1 1"
-      preserveAspectRatio="none"
-      className="absolute inset-0 h-full w-full cursor-crosshair touch-none"
-      onPointerDown={(e) => {
-        e.currentTarget.setPointerCapture?.(e.pointerId);
-        setDrag({ from: at(e), path: [] });
-      }}
-      onPointerMove={(e) => {
-        const point = at(e);
-        setDrag((d) => d && { ...d, path: [...d.path, point] });
-      }}
-      onPointerUp={(e) => {
-        if (drag) add(drag.from, [...drag.path, at(e)]);
-        setDrag(null);
-      }}
-    >
-      {[...marks, ...(preview ? [preview] : [])].map((m, i) =>
-        m.kind === 'ink' ? (
-          <polyline key={i} points={m.points.map((p) => p.join(',')).join(' ')} fill="none" stroke="#0d1a73" strokeWidth={2} vectorEffect="non-scaling-stroke" />
-        ) : (
-          <rect key={i} x={m.x} y={m.y} width={m.w} height={m.h} fill={m.kind === 'redact' ? '#000' : 'rgba(255,217,0,0.4)'} />
-        ),
-      )}
-    </svg>
-  );
-}
-
-export default function PdfStudio() {
-  const [file, setFile] = useState<Open | null>(null);
-  const [shown, setShown] = useState<Shown | null>(null);
-  const [marks, setMarks] = useState<Mark[]>([]);
+export default function PdfStudio({ toDrawing }: { toDrawing?: () => void }) {
+  const [file, setFile] = useState<OpenPdf | null>(() => keptPdf()?.file ?? null);
+  const [shown, setShown] = useState<{ page: number; png: string } | null>(keptPdf);
+  const [h, setH] = useState<hist.History<Mark[]>>(() => keptPdf()?.marks ?? hist.start<Mark[]>([]));
   const [tool, setTool] = useState<Tool>('redact');
   const [busy, setBusy] = useState('');
+  const [ranges, setRanges] = useState('');
+  const [wanted, setWanted] = useState('');
+  const [hits, setHits] = useState<Mark[] | null>(null);
+  const stop = useRef(false);
+  const marks = h.now;
+  const change = (next: Mark[], tag?: string) => setH((old) => hist.push(old, next, tag ?? null));
+
+  // Marks that were not saved wait here while another part of the studio is open.
+  useEffect(() => keepPdf(file && shown && hist.isDirty(h) ? { file, ...shown, marks: h } : null), [file, shown, h]);
 
   const work = async (what: string, job: () => Promise<void>) => {
+    stop.current = false;
     setBusy(what);
     try {
       await job();
     } catch (e) {
-      complain(e);
+      if (e instanceof Stopped) say(tx('Durduruldu; dosyaya bir şey yazılmadı.'));
+      else complain(e);
     } finally {
       setBusy('');
     }
+  };
+  /** One page after another, so that a large document can be stopped in between. */
+  const paged = async (what: string, pages: number[], each: (page: number) => Promise<void>) => {
+    for (const [i, page] of pages.entries()) {
+      if (stop.current) throw new Stopped();
+      if (pages.length > 1) setBusy(`${what} ${i + 1} / ${pages.length}`);
+      await each(page);
+    }
+    if (stop.current) throw new Stopped();
   };
 
   const open = (chosen: File) =>
     work(tx('Açılıyor…'), async () => {
       const data = await toBase64(chosen);
-      const first = await bridge.studioPage(data, 0);
-      setFile({ name: chosen.name, data, pages: first.pages });
+      const [first, signed] = await Promise.all([bridge.studioPage(data, 0), bridge.studioSigned(data).catch(() => false)]);
+      setFile({ name: chosen.name, data, pages: first.pages, signed });
       setShown({ page: 0, png: first.png });
-      setMarks([]);
+      setH(hist.start<Mark[]>([]));
+      setHits(null);
+      setRanges('');
     });
 
   const turn = (page: number) =>
@@ -109,41 +92,79 @@ export default function PdfStudio() {
       setShown({ page, png: next.png });
     });
 
+  const everyPage = () => Array.from({ length: file!.pages }, (_, i) => i);
   const scan = () =>
     work(tx('Taranıyor…'), async () => {
       const found: Mark[] = [];
-      for (let page = 0; page < file!.pages; page++) {
-        const hits = await bridge.studioScan(file!.data, page);
-        found.push(...hits.map((f): Mark => ({ page, kind: 'redact', x: f.x, y: f.y, w: f.w, h: f.h, label: `${tx(KINDS[f.kind]!)}: ${f.text}` })));
-      }
-      setMarks((all) => [...all.filter((m) => !(m.kind !== 'ink' && m.label)), ...found]);
+      await paged(tx('Taranıyor…'), everyPage(), async (page) => {
+        const seen = await bridge.studioScan(file!.data, page);
+        found.push(...seen.map((f): Mark => ({ page, kind: 'redact', x: f.x, y: f.y, w: f.w, h: f.h, label: `${tx(KINDS[f.kind]!)}: ${f.text}` })));
+      });
+      change([...marks.filter((m) => !(m.kind === 'redact' && m.label)), ...found]);
       say(found.length ? tx('{0} yer işaretlendi; kaydetmeden önce gözden geçirin.', found.length) : tx('Hassas bilgi bulunamadı; elle de işaretleyebilirsiniz.'));
     });
 
+  const search = () =>
+    work(tx('Aranıyor…'), async () => {
+      const found: Mark[] = [];
+      await paged(tx('Aranıyor…'), everyPage(), async (page) => {
+        found.push(...(await bridge.studioFind(file!.data, page, wanted)).map((p): Mark => ({ page, kind: 'highlight', ...p })));
+      });
+      setHits(found);
+      const first = found[0];
+      if (first && first.page !== shown!.page) setShown({ page: first.page, png: (await bridge.studioPage(file!.data, first.page)).png });
+    });
+  const take = (kind: 'highlight' | 'redact') => {
+    change([...marks, ...(hits ?? []).map((m): Mark => ({ ...m, kind, ...(kind === 'redact' && { label: wanted.trim() }) }) as Mark)]);
+    setHits(null);
+  };
+
   const redacting = marks.some((m) => m.kind === 'redact');
+  const chosen = file ? pageList(ranges, file.pages) : null;
+  const written = marks.filter((m) => m.kind !== 'note' || m.text.trim());
   const save = () =>
     work(tx('Kaydediliyor…'), async () => {
       const name = `${stem(file!.name)} ${tx('işaretli')}`;
+      const kept = written.filter((m) => chosen!.includes(m.page));
       let saved: string | null;
-      if (redacting) {
-        const pages = [];
-        for (let page = 0; page < file!.pages; page++) {
+      if (kept.some((m) => m.kind === 'redact')) {
+        const pages: { jpeg: string; width: number; height: number }[] = [];
+        await paged(tx('Kaydediliyor…'), chosen!, async (page) => {
           const drawnPage = await bridge.studioPage(file!.data, page);
-          const jpeg = await burn(drawnPage.png, marks.filter((m) => m.page === page));
+          const jpeg = await burn(drawnPage.png, kept.filter((m) => m.page === page));
           pages.push({ jpeg, width: drawnPage.width, height: drawnPage.height });
-        }
+        });
         saved = await bridge.studioFlatten(pages, name);
       } else {
-        const over = marks.map((m) => (m.kind === 'ink' ? m : { page: m.page, kind: m.kind, x: m.x, y: m.y, w: m.w, h: m.h }));
-        saved = await bridge.studioAnnotate(file!.data, over, name);
+        const over = kept.map((m) => (m.kind === 'ink' || m.kind === 'note' ? m : { page: m.page, kind: m.kind, x: m.x, y: m.y, w: m.w, h: m.h }));
+        saved = await bridge.studioAnnotate(file!.data, over, name, ranges.trim() || null);
       }
-      if (saved) say(tx('Kaydedildi: {0}', saved));
+      if (!saved) return;
+      setH((old) => ({ ...old, saved: old.now }));
+      say(tx('Kaydedildi: {0}', saved));
+    });
+
+  const draw = () =>
+    work(tx('Açılıyor…'), async () => {
+      const there = keptDrawing();
+      if (there && hist.isDirty(there.history)) return say(tx('Önce Çizim bölümündeki açık çizimi kaydedin veya kapatın.'));
+      keepDrawing({ history: hist.start(await docOfPng(shown!.png)), name: `${stem(file!.name)} ${shown!.page + 1}` });
+      toDrawing?.();
     });
 
   const here = shown ? marks.filter((m) => m.page === shown.page) : [];
+  const nameOf = (m: Mark) => (m.kind === 'note' ? tx('Not') : m.kind !== 'ink' && m.label ? m.label : tx(TOOLS.find((t) => t.id === m.kind)!.name));
   return (
     <div className="space-y-3">
-      <label className="block cursor-pointer rounded-md border border-dashed border-line-strong p-3 text-center text-[13px] text-ink-dim hover:bg-wash/5">
+      <label
+        className="block cursor-pointer rounded-xl border border-dashed border-line-strong p-3 text-center text-[13px] text-ink-dim hover:bg-wash/5"
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => {
+          e.preventDefault();
+          const dropped = e.dataTransfer.files[0];
+          if (dropped) void open(dropped);
+        }}
+      >
         {file ? file.name : tx('PDF seçin veya sürükleyin')}
         <input
           type="file"
@@ -151,9 +172,9 @@ export default function PdfStudio() {
           accept="application/pdf,.pdf"
           className="sr-only"
           onChange={(e) => {
-            const chosen = e.target.files?.[0];
+            const picked = e.target.files?.[0];
             e.target.value = '';
-            if (chosen) void open(chosen);
+            if (picked) void open(picked);
           }}
         />
       </label>
@@ -169,8 +190,11 @@ export default function PdfStudio() {
             <Button disabled={!!busy} onClick={() => void scan()}>
               {tx('Hassas bilgileri bul')}
             </Button>
-            <Button disabled={!marks.length} onClick={() => setMarks((all) => all.slice(0, -1))}>
+            <Button disabled={!h.past.length} onClick={() => setH(hist.undo)}>
               {tx('Geri al')}
+            </Button>
+            <Button disabled={!h.next.length} onClick={() => setH(hist.redo)}>
+              {tx('Yinele')}
             </Button>
             <span className="mx-1 flex items-center gap-1">
               <Button disabled={!!busy || shown.page === 0} aria-label={tx('Önceki sayfa')} onClick={() => void turn(shown.page - 1)}>
@@ -181,24 +205,76 @@ export default function PdfStudio() {
                 →
               </Button>
             </span>
-            <Button variant="primary" disabled={!!busy || !marks.length} onClick={() => void save()}>
+            {toDrawing && (
+              <Button disabled={!!busy} onClick={() => void draw()}>
+                {tx('Sayfayı çiz')}
+              </Button>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <form
+              role="search"
+              className="flex min-w-56 flex-1 items-center gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (wanted.trim() && !busy) void search();
+              }}
+            >
+              <input
+                type="search"
+                aria-label={tx('Belgede ara')}
+                placeholder={tx('Belgede ara')}
+                value={wanted}
+                onChange={(e) => {
+                  setWanted(e.target.value);
+                  setHits(null);
+                }}
+                className={inputClass}
+              />
+              <Button type="submit" disabled={!!busy || !wanted.trim()}>
+                {tx('Bul')}
+              </Button>
+            </form>
+            <input
+              aria-label={tx('Kopyaya girecek sayfalar')}
+              title={tx('Kopyaya girecek sayfalar')}
+              placeholder={tx('Tüm sayfalar, ya da 1-3, 5')}
+              aria-invalid={!chosen}
+              value={ranges}
+              onChange={(e) => setRanges(e.target.value)}
+              className={`${inputClass} !w-52`}
+            />
+            <Button variant="primary" disabled={!!busy || !chosen || (!written.length && !ranges.trim())} onClick={() => void save()}>
               {tx('Kopyayı kaydet')}
             </Button>
           </div>
+          {hits && (
+            <p role="status" className="flex flex-wrap items-center gap-2 text-[13px]">
+              {hits.length ? tx('{0} yerde bulundu.', hits.length) : tx('Bulunamadı. Sayfalar okunarak aranır; çok küçük yazı atlanabilir.')}
+              {hits.length > 0 && <Button onClick={() => take('highlight')}>{tx('Hepsini vurgula')}</Button>}
+              {hits.length > 0 && <Button onClick={() => take('redact')}>{tx('Hepsini karart')}</Button>}
+            </p>
+          )}
+          {file.signed && <p className="text-xs text-warn">{tx('Bu belge imzalı. Kaydedilen kopyada imza geçersiz olur; asıl dosya değişmez.')}</p>}
           {redacting && <p className="text-xs text-warn">{tx('Karartma var: kopyanın sayfaları resme çevrilir, gizlenen yazı dosyada kalmaz.')}</p>}
           {busy && (
-            <p role="status" className="text-xs text-ink-dim">
+            <p role="status" className="flex items-center gap-2 text-xs text-ink-dim">
               {busy}
+              {/\d \/ \d/.test(busy) && (
+                <Button className="!min-h-7 !px-2 !text-xs" onClick={() => (stop.current = true)}>
+                  {tx('Durdur')}
+                </Button>
+              )}
             </p>
           )}
           <div className="relative mx-auto w-full max-w-3xl border border-line bg-white select-none">
             <img src={`data:image/png;base64,${shown.png}`} alt={tx('{0}. sayfa', shown.page + 1)} className="block w-full" draggable={false} />
             <Layer
-              marks={here}
+              marks={[...here, ...(hits ?? []).filter((m) => m.page === shown.page)]}
               tool={tool}
               add={(from, path) => {
                 const made = drawn(tool, shown.page, from, path);
-                if (made) setMarks((all) => [...all, made]);
+                if (made) change([...marks, made]);
               }}
             />
           </div>
@@ -206,8 +282,21 @@ export default function PdfStudio() {
             <ul aria-label={tx('Bu sayfadaki işaretler')} className="text-xs">
               {here.map((m, i) => (
                 <li key={i} className="flex items-center justify-between gap-2 border-b border-line py-1">
-                  <span className="min-w-0 break-all">{m.kind !== 'ink' && m.label ? m.label : tx(TOOLS.find((t) => t.id === m.kind)!.name)}</span>
-                  <Button variant="quiet" onClick={() => setMarks((all) => all.filter((other) => other !== m))}>
+                  {m.kind === 'note' ? (
+                    <textarea
+                      aria-label={tx('Not')}
+                      autoFocus={!m.text}
+                      rows={2}
+                      maxLength={5000}
+                      value={m.text}
+                      onChange={(e) => change(marks.map((other) => (other === m ? { ...m, text: e.target.value } : other)), `note:${marks.indexOf(m)}`)}
+                      onBlur={() => setH(hist.seal)}
+                      className={`${inputClass} py-1.5`}
+                    />
+                  ) : (
+                    <span className="min-w-0 break-all">{nameOf(m)}</span>
+                  )}
+                  <Button variant="quiet" aria-label={tx('Kaldır: {0}', nameOf(m))} onClick={() => change(marks.filter((other) => other !== m))}>
                     {tx('Kaldır')}
                   </Button>
                 </li>

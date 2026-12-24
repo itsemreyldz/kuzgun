@@ -26,13 +26,19 @@ struct Cookie {
 }
 
 /// Remove what the sites in `keys` keep in one profile. Blocks; not for the main thread.
-fn wipe(app: &AppHandle, keys: &[String], container: &str, seen: &[String]) -> CmdResult<()> {
+pub(crate) fn wipe(app: &AppHandle, keys: &[String], container: &str, seen: &[String]) -> CmdResult<()> {
     let _one = ONE_AT_A_TIME.lock();
     let state = app.state::<AppState>();
     let cleaner = panes::cleaner(app, &state, container, CLEANERS.fetch_add(1, Ordering::SeqCst))?;
     let done = wipe_with(&cleaner, keys, seen);
     let _ = cleaner.close();
     done
+}
+
+/// How many cookies the site `key` has in the profile of this page.
+pub(crate) fn cookies_of(wv: &tauri::Webview, key: &str) -> CmdResult<usize> {
+    let jar: Jar = serde_json::from_str(&tools::devtools(wv, "Network.getAllCookies", "{}".into())?).map_err(CmdError::internal)?;
+    Ok(jar.cookies.iter().filter(|c| privacy::cookie_belongs(&c.domain, key)).count())
 }
 
 fn wipe_with(wv: &tauri::Webview, keys: &[String], seen: &[String]) -> CmdResult<()> {

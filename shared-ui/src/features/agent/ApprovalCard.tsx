@@ -41,7 +41,7 @@ const question = (a: Approval) =>
 export default function ApprovalCard({ request, answer }: { request: Approval; answer: (yes: boolean) => void }) {
   return (
     <div role="alertdialog" aria-label={tx('Onay gerekiyor')} className="mx-4 my-3 rounded-lg border border-warn bg-warn/10 p-3">
-      <p className="telemetry text-warn">{tx('ONAY GEREKİYOR')}</p>
+      <p className="telemetry text-warn">{tx('Onay gerekiyor')}</p>
       <p className="mt-1 text-[13px] break-words">{question(request)}</p>
       {request.value !== undefined && <p className="mt-1 max-h-24 overflow-y-auto rounded border border-line bg-obsidian p-2 font-mono text-xs break-all">{request.value}</p>}
       {request.url && <p className="mt-1 max-h-24 overflow-y-auto font-mono text-xs break-all text-ink-dim">{request.url}</p>}

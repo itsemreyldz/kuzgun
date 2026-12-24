@@ -8,7 +8,8 @@ import { bridge } from '../lib/bridge';
 import { add, fromDrop, item } from '../lib/basket';
 import { sentences } from '../lib/readAloud';
 import { fit, sizeText } from '../lib/files';
-import { arrowHead, rectOf } from '../lib/marks';
+import { headOf } from '../features/draw/render';
+import { around } from '../features/draw/model';
 import { makeTab, resetUIForTests, useUI } from '../store';
 import { makeVault, resetBridgeMock, STATS } from '../test/bridgeMock';
 import type { MediaPlayer, Tab } from '../lib/types';
@@ -89,7 +90,7 @@ describe('basket', () => {
     ui().applyPaneEvent({ kind: 'menu', id: 'a', action: 'basket', value: 'https://a.example/foto.png' });
     expect(ui().toast).toBe('Sepete eklendi.');
     render(<BasketDrawer />);
-    expect(screen.getByTestId('basket-item').textContent).toContain('GÖRSEL');
+    expect(screen.getByTestId('basket-item').textContent).toContain('Resim');
     await act(async () => ui().setGhost(true));
     expect(ui().basket).toEqual([]);
   });
@@ -123,8 +124,8 @@ describe('file station', () => {
 
 describe('screenshot marks', () => {
   it('works out boxes and arrow heads from a drag in any direction', () => {
-    expect(rectOf({ pen: 'blur', x1: 50, y1: 40, x2: 10, y2: 20 })).toEqual({ x: 10, y: 20, w: 40, h: 20 });
-    const [a, c] = arrowHead({ pen: 'arrow', x1: 0, y1: 0, x2: 100, y2: 0 }, 10);
+    expect(around([[50, 40], [10, 20]])).toEqual({ x: 10, y: 20, w: 40, h: 20 });
+    const [a, c] = headOf([0, 0], [100, 0], 10);
     expect(a![0]).toBeLessThan(100);
     expect(Math.sign(a![1])).toBe(-Math.sign(c![1]));
   });

@@ -2,7 +2,7 @@
 // one of these features is used; nothing here runs by itself.
 
 import { tx } from './lang';
-import { useAi, type Answer } from './aiState';
+import { useAi, type Answer, type Session } from './aiState';
 import { activeTab, useUI } from '../store';
 import { errorText } from '../i18n';
 import { bridge, toCmdError } from './bridge';
@@ -24,17 +24,31 @@ const message = (e: unknown) => {
 
 const toast = (text: string) => useUI.setState({ toast: text });
 
-/** One piece of work at a time, with its progress and failure on screen. */
-async function work(label: string, job: () => Promise<void>): Promise<void> {
+type Put = typeof useAi.setState;
+/** Goes up when the vault locks or the panic screen comes: what was asked before that has nobody to tell. */
+let era = 0;
+
+/** One piece of work at a time, with its progress and failure on screen. What it finds out is written through `put`. */
+async function work(label: string, job: (put: Put) => Promise<void>): Promise<void> {
   if (useAi.getState().busy) return;
-  useAi.setState({ busy: label, error: null });
+  const mine = era;
+  const put = ((patch: Partial<Session>) => {
+    if (mine === era) useAi.setState(patch);
+  }) as Put;
+  put({ busy: label, error: null });
   try {
-    await job();
+    await job(put);
   } catch (e) {
-    useAi.setState({ error: message(e) });
+    put({ error: message(e) });
   } finally {
-    useAi.setState({ busy: null });
+    put({ busy: null });
   }
+}
+
+/** Stop waiting for the model. An answer that still comes is thrown away. */
+export function giveUp(): void {
+  era++;
+  useAi.setState({ busy: null, error: null });
 }
 
 function page(): { id: string; url: string } | null {
@@ -52,17 +66,17 @@ async function readPage(id: string): Promise<{ title: string; text: string }> {
 export function summarize(): Promise<void> {
   const tab = page();
   if (!tab) return Promise.resolve();
-  return work(tx('Sayfa özetleniyor…'), async () => {
+  return work(tx('Sayfa özetleniyor…'), async (put) => {
     const doc = await readPage(tab.id);
     const text = await ask(ai.summaryMessages(doc.title, doc.text));
-    useAi.setState({ answer: { tabId: tab.id, title: tx('Özet'), text } });
+    put({ answer: { tabId: tab.id, url: tab.url, title: tx('Özet'), text } });
   });
 }
 
 export function checkTerms(): Promise<void> {
   const tab = page();
   if (!tab) return Promise.resolve();
-  return work(tx('Koşullar taranıyor…'), async () => {
+  return work(tx('Koşullar taranıyor…'), async (put) => {
     const doc = await readPage(tab.id);
     let text: string;
     let scanned = false;
@@ -74,21 +88,22 @@ export function checkTerms(): Promise<void> {
       text = scanTerms(doc.text);
       scanned = true;
     }
-    useAi.setState({ answer: { tabId: tab.id, title: tx('Koşullarda dikkat edilecekler'), text, scanned } });
+    put({ answer: { tabId: tab.id, url: tab.url, title: tx('Koşullarda dikkat edilecekler'), text, scanned } });
   });
 }
 
 export function translatePage(): Promise<void> {
   const tab = page();
   if (!tab) return Promise.resolve();
-  return work(tx('Sayfa çevriliyor…'), async () => {
+  return work(tx('Sayfa çevriliyor…'), async (put) => {
+    const mine = era;
     await bridge.paneTool(tab.id, 'clearTranslations');
     const parts = ai.batches(await bridge.paneTool<string[]>(tab.id, 'paragraphs'));
     for (const [i, part] of parts.entries()) {
-      useAi.setState({ busy: tx('Sayfa çevriliyor… {0}/{1}', i + 1, parts.length) });
+      put({ busy: tx('Sayfa çevriliyor… {0}/{1}', i + 1, parts.length) });
       const translated = await ai.translateBatch(part.texts, ask);
       // The user moved on: stop rather than write into another page.
-      if (useUI.getState().tabs.find((t) => t.id === tab.id)?.url !== tab.url) return;
+      if (mine !== era || useUI.getState().tabs.find((t) => t.id === tab.id)?.url !== tab.url) return;
       await bridge.paneTool(tab.id, 'insertTranslations', [part.from, translated]);
     }
   });
@@ -106,10 +121,10 @@ export function question(text: string): Promise<void> {
   const tab = page();
   const asked = text.trim();
   if (!tab || !asked) return Promise.resolve();
-  return work(tx('Yanıt bekleniyor…'), async () => {
+  return work(tx('Yanıt bekleniyor…'), async (put) => {
     const known = useAi.getState().chats[tab.id];
     const history = known?.url === tab.url ? known.turns : [];
-    const keep = (turns: ai.Turn[]) => useAi.setState((s) => ({ chats: { ...s.chats, [tab.id]: { url: tab.url, turns } } }));
+    const keep = (turns: ai.Turn[]) => put({ chats: { ...useAi.getState().chats, [tab.id]: { url: tab.url, turns } } });
     keep([...history, { role: 'user', text: asked }]);
     try {
       const doc = await readPage(tab.id);
@@ -165,19 +180,19 @@ export async function stopCaptions(): Promise<void> {
 // ───────────────────────────── files ─────────────────────────────
 
 export function subtitles(): Promise<void> {
-  return work(tx('Altyazı çıkarılıyor… uzun dosyalar dakikalar sürebilir.'), async () => {
+  return work(tx('Altyazı çıkarılıyor… uzun dosyalar dakikalar sürebilir.'), async (put) => {
     const made = await bridge.subtitleFile();
     if (!made) return;
     toast(tx('Altyazı dosyası kaydedildi.'));
     const tabId = useUI.getState().activeTabId ?? '';
-    useAi.setState({ answer: { tabId, title: tx('Altyazı'), text: made.srt } });
+    put({ answer: { tabId, title: tx('Altyazı'), text: made.srt } });
   });
 }
 
 export function keyMoments(srt: string): Promise<void> {
-  return work(tx('Önemli anlar çıkarılıyor…'), async () => {
+  return work(tx('Önemli anlar çıkarılıyor…'), async (put) => {
     const text = await ask(ai.momentsMessages(srt));
-    useAi.setState((s) => ({ answer: { tabId: s.answer?.tabId ?? '', title: tx('Önemli anlar'), text } }));
+    put({ answer: { tabId: useAi.getState().answer?.tabId ?? '', title: tx('Önemli anlar'), text } });
   });
 }
 
@@ -301,6 +316,7 @@ export async function setHandsFree(on: boolean): Promise<void> {
 // Page text, answers and conversations do not outlive the unlocked session.
 useUI.subscribe((s, prev) => {
   if ((s.phase !== 'unlocked' && prev.phase === 'unlocked') || (s.ghost && !prev.ghost)) {
+    era++;
     captionRun++;
     void setHandsFree(false);
     useAi.setState({ busy: null, error: null, answer: null, chats: {}, captionsTab: null });

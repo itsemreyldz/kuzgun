@@ -41,13 +41,13 @@ const complain = (e: unknown) => {
   useUI.getState().showToast(errorText(err.code, err.message));
 };
 
-const size = (bytes: number) => `${(bytes / 1_048_576).toLocaleString(locale(), { maximumFractionDigits: 0 })} MB`;
+const size = (bytes: number) => `${(bytes / 1_048_576).toLocaleString(locale(), { maximumFractionDigits: 0 })} MiB`;
 const percent = (value: number) => `%${value.toLocaleString(locale(), { maximumFractionDigits: 1 })}`;
-const usage = (memory: number, cpu: number) => tx('{0} bellek, {1} işlemci', size(memory), percent(cpu));
+const usage = (memory: number, cpu: number) => tx('{0} ayrılmış özel bellek, {1} işlemci', size(memory), percent(cpu));
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section aria-label={title} className="rounded-lg border border-line bg-surface p-4">
+    <section aria-label={title} className="kz-tray rounded-2xl p-5">
       <h2 className="mb-2 text-sm font-semibold">{title}</h2>
       {children}
     </section>
@@ -67,6 +67,7 @@ function Row({ name, detail, action }: { name: string; detail: string; action?: 
 function Tabs({ health }: { health: Health | null }) {
   const tabs = useUI((s) => s.tabs);
   const visible = useUI(useShallow(visibleIds));
+  const early = useUI((s) => s.onBattery && !!s.vault?.data.settings.battery_saver && !!s.vault.data.settings.memory_saver);
   const pages = tabs.filter((t) => t.url);
   const state = (t: Tab) => {
     if (!isLive(t)) return tx('uyuyor');
@@ -77,6 +78,7 @@ function Tabs({ health }: { health: Health | null }) {
   };
   return (
     <Section title={tx('Sekmeler')}>
+      {early && <p className="mb-2 text-xs text-ink-dim">{tx('Pildesiniz: arkadaki sekmeler en geç 10 dakikada uyur.')}</p>}
       {pages.length === 0 && <p className="text-xs text-ink-dim">{tx('Açık sayfa yok.')}</p>}
       <ul>
         {pages.map((t) => (
@@ -234,7 +236,7 @@ export default function HealthPage() {
     <main data-testid="health" className="h-full overflow-y-auto">
       <div className="mx-auto flex max-w-2xl flex-col gap-4 p-6">
         <header>
-          <h1 className="text-lg font-semibold">{tx('Sistem Durumu')}</h1>
+          <h1 className="text-[1.75rem] font-semibold tracking-tight">{tx('Sistem Durumu')}</h1>
           <p data-testid="health-total" className="font-mono text-xs text-ink-dim">
             {health ? tx('Toplam: {0}', usage(total((p) => p.memory), total((p) => p.cpu))) : tx('ölçülüyor')}
           </p>

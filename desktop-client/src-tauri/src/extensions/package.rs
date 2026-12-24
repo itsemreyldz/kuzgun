@@ -188,33 +188,19 @@ pub(super) fn copy_folder(from: &Path, to: &Path, budget: &mut Budget, depth: us
     Ok(())
 }
 
-/// Where the zip data of a `.zip` or `.crx` starts. CRX signatures are not checked.
-pub(super) fn zip_start(bytes: &[u8]) -> CmdResult<usize> {
-    if !bytes.starts_with(b"Cr24") {
-        return Ok(0);
-    }
-    let word = |at: usize| -> CmdResult<usize> {
-        let four = bytes.get(at..at + 4).ok_or_else(|| archive_error("truncated CRX"))?;
-        Ok(u32::from_le_bytes([four[0], four[1], four[2], four[3]]) as usize)
-    };
-    let start = match word(4)? {
-        3 => 12usize.saturating_add(word(8)?),
-        2 => 16usize.saturating_add(word(8)?).saturating_add(word(12)?),
-        _ => return Err(archive_error("unknown CRX version")),
-    };
-    if start >= bytes.len() {
-        return Err(archive_error("truncated CRX"));
-    }
-    Ok(start)
-}
-
 pub(super) fn unpack(archive: &Path, to: &Path) -> CmdResult<()> {
     let size = fs::metadata(archive).map_err(archive_error)?.len();
     if size > MAX_ARCHIVE_BYTES {
         return Err(too_large());
     }
     let bytes = fs::read(archive).map_err(archive_error)?;
-    let start = zip_start(&bytes)?;
+    let start = if bytes.starts_with(b"Cr24") {
+        crx::verify(&bytes).ok_or_else(|| archive_error("invalid or unsupported CRX signature"))?
+    } else if archive.extension().is_some_and(|e| e.eq_ignore_ascii_case("zip")) && bytes.starts_with(b"PK\x03\x04") {
+        0
+    } else {
+        return Err(archive_error("expected ZIP or signed CRX3"));
+    };
     let mut zip = zip::ZipArchive::new(std::io::Cursor::new(&bytes[start..])).map_err(archive_error)?;
     if zip.len() > MAX_FILES {
         return Err(too_large());

@@ -82,7 +82,7 @@ export default function ModelHub({ onChange }: { onChange: () => void }) {
                   </Button>
                 ) : fetching ? (
                   <>
-                    <progress aria-label={tx('{0} indiriliyor', m.name)} max={100} value={share ?? undefined} className="h-1.5 flex-1 accent-accent" />
+                    <progress aria-label={tx('{0} indiriliyor', m.name)} max={100} value={share ?? undefined} className="h-1.5 flex-1" />
                     <span className="telemetry">{share === null ? '…' : `%${share}`}</span>
                     <Button onClick={() => void bridge.hubCancel()}>{tx('İndirmeyi durdur')}</Button>
                   </>
@@ -96,7 +96,7 @@ export default function ModelHub({ onChange }: { onChange: () => void }) {
                     {tx('Sil')}
                   </Button>
                 )}
-                {hub.running === m.id && <span className="telemetry text-accent">{tx('ÇALIŞIYOR')}</span>}
+                {hub.running === m.id && <span className="telemetry text-accent">{tx('Çalışıyor')}</span>}
               </div>
             </li>
           );

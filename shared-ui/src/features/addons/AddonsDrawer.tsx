@@ -1,6 +1,7 @@
 // The built-in add-ons: a list with switches, and the tool that is open.
 
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { part } from '../../lib/part';
 import { tx } from '../../lib/lang';
 import { bridge, toCmdError } from '../../lib/bridge';
 import { errorText } from '../../i18n';
@@ -11,7 +12,7 @@ import { CATALOG } from './catalog';
 import { stopFocus } from './focusSession';
 import { keep, loadAddons, useAddons } from './state';
 
-const Store = lazy(() => import('./Store'));
+const Store = part(() => import('./Store'));
 
 export const complain = (e: unknown) => {
   const err = toCmdError(e);
@@ -57,9 +58,7 @@ export default function AddonsDrawer() {
             <Button variant="quiet" onClick={() => useAddons.setState({ open: null })}>
               {tx('Tüm eklentiler')}
             </Button>
-            <Suspense fallback={<Skeleton label={tx('Yükleniyor…')} />}>
               <tool.view />
-            </Suspense>
           </>
         ) : (
           <>
@@ -71,9 +70,7 @@ export default function AddonsDrawer() {
               ))}
             </div>
             {others ? (
-              <Suspense fallback={<Skeleton label={tx('Yükleniyor…')} />}>
                 <Store />
-              </Suspense>
             ) : data ? (
               <List on={data.on} />
             ) : (

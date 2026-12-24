@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { besidePanel, evalInPane, invoke, paneKey, panes, paneRead, placeholderRects, popupRead, ROOT, session, shot, sleep, tabMenu, tabNames, text, tool, typeAddress, until, views, visiblePanes, closeOwnPage } from './helpers.mjs';
+import { besidePanel, evalInPane, invoke, paneKey, panes, paneRead, placeholderRects, popupRead, session, shot, sleep, tabMenu, tabNames, text, tool, TWO_ROWS, typeAddress, until, views, visiblePanes, closeOwnPage, RUN } from './helpers.mjs';
+import { restart } from './hooks.mjs';
 import { FILE_BODY, startSite } from './server.mjs';
 
 const $ = (sel) => session.browser.$(sel);
@@ -50,13 +51,14 @@ describe('KUZGUN desktop — native child webviews', function () {
     await shot('01b-onboarding-privacy');
     await $('button=Devam').click();
 
-    await $('//label[normalize-space()="Zümrüt Gölge"]').click();
-    assert.equal(await $('html').getAttribute('data-theme'), 'emerald');
-    await $('//label[normalize-space()="Kuzgun Gece"]').click();
+    await $('//label[normalize-space()="Koyu"]').click();
+    await $('//label[normalize-space()="Orman"]').click();
+    assert.equal(await $('html').getAttribute('data-theme'), 'forest');
+    await $('//label[normalize-space()="Grafit"]').click();
     await shot('01c-onboarding-look');
     await $('button=Devam').click();
 
-    const pw = await $('//label[normalize-space()="Ana parola"]/../input');
+    const pw = await $('//label[normalize-space()="Ana parola"]/..//input');
     const pw2 = await $('//label[normalize-space()="Parolayı doğrulayın"]/../input');
     await pw.waitForDisplayed({ timeout: 5000 });
     await pw.setValue(PASSWORD);
@@ -72,17 +74,31 @@ describe('KUZGUN desktop — native child webviews', function () {
   });
 
   it('brings Chrome bookmarks over on the last step, then starts the browser', async () => {
-    await until('the fixture is listed', async () => /Chrome\s*2 yer imi/.test(await text('main')));
+    const chrome = await $('//label[normalize-space()="Chrome"]/input');
+    await chrome.waitForDisplayed({ timeout: 10000 });
+    assert.equal(await chrome.isSelected(), false, 'another browser is not read before it was chosen');
     await shot('02a-import');
-    await $('button=İçe aktar').click();
-    await until('import reported', async () => /2 yer imi eklendi \(0 zaten vardı, 1 atlandı\)/.test(await text('[aria-live="polite"]')));
+    await chrome.click();
+    await $('button=Oku').click();
+    await until('the preview', async () => /2 yeni yer imi, 0 yinelenen, 1 aktarılamayan/.test(await text('main')));
+    await shot('02b-import-preview');
+    await $('button=2 yer imini ekle').click();
+    await until('import reported', async () => /2 yer imi eklendi/.test(await text('[aria-live="polite"]')));
     await $('button=KUZGUN’u başlat').click();
     await $('[data-testid="browser"]').waitForDisplayed({ timeout: 10000 });
     await $('#address-bar').waitForDisplayed({ timeout: 10000 });
   });
 
+  it('goes on in the two rows of 2.x, as the rest of this suite does', async () => {
+    const { data } = await invoke('vault_snapshot');
+    assert.deepEqual([data.settings.compact_bar, data.settings.show_status_bar], [true, false], 'a new profile has the single row');
+    await invoke('vault_update_settings', { settings: { ...data.settings, ...TWO_ROWS } });
+    await restart(PASSWORD);
+    await $('#address-bar').waitForDisplayed({ timeout: 10000 });
+  });
+
   it('starts with no native page: the start page is HTML', async () => {
-    assert.equal((await panes()).length, 0);
+    await until('no native page left', async () => (await panes()).length === 0);
     await $('[data-testid="start-page"]').waitForDisplayed({ timeout: 5000 });
   });
 
@@ -98,7 +114,7 @@ describe('KUZGUN desktop — native child webviews', function () {
     for (const label of ['Küçült', 'Büyüt', 'Pencereyi kapat', 'Geri', 'İleri', 'Yenile']) {
       assert.ok(await $(`[aria-label="${label}"]`).isDisplayed(), `${label} is on screen`);
     }
-    assert.match(await $('header').getText(), /SHIELD ON/);
+    assert.ok(await $('header [data-protecting="true"]').isDisplayed(), 'the shield is on');
     const status = await session.browser.execute(() => document.querySelector('footer').getBoundingClientRect().height);
     assert.ok(Math.abs(status - 26) < 1, `status bar height ${status}`);
     await shot('02b-cockpit');
@@ -162,7 +178,7 @@ describe('KUZGUN desktop — native child webviews', function () {
   });
 
   it('split view puts two pages side by side', async () => {
-    await $('[aria-label="Bölünmüş görünüm"]').click();
+    await tool('Bölünmüş görünüm');
     await $('[data-testid="pane-split"]').waitForDisplayed({ timeout: 5000 });
     const two = await until('two visible panes', async () => {
       const v = await visiblePanes();
@@ -185,19 +201,18 @@ describe('KUZGUN desktop — native child webviews', function () {
     await shot('04-split');
   });
 
-  it('X-Ray hides the native pages and the glass panel is on top', async () => {
-    await expectPagesHiddenWhile(
-      () => tool('X-Ray aç/kapat'),
-      () => $('aside[aria-label^="X-Ray"] header button').click(),
-      'aside[aria-label^="X-Ray"]',
-      '05-xray',
-    );
-    await $('aside[aria-label^="X-Ray"]').waitForDisplayed({ reverse: true, timeout: 5000 });
+  it('X-Ray opens beside the page, which stays in view', async () => {
+    await tool('X-Ray aç/kapat');
+    await until('the list of what was stopped', async () => /X-Ray/.test(await text('aside[role="dialog"]')));
+    await until('page narrowed beside the panel', besidePanel);
+    await shot('05-xray');
+    await $('[aria-label="Paneli kapat"]').click();
+    await $('aside[role="dialog"]').waitForDisplayed({ reverse: true, timeout: 5000 });
   });
 
   it('Theme Studio hides the native pages and the dialog is on top', async () => {
     await expectPagesHiddenWhile(
-      () => $('[aria-label="Tema Stüdyosu"]').click(),
+      () => tool('Tema Stüdyosu'),
       async () => {
         await $('button=Vazgeç').click();
       },
@@ -362,7 +377,7 @@ describe('KUZGUN desktop — shield, privacy and browser features (local site)',
 
     await $(`${card} [role="switch"]`).click(); // first switch: this site
     await until('page reloaded with the shield off', () => site.count('/pagead/js/adsbygoogle.js') > 0, { timeout: 15000 });
-    assert.match(await $('header').getText(), /SHIELD OFF/);
+    assert.match(await $('header').getText(), /Kalkan kapalı/);
 
     // The card stays open, so switching the shield back on is one more click.
     const reached = site.count('/pagead/js/adsbygoogle.js');
@@ -434,6 +449,7 @@ describe('KUZGUN desktop — shield, privacy and browser features (local site)',
     await paneKey(page.label, 'k', 75, { ctrl: true });
     // The palette floats in a window of its own: the page behind it stays on screen.
     await until('palette open in the popup', async () => {
+      if (!(await views()).some((v) => v.label === 'popup')) return false;
       try {
         return await popupRead("!!document.querySelector('[role=combobox]')");
       } catch {
@@ -448,7 +464,7 @@ describe('KUZGUN desktop — shield, privacy and browser features (local site)',
     const count = (await tabNames()).length;
     await paneKey((await local()).label, 't', 84, { ctrl: true });
     await until('new tab from the page', async () => (await tabNames()).length === count + 1);
-    const focused = await until('keyboard moved to the address bar', () => session.browser.execute(() => document.activeElement?.id === 'address-bar'));
+    const focused = await until('keyboard moved to the search of the new tab', () => session.browser.execute(() => document.activeElement?.id === 'home-search'));
     assert.ok(focused);
   });
 
@@ -493,8 +509,8 @@ describe('KUZGUN desktop — shield, privacy and browser features (local site)',
 
     await $('[aria-label^="İndirmeler"]').click();
     const drawer = '[data-testid="downloads-page"]';
-    await until('download finished', async () => /GEÇİCİ \(KAPANINCA SİLİNİR\)/i.test(await text(drawer)), { timeout: 15000 });
-    const saved = join(ROOT, 'run', 'KuzgunData', 'Downloads', 'kuzgun-rapor.txt');
+    await until('download finished', async () => /Geçici \(kapanınca silinir\)/.test(await text(drawer)), { timeout: 15000 });
+    const saved = join(RUN, 'KuzgunData', 'Downloads', 'kuzgun-rapor.txt');
     assert.equal(existsSync(saved), false, 'nothing is written to the download folder on its own');
     await shot('15-downloads');
     await $('button=Kaydet').click();
@@ -517,10 +533,24 @@ describe('KUZGUN desktop — shield, privacy and browser features (local site)',
   });
 
   it('pins and labels tabs, and putting one to sleep frees its webview', async () => {
+    // The offline group starts with an empty first tab. Give it a real
+    // document before testing disposal, independently of the YouTube test.
+    const first = (await $$('[role="tab"]'))[0];
+    const target = 'pane-' + await first.getAttribute('data-tab');
+    if (!(await panes()).some((p) => p.label === target)) {
+      await first.click();
+      const url = site.url + 'second?pin';
+      await typeAddress(url);
+      await until('first tab loaded', async () => (await visiblePanes()).some((p) => p.label === target && p.url === url));
+      await $('[aria-label="Yeni sekme"]').click();
+      await typeAddress(site.url);
+      await until('foreground page loaded', local);
+    }
+    assert.ok((await panes()).some((p) => p.label === target && !p.visible), 'a live background page is required');
     const live = (await panes()).length;
-    // index 0 is the YouTube tab, not on screen right now
     await tabMenu(0, 'Sekmeyi uyut');
     await until('webview discarded', async () => (await panes()).length === live - 1);
+    assert.ok(!(await panes()).some((p) => p.label === target), 'the intended page was released');
     assert.match((await tabNames())[0], /uyuyor/);
     await tabMenu(0, 'Etiket', 'Etiket: İş');
     await tabMenu(0, 'Sekmeyi sabitle');
@@ -535,7 +565,7 @@ describe('KUZGUN desktop — shield, privacy and browser features (local site)',
 
     await sleep(1500);
     await invoke('e2e_tray', { id: 'lock' });
-    const password = await $('//label[normalize-space()="Ana parola"]/../input');
+    const password = await $('//label[normalize-space()="Ana parola"]/..//input');
     await password.waitForDisplayed({ timeout: 10000 });
     await until('all page webviews closed', async () => (await panes()).length === 0);
     await password.setValue(PASSWORD);
@@ -559,7 +589,7 @@ describe('KUZGUN desktop — shield, privacy and browser features (local site)',
   it('locking closes every page; unlocking offers the previous session', async () => {
     await sleep(1500); // history and session are written shortly after a change
     await $('[aria-label="Kasayı kilitle"]').click();
-    const password = await $('//label[normalize-space()="Ana parola"]/../input');
+    const password = await $('//label[normalize-space()="Ana parola"]/..//input');
     await password.waitForDisplayed({ timeout: 10000 });
     await until('all page webviews closed', async () => (await panes()).length === 0);
     assert.deepEqual((await views()).map((x) => x.label), ['main']);
@@ -581,10 +611,109 @@ describe('KUZGUN desktop — shield, privacy and browser features (local site)',
     await shot('19-clear-session');
     await $('button=Temizle').click();
     await until('one blank tab left', async () => (await tabNames()).join('|') === 'Yeni Sekme', { timeout: 15000 });
-    assert.equal((await panes()).length, 0);
+    await until('no native page left', async () => (await panes()).length === 0);
     await $('[aria-label^="İndirmeler"]').click();
     await until('download list empty', async () => /indirme yok/.test(await text('[data-testid="downloads-page"]')));
     await closeOwnPage('downloads-page');
-    assert.ok(existsSync(join(ROOT, 'run', 'KuzgunData', 'Downloads', 'kuzgun-rapor.txt')), 'saved files are the user’s');
+    assert.ok(existsSync(join(RUN, 'KuzgunData', 'Downloads', 'kuzgun-rapor.txt')), 'saved files are the user’s');
+  });
+
+  describe('page lifecycle regressions', function () {
+    this.timeout(150000);
+    const fresh = async () => {
+      await $('[aria-label="Oturumu Temizle"]').click();
+      await $('button=Temizle').click();
+      await until('one blank tab without native pages', async () =>
+        (await tabNames()).join('|') === 'Yeni Sekme' && !(await panes()).length);
+    };
+    beforeEach(fresh);
+    after(fresh);
+
+    async function expectDocument(url, title) {
+      await until('selected tab, native view and document agree', async () => {
+        const visible = await visiblePanes();
+        const tab = await $('[role="tab"][aria-selected="true"]').getAttribute('data-tab');
+        return visible.length === 1 && visible[0].label === 'pane-' + tab &&
+          visible[0].url === url && visible[0].title === title;
+      });
+    }
+
+    it('keeps the selected document at 32, 33 and 100 tabs, including after closing it', async () => {
+      const add = async (n) => {
+        await session.browser.execute((count) => {
+          for (let i = 0; i < count; ++i) document.querySelector('[aria-label="Yeni sekme"]').click();
+        }, n);
+      };
+      await add(31);
+      await until('32 tabs', async () => (await tabNames()).length === 32);
+      await typeAddress(site.url);
+      await expectDocument(site.url, 'Kuzgun Test Sayfası');
+      const before = site.count('/second');
+      await add(1);
+      await until('33rd tab is blank and the old document is hidden', async () =>
+        (await tabNames()).length === 33 && await allHidden());
+      await typeAddress(site.url + 'second');
+      await expectDocument(site.url + 'second', 'İkinci Sayfa');
+      assert.equal(site.count('/second'), before + 1);
+      await add(67);
+      await until('100 tabs, old document hidden', async () => (await tabNames()).length === 100 && await allHidden());
+      await typeAddress(site.url + 'second?n=100');
+      await expectDocument(site.url + 'second?n=100', 'İkinci Sayfa');
+      await paneKey((await visiblePanes())[0].label, 'w', 87, { ctrl: true });
+      await until('100th page released', async () => (await tabNames()).length === 99 && (await panes()).length === 2 && await allHidden());
+      await session.browser.execute(() => document.querySelectorAll('[role=tab]')[32].click());
+      await expectDocument(site.url + 'second', 'İkinci Sayfa');
+      assert.equal(site.count('/second'), before + 2, 'switching to a live page must not reload it');
+    });
+
+    it('keeps 24 real webviews when the 25th page displaces a tab and the user wakes it', async () => {
+      for (let i = 0; i < 25; i++) {
+        if (i) await $('[aria-label="Yeni sekme"]').click();
+        const url = site.url + 'second?n=' + i;
+        await typeAddress(url);
+        await expectDocument(url, 'İkinci Sayfa');
+      }
+      assert.equal((await panes()).length, 24);
+      const sleeping = (await tabNames()).findIndex((t) => t.includes('uyuyor'));
+      assert.ok(sleeping >= 0);
+      await session.browser.execute((i) => document.querySelectorAll('[role=tab]')[i].click(), sleeping);
+      await expectDocument(site.url + 'second?n=' + sleeping, 'İkinci Sayfa');
+      assert.equal((await panes()).length, 24);
+      assert.equal((await tabNames()).filter((t) => t.includes('uyuyor')).length, 1);
+    });
+
+    it('shows a real truncated transfer in the toolbar and the download page', async () => {
+      await typeAddress(site.url + 'second');
+      await expectDocument(site.url + 'second', 'İkinci Sayfa');
+      await evalInPane((await visiblePanes())[0].label, "location.href = '/broken-file'");
+      const cut = await until('engine reports a failed or resumable transfer', async () =>
+        (await invoke('downloads_list')).find((d) => d.file_name === 'interrupted.txt' && ['failed', 'interrupted'].includes(d.state)),
+        { timeout: 60000 });
+      assert.ok(cut.received < cut.total);
+      await until('problem count visible', async () => (await text('[data-testid="download-badge"]')) === '!1');
+      await $('[aria-label^="İndirmeler"]').click();
+      await until('transfer has its own status', async () => /Yarıda kaldı|Başarısız/.test(await text('[data-testid="downloads-page"]')));
+      await closeOwnPage('downloads-page');
+    });
+
+    it('cancels an active transfer without saving it or counting it as an error', async () => {
+      await typeAddress(site.url + 'second');
+      await expectDocument(site.url + 'second', 'İkinci Sayfa');
+      await evalInPane((await visiblePanes())[0].label, "location.href = '/ranged'");
+      const active = await until('partial download', async () =>
+        (await invoke('downloads_list')).find((d) => d.file_name === 'parcali.bin' && d.state === 'active' && d.received > 0));
+      assert.ok(active.received < active.total);
+      await $('[aria-label^="İndirmeler"]').click();
+      const row = '//li[.//p[@title="parcali.bin"]]';
+      await $(row + '//button[normalize-space()="İptal"]').click();
+      const stopped = await until('engine reports cancellation', async () =>
+        (await invoke('downloads_list')).find((d) => d.id === active.id && d.state === 'cancelled'));
+      assert.ok(stopped.received < stopped.total);
+      await until('the cancelled row and badge agree', async () =>
+        (await $(row).getText()).includes('İptal edildi') && !(await $('[data-testid="download-badge"]').isExisting()));
+      assert.equal(existsSync(join(RUN, 'KuzgunData', 'Downloads', active.file_name)), false);
+      await closeOwnPage('downloads-page');
+      await expectDocument(site.url + 'second', 'İkinci Sayfa');
+    });
   });
 });

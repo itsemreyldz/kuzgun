@@ -48,7 +48,7 @@ describe('download centre', () => {
     // The list is read again after every action.
     vi.mocked(bridge).downloadsList.mockResolvedValue([cut]);
     show(cut);
-    expect(screen.getByText('YARIDA KALDI')).toBeInTheDocument();
+    expect(screen.getByText('Yarıda kaldı')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Sürdür' }));
     expect(bridge.downloadResume).toHaveBeenCalledWith(1);
     await user.click(screen.getByRole('button', { name: 'İptal' }));

@@ -39,3 +39,17 @@ fn a_chosen_key_wins_over_another_actions_default() {
     assert_eq!(map["f"], "tab_right");
     assert!(!map.values().any(|a| *a == "hints"));
 }
+
+#[test]
+fn the_quick_bar_never_takes_keys_other_programs_live_on() {
+    for good in ["alt+space", "alt+shift+space", "ctrl+shift+space", "ctrl+alt+space", "ctrl+shift+k", "alt+shift+k", "ctrl+f9", "alt+f9"] {
+        assert!(launcher_ok(good), "{good}");
+    }
+    for bad in ["space", "shift+space", "ctrl+space", "ctrl+k", "alt+k", "ctrl+alt+k", "f9", "shift+f9", "alt+f4", "ctrl+f4", "ctrl+tab", "alt+shift+3", "ctrl+ab", "ctrl+", ""] {
+        assert!(!launcher_ok(bad), "{bad}");
+    }
+    let chosen = |keys: &str| BTreeMap::from([(LAUNCHER.to_string(), keys.to_string())]);
+    assert_eq!(launcher_keys(&BTreeMap::new()), "alt+space");
+    assert_eq!(launcher_keys(&chosen("ctrl+shift+k")), "ctrl+shift+k");
+    assert_eq!(launcher_keys(&chosen("ctrl+c")), "alt+space", "an impossible choice is ignored");
+}

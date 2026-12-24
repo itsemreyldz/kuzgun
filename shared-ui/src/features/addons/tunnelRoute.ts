@@ -3,7 +3,7 @@
 
 import { bridge } from '../../lib/bridge';
 import { panes } from '../../lib/panes';
-import { useUI, type UIState } from '../../store';
+import { useUI, vaultTurn, type UIState } from '../../store';
 
 /** The tunnel every tab of the work space on screen goes through, if any. */
 export const spaceTunnel = (s: Pick<UIState, 'vault' | 'space'>): string | undefined => s.vault?.data.addons?.space_tunnels?.[s.space];
@@ -23,7 +23,8 @@ export function setTabTunnel(id: string, tunnel: string): void {
 
 export async function setSpaceTunnel(tunnel: string): Promise<void> {
   const space = useUI.getState().space;
-  useUI.setState({ vault: await bridge.addonTunnelSpace(space, tunnel) });
+  const keep = vaultTurn();
+  keep(await bridge.addonTunnelSpace(space, tunnel));
 }
 
 /** The way out the user asks for when a tunnel cannot be used. */

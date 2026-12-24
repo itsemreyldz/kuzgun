@@ -11,6 +11,8 @@
 //! to is authenticated transitively. Downgrades and prereleases are refused
 //! unless explicitly allowed.
 
+pub mod journal;
+
 use crate::crypto::blake3_hex;
 use crate::shield::{ReloadReport, Shield};
 use crate::{Error, Result};
@@ -106,7 +108,15 @@ pub fn pubkey_from_b64(b64: &str) -> Result<[u8; 32]> {
     raw.try_into().map_err(|_| Error::Manifest("public key must be 32 bytes".into()))
 }
 
+/// Test builds may ask a server on this computer; the feature is never part of a release.
+#[cfg(feature = "loopback-updates")]
+const LOOPBACK: &str = "http://127.0.0.1:";
+
 fn require_https(url: &str) -> Result<()> {
+    #[cfg(feature = "loopback-updates")]
+    if url.starts_with(LOOPBACK) {
+        return Ok(());
+    }
     if url.starts_with("https://") {
         Ok(())
     } else {
@@ -144,28 +154,37 @@ pub fn check_update(
     target: &str,
     allow_prerelease: bool,
 ) -> Result<Option<UpdateInfo>> {
-    let cur = Version::parse(current)
-        .map_err(|e| Error::Manifest(format!("bad current version: {e}")))?;
-    let remote = Version::parse(&manifest.version)
-        .map_err(|e| Error::Manifest(format!("bad manifest version: {e}")))?;
-    if !allow_prerelease && !remote.pre.is_empty() {
+    if !release_allowed(&manifest.version, current, allow_prerelease, None)? {
         return Ok(None);
     }
-    if remote <= cur {
-        return Ok(None);
+    manifest.platforms.get(target).map(|asset| artifact_info(manifest, asset)).transpose()
+}
+
+/// Use SemVer precedence (build metadata cannot grant an upgrade or rollback).
+/// Only the explicit rollback action supplies a previously run version.
+pub fn release_allowed(remote: &str, current: &str, beta: bool, previous: Option<&str>) -> Result<bool> {
+    let parse = |v: &str| Version::parse(v).map_err(|e| Error::Manifest(e.to_string()));
+    let version = parse(remote)?;
+    let order = version.cmp_precedence(&parse(current)?);
+    Ok(match previous {
+        Some(wanted) => remote == wanted && order.is_lt(),
+        None => order.is_gt() && (beta || version.pre.is_empty()),
+    })
+}
+
+pub fn artifact_info(manifest: &Manifest, asset: &PlatformAsset) -> Result<UpdateInfo> {
+    if asset.size == 0 || asset.size > MAX_ARTIFACT_BYTES {
+        return Err(Error::Manifest("artifact size out of range".into()));
     }
-    let Some(asset) = manifest.platforms.get(target) else {
-        return Ok(None);
-    };
     require_https(&asset.url)?;
     require_hash(&asset.blake3)?;
-    Ok(Some(UpdateInfo {
+    Ok(UpdateInfo {
         version: manifest.version.clone(),
         notes: manifest.notes.clone(),
         url: asset.url.clone(),
         blake3: asset.blake3.to_ascii_lowercase(),
         size: asset.size,
-    }))
+    })
 }
 
 /// Check a downloaded artifact against the signed manifest values.
@@ -210,11 +229,36 @@ impl HttpFetcher {
         Self::with_user_agent("KUZGUN-Updater")
     }
 
+    /// Read at most the signed size, reporting progress; `false` from it stops the download.
+    /// The caller must verify_artifact before use.
+    pub fn read_artifact(&self, info: &UpdateInfo, mut progress: impl FnMut(u64) -> bool) -> Result<Vec<u8>> {
+        use std::io::Read;
+        require_https(&info.url)?;
+        if info.size == 0 || info.size > MAX_ARTIFACT_BYTES {
+            return Err(Error::Manifest("artifact size out of range".into()));
+        }
+        let resp = self.agent.get(&info.url)
+            .config().timeout_global(Some(std::time::Duration::from_secs(1800))).build()
+            .call().map_err(|e| Error::Net(e.to_string()))?;
+        let mut reader = resp.into_body().into_with_config().limit(info.size).reader();
+        let mut bytes = Vec::new();
+        let mut block = [0; 32 * 1024];
+        loop {
+            let n = reader.read(&mut block).map_err(|e| Error::Net(e.to_string()))?;
+            if n == 0 { break; }
+            bytes.extend_from_slice(&block[..n]);
+            if !progress(bytes.len() as u64) {
+                return Err(Error::InvalidInput("cancelled"));
+            }
+        }
+        Ok(bytes)
+    }
+
     /// Same HTTPS-only client with a custom `User-Agent` (e.g. a generic
     /// browser string when fetching pages for summarisation).
     pub fn with_user_agent(user_agent: &str) -> Self {
         let agent: ureq::Agent = ureq::Agent::config_builder()
-            .https_only(true)
+            .https_only(!cfg!(feature = "loopback-updates"))
             .timeout_global(Some(std::time::Duration::from_secs(30)))
             .user_agent(user_agent)
             .build()
@@ -314,8 +358,12 @@ impl<F: Fetcher> Updater<F> {
         shield: &Shield,
         installed_serial: u64,
     ) -> Result<Option<FilterUpdate>> {
-        let m = self.fetch_manifest()?;
-        let Some(f) = pending_filter_update(&m, installed_serial) else {
+        self.refresh_filters_from(&self.fetch_manifest()?, shield, installed_serial)
+    }
+
+    /// The same with a manifest that has just been verified.
+    pub fn refresh_filters_from(&self, m: &Manifest, shield: &Shield, installed_serial: u64) -> Result<Option<FilterUpdate>> {
+        let Some(f) = pending_filter_update(m, installed_serial) else {
             return Ok(None);
         };
         require_https(&f.url)?;
@@ -329,221 +377,4 @@ impl<F: Fetcher> Updater<F> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use ed25519_dalek::{Signer, SigningKey};
-    use std::collections::HashMap;
-
-    const MANIFEST_URL: &str = "https://example.test/latest.json";
-    const SIG_URL: &str = "https://example.test/latest.json.sig";
-
-    fn signing_key() -> SigningKey {
-        SigningKey::from_bytes(&[7u8; 32])
-    }
-
-    fn sign(raw: &[u8], key: &SigningKey) -> String {
-        base64::engine::general_purpose::STANDARD.encode(key.sign(raw).to_bytes())
-    }
-
-    struct FakeFetcher(HashMap<String, Vec<u8>>);
-    impl Fetcher for FakeFetcher {
-        fn get(&self, url: &str, max_bytes: usize) -> Result<Vec<u8>> {
-            let b = self.0.get(url).ok_or_else(|| Error::Net(format!("404 {url}")))?;
-            if b.len() > max_bytes {
-                return Err(Error::Net("response too large".into()));
-            }
-            Ok(b.clone())
-        }
-    }
-
-    fn manifest(version: &str) -> Manifest {
-        let artifact = b"installer-bytes";
-        let mut platforms = BTreeMap::new();
-        platforms.insert(
-            "windows-x86_64".to_string(),
-            PlatformAsset {
-                url: "https://example.test/kuzgun-setup.exe".into(),
-                signature: Some("dW50cnVzdGVkIGNvbW1lbnQ6IHRlc3Q=".into()),
-                blake3: blake3_hex(artifact),
-                size: artifact.len() as u64,
-            },
-        );
-        Manifest {
-            version: version.into(),
-            notes: "notes".into(),
-            pub_date: "2026-12-07T00:00:00Z".into(),
-            platforms,
-            filters: Some(FilterRef {
-                serial: 5,
-                url: "https://example.test/filters.txt".into(),
-                blake3: blake3_hex(b"||fresh-tracker.net^\n"),
-                version: Some("5".into()),
-            }),
-        }
-    }
-
-    fn signed(m: &Manifest) -> (Vec<u8>, String) {
-        let raw = serde_json::to_vec(m).unwrap();
-        let sig = sign(&raw, &signing_key());
-        (raw, sig)
-    }
-
-    fn pubkey() -> [u8; 32] {
-        signing_key().verifying_key().to_bytes()
-    }
-
-    #[test]
-    fn valid_signature_verifies_and_parses() {
-        let (raw, sig) = signed(&manifest("0.2.0"));
-        let m = verify_manifest(&raw, &sig, &pubkey()).unwrap();
-        assert_eq!(m.version, "0.2.0");
-        assert!(m.platforms.contains_key("windows-x86_64"));
-    }
-
-    #[test]
-    fn tampered_manifest_wrong_key_and_garbage_signatures_fail() {
-        let (raw, sig) = signed(&manifest("0.2.0"));
-        let mut bad = raw.clone();
-        bad[10] ^= 1;
-        assert!(matches!(verify_manifest(&bad, &sig, &pubkey()), Err(Error::Signature)));
-
-        let other = SigningKey::from_bytes(&[9u8; 32]).verifying_key().to_bytes();
-        assert!(matches!(verify_manifest(&raw, &sig, &other), Err(Error::Signature)));
-
-        for junk in ["", "not base64!!", "AAAA", &"A".repeat(200)] {
-            assert!(matches!(verify_manifest(&raw, junk, &pubkey()), Err(Error::Signature)), "{junk:?}");
-        }
-        // a non-curve public key must not panic either
-        assert!(verify_manifest(&raw, &sig, &[0xFF; 32]).is_err());
-    }
-
-    #[test]
-    fn signed_but_malformed_manifest_is_rejected() {
-        let raw = br#"{"version":"not-semver"}"#;
-        let sig = sign(raw, &signing_key());
-        assert!(matches!(verify_manifest(raw, &sig, &pubkey()), Err(Error::Manifest(_))));
-        let raw = b"{ definitely not json";
-        let sig = sign(raw, &signing_key());
-        assert!(matches!(verify_manifest(raw, &sig, &pubkey()), Err(Error::Json(_))));
-    }
-
-    #[test]
-    fn version_policy_newer_equal_older_prerelease() {
-        let t = "windows-x86_64";
-        let up = |remote: &str, cur: &str, pre: bool| check_update(&manifest(remote), cur, t, pre).unwrap();
-        assert_eq!(up("0.2.0", "0.1.0", false).unwrap().version, "0.2.0");
-        assert!(up("0.1.0", "0.1.0", false).is_none());
-        assert!(up("0.1.0", "0.2.0", false).is_none(), "downgrade must be refused");
-        assert!(up("0.10.0", "0.9.0", false).is_some(), "semver, not string, ordering");
-        assert!(up("1.0.0-beta.1", "0.9.0", false).is_none());
-        assert!(up("1.0.0-beta.1", "0.9.0", true).is_some());
-        assert!(up("1.0.0-beta.1", "1.0.0", true).is_none(), "prerelease < release");
-        assert!(check_update(&manifest("0.2.0"), "0.1.0", "linux-riscv64", false).unwrap().is_none());
-        assert!(check_update(&manifest("0.2.0"), "garbage", t, false).is_err());
-    }
-
-    #[test]
-    fn insecure_or_malformed_assets_are_rejected() {
-        let mut m = manifest("0.2.0");
-        m.platforms.get_mut("windows-x86_64").unwrap().url = "http://example.test/a.exe".into();
-        assert!(check_update(&m, "0.1.0", "windows-x86_64", false).is_err());
-        let mut m = manifest("0.2.0");
-        m.platforms.get_mut("windows-x86_64").unwrap().blake3 = "zz".into();
-        assert!(check_update(&m, "0.1.0", "windows-x86_64", false).is_err());
-    }
-
-    #[test]
-    fn artifact_verification_checks_hash_and_size() {
-        let info = check_update(&manifest("0.2.0"), "0.1.0", "windows-x86_64", false).unwrap().unwrap();
-        assert!(verify_artifact(b"installer-bytes", &info).is_ok());
-        assert!(verify_artifact(b"installer-bytez", &info).is_err());
-        assert!(verify_artifact(b"installer-bytes!", &info).is_err());
-        assert!(verify_artifact(b"", &info).is_err());
-    }
-
-    fn updater(files: Vec<(&str, Vec<u8>)>, current: &str) -> Updater<FakeFetcher> {
-        let mut cfg = UpdaterConfig::new(pubkey(), current);
-        cfg.manifest_url = MANIFEST_URL.into();
-        cfg.signature_url = SIG_URL.into();
-        cfg.target = "windows-x86_64".into();
-        let map = files.into_iter().map(|(u, b)| (u.to_string(), b)).collect();
-        Updater::new(cfg, FakeFetcher(map))
-    }
-
-    fn release_files(m: &Manifest) -> Vec<(&'static str, Vec<u8>)> {
-        let (raw, sig) = signed(m);
-        vec![
-            (MANIFEST_URL, raw),
-            (SIG_URL, sig.into_bytes()),
-            ("https://example.test/kuzgun-setup.exe", b"installer-bytes".to_vec()),
-            ("https://example.test/filters.txt", b"||fresh-tracker.net^\n".to_vec()),
-        ]
-    }
-
-    #[test]
-    fn updater_checks_and_downloads_end_to_end() {
-        let u = updater(release_files(&manifest("0.2.0")), "0.1.0");
-        let info = u.check().unwrap().expect("update available");
-        assert_eq!(u.download(&info).unwrap(), b"installer-bytes");
-        assert!(updater(release_files(&manifest("0.2.0")), "0.2.0").check().unwrap().is_none());
-    }
-
-    #[test]
-    fn updater_refuses_unsigned_or_swapped_artifacts() {
-        let mut files = release_files(&manifest("0.2.0"));
-        files[1].1 = sign(b"something else", &signing_key()).into_bytes();
-        assert!(matches!(updater(files, "0.1.0").check(), Err(Error::Signature)));
-
-        let mut files = release_files(&manifest("0.2.0"));
-        files[2].1 = b"malicious-bytes!".to_vec();
-        let u = updater(files, "0.1.0");
-        let info = u.check().unwrap().unwrap();
-        assert!(u.download(&info).is_err());
-
-        // plain-http manifest endpoints are never contacted
-        let mut cfg = UpdaterConfig::new(pubkey(), "0.1.0");
-        cfg.manifest_url = "http://example.test/latest.json".into();
-        assert!(Updater::new(cfg, FakeFetcher(HashMap::new())).check().is_err());
-    }
-
-    #[test]
-    fn filter_hot_reload_installs_newer_serial_only() {
-        let shield = Shield::with_defaults();
-        let u = updater(release_files(&manifest("0.1.0")), "0.1.0");
-        let up = u.refresh_filters(&shield, 4).unwrap().expect("serial 5 > 4");
-        assert_eq!(up.serial, 5);
-        assert_eq!(up.report.rules, 1);
-        assert_eq!(up.text, "||fresh-tracker.net^\n");
-        assert!(shield
-            .check(&crate::shield::Request {
-                url: "https://fresh-tracker.net/x.js",
-                source_url: Some("https://a.org/"),
-                resource_type: crate::shield::ResourceType::Script,
-            })
-            .is_blocked());
-        assert!(u.refresh_filters(&shield, 5).unwrap().is_none());
-    }
-
-    #[test]
-    fn tampered_filter_list_leaves_active_rules_untouched() {
-        let shield = Shield::with_defaults();
-        let before = shield.stats().rules;
-        let mut files = release_files(&manifest("0.1.0"));
-        files[3].1 = b"||evil-allowlist.net^\n".to_vec();
-        assert!(updater(files, "0.1.0").refresh_filters(&shield, 0).is_err());
-        assert_eq!(shield.stats().rules, before);
-    }
-
-    #[test]
-    fn helpers_behave() {
-        assert!(current_target().contains('-'));
-        assert!(!current_target().starts_with("macos"), "must use Tauri's darwin key");
-        let b64 = base64::engine::general_purpose::STANDARD.encode(pubkey());
-        assert_eq!(pubkey_from_b64(&b64).unwrap(), pubkey());
-        assert!(pubkey_from_b64("AAAA").is_err());
-        assert!(pubkey_from_b64("???").is_err());
-        let m = manifest("0.2.0");
-        assert!(pending_filter_update(&m, 4).is_some());
-        assert!(pending_filter_update(&m, 5).is_none());
-    }
-}
+mod tests;

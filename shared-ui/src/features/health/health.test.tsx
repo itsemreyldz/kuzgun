@@ -27,9 +27,9 @@ describe('the health page', () => {
     b.healthSnapshot.mockResolvedValue({ processes: [process('renderer', 100, ['bir', 'iki']), process('shell', 40)], agents: [] });
     render(<HealthPage />);
     const tabs = await screen.findByRole('region', { name: 'Sekmeler' });
-    expect(await within(tabs).findAllByText('100 MB bellek, %1,5 işlemci (2 sekme ortak)')).toHaveLength(2);
-    expect(screen.getByTestId('health-total')).toHaveTextContent('Toplam: 140 MB bellek, %3 işlemci');
-    expect(screen.getByRole('region', { name: 'Motor ve çekirdek' })).toHaveTextContent('KUZGUN çekirdeği40 MB bellek');
+    expect(await within(tabs).findAllByText('100 MiB ayrılmış özel bellek, %1,5 işlemci (2 sekme ortak)')).toHaveLength(2);
+    expect(screen.getByTestId('health-total')).toHaveTextContent('Toplam: 140 MiB ayrılmış özel bellek, %3 işlemci');
+    expect(screen.getByRole('region', { name: 'Motor ve çekirdek' })).toHaveTextContent('KUZGUN çekirdeği40 MiB ayrılmış özel bellek');
   });
 
   it('puts a tab to sleep and stops background work with one click', async () => {

@@ -1,9 +1,9 @@
 // Page lighting, tab sound and the delayed writes of history and session.
 import { bridge } from '../lib/bridge';
 import { isDistracting, VOLUME_FACTOR, warmthFor } from '../lib/ambient';
-import { type Tab, type VaultData, type VaultView } from '../lib/types';
+import { type SessionTab, type Tab, type VaultData, type VaultView } from '../lib/types';
 import { DUCK_FACTOR, VISIT_DELAY_MS, SESSION_DELAY_MS, type UIState } from './types';
-import { visibleIds, isLive, wholeSession } from './model';
+import { activeTab, visibleIds, isLive, wholeSession } from './model';
 import { memo } from './memo';
 import { hostKey } from '../lib/site';
 import { useUI } from './index';
@@ -27,8 +27,13 @@ export const warmthNow = (s: Look) => warmthFor(s.vault?.data.settings.warm_filt
 export const darkSites = (vault: VaultView | null | undefined) =>
   (vault?.data.sites ?? []).filter((p) => p.dark).map((p) => p.host).join(' ');
 
-const wantsDark = (s: Pick<UIState, 'ambient' | 'vault'>, url: string) =>
-  s.ambient === 'night' || (!!url && darkSites(s.vault).split(' ').includes(hostKey(url)));
+function wantsDark(s: Pick<UIState, 'ambient' | 'vault'>, url: string) {
+  if (s.ambient === 'night') return true;
+  const sites = s.vault?.data.sites;
+  if (!url || !sites?.length) return false;
+  const host = hostKey(url);
+  return !!host && sites.some(site => site.dark && site.host === host);
+}
 
 /** Whether a page may need more (or less) than what the shell gave it on load. */
 export function needsDressing(id: string): boolean {
@@ -135,14 +140,26 @@ export function scheduleVisit(id: string) {
   );
 }
 
+/** Which tab of the session is in front, for the case that this run is cut off. */
+function tellFront(s: UIState, tabs: SessionTab[]) {
+  const tab = activeTab(s);
+  // The shell keeps web pages only, so only they are counted.
+  const at = tab?.url && !tab.isPrivate ? tabs.filter((t) => /^https?:/i.test(t.url)).findIndex((t) => t.url === tab.url && t.title === tab.title) : -1;
+  const front = at < 0 ? null : at;
+  if (front === memo.front) return;
+  memo.front = front;
+  void bridge.runFront(front).catch(() => {});
+}
+
 export async function saveSessionNow() {
   if (memo.sessionTimer) clearTimeout(memo.sessionTimer);
   memo.sessionTimer = null;
   const s = useUI.getState();
   if (s.phase !== 'unlocked' || s.ghost) return;
   const tabs = wholeSession(s);
-  // While the previous session is still on offer, an empty browser must not erase it.
-  if (tabs.length === 0 && s.restore) return;
+  // While the previous session is still on offer, a browser with nothing new must not erase it.
+  if (s.restore && tabs.every((t) => t.pinned)) return;
+  tellFront(s, tabs);
   const key = JSON.stringify(tabs);
   if (key === memo.savedSession) return;
   memo.savedSession = key;

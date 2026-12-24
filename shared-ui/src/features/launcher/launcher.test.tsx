@@ -47,6 +47,14 @@ describe('the quick bar', () => {
     expect(b.spotlightOpen).toHaveBeenCalledWith('https://s.example/');
   });
 
+  it('is only as tall as what it shows', () => {
+    const tall = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ height: 111.4 } as DOMRect);
+    render(<Launcher locked={false} />);
+    expect(b.spotlightFit).toHaveBeenCalledWith(112);
+    expect(screen.getByRole('listbox', { hidden: true })).toHaveClass('hidden');
+    tall.mockRestore();
+  });
+
   it('only calculates while the vault is locked', () => {
     render(<Launcher locked />);
     fireEvent.change(screen.getByRole('combobox'), { target: { value: '6*7' } });

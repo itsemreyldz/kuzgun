@@ -58,7 +58,7 @@ export default function Focus() {
         </>
       ) : (
         <div className="space-y-2 rounded-md border border-accent/40 p-3 text-center" data-testid="focus-running">
-          <p className="telemetry text-ink-faint">{phase === 'work' ? tx('ODAK') : tx('MOLA')}</p>
+          <p className="telemetry text-ink-faint">{phase === 'work' ? tx('Odak') : tx('Mola')}</p>
           <p className="font-mono text-3xl" role="timer">
             {clock(until - now)}
           </p>

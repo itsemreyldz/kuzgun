@@ -35,6 +35,41 @@ pub struct Finding {
     pub h: f64,
 }
 
+/// Where words that were looked for stand on a page.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct Place {
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+}
+
+/// Every place where `wanted` is read, whatever its case and accents; words stay whole.
+pub fn locate(lines: &[Vec<Word>], wanted: &str) -> Vec<Place> {
+    let wanted = crate::library::fold(wanted.trim());
+    let mut out = Vec::new();
+    if wanted.is_empty() {
+        return out;
+    }
+    for line in lines {
+        let mut text = String::new();
+        let mut ends = Vec::new();
+        for word in line {
+            text.push_str(&crate::library::fold(&word.text));
+            ends.push(text.len());
+            text.push(' ');
+        }
+        for (from, hit) in text.match_indices(&wanted) {
+            let to = from + hit.trim_end().len();
+            let first = ends.partition_point(|&end| end <= from);
+            let last = ends.partition_point(|&end| end < to).min(line.len() - 1);
+            let found = boxed(Kind::Address, &line[first..=last.max(first)]);
+            out.push(Place { x: found.x, y: found.y, w: found.w, h: found.h });
+        }
+    }
+    out
+}
+
 /// A number written in groups spans at most this many words.
 const MAX_GROUPS: usize = 9;
 const ADDRESS_WORDS: [&str; 16] =

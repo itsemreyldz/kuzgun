@@ -34,7 +34,7 @@ export default function RuleStudio({ url, prefs, save }: { url: string; prefs: S
 
   return (
     <>
-      <h3 className="telemetry px-4 pt-4 pb-1 text-ink-faint">{tx('KURAL STÜDYOSU')}</h3>
+      <h3 className="telemetry px-4 pt-4 pb-1 text-ink-faint">{tx('Kural stüdyosu')}</h3>
       <div className="divide-y divide-line px-4">
         <Switch
           label={tx('Sade odak')}

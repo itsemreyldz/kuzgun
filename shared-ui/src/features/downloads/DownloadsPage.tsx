@@ -11,22 +11,22 @@ import { DownloadIcon } from '../../components/icons';
 
 const STATE_LABEL: Record<DownloadState, string> = {
   get active() {
-    return tx('İNDİRİLİYOR');
+    return tx('İndiriliyor');
   },
   get interrupted() {
-    return tx('YARIDA KALDI');
+    return tx('Yarıda kaldı');
   },
   get ready() {
-    return tx('GEÇİCİ (KAPANINCA SİLİNİR)');
+    return tx('Geçici (kapanınca silinir)');
   },
   get saved() {
-    return tx('KAYDEDİLDİ');
+    return tx('Kaydedildi');
   },
   get failed() {
-    return tx('BAŞARISIZ');
+    return tx('Başarısız');
   },
   get cancelled() {
-    return tx('İPTAL EDİLDİ');
+    return tx('İptal edildi');
   },
 };
 
@@ -84,7 +84,7 @@ function FromAddress() {
   };
   return (
     <form
-      className='flex gap-2 border-t border-line px-3 py-2'
+      className='flex gap-2 border-t border-line px-2 py-3'
       onSubmit={(e) => {
         e.preventDefault();
         void start();
@@ -105,7 +105,7 @@ function SpeedLimit() {
   if (!settings) return null;
   const label = (kb: number) => (kb === 0 ? tx('Sınırsız') : kb < 1024 ? `${kb} KB/s` : `${kb / 1024} MB/s`);
   return (
-    <label className="flex items-center justify-between gap-3 border-t border-line px-3 py-2 text-[13px]">
+    <label className="flex items-center justify-between gap-3 border-t border-line px-2 py-2.5 text-[13px]">
       {tx('İndirme başına hız sınırı')}
       <select
         className={`${inputClass} !w-32`}
@@ -144,7 +144,7 @@ function Row({ d }: { d: DownloadItem }) {
   };
   return (
     <li
-      className={`rounded-md border border-line bg-obsidian p-2.5 ${usable ? 'cursor-grab' : ''}`}
+      className={`rounded-[10px] px-2 py-3 hover:bg-wash/[0.03] ${usable ? 'cursor-grab' : ''}`}
       draggable={usable}
       title={usable ? tx('Bir sitenin yükleme kutusuna sürükleyip bırakabilirsiniz') : undefined}
       onDragStart={(e) => {
@@ -156,7 +156,7 @@ function Row({ d }: { d: DownloadItem }) {
       <p className="truncate text-[13px] font-medium" title={d.file_name}>
         {d.file_name}
       </p>
-      <p className="telemetry mt-0.5 text-ink-faint">
+      <p className="mt-1 break-words text-xs tabular-nums text-ink-dim">
         <span className={d.state === 'failed' ? 'text-danger-ink' : d.state === 'ready' ? 'text-warn' : ''}>{STATE_LABEL[d.state]}</span> •{' '}
         {running ? `${formatBytes(d.received)}${d.total ? ` / ${formatBytes(d.total)}` : ''}` : formatBytes(d.total || d.received)}
         {d.host ? ` • ${d.host}` : ''}
@@ -230,27 +230,27 @@ export default function DownloadsPage() {
   return (
     <PageFrame title={tx('İndirmeler')} testId="downloads-page">
       {kinds.length > 1 && (
-        <div role="group" aria-label={tx('Dosya türü')} className="flex flex-wrap gap-1 border-b border-line px-3 py-2">
+        <div role="group" aria-label={tx('Dosya türü')} className="flex flex-wrap gap-1 border-b border-line px-2 pb-3">
           {[null, ...kinds].map((kind) => (
             <button
               key={kind ?? 'all'}
               type="button"
               aria-pressed={chosen === kind}
               onClick={() => setOnly(kind)}
-              className={`cursor-pointer rounded-md border px-2.5 py-1 text-xs ${chosen === kind ? 'border-accent/60 text-ink' : 'border-line text-ink-dim hover:text-ink'}`}
+              className={`h-7 cursor-pointer rounded-full px-3 text-xs font-medium transition-colors duration-150 ${chosen === kind ? 'bg-wash/[0.12] text-ink' : 'text-ink-dim hover:bg-wash/[0.06] hover:text-ink'}`}
             >
               {kind ? tx(KIND_LABELS[kind]) : tx('Tümü')}
             </button>
           ))}
         </div>
       )}
-      <div className="min-h-0 flex-1 overflow-y-auto p-3">
+      <div className="min-h-0 flex-1 overflow-y-auto py-1">
         {downloads.length === 0 ? (
           <Empty icon={<DownloadIcon width={24} height={24} />} title={tx('Bu oturumda indirme yok')}>
             {tx('İnen dosyalar önce geçici önbellekte bekler.')}
           </Empty>
         ) : (
-          <ul className="space-y-2" aria-label={tx('İndirme listesi')}>
+          <ul className="divide-y divide-line" aria-label={tx('İndirme listesi')}>
             {shown.map((d) => (
               <Row key={d.id} d={d} />
             ))}
@@ -259,7 +259,7 @@ export default function DownloadsPage() {
       </div>
       <FromAddress />
       <SpeedLimit />
-      <p className="border-t border-line p-3 text-xs text-ink-dim">
+      <p className="border-t border-line px-2 py-3 text-xs text-ink-faint">
         {tx('Dosyayı yükleme kutusuna sürükleyebilirsiniz. Kaydetmedikleriniz ve bu liste, temizlikte ve kapanışta silinir.')}
       </p>
     </PageFrame>

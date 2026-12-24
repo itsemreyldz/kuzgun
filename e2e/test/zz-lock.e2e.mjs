@@ -14,7 +14,7 @@ const setAutoLock = async (mode) => {
   await app.call('vault_update_settings', { settings: { ...data.settings, auto_lock: mode } });
 };
 const unlockByHand = async () => {
-  await app.type('//label[normalize-space()="Ana parola"]/../input', PASSWORD);
+  await app.type('//label[normalize-space()="Ana parola"]/..//input', PASSWORD);
   await app.click(LOCK_SCREEN);
   await app.waitFor(BROWSER, 90000);
 };
@@ -25,7 +25,7 @@ describe('KUZGUN desktop — auto lock', function () {
 
   before(async () => {
     // Test builds shorten every timed choice to a few seconds.
-    app = await startStandalone(PASSWORD, { name: 'autolock', port: 0, env: { KUZGUN_E2E_IDLE_LOCK_MS: '2500' } });
+    app = await startStandalone(PASSWORD, { name: 'autolock', port: 0, twoRows: true, env: { KUZGUN_E2E_IDLE_LOCK_MS: '2500' } });
     await app.restart();
   });
   after(() => app?.stop());

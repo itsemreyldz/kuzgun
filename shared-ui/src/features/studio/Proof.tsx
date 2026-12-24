@@ -49,7 +49,7 @@ export default function Proof() {
   return (
     <div className="space-y-4">
       <section className="space-y-2">
-        <h2 className="telemetry text-ink-dim">{tx('KANIT OLUŞTUR')}</h2>
+        <h2 className="telemetry text-ink-dim">{tx('Kanıt oluştur')}</h2>
         {pages.length ? (
           <select aria-label={tx('Kanıtlanacak sayfa')} value="" onChange={(e) => e.target.value && void seal(e.target.value)} className={inputClass}>
             <option value="">{tx('Kanıtlanacak sayfa')}</option>
@@ -68,7 +68,7 @@ export default function Proof() {
       </section>
 
       <section className="space-y-2">
-        <h2 className="telemetry text-ink-dim">{tx('KANIT DENETLE')}</h2>
+        <h2 className="telemetry text-ink-dim">{tx('Kanıt denetle')}</h2>
         <label
           onDragOver={(e) => e.preventDefault()}
           onDrop={drop}

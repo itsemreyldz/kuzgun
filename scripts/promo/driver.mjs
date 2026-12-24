@@ -1,5 +1,7 @@
 // Small helpers that drive KUZGUN's own screen like a calm person would: typing letter by letter,
 // pausing so a viewer can read. Everything goes through the real interface of the app.
+import { pickInPopup } from '../../e2e/test/helpers.mjs';
+
 export const PASSWORD = 'Zq7!mTr-4Vx#Lw9pRb2'; // the demo vault's throwaway password
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -37,7 +39,8 @@ export function driver(app) {
     /** An entry of the "Diğer araçlar" menu. */
     async tool(name) {
       await app.click('[aria-label="Diğer araçlar"]');
-      await app.click(`//div[@role="menu"]//button[.//span[normalize-space()="${name}"]]`);
+      // The menu floats in a window of its own.
+      await pickInPopup(name, (script) => app.call('e2e_popup_read', { script }));
     },
     /** Close every tab but the first, so each scene starts clean. */
     async tidy() {

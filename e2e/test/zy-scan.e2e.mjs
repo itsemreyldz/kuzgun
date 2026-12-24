@@ -1,13 +1,11 @@
 // Pairing by QR code with the computer's camera, end to end: one copy opens a pairing window, a second
 // copy reads its QR code from a camera and syncs. The camera is the engine's own test camera playing
 // a video of the real QR code (no webcam is needed), so it goes through the real
-// getUserMedia and the real decoder. Runs without WebDriver (see standalone.mjs). The test build answers
-// camera prompts itself (--use-fake-ui-for-media-stream), so what this cannot show is KUZGUN's own camera
-// permission in a release build: that is the same handler as the microphone's (webview2::allow_own_media).
+// getUserMedia and the real decoder. Runs without WebDriver (see standalone.mjs). Only the camera input is synthetic.
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ROOT, until } from './helpers.mjs';
+import { until, RUN } from './helpers.mjs';
 import { connect, startStandalone } from './standalone.mjs';
 
 const PASSWORD = 'Zq7!mTr-4Vx#Lw9pRb2';
@@ -68,7 +66,7 @@ describe('KUZGUN desktop — pairing with the camera', function () {
 
   it('reads the QR code of the other copy and syncs, without typing anything', async () => {
     const offer = await host.call('sync_host_start');
-    const dir = join(ROOT, 'run', 'scan-camera');
+    const dir = join(RUN, 'scan-camera');
     mkdirSync(dir, { recursive: true });
     const video = join(dir, 'qr.y4m');
     writeFileSync(video, y4m(offer.qr.rows));
@@ -78,6 +76,7 @@ describe('KUZGUN desktop — pairing with the camera', function () {
       name: 'scan-reader',
       port: SCAN_PORT,
       env: {
+        KUZGUN_E2E_CHECK_PERMISSIONS: '1',
         WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${SCAN_PORT} --use-fake-device-for-media-stream --use-file-for-fake-video-capture=${video}`,
       },
     });
@@ -92,7 +91,12 @@ describe('KUZGUN desktop — pairing with the camera', function () {
       menu.close();
     }
 
-    await scanner.click('//button[normalize-space()="QR kodu okut"]');
+    await scanner.waitFor('//button[normalize-space()="QR kodu okut"]');
+    const click = await scanner.send('Runtime.evaluate', {
+      expression: "[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='QR kodu okut').click()",
+      userGesture: true,
+    });
+    assert.ok(!click.error && !click.result.exceptionDetails);
     const said = () => scanner.evaluate(`[...document.querySelectorAll('[role="status"],[role="alert"]')].map((e) => e.textContent).join(' | ')`);
     await until('the pairing finished', async () => /Eşitlendi\./.test(await said()), { timeout: 60000, interval: 500 }).catch(async (e) => {
       throw new Error(`${e.message}; the screen said: ${await said()}`);

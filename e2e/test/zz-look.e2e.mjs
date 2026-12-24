@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT, until } from './helpers.mjs';
+import { startSite } from './server.mjs';
 import { startStandalone } from './standalone.mjs';
 
 const PASSWORD = 'Zq7!mTr-4Vx#Lw9pRb2';
@@ -14,7 +15,8 @@ const shot = async (name) => {
   mkdirSync(join(ROOT, 'shots'), { recursive: true });
   if (png) writeFileSync(join(ROOT, 'shots', `look-${name}.png`), Buffer.from(png, 'base64'));
 };
-const channel = (css) => css.match(/\d+(\.\d+)?/g).slice(0, 3).map(Number);
+/** rgb(0-255) as most colours are reported, color(srgb 0-1) as mixed ones are. */
+const channel = (css) => css.match(/\d+(\.\d+)?/g).slice(0, 3).map((v) => Number(v) * (css.startsWith('color(srgb') ? 255 : 1));
 const luminance = (css) => {
   const [r, g, b] = channel(css).map((v) => {
     const c = v / 255;
@@ -60,7 +62,7 @@ describe('KUZGUN desktop — the look', function () {
   this.timeout(240000);
 
   before(async () => {
-    app = await startStandalone(PASSWORD, { name: 'look', port: 0 });
+    app = await startStandalone(PASSWORD, { name: 'look', port: 0, twoRows: true });
     await app.restart();
     await app.waitFor('#address-bar');
   });
@@ -77,6 +79,40 @@ describe('KUZGUN desktop — the look', function () {
     await shot('dark');
   });
 
+  it('keeps quick actions aligned and respects reduced motion', async () => {
+    // Off until the user puts them on the page.
+    const { data } = await app.call('vault_snapshot');
+    await app.call('vault_update_settings', { settings: { ...data.settings, home_hidden: data.settings.home_hidden.filter((m) => m !== 'actions') } });
+    await app.restart();
+    await app.waitFor('[data-testid="start-page"] [role="group"] > button');
+    const inspect = () => app.evaluate(`(() => {
+      const actions = [...document.querySelectorAll('[data-testid="start-page"] [role="group"] > button')];
+      const first = actions[0];
+      return {
+        count: actions.length,
+        edit: [...document.querySelectorAll('[data-testid="start-page"] button')].filter((b) => b.getAttribute('aria-label') === 'Sayfayı düzenle').length,
+        width: innerWidth,
+        rows: new Set(actions.map(b => b.offsetTop)).size,
+        clipped: actions.some(b => b.scrollWidth > b.clientWidth),
+        duration: parseFloat(getComputedStyle(first).transitionDuration)
+      };
+    })()`);
+    try {
+      for (const value of ['no-preference', 'reduce']) {
+        await app.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value }] });
+        const state = await inspect();
+        assert.equal(state.count, 6);
+        assert.equal(state.edit, 1, 'editing the page has a button of its own');
+        if (state.width >= 768) assert.equal(state.rows, 1);
+        assert.equal(state.clipped, false);
+        if (value === 'reduce') assert.ok(state.duration <= 0.001, JSON.stringify(state));
+        else assert.ok(state.duration > 0 && state.duration <= 0.2, JSON.stringify(state));
+      }
+    } finally {
+      await app.send('Emulation.setEmulatedMedia', { features: [] });
+    }
+  });
+
   it('Pure White paints a light window whose text stays readable', async () => {
     await setLook({ mode: 'light' });
     const h = await header();
@@ -86,11 +122,38 @@ describe('KUZGUN desktop — the look', function () {
     await shot('light');
   });
 
+  it('a light window asks sites for their light look, at once and for pages opened later', async () => {
+    const site = await startSite();
+    const prefers = async (id) => app.call('e2e_pane_read', { id, script: "matchMedia('(prefers-color-scheme: light)').matches" });
+    const light = (id, want) => until(`page prefers light = ${want}`, async () => (await prefers(id)) === want, { timeout: 8000 });
+    const open = async () => {
+      const before = new Set((await app.call('e2e_views')).map((v) => v.label));
+      await app.evaluate(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 't', ctrlKey: true, bubbles: true }))`);
+      await app.type('#address-bar', `${site.url}makale`);
+      await app.enter();
+      const made = await until('the page', async () => (await app.call('e2e_views')).find((v) => v.label.startsWith('pane-') && !before.has(v.label) && v.title === 'Uzun Makale'), { timeout: 20000 });
+      return made.label.slice('pane-'.length);
+    };
+    try {
+      const first = await open();
+      await light(first, true);
+      // Any other look leaves the choice to the system.
+      const system = await app.evaluate("matchMedia('(prefers-color-scheme: light)').matches");
+      await app.call('shell_theme', { mode: 'obsidian', light: false });
+      await light(first, system);
+      await app.call('shell_theme', { mode: 'light', light: true });
+      await light(first, true);
+      await light(await open(), true);
+    } finally {
+      await site.close();
+    }
+  });
+
   it('the one-line bar is a single thin row with the address pill on it', async () => {
     await setLook({ compact: true });
     const h = await header();
     assert.equal(h.compact, true);
-    assert.ok(h.height <= 40, `one row: ${h.height}`);
+    assert.ok(h.height >= 44 && h.height <= 50, `one row: ${h.height}`);
     assert.equal(h.top, `${h.height}px`);
     await shot('compact');
     await app.click('button[aria-label="Diğer araçlar"]');

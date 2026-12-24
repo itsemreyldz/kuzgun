@@ -5,7 +5,7 @@ import App from '../App';
 import { bridge } from '../lib/bridge';
 import { panes } from '../lib/panes';
 import { makeTab, resetUIForTests, useUI } from '../store';
-import { makeVault, resetBridgeMock, STATS } from '../test/bridgeMock';
+import { makeVault, resetBridgeMock, STATS, NO_UPDATE } from '../test/bridgeMock';
 import type { Tab } from '../lib/types';
 import { isGhostHotkey } from '../lib/shortcuts';
 import { SplitViewManager } from './SplitViewManager';
@@ -55,7 +55,7 @@ describe('SplitViewManager', () => {
     const user = userEvent.setup();
     useUI.setState({ tabs: [tab('a')], activeTabId: 'a', stats: STATS, vault: makeVault() });
     render(<SplitViewManager />);
-    await user.type(screen.getByRole('searchbox', { name: 'KUZGUN Arama' }), 'kara kuzgun{Enter}');
+    await user.type(screen.getByRole('combobox', { name: 'KUZGUN Arama' }), 'kara kuzgun{Enter}');
     await waitFor(() => expect(useUI.getState().tabs[0]?.url).toBe('https://www.google.com/search?udm=14&q=kara%20kuzgun'));
   });
 
@@ -129,15 +129,15 @@ describe('ThemeStudioModal', () => {
   });
 
   it('previews live, validates hex input, and saves through the bridge', async () => {
-    const saved = makeVault({ theme: { preset: 'onyx', mode: 'obsidian', accent: '#FFB400', ghost_accent: '#E11D48', glass_opacity: 0.92, glass_blur: 24, site_tint: true } });
+    const saved = makeVault({ theme: { ...makeVault().data.theme, accent: '#FFB400', accent_auto: false } });
     b.updateTheme.mockResolvedValue(saved);
     const user = userEvent.setup();
     render(<ThemeStudioModal />);
-    const hex = await screen.findByLabelText('Vurgu (Kalkan, hız) onaltılık değer');
+    const hex = await screen.findByLabelText('Vurgu onaltılık değer');
 
     await user.clear(hex);
     await user.type(hex, '#12');
-    expect(screen.getByText('GEÇERSİZ')).toBeInTheDocument();
+    expect(screen.getByText('Geçersiz')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Kaydet' })).toBeDisabled();
 
     await user.clear(hex);
@@ -147,47 +147,51 @@ describe('ThemeStudioModal', () => {
     expect(save).toBeEnabled();
     await user.click(save);
 
-    await waitFor(() => expect(b.updateTheme).toHaveBeenCalledWith({ preset: 'onyx', mode: 'obsidian', accent: '#FFB400', ghost_accent: '#E11D48', glass_opacity: 0.92, glass_blur: 24, site_tint: true }));
+    await waitFor(() => expect(b.updateTheme).toHaveBeenCalledWith({ ...makeVault().data.theme, accent: '#FFB400', accent_auto: false }));
     await waitFor(() => expect(useUI.getState().themeOpen).toBe(false));
     expect(useUI.getState().vault?.data.theme.accent).toBe('#FFB400');
   });
 
-  it('offers Pure White, Obsidian and Follow system, previews the pick and saves it', async () => {
+  it('offers light, dark and follow system, previews the pick and saves it', async () => {
     const user = userEvent.setup();
     b.updateTheme.mockImplementation(async (theme) => makeVault({ theme }));
     render(<ThemeStudioModal />);
-    const modes = within(await screen.findByRole('group', { name: 'Tema modu' }));
-    expect(modes.getByRole('button', { name: 'Obsidyen' })).toHaveAttribute('aria-pressed', 'true');
-    await user.click(modes.getByRole('button', { name: 'Saf Beyaz' }));
-    expect(modes.getByRole('button', { name: 'Saf Beyaz' })).toHaveAttribute('aria-pressed', 'true');
+    const modes = within(await screen.findByRole('group', { name: 'Açık ya da koyu' }));
+    expect(modes.getByRole('radio', { name: 'Koyu' })).toBeChecked();
+    await user.click(modes.getByRole('radio', { name: 'Açık' }));
+    expect(modes.getByRole('radio', { name: 'Açık' })).toBeChecked();
     expect(document.documentElement.dataset.mode).toBe('light');
     await user.click(screen.getByRole('button', { name: 'Kaydet' }));
     await waitFor(() => expect(b.updateTheme).toHaveBeenCalledWith(expect.objectContaining({ mode: 'light' })));
     expect(useUI.getState().vault?.data.theme.mode).toBe('light');
   });
 
-  it('puts the dark look back when the Pure White preview is discarded', async () => {
+  it('puts the dark look back when the light preview is discarded', async () => {
     const user = userEvent.setup();
     render(<ThemeStudioModal />);
-    await user.click(await screen.findByRole('button', { name: 'Saf Beyaz' }));
+    await user.click(await screen.findByRole('radio', { name: 'Açık' }));
     expect(document.documentElement.dataset.mode).toBe('light');
     await user.keyboard('{Escape}');
     expect(document.documentElement.dataset.mode).toBe('dark');
     expect(b.updateTheme).not.toHaveBeenCalled();
   });
 
-  it('says the dark tones only show in the dark look', async () => {
+  it('offers the looks of the side that can be seen, both when it follows the system', async () => {
     const user = userEvent.setup();
     render(<ThemeStudioModal />);
-    expect(screen.queryByText('Yalnızca koyu görünümde geçerlidir.')).toBeNull();
-    await user.click(await screen.findByRole('button', { name: 'Saf Beyaz' }));
-    expect(screen.getByText('Yalnızca koyu görünümde geçerlidir.')).toBeInTheDocument();
+    const shown = () => ['Açık tema', 'Koyu tema'].filter((n) => screen.queryByRole('group', { name: new RegExp(n) }));
+    await screen.findByRole('dialog');
+    expect(shown()).toEqual(['Koyu tema']);
+    await user.click(screen.getByRole('radio', { name: 'Açık' }));
+    expect(shown()).toEqual(['Açık tema']);
+    await user.click(screen.getByRole('radio', { name: 'Sistemi izle' }));
+    expect(shown()).toEqual(['Açık tema', 'Koyu tema']);
   });
 
   it('has a blur slider that previews at once and saves with the theme', async () => {
     b.updateTheme.mockImplementation(async (theme) => makeVault({ theme }));
     render(<ThemeStudioModal />);
-    const blur = await screen.findByLabelText('Panel bulanıklığı');
+    const blur = await screen.findByRole('slider', { name: /Panel bulanıklığı/ });
     expect(blur).toHaveValue('24');
     expect(blur).toHaveAttribute('min', '0');
     expect(blur).toHaveAttribute('max', '48');
@@ -197,35 +201,54 @@ describe('ThemeStudioModal', () => {
     await waitFor(() => expect(b.updateTheme).toHaveBeenCalledWith(expect.objectContaining({ glass_blur: 40 })));
   });
 
-  it('has a switch for tinting the toolbar with the site colour', async () => {
+  it('chooses where the toolbar takes its tone from, or none', async () => {
     const user = userEvent.setup();
     b.updateTheme.mockImplementation(async (theme) => makeVault({ theme }));
     render(<ThemeStudioModal />);
-    const sw = await screen.findByRole('switch', { name: 'Araç çubuğu site rengini alsın' });
-    expect(sw).toHaveAttribute('aria-checked', 'true');
-    await user.click(sw);
+    const tone = within(await screen.findByRole('group', { name: 'Araç çubuğu tonu' }));
+    expect(tone.getByRole('radio', { name: 'Site' })).toBeChecked();
+    await user.click(tone.getByRole('radio', { name: 'Kapalı' }));
+    expect(tone.getByRole('radio', { name: 'Kapalı' })).toBeChecked();
+    await user.click(tone.getByRole('radio', { name: 'Duvar kâğıdı' }));
     await user.click(screen.getByRole('button', { name: 'Kaydet' }));
-    await waitFor(() => expect(b.updateTheme).toHaveBeenCalledWith(expect.objectContaining({ site_tint: false })));
+    await waitFor(() => expect(b.updateTheme).toHaveBeenCalledWith(expect.objectContaining({ site_tint: true, tone: 'wallpaper' })));
+    b.updateTheme.mockClear();
   });
 
   it('flags low contrast against the obsidian background', async () => {
     const user = userEvent.setup();
     render(<ThemeStudioModal />);
-    const hex = await screen.findByLabelText('Vurgu (Kalkan, hız) onaltılık değer');
+    const hex = await screen.findByLabelText('Vurgu onaltılık değer');
     await user.clear(hex);
     await user.type(hex, '#111111');
-    expect(screen.getAllByText(/düşük kontrast/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Zor okunur/).length).toBeGreaterThan(0);
   });
 
   it('Escape discards the preview and restores the saved theme', async () => {
     const user = userEvent.setup();
     render(<ThemeStudioModal />);
-    await user.click(await screen.findByRole('button', { name: 'Çelik Mavisi' }));
-    expect(document.documentElement.style.getPropertyValue('--kz-accent')).toBe('#38BDF8'); // live preview
+    await user.click(await screen.findByRole('radio', { name: 'Mor' }));
+    expect(document.documentElement.style.getPropertyValue('--kz-accent')).toBe('#A78BFA'); // live preview
     await user.keyboard('{Escape}');
     expect(useUI.getState().themeOpen).toBe(false);
     expect(document.documentElement.style.getPropertyValue('--kz-accent')).toBe('#10B981');
     expect(b.updateTheme).not.toHaveBeenCalled();
+  });
+
+  it('takes back one step at a time, a drag being one step', async () => {
+    const user = userEvent.setup();
+    render(<ThemeStudioModal />);
+    const undo = await screen.findByRole('button', { name: 'Geri al' });
+    expect(undo).toBeDisabled();
+    // An atmosphere bears the same name; the themes come first.
+    await user.click(screen.getAllByRole('radio', { name: 'Okyanus' })[0]!);
+    for (const value of ['30', '34', '40']) fireEvent.change(screen.getByRole('slider', { name: /Panel bulanıklığı/ }), { target: { value } });
+    await user.click(undo);
+    expect(screen.getByRole('slider', { name: /Panel bulanıklığı/ })).toHaveValue('24');
+    expect(document.documentElement.dataset.theme).toBe('ocean');
+    await user.click(undo);
+    expect(document.documentElement.dataset.theme).toBe('onyx');
+    expect(undo).toBeDisabled();
   });
 
   it('traps Tab inside the dialog', async () => {
@@ -353,9 +376,9 @@ describe('App phases', () => {
     b.vaultSnapshot.mockResolvedValue(makeVault());
     render(<App />);
     await screen.findByLabelText('Durum özeti');
-    act(() => useUI.setState({ update: { version: '0.2.0', current_version: '0.1.0', notes: null, date: null, downloaded: false } }));
-    await user.click(screen.getByRole('button', { name: /v0.2.0 YAYINDA/ }));
-    expect(b.appUpdateInstall).not.toHaveBeenCalled();
+    act(() => useUI.setState({ updater: { ...NO_UPDATE, stage: 'found', version: '0.2.0' } }));
+    await user.click(within(screen.getByTestId('update-card')).getByRole('button', { name: 'İndirme sayfasını aç' }));
+    expect(b.updateInstall).not.toHaveBeenCalled();
     expect(useUI.getState().tabs.map((t) => t.url)).toContain('https://github.com/itsemreyldz/kuzgun/releases/latest');
   });
 
@@ -365,8 +388,8 @@ describe('App phases', () => {
     b.shieldStats.mockResolvedValue({ ...STATS, blocked_total: 17 });
     render(<App />);
     const telemetry = await screen.findByLabelText('Durum özeti');
-    await waitFor(() => expect(telemetry).toHaveTextContent('17 İSTEK ENGELLENDİ'));
-    expect(telemetry).toHaveTextContent('KASA ŞİFRELİ');
+    await waitFor(() => expect(telemetry).toHaveTextContent('17 istek engellendi'));
+    expect(telemetry).toHaveTextContent('Kasa şifreli');
   });
 
   it('locking returns to the unlock screen', async () => {

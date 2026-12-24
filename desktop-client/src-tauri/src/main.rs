@@ -40,6 +40,7 @@ mod daily;
 mod devtools_desk;
 mod documents;
 mod downloads;
+mod drawing;
 mod extensions;
 mod fetching;
 mod gamer;
@@ -52,6 +53,7 @@ mod hello;
 mod biometric;
 mod launcher;
 mod local_ai;
+mod last_run;
 mod local_files;
 mod media;
 mod station;
@@ -82,12 +84,16 @@ mod shares;
 mod shelf;
 mod shortcuts;
 mod shred;
+mod site_control;
+mod small;
 mod tint;
 mod tools;
 mod tray;
 mod vault_records;
 mod usbkey;
 mod wall;
+mod capsules;
+mod wallpaper;
 mod watcher;
 #[cfg(windows)]
 mod webview2;
@@ -109,9 +115,6 @@ mod registry;
 use registry::*;
 
 const FIRST_CHECK_DELAY: Duration = Duration::from_secs(20);
-const CHECK_INTERVAL: Duration = Duration::from_secs(6 * 60 * 60);
-const EVT_UPDATE_READY: &str = "kuzgun://update-ready";
-const EVT_UPDATE_PROGRESS: &str = "kuzgun://update-progress";
 const BETA_MARKER: &str = "beta.on";
 /// Which version ran before this one (`core_vault::rollback`).
 const VERSIONS_FILE: &str = "versions.json";
@@ -150,7 +153,11 @@ impl CmdError {
 
 impl From<CoreError> for CmdError {
     fn from(e: CoreError) -> Self {
-        Self::new(e.code(), e.to_string())
+        match &e {
+            CoreError::Json(_) | CoreError::Migration(_) => Self::new(e.code(), "invalid stored data"),
+            CoreError::Io(_) => Self::new(e.code(), "storage operation failed"),
+            _ => Self::new(e.code(), e.to_string()),
+        }
     }
 }
 
@@ -160,6 +167,8 @@ struct AppState {
     data_dir: PathBuf,
     portable: bool,
     vault: Mutex<Option<Vault>>,
+    vault_epoch: AtomicU64,
+    transitioning: AtomicBool,
     /// The open vault is the second, decoy one.
     decoy_session: AtomicBool,
     watch: watcher::WatchState,
@@ -170,7 +179,7 @@ struct AppState {
     quiet_notices: std::sync::atomic::AtomicBool,
     shield: Arc<Shield>,
     filter_serial: AtomicU64,
-    pending_update: Mutex<Option<(tauri_plugin_updater::Update, Vec<u8>)>>,
+    updates: updates::center::Center,
     /// Native child webviews that host the websites (see `panes.rs`).
     panes: panes::Panes,
     downloads: Arc<Downloads>,
@@ -225,8 +234,10 @@ impl AppState {
         shortcuts::choose(&s.shortcuts);
         self.panes.guards.set(s.strip_tracking, s.lookalike_warning);
         self.panes.guards.set_public_shield(s.public_wifi_shield);
+        self.panes.guards.set_rules(s.site_rules.clone());
         set_marker(&self.data_dir.join("auto_update.off"), !s.auto_update);
         set_marker(&self.data_dir.join(BETA_MARKER), s.beta_channel);
+        updates::center::mirror(&self.data_dir, s);
         // Read when the browser engine starts, before the vault is unlocked.
         set_marker(&self.data_dir.join("cookies.allow"), !s.block_third_party_cookies);
         set_marker(&self.data_dir.join("dpi.on"), s.dpi_optimize);
@@ -300,7 +311,12 @@ fn browser_args(data_dir: &Path, dpi_port: Option<u16>) -> String {
     // Test builds record from a synthetic microphone, never the real one, and a
     // screen capture gets KUZGUN's own test window, never the real screen.
     #[cfg(feature = "e2e")]
-    args.push_str(" --use-fake-device-for-media-stream=display-media-type=browser --use-fake-ui-for-media-stream");
+    {
+        args.push_str(" --use-fake-device-for-media-stream=display-media-type=browser");
+        if std::env::var_os("KUZGUN_E2E_CHECK_PERMISSIONS").is_none() {
+            args.push_str(" --use-fake-ui-for-media-stream");
+        }
+    }
     // WebView2 ignores WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS once the app sets its own switches,
     // so test builds hand msedgedriver's `--remote-debugging-port` over explicitly.
     #[cfg(feature = "e2e")]
@@ -389,27 +405,28 @@ fn resolve_data_dir(app: &AppHandle) -> Result<(PathBuf, bool), Box<dyn std::err
 // ───────────────────────────── navigation policy ─────────────────────────────
 
 /// Gate for top-level navigations of the shell window.
-fn navigation_allowed(url: &Url, dev: bool, shield: &Shield) -> bool {
-    match url.scheme() {
-        "tauri" | "about" | "blob" => true,
-        "http" | "https" => {
-            let host = url.host_str().unwrap_or_default();
-            if host == "tauri.localhost" || host == "ipc.localhost" || (dev && host == "localhost") {
-                return true;
-            }
-            !shield
-                .check(&Request {
-                    url: url.as_str(),
-                    source_url: None,
-                    resource_type: ResourceType::Document,
-                })
-                .is_blocked()
-        }
+fn navigation_allowed(url: &Url, dev: bool) -> bool {
+    if !url.username().is_empty() || url.password().is_some() || !matches!(url.path(), "/" | "/index.html") {
+        return false;
+    }
+    match (url.scheme(), url.host_str(), url.port()) {
+        ("http", Some("localhost"), Some(5173)) => dev,
+        ("http", Some("tauri.localhost"), None) if cfg!(windows) => !dev,
+        ("tauri", Some("localhost"), None) if !cfg!(windows) => !dev,
         _ => false,
     }
 }
 
 // ───────────────────────────── app / vault commands ─────────────────────────────
+
+fn shell_command(from: &str, command: &str) -> bool {
+    from == "main"
+        || (from == launcher::LABEL && matches!(command,
+            "spotlight_context" | "spotlight_search" | "spotlight_open" | "spotlight_notes"
+            | "spotlight_run" | "spotlight_copy" | "spotlight_ai" | "spotlight_fit" | "spotlight_close"))
+        || (from == popup::LABEL && popup::may_call(command))
+        || (from == small::LABEL && small::may_call(command))
+}
 
 /// Commands are for the shell UI. Page and extension webviews already have no
 /// capability; this refuses them again at the door.
@@ -419,10 +436,7 @@ fn only_the_shell(
     move |invoke| {
         let from = invoke.message.webview_ref().label();
         // The launcher and popup windows may call their own commands and nothing else.
-        let allowed = from == "main"
-            || (from == launcher::LABEL && invoke.message.command().starts_with("spotlight_"))
-            || (from == popup::LABEL && popup::may_call(invoke.message.command()));
-        if !allowed {
+        if !shell_command(from, invoke.message.command()) {
             invoke.resolver.reject("forbidden");
             return true;
         }
@@ -438,8 +452,9 @@ fn single_instance(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri:
         return builder;
     }
     builder.plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
-        local_files::received_while_running(app, args, Path::new(&cwd));
-        launcher::show_main(app);
+        if local_files::received_while_running(app, args, Path::new(&cwd)) {
+            launcher::show_main(app);
+        }
     }))
 }
 
@@ -452,6 +467,8 @@ fn main() {
         .setup(|app| {
             let (data_dir, portable) = resolve_data_dir(app.handle())?;
             std::fs::create_dir_all(&data_dir)?;
+            daily::recover_decoy_swap(&data_dir)?;
+            drawing::apply(&data_dir);
             health::watch_for_crashes(data_dir.clone());
             updates::note_version(&data_dir);
             containers::tidy_at_start(&data_dir);
@@ -472,7 +489,7 @@ fn main() {
                 extensions: extensions::Store::new(&data_dir),
                 extensions_on: cfg!(windows) && data_dir.join("extensions.on").exists(),
                 forms: Default::default(),
-                downloads: Arc::new(Downloads::new(data_dir.join("downloads-cache"))),
+                downloads: Arc::new(Downloads::for_profile(&data_dir)),
                 browser_args: browser_args(&data_dir, dpi_port),
                 pulse: Arc::default(),
                 #[cfg(windows)]
@@ -482,6 +499,8 @@ fn main() {
                 data_dir,
                 portable,
                 vault: Mutex::new(None),
+                vault_epoch: AtomicU64::new(0),
+                transitioning: AtomicBool::new(false),
                 decoy_session: AtomicBool::new(false),
                 watch: Default::default(),
                 research: Default::default(),
@@ -489,7 +508,7 @@ fn main() {
                 quiet_notices: Default::default(),
                 shield,
                 filter_serial: AtomicU64::new(serial),
-                pending_update: Mutex::new(None),
+                updates: Default::default(),
                 panes: panes::Panes::default(),
             };
             build_main_window(app.handle(), &state)?;
@@ -501,7 +520,7 @@ fn main() {
             network::start(app.handle());
             governor::start(app.handle());
             usbkey::start(app.handle());
-            spawn_background_updates(app.handle().clone());
+            updates::center::spawn_background_updates(app.handle().clone());
             Ok(())
         })
         .invoke_handler(only_the_shell(handlers()))
@@ -513,7 +532,9 @@ fn main() {
                 extensions::close_popup(app);
                 launcher::close(app);
                 popup::close(app);
+                small::close(app);
             }
+            tauri::RunEvent::WindowEvent { label, event: tauri::WindowEvent::Focused(true), .. } if label == panes::MAIN_LABEL => drawing::came_forward(app),
             tauri::RunEvent::Exit => leaving(app),
             _ => {}
         });
@@ -524,6 +545,7 @@ fn main() {
 fn leaving(app: &AppHandle) {
     if let Some(state) = app.try_state::<AppState>() {
         state.keep_blocked_count();
+        last_run::end(&state.data_dir);
         state.copied.wipe();
         model_hub::stop();
         state.downloads.wipe();

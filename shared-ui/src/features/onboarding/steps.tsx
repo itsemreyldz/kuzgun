@@ -1,20 +1,21 @@
 // The first three steps of the first run: what KUZGUN is, how much it holds back, and
 // how it looks. Each choice is shown the moment it is made.
 
-import type { CSSProperties } from 'react';
-import { LanguageSelect } from '../../components/LanguageSelect';
-import { RestorePackage } from '../../components/RestorePackage';
-import { THEMES } from '../../components/ThemeStudioModal';
+import { useId, type CSSProperties } from 'react';
 import { Switch } from '../../components/ui';
-import { CheckIcon, EraserIcon, EyeIcon, LockIcon, ShieldIcon } from '../../components/icons';
-import { TAGLINE, TAGLINE_EN } from '../../i18n';
+import { CheckIcon, EyeIcon } from '../../components/icons';
 import { mark, tx } from '../../lib/lang';
 import { LEVELS, levelOf, withLevel } from '../../lib/privacyLevel';
-import type { DecoyKind, Settings, ThemePreset } from '../../lib/types';
+import { useSide } from '../../lib/useSide';
+import { NO_WALLPAPER, WALLPAPERS } from '../../lib/wallpapers';
+import type { DecoyKind, Settings, Theme } from '../../lib/types';
+import { LookBasics } from '../appearance/LookControls';
+import { Swatch } from '../appearance/choices';
+import { Backdrop } from '../home/Backdrop';
 import { Emblem } from '../brand/Brand';
 
-const chip = (on: boolean) => `kz-spot cursor-pointer rounded-md border px-3 py-2 text-sm ${on ? 'border-accent bg-accent/10' : 'border-line hover:bg-wash/5'}`;
-const rise = (order: number): CSSProperties => ({ animationDelay: `${order * 90}ms` });
+const chip = (on: boolean) => `kz-spot cursor-pointer rounded-xl border px-4 py-2.5 text-sm transition-colors duration-150 ${on ? 'border-accent bg-accent/10' : 'border-transparent bg-wash/[0.045] hover:bg-wash/[0.08]'}`;
+const rise = (order: number): CSSProperties => ({ animationDelay: `${order * 45}ms` });
 
 export interface Choices {
   settings: Settings;
@@ -22,42 +23,17 @@ export interface Choices {
 }
 
 export function WelcomeStep() {
-  const points = [
-    [LockIcon, 'text-accent', tx('Her şey cihazınızda.'), tx('Kasanız güçlü şifrelemeyle yalnız bu bilgisayarda saklanır; sunucu, hesap veya veri toplama yoktur.')],
-    [ShieldIcon, 'text-accent', tx('Kalkan varsayılan açık.'), tx('İzleyiciler, reklamlar, üçüncü taraf çerezler ve parmak izi denemeleri engellenir.')],
-  ] as const;
   return (
-    <section aria-labelledby="ob-h0">
-      <div className="kz-rise mb-4 w-fit">
-        <Emblem size={56} />
+    <section aria-labelledby="ob-h0" className="text-center">
+      <div className="kz-rise mx-auto w-fit">
+        <Emblem size={64} />
       </div>
-      <h1 id="ob-h0" className="kz-rise text-2xl font-semibold tracking-tight" style={rise(1)}>
-        {tx(TAGLINE)}
+      <h1 id="ob-h0" className="kz-rise mt-5 font-display text-[28px] leading-tight font-semibold tracking-tight" style={rise(1)}>
+        {tx('Lykia’ya hoş geldiniz')}
       </h1>
-      <p className="telemetry kz-rise mt-1 text-ink-dim" style={rise(2)}>
-        {TAGLINE_EN}
+      <p className="kz-rise mx-auto mt-2.5 max-w-[38ch] text-[14px] leading-relaxed text-pretty text-ink-dim" style={rise(2)}>
+        {tx('Kasanız güçlü şifrelemeyle yalnız bu bilgisayarda saklanır; sunucu, hesap veya veri toplama yoktur.')}
       </p>
-      <div className="mt-4">
-        <LanguageSelect />
-      </div>
-      <ul className="mt-4 space-y-4 text-sm text-ink-dim">
-        {points.map(([Icon, colour, title, body], i) => (
-          <li key={title} className="kz-rise flex gap-3" style={rise(3 + i)}>
-            <Icon className={`mt-0.5 shrink-0 ${colour}`} />
-            <span>
-              <strong className="text-ink">{title}</strong> {body}
-            </span>
-          </li>
-        ))}
-        <li className="kz-rise flex gap-3" style={rise(5)}>
-          <EraserIcon className="mt-0.5 shrink-0 text-danger-ink" />
-          <span>
-            <strong className="text-ink">{tx('Panik ekranı.')}</strong>{' '}
-            <kbd className="rounded bg-wash/10 px-1.5 font-mono text-xs">{'Ctrl+Shift+X'}</kbd>{' '}{tx('ile bellekteki izleri silin, arayüz saniyenin beşte birinde sıradan bir haber tarayıcısına dönüşsün.')}
-          </span>
-        </li>
-      </ul>
-      <RestorePackage />
     </section>
   );
 }
@@ -76,7 +52,7 @@ export function ShieldStep({ settings, change }: Choices) {
   const patch = (p: Partial<Settings>) => change({ ...settings, ...p });
   return (
     <section aria-labelledby="ob-h1">
-      <h2 id="ob-h1" className="mb-2 text-xl font-semibold">
+      <h2 id="ob-h1" className="mb-2 text-2xl font-semibold tracking-tight">
         {tx('Ne kadar gizlilik?')}
       </h2>
       <p className="mb-3 text-sm text-ink-dim">{tx('Dilediğiniz zaman Ayarlar’dan değiştirebilirsiniz.')}</p>
@@ -90,7 +66,7 @@ export function ShieldStep({ settings, change }: Choices) {
           </label>
         ))}
       </fieldset>
-      <dl aria-label={tx('Bu seçimle olacaklar')} aria-live="polite" className="mt-4 rounded-lg border border-line bg-obsidian px-3 py-2">
+      <dl aria-label={tx('Bu seçimle olacaklar')} aria-live="polite" className="mt-5 px-1">
         {PREVIEW.map(([name, read]) => {
           const [guarded, value] = read(settings);
           return (
@@ -104,6 +80,11 @@ export function ShieldStep({ settings, change }: Choices) {
           );
         })}
       </dl>
+      <Switch
+        label={tx('Kopyalanan parolaları 30 saniye sonra panodan sil')}
+        checked={settings.clipboard_clear_secs === 30}
+        onChange={(v) => patch({ clipboard_clear_secs: v ? 30 : 0 })}
+      />
       <details className="mt-4">
         <summary className="cursor-pointer text-sm font-medium">{tx('Ayrıntıları göster')}</summary>
         <div className="divide-y divide-line">
@@ -126,6 +107,9 @@ export function ShieldStep({ settings, change }: Choices) {
           <legend className="mb-2 flex items-center gap-2 text-sm font-medium">
             <EyeIcon className="text-danger-ink" />{' '}{tx('Panik ekranı kılığı')}
           </legend>
+          <p className="mb-3 text-xs leading-relaxed text-ink-dim">
+            <kbd className="rounded bg-wash/10 px-1.5 font-mono text-xs">{'Ctrl+Shift+X'}</kbd>{' '}{tx('tarayıcıyı gizler ve gizli sekmeleri kapatır. Normal sekmeler kalır. Kasayı ayrıca kilitleyebilirsiniz.')}
+          </p>
           <div className="grid grid-cols-2 gap-2">
             {(['news', 'weather'] as DecoyKind[]).map((k) => (
               <label key={k} className={`${chip(settings.ghost_decoy === k)} text-center`}>
@@ -140,43 +124,65 @@ export function ShieldStep({ settings, change }: Choices) {
   );
 }
 
+type Layout = 'top' | 'one' | 'side';
+const LAYOUTS: [Layout, string][] = [
+  ['one', mark('Tek satır')],
+  ['top', mark('Üstte yatay')],
+  ['side', mark('Solda dikey')],
+];
+export const layoutOf = (s: Settings): Layout => (s.vertical_tabs ? 'side' : s.compact_bar ? 'one' : 'top');
+
 /** A small drawing of where the tabs sit. */
-function TabSketch({ vertical }: { vertical: boolean }) {
+function TabSketch({ layout }: { layout: Layout }) {
+  const tab = (i: number) => (layout === 'side' ? { x: 4, y: 5 + i * 8, width: 14 } : layout === 'one' ? { x: 4 + i * 8, y: 4, width: 6.5 } : { x: 4 + i * 19, y: 4, width: 16 });
+  const address = layout === 'side' ? { x: 21, y: 4, width: 39 } : layout === 'one' ? { x: 22, y: 4, width: 22 } : { x: 4, y: 12, width: 56 };
   return (
     <svg viewBox="0 0 64 40" width="64" height="40" aria-hidden="true" className="mx-auto mb-1">
       <rect x="0.5" y="0.5" width="63" height="39" rx="4" fill="none" stroke="currentColor" strokeOpacity="0.3" />
-      {[0, 1, 2].map((i) => (
-        <rect key={i} x={vertical ? 4 : 4 + i * 19} y={vertical ? 5 + i * 8 : 4} width={vertical ? 14 : 16} height="5" rx="1.5" className={i === 0 ? 'fill-accent' : 'fill-current opacity-30'} />
+      {(layout === 'one' ? [0, 1] : [0, 1, 2]).map((i) => (
+        <rect key={i} {...tab(i)} height="5" rx="1.5" className={i === 0 ? 'fill-accent' : 'fill-current opacity-30'} />
       ))}
+      <rect {...address} height="5" rx="2.5" className="fill-current opacity-15" />
     </svg>
   );
 }
 
-export function LookStep({ settings, change, preset, pickTheme }: Choices & { preset: ThemePreset; pickTheme: (preset: ThemePreset) => void }) {
+/** A few of the pictures; the rest wait in the settings. */
+const PICTURES = ['', 'lykia', 'glass', 'wave'];
+
+function Pictures({ theme, wear }: { theme: Theme; wear: (theme: Theme) => void }) {
+  const group = useId();
+  const side = useSide(theme.mode);
+  return (
+    <fieldset className="mt-4">
+      <legend className="mb-2 text-sm font-medium">{tx('Duvar kâğıdı')}</legend>
+      <div className="grid grid-cols-4 gap-3">
+        {PICTURES.map((id) => (
+          <Swatch key={id || 'none'} group={group} name={id ? tx(WALLPAPERS.find((w) => w.id === id)!.name) : tx('Yok')} checked={theme.wallpaper.id === id} onPick={() => wear({ ...theme, wallpaper: { ...NO_WALLPAPER, id } })}>
+            <Backdrop choice={{ ...NO_WALLPAPER, id }} side={side} thumb />
+          </Swatch>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+export function LookStep({ settings, change, theme, wear }: Choices & { theme: Theme; wear: (theme: Theme) => void }) {
   return (
     <section aria-labelledby="ob-h2">
-      <h2 id="ob-h2" className="mb-3 text-xl font-semibold">
+      <h2 id="ob-h2" className="mb-3 text-2xl font-semibold tracking-tight">
         {tx('Görünüm ve çalışma düzeni')}
       </h2>
-      <fieldset>
-        <legend className="mb-2 text-sm font-medium">{tx('Tema')}</legend>
-        <div className="grid grid-cols-2 gap-2">
-          {THEMES.map(([id, name]) => (
-            <label key={id} className={`${chip(preset === id)} text-center`}>
-              <input type="radio" name="theme" className="sr-only" checked={preset === id} onChange={() => pickTheme(id)} />
-              {tx(name)}
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      <LookBasics theme={theme} onChange={wear} brief />
+      <Pictures theme={theme} wear={wear} />
       <fieldset className="mt-4">
         <legend className="mb-2 text-sm font-medium">{tx('Sekmeler')}</legend>
-        <div className="grid grid-cols-2 gap-2">
-          {[false, true].map((vertical) => (
-            <label key={String(vertical)} className={`${chip(settings.vertical_tabs === vertical)} text-center`}>
-              <input type="radio" name="tabs" className="sr-only" checked={settings.vertical_tabs === vertical} onChange={() => change({ ...settings, vertical_tabs: vertical })} />
-              <TabSketch vertical={vertical} />
-              {vertical ? tx('Solda dikey') : tx('Üstte yatay')}
+        <div className="grid grid-cols-3 gap-2">
+          {LAYOUTS.map(([layout, name]) => (
+            <label key={layout} className={`${chip(layoutOf(settings) === layout)} text-center`}>
+              <input type="radio" name="tabs" className="sr-only" checked={layoutOf(settings) === layout} onChange={() => change({ ...settings, vertical_tabs: layout === 'side', compact_bar: layout === 'one' })} />
+              <TabSketch layout={layout} />
+              {tx(name)}
             </label>
           ))}
         </div>

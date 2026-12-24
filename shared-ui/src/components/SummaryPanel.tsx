@@ -46,14 +46,14 @@ function Summary() {
       <section aria-label={tx('Sayfa özeti')} className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
         <ContextCard url={summary.url} title={result?.channel ? `${title} · ${result.channel}` : title} tabId={tabId} />
         {hasText && (
-          <div role="group" aria-label={tx('Özet görünümü')} className="flex flex-wrap gap-1">
+          <div role="group" aria-label={tx('Özet görünümü')} className="kz-segments">
             {VIEWS.map((v) => (
               <button
                 key={v.id}
                 type="button"
                 aria-pressed={view === v.id}
                 onClick={() => setView(v.id)}
-                className={`cursor-pointer rounded-md border px-2.5 py-1 text-xs transition-colors ${view === v.id ? 'border-accent/60 text-ink' : 'border-line text-ink-dim hover:text-ink'}`}
+                className="kz-segment"
               >
                 {tx(v.label)}
               </button>

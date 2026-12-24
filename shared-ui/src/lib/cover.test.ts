@@ -25,6 +25,20 @@ afterEach(() => {
 });
 
 describe('covering the pages while something is shown over them', () => {
+  it('hides private pages without taking a picture', async () => {
+    panes.setTabs([{ id: 't1', url: 'https://a.test/', isPrivate: true }]);
+    b.paneScreenshot.mockClear();
+    const release = panes.cover('modal');
+    try {
+      await settle();
+      expect(b.paneScreenshot).not.toHaveBeenCalled();
+      expect(useFrozen.getState()).toEqual({});
+      expect(shown()).toBe(false);
+    } finally {
+      release();
+    }
+  });
+
   it('leaves a picture of the page where it was instead of a blank hole', async () => {
     const release = panes.cover('modal');
     await settle();

@@ -87,7 +87,7 @@ export default function Cards() {
         </>
       )}
       <section className="space-y-2 border-t border-line pt-3">
-        <h3 className="telemetry text-ink-faint">{tx('DESTE • {0}', deck.length)}</h3>
+        <h3 className="telemetry text-ink-faint">{tx('Deste • {0}', deck.length)}</h3>
         <ul aria-label={tx('Deste')} className="space-y-1.5">
           {deck.map((c) => (
             <li key={`${c.front}\n${c.back}`}>

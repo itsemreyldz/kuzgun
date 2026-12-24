@@ -185,7 +185,7 @@ export default function ExtensionsDrawer() {
         <div className="mt-4 space-y-3">
           <Permissions entry={review} />
           <p className="text-xs text-ink-dim">
-            {tx('Arşivlerin imzası doğrulanmaz ve eklentiler kendiliğinden güncellenmez. Yalnız güvendiğiniz kaynaktan yükleyin.')}
+            {tx('Yalnız güvendiğiniz eklentileri yükleyin. İmza sadece CRX3 için denetlenir. Otomatik güncelleme yok.')}
           </p>
         </div>
         <div className="mt-5 flex justify-end gap-2">

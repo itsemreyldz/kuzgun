@@ -5,17 +5,20 @@ import { bridge } from '../../lib/bridge';
 import { thumbs } from '../../lib/thumbs';
 import { panes } from '../../lib/panes';
 import { type UIState } from '../types';
-import { RELEASES_URL, newId, makeTab, emptySummary, noSplit, closedOverlays, visibleIds, activeTab, isLive, pinnedFirst } from '../model';
-import { cancelTimers, saveSessionNow, scheduleSessionSave } from '../effects';
+import { RELEASES_URL, newId, makeTab, emptySummary, noSplit, closedOverlays, activeTab, isLive, pinnedFirst } from '../model';
+import { cancelTimers, darkened, sentAudio, saveSessionNow, scheduleSessionSave } from '../effects';
 import { type Context } from '../context';
 import { memo } from '../memo';
 
 export function toolsSlice(ctx: Context) {
-  const { set, get, patchTab, fail, vaultOp, withDefaults, placeSaved } = ctx;
+  const { set, get, patchTab, fail, vaultOp, holding, withDefaults, placeSaved } = ctx;
   return {
     async clearSession(clearHistory) {
+      ctx.pendingNavigation.clear();
       cancelTimers();
       thumbs.clear();
+      sentAudio.clear();
+      darkened.clear();
       // Close every page first so nothing is written back after the wipe.
       set({ ...closedOverlays, tabs: [], activeTabId: null, split: noSplit, summary: emptySummary, restore: null, dockOpen: null, dockLive: [], canvasPages: [], space: 'daily', parked: {}, news: null });
       const ok = await vaultOp(() => bridge.sessionClear(clearHistory), tx('Oturum temizlendi: çerezler, önbellek ve indirmeler silindi.'));
@@ -25,19 +28,41 @@ export function toolsSlice(ctx: Context) {
       if (ok) void get().pollShield();
     },
 
-    restoreSession() {
-      const offered = get().restore;
-      if (!offered) return;
+    restoreSession(places) {
+      const { restore, cutOff } = get();
+      if (!restore) return;
+      const offered = places ? restore.filter((_, i) => places.includes(i)) : restore;
+      const suspect = cutOff?.suspect != null ? restore[cutOff.suspect] : undefined;
       const blank = get().tabs.filter((t) => !t.url && !t.view && !t.pinned && !t.isPrivate).map((t) => t.id);
-      set((s) => ({ restore: null, tabs: s.tabs.filter((t) => !blank.includes(t.id)) }));
-      const here = placeSaved(offered);
-      if (here[0]) get().selectTab(here[0].id);
+      // After one crash upon another nothing loads by itself: every tab waits asleep.
+      const looping = !!cutOff && cutOff.times > 1;
+      set((s) => ({ restore: null, cutOff: null, tabs: looping ? s.tabs : s.tabs.filter((t) => !blank.includes(t.id)) }));
+      const made = placeSaved(offered);
+      if (looping) return;
+      const here = made.filter((m) => m.space === get().space);
+      // What was in front when it happened is not the first to load again.
+      const first = here.find((m) => m.saved !== suspect) ?? (suspect ? undefined : here[0]);
+      if (first) get().selectTab(first.tab.id);
       // Everything saved belonged to other spaces.
       else if (get().tabs.length === 0) get().newTab();
     },
 
+    openSaved(saved, active, split) {
+      const made = placeSaved(saved);
+      const front = made[active] ?? made[0];
+      if (!front) return;
+      if (front.space !== get().space) get().switchSpace(front.space);
+      const left = split && made[split.left];
+      const right = split && made[split.right];
+      if (left && right && left.space === front.space && right.space === front.space) {
+        const [other, side] = front === right ? [left, 'right' as const] : [right, 'left' as const];
+        get().selectTab(other.tab.id);
+        get().splitWith(front === right ? right.tab.id : left.tab.id, side);
+      } else get().selectTab(front.tab.id);
+    },
+
     dismissRestore() {
-      set({ restore: null });
+      set({ restore: null, cutOff: null });
       scheduleSessionSave();
     },
 
@@ -71,11 +96,12 @@ export function toolsSlice(ctx: Context) {
         return;
       }
       set(closedOverlays);
+      const held = holding();
       try {
         // Taken while the page is on screen (a menu may just have closed); the selection window hides it.
         await panes.whenShown();
         const image = await bridge.ocrCapture(tab.id);
-        get().openTool({ kind: 'ocr', image, ...(lens ? { lens: tab.id } : {}) });
+        if (held()) get().openTool({ kind: 'ocr', image, ...(lens ? { lens: tab.id } : {}) });
       } catch (e) {
         fail(e);
       }
@@ -101,6 +127,7 @@ export function toolsSlice(ctx: Context) {
         return;
       }
       let quote = '';
+      const held = holding();
       if (isLive(tab) && !tab.error) {
         try {
           quote = (await bridge.paneSelection(tab.id)).trim();
@@ -109,24 +136,38 @@ export function toolsSlice(ctx: Context) {
         }
       }
       try {
-        set(closedOverlays);
-        get().openTool({ kind: 'share', quote, title: tab.title, url: await bridge.cleanLink(tab.url) });
+        const [clean] = await bridge.cleanLink(tab.url);
+        if (held()) get().openTool({ kind: 'share', quote, title: tab.title, url: clean });
       } catch (e) {
         fail(e);
       }
     },
 
-    async screenshot(full) {
+    async screenshot(what) {
       const tab = activeTab(get());
       if (!tab || !isLive(tab) || tab.error) {
         set({ toast: tx('Görüntüsü alınacak bir sayfa açık değil.') });
         return;
       }
       set(closedOverlays);
+      const held = holding();
       try {
         // Taken while the page is on screen; the editor then hides it.
         await panes.whenShown();
-        get().openTool({ kind: 'shot', image: await bridge.paneScreenshot(tab.id, full), name: tab.title });
+        const image = await bridge.paneScreenshot(tab.id, what === 'page');
+        if (held()) get().openTool({ kind: 'shot', image, name: tab.title, region: what === 'region' });
+      } catch (e) {
+        fail(e);
+      }
+    },
+
+    async copyClean(url) {
+      const link = url ?? activeTab(get())?.url;
+      if (!link) return set({ toast: tx('Önce bir web sayfası açın.') });
+      try {
+        const [clean, state] = await bridge.cleanLink(link);
+        await bridge.clipboardWrite(clean);
+        set({ toast: state === 'cleaned' ? tx('Temiz bağlantı kopyalandı.') : state === 'plain' ? tx('Bağlantı kopyalandı; takip eki yoktu.') : tx('Bağlantı olduğu gibi kopyalandı: eki çıkarmak bu adresi bozabilir.') });
       } catch (e) {
         fail(e);
       }
@@ -158,6 +199,7 @@ export function toolsSlice(ctx: Context) {
         return;
       }
       let selected = '';
+      const held = holding();
       if (isLive(tab) && !tab.error) {
         try {
           selected = (await bridge.paneSelection(tab.id)).trim();
@@ -165,7 +207,7 @@ export function toolsSlice(ctx: Context) {
           /* no selection to read: use the address */
         }
       }
-      get().openTool({ kind: 'qr', text: selected || tab.url, selection: !!selected });
+      if (held()) get().openTool({ kind: 'qr', text: selected || tab.url, selection: !!selected });
     },
 
     async rotateIdentity() {
@@ -179,6 +221,7 @@ export function toolsSlice(ctx: Context) {
       }
     },
 
+    closeWhatsNew: () => vaultOp(() => bridge.whatsNewClose()),
     setPins: (pins) => vaultOp(() => bridge.pinsSet(pins)),
     addFeed: (url) => vaultOp(() => bridge.feedAdd(url), tx('Haber akışı eklendi.')),
     removeFeed(url) {
@@ -186,8 +229,10 @@ export function toolsSlice(ctx: Context) {
       return vaultOp(() => bridge.feedRemove(url));
     },
     async loadNews() {
+      const held = holding();
       try {
-        set({ news: await bridge.feedNews() });
+        const news = await bridge.feedNews();
+        if (held()) set({ news });
       } catch (e) {
         fail(e);
       }
@@ -200,14 +245,27 @@ export function toolsSlice(ctx: Context) {
       set((s) => ({ tabs: pinnedFirst([...s.tabs, ...made]) }));
     },
 
-    async importBookmarks(sources) {
+    async bringBookmarks(turn, rows, tabs) {
+      const held = holding(true);
       try {
-        const { report, view } = await bridge.importBookmarks(sources);
-        set({
-          vault: view,
-          tool: null,
-          toast: tx('{0} yer imi eklendi ({1} zaten vardı, {2} atlandı).', report.added, report.duplicates, report.skipped),
-        });
+        const { report, view, tabs: open } = await bridge.importApply(turn, rows, tabs);
+        if (!held()) return false;
+        set({ vault: view, tool: null });
+        if (open.length) get().addAsleep(open);
+        if (!report.added) get().showToast(tx('{0} açık sekme eklendi.', open.length));
+        else get().showToast(tx('{0} yer imi eklendi.', report.added), { label: tx('Geri al'), run: () => void get().unbringBookmarks() });
+        return true;
+      } catch (e) {
+        fail(e);
+        return false;
+      }
+    },
+
+    async unbringBookmarks() {
+      const held = holding(true);
+      try {
+        const { removed, view } = await bridge.importUndo();
+        if (held()) set({ vault: view, toast: tx('Aktarım geri alındı: {0} yer imi çıkarıldı.', removed) });
       } catch (e) {
         fail(e);
       }
@@ -241,61 +299,49 @@ export function toolsSlice(ctx: Context) {
       if (status.active && !wasActive) void get().sleepBackgroundTabs();
     },
 
-    async sleepBackgroundTabs() {
-      let busy: string[];
-      try {
-        busy = await bridge.panesAudible();
-      } catch {
-        return; // never discard a page we cannot check
-      }
-      const s = get();
-      if (s.phase !== 'unlocked' || s.ghost) return;
-      busy = busy.concat(s.downloads.filter((d) => d.state === 'active' || d.state === 'interrupted').map((d) => d.pane));
-      const keep = new Set([...visibleIds(s), ...busy]);
-      set({ tabs: s.tabs.map((t) => (isLive(t) && !t.isPrivate && !keep.has(t.id) ? { ...t, asleep: true } : t)) });
-    },
-
-    async easeMemory() {
-      const asleep = () => get().tabs.filter((t) => t.asleep).length;
-      const before = asleep();
-      await get().sleepBackgroundTabs();
-      if (asleep() > before) set({ toast: tx('Bellek azaldı: arka plan sekmeleri uyutuldu.') });
-    },
-
+    /** Ask now, for the program and the filter list; what is found is told by `updater`. */
     async checkUpdates() {
       try {
-        const [filters, app] = await Promise.all([bridge.refreshFilters(), bridge.appUpdateCheck()]);
-        set({
-          update: app,
-          toast: app
-            ? tx('Yeni sürüm: {0}', app.version)
-            : filters
-              ? tx('Filtre listesi güncellendi ({0} kural).', filters.rules)
-              : tx('KUZGUN güncel.'),
-        });
+        const filters = bridge.refreshFilters().catch(() => null);
+        set({ updater: await bridge.updateCheck() });
+        const fresh = await filters;
+        if (fresh) get().showToast(tx('Filtre listesi güncellendi ({0} kural).', fresh.rules));
       } catch (e) {
         fail(e);
       }
     },
 
-    async installUpdate() {
-      // The installer would put a copy on this PC; a portable user replaces the folder instead.
-      if (get().info?.portable) {
-        get().newTab({ url: RELEASES_URL });
-        return;
-      }
+    async downloadUpdate() {
       try {
-        await saveSessionNow();
-        await bridge.appUpdateInstall();
+        set({ updater: await bridge.updateDownload() });
       } catch (e) {
         fail(e);
       }
     },
 
-    async rollback() {
+    async installUpdate(version) {
+      if (get().updater.stage === 'installing') return;
       try {
         await saveSessionNow();
-        await bridge.appRollback();
+        await bridge.updateInstall(version);
+      } catch (e) {
+        // The screen says why; the old version goes on running.
+        if ((e as { code?: string }).code !== 'installer') fail(e);
+      }
+    },
+
+    async seenUpdate() {
+      await bridge.updateNewsSeen().catch(fail);
+    },
+
+    openReleases() {
+      get().newTab({ url: RELEASES_URL });
+    },
+
+    async rollback(version: string) {
+      try {
+        await saveSessionNow();
+        await bridge.appRollback(version);
       } catch (e) {
         fail(e);
         // The shell locks the vault before it swaps it: follow if it got that far.
@@ -303,7 +349,7 @@ export function toolsSlice(ctx: Context) {
       }
     },
 
-    showToast: (msg) => set({ toast: msg }),
+    showToast: (msg, action) => set({ toast: msg, offer: msg && action ? { text: msg, ...action } : null }),
     clearError: () => set({ error: null }),
   } satisfies Partial<UIState>;
 }

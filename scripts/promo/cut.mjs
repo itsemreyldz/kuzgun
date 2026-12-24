@@ -136,7 +136,7 @@ export async function cutAll({ root, raw }) {
     const [w, h] = tall ? [1080, 1920] : [1920, 1080];
     const out = `work/seg-${index}.mp4`;
     const kinds = {
-      title: ['KUZGUN 2.0', 'İz Bırakma. Görünmez Kal.', 'Zero Trace. Pure Speed.'],
+      title: ['KUZGUN 2.0', 'Kasası sizde kalan tarayıcı', 'The browser whose vault stays with you'],
       'title-ai': ['Yapay zekâ, ajan ve tuval', 'Hepsi cihazınızda; sizin onayınızla', 'KUZGUN 2.0'],
       'title-privacy': ['Gizlilik ve biyometrik kasa', 'Kalkan, otomatik silme, yalnız parmak izi', 'KUZGUN 2.0'],
       end: ['KUZGUN 2.0', 'Sıfır sunucu · Sıfır telemetri · Sıfır iz', 'Windows ve Android'],
@@ -179,7 +179,7 @@ export async function cutAll({ root, raw }) {
         `drawbox=x=0:y=0:w=1080:h=8:color=${GREEN}:t=fill[b];[b][f]overlay=0:520:shortest=1[c];` +
         `[c]${draw(text(`brand-${index}.txt`, 'KUZGUN 2.0'), { size: 56, y: 250, bold: true })},` +
         `${draw(cap, { size: 66, y: 1230, bold: true, spacing: 16 })},` +
-        `${draw(text(`tag-${index}.txt`, 'İz Bırakma. Görünmez Kal.'), { size: 36, y: 1740, color: GREEN })},${fades}[v]`;
+        `${draw(text(`tag-${index}.txt`, 'Kasası sizde kalan tarayıcı'), { size: 36, y: 1740, color: GREEN })},${fades}[v]`;
     }
     run(['-i', `${part.clip}.mkv`, '-filter_complex', filter, '-map', '[v]', '-t', duration.toFixed(3), ...encode, out]);
     return { out, duration };

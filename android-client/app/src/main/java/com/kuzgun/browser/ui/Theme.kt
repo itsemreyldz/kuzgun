@@ -8,9 +8,9 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
 import com.kuzgun.browser.model.Theme
 
-/** Liquid Obsidian palette. Accent / ghost / glass opacity come from the vault's Theme Studio settings. */
+/** The dark palette. Accent / ghost / glass opacity come from the vault's Theme Studio settings. */
 data class KzColors(
-    val accent: Color = Color(0xFF10B981), // cold emerald
+    val accent: Color = Color(0xFF86A6FF), // graphite blue
     val ghost: Color = Color(0xFFE11D48), // matte red
     val glassAlpha: Float = 0.72f,
 ) {
@@ -35,7 +35,7 @@ fun parseHex(hex: String, fallback: Color): Color = try {
 
 fun Theme.toColors(): KzColors {
     val d = KzColors()
-    return KzColors(parseHex(accent, d.accent), parseHex(ghostAccent, d.ghost), glassOpacity.coerceIn(0.3f, 0.95f))
+    return KzColors(parseHex(shownAccent, d.accent), parseHex(ghostAccent, d.ghost), glassOpacity.coerceIn(0.3f, 0.95f))
 }
 
 @Composable

@@ -145,29 +145,40 @@ impl VaultStore {
         self.slot_path(Slot::A).exists() || self.slot_path(Slot::B).exists()
     }
 
-    fn read_slot(&self, slot: Slot) -> (SlotStatus, Option<Vec<u8>>) {
-        match fs::read(self.slot_path(slot)) {
-            Err(_) => (SlotStatus::Missing, None),
-            Ok(bytes) => match decode_slot(&bytes) {
-                Some((generation, payload)) => (SlotStatus::Valid { generation }, Some(payload)),
-                None => (SlotStatus::Corrupt, None),
-            },
+    fn read_slot(&self, slot: Slot) -> Result<(SlotStatus, Option<Vec<u8>>)> {
+        use std::io::Read;
+        let file = match fs::File::open(self.slot_path(slot)) {
+            Ok(file) => file,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok((SlotStatus::Missing, None)),
+            Err(e) => return Err(e.into()),
+        };
+        let max = (HEADER_LEN + MAX_PAYLOAD + HASH_LEN) as u64;
+        let meta = file.metadata()?;
+        if !meta.is_file() {
+            return Err(Error::InvalidInput("slot is not a regular file"));
         }
+        if meta.len() > max { return Ok((SlotStatus::Corrupt, None)); }
+        let mut bytes = Vec::new();
+        file.take(max + 1).read_to_end(&mut bytes)?;
+        Ok(match decode_slot(&bytes) {
+            Some((generation, payload)) => (SlotStatus::Valid { generation }, Some(payload)),
+            None => (SlotStatus::Corrupt, None),
+        })
     }
 
     /// Diagnostic view of both slots.
     pub fn status(&self) -> [(Slot, SlotStatus); 2] {
         [
-            (Slot::A, self.read_slot(Slot::A).0),
-            (Slot::B, self.read_slot(Slot::B).0),
+            (Slot::A, self.read_slot(Slot::A).map_or(SlotStatus::Corrupt, |s| s.0)),
+            (Slot::B, self.read_slot(Slot::B).map_or(SlotStatus::Corrupt, |s| s.0)),
         ]
     }
 
     /// Load the newest intact slot. `Ok(None)` if no slot file exists at all;
     /// `Err(Corrupted)` if slot files exist but none verifies.
     pub fn load(&self) -> Result<Option<Loaded>> {
-        let (sa, pa) = self.read_slot(Slot::A);
-        let (sb, pb) = self.read_slot(Slot::B);
+        let (sa, pa) = self.read_slot(Slot::A)?;
+        let (sb, pb) = self.read_slot(Slot::B)?;
         let ga = match sa {
             SlotStatus::Valid { generation } => Some(generation),
             _ => None,
@@ -248,15 +259,31 @@ impl VaultStore {
         {
             let mut f = OpenOptions::new()
                 .write(true)
-                .create(true)
-                .truncate(true)
+                .create_new(true)
                 .open(&tmp)?;
-            f.write_all(bytes)?;
-            f.sync_all()?;
+            if let Err(error) = f.write_all(bytes).and_then(|_| f.sync_all()) {
+                drop(f);
+                let _ = fs::remove_file(&tmp);
+                return Err(error.into());
+            }
         }
-        fs::rename(&tmp, self.slot_path(slot))?;
+        fs::rename(&tmp, self.slot_path(slot)).inspect_err(|_| { let _ = fs::remove_file(&tmp); })?;
         sync_dir(&self.dir);
         Ok(())
+    }
+
+    /// A failed second rename must not silently change the password on disk.
+    pub(crate) fn rekey(&self, payload: &[u8]) -> Result<u64> {
+        let previous = self.load()?.ok_or(Error::NoVault)?;
+        let generation = previous.generation.checked_add(1).ok_or(Error::InvalidInput("generation overflow"))?;
+        let bytes = encode_slot(generation, payload)?;
+        self.write_atomic(Slot::A, &bytes)?;
+        if let Err(error) = self.write_atomic(Slot::B, &bytes) {
+            let old = encode_slot(previous.generation, &previous.payload)?;
+            self.write_atomic(Slot::A, &old)?;
+            return Err(error);
+        }
+        Ok(generation)
     }
 
     /// Write only one slot (used by tests to simulate a crash between the

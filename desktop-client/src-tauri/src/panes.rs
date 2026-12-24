@@ -24,7 +24,7 @@
 
 use crate::containers;
 use crate::{
-    guards::{Guards, Verdict},
+    guards::{Guards, Place, Verdict},
     pagetools::{self, FormText},
     shortcuts::Shortcut,
     AppState, CmdError, CmdResult,
@@ -47,10 +47,14 @@ use tauri::{
     webview::WebviewBuilder, AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Url, WebviewUrl,
 };
 
+#[cfg(windows)]
+mod session;
 mod route;
+mod sites;
 mod rules;
 use rules::*;
-pub use rules::{PaneRect, PaneSpec, PaneEvent, validate, PaneCommand, NavDecision, decide_navigation, Popup, popup_decision, PaneEntry, Op, plan, commit};
+pub(crate) use rules::{is_app_origin, valid_id};
+pub use rules::{PREVIEW, PaneRect, PaneSpec, PaneEvent, validate, PaneCommand, NavDecision, decide_navigation, Popup, popup_decision, take_middle, PaneEntry, Op, plan, commit};
 mod create;
 use create::*;
 
@@ -62,7 +66,8 @@ pub const CMD_SCHEME: &str = "kuzgun-cmd";
 pub(crate) const MAIN_LABEL: &str = "main";
 #[cfg(windows)]
 const CLEANER_LABEL: &str = "cleaner";
-const MAX_PANES: usize = 32;
+/// 24 tabs, four pinned apps, four cards, one preview and one small window.
+const MAX_PANES: usize = 34;
 const MAX_URL_LEN: usize = 2048;
 const MAX_TITLE_CHARS: usize = 200;
 const MAX_FP_BATCH: usize = 50;
@@ -81,7 +86,7 @@ const FALLBACK: PaneRect = PaneRect { x: 0.0, y: 0.0, w: 800.0, h: 600.0 };
 #[derive(Default)]
 pub struct Panes {
     entries: Arc<Mutex<HashMap<String, PaneEntry>>>,
-    gate: Mutex<()>,
+    gate: Mutex<bool>, // decoy side of the last synchronized pane set
     last_rect: Mutex<Option<PaneRect>>,
     /// Tabs with forced dark mode; kept while a tab sleeps.
     dark: Mutex<HashSet<String>>,
@@ -133,6 +138,11 @@ impl Panes {
     /// Whether KUZGUN must not fetch anything itself on behalf of tab `id`.
     pub fn tunnelled(&self, id: &str) -> bool {
         self.routed.lock().contains(id)
+    }
+
+    pub fn allows_direct_dns(&self, id: &str) -> bool {
+        // A new tab has no native controller until the first navigation.
+        !id.is_empty() && self.entries.lock().get(id).is_none_or(|e| !e.private && e.tunnel.is_empty())
     }
 
     /// Refuse an action that would go around a tab's tunnel.
@@ -219,7 +229,7 @@ pub fn cleaner(app: &AppHandle, state: &AppState, container: &str, serial: u32) 
     Ok(wv)
 }
 
-/// With extensions on, pages live in another profile than the UI; clear it
+/// Pages live in another profile than the UI; clear it
 /// through a short-lived webview that stays until the engine is done.
 #[cfg(windows)]
 fn clear_page_profile(app: &AppHandle) {
@@ -253,12 +263,12 @@ pub fn reset(app: &AppHandle, state: &AppState, ids: Option<Vec<String>>) -> Cmd
         None => panes.entries.lock().keys().cloned().collect(),
     };
     for id in ids.iter().filter(|id| valid_id(id)) {
-        panes.entries.lock().remove(id);
-        crate::wall::forget(Some(id));
-        crate::passkeys::closed(app, id);
         if let Some(wv) = webview(app, id) {
             wv.close().map_err(CmdError::internal)?;
         }
+        panes.entries.lock().remove(id);
+        crate::wall::forget(Some(id));
+        crate::passkeys::closed(app, id);
     }
     Ok(())
 }
@@ -386,6 +396,7 @@ fn execute(app: &AppHandle, state: &AppState, op: &Op) -> Result<(), String> {
         }
         Op::Place { id, rect } => {
             let wv = webview(id)?;
+            let rect = crate::small::home_of(app, id).and_then(|(_, own)| own).unwrap_or(*rect);
             wv.set_position(LogicalPosition::new(rect.x, rect.y)).map_err(|e| e.to_string())?;
             wv.set_size(LogicalSize::new(rect.w, rect.h)).map_err(|e| e.to_string())
         }
@@ -401,23 +412,113 @@ fn execute(app: &AppHandle, state: &AppState, op: &Op) -> Result<(), String> {
             Ok(())
         }
         Op::Close { id } => {
-            let closed = match app.get_webview(&label(id)) {
-                Some(wv) => wv.close().map_err(|e| e.to_string()),
-                None => Ok(()),
-            };
+            if let Some(wv) = app.get_webview(&label(id)) {
+                wv.close().map_err(|e| e.to_string())?;
+            }
             containers::discard(&state.data_dir, id);
             crate::wall::forget(Some(id));
             crate::passkeys::closed(app, id);
-            closed
+            Ok(())
+        }
+    }
+}
+
+/// Never hold the registry lock across a native call. Only create/navigation
+/// need to publish intent early: callbacks can run before the call returns.
+fn apply_plan(
+    entries: &Mutex<HashMap<String, PaneEntry>>,
+    ops: &[Op],
+    mut run: impl FnMut(&Op) -> Result<(), String>,
+) -> Result<(), String> {
+    let mut first_error = None;
+    for op in ops {
+        // Keep closing/hiding on lock, but never show or recreate a pane
+        // after a prerequisite (in particular closing its old profile) failed.
+        if first_error.is_some() && !matches!(op, Op::Close { .. } | Op::Hide { .. }) {
+            continue;
+        }
+        let early = matches!(op, Op::Create { .. } | Op::Navigate { .. });
+        let previous = if early {
+            let mut live = entries.lock();
+            let old = match op {
+                Op::Navigate { id, .. } => live.get(id).cloned(),
+                _ => None,
+            };
+            commit(&mut live, op);
+            old
+        } else {
+            None
+        };
+        match run(op) {
+            Ok(()) if !early => commit(&mut entries.lock(), op),
+            Ok(()) => {}
+            Err(error) => {
+                first_error.get_or_insert(error);
+                match op {
+                    Op::Create { id, .. } => {
+                        // add_child can succeed before hook installation fails.
+                        if run(&Op::Close { id: id.clone() }).is_ok() {
+                            entries.lock().remove(id);
+                        } else if let Some(e) = entries.lock().get_mut(id) {
+                            // Force a close before any subsequent recreation.
+                            e.url.clear();
+                        }
+                    }
+                    Op::Navigate { id, url } => {
+                        if let (Some(old), Some(e)) = (previous, entries.lock().get_mut(id)) {
+                            // A newer redirect, guard decision or download wins.
+                            if e.url == *url && e.kept == old.kept && e.committed == old.committed && e.blocked.is_none() {
+                                e.url = old.url;
+                                e.blocked = old.blocked;
+                            }
+                        }
+                    }
+                    Op::Place { id, .. } => {
+                        // Position and size are separate calls, either can fail.
+                        if let Some(e) = entries.lock().get_mut(id) {
+                            e.rect = None;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+    first_error.map_or(Ok(()), Err)
+}
+
+/// On a rejected layout, don't display a previous document beneath a new
+/// address. Keep live pages for the next valid snapshot, including transfers.
+fn hide_after_error(app: &AppHandle, state: &AppState) {
+    let entries = &state.panes.entries;
+    let ids: Vec<_> = entries.lock().keys().cloned().collect();
+    for id in ids {
+        let op = Op::Hide { id: id.clone() };
+        if webview(app, &id).is_none() {
+            entries.lock().remove(&id);
+        } else if execute(app, state, &op).is_ok() {
+            commit(&mut entries.lock(), &op);
         }
     }
 }
 
 /// Bring the live panes in line with `specs`. Idempotent; the UI may call it freely.
 pub fn sync(app: &AppHandle, state: &AppState, specs: Vec<PaneSpec>) -> CmdResult<()> {
-    let specs = validate(specs, cfg!(debug_assertions)).map_err(|m| CmdError::new("invalid_input", m))?;
     let panes = &state.panes;
-    let _serial = panes.gate.lock();
+    let mut last_decoy = panes.gate.lock();
+    let decoy = state.decoy_session.load(std::sync::atomic::Ordering::SeqCst);
+    if *last_decoy != decoy {
+        let close = plan(&panes.entries.lock(), &[], FALLBACK);
+        apply_plan(&panes.entries, &close, |op| execute(app, state, op)).map_err(|e| {
+            hide_after_error(app, state);
+            CmdError::internal(e)
+        })?;
+        *last_decoy = decoy;
+    }
+    let specs = validate(specs, cfg!(debug_assertions)).map_err(|m| {
+        hide_after_error(app, state);
+        CmdError::new("invalid_input", m)
+    })?;
 
     let fallback = {
         let mut last = panes.last_rect.lock();
@@ -426,23 +527,32 @@ pub fn sync(app: &AppHandle, state: &AppState, specs: Vec<PaneSpec>) -> CmdResul
         }
         last.unwrap_or(FALLBACK)
     };
-    let snapshot = panes.entries.lock().clone();
-
-    let mut first_error: Option<String> = None;
-    for op in plan(&snapshot, &specs, fallback) {
-        commit(&mut panes.entries.lock(), &op);
-        if let Err(e) = execute(app, state, &op) {
-            if let Op::Create { id, .. } = &op {
-                panes.entries.lock().remove(id); // creation failed: forget it so the next sync retries
-            }
-            first_error.get_or_insert(e);
-        }
+    // Before any of them loads: the first request must not leave from the wrong place.
+    panes.guards.set_places(specs.iter().filter(|s| !s.private).filter_map(|s| Some((s.id.clone(), Place { space: s.space.clone()?, container: s.container.clone() }))).collect());
+    // Only inspect the map under its lock. Native operations can call back into it.
+    let entries = panes.entries.lock();
+    let ops = plan(&entries, &specs, fallback);
+    #[cfg(windows)]
+    let keep_session = session::closes_last_normal(&entries, &ops, decoy);
+    drop(entries);
+    #[cfg(windows)]
+    let continuity = if keep_session { session::before_close(app, state) } else { Ok(()) };
+    let outcome = apply_plan(&panes.entries, &ops, |op| execute(app, state, op)).map_err(|e| {
+        hide_after_error(app, state);
+        CmdError::internal(e)
+    });
+    #[cfg(windows)]
+    if decoy || (ops.iter().any(|op| matches!(op, Op::Create { .. })) && public_page(app, state).is_some()) {
+        session::release(app);
     }
-    match first_error {
-        None => Ok(()),
-        Some(e) => Err(CmdError::internal(e)),
-    }
+    // Closing the old site must succeed even if allocating a blank controller failed.
+    #[cfg(windows)]
+    continuity?;
+    outcome
 }
+
+#[cfg(windows)]
+pub(crate) use session::release as end_session;
 
 /// The fixed script behind each history action. Nothing from the UI is ever spliced into it.
 fn history_script(action: &str) -> Option<&'static str> {
@@ -480,7 +590,7 @@ pub fn clear_all_data(app: &AppHandle) {
         containers::wipe(&state.data_dir);
     }
     #[cfg(windows)]
-    if app.try_state::<AppState>().is_some_and(|s| s.extensions_on) {
+    if app.try_state::<AppState>().is_some() {
         clear_page_profile(app);
     }
 }

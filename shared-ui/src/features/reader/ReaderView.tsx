@@ -49,7 +49,8 @@ interface Prefs {
 /** How the reader likes it; says nothing about what was read. */
 function usePrefs() {
   const [prefs, setPrefs] = useState<Prefs>(() => {
-    const plain: Prefs = { font: 'sans', paper: 'dark', size: 18 };
+    // Until a paper is chosen it follows the look of the window.
+    const plain: Prefs = { font: 'sans', paper: document.documentElement.dataset.mode === 'light' ? 'light' : 'dark', size: 18 };
     try {
       const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Prefs>;
       return {
@@ -76,7 +77,7 @@ function Choice({ on, onClick, children }: { on: boolean; onClick: () => void; c
       type="button"
       aria-pressed={on}
       onClick={onClick}
-      className={`cursor-pointer rounded-md border px-2.5 py-1 text-xs transition-colors ${on ? 'border-accent/60 text-ink' : 'border-line text-ink-dim hover:text-ink'}`}
+      className="kz-segment"
     >
       {children}
     </button>
@@ -148,14 +149,14 @@ function Article({ doc, tab }: { doc: Doc; tab: Tab }) {
   return (
     <>
       <div role="toolbar" aria-label={tx('Okuma ayarları')} className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-surface px-3 py-2">
-        <span className="flex gap-1">
+        <span className="kz-segments">
           {PAPERS.map((p) => (
             <Choice key={p.id} on={prefs.paper === p.id} onClick={() => change({ paper: p.id })}>
               {tx(p.label)}
             </Choice>
           ))}
         </span>
-        <span className="flex gap-1">
+        <span className="kz-segments">
           {FONTS.map((f) => (
             <Choice key={f.id} on={prefs.font === f.id} onClick={() => change({ font: f.id })}>
               {f.label}
@@ -226,6 +227,18 @@ export default function ReaderView({ tab }: { tab: Tab }) {
       current = false;
     };
   }, [tab.id, tab.url, attempt]);
+
+  // Escape gives the page back, unless something lies on top or the press belongs to a box being typed in.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('[role=dialog]')) return;
+      if (e.target instanceof Element && e.target.closest('input, textarea, [contenteditable]')) return;
+      e.preventDefault();
+      if (useUI.getState().activeTabId === tab.id) useUI.getState().toggleReading(tab.id);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [tab.id]);
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-obsidian" data-testid="reader">

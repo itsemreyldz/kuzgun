@@ -58,7 +58,7 @@ describe('KUZGUN desktop — model hub and device bridge', function () {
     await says(/SENT/);
     await until('the board arrived', async () => (await invoke('boards_list')).some((board) => board.name === 'Köprü panosu'));
     await $('//aside//*[normalize-space()="Diğer cihaz bağlı."]').waitForDisplayed({ timeout: 10000 });
-    await $('//button[normalize-space()="KÖPRÜ AÇIK"]').waitForExist({ timeout: 5000 });
+    await $('//button[normalize-space()="Köprü açık"]').waitForExist({ timeout: 5000 });
     await shot('kopru');
 
     await click('//aside//button[@role="switch" and ..//*[normalize-space()="Panoyu eşle"]]');
@@ -68,7 +68,7 @@ describe('KUZGUN desktop — model hub and device bridge', function () {
 
     // The other device leaves: the bridge says so.
     await until('closed', async () => (await invoke('mesh_status')).state === 'off');
-    await $('//button[normalize-space()="KÖPRÜ AÇIK"]').waitForExist({ reverse: true, timeout: 5000 });
+    await $('//button[normalize-space()="Köprü açık"]').waitForExist({ reverse: true, timeout: 5000 });
     await click('[aria-label="Paneli kapat"]');
   });
 });

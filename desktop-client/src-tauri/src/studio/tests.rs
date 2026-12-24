@@ -75,3 +75,29 @@ fn a_redacted_copy_holds_pictures_and_nothing_of_the_old_file() {
     assert!(pictures_only(vec![(jpeg(10, 10, 1), 200.0, 100.0)]).is_err());
     assert!(pictures_only(Vec::new()).is_err());
 }
+
+#[test]
+fn a_note_keeps_every_letter_and_the_notes_that_were_there() {
+    let mut document = sample(90);
+    let page = document.get_pages()[&1];
+    let old = document.add_object(dictionary! { "Type" => "Annot", "Subtype" => "Link" });
+    document.get_object_mut(page).unwrap().as_dict_mut().unwrap().set("Annots", vec![Object::Reference(old)]);
+    annotate(&mut document, &[Mark::Note { page: 0, x: 0.0, y: 0.0, text: "Ödeme günü 漢字 🙂".into() }]).unwrap();
+    let again = Document::load_mem(&saved(document)).unwrap();
+    let page = again.get_dictionary(again.get_pages()[&1]).unwrap();
+    let notes = page.get(b"Annots").unwrap().as_array().unwrap();
+    assert_eq!(notes.len(), 2);
+    let note = again.get_dictionary(notes[1].as_reference().unwrap()).unwrap();
+    let bytes = note.get(b"Contents").unwrap().as_str().unwrap();
+    assert_eq!(bytes[..2], [0xFE, 0xFF]);
+    let units: Vec<u16> = bytes[2..].chunks(2).map(|c| u16::from_be_bytes([c[0], c[1]])).collect();
+    assert_eq!(String::from_utf16(&units).unwrap(), "Ödeme günü 漢字 🙂");
+}
+
+#[test]
+fn a_signature_is_noticed() {
+    let mut document = sample(0);
+    assert!(!is_signed(&document));
+    document.add_object(dictionary! { "Type" => "Sig", "ByteRange" => vec![0.into(), 1.into()], "Contents" => Object::string_literal("x") });
+    assert!(is_signed(&document));
+}

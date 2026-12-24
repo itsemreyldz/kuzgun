@@ -86,7 +86,7 @@ describe('the settings of each workspace', () => {
 
   it('has a card for each space, and none for the ghost space', () => {
     show();
-    for (const name of ['Kişisel', 'İş', 'Okul', 'Araştırma', 'Oyun']) expect(card(name)).toBeInTheDocument();
+    for (const name of ['Kişisel', 'İş', 'Üniversite', 'Araştırma', 'Oyun']) expect(card(name)).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: /Hayalet/ })).toBeNull();
   });
 

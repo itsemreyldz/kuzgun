@@ -28,8 +28,17 @@ pub fn is_local(url: &Url) -> bool {
             let d = d.trim_end_matches('.').to_ascii_lowercase();
             d == "localhost" || d.ends_with(".localhost") || d.ends_with(".local")
         }
-        Some(Host::Ipv4(a)) => a.is_loopback() || a.is_private() || a.is_link_local(),
-        Some(Host::Ipv6(a)) => {
+        Some(Host::Ipv4(a)) => is_local_ip(a.into()),
+        Some(Host::Ipv6(a)) => is_local_ip(a.into()),
+        None => false,
+    }
+}
+
+/// Address policy shared by URL checks and the desktop transport.
+pub fn is_local_ip(ip: IpAddr) -> bool {
+    match ip {
+        IpAddr::V4(a) => a.is_loopback() || a.is_private() || a.is_link_local(),
+        IpAddr::V6(a) => {
             let first = a.segments()[0];
             // Loopback, unique local (fc00::/7) or link local (fe80::/10).
             a.is_loopback()
@@ -37,7 +46,6 @@ pub fn is_local(url: &Url) -> bool {
                 || first & 0xffc0 == 0xfe80
                 || a.to_ipv4_mapped().is_some_and(|v| IpAddr::V4(v).is_loopback() || v.is_private())
         }
-        None => false,
     }
 }
 

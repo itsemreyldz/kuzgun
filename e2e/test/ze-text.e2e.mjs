@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { closeSettings, ROOT, session, shot, sleep, typeAddress, until, visiblePanes, typeInPalette } from './helpers.mjs';
+import { cdp, closeSettings, ROOT, session, shot, sleep, typeAddress, until, visiblePanes, typeInPalette } from './helpers.mjs';
 import { startSite } from './server.mjs';
 
 const $ = (s) => session.browser.$(s);
@@ -122,8 +122,13 @@ describe('KUZGUN desktop — every text fits', function () {
     await session.browser.setWindowSize(900, 600);
   });
   after(async () => {
-    await session.browser.setWindowSize(size.width, size.height);
-    await site?.close();
+    try {
+      if (size) await session.browser.setWindowSize(size.width, size.height);
+      // The driver only pretends the size: end that, or the interface stays drawn off its place.
+      await cdp('Emulation.clearDeviceMetricsOverride');
+    } finally {
+      await site?.close();
+    }
   });
 
   it('can tell a misfit when it sees one', async () => {
@@ -156,7 +161,13 @@ describe('KUZGUN desktop — every text fits', function () {
 
       await palette('Ayarlar');
       await language(lang);
-      await look('settings');
+      const sections = await session.browser.$$('//section[@data-testid="settings"]//nav//button');
+      assert.ok((await sections.length) >= 11, 'every section is looked at');
+      for (const section of sections) {
+        await section.click();
+        await look(`settings: ${await section.getText()}`);
+      }
+      await sections[0].click();
       await shot(`text-${lang}-settings`);
       await closeSettings();
 

@@ -13,9 +13,10 @@ use core_vault::migrator::Theme;
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 
 pub const LABEL: &str = "popup";
 /// What a popup sends back to the main window.
@@ -101,9 +102,9 @@ pub fn to_screen(client: ScreenRect, content_origin: (i32, i32), scale: f64) -> 
     }
 }
 
-/// Whether a request to open `kind` is a fresh one rather than the click that just closed it.
-pub fn should_open(last_closed: Option<(PopupKind, Instant)>, kind: PopupKind, now: Instant) -> bool {
-    match last_closed {
+/// Whether a request to open `kind` is a fresh one rather than the click that just took its focus away.
+pub fn should_open(last_left: Option<(PopupKind, Instant)>, kind: PopupKind, now: Instant) -> bool {
+    match last_left {
         Some((was, at)) if was == kind => now.saturating_duration_since(at) > REOPEN_GUARD,
         _ => true,
     }
@@ -123,18 +124,32 @@ struct Pending {
 }
 
 static SERIAL: AtomicU64 = AtomicU64::new(0);
+// All openings reuse the same Tauri label. Keep the wait for the previous
+// window, registration and creation together, without blocking focus events.
+static OPENING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 static PENDING: Mutex<Option<Pending>> = Mutex::new(None);
-static LAST_CLOSED: Mutex<Option<(PopupKind, Instant)>> = Mutex::new(None);
+/// The popup the user left by turning to something else, and when. One closed by a choice or by
+/// Escape is not here: the next click on its button is a new wish, however soon it comes.
+static LAST_LEFT: Mutex<Option<(PopupKind, Instant)>> = Mutex::new(None);
 
 pub(crate) fn close(app: &AppHandle) {
-    let gone = PENDING.lock().take().map(|p| (p.kind, p.serial));
-    if let Some((kind, _)) = gone {
-        *LAST_CLOSED.lock() = Some((kind, Instant::now()));
-    }
+    close_owned(app, None);
+}
+
+fn close_owned(app: &AppHandle, owner: Option<u64>) {
+    let gone = {
+        let mut pending = PENDING.lock();
+        if let Some(serial) = owner {
+            if pending.as_ref().map(|p| p.serial) != Some(serial) {
+                return;
+            }
+        }
+        pending.take().map(|p| p.serial)
+    };
     if let Some(window) = app.get_webview_window(LABEL) {
         let _ = window.close();
     }
-    if let Some((_, serial)) = gone {
+    if let Some(serial) = gone {
         let _ = app.emit_to(panes::MAIN_LABEL, EVT_CLOSED, serial);
     }
 }
@@ -146,12 +161,11 @@ pub(crate) fn follow_main(app: &AppHandle, event: &WindowEvent) {
     }
 }
 
-fn open_window(app: &AppHandle, state: &AppState, at: ScreenRect) -> tauri::Result<()> {
+fn open_window(app: &AppHandle, state: &AppState, at: ScreenRect, serial: u64) -> tauri::Result<()> {
     let guarded = state.vault.lock().as_ref().is_some_and(|v| v.data().settings.capture_guard);
-    let dev = cfg!(debug_assertions);
-    let shield = state.shield.clone();
+    let dev = tauri::is_dev();
     let mut builder = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("index.html".into()))
-        .title("KUZGUN")
+        .title(core_vault::lang::DISPLAY_NAME)
         .position(at.x, at.y)
         .inner_size(at.w, at.h)
         .decorations(false)
@@ -162,32 +176,49 @@ fn open_window(app: &AppHandle, state: &AppState, at: ScreenRect) -> tauri::Resu
         .skip_taskbar(true)
         .focused(true)
         .content_protected(guarded)
-        // WebView2 requires the same arguments and profile as the main window's.
-        .additional_browser_args(&state.browser_args)
         .initialization_script("Object.freeze(Object.prototype); window.__KZ_POPUP__ = true;")
-        .on_navigation(move |url| crate::navigation_allowed(url, dev, &shield));
+        .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
+        .on_navigation(move |url| crate::navigation_allowed(url, dev));
     #[cfg(windows)]
     if let Some(main) = app.get_window(panes::MAIN_LABEL) {
         if let Ok(hwnd) = main.hwnd() {
             builder = builder.owner_raw(hwnd);
         }
     }
-    if let Some(folder) = crate::window::interface_profile(app, state)? {
-        builder = builder.data_directory(folder);
-    }
-    let window = builder.build()?;
+    let window = crate::window::interface_engine(builder, state).build()?;
+    #[cfg(windows)]
+    window.with_webview(|platform| crate::webview2::secure_window(&platform, false))?;
     let handle = app.clone();
-    let had_focus = std::sync::atomic::AtomicBool::new(false);
+    when_left(&window, move || {
+        if let Some(kind) = PENDING.lock().as_ref().filter(|p| p.serial == serial).map(|p| p.kind) {
+            *LAST_LEFT.lock() = Some((kind, Instant::now()));
+        }
+        close_owned(&handle, Some(serial))
+    })
+}
+
+/// Give the window the keyboard, and call `leave` when the user turns to something else.
+pub(crate) fn when_left(window: &WebviewWindow, leave: impl Fn() + Send + 'static) -> tauri::Result<()> {
+    let had_focus = Arc::new(AtomicBool::new(false));
+    let seen = had_focus.clone();
     window.on_window_event(move |event| {
         if let WindowEvent::Focused(focused) = event {
-            // Gone when the user turns to something else.
             if *focused {
-                had_focus.store(true, std::sync::atomic::Ordering::SeqCst);
-            } else if had_focus.load(std::sync::atomic::Ordering::SeqCst) {
-                close(&handle);
+                seen.store(true, Ordering::SeqCst);
+            } else if seen.load(Ordering::SeqCst) {
+                #[cfg(feature = "e2e")]
+                if crate::e2e::keeps_menus() {
+                    return;
+                }
+                leave();
             }
         }
     });
+    // The window often has the keyboard before anyone listens. That event is gone, and without it
+    // the window would stay above every other program after the user has left it.
+    if window.is_focused()? {
+        had_focus.store(true, Ordering::SeqCst);
+    }
     window.set_focus()
 }
 
@@ -197,8 +228,9 @@ fn open_window(app: &AppHandle, state: &AppState, at: ScreenRect) -> tauri::Resu
 /// `payload` is what the popup draws: plain data, never a secret.
 #[tauri::command]
 pub async fn popup_open(app: AppHandle, state: State<'_, AppState>, kind: PopupKind, anchor: ScreenRect, payload: Value) -> CmdResult<Option<u64>> {
+    let _opening = OPENING.lock().await;
     // 0 would be a serial of its own: a refused reopening answers with nothing.
-    if !should_open(*LAST_CLOSED.lock(), kind, Instant::now()) {
+    if !should_open(*LAST_LEFT.lock(), kind, Instant::now()) {
         return Ok(None);
     }
     let main = app.get_window(panes::MAIN_LABEL).ok_or_else(|| CmdError::internal("main window missing"))?;
@@ -227,13 +259,23 @@ pub async fn popup_open(app: AppHandle, state: State<'_, AppState>, kind: PopupK
     }
     let serial = SERIAL.fetch_add(1, Ordering::SeqCst) + 1;
     *PENDING.lock() = Some(Pending { serial, kind, payload, anchor, work, scale, width: lw });
-    open_window(&app, &state, logical).map_err(fail)?;
+    if let Err(error) = open_window(&app, &state, logical, serial) {
+        close_owned(&app, Some(serial));
+        return Err(fail(error));
+    }
+    // The main window may have moved while the native child was being built.
+    if PENDING.lock().as_ref().map(|p| p.serial) != Some(serial) {
+        if let Some(window) = app.get_webview_window(LABEL) {
+            let _ = window.close();
+        }
+        return Ok(None);
+    }
     Ok(Some(serial))
 }
 
 #[tauri::command]
-pub fn popup_close(app: AppHandle) {
-    close(&app);
+pub fn popup_close(app: AppHandle, serial: Option<u64>) {
+    close_owned(&app, serial);
 }
 
 /// A choice that leaves the popup open (a slider moving): tell the main window, nothing more.

@@ -143,10 +143,11 @@ export type ToolDialog =
   | { kind: 'import' }
   | { kind: 'phone' }
   | { kind: 'compare' }
+  | { kind: 'duplicates' }
   | { kind: 'qr'; text: string; selection: boolean }
   | { kind: 'ocr'; image: string; lens?: string }
   | { kind: 'share'; quote: string; title: string; url: string }
-  | { kind: 'shot'; image: string; name: string }
+  | { kind: 'shot'; image: string; name: string; region?: boolean }
   | { kind: 'rotate' }
   | { kind: 'email' }
   | { kind: 'redact' };
@@ -178,6 +179,8 @@ export interface PaneSpec {
   private: boolean;
   container?: string;
   tunnel?: string;
+  /** Work space of an ordinary tab; site rules apply only where it is named. */
+  space?: string;
   rect: PaneRect | null;
   /** The latest `kept` mark heard for this tab. */
   kept?: number;
@@ -205,6 +208,7 @@ export type ShortcutAction =
   | 'qr_code'
   | 'reopen_tab'
   | 'bookmarks_bar'
+  | 'calm'
   /** Keyboard mode: the next tab at once, without the switcher. */
   | 'tab_left'
   | 'tab_right';
@@ -224,13 +228,16 @@ export type PaneEvent =
   | { kind: 'ghost' }
   | { kind: 'focus'; id: string }
   | { kind: 'shortcut'; id: string; action: ShortcutAction }
-  | { kind: 'open_tab'; id: string; url: string }
+  /** `behind`: asked for with the middle button or Ctrl, so the page in front stays there. */
+  | { kind: 'open_tab'; id: string; url: string; behind?: boolean }
   | { kind: 'loaded'; id: string }
   /** The colour the page names for browser chrome (#RRGGBB), or null. */
   | { kind: 'tint'; id: string; color: string | null }
   | { kind: 'load_error'; id: string; url: string; code: TabError['code'] }
   | { kind: 'insecure'; id: string; url: string }
   | { kind: 'focus_held'; id: string; url: string }
+  /** A site rule wants this address in another place; `current` is what the pane still shows ('' = nothing). */
+  | { kind: 'elsewhere'; id: string; url: string; current: string }
   | { kind: 'lookalike'; id: string; url: string; shown: string; imitates: string | null }
   | { kind: 'audio'; id: string; playing: boolean; muted: boolean }
   | { kind: 'refused'; id: string; file_name: string }
@@ -242,7 +249,11 @@ export type PaneEvent =
   | { kind: 'word'; id: string; word: string; context: string; x: number; y: number }
   /** A copied payment address was swapped by other software and has been put back. */
   | { kind: 'swapped'; id: string; address: string }
-  | { kind: 'menu'; id: string; action: 'hide' | 'basket'; value: string }
+  | { kind: 'menu'; id: string; action: 'hide' | 'basket' | 'glance' | 'clean'; value: string }
+  /** The page asked for something it has no permission for, and was refused. */
+  | { kind: 'asked'; id: string; url: string; what: import('./sites').Want }
+  /** Escape was pressed in the preview's page. */
+  | { kind: 'escape'; id: string }
   | { kind: 'media'; id: string; url: string };
 
 /** One video or sound element of a page. */

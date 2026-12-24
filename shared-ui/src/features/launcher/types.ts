@@ -11,7 +11,7 @@ export interface LauncherContext {
 }
 
 export interface LauncherHit {
-  kind: 'login' | 'bookmark' | 'note' | 'history';
+  kind: 'login' | 'bookmark' | 'note' | 'history' | 'action';
   id: string;
   title: string;
   detail: string;

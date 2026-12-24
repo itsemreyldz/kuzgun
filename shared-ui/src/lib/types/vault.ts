@@ -8,6 +8,8 @@ export type DecoyKind = 'news' | 'weather';
 
 export interface Settings {
   auto_update: boolean;
+  update_download: boolean;
+  update_metered: boolean;
   shield_enabled: boolean;
   block_third_party_cookies: boolean;
   fingerprint_guard: boolean;
@@ -21,7 +23,7 @@ export interface Settings {
   cookie_banners: boolean;
   youtube_cleaner: boolean;
   game_mode_auto: boolean;
-  /** Alt+Space opens the quick launcher. */
+  /** The quick launcher opens from anywhere with `launcherKeys(shortcuts)`. */
   launcher: boolean;
   beta_channel: boolean;
   keyboard_mode: boolean;
@@ -56,6 +58,10 @@ export interface Settings {
   restore_session: boolean;
   /** New-tab page modules the user has put away. */
   home_hidden: string[];
+  /** Their order; those not named follow in their own. */
+  home_order: string[];
+  /** Modules across the whole page. */
+  home_wide: string[];
   /** KiB per second; 0 means no limit. */
   download_limit_kbps: number;
   /** Offer to open an address found on the clipboard. */
@@ -75,6 +81,46 @@ export interface Settings {
   clipboard_clear_secs: ClipboardClear;
   /** What a workspace changes, by workspace id. */
   workspaces: Record<string, WorkspacePrefs>;
+  /** What the command ring offers, clockwise from the top (`ActionId` in the interface). */
+  ring: string[];
+  /** The buttons at the end of the toolbar, in order. */
+  toolbar: string[];
+  /** Widest a tab gets, in px. */
+  tab_width: number;
+  /** Width of the tab rail, in px. */
+  rail_width: number;
+  /** Width of the side panels, in px. */
+  panel_width: number;
+  /** Alt and a click open a link as a preview above the page. */
+  peek_alt_click: boolean;
+  /** Links from other programs open in a small window of their own. */
+  mini_links: boolean;
+  /** Sites that always open in one work space or account container. */
+  site_rules: SiteRule[];
+  /** Offer the tab that already shows an address that is being opened. */
+  duplicate_hint: boolean;
+  /** Keep a playing video in a small window when its tab is left. */
+  auto_pip: boolean;
+  /** Offer to group the tabs that were opened from one another. */
+  tab_islands: boolean;
+  /** Sites whose tabs are never put to sleep. */
+  never_sleep: string[];
+  /** Put background tabs to sleep sooner while on battery. */
+  battery_saver: boolean;
+  /** Say when the page in front keeps the processor busy. */
+  heavy_alert: boolean;
+}
+
+/** Where the pages of a site open (`SiteRule` in core-vault). */
+export interface SiteRule {
+  host: string;
+  subdomains: boolean;
+  /** Work space, or '' for whichever is open. */
+  space: string;
+  /** Account container, or '' for the work space's own profile. */
+  container: string;
+  /** The host is left out of a wider rule instead. */
+  exempt: boolean;
 }
 
 /** "session" opens without the password, also after a restart. */
@@ -87,6 +133,10 @@ export interface WorkspacePrefs {
   accent: string | null;
   /** Its tabs keep their cookies apart from every other workspace. */
   isolated: boolean;
+  /** Its own looks and picture; none follows the general ones. */
+  preset?: ThemePreset | null;
+  light_preset?: ThemePreset | null;
+  wallpaper?: string | null;
 }
 
 /** What the user chose for one site. */
@@ -119,21 +169,73 @@ export interface LocalConfig {
   ffmpeg: string;
 }
 
-export type ThemePreset = 'onyx' | 'frost' | 'emerald' | 'oled';
+/** Palettes of the dark side; the first four are the looks of 2.x. */
+export type DarkPreset = 'onyx' | 'frost' | 'emerald' | 'oled' | 'graphite' | 'midnight' | 'ocean' | 'forest' | 'obsidian' | 'titanium' | 'adaptive';
+/** Palettes of the light side; 'white' is the one of 2.0.1. */
+export type LightPreset = 'white' | 'porcelain' | 'glacier' | 'lavender' | 'champagne' | 'rose_quartz' | 'adaptive';
+export type ThemePreset = DarkPreset | LightPreset;
 
-/** Pure White, Obsidian, or as the system is. */
+/** Light, dark, or as the system is. */
 export type ThemeMode = 'light' | 'obsidian' | 'system';
 
+export type Tone = 'site' | 'wallpaper' | 'space';
+
 export interface Theme {
-  preset: ThemePreset;
+  preset: DarkPreset;
+  light_preset: LightPreset;
   mode: ThemeMode;
+  /** Use the accent each palette was drawn with instead of `accent`. */
+  accent_auto: boolean;
   accent: string;
   ghost_accent: string;
   glass_opacity: number;
   /** Blur behind glass in px, 0-48. */
   glass_blur: number;
-  /** Tint the toolbar with a page's theme-color. */
+  /** The toolbar takes a faint tone from what `tone` names. */
   site_tint: boolean;
+  tone: Tone;
+  motion: Motion;
+  density: Density;
+  corners: Corners;
+  /** Percent, 85-130. */
+  text_size: number;
+  wallpaper: WallpaperChoice;
+  atmosphere: AtmosphereChoice;
+}
+
+export type AtmosphereId = 'snow' | 'rain' | 'autumn' | 'sakura' | 'fireflies' | 'aurora' | 'ocean' | 'fog' | 'stars' | 'daylight';
+
+/** What moves behind the new tab page: percentages; `wind` from -100 (to the left) to 100. */
+export interface AtmosphereChoice {
+  /** '' = none, and then nothing of it is loaded. */
+  id: AtmosphereId | '';
+  density: number;
+  speed: number;
+  wind: number;
+  /** It answers to the pointer. */
+  touch: boolean;
+  /** Snowballs. */
+  play: boolean;
+}
+
+export type Motion = 'off' | 'minimal' | 'balanced' | 'expressive';
+export type Density = 'compact' | 'balanced' | 'roomy';
+export type Corners = 'crisp' | 'soft' | 'round';
+
+/** The picture behind the new tab page: percentages, except `blur` (px). */
+export interface WallpaperChoice {
+  /** '' = none, 'own' = the user's picture, else a picture of the package. */
+  id: string;
+  x: number;
+  y: number;
+  scale: number;
+  brightness: number;
+  dim: number;
+  saturation: number;
+  blur: number;
+  /** Measured on the user's own picture: OKLCH hue (null for a grey one) and lightness behind the logo. */
+  hue: number | null;
+  light: number;
 }
 
 export interface Bookmark {
@@ -161,6 +263,30 @@ export interface HistoryEntry {
   visits: number;
 }
 
+/** What the quick bar's window asks the main one to do. */
+export interface SpotlightOrder {
+  url?: string;
+  panel?: 'records';
+  action?: string;
+}
+
+/** A saved session as a list shows it: time and number of tabs of each version, newest first. */
+export interface CapsuleCard {
+  id: string;
+  /** Empty for one that was kept by itself. */
+  name: string;
+  automatic: boolean;
+  versions: [savedMs: number, tabs: number][];
+}
+
+export interface CapsuleVersion {
+  saved_ms: number;
+  tabs: SessionTab[];
+  /** Place of the tab in front. */
+  active: number;
+  split: { left: number; right: number } | null;
+}
+
 export interface SessionTab {
   /** Work space id; absent = everyday browsing. */
   space?: string;
@@ -170,6 +296,8 @@ export interface SessionTab {
   title: string;
   pinned: boolean;
   tag: string | null;
+  /** Name of the group it is in. */
+  group?: string;
 }
 
 export interface VaultData {
@@ -197,6 +325,10 @@ export interface VaultData {
   /** Request hosts refused on a site. */
   blocked_hosts?: { site: string; host: string }[];
   alias_address?: string;
+  /** The user's own new-tab picture; its key stays in the shell. */
+  own_wallpaper?: { id: string } | null;
+  /** The vault came from 2.x and the note about what is new is still open. */
+  whats_new?: boolean;
 }
 
 /** A host the page of a tab has called. */

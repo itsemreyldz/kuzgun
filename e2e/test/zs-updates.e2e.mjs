@@ -1,9 +1,9 @@
-// The update card and channel in the real window. No signed release can be made here, so
-// the announcement is spoken by the test build; the beta channel is asked for real.
+// The update card and the channel in the real window. The announcement is spoken by the test build (zz-updates has a
+// signed server of its own); the beta channel is asked for real.
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { dpr, invoke, placeholderRects, session, shot, typeAddress, until, visiblePanes } from './helpers.mjs';
+import { toggleSetting, dpr, invoke, placeholderRects, session, shot, typeAddress, until, visiblePanes } from './helpers.mjs';
 import { APP } from './hooks.mjs';
 import { startSite } from './server.mjs';
 
@@ -40,8 +40,9 @@ describe('KUZGUN desktop — updates', function () {
     const card = await $('[data-testid="update-card"]');
     await card.waitForDisplayed({ timeout: 10000 });
     const words = await card.getText();
-    assert.match(words, /Yeni Güncelleme Hazır \(v9\.9\.0\)/);
-    assert.match(words, /Yenilikler · Deneme maddesi/);
+    assert.match(words, /Güncelleme hazır\./);
+    assert.match(words, /Deneme maddesi/);
+    assert.doesNotMatch(words, /9\.9\.0/);
     // The test copy is portable: it never installs by itself.
     assert.match(words, /İndirme sayfasını aç/);
     const bottom = await session.browser.execute(() => document.querySelector('[data-testid="update-card"]').getBoundingClientRect().bottom);
@@ -52,24 +53,37 @@ describe('KUZGUN desktop — updates', function () {
     });
     await shot('guncelleme-karti');
 
-    await press('//button[normalize-space(.)="Sonra Hatırlat"]');
+    await press('//button[normalize-space(.)="Daha sonra"]');
     await card.waitForExist({ reverse: true, timeout: 5000 });
     await until('the page has its room back', async () => (await pageFits())?.y === before.y);
-    const pill = await $('[data-testid="status-pill"]');
-    assert.match(await pill.getAttribute('title'), /Yeni Güncelleme Hazır \(v9\.9\.0\)/);
+    assert.notEqual(await $('[aria-label="Diğer araçlar"]').getAttribute('data-news'), null, 'the menu keeps a mark');
   });
 
-  it('chooses the beta channel, which still finds stable releases, and offers no way back yet', async () => {
+  it('switches from Stable to Beta and back and blocks portable installation', async () => {
     await press('[aria-label="Yeni sekme"]');
     await typeAddress('kuzgun://settings');
     await $('[data-testid="settings"]').waitForDisplayed({ timeout: 15000 });
     assert.ok(!existsSync(BETA));
-    await press('//label[normalize-space(.)="Beta"]');
+    await toggleSetting('Beta sürümleri');
     await until('the choice is on disk', async () => existsSync(BETA));
-    // No beta file is published yet, so this answers only through the stable one (needs internet).
-    assert.equal(await invoke('app_update_check'), null);
     assert.equal(await invoke('app_previous_version'), null);
-    await press('//label[normalize-space(.)="Stable"]');
+    await assert.rejects(invoke('update_install', { version: '9.9.0' }), /portable copy/);
+    await assert.rejects(invoke('update_download'), /portable copy/);
+    await toggleSetting('Beta sürümleri');
     await until('stable again', async () => !existsSync(BETA));
+  });
+
+  it('checks the live signed Beta channel on GitHub', async () => {
+    await toggleSetting('Beta sürümleri');
+    await until('Beta before the live check', async () => existsSync(BETA));
+    try {
+      const answer = await invoke('update_check');
+      // A newer release can be published independently of this test build; a portable copy never fetches it.
+      assert.ok(['current', 'found'].includes(answer.stage), JSON.stringify(answer));
+      if (answer.stage === 'found') assert.match(answer.version, /^\d+\.\d+\.\d+/);
+    } finally {
+      await toggleSetting('Beta sürümleri');
+      await until('Stable after the live check', async () => !existsSync(BETA));
+    }
   });
 });

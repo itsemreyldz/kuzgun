@@ -49,6 +49,8 @@ fn one_file_moves_the_vault_with_its_local_memory() {
     let (old, new) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let mut vault = Vault::create(old.path(), b"uzun bir parola").unwrap();
     vault.data_mut().recall_key = crate::recall::new_key().unwrap();
+    let own = crate::blobs::seal(&old.path().join(BLOBS), b"resim").unwrap();
+    vault.data_mut().own_wallpaper = Some(own.clone());
     vault.save().unwrap();
     let key = vault.data().recall_key.clone();
     let page = Page { url: "https://a.example/".into(), title: "Kuzgun".into(), text: "kuzgunlar".into(), seen_ms: 5, vector: Vec::new(), model: String::new() };
@@ -60,6 +62,7 @@ fn one_file_moves_the_vault_with_its_local_memory() {
     assert!(!Vault::exists(&target), "a wrong password creates nothing");
     restore_into(&target, &package, b"uzun bir parola").unwrap();
     assert_eq!(Store::new(&target.join(MEMORY), &key).unwrap().get(&page.url).unwrap().title, "Kuzgun");
+    assert_eq!(crate::blobs::open(&target.join(BLOBS), &own).unwrap().as_slice(), b"resim", "the user's own picture comes along");
     assert!(matches!(restore_into(&target, &package, b"uzun bir parola"), Err(Error::AlreadyExists)));
 }
 

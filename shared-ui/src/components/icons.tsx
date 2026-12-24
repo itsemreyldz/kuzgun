@@ -12,7 +12,7 @@ function Svg(props: P) {
       height="20"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.8"
+      strokeWidth="1.6"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
@@ -50,6 +50,24 @@ export const LockIcon = (p: P) => (
     <path d="M8 11V8a4 4 0 018 0v3" />
   </Svg>
 );
+export const CameraIcon = (p: P) => (
+  <Svg {...p}>
+    <rect x="3" y="7" width="12" height="10" rx="2" />
+    <path d="M15 11l6-3v8l-6-3" />
+  </Svg>
+);
+export const MicIcon = (p: P) => (
+  <Svg {...p}>
+    <rect x="9" y="3" width="6" height="11" rx="3" />
+    <path d="M5.5 11.5a6.5 6.5 0 0013 0M12 18v3" />
+  </Svg>
+);
+export const PlaceIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M12 21s7-6 7-11a7 7 0 10-14 0c0 5 7 11 7 11z" />
+    <circle cx="12" cy="10" r="2.4" />
+  </Svg>
+);
 export const PaletteIcon = (p: P) => (
   <Svg {...p}>
     <path d="M12 3a9 9 0 100 18c1.4 0 2-1 1.6-2-.4-1 .2-2 1.4-2H17a4 4 0 004-4c0-5-4-10-9-10z" />
@@ -64,6 +82,13 @@ export const GridIcon = (p: P) => (
     <rect x="13" y="3" width="8" height="8" rx="1.5" />
     <rect x="3" y="13" width="8" height="8" rx="1.5" />
     <rect x="13" y="13" width="8" height="8" rx="1.5" />
+  </Svg>
+);
+/** Work spaces: sheets lying on each other. */
+export const LayersIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M12 4l8.500 4.200L12 12.500 3.500 8.200 12 4z" />
+    <path d="M3.500 12.200l8.500 4.300 8.500-4.300M3.500 16.200l8.500 4.300 8.500-4.300" />
   </Svg>
 );
 export const SplitIcon = (p: P) => (
@@ -85,6 +110,12 @@ export const RingIcon = (p: P) => (
     <path d="M12 4v2.5M20 12h-2.5M12 20v-2.5M4 12h2.5" />
   </Svg>
 );
+export const SidebarIcon = (p: P) => (
+  <Svg {...p}>
+    <rect x="3.5" y="5" width="17" height="14" rx="3" />
+    <path d="M9.5 5v14" />
+  </Svg>
+);
 export const RefreshIcon = (p: P) => (
   <Svg {...p}>
     <path d="M20 11a8 8 0 10-2.3 5.7" />
@@ -94,6 +125,16 @@ export const RefreshIcon = (p: P) => (
 export const StarIcon = (p: P) => (
   <Svg {...p}>
     <path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8L3.5 9.7l5.9-.9L12 3.5z" />
+  </Svg>
+);
+export const ChevronUpIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M6.500 14.500 12 9l5.500 5.500" />
+  </Svg>
+);
+export const ChevronDownIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M6.500 9.500 12 15l5.500-5.500" />
   </Svg>
 );
 export const ArrowIcon = (p: P) => (
@@ -115,12 +156,12 @@ export const CookieIcon = (p: P) => (
 );
 export const BackIcon = (p: P) => (
   <Svg {...p}>
-    <path d="M19 12H5M11 6l-6 6 6 6" />
+    <path d="M14.5 5.5L8 12l6.5 6.5" />
   </Svg>
 );
 export const ForwardIcon = (p: P) => (
   <Svg {...p}>
-    <path d="M5 12h14M13 6l6 6-6 6" />
+    <path d="M9.5 5.5L16 12l-6.5 6.5" />
   </Svg>
 );
 export const MinimizeIcon = (p: P) => (
@@ -189,7 +230,8 @@ export const QrIcon = (p: P) => (
 );
 export const EraserIcon = (p: P) => (
   <Svg {...p}>
-    <path d="M4 7h16M9 7V5h6v2M6.500 7l1 12h9l1-12M10 11v5M14 11v5" />
+    <path d="M20 20H9.200a2 2 0 01-1.400-.6l-3.200-3.200a2 2 0 010-2.800l8.800-8.800a2 2 0 012.800 0l3.700 3.700a2 2 0 010 2.800L11.500 19.500" />
+    <path d="M9 9l6.500 6.500" />
   </Svg>
 );
 export const ClockIcon = (p: P) => (
@@ -217,8 +259,9 @@ export const MoreIcon = (p: P) => (
 );
 export const GearIcon = (p: P) => (
   <Svg {...p}>
-    <circle cx="12" cy="12" r="3" />
-    <path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M18.400 5.600l-2.100 2.100M7.700 16.300l-2.100 2.100" />
+    <path d="M4 8h8M18 8h2M4 16h2M12 16h8" />
+    <circle cx="15" cy="8" r="2.800" />
+    <circle cx="9" cy="16" r="2.800" />
   </Svg>
 );
 export const KeyIcon = (p: P) => (

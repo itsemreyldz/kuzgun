@@ -18,6 +18,7 @@ use std::{
 };
 use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
 
+mod crx;
 mod package;
 use package::*;
 pub use package::{Manifest, read_manifest};
@@ -398,7 +399,7 @@ pub async fn extensions_open(app: AppHandle, state: State<'_, AppState>, id: Str
         .additional_browser_args(&state.browser_args)
         .browser_extensions_enabled(true)
         .on_navigation(move |url| match url.scheme() {
-            "about" => true,
+            "about" => url.as_str() == "about:blank",
             "chrome-extension" => gate.lock().as_deref() == url.host_str(),
             _ => {
                 follow(url);
@@ -421,6 +422,7 @@ pub async fn extensions_open(app: AppHandle, state: State<'_, AppState>, id: Str
             .with_webview(move |platform| {
                 // SAFETY: `with_webview` runs on the thread that owns the controller.
                 let Ok(core) = (unsafe { platform.controller().CoreWebView2() }) else { return };
+                if crate::webview2::permissions(&core, false, None).is_err() { return; }
                 let next = core.clone();
                 crate::webview2::sync_extensions(&core, set, move |synced| {
                     handle.state::<AppState>().extensions.engine_synced(&synced);

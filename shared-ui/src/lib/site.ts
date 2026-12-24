@@ -32,5 +32,10 @@ export function siteOf(url: string | null | undefined): string {
 
 /** The key a page's own preferences are stored under (core-vault sites.rs host_key). */
 export function hostKey(url: string): string {
-  return siteOf(url) ? new URL(url).hostname.replace(/^www./, '') : '';
+  try {
+    const { protocol, hostname } = new URL(url);
+    return protocol === 'http:' || protocol === 'https:' ? hostname.replace(/^www\./, '') : '';
+  } catch {
+    return '';
+  }
 }

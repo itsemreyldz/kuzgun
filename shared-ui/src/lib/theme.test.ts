@@ -1,14 +1,16 @@
+import { inkOver, NO_WALLPAPER, shownPicture } from './wallpapers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { announceTheme, applyTheme, resolvedMode } from './theme';
+import { announceTheme, applyTheme, DEFAULT_THEME, resolvedMode } from './theme';
+import { adaptivePalette, faintOf, looksOf, paletteOf, surfacesOf, frameOf, washesOf } from './themes';
 import { contrastRatio, PRESETS } from './color';
 import type { Theme } from './types';
 
 // The stylesheet itself: vitest is set to drop CSS, which also empties a ?raw import.
 const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
 
-const base: Theme = { preset: 'onyx', mode: 'obsidian', accent: '#10B981', ghost_accent: '#E11D48', glass_opacity: 0.92, glass_blur: 24, site_tint: true };
+const base: Theme = { ...DEFAULT_THEME, preset: 'onyx', light_preset: 'white', mode: 'obsidian', accent_auto: false, accent: '#10B981' };
 
 /** A fake `prefers-color-scheme: light` the test can flip. */
 function osScheme(light: boolean) {
@@ -44,7 +46,7 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe('theme mode', () => {
-  it('Pure White and Obsidian are fixed, whatever the system says', () => {
+  it('light and dark are fixed, whatever the system says', () => {
     osScheme(true);
     applyTheme({ ...base, mode: 'obsidian' });
     expect(document.documentElement.dataset.mode).toBe('dark');
@@ -81,12 +83,11 @@ describe('theme mode', () => {
     expect(resolvedMode('light')).toBe('light');
   });
 
-  it('on Pure White an accent is darkened until text in it can be read, and left alone on Obsidian', () => {
-    const light = rule(":root[data-mode='light']");
+  it('on a light look an accent is darkened until text in it can be read, and left alone on Obsidian', () => {
     for (const accent of [...PRESETS.map((p) => p.accent), '#FFFF00', '#00FFB4', '#FFFFFF']) {
       applyTheme({ ...base, mode: 'light', accent });
       const effective = document.documentElement.style.getPropertyValue('--kz-accent-ink');
-      for (const surface of [light['--kz-bg']!, light['--kz-surface']!, light['--kz-raised']!]) {
+      for (const surface of surfacesOf(paletteOf('light', 'white'))) {
         expect(contrastRatio(effective, surface), `${accent} → ${effective} on ${surface}`).toBeGreaterThanOrEqual(4.5);
       }
       const on = document.documentElement.style.getPropertyValue('--kz-on-accent');
@@ -121,7 +122,7 @@ describe('telling the window which look is shown', () => {
   it('says it once per change, and again when the system flips under "system"', () => {
     const os = osScheme(false);
     const heard: [string, boolean][] = [];
-    announceTheme((mode, light) => heard.push([mode, light]));
+    announceTheme(({ mode, light }) => heard.push([mode, light]));
     applyTheme({ ...base, mode: 'system' });
     applyTheme({ ...base, mode: 'system', accent: '#38BDF8' });
     expect(heard).toEqual([['system', false]]);
@@ -135,38 +136,104 @@ describe('telling the window which look is shown', () => {
   });
 });
 
-describe('the Pure White palette in index.css', () => {
-  const light = rule(":root[data-mode='light']");
-  const surfaces = ['--kz-bg', '--kz-surface', '--kz-raised'] as const;
+describe('the palettes', () => {
+  const sides = ['light', 'dark'] as const;
+  const names = { light: ['porcelain', 'glacier', 'lavender', 'champagne', 'rose_quartz', 'adaptive'], dark: ['graphite', 'midnight', 'ocean', 'forest', 'obsidian', 'titanium', 'adaptive'] };
 
-  it('defines every colour the dark palette does', () => {
-    for (const name of ['--kz-bg', '--kz-surface', '--kz-raised', '--kz-faint', '--kz-ink', '--kz-ink-dim', '--kz-wash']) {
-      expect(light[name], name).toMatch(/^#[0-9a-fA-F]{6}$/);
-    }
+  it('are the twelve of Lykia, and an older look only for the one who wears it', () => {
+    for (const side of sides) expect(looksOf(side, 'adaptive').map(([id]) => id)).toEqual(names[side]);
+    expect(new Set([...names.light, ...names.dark]).size).toBe(12);
+    expect(looksOf('dark', 'frost').map(([id]) => id)).toContain('frost');
   });
 
-  it('reads at 4.5:1 or better: text, dim text and faint text on every surface', () => {
-    for (const surface of surfaces) {
-      for (const text of ['--kz-ink', '--kz-ink-dim', '--kz-faint'] as const) {
-        expect(contrastRatio(light[text]!, light[surface]!), `${text} on ${surface}`).toBeGreaterThanOrEqual(4.5);
+  it.each(sides)('read at 4.5:1 or better on every surface: %s', (side) => {
+    const hues = Array.from({ length: 24 }, (_, i) => i * 15);
+    const old = side === 'light' ? (['white'] as const) : (['onyx', 'frost', 'emerald', 'oled'] as const);
+    const all = [...looksOf(side, 'adaptive').map(([id]) => [id, paletteOf(side, id)] as const), ...old.map((id) => [id, paletteOf(side, id)] as const), ...hues.map((h) => [`adaptive ${h}`, adaptivePalette(side, h)] as const)];
+    for (const [id, p] of all) {
+      for (const surface of washesOf(p, side)) expect(contrastRatio(p.dim, surface), `${id}: dim on a key label ${surface}`).toBeGreaterThanOrEqual(4.5);
+      for (const surface of [...surfacesOf(p), frameOf(p, side)]) {
+        for (const [what, colour] of [['ink', p.ink], ['dim', p.dim], ['faint', faintOf(p)], ['accent', p.accent]] as const) {
+          // On the frame the accent only colours icons, never words.
+          if (what === 'accent' && surface === frameOf(p, side)) { expect(contrastRatio(colour, surface)).toBeGreaterThanOrEqual(3); continue; }
+          expect(contrastRatio(colour, surface), `${id}: ${what} on ${surface}`).toBeGreaterThanOrEqual(4.5);
+        }
       }
     }
   });
 
-  it('keeps the same for the dark palette, so one bad edit cannot pass for the other', () => {
-    const dark = rule(':root');
-    for (const surface of surfaces) {
-      for (const text of ['--kz-ink', '--kz-ink-dim', '--kz-faint'] as const) {
-        expect(contrastRatio(dark[text]!, dark[surface]!), `${text} on ${surface}`).toBeGreaterThanOrEqual(4.5);
-      }
+  it('match index.css for the pair a new vault starts with, so the first frame is already right', () => {
+    for (const [selector, p] of [[':root', paletteOf('dark', DEFAULT_THEME.preset)], [":root[data-mode='light']", paletteOf('light', DEFAULT_THEME.light_preset)]] as const) {
+      const written = rule(selector);
+      expect([written['--kz-bg'], written['--kz-surface'], written['--kz-raised'], written['--kz-ink'], written['--kz-ink-dim']].map((c) => c?.toUpperCase())).toEqual([p.ground, p.surface, p.raised, p.ink, p.dim].map((c) => c.toUpperCase()));
     }
   });
 
-  it('is pure white where it says so', () => {
-    expect(light['--kz-bg']!.toLowerCase()).toBe('#ffffff');
-  });
-
-  it('uses the colour scheme the engine uses for scrollbars and form controls', () => {
+  it('use the colour scheme the engine uses for scrollbars and form controls', () => {
     expect(css).toMatch(/:root\[data-mode='light'\][^}]*color-scheme:\s*light/);
   });
+});
+
+describe('what stands on a wallpaper', () => {
+  const choice = (id: string, more = {}) => ({ ...NO_WALLPAPER, id, ...more });
+  it('is drawn light on a dark picture and dark on a light one', () => {
+    expect(inkOver(choice('lykia'), 'light')).toBe('dark');
+    expect(inkOver(choice('lykia'), 'dark')).toBe('light');
+    expect(inkOver(choice('aurora'), 'light')).toBe('light');
+    expect(inkOver(choice('wave'), 'dark')).toBe('dark');
+  });
+  it('follows the darkening the user adds', () => expect(inkOver(choice('wave', { dim: 80 }), 'light')).toBe('light'));
+});
+
+describe('going between light and dark', () => {
+  it('holds the fades of the controls only while the colours are put in place', () => {
+    const root = document.createElement('div');
+    const held: [string, boolean][] = [];
+    const watch = new Proxy(root.style, {
+      get: (style, key) => {
+        const v = Reflect.get(style, key) as unknown;
+        if (key !== 'setProperty') return typeof v === 'function' ? v.bind(style) : v;
+        return (name: string, value: string) => (held.push([name, 'flipping' in root.dataset]), style.setProperty(name, value));
+      },
+    });
+    Object.defineProperty(root, 'style', { value: watch });
+    applyTheme({ ...base, mode: 'obsidian' }, root);
+    expect(held.length).toBeGreaterThan(0);
+    expect(held.some(([, on]) => on)).toBe(false);
+    held.length = 0;
+    applyTheme({ ...base, mode: 'light' }, root);
+    expect(held.length).toBeGreaterThan(0);
+    expect(held.every(([, on]) => on)).toBe(true);
+    expect('flipping' in root.dataset).toBe(false);
+  });
+
+  it('dissolves once when a choice is applied and then saved, into the newest theme', () => {
+    const waiting: (() => void)[] = [];
+    const start = vi.fn((update: () => void) => (waiting.push(update), { ready: Promise.resolve() }));
+    Object.defineProperty(document, 'startViewTransition', { value: start, configurable: true });
+    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+    try {
+      const root = document.createElement('div');
+      applyTheme({ ...base, mode: 'obsidian' }, root);
+      applyTheme({ ...base, mode: 'light' }, root);
+      applyTheme({ ...base, mode: 'light', accent: '#345FE5' }, root);
+      expect(start).toHaveBeenCalledTimes(1);
+      waiting[0]!();
+      expect(root.dataset.mode).toBe('light');
+      expect(root.style.getPropertyValue('--kz-accent')).toBe('#345FE5');
+      applyTheme({ ...base, mode: 'obsidian' }, root);
+      expect(start).toHaveBeenCalledTimes(2);
+      waiting[1]!();
+      expect(root.dataset.mode).toBe('dark');
+    } finally {
+      vi.unstubAllGlobals();
+      Reflect.deleteProperty(document, 'startViewTransition');
+    }
+  });
+});
+
+it('a wallpaper this version does not have is no picture', () => {
+  expect(shownPicture({ ...NO_WALLPAPER, id: 'lykia' })?.id).toBe('lykia');
+  expect(shownPicture({ ...NO_WALLPAPER, id: 'own' })?.id).toBe('own');
+  for (const id of ['', 'lykia-dusk', 'from-a-later-one']) expect(shownPicture({ ...NO_WALLPAPER, id })).toBeNull();
 });

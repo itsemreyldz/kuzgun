@@ -38,7 +38,7 @@ describe('comparison board', () => {
     render(<CompareBoard />);
     await userEvent.setup().click(screen.getByRole('button', { name: 'Karşılaştır' }));
     expect(b.comparePages).toHaveBeenCalledWith(['a', 'b']);
-    expect(await screen.findByRole('cell', { name: /200.*EN UCUZ/ })).toBeInTheDocument();
+    expect(await screen.findByRole('cell', { name: /200.*En ucuz/ })).toBeInTheDocument();
 
     b.boardsList.mockResolvedValue([]);
     b.boardSave.mockResolvedValue(undefined);
@@ -60,6 +60,14 @@ describe('phone bridge', () => {
     await waitFor(() => expect(b.phoneDrop).toHaveBeenCalledWith('a.txt', expect.anything()));
     view.unmount();
     expect(b.phoneStop).toHaveBeenCalled();
+  });
+
+  it('hides transfer controls on open Wi-Fi', () => {
+    useUI.setState({ openWifi: true });
+    render(<PhoneBridge />);
+    expect(screen.getByRole('status')).toHaveTextContent('Açık Wi-Fi');
+    expect(screen.queryByTestId('phone-drop')).toBeNull();
+    expect(b.phonePick).not.toHaveBeenCalled();
   });
 
   it('sends typed text', async () => {

@@ -25,6 +25,8 @@ export function useShortcuts() {
     const onKey = (e: KeyboardEvent) => {
       // A shortcut being recorded is not one being used.
       if (e.target instanceof Element && e.target.closest('[data-keycapture]')) return;
+      // The drawing sheet has its own meaning for these: duplicate, group, undo, choose all, zoom.
+      if (e.ctrlKey && !e.altKey && e.target instanceof Element && e.target.closest('[data-own-keys]') && 'dgzya0-=+'.includes(e.key.toLowerCase())) return;
       const action = shortcutFor(e, useUI.getState().vault?.data.settings.shortcuts) ?? singleAction(e);
       if (!action) return;
       e.preventDefault();

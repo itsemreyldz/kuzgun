@@ -1,112 +1,119 @@
 @import 'tailwindcss';
+@import './surfaces.css';
 
-/* ── Local fonts (no CDN): latin + latin-ext cover Turkish ───────────── */
-@font-face {
-  font-family: 'Inter';
-  font-style: normal;
-  font-display: swap;
-  font-weight: 100 900;
-  src: url('../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
-    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: 'Inter';
-  font-style: normal;
-  font-display: swap;
-  font-weight: 100 900;
-  src: url('../node_modules/@fontsource-variable/inter/files/inter-latin-ext-wght-normal.woff2') format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F,
-    U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-@font-face {
-  font-family: 'JetBrains Mono';
-  font-style: normal;
-  font-display: swap;
-  font-weight: 100 800;
-  src: url('../node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2')
-    format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
-    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: 'JetBrains Mono';
-  font-style: normal;
-  font-display: swap;
-  font-weight: 100 800;
-  src: url('../node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-ext-wght-normal.woff2')
-    format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F,
-    U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-
-/* ── Executive Dark Pro tokens ──────────────────────────────────────────
-   The three --kz-* variables are rewritten at runtime by Theme Studio. */
+/* ── Lykia tokens ─────────────────────────────────────────────────────────
+   Colours: lib/themes.ts holds every palette and lib/theme.ts writes the chosen one here at run time.
+   What stands below is the default pair, so a first frame without the script is already right.
+   No font files: the interface is set in the font Windows itself is set in. */
 :root {
-  --kz-accent: #10b981; /* cold emerald */
-  --kz-ghost: #e11d48; /* panic / destructive */
-  --kz-glass-a: 0.92;
-  --kz-glass-blur: 24px;
-  /* The lit edge of glass: a hairline of light along its top. */
-  --kz-spec: rgba(255, 255, 255, 0.14);
-  --kz-bg: #09090b;
-  --kz-surface: #0d0e12;
-  --kz-raised: #15161c;
-  --kz-faint: #85858f;
-  --kz-ink: #ececef;
-  --kz-ink-dim: #a1a1aa; /* 7.8:1 on obsidian */
-  --kz-line: rgba(255, 255, 255, 0.08);
-  --kz-line-strong: rgba(255, 255, 255, 0.16);
-  /* Hover and pressed washes: white on the dark palette, black on Pure White. */
-  --kz-wash: #ffffff;
-  --kz-warn: #f59e0b;
-  /* The accent as text and as a fill, and the text on that fill; applyTheme keeps both readable. */
+  accent-color: var(--kz-accent-ink);
+  --kz-bg: #17181b; /* ground */
+  --kz-surface: #232428;
+  --kz-raised: #2d2f34;
+  --kz-ink: #f5f5f7;
+  --kz-ink-dim: #a7abb4;
+  --kz-faint: #989ca5;
+  --kz-accent: #86a6ff;
   --kz-accent-ink: var(--kz-accent);
   --kz-on-accent: #000000;
+  --kz-ghost: #e11d48; /* panic, destructive */
+  --kz-warn: #f5b04c;
+  --kz-good: #63d19a;
+  /* Hover and pressed washes, and every line: the opposite of the ground, thinned. */
+  --kz-wash: #ffffff;
+  --kz-line: color-mix(in srgb, var(--kz-wash) 9%, transparent);
+  --kz-line-strong: color-mix(in srgb, var(--kz-wash) 17%, transparent);
+  /* Glass, and the light that falls on its upper edge. */
+  --kz-glass-a: 0.92;
+  --kz-glass-blur: 24px;
+  --kz-spec: rgba(255, 255, 255, 0.1);
+  --kz-edge: inset 0 1px 0 var(--kz-spec);
+  --kz-lift: 0 1px 2px rgb(0 0 0 / 24%), 0 4px 14px -6px rgb(0 0 0 / 34%);
+  --kz-elevation: 0 1px 2px rgb(0 0 0 / 28%), 0 18px 48px -14px rgb(0 0 0 / 58%);
+  --kz-shade: rgb(0 0 0 / 46%); /* behind a dialog */
+
+  /* Shape: one scale, moved by the "corners" choice. */
+  --kz-round: 1;
+  --kz-r-control: calc(8px * var(--kz-round));
+  --kz-r-button: calc(10px * var(--kz-round));
+  --kz-r-field: calc(12px * var(--kz-round));
+  --kz-r-address: calc(14px * var(--kz-round));
+  --kz-r-tab: calc(10px * var(--kz-round));
+  --kz-r-menu: calc(14px * var(--kz-round));
+  --kz-r-panel: calc(18px * var(--kz-round));
+  --kz-r-dialog: calc(22px * var(--kz-round));
+
+  /* Room: heights of what is pressed and of a line in a list. */
+  --kz-control: 34px;
+  --kz-row: 34px;
+  --kz-setting: 54px;
+  --kz-text: 1;
+
+  /* Motion. --kz-pace stretches or removes it (see "motion" below). */
+  --kz-pace: 1;
+  --kz-press: calc(80ms * var(--kz-pace));
+  --kz-short: calc(120ms * var(--kz-pace));
+  --kz-menu: calc(150ms * var(--kz-pace));
+  --kz-enter: calc(180ms * var(--kz-pace));
+  --kz-panel: calc(220ms * var(--kz-pace));
+  --kz-far: 1; /* how far things travel */
   --kz-spring: cubic-bezier(0.22, 1, 0.36, 1);
-  /* Overshoots a little: for things that appear in place, not for things that slide from an edge. */
-  --kz-bounce: cubic-bezier(0.34, 1.3, 0.64, 1);
+  --kz-soft: cubic-bezier(0.32, 0.72, 0, 1);
   --kz-drawer: min(400px, 100vw);
   color-scheme: dark;
 }
 
-/* The four dark looks (Obsidian). Pure White below has its own palette and ignores them. */
-:root[data-theme='frost'] {
-  --kz-bg: #0b1018;
-  --kz-surface: #121a26;
-  --kz-raised: #1b2636;
-  --kz-faint: #979cab;
-}
-:root[data-theme='emerald'] {
-  --kz-bg: #050b08;
-  --kz-surface: #0a1410;
-  --kz-raised: #11201a;
-  --kz-faint: #87918c;
-}
-:root[data-theme='oled'] {
-  --kz-bg: #000000;
-  --kz-surface: #000000;
-  --kz-raised: #0c0c0e;
-}
-
-/* Pure White: chosen, or followed from the system (applyTheme sets data-mode). Every colour the dark
-   palette defines is defined here too; lib/theme.test.ts checks the contrast of what is below. */
 :root[data-mode='light'] {
-  --kz-bg: #ffffff;
-  --kz-surface: #f7f7f9;
-  --kz-raised: #ededf1;
-  --kz-faint: #62626c;
-  --kz-ink: #111114;
-  --kz-ink-dim: #4b4b55;
-  --kz-line: rgba(0, 0, 0, 0.1);
-  --kz-line-strong: rgba(0, 0, 0, 0.2);
+  --kz-bg: #f5f6f8;
+  --kz-surface: #ffffff;
+  --kz-raised: #f0f1f4;
+  --kz-ink: #191a1d;
+  --kz-ink-dim: #595c64;
+  --kz-faint: #696c74;
+  --kz-accent: #345fe5;
+  --kz-on-accent: #ffffff;
+  --kz-warn: #a04a06;
+  --kz-good: #137a4b;
   --kz-wash: #000000;
-  --kz-warn: #b45309;
   --kz-spec: rgba(255, 255, 255, 0.9);
+  --kz-lift: 0 1px 2px rgb(22 28 45 / 6%), 0 4px 14px -6px rgb(22 28 45 / 12%);
+  --kz-elevation: 0 1px 3px rgb(22 28 45 / 7%), 0 18px 48px -16px rgb(22 28 45 / 24%);
+  --kz-shade: rgb(22 28 45 / 26%);
   color-scheme: light;
 }
 
+:root[data-corners='crisp'] {
+  --kz-round: 0.5;
+}
+:root[data-corners='round'] {
+  --kz-round: 1.3;
+}
+:root[data-density='compact'] {
+  --kz-control: 30px;
+  --kz-row: 30px;
+  --kz-setting: 46px;
+}
+:root[data-density='roomy'] {
+  --kz-control: 38px;
+  --kz-row: 40px;
+  --kz-setting: 62px;
+}
+/* Minimal: things appear where they are. Expressive: a little further, a little longer. */
+:root[data-motion='minimal'] {
+  --kz-pace: 0.75;
+  --kz-far: 0;
+}
+:root[data-motion='expressive'] {
+  --kz-pace: 1.35;
+  --kz-far: 1.8;
+  --kz-spring: cubic-bezier(0.3, 1.32, 0.5, 1);
+}
+
 @theme inline {
+  --radius-md: var(--kz-r-control);
+  --radius-lg: var(--kz-r-button);
+  --radius-xl: var(--kz-r-menu);
+  --radius-2xl: var(--kz-r-panel);
   --color-obsidian: var(--kz-bg);
   --color-surface: var(--kz-surface);
   --color-raised: var(--kz-raised);
@@ -114,17 +121,22 @@
   --color-on-accent: var(--kz-on-accent);
   --color-wash: var(--kz-wash);
   --color-ghost: var(--kz-ghost);
-  --color-danger-ink: color-mix(in srgb, var(--kz-ghost) 68%, var(--kz-wash)); /* readable as text */
+  --color-danger-ink: color-mix(in srgb, var(--kz-ghost) 62%, var(--kz-wash)); /* readable as text */
   --color-warn: var(--kz-warn);
+  --color-good: var(--kz-good);
   --color-ink: var(--kz-ink);
   --color-ink-dim: var(--kz-ink-dim);
   --color-ink-faint: var(--kz-faint); /* at least 4.5:1 in every theme */
   --color-line: var(--kz-line);
   --color-line-strong: var(--kz-line-strong);
-  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Code', Consolas, monospace;
+  --font-sans: 'Segoe UI Variable Text', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-display: 'Segoe UI Variable Display', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'Cascadia Mono', 'Cascadia Code', Consolas, ui-monospace, monospace;
 }
 
+html {
+  font-size: calc(16px * var(--kz-text));
+}
 html,
 body,
 #root {
@@ -138,7 +150,6 @@ body {
   font-family: var(--font-sans);
   font-size: 14px;
   line-height: 1.5;
-  -webkit-font-smoothing: antialiased;
   overflow: hidden;
 }
 
@@ -148,7 +159,47 @@ body {
   -webkit-backdrop-filter: blur(var(--kz-glass-blur)) saturate(180%);
   backdrop-filter: blur(var(--kz-glass-blur)) saturate(180%);
   border: 1px solid var(--kz-line);
-  box-shadow: inset 0 1px 0 var(--kz-spec), 0 18px 48px -18px rgba(0, 0, 0, 0.65), 0 2px 8px -4px rgba(0, 0, 0, 0.5);
+  box-shadow: inset 0 1px 0 var(--kz-spec), var(--kz-elevation);
+}
+
+/* Shared surfaces use the same depth in the shell and detached menus. */
+.kz-sheet {
+  background: var(--kz-surface);
+  border: 1px solid var(--kz-line);
+  border-radius: var(--kz-r-panel);
+  box-shadow: var(--kz-edge), var(--kz-elevation);
+}
+.kz-section-title {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -0.015em;
+}
+.kz-field {
+  transition: border-color var(--kz-short), box-shadow var(--kz-short);
+}
+/* Not only the words under it say that something is wrong here. */
+.kz-field[aria-invalid='true'] {
+  border-color: var(--color-danger-ink);
+}
+.kz-field:disabled {
+  cursor: not-allowed;
+  border-style: dashed;
+  color: var(--kz-ink-dim);
+}
+.kz-field:focus-visible {
+  outline: none;
+  border-color: var(--kz-accent-ink);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--kz-accent) 20%, transparent);
+}
+.kz-menu-row {
+  transition: background-color var(--kz-short), color var(--kz-short);
+}
+.kz-list-heading {
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.5;
+  letter-spacing: 0.01em;
 }
 
 /* A soft light under the pointer; lib/spotlight.ts sets the position. */
@@ -174,10 +225,10 @@ body {
 }
 
 .telemetry {
-  font-family: var(--font-mono);
-  font-size: 0.6875rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-weight: 400;
+  font-size: 0.75rem;
+  letter-spacing: 0;
   font-variant-numeric: tabular-nums;
 }
 
@@ -200,36 +251,77 @@ body {
 
 /* Motion is one-shot, transform/opacity only: nothing animates while idle. */
 .kz-fade {
-  animation: kz-fade 100ms ease-out both;
+  animation: kz-fade var(--kz-short) ease-out both;
 }
 /* Plays once, when the first-run welcome appears. */
 .kz-rise {
-  animation: kz-rise 520ms var(--kz-spring) both;
+  animation: kz-rise var(--kz-panel) var(--kz-spring) both;
 }
 @keyframes kz-rise {
   from {
     opacity: 0;
-    transform: translateY(10px) scale(0.96);
+    transform: translateY(calc(10px * var(--kz-far))) scale(calc(1 - 0.03 * var(--kz-far)));
   }
 }
 .kz-pop {
-  animation: kz-pop 220ms var(--kz-bounce) both;
+  animation: kz-pop var(--kz-enter) var(--kz-spring) both;
+}
+/* A list that falls out of the field above it. */
+.kz-drop {
+  transform-origin: 50% 0;
+  animation: kz-drop var(--kz-menu) var(--kz-spring) both;
+}
+@keyframes kz-drop {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-6px * var(--kz-far))) scale(calc(1 - 0.015 * var(--kz-far)));
+  }
+}
+/* The engine paints a resized progress bar in its own green, whatever the accent. */
+progress {
+  appearance: none;
+  overflow: hidden;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--kz-wash) 12%, transparent);
+}
+progress::-webkit-progress-bar {
+  background: transparent;
+}
+progress::-webkit-progress-value {
+  border-radius: 99px;
+  background: var(--kz-accent);
+}
+/* How much is left is not known: a still, half-strength bar. */
+progress:indeterminate {
+  background: color-mix(in srgb, var(--kz-accent) 35%, transparent);
+}
+/* Changing between light and dark is one short dissolve of the whole window (lib/theme.ts). */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: calc(260ms * var(--kz-pace));
+  animation-timing-function: ease-out;
+}
+:root[data-flipping] *,
+:root[data-flipping] *::before,
+:root[data-flipping] *::after {
+  transition: none !important;
 }
 /* Every control gives a little under the finger. */
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-effects='off']) button:not(:disabled):active {
-    scale: 0.98;
+    scale: calc(1 - 0.02 * min(1, var(--kz-far)));
   }
 }
 .kz-slide {
-  animation: kz-slide 260ms var(--kz-spring) both;
+  animation: kz-slide var(--kz-panel) var(--kz-soft) both;
 }
 .kz-tab {
-  animation: kz-tab 260ms var(--kz-bounce) both;
+  transition: background-color var(--kz-short) ease-out;
+  animation: kz-tab var(--kz-enter) var(--kz-spring) both;
 }
 /* A passing light over placeholder lines; it runs only while something is loading. */
 .kz-shimmer {
-  background: linear-gradient(90deg, var(--kz-raised) 25%, color-mix(in srgb, var(--kz-raised) 80%, #fff) 50%, var(--kz-raised) 75%) 0 0 / 300% 100%;
+  background: linear-gradient(90deg, var(--kz-raised) 25%, color-mix(in srgb, var(--kz-raised) 80%, var(--kz-wash)) 50%, var(--kz-raised) 75%) 0 0 / 300% 100%;
   animation: kz-shimmer 1.4s linear infinite;
 }
 @keyframes kz-shimmer {
@@ -243,7 +335,7 @@ body {
 @keyframes kz-tab {
   from {
     opacity: 0;
-    transform: translateY(6px) scale(0.96);
+    transform: translateY(calc(3px * var(--kz-far)));
   }
 }
 @keyframes kz-fade {
@@ -254,26 +346,26 @@ body {
 @keyframes kz-pop {
   from {
     opacity: 0;
-    transform: scale(0.97);
+    transform: translateY(calc(5px * var(--kz-far))) scale(calc(1 - 0.015 * var(--kz-far)));
   }
 }
 @keyframes kz-slide {
   from {
     opacity: 0;
-    transform: translateX(16px);
+    transform: translateX(calc(14px * var(--kz-far)));
   }
 }
 
-/* Game mode: no motion and no blur, the GPU belongs to the game. */
-:root[data-effects='off'] *,
-:root[data-effects='off'] *::before,
-:root[data-effects='off'] *::after {
+/* Motion turned off, by choice or for a game. A game also gets the GPU: no blur. */
+:root:is([data-effects='off'], [data-motion='off']) *,
+:root:is([data-effects='off'], [data-motion='off']) *::before,
+:root:is([data-effects='off'], [data-motion='off']) *::after {
   animation: none !important;
   transition: none !important;
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
 }
 :root[data-effects='off'] .glass {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
   background: var(--kz-surface);
 }
 :root[data-effects='off'] .kz-spot::after {
@@ -281,6 +373,14 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .kz-spot::after {
+    display: none;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
   *,
   *::before,
   *::after {
@@ -306,10 +406,15 @@ body {
   user-select: none;
 }
 
-/* The reading view's papers: the only light surfaces in the app, chosen by the reader. */
+/* The reading view's papers, chosen by the reader. */
 .kz-reader[data-paper='dark'] {
   background: var(--kz-bg);
   color: var(--color-ink);
+}
+/* Dark paper stays dark in the light look, whose own ground is white. */
+:root[data-mode='light'] .kz-reader[data-paper='dark'] {
+  background: #17181b;
+  color: #ececef;
 }
 .kz-reader[data-paper='sepia'] {
   background: #f4ecd8;
@@ -324,16 +429,16 @@ body {
 :root[data-contrast='high'] {
   --kz-line: rgba(255, 255, 255, 0.45);
   --kz-line-strong: rgba(255, 255, 255, 0.7);
-  --kz-ink: #ffffff;
-  --kz-ink-dim: #e4e4e7;
+  --kz-ink: #ffffff !important;
+  --kz-ink-dim: #e4e4e7 !important;
   --kz-faint: #d4d4d8 !important;
   --kz-glass-a: 1 !important;
 }
 :root[data-contrast='high'][data-mode='light'] {
   --kz-line: rgba(0, 0, 0, 0.5);
   --kz-line-strong: rgba(0, 0, 0, 0.75);
-  --kz-ink: #000000;
-  --kz-ink-dim: #27272a;
+  --kz-ink: #000000 !important;
+  --kz-ink-dim: #27272a !important;
   --kz-faint: #3f3f46 !important;
 }
 
@@ -341,16 +446,16 @@ body {
   :root {
     --kz-line: rgba(255, 255, 255, 0.45);
     --kz-line-strong: rgba(255, 255, 255, 0.7);
-    --kz-ink: #ffffff;
-    --kz-ink-dim: #e4e4e7;
+    --kz-ink: #ffffff !important;
+    --kz-ink-dim: #e4e4e7 !important;
     --kz-faint: #d4d4d8 !important;
     --kz-glass-a: 1 !important;
   }
   :root[data-mode='light'] {
     --kz-line: rgba(0, 0, 0, 0.5);
     --kz-line-strong: rgba(0, 0, 0, 0.75);
-    --kz-ink: #000000;
-    --kz-ink-dim: #27272a;
+    --kz-ink: #000000 !important;
+    --kz-ink-dim: #27272a !important;
     --kz-faint: #3f3f46 !important;
   }
 }

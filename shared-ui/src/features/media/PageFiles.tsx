@@ -60,7 +60,7 @@ export function PageFiles() {
   return (
     <section aria-label={tx('Sayfadaki görsel ve sesler')}>
       <div className="mt-4 mb-1 flex items-center gap-2">
-        <h3 className="telemetry flex-1 text-ink-dim">{tx('GÖRSEL VE SESLER')}</h3>
+        <h3 className="telemetry flex-1 text-ink-dim">{tx('Görsel ve sesler')}</h3>
         <Button variant="quiet" disabled={!tab?.url || !!tab.error || busy} onClick={() => void scan()}>
           {tx('Sayfayı tara')}
         </Button>

@@ -5,7 +5,10 @@ import { copiedShort } from '../../lib/clipboard';
 import { Button } from '../../components/ui';
 import { errorText } from '../../i18n';
 import { bridge, toCmdError } from '../../lib/bridge';
+import { ACTIONS, nameOf, sayOf, type ActionId } from '../../lib/actionList';
 import { mark, tx } from '../../lib/lang';
+import { useFit } from '../../lib/useFit';
+import { makeMatcher } from '../../lib/suggest';
 import { calculate, written } from './calc';
 import type { LauncherHit } from './types';
 
@@ -14,7 +17,18 @@ const KINDS: Record<LauncherHit['kind'], string> = {
   bookmark: mark('Yer imi'),
   note: mark('Not'),
   history: mark('Geçmiş'),
+  action: mark('Komut'),
 };
+
+/** Commands by name; the main window runs them. */
+function commands(query: string): LauncherHit[] {
+  if (query.trim().length < 2) return [];
+  const wanted = makeMatcher(query);
+  return (Object.keys(ACTIONS) as ActionId[])
+    .filter((id) => !ACTIONS[id].inside && wanted(tx(sayOf(id)), tx(nameOf(id))))
+    .slice(0, 4)
+    .map((id) => ({ kind: 'action', id, title: tx(sayOf(id)), detail: '', url: '' }));
+}
 
 export default function Launcher({ locked }: { locked: boolean }) {
   const [query, setQuery] = useState('');
@@ -23,6 +37,8 @@ export default function Launcher({ locked }: { locked: boolean }) {
   const [say, setSay] = useState('');
   const [busy, setBusy] = useState(false);
   const asked = useRef(0);
+  const box = useRef<HTMLDivElement>(null);
+  useFit(box, bridge.spotlightFit);
   const sum = calculate(query);
 
   const complain = (e: unknown) => {
@@ -36,12 +52,14 @@ export default function Launcher({ locked }: { locked: boolean }) {
     setSay('');
     if (locked || !query.trim()) return setHits([]);
     // Only the newest search may answer.
-    void bridge.spotlightSearch(query).then((found) => turn === asked.current && setHits(found), complain);
+    void bridge.spotlightSearch(query).then((found) => turn === asked.current && setHits([...commands(query), ...found]), complain);
   }, [query, locked]);
 
   const act = (hit: LauncherHit) => {
     if (hit.kind === 'login') {
       void bridge.spotlightCopy(hit.id).then((seconds) => setSay(copiedShort(seconds)), complain);
+    } else if (hit.kind === 'action') {
+      void bridge.spotlightRun(hit.id).catch(complain);
     } else if (hit.kind === 'note') {
       void bridge.spotlightNotes().catch(complain);
     } else {
@@ -69,7 +87,7 @@ export default function Launcher({ locked }: { locked: boolean }) {
   };
 
   return (
-    <div className="flex h-full flex-col gap-2 border border-line-strong bg-obsidian p-3 text-ink" onKeyDown={keys}>
+    <div ref={box} className="flex max-h-[420px] flex-col gap-2 border border-line-strong bg-obsidian p-3 text-ink" onKeyDown={keys}>
       <input
         autoFocus
         role="combobox"
@@ -87,7 +105,7 @@ export default function Launcher({ locked }: { locked: boolean }) {
           = {written(sum)}
         </p>
       )}
-      <ul id="launcher-hits" role="listbox" aria-label={tx('Sonuçlar')} className="min-h-0 flex-1 overflow-y-auto">
+      <ul id="launcher-hits" role="listbox" aria-label={tx('Sonuçlar')} className={`min-h-0 flex-1 overflow-y-auto ${hits.length ? '' : 'hidden'}`}>
         {hits.map((hit, i) => (
           <li
             key={`${hit.kind}-${hit.id}-${hit.url}`}

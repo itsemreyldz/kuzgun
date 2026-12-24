@@ -52,7 +52,14 @@ describe('KUZGUN desktop — canvas', function () {
     await until('hidden when zoomed', async () => !(await cardPage()));
     assert.ok((await panes()).some((v) => v.label.startsWith('pane-card-')), 'still loaded');
     await (await $('//button[@aria-label="Görünümü sıfırla"]')).click();
-    await sits('back at full size');
+    const full = await sits('back at full size');
+    assert.ok(near(full.x, after.x) && near(full.y, after.y), 'zooming moved nothing');
+    await $('[aria-label="Geri al"]').click();
+    const undone = await sits('the page went back with its card');
+    assert.ok(near(undone.x, before.x) && near(undone.y, before.y), `back at ${undone.x}, ${undone.y}`);
+    await $('[aria-label="Yinele"]').click();
+    const again = await sits('and forward again');
+    assert.ok(near(again.x, after.x) && near(again.y, after.y), `forward at ${again.x}, ${again.y}`);
 
     await $('[aria-label="Yeni sekme"]').click();
     await until('closed with the canvas', async () => !(await panes()).some((v) => v.label.startsWith('pane-card-')));

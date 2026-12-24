@@ -2,15 +2,17 @@
 // the payload it was opened with and reports a choice. Closing is the shell's job too
 // (the window goes when focus leaves it); Escape just asks.
 
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { part } from '../lib/part';
 import { bridge } from '../lib/bridge';
 import { loadLanguage } from '../lib/lang';
 import { applyVaultTheme } from '../lib/theme';
+import { useFit } from '../lib/useFit';
 import type { PaletteRow } from '../lib/palette';
 import type { MenuPayload, PopupContext } from '../lib/popupTypes';
 
-const MenuKind = lazy(() => import('./kinds/MenuKind'));
-const PaletteKind = lazy(() => import('./kinds/PaletteKind'));
+const MenuKind = part(() => import('./kinds/MenuKind'));
+const PaletteKind = part(() => import('./kinds/PaletteKind'));
 
 export default function PopupApp() {
   const [context, setContext] = useState<PopupContext | null>(null);
@@ -36,36 +38,17 @@ export default function PopupApp() {
     return () => document.removeEventListener('keydown', onKey);
   }, []);
 
-  // The window is made as tall as what it holds, now and whenever that changes (a second level opens).
-  useEffect(() => {
-    const el = content.current;
-    if (!el) return;
-    let last = 0;
-    const fit = () => {
-      const height = Math.ceil(el.getBoundingClientRect().height);
-      if (height > 0 && height !== last) {
-        last = height;
-        void bridge.popupFit(height);
-      }
-    };
-    fit();
-    if (typeof ResizeObserver === 'undefined') return;
-    const watch = new ResizeObserver(fit);
-    watch.observe(el);
-    return () => watch.disconnect();
-  }, [context]);
+  useFit(content, bridge.popupFit, context);
 
   if (!context?.kind) return null;
   return (
     <div ref={content} className="h-fit w-full">
-      <Suspense fallback={null}>
         {context.kind === 'menu' && (
           <MenuKind payload={context.payload as MenuPayload} onChoose={(id) => void bridge.popupAction({ do: 'menu', id })} />
         )}
         {context.kind === 'palette' && (
           <PaletteKind rows={(context.payload as { rows: PaletteRow[] }).rows} onChoose={(id) => void bridge.popupAction({ do: 'palette', id })} />
         )}
-      </Suspense>
     </div>
   );
 }

@@ -1,9 +1,12 @@
-// The toolbar's own colours with a little of the page's colour in them (see lib/tint.ts).
+// The toolbar's own colours with a faint tone in them: of the page, the wallpaper or the work space (see lib/tint.ts).
 
 import { useMemo, useSyncExternalStore } from 'react';
 import type { CSSProperties } from 'react';
-import { isHexColor } from '../lib/color';
-import { tintedSurfaces, type Palette } from '../lib/tint';
+import { useLook } from '../features/workspaces/useLook';
+import { isHexColor, oklchHex } from '../lib/color';
+import { spaceTone } from '../lib/spaces';
+import { muted, TINT_MAX, tintedSurfaces, TONE_MAX, type Palette } from '../lib/tint';
+import { wallpaperHue } from '../lib/wallpapers';
 import { useUI } from '../store';
 import { activeTab } from '../store/model';
 
@@ -35,15 +38,35 @@ function currentPalette(): Palette {
   };
 }
 
-/** Inline variables for the toolbar of the tab on screen: its page's colour mixed into the surfaces, or nothing. */
-export function useSiteTint(): CSSProperties | undefined {
-  const tint = useUI((s) => (s.vault?.data.theme.site_tint === false ? null : (activeTab(s)?.tint ?? null)));
+const variables = (p: Pick<Palette, 'bg' | 'surface' | 'raised'>) => ({ '--kz-bg': p.bg, '--kz-surface': p.surface, '--kz-raised': p.raised }) as CSSProperties;
+
+/** The colour the toolbar leans towards, and whether a site chose it. */
+function useTone(): { colour: string | null; most: number } {
+  const theme = useLook();
+  const page = useUI((s) => activeTab(s)?.tint ?? null);
+  const space = useUI((s) => s.space);
+  const own = useUI((s) => s.vault?.data.settings.workspaces[s.space]?.accent);
+  if (!theme || theme.site_tint === false) return { colour: null, most: 0 };
+  if (theme.tone === 'wallpaper') {
+    const hue = wallpaperHue(theme.wallpaper);
+    return { colour: hue === null ? null : oklchHex(0.62, 0.09, hue), most: TONE_MAX };
+  }
+  if (theme.tone === 'space') return { colour: own && isHexColor(own) ? muted(own) : spaceTone(space), most: TONE_MAX };
+  return { colour: page && isHexColor(page) ? muted(page) : null, most: TINT_MAX };
+}
+
+/**
+ * Inline variables for the toolbar, and the plain ones for what must not take a colour from anybody:
+ * the address, the shield and the permissions beside it.
+ */
+export function useSiteTint(): { chrome: CSSProperties; trusted: CSSProperties } | undefined {
+  const { colour: tint, most } = useTone();
   const look = useSyncExternalStore(watchTheme, themeKey);
   return useMemo(() => {
     if (!tint) return undefined;
-    const mixed = tintedSurfaces(currentPalette(), tint);
-    if (mixed.share === 0) return undefined;
-    return { '--kz-bg': mixed.bg, '--kz-surface': mixed.surface, '--kz-raised': mixed.raised } as CSSProperties;
+    const plain = currentPalette();
+    const mixed = tintedSurfaces(plain, tint, most);
+    return mixed.share === 0 ? undefined : { chrome: variables(mixed), trusted: variables(plain) };
     // `look` is not read: it is what makes the palette above current again after a theme change.
-  }, [tint, look]);
+  }, [tint, most, look]);
 }

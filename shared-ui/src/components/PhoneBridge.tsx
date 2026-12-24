@@ -15,6 +15,18 @@ const sizeOf = (bytes: number) =>
 
 /** Drop a file or text; the phone scans the code and downloads it once. */
 export function PhoneBridge() {
+  const openWifi = useUI((state) => state.openWifi);
+  if (!openWifi) return <PhoneTransfer />;
+  return (
+    <Modal title={tx('Telefon köprüsü')} onClose={close} className="max-w-md">
+      <p role="status" className="mt-4 rounded-lg border border-line bg-wash/5 p-4 text-sm leading-relaxed text-ink">
+        {tx('Açık Wi-Fi ağında aktarım kapalı. Devam etmek için güvenilir bir ağa bağlanın.')}
+      </p>
+    </Modal>
+  );
+}
+
+function PhoneTransfer() {
   const [offer, setOffer] = useState<PhoneOffer | null>(null);
   const [status, setStatus] = useState('');
   const [text, setText] = useState('');

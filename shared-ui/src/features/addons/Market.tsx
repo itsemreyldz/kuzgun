@@ -57,7 +57,7 @@ export default function Market() {
         <Button disabled={busy} onClick={() => void refresh()}>
           {busy ? tx('Getiriliyor…') : tx('Yenile')}
         </Button>
-        {market && <span className="telemetry text-ink-faint">{tx('KUR TARİHİ {0}', market.date)}</span>}
+        {market && <span className="telemetry text-ink-faint">{tx('Kur tarihi {0}', market.date)}</span>}
       </div>
       {market && market.failed.length > 0 && <p className="text-xs text-warn">{tx('Okunamayan: {0}', market.failed.join(', '))}</p>}
       {market && holdings.some((h) => h.amount > 0) && (

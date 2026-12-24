@@ -63,7 +63,7 @@ describe('the store', () => {
     expect(root.style.getPropertyValue('--kz-bg')).toBe('#08101F');
     expect(root.style.getPropertyValue('--kz-accent')).toBe('#38BDF8');
     applyVaultTheme({ theme, addons: { on: [] } }, root);
-    expect(root.style.getPropertyValue('--kz-bg')).toBe('');
+    expect(root.style.getPropertyValue('--kz-bg')).toBe('#09090B');
     expect(root.style.getPropertyValue('--kz-accent')).toBe(theme.accent);
   });
 });

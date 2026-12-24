@@ -1,3 +1,4 @@
+import { SearchIcon } from '../../components/icons';
 // The command palette, drawn in the popup window: search over rows it was given, report the one chosen.
 
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
@@ -16,6 +17,7 @@ export default function PaletteKind({ rows, onChoose }: { rows: PaletteRow[]; on
   }, [index]);
 
   const onKey = (e: KeyboardEvent) => {
+    if (e.nativeEvent.isComposing) return;
     if (e.key === 'ArrowDown') setIndex((i) => (i + 1) % Math.max(1, results.length));
     else if (e.key === 'ArrowUp') setIndex((i) => (i - 1 + results.length) % Math.max(1, results.length));
     else if (e.key === 'Enter') {
@@ -27,7 +29,8 @@ export default function PaletteKind({ rows, onChoose }: { rows: PaletteRow[]; on
 
   return (
     // A fixed height: the window does not jump as the results change.
-    <div className="glass kz-pop flex h-[440px] w-full flex-col overflow-hidden rounded-lg">
+    <div className="glass kz-palette kz-pop relative flex h-[440px] w-full flex-col overflow-hidden rounded-lg">
+      <SearchIcon width={18} height={18} aria-hidden="true" className="kz-query-icon" />
       <input
         autoFocus
         role="combobox"
@@ -44,7 +47,7 @@ export default function PaletteKind({ rows, onChoose }: { rows: PaletteRow[]; on
           setIndex(0);
         }}
         onKeyDown={onKey}
-        className="h-12 shrink-0 border-b border-line bg-transparent px-4 text-sm outline-none placeholder:text-ink-faint"
+        className="h-12 shrink-0 border-b border-line bg-transparent pr-4 pl-11 text-sm outline-none placeholder:text-ink-faint"
       />
       <ul ref={list} id="palette-list" role="listbox" aria-label={tx('Sonuçlar')} className="min-h-0 flex-1 overflow-y-auto p-1">
         {results.length === 0 && <li className="px-3 py-6 text-center text-xs text-ink-dim">{tx('Eşleşen sonuç yok.')}</li>}
@@ -64,7 +67,7 @@ export default function PaletteKind({ rows, onChoose }: { rows: PaletteRow[]; on
               className={`flex min-h-8 cursor-pointer items-center gap-3 rounded-md px-2.5 text-[13px] ${i === index ? 'bg-wash/[0.09]' : ''}`}
             >
               <span className="min-w-0 truncate">{item.title}</span>
-              <span className="min-w-0 flex-1 truncate text-right font-mono text-[11px] text-ink-faint">{item.detail}</span>
+              <span className="min-w-0 flex-1 truncate text-right text-xs text-ink-faint">{item.detail}</span>
               {item.keys && <Kbd>{item.keys}</Kbd>}
             </div>
           </li>

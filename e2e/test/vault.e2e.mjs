@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CLIPBOARD_SECONDS, PICK_DIR, unlock } from './hooks.mjs';
-import { besidePanel, invoke, panes, paneRead, ROOT, session, shot, sleep, text, tool, typeAddress, until, views, visiblePanes, pickInPopup } from './helpers.mjs';
+import { besidePanel, invoke, panes, paneRead, session, shot, sleep, text, tool, typeAddress, until, views, visiblePanes, pickInPopup, RUN } from './helpers.mjs';
 import { startSite } from './server.mjs';
 import { startStandalone } from './standalone.mjs';
 
@@ -196,8 +196,8 @@ describe('KUZGUN desktop — device sync', function () {
       input: { title: 'Pakette', url: 'https://paket.example', username: 'ada', password: 'paket-parolasi-77', totp_secret: null, notes: '' },
     });
     await click('button=Paketi dışa aktar');
-    await until('exported', async () => (await text(DRAWER)).includes('PAKETİN KODU'), { timeout: 30000 });
-    const code = /PAKETİN KODU\s*([0-9A-Z]{5}(-[0-9A-Z]{5}){3})/.exec(await text(DRAWER))[1];
+    await until('exported', async () => (await text(DRAWER)).includes('Paketin kodu'), { timeout: 30000 });
+    const code = /Paketin kodu\s*([0-9A-Z]{5}(-[0-9A-Z]{5}){3})/.exec(await text(DRAWER))[1];
     const path = join(PICK_DIR, 'kuzgun.kuzgun-sync');
     const bytes = readFileSync(path);
     assert.equal(bytes.subarray(0, 8).toString(), 'KZSYNC01');
@@ -214,8 +214,8 @@ describe('KUZGUN desktop — extensions', function () {
   // WebDriver forces one profile on every webview, so these run on a standalone copy, which keeps
   // the browser UI and the pages apart exactly as a user's installation does.
   const NAME = 'KUZGUN Deneme Eklentisi';
-  const source = join(ROOT, 'run', 'extension');
-  const clipboard = join(ROOT, 'run', 'extensions-clipboard.txt');
+  const source = join(RUN, 'extension');
+  const clipboard = join(RUN, 'extensions-clipboard.txt');
   const SUPPORT = '//aside//div[normalize-space()="Eklenti desteği"]/../../button[@role="switch"]';
   const ITEM = `//aside//div[normalize-space()="${NAME}"]/../../button[@role="switch"]`;
   const button = (label) => `//button[normalize-space()="${label}"]`;
@@ -298,6 +298,7 @@ describe('KUZGUN desktop — extensions', function () {
     writeFileSync(join(PICK_DIR, 'pick.txt'), source);
     app = await startStandalone(PASSWORD, {
       name: 'extensions',
+      twoRows: true,
       port: 0,
       // A copied secret stays long enough that only the exit itself can take it away.
       env: { KUZGUN_E2E_PICK_DIR: PICK_DIR, KUZGUN_E2E_CLIPBOARD_SECONDS: '600', KUZGUN_E2E_CLIPBOARD_FILE: clipboard },
@@ -367,7 +368,7 @@ describe('KUZGUN desktop — extensions', function () {
     await read(page, `(document.cookie = 'kalan=1; max-age=3600; path=/', true)`);
     await app.click('[aria-label="Oturumu Temizle"]');
     await app.click(button('Temizle'));
-    await until('everything closed', async () => (await views()).every((v) => v.label === 'main'), { timeout: 20000 });
+    await until('every page closed', async () => !(await views()).some((v) => v.label.startsWith('pane-')), { timeout: 20000 });
     const again = await goToSecond();
     assert.equal(await read(again, `document.cookie`), '');
     assert.equal((await loaded(again)).kzWorker, 'pong');

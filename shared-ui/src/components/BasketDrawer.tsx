@@ -5,20 +5,22 @@ import { tx } from '../lib/lang';
 import { useState, type DragEvent } from 'react';
 import { useUI } from '../store';
 import { fromDrop, onDrag, type BasketItem } from '../lib/basket';
-import { Button, Drawer } from './ui';
+import { Button, Drawer, Empty } from './ui';
+import { FolderIcon } from './icons';
 
 const KIND: Record<BasketItem['kind'], string> = { get link() {
-    return tx('BAĞLANTI');
+    return tx('Bağlantı');
   }, get image() {
-    return tx('GÖRSEL');
+    return tx('Resim');
   }, get text() {
-    return tx('METİN');
+    return tx('Metin');
   } };
 
 export default function BasketDrawer() {
   const items = useUI((s) => s.basket);
   const [over, setOver] = useState(false);
   const store = useUI.getState();
+  const hint = tx('Görsel, bağlantı veya metni buraya sürükleyin ya da sağ tıklayıp “Sepete ekle” deyin. Sepet yalnız bellektedir.');
 
   const drop = (e: DragEvent) => {
     e.preventDefault();
@@ -38,9 +40,13 @@ export default function BasketDrawer() {
         onDragLeave={() => setOver(false)}
         onDrop={drop}
       >
-        <p className="text-xs text-ink-dim">
-          {tx('Görsel, bağlantı veya metni buraya sürükleyin ya da sağ tıklayıp “Sepete ekle” deyin. Sepet yalnız bellektedir.')}
-        </p>
+        {items.length === 0 ? (
+          <Empty icon={<FolderIcon width={24} height={24} />} title={tx('Sepet boş')}>
+            {hint}
+          </Empty>
+        ) : (
+          <p className="text-xs text-ink-dim">{hint}</p>
+        )}
         <ul className="mt-3 space-y-2">
           {items.map((i) => (
             <li

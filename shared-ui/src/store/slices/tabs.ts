@@ -7,15 +7,18 @@ import { isDistracting } from '../../lib/ambient';
 import { titleFor } from '../../lib/url';
 import { type Tab } from '../../lib/types';
 import { MODE_TOOL, MODE_MISSING, MAX_CLOSED_TABS, type UIState } from '../types';
-import { newTabTitle, viewTitle, newId, makeTab, noSplit, closedOverlays, visibleIds, activeTab, canSleep, SUSPEND_AFTER_MS, canSuspend, pinnedFirst, enforceLiveLimit } from '../model';
-import { hiddenIds, visitTimers, scheduleVisit, shredClosed } from '../effects';
+import { newTabTitle, viewTitle, newId, makeTab, noSplit, closedOverlays, visibleIds, activeTab, pinnedFirst, busyPage, sleepPage } from '../model';
+import { darkened, hiddenIds, sentAudio, visitTimers, scheduleVisit, shredClosed } from '../effects';
 import { type Context } from '../context';
 import { forgetAudio } from '../audioDebounce';
 import { memo } from '../memo';
+import { offerOpen, sendElsewhere } from './placing';
+import { offerGroup } from './groups';
+import { gathered } from '../../lib/groups';
 import { clampVolume } from '../../lib/volume';
 
 export function tabsSlice(ctx: Context) {
-  const { set, get, patchTab, fail, vaultOp, withDefaults, forgetModes } = ctx;
+  const { set, get, patchTab, fail, vaultOp, holding, withDefaults, forgetModes } = ctx;
    /** One of KUZGUN's own pages: the tab that already has it, or this blank one, or a new one. */
   const showView = (view: NonNullable<Tab['view']>) => {
     set({ ...closedOverlays });
@@ -30,10 +33,14 @@ export function tabsSlice(ctx: Context) {
   };
  return {
     newTab(opts = {}) {
+      // `here`: the place was already decided.
+      const sent = opts.url && !opts.here ? sendElsewhere(ctx, { ...opts, url: opts.url }) : null;
+      if (sent) return sent;
       const id = newId();
       // A temporary tab is also private: no history, not saved, nothing offered later.
       const isPrivate = !!opts.isPrivate || opts.container === 'temp' || get().space === 'ghost';
-      const tab = withDefaults(makeTab({ id, url: opts.url ?? '', isPrivate, tag: opts.tag ?? null }));
+      // Admit the new page only when selectTab has chosen both visible sides.
+      const tab = withDefaults(makeTab({ id, url: opts.url ?? '', asleep: !!opts.url, isPrivate, tag: opts.tag ?? null, ...(opts.title ? { title: opts.title } : {}) }));
       if (opts.from) tab.from = opts.from;
       if (opts.container) tab.container = opts.container;
       // An address that came from a tunnelled tab stays in that tunnel.
@@ -43,20 +50,28 @@ export function tabsSlice(ctx: Context) {
         tab.view = opts.view;
         tab.title = viewTitle(opts.view);
       }
+      const group = opts.group ?? get().tabs.find((t) => t.id === opts.from && !t.pinned)?.group;
+      if (group && opts.url) tab.group = group;
       set((s) => {
         const tabs = [...s.tabs];
-        const after = opts.after ? tabs.findIndex((t) => t.id === opts.after) : -1;
+        let after = opts.after ? tabs.findIndex((t) => t.id === opts.after) : -1;
+        // Links opened behind a page stand in the order they were pressed.
+        while (opts.behind && after >= 0 && tabs[after + 1]?.from === opts.after) after++;
         tabs.splice(after >= 0 ? after + 1 : tabs.length, 0, tab);
-        return { tabs: pinnedFirst(tabs) };
+        return { tabs: gathered(pinnedFirst(tabs)) };
       });
-      get().selectTab(id);
-      set((s) => ({ tabs: enforceLiveLimit(s.tabs, visibleIds(s)) }));
-      if (tab.url) scheduleVisit(id);
-      else if (!tab.view) get().focusAddress();
+      if (opts.behind === 'awake') patchTab(id, (t) => ({ ...t, asleep: false }));
+      if (!opts.behind) get().selectTab(id);
+      if (tab.url) {
+        if (!get().tabs.find((t) => t.id === id)?.asleep) scheduleVisit(id);
+        if (!opts.here) offerOpen(ctx, id, tab.url, true);
+        offerGroup(ctx, id);
+      } else if (!tab.view) get().focusAddress();
       return id;
     },
 
-    openSettings() {
+    openSettings(section) {
+      set({ settingsSection: section ?? null });
       showView('settings');
     },
 
@@ -89,6 +104,7 @@ export function tabsSlice(ctx: Context) {
     },
 
     closeTab(id) {
+      ctx.pendingNavigation.delete(id);
       clearTimeout(visitTimers.get(id));
       visitTimers.delete(id);
       const before = get();
@@ -96,12 +112,14 @@ export function tabsSlice(ctx: Context) {
       if (index < 0) return;
       const gone = before.tabs[index]!;
       if (gone.url && !gone.isPrivate) {
-        memo.closed = [...memo.closed, { url: gone.url, tag: gone.tag, container: gone.container, tunnel: gone.tunnel, after: before.tabs[index - 1]?.id }].slice(-MAX_CLOSED_TABS);
+        memo.closed = [...memo.closed, { url: gone.url, title: gone.title, tag: gone.tag, container: gone.container, tunnel: gone.tunnel, group: gone.group, after: before.tabs[index - 1]?.id }].slice(-MAX_CLOSED_TABS);
       }
       forgetModes(id);
       forgetAudio(id);
       thumbs.forget(id);
       shredClosed(before, gone);
+      sentAudio.delete(id);
+      darkened.delete(id);
       const tabs = before.tabs.filter((t) => t.id !== id);
       const inSplit = before.split.enabled && (before.split.left === id || before.split.right === id);
       const partner = before.split.left === id ? before.split.right : before.split.left;
@@ -233,6 +251,7 @@ export function tabsSlice(ctx: Context) {
     switchSpace(id) {
       const s = get();
       if (id === s.space || s.ghost || s.phase !== 'unlocked') return;
+      ctx.pendingNavigation.clear();
       const parked = { ...s.parked };
       // Leaving the ghost space closes its tabs; any other space keeps them, unloaded.
       if (s.space !== 'ghost') {
@@ -258,7 +277,7 @@ export function tabsSlice(ctx: Context) {
         set({ toast: tx('Geri açılacak bir sekme yok.') });
         return;
       }
-      get().newTab({ url: last.url, tag: last.tag, after: last.after, container: last.container, tunnel: last.tunnel ?? '' });
+      get().newTab({ url: last.url, tag: last.tag, after: last.after, container: last.container, tunnel: last.tunnel ?? '', group: last.group });
     },
 
     async setPageMode(mode, on, term) {
@@ -276,6 +295,7 @@ export function tabsSlice(ctx: Context) {
     async hideElement(id) {
       const tab = get().tabs.find((t) => t.id === id);
       if (!tab?.url) return;
+      const held = holding(true);
       try {
         const selector = await bridge.paneTool<string>(id, 'hideLast');
         if (!selector) {
@@ -289,15 +309,49 @@ export function tabsSlice(ctx: Context) {
         }
         const prefs = await bridge.sitePrefs(tab.url);
         const vault = await bridge.sitePrefsSet(tab.url, { ...prefs, hidden: [...prefs.hidden, selector] });
-        set({ vault, toast: tx('Öğe bu sitede artık görünmeyecek. Sayfa araçlarından geri getirebilirsiniz.') });
+        if (held()) set({ vault, toast: tx('Öğe bu sitede artık görünmeyecek. Sayfa araçlarından geri getirebilirsiniz.') });
       } catch (e) {
         fail(e);
       }
     },
 
     closeOtherTabs(id) {
-      for (const t of get().tabs) if (t.id !== id && !t.pinned) get().closeTab(t.id);
+      // Tabs an ambient mode keeps out of sight are not the "others" the user sees.
+      const hidden = hiddenIds(get());
       get().selectTab(id);
+      get().closeTabs(get().tabs.filter((t) => t.id !== id && !hidden.includes(t.id)).map((t) => t.id));
+    },
+
+    closeTabs(ids) {
+      const { tabs, activeTabId } = get();
+      const going = tabs.filter((t) => ids.includes(t.id) && !t.pinned);
+      // A tab that stays comes to the front first, so none that is about to go is woken.
+      const at = tabs.findIndex((t) => t.id === activeTabId);
+      if (going.some((t) => t.id === activeTabId)) {
+        const stays = (t: Tab) => !going.includes(t);
+        const next = tabs.slice(at).find(stays) ?? tabs.slice(0, at).reverse().find(stays);
+        if (next) get().selectTab(next.id);
+      }
+      const before = new Set(memo.closed);
+      // The page the user was on is where a step back leads.
+      let left: (typeof memo.closed)[number] | undefined;
+      for (const t of going) {
+        const last = memo.closed.at(-1);
+        get().closeTab(t.id);
+        if (t.id === activeTabId && memo.closed.at(-1) !== last) left = memo.closed.at(-1);
+      }
+      const kept = memo.closed.filter((c) => !before.has(c));
+      const front = get().activeTabId;
+      if (!kept.length) return;
+      get().showToast(tx('{0} sekme kapatıldı.', kept.length), {
+        label: tx('Geri al'),
+        run: () => {
+          memo.closed = memo.closed.filter((c) => !kept.includes(c));
+          const again = kept.map((c) => get().newTab({ url: c.url, tag: c.tag, after: c.after, container: c.container, tunnel: c.tunnel ?? '', group: c.group, here: true, title: c.title, behind: 'asleep' }));
+          const back = left ? again[kept.indexOf(left)] : front;
+          if (back) get().selectTab(back);
+        },
+      });
     },
 
     selectTab(id) {
@@ -331,7 +385,7 @@ export function tabsSlice(ctx: Context) {
     },
 
     togglePin(id) {
-      set((s) => ({ tabs: pinnedFirst(s.tabs.map((t) => (t.id === id ? { ...t, pinned: !t.pinned } : t))) }));
+      set((s) => ({ tabs: pinnedFirst(s.tabs.map((t) => (t.id === id ? { ...t, pinned: !t.pinned, group: undefined } : t))) }));
     },
 
     setTag(id, tag) {
@@ -341,50 +395,14 @@ export function tabsSlice(ctx: Context) {
     sleepTab(id) {
       const s = get();
       if (visibleIds(s).includes(id)) return;
-      patchTab(id, (t) => (t.url ? { ...t, asleep: true } : t));
-    },
-
-    async suspendIdleTabs() {
-      const s = get();
-      if (!s.vault?.data.settings.memory_saver || s.ghost) return;
-      const visible = visibleIds(s);
-      const downloading = s.downloads.filter((d) => d.state === 'active').map((d) => d.pane);
-      const due = s.tabs.filter((t) => canSuspend(t, visible) && Date.now() - t.lastActive >= SUSPEND_AFTER_MS);
-      for (const t of due) {
-        const frozen = !downloading.includes(t.id) && (await bridge.paneSuspend(t.id).catch(() => false));
-        // Refused: look again after another period instead of at once.
-        patchTab(t.id, (x) => (frozen ? { ...x, suspended: true } : { ...x, lastActive: Date.now() }));
-      }
-    },
-
-    async sleepIdleTabs() {
-      const s = get();
-      const settings = s.vault?.data.settings;
-      if (!settings?.memory_saver || s.ghost) return;
-      const limit = settings.sleep_after_minutes * 60_000;
-      const due = (state: UIState) => {
-        const visible = visibleIds(state);
-        return state.tabs.filter((t) => canSleep(t, visible) && Date.now() - t.lastActive >= limit);
-      };
-      if (due(s).length === 0) return;
-      let busy: string[] = [];
-      try {
-        busy = await bridge.panesAudible();
-      } catch {
-        return; // never discard a page we cannot check
-      }
-      busy = busy.concat(get().downloads.filter((d) => d.state === 'active' || d.state === 'interrupted').map((d) => d.pane));
-      const ids = due(get()).map((t) => t.id);
-      set((now) => ({
-        tabs: now.tabs.map((t) => {
-          if (!ids.includes(t.id)) return t;
-          // Playing or downloading counts as use: look again after another period.
-          return busy.includes(t.id) ? { ...t, lastActive: Date.now() } : { ...t, asleep: true };
-        }),
-      }));
+      const tab = s.tabs.find((t) => t.id === id);
+      if (!tab?.url || tab.asleep) return;
+      if (busyPage(tab, s.downloads)) return set({ toast: tx('Medya veya indirme sürerken bu sekme uyutulamaz.') });
+      patchTab(id, sleepPage);
     },
 
     goHome(id) {
+      ctx.pendingNavigation.delete(id);
       clearTimeout(visitTimers.get(id));
       visitTimers.delete(id);
       patchTab(id, (t) => ({ ...t, url: '', view: undefined, title: newTabTitle(), error: null, asleep: false, playing: false, dark: false }));
@@ -444,8 +462,10 @@ export function tabsSlice(ctx: Context) {
 
     async wakeSnoozed() {
       if (get().phase !== 'unlocked' || get().ghost) return;
+      const held = holding(true);
       try {
         const { tabs, view } = await bridge.snoozeWakeDue();
+        if (!held()) return;
         set({ vault: view });
         for (const t of tabs) {
           const woken = withDefaults(makeTab({ id: newId(), url: t.url, title: t.title || titleFor(t.url), asleep: true }));

@@ -1,5 +1,6 @@
 // The installers show our own pictures, in the only form they accept: uncompressed
-// 24-bit BMP at their exact sizes. A wrong size is stretched, not refused.
+// 24-bit BMP at their exact sizes. A wrong size is stretched, not refused: the NSIS pages show ours at half its
+// size (at 100 %) with the setup's own font, so it stays sharp on a denser screen.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -11,8 +12,8 @@ const { bundle } = JSON.parse(readFileSync(join(shell, 'tauri.conf.json'), 'utf8
 const { nsis, wix } = bundle.windows;
 
 for (const [name, path, width, height] of [
-  ['NSIS header', nsis.headerImage, 150, 57],
-  ['NSIS sidebar', nsis.sidebarImage, 164, 314],
+  ['NSIS header', nsis.headerImage, 350, 132],
+  ['NSIS sidebar', nsis.sidebarImage, 382, 722],
   ['WiX banner', wix.bannerPath, 493, 58],
   ['WiX dialog', wix.dialogImagePath, 493, 312],
 ]) {
