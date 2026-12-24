@@ -1,12 +1,14 @@
 ﻿# The published way from one version to the next, walked as a person does: the old program finds the new release by itself, checks its
 # signature, and is told to install it. Nothing is driven from inside: published programs do not allow that.
-#   On a clean Windows of GitHub:  pwsh e2e/scripts/live-update.ps1 -From 2.0.1 -To 3.0.0
+#   On a clean Windows of GitHub:  pwsh e2e/scripts/live-update.ps1 -From 3.0.0 -To 3.0.1 -Package msi
+#   -Package quiet is the setup without a window (it asks for no language), -ByHand is somebody who switched the checks off,
+#   -Rehearse walks up to the update and expects none: for trying this file before a release.
 #   Anywhere, with an unpacked portable copy that has never run (it only announces, and nothing is installed):  ... -Portable <KUZGUN.exe>
-param([Parameter(Mandatory)][string]$From, [Parameter(Mandatory)][string]$To, [string]$Portable)
+param([Parameter(Mandatory)][string]$From, [Parameter(Mandatory)][string]$To, [ValidateSet('setup', 'quiet', 'msi')][string]$Package = 'setup', [switch]$ByHand, [switch]$Rehearse, [string]$Portable)
 $ErrorActionPreference = 'Stop'
 # What went wrong stands beside the run, for whoever has no account to read its log.
 trap { if ($env:GITHUB_ACTIONS -eq 'true') { Write-Host "::error::line $($_.InvocationInfo.ScriptLineNumber): $($_.Exception.Message)" }; break }
-Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms
 Add-Type -Namespace Kz -Name Dialog -MemberDefinition '[DllImport("user32.dll")] public static extern bool PostMessage(System.IntPtr window, uint message, System.IntPtr first, System.IntPtr second);'
 $Element = [Windows.Automation.AutomationElement]
 $Password = 'Kz-' + [guid]::NewGuid().ToString('N').Substring(0, 14) + '!T7'
@@ -37,6 +39,25 @@ function Unlock-Vault([int]$Id) {
   Invoke-Button $Id '^(Kasayı aç|Unlock the vault)$'
 }
 function Stop-Program($Process) { [void]$Process.CloseMainWindow(); if (-not $Process.WaitForExit(15000)) { Stop-Process -Id $Process.Id }; Start-Sleep 3 }
+function Test-Shown([int]$Id, [string]$Type, [string]$Name) { try { [bool]@(Find-All $Id $Type | Where-Object { $_.Current.Name -match $Name }).Count } catch { $false } }
+function Get-Switch([int]$Id, [string]$Name) { (Wait-For $Id 'Button' $Name).GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern) }
+function Open-Address([int]$Id, [string]$Address) {
+  $bar = @(Find-All $Id 'Edit' | Where-Object { $_.Current.AutomationId -eq 'address-bar' }) + @(Find-All $Id 'ComboBox' | Where-Object { $_.Current.AutomationId -eq 'address-bar' })
+  Set-Box $bar[0] $Address
+  Start-Sleep -Milliseconds 400
+  [Windows.Forms.SendKeys]::SendWait('{ENTER}')
+}
+# What Windows was asked to show, as it keeps it for its notification centre.
+function Test-Notified([string]$Text) {
+  $folder = Join-Path $env:LOCALAPPDATA 'Microsoft\Windows\Notifications'
+  foreach ($file in Get-ChildItem $folder -Filter 'wpndatabase.db*' -ErrorAction SilentlyContinue) {
+    try {
+      $stream = [IO.File]::Open($file.FullName, 'Open', 'Read', 'ReadWrite,Delete'); $copy = New-Object IO.MemoryStream; $stream.CopyTo($copy); $stream.Dispose()
+      if ([Text.Encoding]::UTF8.GetString($copy.ToArray()).Contains($Text)) { return $true }
+    } catch { Write-Host "notifications: $($_.Exception.Message)" }
+  }
+  $false
+}
 
 if ($Portable) {
   $exe = (Resolve-Path $Portable).Path
@@ -46,44 +67,101 @@ if ($Portable) {
   if ($env:GITHUB_ACTIONS -ne 'true') { throw 'Without -Portable this runs on a GitHub machine only.' }
   Confirm-That ((Get-Installed).Count -eq 0 -and -not (Test-Path $data)) 'there is no KUZGUN on this computer'
   $base = "https://github.com/itsemreyldz/kuzgun/releases/download/v$From"
-  $setup = Join-Path $env:RUNNER_TEMP "KUZGUN_${From}_x64-setup.exe"
-  Invoke-WebRequest "$base/KUZGUN_${From}_x64-setup.exe" -OutFile $setup
+  $file = if ($Package -eq 'msi') { "KUZGUN_${From}_x64_tr-TR.msi" } else { "KUZGUN_${From}_x64-setup.exe" }
+  $setup = Join-Path $env:RUNNER_TEMP $file
+  Invoke-WebRequest "$base/$file" -OutFile $setup
   $sums = [Text.Encoding]::UTF8.GetString((Invoke-WebRequest "$base/SHA256SUMS.txt").Content)
-  Confirm-That ($sums -match "$((Get-FileHash $setup).Hash.ToLower())\s+\*?KUZGUN_$([regex]::Escape($From))_x64-setup\.exe") "the published $From has the digest its release names"
-  # With its windows, as a person installs it: the language chosen here is remembered, and the update does not ask again.
-  $p = Start-Process $setup '/P', '/AllUsers' -PassThru
-  for ($i = 0; $i -lt 60 -and -not $p.HasExited; $i++) {
-    Start-Sleep 1; $p.Refresh()
-    if ($p.MainWindowTitle -match 'Installer Language|Kurulum Dili') { [void][Kz.Dialog]::PostMessage($p.MainWindowHandle, 0x111, [IntPtr]1, [IntPtr]0) }
+  Confirm-That ($sums -match "$((Get-FileHash $setup).Hash.ToLower())\s+\*?$([regex]::Escape($file))") "the published $file has the digest its release names"
+  if ($Package -eq 'msi') { $p = Start-Process msiexec -ArgumentList '/i', "`"$setup`"", '/qn', '/norestart' -PassThru }
+  elseif ($Package -eq 'quiet') { $p = Start-Process $setup '/S', '/AllUsers' -PassThru }
+  else {
+    # With its windows, as a person installs it: the language chosen here is remembered.
+    $p = Start-Process $setup '/P', '/AllUsers' -PassThru
+    for ($i = 0; $i -lt 60 -and -not $p.HasExited; $i++) {
+      Start-Sleep 1; $p.Refresh()
+      if ($p.MainWindowTitle -match 'Installer Language|Kurulum Dili') { [void][Kz.Dialog]::PostMessage($p.MainWindowHandle, 0x111, [IntPtr]1, [IntPtr]0) }
+    }
   }
-  [void]$p.WaitForExit(120000)
+  [void]$p.WaitForExit(180000)
   Confirm-That ($p.ExitCode -eq 0 -and (Get-Installed).DisplayVersion -eq $From) "$From is installed"
   $exe = (Get-ChildItem "$env:ProgramFiles\KUZGUN", "${env:ProgramFiles(x86)}\KUZGUN", "$env:LOCALAPPDATA\KUZGUN" -Filter 'kuzgun*.exe' -ErrorAction SilentlyContinue)[0].FullName
 }
 
 $program = Start-Process $exe -PassThru
 Invoke-Button $program.Id '^(Başla|Start|Get started)$' 60
-foreach ($step in 1..2) { Start-Sleep 1; Invoke-Button $program.Id '^(Devam|Continue|Next)$' }
+$kept = $false
+for ($step = 0; $step -lt 6 -and -not (Test-Shown $program.Id 'CheckBox' '(kaybedersem|lose my password)'); $step++) {
+  Start-Sleep 1
+  # One choice of the user, to be found again after the update: the last tabs come back by themselves.
+  if (-not $kept -and (Test-Shown $program.Id 'Button' '^(Son sekmeleri geri aç|Reopen|Restore)')) { (Get-Switch $program.Id '^(Son sekmeleri geri aç|Reopen|Restore)').Toggle(); $kept = $true }
+  Invoke-Button $program.Id '^(Devam|Continue|Next)$'
+}
 [void](Wait-For $program.Id 'Edit' '.')
 foreach ($box in @(Find-All $program.Id 'Edit')) { Set-Box $box $Password }
 (Wait-For $program.Id 'CheckBox' '(kaybedersem|lose my password)').GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Toggle()
 Invoke-Button $program.Id '^(Kasayı oluştur|Create the vault)$'
-Start-Sleep 8
+Start-Sleep 6
+if (Test-Shown $program.Id 'Button' '^(KUZGUN.u başlat|Start KUZGUN)') { Invoke-Button $program.Id '^(KUZGUN.u başlat|Start KUZGUN)' }
+[void](Wait-For $program.Id 'Button' '^(Yeni sekme|New tab)' 30)
+Open-Address $program.Id 'https://example.com/'
+[void](Wait-For $program.Id 'TabItem' 'Example Domain' 40)
+if ($ByHand) {
+  Open-Address $program.Id 'kuzgun://settings'
+  Invoke-Button $program.Id '^(Yazılım güncelleme|Software update)'
+  $auto = Get-Switch $program.Id '^(Kendiliğinden denetle|Check automatically)'
+  if ($auto.Current.ToggleState -eq 'On') { $auto.Toggle() }
+}
+Start-Sleep 4
 Stop-Program $program
 Confirm-That $true "$From made a vault"
 
 # The program looks for updates by itself twenty seconds after it starts, once a vault is open.
 $program = Start-Process $exe -PassThru
 Unlock-Vault $program.Id
-$title = Wait-For $program.Id 'Text' "\(v$([regex]::Escape($To))\)" 240
-Confirm-That $true "$From announces by itself: $($title.Current.Name)"
+[void](Wait-For $program.Id 'Button' '^(Yeni sekme|New tab)' 60)
+$ready = '^(Güncelleme hazır\.|KUZGUN Lykia için yeni bir güncelleme var\.|The update is ready\.|There is a new update for KUZGUN Lykia\.|A new update .*KUZGUN Lykia.*)$'
+if ($ByHand -or $Rehearse) {
+  Start-Sleep 75
+  Confirm-That (-not (Test-Shown $program.Id 'Text' $ready)) 'nothing is said about an update by itself'
+  Open-Address $program.Id 'kuzgun://settings'
+  Invoke-Button $program.Id '^(Yazılım güncelleme|Software update)'
+  if ($ByHand) { Confirm-That ((Get-Switch $program.Id '^(Kendiliğinden denetle|Check automatically)').Current.ToggleState -eq 'Off') 'the checks are still switched off' }
+  Invoke-Button $program.Id '^(Şimdi denetle|Check now)$'
+  if ($Rehearse) {
+    [void](Wait-For $program.Id 'Text' '^(KUZGUN Lykia güncel\.|KUZGUN Lykia is up to date\.)$' 60)
+    Confirm-That $true "$From says it is up to date"
+    Write-Host "::notice::rehearsal of $Package done; notifications can be read: $(Test-Path (Join-Path $env:LOCALAPPDATA 'Microsoft\Windows\Notifications\wpndatabase.db'))"
+    Stop-Program $program
+    return
+  }
+}
+$began = Get-Date
+$title = Wait-For $program.Id 'Text' $ready 240
+Confirm-That $true "$From $(if ($ByHand) { 'answers when asked' } else { 'says by itself' }): $($title.Current.Name)"
 if ($Portable) {
   [void](Wait-For $program.Id 'Button' '^(İndirme sayfasını aç|Open the download page)$')
   Confirm-That $true 'the portable copy offers the download page and installs nothing'
   Stop-Program $program
   return
 }
-Invoke-Button $program.Id '^(Şimdi Güncelle ve Yeniden Başlat|Update now and restart)$'
+if (-not $ByHand) {
+  [void](Wait-For $program.Id 'Button' '^(Yeniden başlat ve güncelle|Restart and update)$' 240)
+  Confirm-That (Test-Shown $program.Id 'Button' '^(Diğer araçlar|More tools).*(Yeni güncelleme|New update)') 'the menu button carries the mark'
+  $told = (Test-Notified 'Yeni güncelleme hazır') -or (Test-Notified 'A new update is ready')
+  Write-Host "::notice::${Package}: Windows notification found in its own list: $told"
+  Invoke-Button $program.Id '^(Daha sonra|Later)$'
+  Start-Sleep 2
+  Confirm-That (-not (Test-Shown $program.Id 'Text' $ready)) 'later: the card goes'
+  Confirm-That (Test-Shown $program.Id 'Button' '^(Diğer araçlar|More tools).*(Yeni güncelleme|New update)') 'later: the mark stays'
+  Open-Address $program.Id 'kuzgun://settings'
+  Invoke-Button $program.Id '^(Yazılım güncelleme|Software update)'
+}
+[void](Wait-For $program.Id 'Button' '^(Yeniden başlat ve güncelle|Restart and update)$' 240)
+Invoke-Button $program.Id '^(Ayrıntıları göster|Show details)$'
+Start-Sleep 1
+Confirm-That (Test-Shown $program.Id 'Text' "^$([regex]::Escape($To))$") "the details name $To"
+Confirm-That (Test-Shown $program.Id 'Text' '^(Bilgi ve kurulum dosyası doğrulandı|Information and installer verified)$') 'the details say that the signature holds'
+Invoke-Button $program.Id '^(Yeniden başlat ve güncelle|Restart and update)$'
 Confirm-That ($program.WaitForExit(120000)) "$From ends for the installer"
 $end = (Get-Date).AddMinutes(4)
 while (((Get-Installed).Count -ne 1 -or (Get-Installed)[0].DisplayVersion -ne $To) -and (Get-Date) -lt $end) { Start-Sleep 2 }
@@ -100,6 +178,17 @@ while (-not $new -and (Get-Date) -lt $end) { Start-Sleep 1; $new = Get-Process '
 Confirm-That ([bool]$new) 'the new version opened by itself after the installation'
 Confirm-That ((Get-Item $new.Path).VersionInfo.ProductVersion -eq $To) "the program that runs is $To"
 Unlock-Vault $new.Id
-[void](Wait-For $new.Id 'Button' '^(Yeni sekme|New tab)$' 60)
+[void](Wait-For $new.Id 'Button' '^(Yeni sekme|New tab)' 60)
 Confirm-That $true "$To opened the vault that $From made, with the same password"
+[void](Wait-For $new.Id 'TabItem' 'Example Domain' 40)
+Confirm-That $true 'the page that was open came back by itself, as chosen before the update'
+Start-Sleep 60
+Confirm-That (-not (Test-Shown $new.Id 'Text' $ready)) "$To does not offer itself again"
+Open-Address $new.Id 'kuzgun://settings'
+Invoke-Button $new.Id '^(Yazılım güncelleme|Software update)'
+Confirm-That ((Get-Switch $new.Id '^(Kendiliğinden denetle|Check automatically)').Current.ToggleState -eq $(if ($ByHand) { 'Off' } else { 'On' })) 'the choice about automatic checks is the same as before'
+Invoke-Button $new.Id '^(Şimdi denetle|Check now)$'
+[void](Wait-For $new.Id 'Text' '^(KUZGUN Lykia güncel\.|KUZGUN Lykia is up to date\.)$' 60)
+Confirm-That $true "$To says it is up to date"
+Write-Host "::notice::$Package$(if ($ByHand) { ' by hand' }): $From became $To on a clean Windows"
 Stop-Program $new
