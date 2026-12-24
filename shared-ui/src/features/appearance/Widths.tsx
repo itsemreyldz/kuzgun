@@ -1,7 +1,7 @@
 import { Button } from '../../components/ui';
-import { DEFAULT_RING, DEFAULT_TOOLBAR } from '../../lib/actionList';
+import { DEFAULT_RING } from '../../lib/actionList';
 import { tx } from '../../lib/lang';
-import { LAYOUTS } from '../../lib/layouts';
+import { plainLykia } from '../../lib/layouts';
 import { DEFAULT_THEME } from '../../lib/theme';
 import { useUI } from '../../store';
 import { Range } from './choices';
@@ -26,9 +26,9 @@ export function ResetLook() {
     const s = useUI.getState();
     if (!s.vault) return;
     const { settings, theme } = s.vault.data;
-    const balanced = LAYOUTS.find((l) => l.id === 'balanced')!;
     const put = async (nextSettings: typeof settings, nextTheme: typeof theme) => (await s.saveSettings(nextSettings)) && (await s.saveTheme(nextTheme));
-    const plain = { ...settings, ...balanced.bars, toolbar: [...DEFAULT_TOOLBAR], ring: [...DEFAULT_RING], tab_width: 208, rail_width: 224, panel_width: 400, home_hidden: ['clock', 'actions', 'recent', 'reading', 'spaces', 'note', 'today', 'news', 'vault'], home_order: [], home_wide: [], high_contrast: false };
+    // As a new vault opens: `Settings::default` in the core says the same.
+    const plain = { ...plainLykia(settings), group_tabs: false, ring: [...DEFAULT_RING], tab_width: 208, rail_width: 224, panel_width: 400, home_hidden: ['clock', 'actions', 'recent', 'reading', 'spaces', 'note', 'today', 'news', 'vault'], home_order: [], home_wide: [], high_contrast: false };
     if (!(await put(plain, DEFAULT_THEME))) return;
     s.showToast(tx('Görünüm ve düzen ilk haline döndü.'), { label: tx('Geri al'), run: () => void put(settings, theme) });
   };

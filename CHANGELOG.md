@@ -13,6 +13,7 @@ Full notes: [releases/3.0.1.md](releases/3.0.1.md)
 ### Fixed
 - "Mini mode" says that it shrinks the whole browser, so it is not taken for the small player.
 - Clearing the history asks first; commands that delete are never preselected in a search.
+- "Back to the original look" returns to the single row of a new installation instead of the two rows of 2.x.
 - A tab whose video plays in the small window is not put to sleep.
 - Media in a private tab is not listed while another tab is in front.
 - Unexpected stops are noted by kind and time on this computer only, and can be switched off and deleted.
