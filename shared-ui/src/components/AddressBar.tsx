@@ -100,6 +100,7 @@ export function AddressBar({ style, oneRow = false }: { style?: CSSProperties; o
         role="search"
         data-resting={resting || undefined}
         data-one-row={oneRow || undefined}
+        data-keys={!tab?.url ? 'none' : tab.zoom && !tab.error ? 'more' : undefined}
         className="kz-address relative flex h-[34px] items-center gap-1 border pl-1 pr-1 transition-[border-color,box-shadow,background-color]"
       >
         <button
@@ -141,6 +142,17 @@ export function AddressBar({ style, oneRow = false }: { style?: CSSProperties; o
           <span id="address-connection" className="sr-only">
             {CONNECTIONS[how]()}
           </span>
+        )}
+        {tab?.url && !tab.error && !!tab.zoom && (
+          <button
+            type="button"
+            data-testid="page-zoom"
+            title={tx('Sayfa %{0} boyutta. Gerçek boyuta dönmek için tıklayın (Ctrl+0)', tab.zoom)}
+            onClick={() => void useUI.getState().zoomPage('reset')}
+            className="telemetry h-[26px] shrink-0 cursor-pointer rounded-[10px] px-1.5 text-ink-dim hover:bg-wash/8 hover:text-ink"
+          >
+            {tx('%{0}', tab.zoom)}
+          </button>
         )}
         {tab?.url && (
           <button

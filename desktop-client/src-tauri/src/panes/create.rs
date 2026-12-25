@@ -9,12 +9,52 @@ pub(super) const PANE_SCRIPT: &str = r#"
   const TOKEN = '__TOKEN__';
   // Capture what we need now so later page scripts cannot observe or tamper with it.
   const createEl = Document.prototype.createElement, setAttr = Element.prototype.setAttribute, click = HTMLElement.prototype.click;
-  const send = (name, query) => {
+  const press = (href, apart) => {
     try {
       const a = createEl.call(document, 'a');
-      setAttr.call(a, 'href', 'kuzgun-cmd://' + TOKEN + '/' + name + (query ? '?' + query : ''));
+      setAttr.call(a, 'href', href);
+      if (apart) { setAttr.call(a, 'target', '_blank'); setAttr.call(a, 'rel', 'noopener'); }
       click.call(a);
     } catch (_) { /* best effort */ }
+  };
+  // Asked for as a new window: in the page's own place it would end a navigation under way, and a page with unsaved
+  // text would ask whether to leave. The shell opens nothing. A site's own rules (CSP `sandbox`) can forbid new
+  // windows without a word: until the shell has once said that it hears, a message it did not answer goes the old way.
+  // What nobody waits for gets more time, so that it does not end a navigation which only holds the answer back.
+  const LATER = { fp: 5000, form: 5000, film: 5000 };
+  let heard = false, deaf = false, answered = 0;
+  try { Object.defineProperty(window, '__kuzgunHeard', { value: (mark) => { heard = true; answered = mark; } }); } catch (_) { return; }
+  // What the user would never learn was lost is asked about every time, and said again until the shell answers.
+  const SURE = { copied: 3 };
+  // Only on such a site: what can wait does so while the page is being left, or it would end the way to the address the
+  // user gave. The page's own message looks like leaving as well. If the page stays after all, it speaks again.
+  const LEAVING = 20000;
+  let watching = false, mine = false, left = -1e9;
+  const watch = () => {
+    if (watching || heard) return;
+    watching = true;
+    addEventListener('beforeunload', () => { if (mine) mine = false; else left = performance.now(); }, true);
+  };
+  const old = (name, href) => {
+    const wait = LATER[name] ? left + LEAVING - performance.now() : 0;
+    if (wait > 0) return void setTimeout(old, wait + 50, name, href);
+    mine = watching;
+    press(href, false);
+    setTimeout(() => { mine = false; }, 100);
+  };
+  const send = (name, query) => {
+    const href = 'kuzgun-cmd://' + TOKEN + '/' + name + '?' + (query || '');
+    if (heard && !SURE[name]) return press(href, true);
+    if (deaf) return old(name, href);
+    const mark = 1 + Math.floor(Math.random() * 1e9), once = href + '&once=' + mark;
+    press(once, true);
+    if (heard) {
+      let left = SURE[name];
+      const again = () => { if (answered !== mark && left-- > 0) { press(once, true); setTimeout(again, 400); } };
+      return void setTimeout(again, 400);
+    }
+    setTimeout(watch, 300);
+    setTimeout(() => { if (!heard) { deaf = true; old(name, once); } }, LATER[name] || 400);
   };
 
   // Right-button hold → radial command ring.
@@ -58,13 +98,14 @@ pub(super) const PANE_SCRIPT: &str = r#"
   }, true);
 
   // Fingerprint probes reported by the guard script → X-Ray (batched).
-  const queue = []; let flushTimer = null;
-  const flush = () => { flushTimer = null; if (queue.length) send('fp', 'd=' + encodeURIComponent(JSON.stringify(queue.splice(0, 50)))); };
+  const queue = []; let flushTimer = null, pause = 300;
+  // A page that goes on probing is reported in ever larger batches.
+  const flush = () => { flushTimer = null; pause = Math.min(pause * 2, 4800); if (queue.length) send('fp', 'd=' + encodeURIComponent(JSON.stringify(queue.splice(0, 50)))); };
   try {
     Object.defineProperty(window, '__KUZGUN_FP__', {
       value: (api, href) => {
         if (queue.length < 200) queue.push([String(api).slice(0, 64), String(href).slice(0, 512)]);
-        if (flushTimer === null) flushTimer = setTimeout(flush, 300);
+        if (flushTimer === null) flushTimer = setTimeout(flush, pause);
       },
     });
   } catch (_) { /* already defined */ }
@@ -150,6 +191,7 @@ pub(super) fn handle_navigation(
                     e.committed = url.to_string();
                     e.url = e.committed.clone();
                     e.blocked = None;
+                    e.turn = e.turn.wrapping_add(1);
                 }
                 emit(app, &PaneEvent::Location { id: id.to_string(), url: url.to_string() });
             }
@@ -201,7 +243,7 @@ pub(super) fn handle_navigation(
                 }
                 PaneCommand::Copied(address) => {
                     let (app, id) = (app.clone(), id.to_string());
-                    pagetools::guard_copy(address, move |restored| announce_swap(&app, &id, &restored));
+                    pagetools::guard_copy(address, move |address, held| announce_swap(&app, &id, address, held));
                 }
             }
             false // never actually navigate to the private scheme
@@ -269,6 +311,8 @@ pub(super) fn create_pane(
     let nav_entries = state.panes.entries.clone();
     let nav_id = id.to_string();
     let nav_token = token.clone();
+    #[cfg(windows)]
+    let page_token = token.clone();
     let nav_shield = state.shield.clone();
     let nav_guards = state.panes.guards.clone();
 
@@ -308,9 +352,11 @@ pub(super) fn create_pane(
     }
     let mut builder = builder
         .incognito(private)
+        // Ctrl with + − 0 or the wheel, as in every browser; the window library leaves it off.
+        .zoom_hotkeys_enabled(true)
         .disable_drag_drop_handler() // let sites use normal HTML5 drag & drop / file drops
         .initialization_script(pane_script(&token, &setup.tools))
-        .on_navigation(move |u| handle_navigation(&nav_app, &nav_entries, &nav_id, &nav_token, &nav_shield, &nav_guards, u))
+        .on_navigation(move |u| !leaving::said_already(&nav_id, u) && handle_navigation(&nav_app, &nav_entries, &nav_id, &nav_token, &nav_shield, &nav_guards, u))
         .initialization_script_for_all_frames(format!("{}();", page_scripts::VOLUME_JS.trim_end()))
         .on_document_title_changed(move |wv, title| {
             // Single-page apps (YouTube, …) change the URL without a navigation event; the title change catches them.
@@ -344,7 +390,14 @@ pub(super) fn create_pane(
         let popup_app = app.clone();
         let popup_shield = state.shield.clone();
         let popup_id = id.to_string();
+        let (said_entries, said_token, said_guards) = (state.panes.entries.clone(), token.clone(), state.panes.guards.clone());
         builder = builder.on_new_window(move |u, _| {
+            if u.scheme() == CMD_SCHEME {
+                if u.host_str() == Some(said_token.as_str()) && leaving::hear(&popup_app, &popup_id, &u) {
+                    handle_navigation(&popup_app, &said_entries, &popup_id, &said_token, &popup_shield, &said_guards, &u);
+                }
+                return tauri::webview::NewWindowResponse::Deny;
+            }
             // These engines already require a user gesture for new windows.
             if let Popup::OpenTab(url) = popup_decision(u.as_str(), "", true, cfg!(debug_assertions), &popup_shield) {
                 emit(&popup_app, &PaneEvent::OpenTab { behind: take_middle(&popup_id), id: popup_id.clone(), url });
@@ -359,7 +412,7 @@ pub(super) fn create_pane(
         wv.hide().map_err(|e| e.to_string())?;
     }
     #[cfg(windows)]
-    install_hooks(app, state, id, url, (private || own.is_some(), crate::holding::is_ephemeral(private, container, tunnel)), setup.identity, &wv)?;
+    install_hooks(app, state, (id, page_token), url, (private || own.is_some(), crate::holding::is_ephemeral(private, container, tunnel)), setup.identity, &wv)?;
     Ok(())
 }
 
@@ -367,7 +420,7 @@ pub(super) fn create_pane(
 pub(super) fn install_hooks(
     app: &AppHandle,
     state: &AppState,
-    id: &str,
+    (id, token): (&str, String),
     url: &str,
     (private, ephemeral): (bool, bool),
     identity: Option<HardwareProfile>,
@@ -386,6 +439,9 @@ pub(super) fn install_hooks(
     let refused_entries = state.panes.entries.clone();
     let refused_id = id.to_string();
     let kept_id = id.to_string();
+    let (stayed_app, stayed_entries, stayed_id) = (app.clone(), state.panes.entries.clone(), id.to_string());
+    let (said_app, said_entries, said_id) = (app.clone(), state.panes.entries.clone(), id.to_string());
+    let (said_shield, said_guards) = (state.shield.clone(), state.panes.guards.clone());
     let (permit_app, permit_id) = (app.clone(), id.to_string());
     let hooks = crate::webview2::Hooks {
         id: id.to_string(),
@@ -426,13 +482,19 @@ pub(super) fn install_hooks(
             emit(&event_app, &event)
         }),
         document_kept: Box::new(move |document| {
-            // One count for the whole run: a pane made anew never starts behind the interface.
-            static MARKS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-            let mark = MARKS.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+            let mark = leaving::next_mark();
             if let Some(e) = kept_entries.lock().get_mut(&kept_id) {
                 e.keep_document(document, mark);
             }
             mark
+        }),
+        stayed: Box::new(move || leaving::ended(&stayed_app, &stayed_entries, &stayed_id)),
+        message: Box::new(move |url| {
+            let Some(url) = Url::parse(url).ok().filter(|u| u.scheme() == CMD_SCHEME) else { return false };
+            if url.host_str() == Some(token.as_str()) && leaving::hear(&said_app, &said_id, &url) {
+                handle_navigation(&said_app, &said_entries, &said_id, &token, &said_shield, &said_guards, &url);
+            }
+            true
         }),
         shield_changed: Box::new(move || crate::shield_changed(&shield_app)),
         downloads_changed: Box::new(move || crate::downloads_changed(&download_app)),

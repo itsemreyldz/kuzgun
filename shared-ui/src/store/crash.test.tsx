@@ -52,6 +52,17 @@ describe('one page process fails', () => {
   });
 });
 
+describe('the engine of one account ends', () => {
+  it('gives the page up, and trying again makes another one instead of reloading a dead one', async () => {
+    act(() => useUI.getState().applyPaneEvent({ kind: 'crashed', id: 'a', frozen: false, gone: true }));
+    expect(tab('a').error?.code).toBe('crashed');
+    expect([isLive(tab('a')), isLive(tab('b'))]).toEqual([false, true]);
+    await act(() => useUI.getState().pageAction('reload'));
+    expect([tab('a').error, isLive(tab('a')), tab('a').url]).toEqual([null, true, 'https://a.example/']);
+    expect(b.paneHistory).not.toHaveBeenCalled();
+  });
+});
+
 describe('a page that stopped answering', () => {
   it('offers to end it, and the page is loaded again when its process has gone', async () => {
     crash('a', true);

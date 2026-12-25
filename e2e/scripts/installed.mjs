@@ -1,5 +1,6 @@
 // Installs, drives, upgrades and removes a renamed twin of KUZGUN, then says what was left behind.
 //   node scripts/installed.mjs <setup.exe | .msi> <new folder for logs> [window]
+// KUZGUN_TWIN_OLD=<setup of an earlier version's twin> is installed first, and this one goes over it: a real update of the files.
 // Everything but installing, opening and removing needs the test commands (a twin built with the e2e feature):
 // a production build lets nobody attach to it. "window" is the short run for a production twin.
 // The twin has its own name, program file and identifier, so a real KUZGUN on this computer is never touched;
@@ -48,7 +49,9 @@ const run = (file, args) => {
 const say = (text) => console.log(text);
 
 const folder = join(logs, 'program');
-const install = () =>
+const older = process.env.KUZGUN_TWIN_OLD && resolve(process.env.KUZGUN_TWIN_OLD);
+assert.ok(!older || (basename(older).startsWith(NAME) && older.endsWith('.msi') === msi), 'the older setup is a twin of the same kind');
+const install = (installer) =>
   msi
     ? run('msiexec.exe', ['/i', `"${installer}"`, '/qn', '/norestart', '/l*v', `"${join(logs, 'install.log')}"`])
     : run(installer, ['/S', '/CurrentUser', `/D=${folder}`]);
@@ -82,7 +85,7 @@ const site = await startSite();
 let exe;
 let saved;
 try {
-  install();
+  install(older ?? installer);
   const first = await until('uninstall entry', entry, { timeout: 20000 });
   exe = msi ? join(process.env.ProgramFiles, NAME, PROGRAM) : join(folder, PROGRAM);
   assert.ok(existsSync(exe), `program file at ${exe}`);
@@ -115,15 +118,16 @@ try {
   app.shell.close();
   await stop(exe);
 
-  install(); // The same version over itself: the path an update takes, with the vault in place.
+  install(installer); // The same version over itself: the path an update takes, with the vault in place.
   app = await start(exe);
   await app.call('vault_unlock', { password: PASSWORD });
-  say('vault opens after installing over it');
+  if (older) assert.notEqual(entry().DisplayVersion, first.DisplayVersion, 'another version is installed now');
+  say(`vault opens after installing ${entry().DisplayVersion} over ${first.DisplayVersion}`);
   // The same installation without a password: only an installed copy may offer it.
   await app.call('usage_to_standard', { password: PASSWORD });
   app.shell.close();
   await stop(exe);
-  install();
+  install(installer);
   app = await start(exe);
   await until('the browser, without being asked', () => app.shell.evaluate(`!!document.querySelector('#address-bar')`), { timeout: 20000 });
   assert.deepEqual(await app.call('usage_status'), { mode: 'standard', offered: true, has_password: true, has_code: false });

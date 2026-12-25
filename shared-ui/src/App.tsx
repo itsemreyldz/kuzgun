@@ -35,6 +35,7 @@ import { Drawer, Modal, Toast } from './components/ui';
 import { ModuleBoundary } from './components/ModuleBoundary';
 import { ClipboardCapsule } from './features/clipboard/ClipboardCapsule';
 import { UpdateCard } from './features/updates/UpdateCard';
+import { ClosingDialog } from './features/closing/ClosingDialog';
 import { panes, usePaneSuspend, type PaneTab } from './lib/panes';
 import { popup } from './lib/popup';
 import { useShortcuts } from './features/keyboard/useShortcuts';
@@ -521,6 +522,7 @@ export default function App() {
       </div>
       {!showDecoy && phase === 'unlocked' && !welcome && <RadialCommandRing />}
       {!showDecoy && phase === 'unlocked' && !welcome && mini && <MiniBar />}
+      {!showDecoy && <ClosingDialog />}
       {!showDecoy && <Toast floating={floating} message={toast} action={offer?.text === toast ? offer : null} onClose={() => showToast(null)} />}
     </div>
   );

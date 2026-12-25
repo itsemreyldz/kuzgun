@@ -45,6 +45,11 @@ const records = {
   theme: { name: mark('Tema Stüdyosu'), words: mark('renk, görünüm, arka plan') },
   player: { name: mark('Küçük oynatıcı (video)'), say: mark('Küçük oynatıcı (video köşede oynar)'), page: true, words: mark('küçük video, köşede izle, mini oynatıcı, pencere içinde pencere, resim içinde resim, PiP, picture in picture') },
   mini: { name: mark('Mini mod (tüm tarayıcı)'), say: mark('Mini mod (tüm tarayıcı köşede küçük bir şerit olur)'), words: mark('tarayıcıyı küçült, şerit, her zaman üstte') },
+  find: { name: mark('Sayfada bul'), keys: 'Ctrl+F', page: true, words: mark('sayfada ara, metin ara, kelime bul') },
+  print: { name: mark('Yazdır'), keys: 'Ctrl+P', page: true, words: mark('yazıcı, çıktı al, PDF olarak kaydet') },
+  zoom_in: { name: mark('Sayfayı büyüt'), keys: 'Ctrl++', page: true, words: mark('yakınlaştır, yazılar küçük, zoom') },
+  zoom_out: { name: mark('Sayfayı küçült'), keys: 'Ctrl+-', page: true, words: mark('uzaklaştır, zoom') },
+  zoom_reset: { name: mark('Sayfayı gerçek boyuta getir'), keys: 'Ctrl+0', page: true, words: mark('yüzde yüz, yakınlaştırmayı sıfırla, zoom') },
   page_tools: { name: mark('Sayfa araçları'), say: mark('Sayfa araçları (okuma, yazı, video, gizlenen öğeler)') },
   summarize: { name: mark('Sayfayı özetle') },
   media: { name: mark('Medya ve sesli dinle'), say: mark('Medya (çalanlar, kaydet, sesli dinle)'), words: mark('video indir, müzik, ses, dinle') },
@@ -100,7 +105,7 @@ export const known = (ids: readonly string[]): ActionId[] => ids.filter(isAction
 export const nameOf = (id: ActionId, on = false): string => (on ? ACTIONS[id].nameOn : undefined) ?? ACTIONS[id].name;
 export const sayOf = (id: ActionId, on = false): string => (on ? ACTIONS[id].sayOn : undefined) ?? ACTIONS[id].say ?? ACTIONS[id].name;
 /** "Ctrl ⇧ N", the way the palette prints keys. */
-export const keysOf = (id: ActionId): string | undefined => ACTIONS[id].keys?.replace('Shift', '⇧').split('+').join(' ');
+export const keysOf = (id: ActionId): string | undefined => ACTIONS[id].keys?.replace('Shift', '⇧').split(/\+(?=.)/).join(' ');
 
 /** What a command is found by besides its name. */
 export const wordsOf = (id: ActionId): string => (ACTIONS[id].words ? tx(ACTIONS[id].words) : '');

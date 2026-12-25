@@ -6,7 +6,7 @@
   <String Id="PathEnvVarFeature">KUZGUN’un klasörünü PATH ortam değişkenine ekler; KUZGUN her yerden adıyla başlatılabilir.</String>
   <String Id="InstallAppFeature">KUZGUN tarayıcısı</String>
   <String Id="WelcomeDlgTitle" Overridable="yes">{\WixUI_Font_Bigger}KUZGUN Lykia’ya hoş geldiniz</String>
-  <String Id="WelcomeDlgDescription" Overridable="yes">Sürüm 3.0.2
+  <String Id="WelcomeDlgDescription" Overridable="yes">Sürüm 3.0.3
 
 KUZGUN bu bilgisayardaki herkes için kurulacak. Varsayılan tarayıcınız değişmez; eski kasanız ve ayarlarınız yerinde kalır.</String>
   <String Id="InstallDirDlgTitle" Overridable="yes">{\WixUI_Font_Title}Klasör</String>

@@ -384,33 +384,51 @@ fn swapped(expected: &str, now: &str) -> bool {
         && protect::payment_address(now).is_some_and(|kind| protect::payment_address(expected) == Some(kind))
 }
 
-/// Watch the clipboard for a few seconds after a payment address was copied;
-/// software that replaces it is undone. Calls `restored` if that happened.
-pub fn guard_copy(address: String, restored: impl FnOnce(String) + Send + 'static) {
+/// Watch the clipboard for a few seconds after a payment address was copied; software that replaces it is undone, as
+/// often as it tries. `told` hears of the first time (true), and at the end if the other program won (false).
+pub fn guard_copy(address: String, told: impl Fn(&str, bool) + Send + 'static) {
     let turn = LATEST_COPY.fetch_add(1, Ordering::SeqCst) + 1;
     std::thread::spawn(move || {
         let current = || LATEST_COPY.load(Ordering::SeqCst) == turn;
-        let holds = |a: &str| tools::clipboard_text().is_some_and(|t| t.trim() == a);
-        // The copy event arrives before the clipboard changes.
-        for _ in 0..LAND_TRIES {
-            if holds(&address) {
-                break;
-            }
-            std::thread::sleep(LAND);
-        }
-        for _ in 0..WATCH_TRIES {
-            if !current() {
-                return;
-            }
-            if tools::clipboard_text().is_some_and(|now| swapped(&address, &now)) {
-                if tools::clipboard_set(&address).is_ok() {
-                    restored(address);
-                }
-                return;
-            }
-            std::thread::sleep(LAND);
-        }
+        watch_copy(&address, current, tools::clipboard_text, |a| tools::clipboard_set(a).is_ok(), || std::thread::sleep(LAND), |held| told(&address, held));
     });
+}
+
+fn watch_copy(
+    address: &str,
+    current: impl Fn() -> bool,
+    read: impl Fn() -> Option<String>,
+    write: impl Fn(&str) -> bool,
+    wait: impl Fn(),
+    told: impl Fn(bool),
+) {
+    // The copy event arrives before the clipboard changes.
+    for _ in 0..LAND_TRIES {
+        if read().is_some_and(|t| t.trim() == address) {
+            break;
+        }
+        wait();
+    }
+    let (mut said, mut wrong) = (false, false);
+    for _ in 0..WATCH_TRIES {
+        if !current() {
+            return;
+        }
+        // Another program may hold the clipboard shut for a moment: what could not be read or written now can be soon.
+        if let Some(now) = read() {
+            wrong = swapped(address, &now);
+        }
+        if wrong && write(address) {
+            if !said {
+                told(true);
+            }
+            (said, wrong) = (true, false);
+        }
+        wait();
+    }
+    if current() && read().map_or(wrong, |now| swapped(address, &now)) {
+        told(false);
+    }
 }
 
 /// A copy the user makes inside KUZGUN ends any older watch, and is watched
@@ -418,7 +436,7 @@ pub fn guard_copy(address: String, restored: impl FnOnce(String) + Send + 'stati
 pub fn own_copy(app: &AppHandle, text: &str) {
     if protect::payment_address(text).is_some() {
         let app = app.clone();
-        guard_copy(text.trim().to_string(), move |restored| panes::announce_swap(&app, "", &restored));
+        guard_copy(text.trim().to_string(), move |address, held| panes::announce_swap(&app, "", address, held));
     } else {
         LATEST_COPY.fetch_add(1, Ordering::SeqCst);
     }
@@ -482,5 +500,39 @@ mod tests {
         assert!(!swapped(eth, "bir alışveriş listesi"));
         assert!(!swapped(eth, "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq"), "another kind is a normal copy");
         assert!(!swapped("TR33 0006 1005 1978 6457 8413 26", "TR330006100519786457841326"));
+    }
+
+    /// A clipboard whose other user acts by the number of the look at it.
+    fn guarded(thief: impl Fn(usize) -> Option<&'static str>, shut: impl Fn(usize) -> bool) -> (String, Vec<bool>) {
+        use std::cell::{Cell, RefCell};
+        let mine = "0x52908400098527886E0F7030069857D2E4169EE7";
+        let (looks, held, said) = (Cell::new(0), RefCell::new(mine.to_string()), RefCell::new(Vec::new()));
+        let read = || {
+            looks.set(looks.get() + 1);
+            if let Some(other) = thief(looks.get()) {
+                *held.borrow_mut() = other.into();
+            }
+            (!shut(looks.get())).then(|| held.borrow().clone())
+        };
+        let write = |a: &str| !shut(looks.get()) && { *held.borrow_mut() = a.into(); true };
+        watch_copy(mine, || true, read, write, || (), |kept| said.borrow_mut().push(kept));
+        let left = held.borrow().clone();
+        (left, said.into_inner())
+    }
+
+    #[test]
+    fn a_swapped_address_is_put_back_also_when_the_clipboard_is_shut_or_the_swap_comes_again() {
+        const MINE: &str = "0x52908400098527886E0F7030069857D2E4169EE7";
+        const OTHER: &str = "0x8617E340B3D01FA5F11F306F4090FD50E238070D";
+        assert_eq!(guarded(|_| None, |_| false), (MINE.into(), vec![]));
+        assert_eq!(guarded(|n| (n == 5).then_some(OTHER), |_| false), (MINE.into(), vec![true]));
+        // Held shut by the other program just when it swaps.
+        assert_eq!(guarded(|n| (n == 5).then_some(OTHER), |n| (5..9).contains(&n)), (MINE.into(), vec![true]));
+        // It swaps again after we put the address back; the user is told once.
+        assert_eq!(guarded(|n| [5, 7, 12].contains(&n).then_some(OTHER), |_| false), (MINE.into(), vec![true]));
+        // It never gives in: nobody is told that all is well.
+        assert_eq!(guarded(|n| (n >= 5).then_some(OTHER), |_| false), (OTHER.into(), vec![true, false]));
+        // Something else copied on purpose is left alone.
+        assert_eq!(guarded(|n| (n == 5).then_some("alışveriş"), |_| false), ("alışveriş".into(), vec![]));
     }
 }

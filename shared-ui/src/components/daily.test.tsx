@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../App';
@@ -260,5 +260,37 @@ describe('changing settings', () => {
     await userEvent.setup().click(bar());
     expect(bar()).toHaveAttribute('aria-checked', 'true');
     expect(saved().show_status_bar).toBe(true);
+  });
+});
+
+describe('a site that is not reached', () => {
+  const copy = { id: 'k1', url: 'https://haber.example/yazi', title: 'Yazı', saved_ms: 1_790_000_000_000, excerpt: '', bytes: 900 };
+  const lost = (code: 'offline' | 'crashed', url = copy.url) => {
+    unlocked([{ ...tab('a'), url }]);
+    ui().applyPaneEvent(code === 'crashed' ? { kind: 'crashed', id: 'a', frozen: false } : { kind: 'load_error', id: 'a', url, code });
+    return render(<ErrorPage tab={ui().tabs[0]!} />);
+  };
+
+  it('offers the saved copy of the very page', async () => {
+    b.bagList.mockResolvedValue([copy]);
+    b.bagRead.mockResolvedValue({ url: copy.url, title: 'Yazı', saved_ms: copy.saved_ms, blocks: [{ tag: 'p', text: 'Saklanan satır' }] });
+    lost('offline');
+    fireEvent.click(await screen.findByRole('button', { name: 'Kopyayı oku' }));
+    expect(await screen.findByText('Saklanan satır')).toBeInTheDocument();
+  });
+
+  it('offers the bag when only other pages are in it, and nothing when it is empty or the page itself failed', async () => {
+    b.bagList.mockResolvedValue([copy]);
+    const first = lost('offline', 'https://baska.example/');
+    fireEvent.click(await screen.findByRole('button', { name: 'Çantayı aç' }));
+    expect(ui().panel).toBe('bag');
+    first.unmount();
+    b.bagList.mockClear();
+    lost('crashed').unmount();
+    expect(b.bagList).not.toHaveBeenCalled();
+    b.bagList.mockResolvedValue([]);
+    lost('offline');
+    await waitFor(() => expect(b.bagList).toHaveBeenCalled());
+    expect(screen.queryByTestId('saved-here')).toBeNull();
   });
 });

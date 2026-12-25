@@ -64,7 +64,7 @@ Kasa şeması değişince Android ve iOS modelleri de güncellenir; yoksa mobild
 * Her sekmenin sitesi **native child webview**'dır (`panes.rs`); HTML'in **üstüne** çizilir. İçerik
   alanını kaplayan her arayüz parçası `usePaneSuspend` ile sayfaları gizlemek zorundadır (`Modal` bunu
   kendisi yapar). Yan panel (`Drawer`) istisnadır: sayfayı gizlemez, sayfa alanı daralır.
-* Sayfalara IPC verilmez. Sayfa → kabuk mesajı yalnızca pane'e özel gizli `kuzgun-cmd://` gezinmesidir.
+* Sayfalara IPC verilmez. Sayfa → kabuk mesajı yalnızca pane’e özel gizli `kuzgun-cmd://` adresine istenen ve hiç açılmayan yeni penceredir (`target=_blank`); yalnız site yeni pencereyi yasaklıyorsa (CSP `sandbox`) sayfanın kendi yerinde gezinme olarak gider.
 * `webview2.rs` (yalnız Windows): istek engelleme, kısayollar, açılır pencereler, indirmeler, hata durumu.
 * Tüm webview'lar **aynı tarayıcı argümanlarını** kullanmalıdır (WebView2 şartı); argüman değiştiren
   ayarlar kasa dışındaki işaret dosyalarına yansıtılır ve yeniden başlatınca geçerli olur.
@@ -297,7 +297,7 @@ QuickJS ve wasmi), `sdk.rs` (paket ve mağaza komutları), `launcher.rs` (Alt+Sp
 
 * Küçük oynatıcı (`page_scripts/tools.js` `player`, `store/slices/player.ts`) her cevabında ve `film` olayında sayfanın kendi adresini taşır:
   gezinmeden sonra eski belgenin geç cevabı yeni sayfada düğme bırakıyordu. `film` iletisi sayfanın kullanıcı hareketini harcar; hareket
-  sıcakken 5,5 sn bekletilir. Oynayan videosu küçük pencerede olan sekme uyutulmaz.
+  sıcakken bekletilir ve saniyede bir yeniden bakılır. Oynayan videosu küçük pencerede olan sekme uyutulmaz.
 * Tehlikeli komut (`danger`) arama sonucunda kendiliğinden seçili gelmez (`firstChoice`); yakın yazım yalnız beş harften uzun sözcükte aranır.
 * Beklenmeyen kapanma notu en çok 12 kayıttır, yalnız tür, saat ve sürüm tutar; adres, başlık ve yol yazılmaz. Kapatma işareti `crash_notes.off`'tur.
 * Sessiz veya `/P` kurulum dil sormaz: hatırlanan dil, yoksa Windows'un dili kullanılır (`hooks.nsh`, `MUI_LANGDLL_DISPLAY`).
@@ -318,6 +318,33 @@ QuickJS ve wasmi), `sdk.rs` (paket ve mağaza komutları), `launcher.rs` (Alt+Sp
   tünelli sayfanın indirmesi kilidi geçmez. Kilit seçimi kasa dışındadır (`downloads.lock`), çünkü kasa kilitliyken okunur.
 * Windows bildirimi izlenen sayfanın, değerin veya araştırma konusunun adını taşımaz: Windows bildirimleri saklar.
 * Pencere testleri tam ekran bir oyun açıkken koşulmaz: KUZGUN oyun moduna geçer, testler yanlış yere düşer, gerçek tuşlar oyuna gidebilir.
+
+### 3.0.3'te eklenenler (her biri gerçek bir hatadan veya bir kararından)
+
+* Yeni sekmede bir camın gölgesi komşu cama değmez (`--kz-cast`; aşağı + 1,5 × bulanıklık + yayılma < aradaki boşluk, testi var): değerse motor, üstteki değiştikçe
+  o şeridi iki kez boyar.
+* Sayfanın iletisi sayfanın **kendi yerinde** gezinme olarak gönderilmez: süren gezinmeyi iptal eder (YouTube'da adres kayboluyordu) ve kaydedilmemiş
+  yazısı olan site "Siteden ayrılınsın mı?" diye sorar. İleti `target=_blank` ile yeni pencere ister; kabuk açmadan dinler (`Hooks.message`).
+* Motor, gezinme başladıktan sonra sayfaya verilen betiği o gezinme bitene dek bekletir: sayfaya bir şey söylenecekse gezinmeden önce söylenir.
+* Sayfa getirmeyen gezinmeden sonra adres çubuğu gerçek belgeye döner (`panes/leaving.rs`); yoksa aynı adresi yeniden vermek yalnız eski sayfayı yeniler.
+* `last_words.rs` program ölürken çalışır: bellek ayırmaz, kilit almaz, yalnız hata kodu ile kitaplık adını yazar. Donma olayı 15 saniyede bir yinelenir:
+  donma başına bir not yazılır. DevTools'a bağlı sayfanın donmasını motor bildirmez; donma sınaması bağlantıyı bırakarak koşar.
+* Sayfa, resmi çekilirken gizlenmez: araç penceresi sayfayı iki kez örter (uygulama, sonra `Modal`); ikinci örtü ilk resmin bitmesini bekler (`freeze.ts`).
+* YouTube `e2e/scripts/measure-youtube.mjs` ile, yanında başka iş yokken ölçülür.
+* Yeni pencereyi yasaklayan sitede (CSP `sandbox`) ileti sayfanın kendi yerinde gider; sayfa terk edilirken bekletilir (`panes/create.rs`, `LATER`). Yalnız
+  orada `beforeunload` dinlenir.
+* Arayüz ölürse yeniden açılma sınırlıdır (`comeback.rs`: 2 dakikada 3); sonra Windows penceresiyle sorulur. Kendi motoru olan sekmenin (kapsayıcı, tünel)
+  motoru ölürse sekme `gone` olur: canlı sayılmaz, yeniden yükleme webview'ı baştan kurar.
+* Sessiz oynayan video da kullanımdır: sekmesi uyutulmaz (`float('look')`).
+* Sekme kayma hareketi (FLIP) yerleşim yerleriyle ölçülür ve yalnız görünen, gerçekten yer değiştiren sekmede çalışır; yoksa her geçişte yüzlerce stil birikir.
+* Kaydedilmemiş indirme, çizim veya PDF varken pencere bir kez sorarak kapanır (`closing.rs`, `holdWindow`); ikinci kapatma isteği her zaman kapatır.
+* Sayfa boyutu site başına yalnız bellekte durur, kilitte ve Oturumu Temizle'de unutulur (`webview2/everyday.rs`). `SetZoomFactor` olay göndermez: kabuk yeni
+  yüzdeyi kendisi söyler. Motorun arama çubuğu ayrı bir motor penceresidir; PrintWindow resminde görünmez.
+* İndirilen dosya yalnız bakılan türdense açılır (`everyday::opens`); program, betik ve web sayfası klasöründe gösterilir. Yeni tür oraya eklenmeden açılmaz.
+* Kaybolduğunu kullanıcının hiç bilemeyeceği ileti (`copied`) her seferinde cevap ister ve cevap gelene dek yinelenir (`SURE`, `leaving::hear`). Ödeme adresi
+  bekçisi pano kilitliyken vazgeçmez, izlediği süre boyunca her değişimi geri alır; son sözü öbür program söylediyse “geri kondu” demez (`watch_copy`).
+* Otomatik çizim kipi kalem olan bilgisayarda da Uyumluluk'ta kalır (`drawing::pen`); Optimize'ın kısıtlamaları seçildiği yerde tek tek yazar.
+* Durumu yalnız renkle anlatan her yeni öğe `contrast.css` içinde de işaret alır: Windows yüksek karşıtlıkta sistem rengi olmayan her rengi siler.
 
 ## 3. Tasarım sistemi — "Lykia"
 
@@ -347,7 +374,7 @@ Biçim dili (`surfaces.css`):
 * Araç çubuğunda her gün kullanılanlar durur; Bölünmüş görünüm, Oyun Modu ve Tema Stüdyosu Diğer menüsündedir.
 * Hareket kısadır ve yalnız bir eyleme yanıttır; dört düzeyi vardır, sistemin "hareketi azalt" isteği her zaman önceliklidir. Koyu/açık geçişi `startViewTransition` ile bir kez erir.
 * Soluk yazı, çerçeve ve tuş etiketi zemininde de 4,5:1 okunur (`washesOf`, `frameOf`; testi var). Dokunulan öğe en az 24 × 24 pikseldir.
-* Görünüm değişince `node e2e/scripts/review-windows.mjs <dark|light>` koşar: 69 ekranın resmini alır, kontrastı, adları ve hedef boylarını denetler.
+* Görünüm değişince `node e2e/scripts/review-windows.mjs <dark|light>` koşar: 71 ekranın resmini alır, kontrastı (imleç altındakini de), adları ve hedef boylarını denetler.
 
 ## 4. Doğrulama
 

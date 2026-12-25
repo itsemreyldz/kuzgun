@@ -84,6 +84,7 @@ export const initial = {
   news: null as News | null,
   openWifi: false,
   small: null,
+  closing: null as string[] | null,
   ...closedOverlays,
   calm: false,
   addressFocus: 0,
@@ -129,7 +130,7 @@ export const activeTab = (s: Pick<UIState, 'tabs' | 'activeTabId'>): Tab | undef
 /** Errors KUZGUN raised itself to stop a page. */
 export const HELD_BACK: TabError['code'][] = ['blocked', 'lookalike', 'insecure', 'focus', 'tunnel', 'crashed', 'frozen'];
 
-export const isLive = (t: Tab): boolean => !!t.url && !t.asleep && !['blocked', 'lookalike', 'focus', 'tunnel'].includes(t.error?.code ?? '');
+export const isLive = (t: Tab): boolean => !!t.url && !t.asleep && !t.error?.gone && !['blocked', 'lookalike', 'focus', 'tunnel'].includes(t.error?.code ?? '');
 
 export const canSleep = (t: Tab, visible: string[], never: string[] = []): boolean =>
   isLive(t) && !t.pinned && !t.isPrivate && !visible.includes(t.id) && !(never.length > 0 && never.includes(hostKey(t.url)));

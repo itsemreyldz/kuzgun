@@ -1,6 +1,6 @@
 // The offline bag: saved articles, with earlier copies of the same page kept.
 
-import { tx, locale } from '../lib/lang';
+import { tx } from '../lib/lang';
 import { useCallback, useEffect, useState } from 'react';
 import { activeTab, useUI } from '../store';
 import { bridge, toCmdError } from '../lib/bridge';
@@ -9,6 +9,7 @@ import type { Article, DiffLine, SnapshotMeta } from '../lib/types';
 import { sizeText } from '../lib/files';
 import { hostOf } from '../lib/url';
 import { Button, Drawer, Empty, IconButton, Modal } from './ui';
+import { SavedArticle, when } from './SavedArticle';
 import { FolderIcon, TrashIcon } from './icons';
 
 const say = (message: string) => useUI.getState().showToast(message);
@@ -16,42 +17,12 @@ const complain = (e: unknown) => {
   const err = toCmdError(e);
   say(errorText(err.code, err.message));
 };
-const when = (ms: number) => new Date(ms).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' });
 
 /** One entry per address; its copies newest first (the list arrives that way). */
 export function byPage(copies: SnapshotMeta[]): [string, SnapshotMeta[]][] {
   const pages = new Map<string, SnapshotMeta[]>();
   for (const c of copies) pages.set(c.url, [...(pages.get(c.url) ?? []), c]);
   return [...pages];
-}
-
-function Reader({ article, onClose }: { article: Article; onClose: () => void }) {
-  return (
-    <Modal title={article.title || hostOf(article.url)} description={tx('{0} • {1} tarihli kopya', hostOf(article.url), when(article.saved_ms))} onClose={onClose} className="max-w-2xl">
-      <article className="mt-4 max-h-[60vh] space-y-3 overflow-y-auto text-[15px] leading-7">
-        {article.blocks.map((b, i) =>
-          /^h[1-4]$/.test(b.tag) ? (
-            <h3 key={i} className="text-base font-semibold">
-              {b.text}
-            </h3>
-          ) : b.tag === 'li' ? (
-            <p key={i} className="pl-4">
-              • {b.text}
-            </p>
-          ) : (
-            <p key={i} className={b.tag === 'blockquote' ? 'border-l-2 border-accent pl-3 text-ink-dim' : ''}>
-              {b.text}
-            </p>
-          ),
-        )}
-      </article>
-      <div className="mt-4 flex justify-end">
-        <Button variant="primary" onClick={onClose}>
-          {tx('Kapat')}
-        </Button>
-      </div>
-    </Modal>
-  );
 }
 
 const MARKS = { added: 'border-accent bg-accent/15', removed: 'border-ghost bg-ghost/15 line-through', same: 'border-transparent text-ink-dim' };
@@ -149,7 +120,7 @@ export default function BagDrawer() {
         ))}
       </ul>}
       {copies.length === 0 && <Empty icon={<FolderIcon width={24} height={24} />} title={tx('Henüz kaydedilmiş sayfa yok.')} />}
-      {article && <Reader article={article} onClose={() => setArticle(null)} />}
+      {article && <SavedArticle article={article} onClose={() => setArticle(null)} />}
       {compared && <Compare lines={compared} onClose={() => setCompared(null)} />}
     </Drawer>
   );

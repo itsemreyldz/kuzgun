@@ -66,7 +66,11 @@ pub(crate) fn relabel(app: &AppHandle) {
 pub(crate) fn act(app: &AppHandle, id: &str) {
     match id {
         // Through the event loop, so that copied secrets and unsaved downloads are wiped.
-        "quit" => app.exit(0),
+        "quit" => {
+            if crate::closing::may_close(app) {
+                app.exit(0);
+            }
+        }
         "show" => crate::launcher::show_main(app),
         // Locking must not bring the window up in front of whoever is there.
         "lock" => {

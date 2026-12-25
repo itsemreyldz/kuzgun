@@ -93,14 +93,19 @@
 .kz-chrome .kz-tab:not(.kz-selected-tab) {
   margin-block: 6px 4px;
 }
-/* The plate the open tab stands on: rounded above, flowing into the toolbar below. */
+/* The way to close a tab takes room only while the pointer or the keyboard is on that tab; until then the name has it. */
+.kz-tab:not(.kz-selected-tab, :hover, :focus-within) > [data-close] {
+  position: absolute;
+  right: 0;
+}
+/* The plate the open tab stands on: rounded above, flowing into the toolbar below. It is there at once: tabs change too often
+   for an entrance, and one on a pseudo-element is drawn by the page's own thread, waking every other slide with it. */
 .kz-chrome .kz-selected-tab::before {
   content: '';
   position: absolute;
   inset: 0 -8px;
   z-index: -1;
   pointer-events: none;
-  transform-origin: 50% 100%;
   background:
     radial-gradient(circle at 0 0, transparent 7.5px, var(--plate) 8px) 0 100% / 8px 8px no-repeat,
     radial-gradient(circle at 100% 0, transparent 7.5px, var(--plate) 8px) 100% 100% / 8px 8px no-repeat,
@@ -108,13 +113,6 @@
     radial-gradient(circle at 0 100%, var(--plate) 9.5px, transparent 10px) calc(100% - 8px) 0 / 10px 10px no-repeat,
     linear-gradient(var(--plate) 0 0) 50% 0 / calc(100% - 36px) 10px no-repeat,
     linear-gradient(var(--plate) 0 0) 50% 100% / calc(100% - 16px) calc(100% - 10px) no-repeat;
-  animation: kz-plate var(--kz-enter) var(--kz-spring) both;
-}
-@keyframes kz-plate {
-  from {
-    opacity: 0;
-    transform: translateY(calc(5px * var(--kz-far)));
-  }
 }
 .kz-chrome [role='tablist'] {
   padding-inline: 8px;
@@ -213,6 +211,22 @@
 /* The same room is kept free on both sides, so the site stands in the middle of the field. */
 .kz-resting-site {
   inset: 0 66px;
+}
+/* No star and no reload on our own pages; the page's size stands beside them when it is not the ordinary one. */
+[data-keys='none'] > .kz-resting-site {
+  inset-inline: 36px;
+}
+[data-keys='more'] > .kz-resting-site {
+  inset-inline: 66px 112px;
+}
+/* In a short field the name of the site comes before the size of the page, which the menu says too. */
+@media (max-width: 1250px) {
+  .kz-row[data-room='crowded'] [data-testid='page-zoom'] {
+    display: none;
+  }
+  .kz-row[data-room='crowded'] [data-keys='more'] > .kz-resting-site {
+    inset-inline: 66px;
+  }
 }
 .kz-chrome[data-compact] [role='tablist'] {
   align-items: center;
@@ -499,6 +513,7 @@ option {
   color: var(--kz-accent-ink);
 }
 .kz-modules {
+  --kz-cast: 4px 12px -9px;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
@@ -673,14 +688,17 @@ section:has(> .kz-stats) {
   -webkit-backdrop-filter: blur(var(--kz-glass-blur)) saturate(165%);
   backdrop-filter: blur(var(--kz-glass-blur)) saturate(165%);
   border: 1px solid color-mix(in srgb, #fff 13%, transparent);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 13%), 0 10px 30px -12px rgb(4 12 28 / 45%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 13%), 0 var(--kz-cast) rgb(4 12 28 / 45%);
 }
 :root {
   --kz-thin: 0.26;
+  /* Down, blur, spread. Down + 1.5 x blur + spread is how far the shadow is drawn, and it ends before the next sheet of glass: where
+     it reached one, the engine painted that strip of glass twice whenever the sheet above changed. 24px lie between sheets, 14 between modules. */
+  --kz-cast: 6px 18px -10px;
 }
 :root[data-mode='light'] :is(.kz-pane, [data-picture] :is(.kz-shelf, .kz-resume, .kz-over, .kz-module, .kz-search), .kz-edit) {
   border-color: rgb(255 255 255 / 62%);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 80%), 0 10px 30px -14px rgb(20 50 70 / 30%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 80%), 0 var(--kz-cast) rgb(20 50 70 / 30%);
 }
 /* On thin glass the quieter inks step up: what lies behind may be of any light. */
 :is(.kz-pane, [data-picture] :is(.kz-shelf, .kz-resume, .kz-module), [data-testid='start-page'] > .kz-edit) .text-ink-faint,
@@ -696,6 +714,8 @@ section:has(> .kz-stats) {
 }
 /* Never taller than the window: what does not fit is scrolled inside, the way on stays in view. */
 .kz-pane {
+  /* This one stands alone: its shadow may reach further. */
+  --kz-cast: 10px 30px -13px;
   display: flex;
   flex-direction: column;
   max-width: 440px;
@@ -781,6 +801,10 @@ section:has(> .kz-stats) {
 }
 .kz-menu-row svg {
   flex: none;
+}
+/* The line under the pointer or the keyboard is lighter: the quiet words on it step up with it, or they fall under 4.5 to 1. */
+.kz-menu-row:is(:hover, :focus-visible) .text-ink-faint {
+  color: var(--kz-ink-dim);
 }
 /* The rule between two groups stands in the gap, so every line of a menu has the same height. */
 .kz-menu-parted {

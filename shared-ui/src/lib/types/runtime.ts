@@ -115,6 +115,8 @@ export type Opened = { kind: 'page' | 'link'; url: string } | { kind: 'package';
 export interface TabError {
   code: 'dns' | 'connect' | 'timeout' | 'offline' | 'certificate' | 'engine' | 'blocked' | 'lookalike' | 'insecure' | 'focus' | 'tunnel' | 'crashed' | 'frozen';
   url: string;
+  /** The tab's own engine ended: its webview is given up, and trying again makes another one. */
+  gone?: true;
   /** Imitation warning: the address as it reads, and the site it imitates. */
   shown?: string;
   imitates?: string | null;
@@ -164,6 +166,8 @@ export interface Tab {
   kept?: number;
   /** The page's own colour for browser chrome (#RRGGBB), once it has said one. */
   tint?: string | null;
+  /** How large the page is drawn, in percent, once that was changed. */
+  zoom?: number;
 }
 
 /** Game mode ("Gamer Pulse"): on by the switch, or because a full-screen game runs. */
@@ -348,4 +352,6 @@ export interface Drawing {
   next: boolean;
   /** A screen reader or a similar tool is running. */
   assisted: boolean;
+  /** Windows knows a pen on this computer. */
+  pen: boolean;
 }

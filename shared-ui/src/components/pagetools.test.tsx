@@ -60,8 +60,11 @@ describe('what pages report', () => {
     expect(b.paneHistory).toHaveBeenCalledWith('a', 'back');
     ui().applyPaneEvent({ kind: 'peek', id: 'a', url: 'https://x.example/', x: 3, y: 4 });
     expect(b.linkPreview).toHaveBeenCalledWith('a', 'https://x.example/', 3, 4);
-    ui().applyPaneEvent({ kind: 'swapped', id: 'a', address: 'TR33' });
+    ui().applyPaneEvent({ kind: 'swapped', id: 'a', address: 'TR33', held: true });
     expect(ui().toast).toContain('geri kondu');
+    // The other program won: nobody is told that the right address is back.
+    ui().applyPaneEvent({ kind: 'swapped', id: 'a', address: 'TR33', held: false });
+    expect(ui().toast).toContain('Yapıştırmayın');
     ui().applyPaneEvent({ kind: 'gesture', id: 'b', gesture: 'close' });
     expect(ui().tabs.map((t) => t.id)).toEqual(['a']);
   });

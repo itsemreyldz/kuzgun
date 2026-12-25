@@ -55,6 +55,9 @@ export function paneEventsSlice(ctx: Context) {
         case 'tint':
           patchTab(ev.id, (t) => ({ ...t, tint: ev.color && isHexColor(ev.color) ? ev.color : null }));
           break;
+        case 'zoom':
+          patchTab(ev.id, (t) => ({ ...t, zoom: ev.percent === 100 ? undefined : ev.percent }));
+          break;
         case 'title': {
           const title = ev.title.trim();
           if (!title) break;
@@ -125,7 +128,11 @@ export function paneEventsSlice(ctx: Context) {
           void bridge.linkPreview(ev.id, ev.url, ev.x, ev.y).catch(() => {});
           break;
         case 'swapped':
-          set({ toast: tx('Bir program kopyaladığınız ödeme adresini değiştirmeye çalıştı. Doğru adres panoya geri kondu; bilgisayarınızı taratın.') });
+          set({
+            toast: ev.held
+              ? tx('Bir program kopyaladığınız ödeme adresini değiştirmeye çalıştı. Doğru adres panoya geri kondu; bilgisayarınızı taratın.')
+              : tx('Panodaki ödeme adresi sizin kopyaladığınız değil; bir program sürekli değiştiriyor. Yapıştırmayın, bilgisayarı taratın.'),
+          });
           break;
         case 'word':
           if (get().vault?.data.settings.dictionary) void import('../../lib/aiSession').then((ai) => ai.defineWord(ev));
@@ -163,11 +170,11 @@ export function paneEventsSlice(ctx: Context) {
           // A page the user chose to end comes back at once; anything else waits for a choice.
           const asked = ending.delete(ev.id);
           if (!get().tabs.some((t) => t.id === ev.id)) break;
-          if (asked && !ev.frozen) {
+          if (asked && !ev.frozen && !ev.gone) {
             patchTab(ev.id, (t) => ({ ...t, error: null }));
             void bridge.paneHistory(ev.id, 'reload').catch(fail);
           } else {
-            patchTab(ev.id, (t) => ({ ...t, error: { code: ev.frozen ? 'frozen' : 'crashed', url: t.url } }));
+            patchTab(ev.id, (t) => ({ ...t, error: { code: ev.frozen ? 'frozen' : 'crashed', url: t.url, ...(ev.gone ? { gone: true as const } : {}) } }));
           }
           break;
         }

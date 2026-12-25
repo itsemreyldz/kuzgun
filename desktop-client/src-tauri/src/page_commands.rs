@@ -246,6 +246,8 @@ pub(super) fn burn_traces(app: &AppHandle, state: &AppState) {
     state.panes.guards.forget();
     state.forms.clear();
     media::forget();
+    #[cfg(windows)]
+    webview2::forget_sizes();
     wall::forget(None);
     recall::close();
     phone::stop();

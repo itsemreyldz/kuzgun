@@ -92,7 +92,8 @@ pub enum PaneEvent {
     /// A double-clicked word and the sentence around it.
     Word { id: String, word: String, context: String, x: f64, y: f64 },
     /// A copied payment address was replaced by something else and has been put back.
-    Swapped { id: String, address: String },
+    /// `held`: the right address is back; otherwise the other program had the last word.
+    Swapped { id: String, address: String, held: bool },
     /// The page asked for something it has no permission for, and was refused.
     Asked { id: String, url: String, what: crate::site_control::Want },
     /// Escape was pressed in a preview (see [`PREVIEW`]).
@@ -105,8 +106,11 @@ pub enum PaneEvent {
     /// An element of the page (a video) went full screen, or left it.
     Fullscreen { id: String, on: bool },
     /// The process that draws this page ended (`frozen: false`) or stopped answering (`frozen: true`).
-    /// Only this tab is affected; the engine keeps every other page running.
-    Crashed { id: String, frozen: bool },
+    /// Only this tab is affected; the engine keeps every other page running. `gone`: the tab's own engine ended
+    /// (an account or a tunnel has one), so its webview is of no more use.
+    Crashed { id: String, frozen: bool, gone: bool },
+    /// The page was made larger or smaller.
+    Zoom { id: String, percent: u16 },
 }
 
 /// How the id of a page shown above another one starts.
@@ -329,6 +333,8 @@ pub struct PaneEntry {
     pub rect: Option<PaneRect>,
     /// Mark of the last navigation that did not replace the document.
     pub kept: u32,
+    /// Goes up with every navigation, so what is found out later about one is not taken for news of the next.
+    pub turn: u32,
 }
 
 impl PaneEntry {
@@ -338,6 +344,12 @@ impl PaneEntry {
         self.url = document.clone();
         self.committed = document;
         self.kept = mark;
+    }
+
+    /// The address shown is that of a navigation that brought no page, and the pane still is at `here`.
+    /// Not while the interface wants another address, or a warning about one is shown.
+    pub fn strayed_from(&self, here: &str) -> bool {
+        is_page_url(here) && self.blocked.is_none() && self.url == self.committed && self.committed != here
     }
 }
 
@@ -427,6 +439,7 @@ pub fn commit(entries: &mut HashMap<String, PaneEntry>, op: &Op) {
                     shown: *show,
                     rect: Some(*rect),
                     kept: 0,
+                    turn: 0,
                 },
             );
         }
@@ -434,6 +447,7 @@ pub fn commit(entries: &mut HashMap<String, PaneEntry>, op: &Op) {
             if let Some(e) = entries.get_mut(id) {
                 e.url = url.clone();
                 e.blocked = None;
+                e.turn = e.turn.wrapping_add(1);
             }
         }
         Op::Place { id, rect } => {

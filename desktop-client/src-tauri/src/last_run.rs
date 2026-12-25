@@ -45,13 +45,16 @@ fn begin(dir: &Path) -> LastRun {
         return LastRun::default();
     }
     BROKEN.store(false, Ordering::SeqCst);
+    // The mark was last written when a tab came to the front: the nearest thing to the moment of the end.
+    let seen = std::fs::metadata(dir.join(FILE)).and_then(|m| m.modified()).ok();
     let last = match std::fs::read(dir.join(FILE)) {
         // An unreadable file still says that it was left behind.
         Ok(bytes) => serde_json::from_slice::<LastRun>(&bytes).map(|r| LastRun { cut_off: r.cut_off.saturating_add(1), ..r }).unwrap_or(LastRun { cut_off: 1, ..LastRun::default() }),
         Err(_) => LastRun::default(),
     };
     if last.cut_off > 0 && !last.noted {
-        crate::health::note("run", "the run before this one ended without closing");
+        // Windows' log is asked: not while the first screen waits for this answer.
+        std::thread::spawn(move || crate::health::note_cut_off(seen));
     }
     let run = LastRun { cut_off: last.cut_off, ..LastRun::default() };
     write(dir, run);

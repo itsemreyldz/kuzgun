@@ -1,5 +1,6 @@
 // Unsaved marks on a PDF while the studio shows something else. Only in memory, gone with a lock.
 
+import { holdWindow } from '../../lib/holdWindow';
 import type { History } from '../draw/history';
 import type { Mark } from './marks';
 
@@ -17,5 +18,8 @@ export interface KeptPdf {
 }
 
 let kept: KeptPdf | null = null;
-export const keepPdf = (next: KeptPdf | null) => void (kept = next);
+export const keepPdf = (next: KeptPdf | null) => {
+  kept = next;
+  holdWindow('pdf', !!next);
+};
 export const keptPdf = () => kept;

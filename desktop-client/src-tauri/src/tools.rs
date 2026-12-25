@@ -139,7 +139,7 @@ pub(crate) fn page(app: &AppHandle, id: &str) -> CmdResult<tauri::Webview> {
 
 /// Run `start` on the engine thread and wait for what it sends back.
 #[cfg(windows)]
-fn ask_engine<T: Send + 'static>(
+pub(crate) fn ask_engine<T: Send + 'static>(
     wv: &tauri::Webview,
     start: impl FnOnce(tauri::webview::PlatformWebview, std::sync::mpsc::Sender<T>) + Send + 'static,
 ) -> CmdResult<T> {

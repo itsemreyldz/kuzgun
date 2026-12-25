@@ -218,7 +218,8 @@ export type PaneEvent =
   /** An element of the page went full screen, or left it. */
   | { kind: 'fullscreen'; id: string; on: boolean }
   /** The process that draws this page ended (`frozen: false`) or stopped answering (`frozen: true`). */
-  | { kind: 'crashed'; id: string; frozen: boolean }
+  | { kind: 'crashed'; id: string; frozen: boolean; gone?: boolean }
+  | { kind: 'zoom'; id: string; percent: number }
   | { kind: 'location'; id: string; url: string }
   | { kind: 'title'; id: string; title: string }
   /** The shield refused a navigation; `current` is what the pane still shows ('' = nothing). */
@@ -249,8 +250,8 @@ export type PaneEvent =
   /** The user wants to know where a link leads; x/y are relative to the pane. */
   | { kind: 'peek'; id: string; url: string; x: number; y: number }
   | { kind: 'word'; id: string; word: string; context: string; x: number; y: number }
-  /** A copied payment address was swapped by other software and has been put back. */
-  | { kind: 'swapped'; id: string; address: string }
+  /** A copied payment address was swapped by other software; `held`: it has been put back. */
+  | { kind: 'swapped'; id: string; address: string; held: boolean }
   | { kind: 'menu'; id: string; action: 'hide' | 'basket' | 'glance' | 'clean'; value: string }
   /** The page asked for something it has no permission for, and was refused. */
   | { kind: 'asked'; id: string; url: string; what: import('./sites').Want }

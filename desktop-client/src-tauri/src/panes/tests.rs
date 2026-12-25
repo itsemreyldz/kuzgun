@@ -15,7 +15,7 @@ fn spec(id: &str, u: &str, r: Option<PaneRect>) -> PaneSpec {
 }
 
 fn entry(u: &str, shown: bool, r: Option<PaneRect>) -> PaneEntry {
-    PaneEntry { url: u.into(), committed: u.into(), blocked: None, private: false, container: String::new(), tunnel: String::new(), shown, rect: r, kept: 0 }
+    PaneEntry { url: u.into(), committed: u.into(), blocked: None, private: false, container: String::new(), tunnel: String::new(), shown, rect: r, kept: 0, turn: 0 }
 }
 
 // ── validation ──
@@ -365,8 +365,8 @@ fn events_serialise_with_a_kind_tag() {
     assert_eq!(serde_json::to_string(&failed).unwrap(), r#"{"kind":"load_error","id":"a","url":"u","code":"dns"}"#);
     let full = PaneEvent::Fullscreen { id: "a".into(), on: true };
     assert_eq!(serde_json::to_string(&full).unwrap(), r#"{"kind":"fullscreen","id":"a","on":true}"#);
-    let gone = PaneEvent::Crashed { id: "a".into(), frozen: false };
-    assert_eq!(serde_json::to_string(&gone).unwrap(), r#"{"kind":"crashed","id":"a","frozen":false}"#);
+    let gone = PaneEvent::Crashed { id: "a".into(), frozen: false, gone: false };
+    assert_eq!(serde_json::to_string(&gone).unwrap(), r#"{"kind":"crashed","id":"a","frozen":false,"gone":false}"#);
 }
 
 #[test]
@@ -450,4 +450,17 @@ fn direct_dns_respects_native_pane_privacy() {
     panes.entries.lock().insert("routed".into(), routed);
     assert!(!panes.allows_direct_dns("private"));
     assert!(!panes.allows_direct_dns("routed"));
+}
+
+#[test]
+fn a_navigation_that_brought_no_page_is_told_from_one_that_did() {
+    let mut e = entry("https://a.example/new", true, None);
+    assert!(e.strayed_from("https://a.example/old"));
+    assert!(!e.strayed_from("https://a.example/new") && !e.strayed_from("about:blank"));
+    // The interface already wants to go somewhere else, or a warning about the address is shown.
+    e.url = "https://b.example/".into();
+    assert!(!e.strayed_from("https://a.example/old"));
+    e.url = e.committed.clone();
+    e.blocked = Some("https://c.example/".into());
+    assert!(!e.strayed_from("https://a.example/old"));
 }

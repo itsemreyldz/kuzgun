@@ -1,6 +1,6 @@
 {
   "name": "kuzgun-desktop",
-  "version": "3.0.2",
+  "version": "3.0.3",
   "private": true,
   "description": "KUZGUN desktop shell (Tauri v2)",
   "scripts": {

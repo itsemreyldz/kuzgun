@@ -143,7 +143,7 @@ describe('the compact bar', () => {
     expect(all.map((i) => i.label)).toEqual(expect.arrayContaining([
       'Bölünmüş görünüm', 'Oyun Modu', 'Tema Stüdyosu', 'Oturumu Temizle', 'Yer imleri', 'Yer imleri çubuğu', 'Geçmiş', 'X-Ray aç/kapat', 'Sayfa araçları', 'Sayfayı özetle',
       'Okuma görünümü', 'Yerel yardımcı', 'Sayfa ajanı', 'Medya ve sesli dinle', 'Sepet', 'Çevrimdışı çanta', 'Yerel hafıza', 'Çalışma tuvali', 'Stüdyo', 'Sistem Durumu', 'Takip ve makrolar',
-      'Dosya istasyonu', 'Ekran görüntüsü', 'Komut halkası', 'Gece modu (bu sekme)', 'Alandan metin oku', 'QR ile aktar', 'Cihaz Eşitleme', 'Eklentiler', 'Ayarlar',
+      'Dosya istasyonu', 'Ekran görüntüsü', 'Komut halkası', 'Gece modu (bu sekme)', 'Alandan metin oku', 'QR ile aktar', 'Cihaz Eşitleme', 'Eklentiler', 'Ayarlar', 'Yeni gizli sekme', 'Sayfada bul', 'Yazdır', 'Sayfayı büyüt', 'Sayfayı küçült',
     ]));
   });
 
@@ -159,7 +159,9 @@ describe('the address bar', () => {
     await bootApp();
     act(() => unlocked([tab('a'), tab('b', 'https://private-only.example/', { title: 'private-only', isPrivate: true })]));
     fireEvent.change(screen.getByRole('combobox', { name: 'Adres çubuğu' }), { target: { value: 'private-only' } });
-    expect(screen.queryByRole('option', { name: /private-only/ })).toBeNull();
+    // The only line is the user's own words.
+    expect(screen.getAllByRole('option')).toEqual([screen.getByTestId('typed-line')]);
+    expect(screen.queryByText(/private-only\.example/)).toBeNull();
     expect(paletteItems().some(item => item.id === 'tab:b')).toBe(false);
   });
 
@@ -363,8 +365,15 @@ describe('address bar', () => {
     await user.clear(input);
     await user.type(input, 'istanbul');
     const list = await screen.findByRole('listbox', { name: 'Adres önerileri' });
-    expect(within(list).getByRole('option')).toHaveTextContent('İstanbul Haber');
-    await user.keyboard('{ArrowDown}{Enter}');
+    const [typed, found, ...more] = within(list).getAllByRole('option');
+    expect(more).toEqual([]);
+    // What Enter does is on the list, and chosen until an arrow leaves it; the arrows come back to it.
+    expect(typed).toHaveTextContent('istanbulGoogle ile ara');
+    expect(typed).toHaveAttribute('aria-selected', 'true');
+    expect(found).toHaveTextContent('İstanbul Haber');
+    await user.keyboard('{ArrowDown}{ArrowDown}');
+    expect(typed).toHaveAttribute('aria-selected', 'true');
+    await user.keyboard('{ArrowUp}{Enter}');
     await waitFor(() => expect(useUI.getState().tabs[0]!.url).toBe('https://haber.example/'));
     expect(screen.queryByRole('listbox', { name: 'Adres önerileri' })).toBeNull();
   });

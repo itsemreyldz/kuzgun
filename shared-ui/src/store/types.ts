@@ -339,7 +339,7 @@ export interface UIState {
   clearHistory: () => Promise<void>;
 
   refreshDownloads: () => Promise<void>;
-  downloadAction: (id: number, action: 'cancel' | 'save' | 'remove' | 'reveal' | 'resume' | 'pause') => Promise<void>;
+  downloadAction: (id: number, action: 'cancel' | 'save' | 'remove' | 'reveal' | 'open' | 'resume' | 'pause') => Promise<void>;
   clearSession: (clearHistory: boolean) => Promise<void>;
   /** Open what is on offer, or only these places of it. */
   restoreSession: (places?: number[]) => void;
@@ -430,6 +430,18 @@ export interface UIState {
   lookForHeavy: () => Promise<void>;
   /** Keep a site's tabs awake, or no longer. */
   toggleNeverSleep: (host: string) => void;
+
+  /** The page's own search bar, its print preview and its size. */
+  findInPage: () => Promise<void>;
+  printPage: () => Promise<void>;
+  zoomPage: (step: 'in' | 'out' | 'reset') => Promise<void>;
+  /** What closing the window now would lose, while that is being asked. */
+  closing: string[] | null;
+  askClosing: (downloads: number) => void;
+  stayOpen: () => void;
+  closeAnyway: () => void;
+  /** Move the finished downloads out of the temporary folder, then close. */
+  keepAndClose: () => Promise<void>;
 
   checkUpdates: () => Promise<void>;
   downloadUpdate: () => Promise<void>;

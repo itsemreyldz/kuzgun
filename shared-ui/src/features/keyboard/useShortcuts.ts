@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { shortcutFor, singleKeys } from '../../lib/shortcuts';
 import type { ShortcutAction } from '../../lib/types';
-import { useUI } from '../../store';
+import { activeTab, useUI } from '../../store';
 
 /** Single keys that mean something while the interface itself has the keyboard. */
 const HERE = new Set(['tab_left', 'tab_right', 'new_tab', 'close_tab', 'focus_address']);
@@ -28,6 +28,14 @@ export function useShortcuts() {
       // The drawing sheet has its own meaning for these: duplicate, group, undo, choose all, zoom.
       if (e.ctrlKey && !e.altKey && e.target instanceof Element && e.target.closest('[data-own-keys]') && 'dgzya0-=+'.includes(e.key.toLowerCase())) return;
       const action = shortcutFor(e, useUI.getState().vault?.data.settings.shortcuts) ?? singleAction(e);
+      // The size of the page, while the keyboard is up here; a page hears these keys itself.
+      const size = !action && e.ctrlKey && !e.altKey ? ({ '+': 'in', '=': 'in', '-': 'out', '0': 'reset' } as const)[e.key] : undefined;
+      if (size) {
+        e.preventDefault();
+        const s = useUI.getState();
+        if (s.phase === 'unlocked' && !s.ghost && activeTab(s)?.url) void s.zoomPage(size);
+        return;
+      }
       if (!action) return;
       e.preventDefault();
       if (action === 'swallow' || (e.repeat && action !== 'next_tab' && action !== 'prev_tab')) return;

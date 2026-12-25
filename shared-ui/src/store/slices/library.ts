@@ -3,21 +3,35 @@ import { loadLanguage, tx } from '../../lib/lang';
 import { bridge, setNativeTitle, toCmdError } from '../../lib/bridge';
 import { applyVaultTheme } from '../../lib/theme';
 import { forgetOwnPicture } from '../../lib/ownPicture';
+import { seen } from '../../lib/downloadKinds';
 import { thumbs } from '../../lib/thumbs';
 import { panes } from '../../lib/panes';
 import { siteOf } from '../../lib/site';
 import { hostOf } from '../../lib/url';
 import { DECOY_TITLES, errorText } from '../../i18n';
-import { type Settings, type Theme } from '../../lib/types';
+import type { DownloadItem, Settings, Theme } from '../../lib/types';
 import { MAX_EVENTS, type UIState } from '../types';
 import { newTabTitle, emptySummary, noSplit, closedOverlays, activeTab, isLive } from '../model';
 import { warmthNow, cancelTimers } from '../effects';
 import { type Context } from '../context';
 import { memo } from '../memo';
 
+/** The end of a long name says what kind of file it is, so the middle goes. */
+const shortName = (name: string) => (name.length <= 40 ? name : `${name.slice(0, 24)}…${name.slice(-14)}`);
+
 export function librarySlice(ctx: Context) {
   const { set, get, fail, vaultOp } = ctx;
   let downloadRequest = 0;
+  const told = new Set<number>();
+  /** A file that has arrived is only temporary until it is kept: said once, with the way to keep it. */
+  const sayFinished = (downloads: DownloadItem[]) => {
+    const fresh = downloads.filter((d) => d.state === 'ready' && !told.has(d.id));
+    fresh.forEach((d) => told.add(d.id));
+    const [first] = fresh;
+    if (!first || activeTab(get())?.view === 'downloads') return;
+    if (fresh.length === 1) get().showToast(tx('{0} indi. Kaydetmezseniz kapanışta silinir.', shortName(first.file_name)), { label: tx('Kaydet'), run: () => void get().downloadAction(first.id, 'save') });
+    else get().showToast(tx('{0} dosya indi. Kaydetmezseniz kapanışta silinir.', fresh.length), { label: tx('Göster'), run: () => get().openDownloads() });
+  };
   return {
     async setGhost(on) {
       if (get().ghost === on) return;
@@ -301,7 +315,10 @@ export function librarySlice(ctx: Context) {
         const downloads = await bridge.downloadsList();
         const s = get();
         // A lock, wipe or newer read invalidates this response.
-        if (request === downloadRequest && previous === s.downloads && !s.ghost && s.phase === 'unlocked') set({ downloads });
+        if (request === downloadRequest && previous === s.downloads && !s.ghost && s.phase === 'unlocked') {
+          set({ downloads });
+          sayFinished(downloads);
+        }
       } catch {
         /* the list refreshes on the next change */
       }
@@ -309,7 +326,13 @@ export function librarySlice(ctx: Context) {
 
     async downloadAction(id, action) {
       try {
-        if (action === 'save') set({ toast: tx('Kaydedildi: {0}', await bridge.downloadSave(id)) });
+        if (action === 'save') {
+          const at = await bridge.downloadSave(id);
+          const name = get().downloads.find((d) => d.id === id)?.file_name ?? '';
+          get().showToast(tx('Kaydedildi: {0}', at), seen(name) ? { label: tx('Aç'), run: () => void get().downloadAction(id, 'open') } : { label: tx('Klasörde göster'), run: () => void get().downloadAction(id, 'reveal') });
+        } else if (action === 'open') {
+          if (!(await bridge.downloadOpen(id))) get().showToast(tx('Bu tür dosya buradan açılmaz; klasöründe gösterildi.'));
+        }
         else if (action === 'cancel') await bridge.downloadCancel(id);
         else if (action === 'remove') await bridge.downloadRemove(id);
         else if (action === 'resume') await bridge.downloadResume(id);

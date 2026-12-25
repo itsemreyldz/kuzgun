@@ -21,6 +21,17 @@ export const siteCalls = {
   onGrants: (cb: (news: GrantNews) => void): Promise<UnlistenFn> => listen('kuzgun://grants', (e) => cb(e.payload as GrantNews)),
 };
 
+export const everydayCalls = {
+  paneFind: (id: string) => call<void>('pane_find', { id }),
+  panePrint: (id: string) => call<void>('pane_print', { id }),
+  paneZoom: (id: string, step: 'in' | 'out' | 'reset') => call<number>('pane_zoom', { id, step }),
+  closeHolds: (on: boolean) => call<void>('close_holds', { on }),
+  closeStay: () => call<void>('close_stay'),
+  closeAnyway: () => call<void>('close_anyway'),
+  /** The window was about to close; how many downloads that would delete. */
+  onClosing: (cb: (downloads: number) => void): Promise<UnlistenFn> => listen<number>('kuzgun://closing', (e) => cb(e.payload)),
+};
+
 export const smallCalls = {
   smallWindowOpen: (page: string, view: SmallView) => call<void>('small_window_open', { page, view }),
   smallWindowShow: (page: string, view: SmallView) => call<void>('small_window_show', { page, view }),

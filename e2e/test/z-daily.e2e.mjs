@@ -57,7 +57,9 @@ describe('KUZGUN desktop — address protections', function () {
     await typeAddress('http://paypal.com.hesap-kontrol.invalid/');
     await $('[data-testid="lookalike-page"]').waitForDisplayed({ timeout: 15000 });
     assert.match(await text('[data-testid="lookalike-page"]'), /paypal\.com/);
-    assert.equal((await visiblePanes()).length, 0, 'nothing was loaded');
+    assert.deepEqual((await invoke('e2e_views')).filter((v) => /hesap-kontrol/.test(v.url)), [], 'nothing was loaded');
+    // The page that was there goes a few frames after the warning is drawn.
+    await until('the page before it is gone', async () => (await visiblePanes()).length === 0, { timeout: 2000, interval: 50 });
     await shot('40-lookalike');
     await click('button=Riski anlıyorum, yine de aç');
     // The reserved test domain does not resolve, which proves the request was now made.

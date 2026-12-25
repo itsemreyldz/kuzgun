@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { until, RUN } from './helpers.mjs';
+import { pickInMore, until, RUN } from './helpers.mjs';
 import { connect, startStandalone } from './standalone.mjs';
 
 const PASSWORD = 'Zq7!mTr-4Vx#Lw9pRb2';
@@ -85,8 +85,7 @@ describe('KUZGUN desktop — pairing with the camera', function () {
     await scanner.click('[aria-label="Diğer araçlar"]');
     const menu = await pageWhere(SCAN_PORT, "'__KZ_POPUP__' in window");
     try {
-      await until('the menu line', () => menu.evaluate("!!([...document.querySelectorAll('[role^=\"menuitem\"]')].find((x) => x.textContent.trim().startsWith('Cihaz Eşitleme')))"), { timeout: 15000 });
-      await menu.evaluate("[...document.querySelectorAll('[role^=\"menuitem\"]')].find((x) => x.textContent.trim().startsWith('Cihaz Eşitleme')).click()");
+      await pickInMore('Cihaz Eşitleme', (script) => menu.evaluate(script));
     } finally {
       menu.close();
     }

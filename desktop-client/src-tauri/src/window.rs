@@ -59,6 +59,9 @@ pub(crate) fn interface_lost(app: &AppHandle, engine_gone: bool) {
     std::thread::spawn(move || {
         crate::last_run::broken();
         crate::vault_commands::vault_lock(app.clone(), app.state::<AppState>());
+        if !crate::comeback::wanted(&app.state::<AppState>().data_dir) {
+            return app.exit(0);
+        }
         if engine_gone {
             app.request_restart();
         } else if let Some(main) = app.get_webview(crate::panes::MAIN_LABEL) {
@@ -95,6 +98,11 @@ pub(super) fn build_main_window(app: &AppHandle, state: &AppState) -> tauri::Res
     // A popup is anchored to the main window: moving or resizing it takes the anchor away.
     let handle = app.clone();
     window.on_window_event(move |event| {
+        if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+            if !crate::closing::may_close(&handle) {
+                api.prevent_close();
+            }
+        }
         if let tauri::WindowEvent::ThemeChanged(_) = event {
             // The window library hands the system's look to every page right after this event.
             let app = handle.clone();

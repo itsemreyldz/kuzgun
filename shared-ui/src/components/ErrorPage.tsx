@@ -6,8 +6,13 @@ import { openWithoutTunnel } from '../features/addons/tunnelRoute';
 import { hostOf } from '../lib/url';
 import { shortUrl } from '../lib/telemetry';
 import type { Tab, TabError } from '../lib/types';
+import { part } from '../lib/part';
 import { Button } from './ui';
 import { AlertIcon, ShieldIcon } from './icons';
+
+const SavedHere = part(() => import('./SavedHere'));
+/** The site was not reached: a saved copy is worth more than another try. */
+const UNREACHED: TabError['code'][] = ['dns', 'connect', 'timeout', 'offline'];
 
 export const ERROR_COPY: Record<TabError['code'], { title: string; body: string }> = {
   dns: { get title() {
@@ -135,7 +140,7 @@ function LookalikeWarning({ tab }: { tab: Tab }) {
               {tx('Güvenli sayfaya dön')}
             </button>
           )}
-          <Button variant="quiet" className="!text-white underline" onClick={() => void useUI.getState().proceedLookalike(tab.id)}>
+          <Button variant="quiet" className="!text-white underline hover:!bg-black/20" onClick={() => void useUI.getState().proceedLookalike(tab.id)}>
             {tx('Riski anlıyorum, yine de aç')}
           </Button>
         </div>
@@ -163,7 +168,7 @@ function CertificateWarning({ tab }: { tab: Tab }) {
           <button type="button" className={safe} onClick={() => useUI.getState().goHome(tab.id)}>
             {tx('Güvenli sayfaya dön')}
           </button>
-          <Button variant="quiet" className="!text-white underline" onClick={() => void useUI.getState().pageAction('reload')}>
+          <Button variant="quiet" className="!text-white underline hover:!bg-black/20" onClick={() => void useUI.getState().pageAction('reload')}>
             {tx('Yeniden dene')}
           </Button>
         </div>
@@ -187,7 +192,7 @@ function InsecureWarning({ tab }: { tab: Tab }) {
           <button type="button" className={safe} onClick={() => void useUI.getState().navigate(tab.id, url.replace(/^http:/i, 'https:'))}>
             {tx('Güvenli hâliyle aç')}
           </button>
-          <Button variant="quiet" className="!text-white underline" onClick={() => void useUI.getState().proceedInsecure(tab.id)}>
+          <Button variant="quiet" className="!text-white underline hover:!bg-black/20" onClick={() => void useUI.getState().proceedInsecure(tab.id)}>
             {tx('Ağın giriş sayfası için şifresiz aç')}
           </Button>
         </div>
@@ -250,6 +255,7 @@ export function ErrorPage({ tab }: { tab: Tab }) {
             {tx('Başka bir adres gir')}
           </Button>
         </div>
+        {UNREACHED.includes(error.code) && <SavedHere url={error.url} />}
         <p className="telemetry mt-5 text-ink-faint">{tx('Hata kodu • {0}', error.code)}</p>
       </div>
     </div>

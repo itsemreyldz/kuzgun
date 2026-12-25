@@ -6,16 +6,29 @@
 
 * **Durum:** açık; bizde yinelenemedi, nedeni bilinmiyor.
 * **Bakılanlar (çoğu 3.0.1 ile):** 60 dakikalık kesintisiz koşu, 100 sekme, video ve küçük oynatıcı, sekme geçişi, arayüz veya motor sürecinin ölmesi.
+* **3.0.3'te çürütülenler:** Windows'un kapanması çökme sayılmıyor; motor ölünce yeniden başlatma tek kopya kilidine takılmıyor.
+* **3.0.3'te bulunan ve düzeltilen iki ayrı kusur:** sayfa motoru üst üste durunca KUZGUN kendini sınırsız yeniden açıyordu (6/6); kendi motoru olan
+  sekmenin (başka hesap, tünel) motoru durunca sekme sessizce boş kalıyordu. Bildirilen kapanmanın bunlardan biri olduğu **gösterilmedi**.
+* **Zorlanınca kapanmayanlar:** ekran kartı ve ağ süreçlerinin ikişer kez öldürülmesi; sayfa, yazılan metin ve KUZGUN süreci yerinde kaldı.
 * **Bakılmayanlar:** uyku ve uyanma, ikinci monitör, başka ekran kartı ve sürücüler.
-* **Gereken:** kapanmanın saati, son yapılan işlem, bütün programın mı tek sekmenin mi kapandığı, küçük oynatıcının açık olup olmadığı. 3.0.1 ve
-  sonrası beklenmeyen kapanmanın yalnız türünü, saatini ve sürümünü o bilgisayarda not eder; hiçbir yere göndermez (Sistem Durumu › Hata raporu).
+* **Gereken:** kapanmanın saati, son yapılan işlem, bütün programın mı tek sekmenin mi kapandığı, küçük oynatıcının açık olup olmadığı. KUZGUN
+  beklenmeyen kapanmayı o bilgisayarda not eder, hiçbir yere göndermez (Sistem Durumu › Hata raporu). 3.0.3'ten başlayarak not, duran parçayı doğru söyler ve
+  hata kodunu, kitaplığın adını taşır; yeni bir bildirimde önce bu not istenir. Windows'un kendi günlüğünün okunması gerçek bir çökme kaydıyla sınanmadı
+  (geliştirme bilgisayarında Windows Hata Bildirimi hizmeti yok).
 
 ## 2. YouTube'un yavaş açılması
 
-* **Durum:** açık; bir kullanıcı bildirdi, bizde yinelenemedi, düzeltildi sayılmaz.
-* **Bakılanlar (tek bilgisayar, kısa örnekler):** 3.0.1 ve 3.0.2'de oynatmada düşen kare yok, çözünürlük değişimi 0,3–0,5 saniye.
-* **Bakılmayanlar:** ana sayfanın ve ilk karenin açılış süresi eşlenmiş soğuk ve sıcak koşularla, yavaş bağlantı, eski ekran kartı, altyazı, ses ile
-  görüntünün uyumu.
+* **Durum:** kısmen çözüldü; bildiren kullanıcıdaki gecikmenin aynı neden olduğu doğrulanmadığı için açık kalır.
+* **Bulunan ve düzeltilen (3.0.3):** YouTube açılırken adres çubuğuna yazılan yeni adres bazen kayboluyor, eski sayfa kalıyordu. Sayfanın kabuğa
+  gönderdiği ileti süren gezinmeyi iptal ediyordu. Eşlenmiş ölçümde kaybolan adres 10 açılışta 3'ten 0'a indi (`e2e/test/zz-moving.e2e.mjs`).
+* **Ölçülen (tek bilgisayar, beş eş çift, soğuk ve sıcak):** açılış ve ilk kare süresinde 3.0.2'ye göre sapmayı aşan bir hız kazancı yok. 1080p'de en
+  çok 2/361 kare düştü. Kalkan sıcak açılışta ana içeriği yaklaşık 0,1 saniye geciktirir.
+* **11,1 saniyelik ilk kare:** uzun beklemeler yinelendi ve KUZGUN'a özgü olmadıkları görüldü. Aynı anda koşan üç tarayıcıda soğuk açılışta 5 saniyeyi aşan
+  bekleme: KUZGUN 1/78, Kalkan kapalı 3/60, Brave 2/59. O açılışlarda YouTube'un video sunucusu 403 verdi, adı çözülemedi veya hiç video istenmedi.
+* **Videodan videoya:** ortanca KUZGUN 615, Kalkan kapalı 661, Brave 574 ms. Üçünde de tek tük uzun bekleme var: YouTube reklam yeri açıyor, reklam başlamıyor.
+  Kalkan açıkken video 4,9 saniyede geldi, öbür ikisinde 12 saniyede gelmedi.
+* **4K (2160p60):** 2x hızda, tam ekranda ve başka sekme öndeyken düşen kare 0; 3.0.2 ile aynı.
+* **Bakılmayanlar:** yavaş bağlantı, eski ekran kartı, altyazı (sınanan videoda yoktu), ses ile görüntünün uyumu, Edge (bu bilgisayarda kurulu değil).
 * **Gereken:** gecikmenin ana sayfada mı, videonun açılışında mı, oynatmada mı olduğu.
 
 ## 3. Sınanmamış durumlar
@@ -23,6 +36,24 @@
 Gerçek ikinci Windows hesabı ve başka bilgisayar (Standart kullanım; anahtar dosyası bozularak benzetildi), Windows Hello, gerçek ekran okuyucu, ikinci
 monitör, ekran ölçeği, uyku, dolu disk.
 
-## 4. Eksik imzalar
+Yüksek karşıtlık, motorun kendi benzetimiyle sınandı; Windows'un gerçek karşıtlık teması seçilerek bakılmadı.
+
+## 4. Bir kez görülen, yinelenemeyenler
+
+* **Ödeme adresi bekçisi** (`z-page`): test, altı tam pakette iki kez kaldı. Paket dışında 1595 denemede ve sayfadan kabuğa giden 4112 iletide
+  kayıp yok; iki hatanın nedeni **gösterilemedi**. Test o zaman sayfanın gerçekten kopyaladığını sormuyordu, artık önce bunu soruyor. Kod okunurken aynı
+  korumada üç kusur bulundu ve 3.0.3'te düzeltildi: ileti cevapsız kalınca yinelenmiyordu, pano o an kilitliyse geri koymaktan vazgeçiliyordu, geri konan
+  adres yeniden değiştirilince fark edilmiyordu.
+
+## 5. Bilerek bırakılanlar
+
+* **Windows'un `ctfmon` sürecinde biriken bellek:** varsayılan çizim kipinde, adres alanından sayfa açtıkça pencere öndeyken sayfa başına yaklaşık 1 MB, arkadayken
+  üçte bir MB kalır ve ancak Windows oturumu kapanınca boşalır (3.0.2'de de böyle). Otomatik ve Optimize bitirir (bir saatte 0,9 MB). Otomatik, yardımcı araç
+  veya kalem varsa eski yolda kalır; varsayılan yapılması için Narrator ve NVDA ile gerçek dinleme gerekir (`docs/lykia/DENEYLER.md`).
+* **Görsel kipte kalemle el yazısı:** Microsoft bunun için `msAbydosForWindowlessWV2` anahtarını gösteriyor. Kalemli bir bilgisayarda ölçülmeden eklenmedi.
+* Axe'ın tek bulgusu: sekme listesinin içinde kapatma düğmeleri var. 3.0.2'de de böyleydi. Çıkarılırsa ekran okuyucuyla sekme kapatmak zorlaşır.
+* Arayüzde 46 döngüsel içe aktarma (çoğu mağaza ile özellikler arasında, işlev çağrısı anında çözülür). Çalışan kodu yalnız bunun için bölmek gerekmedi.
+
+## 6. Eksik imzalar
 
 Paketlerde Windows kod imzası (Authenticode) yok: sertifika yok. Android sürümü yok: kalıcı imza anahtarı yok.

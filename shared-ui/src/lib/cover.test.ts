@@ -70,6 +70,34 @@ describe('covering the pages while something is shown over them', () => {
     expect(shown()).toBe(true);
   });
 
+  it('does not hide the page while its picture is still being taken for an earlier cover', async () => {
+    // A tool is covered by the window and, a moment later, by its own dialog. A hidden page cannot be pictured.
+    let finish: () => void = () => {};
+    b.paneScreenshot.mockReturnValue(new Promise<string>((done, fail) => (finish = () => (shown() ? done('AAAA') : fail(new Error('hidden'))))));
+    const tool = panes.cover('tool');
+    const dialog = panes.cover('modal');
+    await settle();
+    finish();
+    await settle();
+    expect(useFrozen.getState()['t1']).toBe('data:image/png;base64,AAAA');
+    expect(shown()).toBe(false);
+    tool();
+    expect(shown()).toBe(false);
+    dialog();
+    expect(shown()).toBe(true);
+  });
+
+  it('hides the page for the second cover too when the picture for the first one fails', async () => {
+    b.paneScreenshot.mockRejectedValue(new Error('no picture'));
+    const tool = panes.cover('tool');
+    const dialog = panes.cover('modal');
+    await settle();
+    tool();
+    expect(shown()).toBe(false);
+    dialog();
+    expect(shown()).toBe(true);
+  });
+
   it('hides the page the plain way when it cannot be pictured', async () => {
     b.paneScreenshot.mockRejectedValue(new Error('no picture'));
     const release = panes.cover('modal');

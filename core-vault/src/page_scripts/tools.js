@@ -671,11 +671,14 @@
     }
   };
   // A silent video says nothing the engine reports, so the page does, once per address. A message to the shell
-  // uses up what the user just did, which the page may still need: after a press it waits until that has lapsed.
+  // uses up what the user just did, which the page may still need: after a press it waits until that has lapsed. It looks
+  // every second, because each further press begins those five seconds again; without a press nothing runs.
   let told = '';
+  let waiting = 0;
   const tellFilm = () => {
+    clearTimeout(waiting);
     if (told === location.href || !films().length) return;
-    if (navigator.userActivation && navigator.userActivation.isActive) return void setTimeout(tellFilm, 5500);
+    if (navigator.userActivation && navigator.userActivation.isActive) return void (waiting = setTimeout(tellFilm, 1000));
     told = location.href;
     post('film', { u: told });
   };
@@ -701,7 +704,11 @@
     return floated.paused && !floated.ended ? 'closed' : 'back';
   };
   const float = async (what) => {
-    if (what === 'look') return floating();
+    if (what === 'look') {
+      const where = floating();
+      // One that plays without a sound is watched as well; the engine tells the shell of sound only.
+      return where !== 'on' && films().some((m) => !m.paused && !m.ended) ? 'playing' : where;
+    }
     if (what === 'on') {
       const size = (m) => m.videoWidth * m.videoHeight;
       const best = players()

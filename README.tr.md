@@ -19,7 +19,7 @@ Yer imlerini, geçmişini ve parolalarını kendi cihazındaki şifreli kasada t
 </div>
 
 <!-- status:start -->
-> **Durum.** Kararlı sürüm: **KUZGUN Lykia (3.0.2)**.
+> **Durum.** Kararlı sürüm: **KUZGUN Lykia (3.0.3)**.
 <!-- status:end -->
 
 ## Neden KUZGUN?
@@ -125,12 +125,13 @@ npm --prefix e2e run all
 - Bazı ses ve video dönüştürmeleri bilgisayarında FFmpeg ister.
 - Önceden kurtarma parçası oluşturmadıysan unutulan ana parola kurtarılamaz.
 - Parolasız açılış (Standart kullanım), Windows hesabını kullanabilen herkesin KUZGUN’u da açabilmesi demektir. O hesap veya bilgisayar değişirse önceden alınmış kurtarma kodu, kasanın parolası varsa o parola gerekir. Taşınabilir sürüm her zaman parola ister.
-- Beklenmeyen bir kapanma ve YouTube’un yavaş açılması birer kişiden bildirildi, yinelenemedi. İkisi de açık: [docs/ACIK-GOREVLER.md](docs/ACIK-GOREVLER.md).
+- Bir kişinin bildirdiği beklenmeyen kapanma yinelenemedi. YouTube’da kaybolan adresin nedeni 3.0.3’te bulunup düzeltildi; yavaşlığı bildiren kişide de aynı neden miydi, doğrulanmadı. Açık kalanlar: [docs/ACIK-GOREVLER.md](docs/ACIK-GOREVLER.md).
 - Motorun SmartScreen adres denetimi, adresler Microsoft'a gitmesin diye kapalıdır; bu yüzden onun zararlı site uyarılarını almazsın.
+- Çok sayfa açılan uzun oturumlarda Windows'un yazı girişi (`ctfmon`) bellek biriktirebilir ve bu, Windows oturumu kapanınca boşalır. Ayarlar › Performans › Sayfa çizimi › Otomatik çoğu bilgisayarda önler; Optimize'ın kısıtlamaları orada yazar.
 
 ## Yol haritası
 
-Tarihsiz niyetler: Windows kod imzalama sertifikası, şifrelemenin bağımsız incelemesi, kalıcı Android imza anahtarı ve daha çok cihazda deneme, ekran okuyucu kullananlarla denemeler.
+Tarihsiz niyetler: Windows kod imzalama sertifikası, şifrelemenin bağımsız incelemesi, kalıcı Android imza anahtarı ve daha çok cihazda deneme, ekran okuyucu kullananlarla denemeler (ardından daha az bellek biriktiren sayfa çiziminin varsayılan yapılması), kalemli bilgisayarda deneme. Bilinen küçük işler: [docs/ACIK-GOREVLER.md](docs/ACIK-GOREVLER.md).
 
 ## Katkıda bulunma
 

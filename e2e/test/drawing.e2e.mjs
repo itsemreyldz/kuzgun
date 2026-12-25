@@ -30,6 +30,7 @@ describe('how pages are drawn', function () {
   let app;
   let site;
   let reader;
+  let pen;
   const row = '//section[@data-testid="settings"]//label[starts-with(normalize-space(), "Sayfa çizimi")]//select';
   const openRow = async () => {
     await app.type('#address-bar', 'kuzgun://settings');
@@ -44,18 +45,19 @@ describe('how pages are drawn', function () {
 
   before(async () => {
     site = await startSite();
-    app = await startStandalone(PASSWORD, { name: 'drawing', drawing: '', env: { KUZGUN_E2E_ASSISTED: join(process.env.TEMP, `kuzgun-e2e-reader-${process.pid}`) } });
+    app = await startStandalone(PASSWORD, { name: 'drawing', drawing: '', env: { KUZGUN_E2E_ASSISTED: join(process.env.TEMP, `kuzgun-e2e-reader-${process.pid}`), KUZGUN_E2E_PEN: join(process.env.TEMP, `kuzgun-e2e-pen-${process.pid}`) } });
     reader = join(process.env.TEMP, `kuzgun-e2e-reader-${process.pid}`);
+    pen = join(process.env.TEMP, `kuzgun-e2e-pen-${process.pid}`);
     await app.restart();
   });
   after(() => {
     app?.stop();
     site?.close();
-    if (reader) rmSync(reader, { force: true });
+    for (const file of [reader, pen]) if (file) rmSync(file, { force: true });
   });
 
   it('a new computer gets the ordinary way', async () => {
-    assert.deepEqual(await state(), { choice: 'compatible', optimized: false, next: false, assisted: false });
+    assert.deepEqual(await state(), { choice: 'compatible', optimized: false, next: false, assisted: false, pen: false });
     assert.equal(existsSync(join(app.data, 'pages.drawing')), false);
     assert.ok(engineWindows(app.pids()[0]) > 0);
   });
@@ -66,7 +68,7 @@ describe('how pages are drawn', function () {
     await until('kept', async () => (await state()).choice === 'optimized');
     assert.equal((await state()).optimized, false);
     await app.restart(() => app.click('//button[normalize-space()="Şimdi yeniden başlat"]'));
-    assert.deepEqual(await state(), { choice: 'optimized', optimized: true, next: true, assisted: false });
+    assert.deepEqual(await state(), { choice: 'optimized', optimized: true, next: true, assisted: false, pen: false });
     const page = await app.open(`${site.url}second`, '127.0.0.1');
     await until('the page', async () => (await page.evaluate('document.title')) === 'İkinci Sayfa');
     assert.equal(engineWindows(app.pids()[0]), 0);
@@ -76,7 +78,7 @@ describe('how pages are drawn', function () {
     await openRow();
     await choose('compatible');
     await app.restart(() => app.click('//button[normalize-space()="Şimdi yeniden başlat"]'));
-    assert.deepEqual(await state(), { choice: 'compatible', optimized: false, next: false, assisted: false });
+    assert.deepEqual(await state(), { choice: 'compatible', optimized: false, next: false, assisted: false, pen: false });
     assert.ok(engineWindows(app.pids()[0]) > 0);
   });
 
@@ -87,10 +89,22 @@ describe('how pages are drawn', function () {
     writeFileSync(reader, '1');
     await app.call('e2e_came_forward');
     await until('told', () => app.evaluate(`document.body.innerText.includes('Yardımcı araç açıldı')`), { timeout: 5000 });
-    assert.deepEqual(await state(), { choice: 'auto', optimized: true, next: false, assisted: true });
+    assert.deepEqual(await state(), { choice: 'auto', optimized: true, next: false, assisted: true, pen: false });
     await app.restart();
-    assert.deepEqual(await state(), { choice: 'auto', optimized: false, next: false, assisted: true });
+    assert.deepEqual(await state(), { choice: 'auto', optimized: false, next: false, assisted: true, pen: false });
     assert.ok(engineWindows(app.pids()[0]) > 0);
+  });
+
+  it('a pen holds “Automatic” back as well, and the row says so', async () => {
+    rmSync(reader, { force: true });
+    writeFileSync(pen, '1');
+    await app.call('drawing_choose', { choice: 'auto' });
+    await app.restart();
+    assert.deepEqual(await state(), { choice: 'auto', optimized: false, next: false, assisted: false, pen: true });
+    assert.ok(engineWindows(app.pids()[0]) > 0);
+    await openRow();
+    await until('said', () => app.evaluate(`document.body.innerText.includes('kalem var')`), { timeout: 5000 });
+    rmSync(pen, { force: true });
   });
 
   it('a damaged file is the ordinary way', async () => {

@@ -2,7 +2,7 @@
 import type { SVGProps } from 'react';
 import {
   ActivityIcon, AlertIcon, ClockIcon, CopyIcon, DownloadIcon, EraserIcon, EyeIcon, EyeOffIcon, FingerprintIcon, FolderIcon, GamepadIcon, GearIcon, GridIcon, KeyIcon,
-  LayersIcon, LockIcon, MaximizeIcon, MiniIcon, MoonIcon, NoteIcon, PaletteIcon, PipIcon, PlusIcon, PuzzleIcon, QrIcon, RefreshIcon, RingIcon, ScanIcon, SearchIcon, ShieldIcon, SparkIcon, SplitIcon, StarIcon,
+  LayersIcon, LockIcon, MaximizeIcon, MiniIcon, MinimizeIcon, MoonIcon, NoteIcon, PaletteIcon, PipIcon, PlusIcon, PuzzleIcon, QrIcon, RefreshIcon, RingIcon, ScanIcon, SearchIcon, ShieldIcon, SparkIcon, SplitIcon, StarIcon,
   SyncIcon, TrashIcon, UserIcon, VolumeIcon,
 } from '../../components/icons';
 import { openTabOverview } from '../../components/TabOverview';
@@ -50,6 +50,11 @@ const RUNNERS: Record<ActionId, Runner> = {
   theme: { icon: PaletteIcon, run: (s) => s.setThemeOpen(true) },
   player: { icon: PipIcon, run: (s) => s.pressPlayer() },
   mini: { icon: MiniIcon, run: (s) => s.setMini(true) },
+  find: { icon: SearchIcon, run: (s) => s.findInPage() },
+  print: { icon: NoteIcon, run: (s) => s.printPage() },
+  zoom_in: { icon: PlusIcon, run: (s) => s.zoomPage('in') },
+  zoom_out: { icon: MinimizeIcon, run: (s) => s.zoomPage('out') },
+  zoom_reset: { icon: MaximizeIcon, run: (s) => s.zoomPage('reset') },
   page_tools: panel(ScanIcon, 'page'),
   summarize: { icon: SparkIcon, run: (s) => s.summarize() },
   media: panel(VolumeIcon, 'media'),

@@ -53,9 +53,11 @@ pub use addons::{Report, sync_extensions};
 mod transfers;
 use transfers::*;
 pub use transfers::{pause_download, release_download};
+mod everyday;
+pub use everyday::{find, forget_sizes, print, zoom, Zoom};
 mod pageops;
 use pageops::*;
-pub use pageops::{reload, empty, on_devtools_event, print_pdf, try_suspend, page_process, process_memory, set_muted, evaluate, devtools, set_force_dark, capture_png, set_memory_low, is_playing_audio, favicon, list_processes, prefer_light, process_time};
+pub use pageops::{reload, title, empty, on_devtools_event, print_pdf, try_suspend, page_process, process_memory, set_muted, evaluate, devtools, set_force_dark, capture_png, set_memory_low, is_playing_audio, favicon, list_processes, prefer_light, process_time};
 
 #[link(name = "user32")]
 extern "system" {
@@ -91,6 +93,10 @@ pub struct Hooks {
     pub emit: Box<dyn Fn(PaneEvent) + Send>,
     /// A navigation turned out not to replace the document (it became a download).
     pub document_kept: Box<dyn Fn(String) -> u32 + Send>,
+    /// The last navigation ended without a new page.
+    pub stayed: Box<dyn Fn() + Send>,
+    /// Whether a window asked for at this address is a message of the page to the shell; if so it was heard.
+    pub message: Box<dyn Fn(&str) -> bool + Send>,
     /// The shield logged something new.
     pub shield_changed: Box<dyn Fn() + Send>,
     pub downloads_changed: Box<dyn Fn() + Send>,
@@ -210,6 +216,7 @@ pub fn attach_and_load(
         load_state(&core, &hooks)?;
         sound(&core, &hooks)?;
         fullscreen(&core, &hooks)?;
+        everyday::zooming(&controller, &core, &hooks)?;
         process_failed(&core, &hooks)?;
         page_menu(&core, &environment_version, &hooks)?;
         if let Some(profile) = &hooks.identity {
@@ -319,7 +326,7 @@ unsafe fn keyboard_and_focus(
     let keys = hooks.clone();
     let page = core.clone();
     controller.add_AcceleratorKeyPressed(
-        &AcceleratorKeyPressedEventHandler::create(Box::new(move |_, args| {
+        &AcceleratorKeyPressedEventHandler::create(Box::new(move |controller, args| {
             let Some(args) = args else { return Ok(()) };
             let mut kind = COREWEBVIEW2_KEY_EVENT_KIND::default();
             args.KeyEventKind(&mut kind)?;
@@ -342,7 +349,12 @@ unsafe fn keyboard_and_focus(
                 shortcuts::Pressed::Swallow => args.SetHandled(true)?,
                 // A preview above the page closes; whatever the page does with the key happens too.
                 shortcuts::Pressed::Pass if key == 0x1B && keys.id.starts_with(panes::PREVIEW) => (keys.emit)(PaneEvent::Escape { id: keys.id.clone() }),
-                shortcuts::Pressed::Pass => {}
+                shortcuts::Pressed::Pass => {
+                    if let (Some(zoom), Some(controller)) = (everyday::zoom_key(key, held(0x11), held(0x10), held(0x12)), controller) {
+                        args.SetHandled(true)?;
+                        everyday::zoom_by_key(&controller, &keys, zoom)?;
+                    }
+                }
             }
             Ok(())
         })),
@@ -369,6 +381,9 @@ unsafe fn popups(core: &ICoreWebView2, hooks: &Shared) -> windows_core::Result<(
             let mut user = BOOL::default();
             args.IsUserInitiated(&mut user)?;
             let url = wide_string(|p| args.Uri(p))?;
+            if (hooks.message)(&url) {
+                return Ok(());
+            }
             let top = (hooks.top_url)();
             // VK_CONTROL and VK_SHIFT as they are now: the page, not this window, has the keyboard.
             let held = |vk: i32| GetAsyncKeyState(vk) < 0;
@@ -443,7 +458,8 @@ unsafe fn fullscreen(core: &ICoreWebView2, hooks: &Shared) -> windows_core::Resu
 
 /// What a failed engine process means for the page: `Some(frozen)` when this page is lost.
 /// A sub-frame's renderer, the graphics process and helpers are restarted by the engine itself;
-/// a lost browser process takes every page, including the interface, and needs a new webview.
+/// a lost browser process takes all its pages: with the interface among them KUZGUN starts anew (`interface_lost`),
+/// else it was the engine of one account or tunnel, and its tabs need new webviews (`gone`).
 fn lost_page(kind: COREWEBVIEW2_PROCESS_FAILED_KIND) -> Option<bool> {
     match kind {
         COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED => Some(false),
@@ -460,6 +476,14 @@ fn failed_part(kind: COREWEBVIEW2_PROCESS_FAILED_KIND) -> &'static str {
         COREWEBVIEW2_PROCESS_FAILED_KIND_FRAME_RENDER_PROCESS_EXITED => "frame",
         COREWEBVIEW2_PROCESS_FAILED_KIND_GPU_PROCESS_EXITED => "gpu",
         _ => "helper",
+    }
+}
+
+/// The same for KUZGUN's own screen: a frozen interface is not a frozen page.
+fn failed_part_of_interface(kind: COREWEBVIEW2_PROCESS_FAILED_KIND) -> &'static str {
+    match failed_part(kind) {
+        "page" => "interface",
+        part => part,
     }
 }
 
@@ -481,8 +505,13 @@ unsafe fn how_it_failed(args: &ICoreWebView2ProcessFailedEventArgs) -> String {
     format!("{why} {code:#x}")
 }
 
-unsafe fn note_failure(args: &ICoreWebView2ProcessFailedEventArgs, kind: COREWEBVIEW2_PROCESS_FAILED_KIND) {
-    crate::health::note(failed_part(kind), &how_it_failed(args));
+unsafe fn note_failure(args: &ICoreWebView2ProcessFailedEventArgs, kind: COREWEBVIEW2_PROCESS_FAILED_KIND, part: &str) {
+    let how = how_it_failed(args);
+    if kind == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE {
+        crate::health::note_freeze(part, &how);
+    } else {
+        crate::health::note(part, &how);
+    }
 }
 
 /// Tell the UI when this page's process ends or stops answering, so only this tab shows it.
@@ -494,9 +523,10 @@ unsafe fn process_failed(core: &ICoreWebView2, hooks: &Shared) -> windows_core::
             let Some(args) = args else { return Ok(()) };
             let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
             args.ProcessFailedKind(&mut kind)?;
-            note_failure(&args, kind);
-            if let Some(frozen) = lost_page(kind) {
-                (hooks.emit)(PaneEvent::Crashed { id: hooks.id.clone(), frozen });
+            note_failure(&args, kind, failed_part(kind));
+            let gone = kind == COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED;
+            if let Some(frozen) = lost_page(kind).or(gone.then_some(false)) {
+                (hooks.emit)(PaneEvent::Crashed { id: hooks.id.clone(), frozen, gone });
             }
             Ok(())
         })),
@@ -511,11 +541,7 @@ pub fn watch_interface(platform: &PlatformWebview, lost: impl Fn(bool) + 'static
         let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
         // SAFETY: the engine passes live arguments to its own handler.
         unsafe { args.ProcessFailedKind(&mut kind)? };
-        if lost_interface(kind) == Some(false) {
-            crate::health::note("interface", &unsafe { how_it_failed(&args) });
-        } else {
-            unsafe { note_failure(&args, kind) };
-        }
+        unsafe { note_failure(&args, kind, failed_part_of_interface(kind)) };
         if let Some(engine_gone) = lost_interface(kind) {
             lost(engine_gone);
         }
@@ -557,5 +583,14 @@ mod tests {
         assert_eq!(lost_interface(COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED), Some(false));
         assert_eq!(lost_interface(COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE), None);
         assert_eq!(lost_interface(COREWEBVIEW2_PROCESS_FAILED_KIND_GPU_PROCESS_EXITED), None);
+    }
+
+    #[test]
+    fn a_frozen_interface_is_not_noted_as_a_frozen_page() {
+        assert_eq!(failed_part_of_interface(COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE), "interface");
+        assert_eq!(failed_part_of_interface(COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED), "interface");
+        assert_eq!(failed_part_of_interface(COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED), "engine");
+        assert_eq!(failed_part_of_interface(COREWEBVIEW2_PROCESS_FAILED_KIND_GPU_PROCESS_EXITED), "gpu");
+        assert_eq!(failed_part(COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE), "page");
     }
 }

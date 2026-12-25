@@ -63,6 +63,16 @@ const PAGE_TEXTS: [&str; 11] = [
 
 /// `(Turkish, [en, de, ru, es, fr])`.
 const TABLE: &[(&str, [&str; 5])] = &[
+    (
+        "KUZGUN’un ekranını çizen motor kısa sürede üç kez durdu; bu yüzden kendiliğinden yeniden başlatılmıyor.\n\nKasanız kilitlendi, verileriniz yerinde. Bilgisayarı yeniden başlatmak veya ekran kartı sürücüsünü güncellemek yardımcı olabilir.",
+        [
+            "The engine that draws KUZGUN stopped three times within a short while, so it is not being started again by itself.\n\nYour vault is locked and your data is where it was. Restarting the computer or updating the graphics driver may help.",
+            "Die Engine, die KUZGUN darstellt, ist in kurzer Zeit dreimal ausgefallen und wird deshalb nicht mehr von selbst neu gestartet.\n\nIhr Tresor ist gesperrt, Ihre Daten sind unverändert vorhanden. Ein Neustart des Computers oder ein neuer Grafiktreiber kann helfen.",
+            "Движок, который рисует окно KUZGUN, за короткое время остановился три раза, поэтому сам он больше не запускается.\n\nХранилище заблокировано, данные на месте. Может помочь перезагрузка компьютера или обновление драйвера видеокарты.",
+            "El motor que dibuja KUZGUN se ha detenido tres veces en poco tiempo, así que ya no se reinicia solo.\n\nSu caja fuerte está bloqueada y sus datos siguen en su sitio. Reiniciar el equipo o actualizar el controlador gráfico puede ayudar.",
+            "Le moteur qui affiche KUZGUN s’est arrêté trois fois en peu de temps ; il n’est donc plus relancé automatiquement.\n\nVotre coffre est verrouillé et vos données sont intactes. Redémarrer l’ordinateur ou mettre à jour le pilote graphique peut aider.",
+        ],
+    ),
     ("KUZGUN’u göster", ["Show KUZGUN", "KUZGUN anzeigen", "Показать KUZGUN", "Mostrar KUZGUN", "Afficher KUZGUN"]),
     ("Yeni sekme", ["New tab", "Neuer Tab", "Новая вкладка", "Nueva pestaña", "Nouvel onglet"]),
     ("Gizli pencere", ["Private window", "Privates Fenster", "Приватное окно", "Ventana privada", "Fenêtre privée"]),

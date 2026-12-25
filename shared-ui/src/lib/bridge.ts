@@ -4,7 +4,7 @@
 
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-import { siteCalls, smallCalls } from './bridgeParts';
+import { everydayCalls, siteCalls, smallCalls } from './bridgeParts';
 import { call, toCmdError } from './ipc';
 import { usageCalls } from './usageCalls';
 import type {
@@ -136,6 +136,7 @@ export async function userMedia(constraints: MediaStreamConstraints): Promise<Me
 
 export const bridge = {
   ...siteCalls,
+  ...everydayCalls,
   ...smallCalls,
   appInfo: () => call<AppInfo>('app_info'),
   langSet: (lang: string) => call<void>('lang_set', { lang }),
@@ -259,6 +260,7 @@ export const bridge = {
   downloadRemove: (id: number) => call<void>('download_remove', { id }),
   downloadSave: (id: number) => call<string>('download_save', { id }),
   downloadReveal: (id: number) => call<void>('download_reveal', { id }),
+  downloadOpen: (id: number) => call<boolean>('download_open', { id }),
   onDownloadsChanged: (cb: () => void): Promise<UnlistenFn> => listen('kuzgun://downloads', () => cb()),
 
   /** Resolve a host ahead of navigation (DNS warm-up). */
@@ -299,7 +301,7 @@ export const bridge = {
   onPaneEvent: (cb: (e: PaneEvent) => void): Promise<UnlistenFn> => listen<PaneEvent>('kuzgun://pane', (e) => cb(e.payload)),
   /** Back / forward / reload inside one page webview. */
   paneHistory: (id: string, action: 'back' | 'forward' | 'reload') => call<void>('pane_history', { id, action }),
-  paneFloat: (id: string, what: 'on' | 'off' | 'end' | 'look') => call<'on' | 'off' | 'none' | 'refused' | 'closed' | 'back'>('pane_float', { id, what }),
+  paneFloat: (id: string, what: 'on' | 'off' | 'end' | 'look') => call<'on' | 'off' | 'none' | 'refused' | 'closed' | 'back' | 'playing'>('pane_float', { id, what }),
   /** The small player of a page: only look, press (out or back), or one video by its number. */
   panePlayer: (id: string, film: number | null, look = false) => call<PlayerAnswer>('pane_player', { id, film, look }),
   panesAudible: () => call<string[]>('panes_audible'),

@@ -2,6 +2,36 @@
 
 What changed for the people who use KUZGUN. The full notes of a version, in Turkish and English, are in [`releases/`](releases/) and on its [release page](https://github.com/itsemreyldz/kuzgun/releases).
 
+## 3.0.3
+
+Full notes: [releases/3.0.3.md](releases/3.0.3.md)
+
+### Security
+- The guard of a copied payment address puts it back as often as it is swapped in the seconds after the copy, tries again when the clipboard is held shut, and says so when another program wins.
+
+### Fixed
+- A new address or a pressed link is no longer lost while the page in front reports to KUZGUN; this was seen most on YouTube.
+- A site with unsaved text no longer asks "Leave site?" when nobody is leaving it.
+- When a new address brings no page, the address bar goes back to the page that is there.
+- The page behind a tool window no longer turns black at times: its picture is waited for.
+- Notes about unexpected stops tell the program, the interface and a page apart, are written once for each freeze, and carry the failure code, the library and the time the run was last seen.
+- An address given to a page whose site forbids new windows arrives too.
+- KUZGUN no longer starts itself again without end when its engine keeps stopping; it asks after the third time in two minutes.
+- A tab with an engine of its own (another account, a tunnel) says so when that engine stops, and comes back on reload.
+- A video that plays without a sound keeps its tab awake.
+- Moving between many tabs is far quicker, and the memory it left behind is gone.
+- In Windows' high contrast the switches, the chosen option and the field in use can be seen.
+- Tab names and the name in the address field use the room beside them.
+- The upper edge of the shelf on the new tab no longer turns into a lighter or darker strip at times.
+- The shortcut on a menu's highlighted line, and the way on past a security warning, stay readable under the pointer.
+
+### Added
+- Page size (Ctrl and + − 0, or the menu), find in page and print have a place in the menu.
+- A finished download says that it is temporary; closing asks before unsaved files are deleted.
+- A saved file can be opened from Downloads, and several can be saved with one press.
+- The first suggestion says what Enter will do; the offline page offers the copy you kept.
+- Page drawing names the limits of Optimized one by one; Automatic also keeps the compatible way where there is a pen.
+
 ## 3.0.2
 
 Full notes: [releases/3.0.2.md](releases/3.0.2.md)

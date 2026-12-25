@@ -1,0 +1,52 @@
+/* Windows' own high contrast: the engine takes every colour that is not a system colour away. What told its state by
+   colour alone says it here with the system's colours, and samples of a colour keep theirs. */
+@media (forced-colors: active) {
+  .kz-switch {
+    outline: 1px solid ButtonText;
+  }
+  .kz-switch > span {
+    background-color: ButtonText;
+  }
+  .kz-switch[aria-checked='true'] {
+    background-color: Highlight;
+  }
+  .kz-switch[aria-checked='true'] > span {
+    background-color: HighlightText;
+  }
+  .kz-switch:disabled {
+    outline-color: GrayText;
+  }
+  .kz-switch:focus-visible {
+    outline: 3px solid Highlight;
+    outline-offset: 2px;
+  }
+
+  /* The dot of a choice, the fill of a bar. */
+  .bg-accent:empty {
+    background-color: Highlight;
+  }
+  label.border-accent,
+  .kz-dot:is([data-on], :has(input:checked)),
+  :is([aria-current='true'], [aria-pressed='true'], [role='radio'][aria-checked='true'], [role='option'][aria-selected='true']) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  /* Fields say that they are in use by a shadow or the colour of their edge, and both are taken away. */
+  :is(input, select, textarea):focus-visible {
+    outline: 2px solid Highlight !important;
+    outline-offset: 1px;
+  }
+
+  /* Samples: a theme or a colour is chosen by looking at it. */
+  .kz-swatch-tile,
+  .kz-dot > span {
+    forced-color-adjust: none;
+  }
+
+  /* The site's name stands over the field's own text, which stays unseen until the field is used. */
+  .kz-address:not(:focus-within) input[data-dressed],
+  .kz-address[data-resting]:not(:hover, :focus-within) input {
+    forced-color-adjust: none;
+  }
+}

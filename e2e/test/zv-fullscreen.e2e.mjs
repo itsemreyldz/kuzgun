@@ -1,3 +1,4 @@
+// Needs the desktop to itself: it presses real keys, which Windows gives to the window in front.
 // A page that goes full screen has the whole window; the interface comes back when it leaves.
 // Runs without WebDriver (see standalone.mjs).
 import assert from 'node:assert/strict';
