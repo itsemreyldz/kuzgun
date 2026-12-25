@@ -1,3 +1,4 @@
+// Needs the desktop to itself: it presses real keys, which Windows gives to the window in front.
 // What everybody expects of a browser, in the real window: larger and smaller pages, the search bar and the print
 // preview from the menu, and a question before closing deletes a file. Runs without WebDriver (see standalone.mjs).
 import assert from 'node:assert/strict';
