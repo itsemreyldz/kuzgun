@@ -38,13 +38,11 @@ describe('KUZGUN desktop — the notes about unexpected stops', function () {
     assert.ok(await app.evaluate(`!!document.querySelector('#address-bar')`), 'it answers again, and nothing was closed');
   });
 
-  it('knows a program that broke from one that was cut off, by what Windows wrote', async () => {
+  it('knows a program that broke from one that was cut off, by the line it left', async () => {
     rmSync(join(app.data, 'crash.txt'), { force: true });
     const [pid] = app.pids();
     app.call('e2e_break').catch(() => {});
     await until('the end of the program', () => !app.pids().includes(pid), { timeout: 30000 });
-    // Windows writes the entry when its own report is done.
-    await sleep(3000);
     await app.restart(undefined, { crash: true });
     const [line] = await until('the note', () => (notes().length ? notes() : null), { timeout: 10000 });
     assert.match(line, /^\d{4}-\d\d-\d\d \d\d:\d\d \| \d+\.\d+\.\d+[^|]* \| program \| crashed 0xc0000005 in \w+\.(dll|exe)$/i);
