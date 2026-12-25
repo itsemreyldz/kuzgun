@@ -19,7 +19,7 @@ Yer imlerini, geçmişini ve parolalarını kendi cihazındaki şifreli kasada t
 </div>
 
 <!-- status:start -->
-> **Durum.** Kararlı sürüm: **KUZGUN Lykia (3.0.1)**.
+> **Durum.** Kararlı sürüm: **KUZGUN Lykia (3.0.2)**.
 <!-- status:end -->
 
 ## Neden KUZGUN?
@@ -55,7 +55,7 @@ Uygulama içi güncellemeler Ed25519 imzasıyla denetlenir ve ancak sen onaylay�
 <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="website/assets/shots/tr-dark/shield-960.webp"><img src="website/assets/shots/tr-light/shield-960.webp" alt="Bir sayfanın üstünde Kalkan kartı"></picture><br><b>Kalkan.</b> Bulunduğun sitenin durdurulan izleyicileri, izinleri ve verisi tek kartta.</td>
 </tr>
 <tr>
-<td><picture><source media="(prefers-color-scheme: dark)" srcset="website/assets/shots/tr-dark/lock-960.webp"><img src="website/assets/shots/tr-light/lock-960.webp" alt="Kasanın kilit ekranı"></picture><br><b>Kasa.</b> Parolalar, kodlar, notlar ve belgeler; iki kopya, beş anlık görüntü ve isteğe bağlı kurtarma parçaları.</td>
+<td><picture><source media="(prefers-color-scheme: dark)" srcset="website/assets/shots/tr-dark/lock-960.webp"><img src="website/assets/shots/tr-light/lock-960.webp" alt="Kasanın kilit ekranı"></picture><br><b>Kasa.</b> Ana parolayla veya Windows hesabınla açılan parolalar, kodlar, notlar ve belgeler; iki kopya, beş anlık görüntü ve isteğe bağlı kurtarma parçaları.</td>
 <td><picture><source media="(prefers-color-scheme: dark)" srcset="website/assets/shots/tr-dark/draw-960.webp"><img src="website/assets/shots/tr-light/draw-960.webp" alt="Örnek bir faturanın satırları karartılmış çizim düzenleyicisi"></picture><br><b>Çizim ve PDF.</b> Resim ve PDF'leri işaretle. Karartılan yazı dışa aktarılan dosyada bulunmaz.</td>
 </tr>
 </table>
@@ -124,6 +124,8 @@ npm --prefix e2e run all
 - Eklentiler: Manifest V3'ün bir bölümü çalışır. Eklenti mağazası ve otomatik güncelleme yoktur; bir sitede izin verdiğin eklenti orada yazdıklarını okuyabilir.
 - Bazı ses ve video dönüştürmeleri bilgisayarında FFmpeg ister.
 - Önceden kurtarma parçası oluşturmadıysan unutulan ana parola kurtarılamaz.
+- Parolasız açılış (Standart kullanım), Windows hesabını kullanabilen herkesin KUZGUN’u da açabilmesi demektir. O hesap veya bilgisayar değişirse önceden alınmış kurtarma kodu, kasanın parolası varsa o parola gerekir. Taşınabilir sürüm her zaman parola ister.
+- Beklenmeyen bir kapanma ve YouTube’un yavaş açılması birer kişiden bildirildi, yinelenemedi. İkisi de açık: [docs/ACIK-GOREVLER.md](docs/ACIK-GOREVLER.md).
 - Motorun SmartScreen adres denetimi, adresler Microsoft'a gitmesin diye kapalıdır; bu yüzden onun zararlı site uyarılarını almazsın.
 
 ## Yol haritası
