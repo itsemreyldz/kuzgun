@@ -54,7 +54,7 @@ e-posta, telefon ve adres bulma), `proof` (sayfa kanıtının bildirimi, imzası
 modeller ve donanıma göre öneri), `mesh` (iki cihaz arası açık kalan şifreli köprünün protokolü; `mesh/handoff` KUZGUN Drop: sekme, metin ve dosya gönderme kuralları), `addons`
 (kapalı gelen yerleşik eklentiler: fiyat, odak, kaynakça, sızıntı, piyasa, tünel; sayfa betikleri `addons/*.js`),
 `sdk` (üçüncü taraf araç/tema paketleri ve mağaza listesi; örnekler `store/`, dizin `node scripts/store-index.mjs`),
-`report` (kişisel veri çıkarılan hata raporu), `shares` (Shamir parçalarıyla parola kurtarma), `launcher` (hızlı çubuğun kasa araması), `rollback` (önceki sürüme
+`device_key` (kendiliğinden açılan kasanın anahtar dosyası ve kurtarma kodu), `report` (kişisel veri çıkarılan hata raporu), `shares` (Shamir parçalarıyla parola kurtarma), `launcher` (hızlı çubuğun kasa araması), `rollback` (önceki sürüme
 dönerken kasayı o sürümün okuyabileceği hale getirme), `keymap` (kısayol ve tek tuş atama kuralları;
 arayüz eşi `shared-ui/src/lib/shortcuts.ts`).
 
@@ -85,7 +85,7 @@ Kasa şeması değişince Android ve iOS modelleri de güncellenir; yoksa mobild
   köprüsü; pano yalnız anahtarı açıkken dinlenir), `addons.rs` (eklenti komutları; `addons/online.rs` internete
 soran ikisi), `panes/route.rs` (tünelli sayfanın motor ayarları), `sandbox.rs` (dış araçların yorumlayıcısı:
 QuickJS ve wasmi), `sdk.rs` (paket ve mağaza komutları), `launcher.rs` (Alt+Space ve `spotlight` penceresi),
-`shares.rs` (kurtarma parçası komutları), `health.rs` (süreç ölçümü, arka plan işini durdurma, hata raporu), `popup.rs` (menü ve komut paleti pencereleri), `autolock.rs` (otomatik kasa kilidi, `session.bin`), `appearance.rs` (tema kipi işareti), `tint.rs` (site rengi), `drawing.rs` (sayfaların çizim kipi), `mesh/dropbox.rs` (KUZGUN Drop gelen kutusu).
+`shares.rs` (kurtarma parçası komutları), `health.rs` (süreç ölçümü, arka plan işini durdurma, hata raporu), `popup.rs` (menü ve komut paleti pencereleri), `autolock.rs` (otomatik kasa kilidi, `session.bin`), `appearance.rs` (tema kipi işareti), `tint.rs` (site rengi), `drawing.rs` (sayfaların çizim kipi), `usage.rs` (Standart ve Korumalı kullanım, kurtarma kodu), `guest.rs` (misafir oturumu), `holding.rs` (sayfası kapanan veya kilitte süren indirmeler), `mesh/dropbox.rs` (KUZGUN Drop gelen kutusu).
 * Sayfa betikleri webview oluşturulurken sabitlenir: ayar değişikliği yeni açılan sayfalarda geçerlidir.
 
 ### Bozulmaması gerekenler (her biri gerçek bir hatadan)
@@ -302,6 +302,22 @@ QuickJS ve wasmi), `sdk.rs` (paket ve mağaza komutları), `launcher.rs` (Alt+Sp
 * Beklenmeyen kapanma notu en çok 12 kayıttır, yalnız tür, saat ve sürüm tutar; adres, başlık ve yol yazılmaz. Kapatma işareti `crash_notes.off`'tur.
 * Sessiz veya `/P` kurulum dil sormaz: hatırlanan dil, yoksa Windows'un dili kullanılır (`hooks.nsh`, `MUI_LANGDLL_DISPLAY`).
 * Yayımlanan güncelleme `e2e/scripts/live-update.ps1` ile temiz Windows'ta NSIS, sessiz NSIS ve MSI için ayrı yürünür (`live-update.yml`).
+
+### 3.0.2'de eklenenler (her biri gerçek bir hatadan veya bir kararından)
+
+* Kullanım modu ayar değildir, dosyalardan okunur: kasanın şimdiki anahtarına ait bir `device.bin` varsa Standart, yoksa Korumalı. Şema değişmez.
+  Korumalıya geçiş kasaya her zaman yeni anahtar verir (eski `device.bin` kopyaları işe yaramaz); her geçiş tek atomik adımdır. Var olan kasanın
+  modu kendiliğinden değişmez; 3.0.1'deki "oturum" kilidi (`session.bin`) olduğu gibi sürer.
+* Anahtar Windows DPAPI ile hesaba kilitlenir; parola sorulmaması bu Windows hesabını kullanan herkese kasayı açar ve arayüz bunu seçimden önce söyler.
+  Taşınabilir kopyada Standart yoktur (testte `KUZGUN_E2E_STANDARD` açar). Başka hesapta parola, yoksa kurtarma kodu istenir; ikisi de yoksa kasa
+  silinmez, `vault-kenarda-N` adıyla ayrılır.
+* Parolasız kasayı 3.0.1 ve öncesi açamaz; geri dönüş önce Korumalıya geçmeyi ister.
+* Misafir ayrı süreçtir (`--guest`, `guest/<32 hane>`): anahtarı diske yazılmaz, bütün sayfaları gizlidir, komutları `may_call` listesiyle sınırlıdır. Yeni
+  bir komut sahibin verisine veya bilgisayara dokunuyorsa oraya eklenir. Windows hesabını ayırmaz ve arayüz bunu söyler.
+* Süren indirmesi olan webview kapatılmaz, boşaltılıp gizlenir (`holding.rs`): kapatılırsa motor dosyayı yazar ama sonucu kimseye bildirmez. Gizli, geçici ve
+  tünelli sayfanın indirmesi kilidi geçmez. Kilit seçimi kasa dışındadır (`downloads.lock`), çünkü kasa kilitliyken okunur.
+* Windows bildirimi izlenen sayfanın, değerin veya araştırma konusunun adını taşımaz: Windows bildirimleri saklar.
+* Pencere testleri tam ekran bir oyun açıkken koşulmaz: KUZGUN oyun moduna geçer, testler yanlış yere düşer, gerçek tuşlar oyuna gidebilir.
 
 ## 3. Tasarım sistemi — "Lykia"
 

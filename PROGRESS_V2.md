@@ -189,6 +189,15 @@ cihazda elle denenmedi (uygulama `FLAG_SECURE` olduğu için ekran görüntüsü
 hedefine ulaşmadı (kilit ekranı 287 ms, motorun pencere kurulumu ~215 ms); popup e2e testleri başka bir uygulama öne geçerse
 kendiliğinden kapanan popup yüzünden bilgisayar kullanılırken sahte hata verebilir.
 
+## 3.0.2 (dal `lykia/3.0.2`, gönderilmedi, etiket atılmadı)
+
+- [x] Çekirdek: cihaz anahtarı, kurtarma kodu, atomik mod geçişi
+- [x] Kabuk: Standart, Korumalı, misafir; kilitte süren, duraklayan veya iptal edilen indirme
+- [x] Arayüz: üç adımlı ilk açılış, Kullanım modu, İndirmeler ayarı, altı dil
+- [x] Pencere testleri: `zz-usage` 8/8, `zz-guest` 4/4, `zz-transfer` 7/7, `zz-first` 4/4, `zz-day` 3/3
+- [ ] Tam pencere paketi (ilk koşu bilgisayarda tam ekran oyun açıkken yapıldı, geçersiz sayıldı)
+- [ ] 3.0.1'den geçiş (`e2e/scripts/from-three.mjs`), ikiz kurulum, açılış ve bellek ölçümü
+
 ## Bilinen engeller ve bu bilgisayarın durumu
 
 `node scripts/doctor.mjs` güncel durumu verir. 2026-12-09'da:

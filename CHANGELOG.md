@@ -2,6 +2,26 @@
 
 What changed for the people who use KUZGUN. The full notes of a version, in Turkish and English, are in [`releases/`](releases/) and on its [release page](https://github.com/itsemreyldz/kuzgun/releases).
 
+## 3.0.2
+
+Full notes: [releases/3.0.2.md](releases/3.0.2.md)
+
+### Added
+- Standard use opens without a password: the vault stays encrypted and its key is sealed by Windows for the account.
+- A recovery code for a vault that opens by itself, and a guest window with a temporary vault of its own.
+- Pausing and resuming downloads, with a warning where the site cannot resume.
+- Settings › Downloads: what happens to downloads when the vault locks.
+
+### Changed
+- The first setup takes three steps; appearance, privacy level and import are offered at the end.
+
+### Fixed
+- A download whose tab closed, or during which the vault locked, no longer stays "active" for ever.
+
+### Security
+- Windows notices name neither a watched page nor a research topic.
+- Changing from Standard to Protected use gives the vault a new key.
+
 ## 3.0.1
 
 Full notes: [releases/3.0.1.md](releases/3.0.1.md)

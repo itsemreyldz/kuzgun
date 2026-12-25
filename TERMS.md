@@ -1,6 +1,6 @@
 # Kullanım Şartları — KUZGUN
 
-Son güncelleme: 7 Aralık 2026
+Son güncelleme: 25 Aralık 2026
 
 ## 1. Lisans
 
@@ -57,6 +57,8 @@ taahhüt etmez.
 Yasaların izin verdiği ölçüde ve AGPL-3.0'ın 16. maddesine uygun olarak, geliştiriciler
 yazılımın kullanımından veya kullanılamamasından doğan zararlardan (veri kaybı dahil) sorumlu
 tutulamaz. Kasa yedeği almak sizin sorumluluğunuzdadır; unutulan ana parola kurtarılamaz.
+Standart kullanımda kasa Windows hesabınıza bağlıdır: hesabınızı veya bilgisayarınızı değiştirirseniz ve kurtarma kodunuz
+ya da yedeğiniz yoksa kasa açılamaz.
 
 ## 5. Uygulanacak hukuk
 

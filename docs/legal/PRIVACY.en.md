@@ -1,6 +1,6 @@
 # Privacy Policy — KUZGUN
 
-Last updated: 24 December 2026
+Last updated: 25 December 2026
 
 This is a translation. If it differs from the [Turkish original](../../PRIVACY.md), the Turkish text applies.
 
@@ -14,7 +14,10 @@ A browser still connects to the network. Every connection that KUZGUN **makes it
 
 | Data | Where | Protection |
 |---|---|---|
-| Bookmarks (with their notes and card covers), history, session, postponed tabs, Quick Dock list, sites you pinned to the home page and news feed addresses, daily block counts, settings, site exceptions, lists of sites to clear on closing and of addresses you block, the address you gave for e-mail aliases, CSS and JavaScript you wrote for sites, work canvas boards (notes, quotations, tables, addresses), workflows you saved, research topics and the last 30 reports, records of the built-in add-ons (product prices, bibliography, flash cards, sites closed during focus, feed addresses read, your portfolio, tunnel addresses), tools and themes you installed from the store or a file, hardware profile seed | Vault file | Argon2id + XChaCha20-Poly1305. The master password cannot be recovered. |
+| Bookmarks (with their notes and card covers), history, session, postponed tabs, Quick Dock list, sites you pinned to the home page and news feed addresses, daily block counts, settings, site exceptions, lists of sites to clear on closing and of addresses you block, the address you gave for e-mail aliases, CSS and JavaScript you wrote for sites, work canvas boards (notes, quotations, tables, addresses), workflows you saved, research topics and the last 30 reports, records of the built-in add-ons (product prices, bibliography, flash cards, sites closed during focus, feed addresses read, your portfolio, tunnel addresses), tools and themes you installed from the store or a file, hardware profile seed | Vault file | XChaCha20-Poly1305. In Protected use the key is made from your master password with Argon2id; the master password cannot be recovered. In Standard use the next row applies. |
+| If you choose Standard use, the key of the vault (`device.bin`) | Vault folder | Locked to your Windows account by the data protection of Windows (DPAPI). Anyone who can use that account, and any program that runs in it, can open the vault. Deleted when you change to Protected use, and the vault then gets a new key. |
+| If you make a recovery code, a second copy of the vault key (`device-code.bin`) | Vault folder | Encrypted with the code. The code is not stored; it is shown only when it is made. A new code, or changing to Protected use, makes the old one worthless. |
+| Temporary data of a guest session | A separate folder per session in the app data folder (`guest`) | Does not open the owner’s vault. Pages open as private ones; the folder is deleted when the session ends or, if it was cut off, at the next start of KUZGUN. Files the guest saved stay. |
 | Passwords you save, user names, verification keys, encrypted notes, payment cards (the security code is not stored), passkeys you create in KUZGUN and the key that signs proof files | Vault file | The same encryption. Cannot be read while the vault is locked. |
 | The vault of the second (decoy) password, if you set one up | A separate vault folder | The same encryption. Someone who examines the disk can see that there is a second vault. |
 | A `.kuzgun-sync` file you export | The place you choose | XChaCha20-Poly1305 with a one-time code. KUZGUN does not delete the file. |
@@ -35,7 +38,8 @@ A browser still connects to the network. Every connection that KUZGUN **makes it
 | The volume serial number and name of a USB key, if you set one | App data folder (`usbkey.json`) | **Not encrypted**: it must be recognised while the vault is locked. Deleted when you remove the key. Nothing is written to the drive. |
 | The interface language you choose | App data folder (`language.txt`) | **Not encrypted**, so that the lock screen opens in that language too. Contains only the language code. |
 | Cookies and site data of tunnelled tabs | A separate, temporary profile per proxy in the app data folder | Your Windows user account. **Not encrypted** with the vault. Deleted at the next start of KUZGUN and by "Clear session". |
-| Downloads you did not save | Session cache | Deleted when the session is cleared. |
+| Downloads you did not save | Session cache | **Not encrypted**. Deleted when the session is cleared. When the vault locks, downloads of ordinary tabs go on unless you change that; the lock screen does not show their names. Those of private tabs are cancelled. |
+| What happens to downloads when the vault locks | App data folder (`downloads.lock`) | **Not encrypted**: contains only the choice "pause" or "cancel". |
 | Files you download and choose to "Save" | The place you choose | KUZGUN no longer manages them. |
 | What you save in the Studio: PDF copies, CSV and JSON tables, screen recordings, proof files | The place you choose | **Not encrypted**. A proof file contains the page itself and its picture. A screen recording that is not saved is only in memory and is dropped when the vault locks. |
 | Models you download from the model hub and the program that runs them | App data folder (`models`, `engine`) | **Not encrypted**: they are public files and contain no personal data. Removed from the model hub. |
@@ -102,7 +106,7 @@ The microphone opens only when you press a record button or turn on "Hands-free"
 
 Merging and splitting PDFs, converting pictures, screenshots and reading aloud are done entirely on the device (reading aloud uses only voices installed in Windows). Converting audio and video runs the ffmpeg program on your computer. The basket is only in memory.
 
-Documents are viewed in memory; a readable copy is written to disk only when you choose "Copy". A fake identity is made on the device and written to a form only when you ask. Account closing addresses come from a fixed list on the device. A change notification appears in the Windows notification centre.
+Documents are viewed in memory; a readable copy is written to disk only when you choose "Copy". A fake identity is made on the device and written to a form only when you ask. Account closing addresses come from a fixed list on the device. A change notification appears in the Windows notification centre; it does not say which page changed or its value.
 
 The built-in add-ons are off at first and do not run until they are turned on. The price radar, bibliography, trap hunter, flash cards and designer tool read the open page on the device; the price radar keeps no record in a private tab or while history is off. Deep focus makes its ambient sound on the device.
 
