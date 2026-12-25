@@ -352,4 +352,6 @@ export interface Drawing {
   next: boolean;
   /** A screen reader or a similar tool is running. */
   assisted: boolean;
+  /** Windows knows a pen on this computer. */
+  pen: boolean;
 }

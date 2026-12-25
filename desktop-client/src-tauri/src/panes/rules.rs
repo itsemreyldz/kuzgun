@@ -92,7 +92,8 @@ pub enum PaneEvent {
     /// A double-clicked word and the sentence around it.
     Word { id: String, word: String, context: String, x: f64, y: f64 },
     /// A copied payment address was replaced by something else and has been put back.
-    Swapped { id: String, address: String },
+    /// `held`: the right address is back; otherwise the other program had the last word.
+    Swapped { id: String, address: String, held: bool },
     /// The page asked for something it has no permission for, and was refused.
     Asked { id: String, url: String, what: crate::site_control::Want },
     /// Escape was pressed in a preview (see [`PREVIEW`]).

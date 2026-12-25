@@ -281,8 +281,8 @@ pub fn announce_menu(app: &AppHandle, id: &str, action: &str, value: String) {
     emit(app, &PaneEvent::Menu { id: id.to_string(), action: action.to_string(), value });
 }
 
-pub fn announce_swap(app: &AppHandle, id: &str, address: &str) {
-    emit(app, &PaneEvent::Swapped { id: id.to_string(), address: address.to_string() });
+pub fn announce_swap(app: &AppHandle, id: &str, address: &str, held: bool) {
+    emit(app, &PaneEvent::Swapped { id: id.to_string(), address: address.to_string(), held });
 }
 
 pub(crate) fn emit(app: &AppHandle, ev: &PaneEvent) {

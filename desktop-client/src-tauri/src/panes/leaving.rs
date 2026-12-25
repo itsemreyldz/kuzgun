@@ -17,16 +17,18 @@ const SETTLE: Duration = Duration::from_millis(200);
 static ONCE: Mutex<BTreeMap<String, String>> = Mutex::new(BTreeMap::new());
 
 fn once(url: &Url) -> Option<String> {
-    url.query_pairs().find(|(k, _)| k == "once").map(|(_, v)| v.chars().take(12).collect())
+    // It goes back to the page inside a script: digits only.
+    url.query_pairs().find(|(k, _)| k == "once").map(|(_, v)| v.chars().take_while(char::is_ascii_digit).take(12).collect()).filter(|v: &String| !v.is_empty())
 }
 
 /// A message came as a new window. One that asks for an answer gets it, so that the page does not send it again.
-pub(super) fn hear(app: &AppHandle, id: &str, url: &Url) {
-    let Some(mark) = once(url) else { return };
-    ONCE.lock().insert(id.to_string(), mark);
+/// Whether it is news: the page repeats what was answered late.
+pub(super) fn hear(app: &AppHandle, id: &str, url: &Url) -> bool {
+    let Some(mark) = once(url) else { return true };
     if let Some(wv) = webview(app, id) {
-        crate::tools::run_quietly(&wv, "window.__kuzgunHeard && window.__kuzgunHeard()".into());
+        crate::tools::run_quietly(&wv, format!("window.__kuzgunHeard && window.__kuzgunHeard({mark})"));
     }
+    ONCE.lock().insert(id.to_string(), mark.clone()) != Some(mark)
 }
 
 /// The same message again, in the page's own place: the answer was late.

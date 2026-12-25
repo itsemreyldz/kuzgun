@@ -22,8 +22,10 @@ pub(super) const PANE_SCRIPT: &str = r#"
   // windows without a word: until the shell has once said that it hears, a message it did not answer goes the old way.
   // What nobody waits for gets more time, so that it does not end a navigation which only holds the answer back.
   const LATER = { fp: 5000, form: 5000, film: 5000 };
-  let heard = false, deaf = false;
-  try { Object.defineProperty(window, '__kuzgunHeard', { value: () => { heard = true; } }); } catch (_) { return; }
+  let heard = false, deaf = false, answered = 0;
+  try { Object.defineProperty(window, '__kuzgunHeard', { value: (mark) => { heard = true; answered = mark; } }); } catch (_) { return; }
+  // What the user would never learn was lost is asked about every time, and said again until the shell answers.
+  const SURE = { copied: 3 };
   // Only on such a site: what can wait does so while the page is being left, or it would end the way to the address the
   // user gave. The page's own message looks like leaving as well. If the page stays after all, it speaks again.
   const LEAVING = 20000;
@@ -42,10 +44,15 @@ pub(super) const PANE_SCRIPT: &str = r#"
   };
   const send = (name, query) => {
     const href = 'kuzgun-cmd://' + TOKEN + '/' + name + '?' + (query || '');
-    if (heard) return press(href, true);
+    if (heard && !SURE[name]) return press(href, true);
     if (deaf) return old(name, href);
-    const once = href + '&once=' + Math.floor(Math.random() * 1e9);
+    const mark = 1 + Math.floor(Math.random() * 1e9), once = href + '&once=' + mark;
     press(once, true);
+    if (heard) {
+      let left = SURE[name];
+      const again = () => { if (answered !== mark && left-- > 0) { press(once, true); setTimeout(again, 400); } };
+      return void setTimeout(again, 400);
+    }
     setTimeout(watch, 300);
     setTimeout(() => { if (!heard) { deaf = true; old(name, once); } }, LATER[name] || 400);
   };
@@ -236,7 +243,7 @@ pub(super) fn handle_navigation(
                 }
                 PaneCommand::Copied(address) => {
                     let (app, id) = (app.clone(), id.to_string());
-                    pagetools::guard_copy(address, move |restored| announce_swap(&app, &id, &restored));
+                    pagetools::guard_copy(address, move |address, held| announce_swap(&app, &id, address, held));
                 }
             }
             false // never actually navigate to the private scheme
@@ -386,8 +393,9 @@ pub(super) fn create_pane(
         let (said_entries, said_token, said_guards) = (state.panes.entries.clone(), token.clone(), state.panes.guards.clone());
         builder = builder.on_new_window(move |u, _| {
             if u.scheme() == CMD_SCHEME {
-                leaving::hear(&popup_app, &popup_id, &u);
-                handle_navigation(&popup_app, &said_entries, &popup_id, &said_token, &popup_shield, &said_guards, &u);
+                if u.host_str() == Some(said_token.as_str()) && leaving::hear(&popup_app, &popup_id, &u) {
+                    handle_navigation(&popup_app, &said_entries, &popup_id, &said_token, &popup_shield, &said_guards, &u);
+                }
                 return tauri::webview::NewWindowResponse::Deny;
             }
             // These engines already require a user gesture for new windows.
@@ -483,8 +491,7 @@ pub(super) fn install_hooks(
         stayed: Box::new(move || leaving::ended(&stayed_app, &stayed_entries, &stayed_id)),
         message: Box::new(move |url| {
             let Some(url) = Url::parse(url).ok().filter(|u| u.scheme() == CMD_SCHEME) else { return false };
-            if url.host_str() == Some(token.as_str()) {
-                leaving::hear(&said_app, &said_id, &url);
+            if url.host_str() == Some(token.as_str()) && leaving::hear(&said_app, &said_id, &url) {
                 handle_navigation(&said_app, &said_entries, &said_id, &token, &said_shield, &said_guards, &url);
             }
             true

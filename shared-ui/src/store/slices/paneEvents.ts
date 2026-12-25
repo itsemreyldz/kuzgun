@@ -128,7 +128,11 @@ export function paneEventsSlice(ctx: Context) {
           void bridge.linkPreview(ev.id, ev.url, ev.x, ev.y).catch(() => {});
           break;
         case 'swapped':
-          set({ toast: tx('Bir program kopyaladığınız ödeme adresini değiştirmeye çalıştı. Doğru adres panoya geri kondu; bilgisayarınızı taratın.') });
+          set({
+            toast: ev.held
+              ? tx('Bir program kopyaladığınız ödeme adresini değiştirmeye çalıştı. Doğru adres panoya geri kondu; bilgisayarınızı taratın.')
+              : tx('Panodaki ödeme adresi sizin kopyaladığınız değil; bir program sürekli değiştiriyor. Yapıştırmayın, bilgisayarı taratın.'),
+          });
           break;
         case 'word':
           if (get().vault?.data.settings.dictionary) void import('../../lib/aiSession').then((ai) => ai.defineWord(ev));
