@@ -10,6 +10,7 @@ Full notes: [releases/3.0.3.md](releases/3.0.3.md)
 - A new address or a pressed link is no longer lost while the page in front reports to KUZGUN; this was seen most on YouTube.
 - A site with unsaved text no longer asks "Leave site?" when nobody is leaving it.
 - When a new address brings no page, the address bar goes back to the page that is there.
+- The page behind a tool window no longer turns black at times: its picture is waited for.
 - Notes about unexpected stops tell the program, the interface and a page apart, are written once for each freeze, and carry the failure code, the library and the time the run was last seen.
 
 ## 3.0.2

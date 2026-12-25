@@ -44,6 +44,8 @@ export function thaw(): void {
 // Anything drawn over the pages (a dialog, a card, the tab switcher) is covered the same way:
 // the page is pictured and stays in view; the plain hiding is only the fallback.
 const covers = new Set<string>();
+/** The picture an earlier cover is waiting for: hiding the page before it is taken would leave a blank hole. */
+let taking: Promise<unknown> | null = null;
 installCoverer((reason) => {
   if (!isNativeShell()) {
     panes.suspend(reason, true);
@@ -53,8 +55,14 @@ installCoverer((reason) => {
   const ids = panes.placed().filter((id) => panes.shows(id));
   covers.add(reason);
   if (covers.size === 1 && ids.length > 0) {
-    void freeze(ids).then((pictured) => {
+    const picture = freeze(ids).then((pictured) => {
+      if (taking === picture) taking = null;
       if (!pictured && !lifted) panes.suspend(reason, true);
+    });
+    taking = picture;
+  } else if (taking) {
+    void taking.then(() => {
+      if (!lifted) panes.suspend(reason, true);
     });
   } else {
     // Already pictured by an earlier cover, or nothing on screen to picture.

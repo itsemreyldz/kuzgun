@@ -327,6 +327,7 @@ QuickJS ve wasmi), `sdk.rs` (paket ve mağaza komutları), `launcher.rs` (Alt+Sp
 * Sayfa getirmeyen gezinmeden sonra adres çubuğu gerçek belgeye döner (`panes/leaving.rs`); yoksa aynı adresi yeniden vermek yalnız eski sayfayı yeniler.
 * `last_words.rs` program ölürken çalışır: bellek ayırmaz, kilit almaz, yalnız hata kodu ile kitaplık adını yazar. Donma olayı 15 saniyede bir yinelenir:
   donma başına bir not yazılır. DevTools'a bağlı sayfanın donmasını motor bildirmez; donma sınaması bağlantıyı bırakarak koşar.
+* Sayfa, resmi çekilirken gizlenmez: araç penceresi sayfayı iki kez örter (uygulama, sonra `Modal`); ikinci örtü ilk resmin bitmesini bekler (`freeze.ts`).
 * YouTube `e2e/scripts/measure-youtube.mjs` ile, yanında başka iş yokken ölçülür.
 
 ## 3. Tasarım sistemi — "Lykia"
