@@ -513,6 +513,7 @@ option {
   color: var(--kz-accent-ink);
 }
 .kz-modules {
+  --kz-cast: 4px 12px -9px;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
@@ -695,13 +696,6 @@ section:has(> .kz-stats) {
      it reached one, the engine painted that strip of glass twice whenever the sheet above changed. 24px lie between sheets, 14 between modules. */
   --kz-cast: 6px 18px -10px;
 }
-.kz-modules {
-  --kz-cast: 4px 12px -9px;
-}
-/* This one stands alone. */
-.kz-pane {
-  --kz-cast: 10px 30px -13px;
-}
 :root[data-mode='light'] :is(.kz-pane, [data-picture] :is(.kz-shelf, .kz-resume, .kz-over, .kz-module, .kz-search), .kz-edit) {
   border-color: rgb(255 255 255 / 62%);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 80%), 0 var(--kz-cast) rgb(20 50 70 / 30%);
@@ -720,6 +714,8 @@ section:has(> .kz-stats) {
 }
 /* Never taller than the window: what does not fit is scrolled inside, the way on stays in view. */
 .kz-pane {
+  /* This one stands alone: its shadow may reach further. */
+  --kz-cast: 10px 30px -13px;
   display: flex;
   flex-direction: column;
   max-width: 440px;
