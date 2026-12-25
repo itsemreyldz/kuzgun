@@ -1,6 +1,6 @@
 ﻿# The published way from one version to the next, walked as a person does: the old program finds the new release by itself, checks its
 # signature, and is told to install it. Nothing is driven from inside: published programs do not allow that.
-#   On a clean Windows of GitHub:  pwsh e2e/scripts/live-update.ps1 -From 3.0.1 -To 3.0.2 -Package msi
+#   On a clean Windows of GitHub:  pwsh e2e/scripts/live-update.ps1 -From 3.0.2 -To 3.0.3 -Package msi
 #   -Package quiet is the setup without a window (it asks for no language), -ByHand is somebody who switched the checks off,
 #   -Rehearse walks up to the update and expects none: for trying this file before a release.
 #   Anywhere, with an unpacked portable copy that has never run (it only announces, and nothing is installed):  ... -Portable <KUZGUN.exe>
@@ -115,6 +115,9 @@ for ($step = 0; $step -lt 6; $step++) {
   if (Test-Shown $program.Id 'CheckBox' '(kaybedersem|lose my password)') { break }
   # One choice of the user, to be found again after the update: the last tabs come back by themselves.
   if (-not $kept -and (Test-Shown $program.Id 'Button' '^(Son sekmeleri geri aç|Reopen|Restore)')) { (Get-Switch $program.Id '^(Son sekmeleri geri aç|Reopen|Restore)').Toggle(); $kept = $true }
+  # Since 3.0.2: how KUZGUN opens is asked for, and nothing is chosen beforehand. The password is what the update has to keep.
+  $way = @(Find-All $program.Id 'RadioButton' | Where-Object { $_.Current.Name -match '^(Korumalı|Protected)' })
+  if ($way.Count) { $way[0].GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select(); Start-Sleep 1 }
   Invoke-Button $program.Id '^(Devam|Continue|Next)$'
 }
 [void](Wait-For $program.Id 'Edit' '.')
@@ -125,6 +128,14 @@ Start-Sleep 6
 if (Test-Shown $program.Id 'Button' '^(KUZGUN.u başlat|Start KUZGUN)') { Invoke-Button $program.Id '^(KUZGUN.u başlat|Start KUZGUN)' }
 [void](Wait-For $program.Id 'Button' '^(Yeni sekme|New tab)' 30)
 Open-Address $program.Id 'https://example.com/' 'TabItem' 'Example Domain'
+if (-not $kept) {
+  # Since 3.0.2 this choice is in the settings.
+  Open-Address $program.Id 'kuzgun://settings' 'Button' '^(Sekmeler ve düzen|Tabs and layout)'
+  Invoke-Button $program.Id '^(Sekmeler ve düzen|Tabs and layout)'
+  $again = Get-Switch $program.Id '^(Son sekmeleri geri aç|Reopen|Restore)'
+  if ($again.Current.ToggleState -ne 'On') { $again.Toggle() }
+  Open-Address $program.Id 'https://example.com/' 'TabItem' 'Example Domain'
+}
 if ($ByHand) {
   Open-Address $program.Id 'kuzgun://settings' 'Button' '^(Yazılım güncelleme|Software update)'
   Invoke-Button $program.Id '^(Yazılım güncelleme|Software update)'

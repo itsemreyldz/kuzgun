@@ -28,7 +28,7 @@ jobs:
           persist-credentials: false
       - shell: pwsh
         run: |
-          $from = '3.0.1'
+          $from = '3.0.2'
           $to = (Get-Content website/release.json -Raw | ConvertFrom-Json).version
           if ('${{ matrix.package }}' -eq 'portable') {
             # The portable copy only tells about a new version; before there is one, there is nothing to see.
