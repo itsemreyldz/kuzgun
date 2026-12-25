@@ -199,6 +199,7 @@ kendiliğinden kapanan popup yüzünden bilgisayar kullanılırken sahte hata ve
 - [x] 3.0.1'den geçiş ve geri dönüş 5/5 (`e2e/scripts/from-three.mjs`); NSIS ve MSI ikiz kurulumu, test ve ürün derlemesi (`installed.mjs`)
 - [x] Açılış 312 → 313 ms, Standart açılış 326 ms, boşta bellek 174 → 173 MiB (ortanca, tek bilgisayar)
 - [x] Görünüm denetimi 71 + 71 resim; tek bulgu (gizli sekmede oyun rozetinin kontrastı) düzeltildi, resmi yeniden çekilmedi
+- [x] Yayın öncesi son kaynakta: tam paket 362 geçti, 6 zaman aşımı (yan yana koşan pencereler birbirinin odağını aldı); altısı tek başına geçti. Dört ikiz paket ve 3.0.1 ↔ 3.0.2 yürüyüşü yeniden geçti
 
 Sınanmayanlar: gerçek ikinci Windows hesabı ve başka bilgisayar (anahtar dosyası bozularak benzetildi), Windows Hello, gerçek ekran okuyucu,
 ikinci monitör ve ekran ölçeği, uyku, dolu disk. Bildirilen kapanma ve YouTube'un yavaş açılması açık: `docs/ACIK-GOREVLER.md`. `review-surfaces.mjs` ilk açılıştan sonra, 3.0'da
