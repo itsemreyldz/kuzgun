@@ -9,13 +9,13 @@ const output = join(ROOT, 'shots', 'surfaces');
 mkdirSync(output, { recursive: true });
 async function beforeCreate(shell) {
   await shell.waitFor('#ob-h0');
-  for (const [index, name] of ['welcome', 'privacy', 'appearance', 'setup'].entries()) {
+  const next = { welcome: 'Başla', usage: 'Devam', password: null };
+  for (const [name, button] of Object.entries(next)) {
     await sleep(600);
-    const current = await shell.evaluate('document.querySelector("main li[aria-current=step]")?.title');
-    assert.ok(current, 'onboarding step ' + index);
     const image = (await shell.send('Page.captureScreenshot', {format: 'png'})).result.data;
     writeFileSync(join(output, 'onboarding-' + name + '.png'), Buffer.from(image, 'base64'));
-    if (index < 3) await shell.click('main footer button:last-child');
+    if (name === 'usage') await shell.click('[data-way=protected] input');
+    if (button) await shell.click(`//button[normalize-space()="${button}"]`);
   }
 }
 const app = await startStandalone('Synthetic-Layout!740', { name: 'surface-review', beforeCreate });

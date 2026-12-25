@@ -190,7 +190,7 @@ export function AmbientChip() {
 export function GameChip() {
   if (!useUI((s) => s.pulse.active)) return null;
   return (
-    <span role="status" className="telemetry shrink-0 rounded border border-accent/50 px-1.5 text-accent">
+    <span role="status" className="telemetry shrink-0 rounded border border-accent/50 px-1.5 text-ink">
       {tx('Gamer Pulse aktif')}
     </span>
   );

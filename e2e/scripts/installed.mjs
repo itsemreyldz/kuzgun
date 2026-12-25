@@ -14,7 +14,8 @@ import { connect } from '../test/standalone.mjs';
 
 const NAME = 'KUZGUN Kurulum Testi';
 const PROGRAM = 'kuzgun-kurulum-testi.exe';
-const DATA = 'com.kuzgun.installtest';
+// Another number for another twin: what an earlier one left behind is not touched.
+const DATA = `com.kuzgun.installtest${process.env.KUZGUN_TWIN ?? ''}`;
 const PASSWORD = 'Synthetic-Install!740';
 const PORT = 9347;
 
@@ -127,7 +128,7 @@ try {
   await until('the browser, without being asked', () => app.shell.evaluate(`!!document.querySelector('#address-bar')`), { timeout: 20000 });
   assert.deepEqual(await app.call('usage_status'), { mode: 'standard', offered: true, has_password: true, has_code: false });
   say('in Standart use it opens by itself after installing over it');
-  const guests = join(dataDirs[0], 'guest');
+  const guests = join(dataDirs[1], 'guest'); // it does not roam with the account
   const known = pids(exe);
   await app.call('guest_start');
   await until('a guest session', () => existsSync(guests) && readdirSync(guests).length === 1 && pids(exe).length > known.length, { timeout: 20000 });
