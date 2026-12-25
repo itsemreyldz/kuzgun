@@ -81,11 +81,9 @@ const part: Dictionary = {
   "Şu an: Optimize": "Jetzt: Optimiert",
   "Şu an: Uyumluluk": "Jetzt: Kompatibilität",
   "yardımcı araç çalışıyor": "ein Hilfsmittel läuft",
-  "Uzun kullanımda Windows’un yazı girişinde bellek birikmez. Ekran okuyucu ve sesle denetim odaktaki öğeyi bulamayabilir.": "Bei langer Nutzung sammelt sich in der Windows-Texteingabe kein Speicher an. Screenreader und Sprachsteuerung finden das fokussierte Element möglicherweise nicht.",
   "Yardımcı araç açıldı. Tam uyum için KUZGUN’u yeniden başlatın (Ayarlar › Performans).": "Ein Hilfsmittel wurde gestartet. Starten Sie KUZGUN für volle Kompatibilität neu (Einstellungen › Leistung).",
   "Otomatik": "Automatisch",
   "Ayar kaydedilemedi.": "Die Einstellung konnte nicht gespeichert werden.",
-  "Açılışta ekran okuyucu gibi bir yardımcı araç çalışıyorsa Uyumluluk, çalışmıyorsa Optimize kullanılır.": "Läuft beim Start ein Hilfsmittel wie ein Screenreader, gilt „Kompatibilität“, sonst „Optimiert“.",
   "Yardımcı araçlarla en uyumlu yol. Çok sayfa açılınca Windows’un yazı girişi, oturum kapanana dek bellek biriktirir.": "Am besten mit Hilfsmitteln verträglich. Bei vielen Seiten sammelt die Windows-Texteingabe bis zum Abmelden Speicher an.",
   "Açık sayfalarda video veya ses yok. Başka bir siteden gömülen oynatıcılar burada görünmez.": "Kein Video oder Ton in den offenen Seiten. Von anderen Websites eingebettete Player erscheinen hier nicht.",
   "Küçük oynatıcı": "Kleiner Player",
@@ -250,6 +248,13 @@ const part: Dictionary = {
   "{0} dosyasını aç": "{0} öffnen",
   "{0} dosya geçici: kaydedilmezse kapanışta silinir.": "{0} Dateien sind temporär: Ungespeichert werden sie beim Schließen gelöscht.",
   "Hepsini kaydet": "Alle speichern",
+  "Önerilen. Açılışta ekran okuyucu gibi bir araç çalışıyorsa veya kalem varsa Uyumluluk, yoksa Optimize kullanılır.": "Empfohlen. Läuft beim Start ein Hilfsmittel wie ein Screenreader oder gibt es einen Stift, gilt „Kompatibilität“, sonst „Optimiert“.",
+  "Uzun kullanımda Windows’un yazı girişinde bellek birikmez. Kısıtlamaları:": "Bei langer Nutzung sammelt sich in der Windows-Texteingabe kein Speicher an. Einschränkungen:",
+  "Ekran okuyucu ve sesle denetim, sayfada odaktaki öğeyi bulamayabilir. Böyle bir araç kullanıyorsanız Uyumluluk’u seçin.": "Screenreader und Sprachsteuerung finden das fokussierte Element einer Seite möglicherweise nicht. Nutzen Sie ein solches Hilfsmittel, wählen Sie „Kompatibilität“.",
+  "Kalemle yazı kutusunun içine doğrudan yazmak çalışmayabilir. Kalemi fare gibi kullanmak etkilenmez.": "Mit dem Stift direkt in ein Textfeld zu schreiben, funktioniert möglicherweise nicht. Den Stift wie eine Maus zu nutzen, ist nicht betroffen.",
+  "Sonradan yardımcı araç açılsa veya kalem bağlansa da kendiliğinden değişmez; Otomatik her açılışta yeniden bakar.": "Diese Wahl ändert sich nicht von selbst, wenn später ein Hilfsmittel gestartet oder ein Stift verbunden wird; „Automatisch“ prüft bei jedem Start neu.",
+  "kalem var": "ein Stift ist vorhanden",
+  "Panodaki ödeme adresi sizin kopyaladığınız değil; bir program sürekli değiştiriyor. Yapıştırmayın, bilgisayarı taratın.": "Die Zahlungsadresse in der Zwischenablage ist nicht die kopierte: Ein Programm ändert sie immer wieder. Fügen Sie sie nicht ein; lassen Sie den Computer prüfen.",
 };
 
 export default part;

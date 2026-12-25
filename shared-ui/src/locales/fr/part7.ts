@@ -81,11 +81,9 @@ const part: Dictionary = {
   "Şu an: Optimize": "Actuellement : Optimisé",
   "Şu an: Uyumluluk": "Actuellement : Compatibilité",
   "yardımcı araç çalışıyor": "un outil d’assistance est actif",
-  "Uzun kullanımda Windows’un yazı girişinde bellek birikmez. Ekran okuyucu ve sesle denetim odaktaki öğeyi bulamayabilir.": "La mémoire ne s’accumule pas dans la saisie de texte de Windows lors d’un usage prolongé. Un lecteur d’écran ou la commande vocale peut ne pas trouver l’élément actif.",
   "Yardımcı araç açıldı. Tam uyum için KUZGUN’u yeniden başlatın (Ayarlar › Performans).": "Un outil d’assistance a été lancé. Redémarrez KUZGUN pour une compatibilité complète (Réglages › Performances).",
   "Otomatik": "Automatique",
   "Ayar kaydedilemedi.": "Le réglage n’a pas pu être enregistré.",
-  "Açılışta ekran okuyucu gibi bir yardımcı araç çalışıyorsa Uyumluluk, çalışmıyorsa Optimize kullanılır.": "Compatibilité si un outil comme un lecteur d’écran est actif au démarrage, sinon Optimisé.",
   "Yardımcı araçlarla en uyumlu yol. Çok sayfa açılınca Windows’un yazı girişi, oturum kapanana dek bellek biriktirir.": "Le plus compatible avec les outils d’assistance. Avec beaucoup de pages, la saisie de texte de Windows accumule de la mémoire jusqu’à la fermeture de session.",
   "Açık sayfalarda video veya ses yok. Başka bir siteden gömülen oynatıcılar burada görünmez.": "Aucune vidéo ni aucun son dans les pages ouvertes. Les lecteurs intégrés depuis un autre site n’apparaissent pas ici.",
   "Küçük oynatıcı": "Petit lecteur",
@@ -250,6 +248,13 @@ const part: Dictionary = {
   "{0} dosyasını aç": "Ouvrir {0}",
   "{0} dosya geçici: kaydedilmezse kapanışta silinir.": "{0} fichiers sont temporaires : non enregistrés, ils sont supprimés à la fermeture.",
   "Hepsini kaydet": "Tout enregistrer",
+  "Önerilen. Açılışta ekran okuyucu gibi bir araç çalışıyorsa veya kalem varsa Uyumluluk, yoksa Optimize kullanılır.": "Recommandé. Compatibilité si un outil comme un lecteur d’écran est actif au démarrage ou s’il y a un stylet, sinon Optimisé.",
+  "Uzun kullanımda Windows’un yazı girişinde bellek birikmez. Kısıtlamaları:": "La mémoire ne s’accumule pas dans la saisie de texte de Windows lors d’un usage prolongé. Ses limites :",
+  "Ekran okuyucu ve sesle denetim, sayfada odaktaki öğeyi bulamayabilir. Böyle bir araç kullanıyorsanız Uyumluluk’u seçin.": "Un lecteur d’écran ou la commande vocale peut ne pas trouver l’élément actif de la page. Si vous utilisez un tel outil, choisissez Compatibilité.",
+  "Kalemle yazı kutusunun içine doğrudan yazmak çalışmayabilir. Kalemi fare gibi kullanmak etkilenmez.": "Écrire au stylet directement dans un champ de texte peut ne pas fonctionner. L’usage du stylet comme souris n’est pas concerné.",
+  "Sonradan yardımcı araç açılsa veya kalem bağlansa da kendiliğinden değişmez; Otomatik her açılışta yeniden bakar.": "Ce choix ne change pas de lui-même si un outil d’assistance est lancé ou un stylet branché ensuite ; Automatique vérifie à chaque démarrage.",
+  "kalem var": "un stylet est présent",
+  "Panodaki ödeme adresi sizin kopyaladığınız değil; bir program sürekli değiştiriyor. Yapıştırmayın, bilgisayarı taratın.": "L’adresse de paiement du presse-papiers n’est pas celle que vous avez copiée : un programme la change sans cesse. Ne la collez pas ; faites analyser l’ordinateur.",
 };
 
 export default part;

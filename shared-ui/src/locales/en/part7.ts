@@ -81,11 +81,9 @@ const part: Dictionary = {
   "Şu an: Optimize": "Now: Optimized",
   "Şu an: Uyumluluk": "Now: Compatibility",
   "yardımcı araç çalışıyor": "an assistive tool is running",
-  "Uzun kullanımda Windows’un yazı girişinde bellek birikmez. Ekran okuyucu ve sesle denetim odaktaki öğeyi bulamayabilir.": "Memory does not build up in Windows text input over long use. A screen reader or voice control may not find the focused item.",
   "Yardımcı araç açıldı. Tam uyum için KUZGUN’u yeniden başlatın (Ayarlar › Performans).": "An assistive tool was started. Restart KUZGUN for full compatibility (Settings › Performance).",
   "Otomatik": "Automatic",
   "Ayar kaydedilemedi.": "The setting could not be saved.",
-  "Açılışta ekran okuyucu gibi bir yardımcı araç çalışıyorsa Uyumluluk, çalışmıyorsa Optimize kullanılır.": "Uses Compatibility if an assistive tool such as a screen reader is running at start, and Optimized if not.",
   "Yardımcı araçlarla en uyumlu yol. Çok sayfa açılınca Windows’un yazı girişi, oturum kapanana dek bellek biriktirir.": "The most compatible with assistive tools. With many pages, Windows text input builds up memory until you sign out.",
   "Açık sayfalarda video veya ses yok. Başka bir siteden gömülen oynatıcılar burada görünmez.": "No video or sound in the open pages. Players embedded from another site do not appear here.",
   "Küçük oynatıcı": "Small player",
@@ -250,6 +248,13 @@ const part: Dictionary = {
   "{0} dosyasını aç": "Open {0}",
   "{0} dosya geçici: kaydedilmezse kapanışta silinir.": "{0} files are temporary: unless saved, they are deleted on closing.",
   "Hepsini kaydet": "Save all",
+  "Önerilen. Açılışta ekran okuyucu gibi bir araç çalışıyorsa veya kalem varsa Uyumluluk, yoksa Optimize kullanılır.": "Recommended. Uses Compatibility if an assistive tool such as a screen reader is running or there is a pen at start, and Optimized if not.",
+  "Uzun kullanımda Windows’un yazı girişinde bellek birikmez. Kısıtlamaları:": "Memory does not build up in Windows text input over long use. Its limits:",
+  "Ekran okuyucu ve sesle denetim, sayfada odaktaki öğeyi bulamayabilir. Böyle bir araç kullanıyorsanız Uyumluluk’u seçin.": "A screen reader or voice control may not find the focused item on a page. If you use such a tool, choose Compatibility.",
+  "Kalemle yazı kutusunun içine doğrudan yazmak çalışmayabilir. Kalemi fare gibi kullanmak etkilenmez.": "Writing by hand with a pen straight into a text field may not work. Using the pen like a mouse is not affected.",
+  "Sonradan yardımcı araç açılsa veya kalem bağlansa da kendiliğinden değişmez; Otomatik her açılışta yeniden bakar.": "This choice does not change by itself if an assistive tool is started or a pen is connected later; Automatic looks again at every start.",
+  "kalem var": "there is a pen",
+  "Panodaki ödeme adresi sizin kopyaladığınız değil; bir program sürekli değiştiriyor. Yapıştırmayın, bilgisayarı taratın.": "The payment address on the clipboard is not the one you copied: a program keeps changing it. Do not paste it; have your computer scanned.",
 };
 
 export default part;

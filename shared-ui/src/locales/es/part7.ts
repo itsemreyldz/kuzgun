@@ -81,11 +81,9 @@ const part: Dictionary = {
   "Şu an: Optimize": "Ahora: Optimizado",
   "Şu an: Uyumluluk": "Ahora: Compatibilidad",
   "yardımcı araç çalışıyor": "hay una herramienta de asistencia activa",
-  "Uzun kullanımda Windows’un yazı girişinde bellek birikmez. Ekran okuyucu ve sesle denetim odaktaki öğeyi bulamayabilir.": "La memoria no se acumula en la entrada de texto de Windows con el uso prolongado. Un lector de pantalla o el control por voz pueden no encontrar el elemento con el foco.",
   "Yardımcı araç açıldı. Tam uyum için KUZGUN’u yeniden başlatın (Ayarlar › Performans).": "Se ha abierto una herramienta de asistencia. Reinicie KUZGUN para una compatibilidad completa (Ajustes › Rendimiento).",
   "Otomatik": "Automático",
   "Ayar kaydedilemedi.": "No se pudo guardar el ajuste.",
-  "Açılışta ekran okuyucu gibi bir yardımcı araç çalışıyorsa Uyumluluk, çalışmıyorsa Optimize kullanılır.": "Usa Compatibilidad si al abrirse hay una herramienta como un lector de pantalla; si no, Optimizado.",
   "Yardımcı araçlarla en uyumlu yol. Çok sayfa açılınca Windows’un yazı girişi, oturum kapanana dek bellek biriktirir.": "Lo más compatible con herramientas de asistencia. Con muchas páginas, la entrada de texto de Windows acumula memoria hasta cerrar sesión.",
   "Açık sayfalarda video veya ses yok. Başka bir siteden gömülen oynatıcılar burada görünmez.": "No hay vídeo ni sonido en las páginas abiertas. Los reproductores incrustados de otro sitio no aparecen aquí.",
   "Küçük oynatıcı": "Reproductor pequeño",
@@ -250,6 +248,13 @@ const part: Dictionary = {
   "{0} dosyasını aç": "Abrir {0}",
   "{0} dosya geçici: kaydedilmezse kapanışta silinir.": "{0} archivos son temporales: si no se guardan, se borran al cerrar.",
   "Hepsini kaydet": "Guardar todo",
+  "Önerilen. Açılışta ekran okuyucu gibi bir araç çalışıyorsa veya kalem varsa Uyumluluk, yoksa Optimize kullanılır.": "Recomendado. Usa Compatibilidad si al abrirse hay una herramienta como un lector de pantalla o un lápiz; si no, Optimizado.",
+  "Uzun kullanımda Windows’un yazı girişinde bellek birikmez. Kısıtlamaları:": "La memoria no se acumula en la entrada de texto de Windows con el uso prolongado. Sus límites:",
+  "Ekran okuyucu ve sesle denetim, sayfada odaktaki öğeyi bulamayabilir. Böyle bir araç kullanıyorsanız Uyumluluk’u seçin.": "Un lector de pantalla o el control por voz pueden no encontrar el elemento con el foco en la página. Si usa una herramienta así, elija Compatibilidad.",
+  "Kalemle yazı kutusunun içine doğrudan yazmak çalışmayabilir. Kalemi fare gibi kullanmak etkilenmez.": "Escribir a mano con el lápiz dentro de un campo de texto puede no funcionar. Usar el lápiz como ratón no se ve afectado.",
+  "Sonradan yardımcı araç açılsa veya kalem bağlansa da kendiliğinden değişmez; Otomatik her açılışta yeniden bakar.": "Esta opción no cambia sola si después se abre una herramienta de asistencia o se conecta un lápiz; Automático lo comprueba en cada inicio.",
+  "kalem var": "hay un lápiz",
+  "Panodaki ödeme adresi sizin kopyaladığınız değil; bir program sürekli değiştiriyor. Yapıştırmayın, bilgisayarı taratın.": "La dirección de pago del portapapeles no es la que copió: un programa la cambia una y otra vez. No la pegue; analice su equipo.",
 };
 
 export default part;

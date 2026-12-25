@@ -29,7 +29,7 @@ const IN_VISUALS: &str = "COREWEBVIEW2_HOSTING_MODE_WINDOW_TO_VISUAL";
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Choice {
-    /// In visuals unless an assistive tool is running when KUZGUN starts.
+    /// In visuals unless an assistive tool is running, or there is a pen, when KUZGUN starts.
     Auto,
     /// Always in visuals.
     Optimized,
@@ -55,9 +55,9 @@ impl Choice {
         }
     }
 
-    pub fn in_visuals(self, assisted: bool) -> bool {
+    pub fn in_visuals(self, needs_window: bool) -> bool {
         match self {
-            Choice::Auto => !assisted,
+            Choice::Auto => !needs_window,
             Choice::Optimized => true,
             Choice::Compatible => false,
         }
@@ -76,7 +76,7 @@ static TOLD: AtomicBool = AtomicBool::new(false);
 /// Call before the first webview. A value from outside is replaced: a restarted KUZGUN inherits
 /// the variable of the run before it, and would never come back to the ordinary way.
 pub fn apply(data_dir: &Path) {
-    let visuals = cfg!(windows) && read(data_dir).in_visuals(assisted());
+    let visuals = cfg!(windows) && read(data_dir).in_visuals(assisted() || pen());
     RUNNING.store(visuals, Ordering::SeqCst);
     if visuals {
         std::env::set_var(VARIABLE, IN_VISUALS);
@@ -138,6 +138,27 @@ pub fn assisted() -> bool {
     false
 }
 
+/// Whether Windows knows a pen here. In visuals, writing by hand straight into a text field is not certain to work.
+#[cfg(windows)]
+pub fn pen() -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_DIGITIZER};
+    #[cfg(feature = "e2e")]
+    if let Some(said) = std::env::var_os("KUZGUN_E2E_PEN") {
+        return Path::new(&said).exists();
+    }
+    // SAFETY: a plain question without pointers.
+    unsafe { GetSystemMetrics(SM_DIGITIZER) & (NID_INTEGRATED_PEN | NID_EXTERNAL_PEN) != 0 }
+}
+#[cfg(windows)]
+const NID_INTEGRATED_PEN: i32 = 0x04;
+#[cfg(windows)]
+const NID_EXTERNAL_PEN: i32 = 0x08;
+
+#[cfg(not(windows))]
+pub fn pen() -> bool {
+    false
+}
+
 #[derive(Serialize)]
 pub struct Drawing {
     choice: Choice,
@@ -146,11 +167,12 @@ pub struct Drawing {
     /// What the next start would do.
     next: bool,
     assisted: bool,
+    pen: bool,
 }
 
 fn state_of(data_dir: &Path) -> Drawing {
-    let (choice, assisted) = (read(data_dir), assisted());
-    Drawing { choice, optimized: RUNNING.load(Ordering::SeqCst), next: choice.in_visuals(assisted), assisted }
+    let (choice, assisted, pen) = (read(data_dir), assisted(), pen());
+    Drawing { choice, optimized: RUNNING.load(Ordering::SeqCst), next: choice.in_visuals(assisted || pen), assisted, pen }
 }
 
 #[tauri::command]

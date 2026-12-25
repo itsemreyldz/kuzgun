@@ -13,10 +13,17 @@ const CHOICES: [DrawingChoice, () => string][] = [
 ];
 
 const MEANING: Record<DrawingChoice, () => string> = {
-  auto: () => tx('Açılışta ekran okuyucu gibi bir yardımcı araç çalışıyorsa Uyumluluk, çalışmıyorsa Optimize kullanılır.'),
-  optimized: () => tx('Uzun kullanımda Windows’un yazı girişinde bellek birikmez. Ekran okuyucu ve sesle denetim odaktaki öğeyi bulamayabilir.'),
+  auto: () => tx('Önerilen. Açılışta ekran okuyucu gibi bir araç çalışıyorsa veya kalem varsa Uyumluluk, yoksa Optimize kullanılır.'),
+  optimized: () => tx('Uzun kullanımda Windows’un yazı girişinde bellek birikmez. Kısıtlamaları:'),
   compatible: () => tx('Yardımcı araçlarla en uyumlu yol. Çok sayfa açılınca Windows’un yazı girişi, oturum kapanana dek bellek biriktirir.'),
 };
+
+/** What is lost in visuals, one line each, before it is chosen. */
+const LIMITS: (() => string)[] = [
+  () => tx('Ekran okuyucu ve sesle denetim, sayfada odaktaki öğeyi bulamayabilir. Böyle bir araç kullanıyorsanız Uyumluluk’u seçin.'),
+  () => tx('Kalemle yazı kutusunun içine doğrudan yazmak çalışmayabilir. Kalemi fare gibi kullanmak etkilenmez.'),
+  () => tx('Sonradan yardımcı araç açılsa veya kalem bağlansa da kendiliğinden değişmez; Otomatik her açılışta yeniden bakar.'),
+];
 
 export function DrawingSetting() {
   const [state, setState] = useState<Drawing | null>(null);
@@ -40,6 +47,7 @@ export function DrawingSetting() {
           <span className="block text-xs font-normal text-ink-dim">
             {state.optimized ? tx('Şu an: Optimize') : tx('Şu an: Uyumluluk')}
             {state.assisted && ` · ${tx('yardımcı araç çalışıyor')}`}
+            {state.pen && ` · ${tx('kalem var')}`}
           </span>
         </span>
         <select value={state.choice} onChange={(e) => choose(e.target.value as DrawingChoice)} className={`${inputClass} !w-52 shrink-0`}>
@@ -51,6 +59,13 @@ export function DrawingSetting() {
         </select>
       </label>
       <p className="pb-2 text-xs leading-relaxed text-ink-dim">{MEANING[state.choice]()}</p>
+      {state.choice === 'optimized' && (
+        <ul className="list-disc space-y-1 pb-2 pl-4 text-xs leading-relaxed text-ink-dim">
+          {LIMITS.map((limit) => (
+            <li key={limit()}>{limit()}</li>
+          ))}
+        </ul>
+      )}
       {state.next !== state.optimized && (
         <div className="flex min-h-11 items-center justify-between gap-3" role="status">
           <span className="text-xs text-warn">{tx('Yeniden başlatınca geçerli olur')}</span>

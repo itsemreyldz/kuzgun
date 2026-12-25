@@ -22,25 +22,35 @@ describe('page drawing', () => {
     expect(await select()).toHaveValue('compatible');
     expect(screen.getByText('Şu an: Uyumluluk')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Şimdi yeniden başlat' })).toBeNull();
-    b.drawingChoose.mockResolvedValue({ choice: 'optimized', optimized: false, next: true, assisted: false });
+    b.drawingChoose.mockResolvedValue({ choice: 'optimized', optimized: false, next: true, assisted: false, pen: false });
     await userEvent.selectOptions(await select(), 'optimized');
     expect(b.drawingChoose).toHaveBeenCalledWith('optimized');
     // Nothing has changed yet, and the row does not pretend it has.
     expect(await screen.findByText(/Ekran okuyucu ve sesle denetim/)).toBeVisible();
+    expect(screen.getByText(/Kalemle yazı kutusunun içine/)).toBeVisible();
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
     expect(screen.getByText('Şu an: Uyumluluk')).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Şimdi yeniden başlat' }));
     expect(b.appRelaunch).toHaveBeenCalled();
   });
 
   it('automatic says when a tool holds it back, and looks again when the window comes forward', async () => {
-    b.drawingState.mockResolvedValue({ choice: 'auto', optimized: true, next: true, assisted: false });
+    b.drawingState.mockResolvedValue({ choice: 'auto', optimized: true, next: true, assisted: false, pen: false });
     render(<DrawingSetting />);
     await select();
     expect(screen.queryByRole('status')).toBeNull();
-    b.drawingState.mockResolvedValue({ choice: 'auto', optimized: true, next: false, assisted: true });
+    b.drawingState.mockResolvedValue({ choice: 'auto', optimized: true, next: false, assisted: true, pen: false });
     b.onAppFocus.mock.lastCall![0]();
     expect(await screen.findByText(/yardımcı araç çalışıyor/)).toBeVisible();
     expect(screen.getByRole('status')).toHaveTextContent('Yeniden başlatınca geçerli olur');
+  });
+
+  it('says that a pen keeps the compatible way', async () => {
+    b.drawingState.mockResolvedValue({ choice: 'auto', optimized: false, next: false, assisted: false, pen: true });
+    render(<DrawingSetting />);
+    await select();
+    expect(screen.getByText(/· kalem var$/)).toBeVisible();
+    expect(screen.queryByRole('listitem')).toBeNull();
   });
 
   it('a choice that could not be kept is not shown as made', async () => {

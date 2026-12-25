@@ -81,11 +81,9 @@ const part: Dictionary = {
   "Şu an: Optimize": "Сейчас: оптимизация",
   "Şu an: Uyumluluk": "Сейчас: совместимость",
   "yardımcı araç çalışıyor": "работает вспомогательное средство",
-  "Uzun kullanımda Windows’un yazı girişinde bellek birikmez. Ekran okuyucu ve sesle denetim odaktaki öğeyi bulamayabilir.": "При долгой работе память в службе ввода Windows не накапливается. Экранный диктор и голосовое управление могут не найти элемент в фокусе.",
   "Yardımcı araç açıldı. Tam uyum için KUZGUN’u yeniden başlatın (Ayarlar › Performans).": "Запущено вспомогательное средство. Перезапустите KUZGUN для полной совместимости (Настройки › Производительность).",
   "Otomatik": "Автоматически",
   "Ayar kaydedilemedi.": "Не удалось сохранить настройку.",
-  "Açılışta ekran okuyucu gibi bir yardımcı araç çalışıyorsa Uyumluluk, çalışmıyorsa Optimize kullanılır.": "Если при запуске работает экранный диктор или похожее средство — совместимость, иначе — оптимизация.",
   "Yardımcı araçlarla en uyumlu yol. Çok sayfa açılınca Windows’un yazı girişi, oturum kapanana dek bellek biriktirir.": "Лучшая совместимость со вспомогательными средствами. При множестве страниц служба ввода Windows копит память до выхода из системы.",
   "Açık sayfalarda video veya ses yok. Başka bir siteden gömülen oynatıcılar burada görünmez.": "На открытых страницах нет видео или звука. Плееры, встроенные с других сайтов, здесь не показываются.",
   "Küçük oynatıcı": "Мини-плеер",
@@ -250,6 +248,13 @@ const part: Dictionary = {
   "{0} dosyasını aç": "Открыть {0}",
   "{0} dosya geçici: kaydedilmezse kapanışta silinir.": "Временных файлов: {0}. Если не сохранить, при закрытии они удалятся.",
   "Hepsini kaydet": "Сохранить все",
+  "Önerilen. Açılışta ekran okuyucu gibi bir araç çalışıyorsa veya kalem varsa Uyumluluk, yoksa Optimize kullanılır.": "Рекомендуется. Если при запуске работает экранный диктор или похожее средство либо есть перо — совместимость, иначе — оптимизация.",
+  "Uzun kullanımda Windows’un yazı girişinde bellek birikmez. Kısıtlamaları:": "При долгой работе память в службе ввода Windows не накапливается. Ограничения:",
+  "Ekran okuyucu ve sesle denetim, sayfada odaktaki öğeyi bulamayabilir. Böyle bir araç kullanıyorsanız Uyumluluk’u seçin.": "Экранный диктор и голосовое управление могут не найти элемент в фокусе на странице. Если вы ими пользуетесь, выберите совместимость.",
+  "Kalemle yazı kutusunun içine doğrudan yazmak çalışmayabilir. Kalemi fare gibi kullanmak etkilenmez.": "Писать пером прямо в текстовом поле может не получиться. На использование пера вместо мыши это не влияет.",
+  "Sonradan yardımcı araç açılsa veya kalem bağlansa da kendiliğinden değişmez; Otomatik her açılışta yeniden bakar.": "Этот выбор не изменится сам, если позже запустить вспомогательное средство или подключить перо; автоматический режим проверяет это при каждом запуске.",
+  "kalem var": "есть перо",
+  "Panodaki ödeme adresi sizin kopyaladığınız değil; bir program sürekli değiştiriyor. Yapıştırmayın, bilgisayarı taratın.": "Платёжный адрес в буфере обмена не тот, что вы скопировали: программа постоянно его меняет. Не вставляйте его; проверьте компьютер.",
 };
 
 export default part;

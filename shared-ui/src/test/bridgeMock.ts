@@ -501,7 +501,7 @@ export function resetBridgeMock() {
   for (const name of ['paneFind', 'panePrint', 'paneZoom', 'closeHolds', 'closeStay', 'closeAnyway']) b[name]!.mockResolvedValue(undefined);
   b.onPressure!.mockResolvedValue(() => {});
   b.onDrawing!.mockResolvedValue(() => {});
-  b.drawingState!.mockResolvedValue({ choice: 'compatible', optimized: false, next: false, assisted: false });
+  b.drawingState!.mockResolvedValue({ choice: 'compatible', optimized: false, next: false, assisted: false, pen: false });
   b.onAppFocus!.mockResolvedValue(() => {});
   b.takeOpened!.mockResolvedValue([]);
   b.onOpened!.mockResolvedValue(() => {});
