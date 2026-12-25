@@ -24,13 +24,30 @@ pub(super) const PANE_SCRIPT: &str = r#"
   const LATER = { fp: 5000, form: 5000, film: 5000 };
   let heard = false, deaf = false;
   try { Object.defineProperty(window, '__kuzgunHeard', { value: () => { heard = true; } }); } catch (_) { return; }
+  // Only on such a site: what can wait does so while the page is being left, or it would end the way to the address the
+  // user gave. The page's own message looks like leaving as well. If the page stays after all, it speaks again.
+  const LEAVING = 20000;
+  let watching = false, mine = false, left = -1e9;
+  const watch = () => {
+    if (watching || heard) return;
+    watching = true;
+    addEventListener('beforeunload', () => { if (mine) mine = false; else left = performance.now(); }, true);
+  };
+  const old = (name, href) => {
+    const wait = LATER[name] ? left + LEAVING - performance.now() : 0;
+    if (wait > 0) return void setTimeout(old, wait + 50, name, href);
+    mine = watching;
+    press(href, false);
+    setTimeout(() => { mine = false; }, 100);
+  };
   const send = (name, query) => {
     const href = 'kuzgun-cmd://' + TOKEN + '/' + name + '?' + (query || '');
     if (heard) return press(href, true);
-    if (deaf) return press(href, false);
+    if (deaf) return old(name, href);
     const once = href + '&once=' + Math.floor(Math.random() * 1e9);
     press(once, true);
-    setTimeout(() => { if (!heard) { deaf = true; press(once, false); } }, LATER[name] || 400);
+    setTimeout(watch, 300);
+    setTimeout(() => { if (!heard) { deaf = true; old(name, once); } }, LATER[name] || 400);
   };
 
   // Right-button hold → radial command ring.

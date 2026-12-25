@@ -246,6 +246,10 @@ const part: Dictionary = {
   "Çantanızdaki kayıtlı sayfalar internetsiz de okunur.": "The pages saved in your bag can be read without the internet.",
   "Kopyayı oku": "Read the copy",
   "Çantayı aç": "Open the bag",
+  "Bu tür dosya buradan açılmaz; klasöründe gösterildi.": "This kind of file is not opened from here; it is shown in its folder.",
+  "{0} dosyasını aç": "Open {0}",
+  "{0} dosya geçici: kaydedilmezse kapanışta silinir.": "{0} files are temporary: unless saved, they are deleted on closing.",
+  "Hepsini kaydet": "Save all",
 };
 
 export default part;

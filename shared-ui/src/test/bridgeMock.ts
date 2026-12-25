@@ -117,6 +117,7 @@ export const bridgeModule = {
     downloadRemove: fn(),
     downloadSave: fn(),
     downloadReveal: fn(),
+    downloadOpen: fn(),
     onDownloadsChanged: fn(),
     netPrefetch: fn(),
     shieldSetSite: fn(),
@@ -473,6 +474,7 @@ export function resetBridgeMock() {
   b.downloadResume!.mockResolvedValue(undefined);
   b.downloadRemove!.mockResolvedValue(undefined);
   b.downloadReveal!.mockResolvedValue(undefined);
+  b.downloadOpen!.mockResolvedValue(true);
   b.netPrefetch!.mockResolvedValue(true);
   b.panesAudible!.mockResolvedValue([]);
   b.paneFloat!.mockResolvedValue('none');

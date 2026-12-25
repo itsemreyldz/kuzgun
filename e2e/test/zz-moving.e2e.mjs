@@ -7,6 +7,7 @@ import { sleep, until } from './helpers.mjs';
 import { startStandalone } from './standalone.mjs';
 
 const SLOW = 1500;
+const VERY_SLOW = 7000;
 /** Probes text sizes again and again, as YouTube does, and counts how often it is told that it is being left. It has text it does not want to lose. */
 const PROBING = `<!doctype html><title>ev</title><input id="yazi" style="position:fixed;left:0;top:0;width:300px;height:80px"><a id="git" href="/hedef?link">git</a><canvas id="c"></canvas><script>
   window.told = 0; addEventListener('beforeunload', (e) => { told++; if (location.search === '?yazi') e.preventDefault(); });
@@ -21,7 +22,7 @@ describe('KUZGUN desktop — leaving a page', function () {
   before(async () => {
     server = http.createServer((req, res) => {
       res.setHeader('content-type', 'text/html');
-      if (req.url.startsWith('/hedef')) return void setTimeout(() => res.end('<!doctype html><title>hedef</title>hedef'), SLOW);
+      if (req.url.startsWith('/hedef')) return void setTimeout(() => res.end('<!doctype html><title>hedef</title>hedef'), req.url.includes('uzun') ? VERY_SLOW : SLOW);
       if (req.url.startsWith('/bos')) return void setTimeout(() => res.writeHead(204).end(), 300);
       // This site's own rules let no page of it ask for a new window.
       if (req.url.startsWith('/dar')) res.setHeader('content-security-policy', 'sandbox allow-scripts allow-same-origin');
@@ -101,6 +102,21 @@ describe('KUZGUN desktop — leaving a page', function () {
     await press('mousePressed', 300);
     await until('the ring of commands', async () => (await app.evaluate(`window.__heard.filter((k) => k === 'ring').length`)) === 1, { timeout: 3000 });
     await press('mouseReleased', 300);
+  });
+
+  // There a report still travels in the page's own place. It waits while the page is being left.
+  it('goes to the address given, and follows a link, on such a site too', async () => {
+    // The answer takes longer than the time between two reports, so that one falls due meanwhile.
+    for (const pressed of [false, true]) {
+      await give(`/dar?${pressed}`);
+      await at(`/dar?${pressed}`);
+      const before = await probes();
+      await until('a report', async () => (await probes()) > before, { timeout: 9000 });
+      const to = `/hedef?uzun${pressed ? '-link' : ''}`;
+      if (pressed) await read(`(git.href = '${to}', git.click(), true)`);
+      else await give(to);
+      await until(to, async () => (await read('location.pathname + location.search').catch(() => '')) === to, { timeout: VERY_SLOW + 3000 });
+    }
   });
 
   it('shows where it is when the new address brings no page, and goes on hearing the page', async () => {

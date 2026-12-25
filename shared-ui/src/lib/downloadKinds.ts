@@ -25,6 +25,9 @@ export const KIND_LABELS: Record<Kind, string> = {
 
 const BY_EXTENSION = new Map<string, Kind>(Object.entries(EXTENSIONS).flatMap(([kind, list]) => list.split(' ').map((e) => [e, kind as Kind] as const)));
 
+/** Whether the file is one to look at, read or listen to: such a one can be opened from the list. The shell has the last word. */
+export const seen = (fileName: string): boolean => ['document', 'image', 'video', 'audio'].includes(kindOf(fileName)) && !/\.(html?|xml|svg|ico|json|md|doc|xls|ppt)$/i.test(fileName);
+
 export function kindOf(fileName: string): Kind {
   const dot = fileName.lastIndexOf('.');
   return (dot > 0 && BY_EXTENSION.get(fileName.slice(dot + 1).toLowerCase())) || 'other';

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { tx } from '../../lib/lang';
 import { activeTab, useUI } from '../../store';
 import { bridge, toCmdError } from '../../lib/bridge';
-import { KIND_LABELS, kindOf, type Kind } from '../../lib/downloadKinds';
+import { KIND_LABELS, kindOf, seen, type Kind } from '../../lib/downloadKinds';
 import { errorText } from '../../i18n';
 import type { DownloadItem, DownloadState } from '../../lib/types';
 import { Button, Empty, inputClass } from '../../components/ui';
@@ -231,7 +231,12 @@ function Row({ d }: { d: DownloadItem }) {
             {tx('Kaydet')}
           </Button>
         )}
-        {d.state === 'saved' && <Button onClick={() => void act(d.id, 'reveal')}>{tx('Klasörde göster')}</Button>}
+        {d.state === 'saved' && <Button variant={seen(d.file_name) ? 'quiet' : undefined} onClick={() => void act(d.id, 'reveal')}>{tx('Klasörde göster')}</Button>}
+        {d.state === 'saved' && seen(d.file_name) && (
+          <Button aria-label={tx('{0} dosyasını aç', d.file_name)} onClick={() => void act(d.id, 'open')}>
+            {tx('Aç')}
+          </Button>
+        )}
         {usable && page && (
           <Button variant="quiet" aria-label={tx('{0} dosyasını sayfaya yükle', d.file_name)} onClick={() => void upload()}>
             {tx('Sayfaya yükle')}
@@ -249,6 +254,23 @@ export default function DownloadsPage() {
   const kinds = [...new Set(downloads.map((d) => kindOf(d.file_name)))];
   // A filter whose files are all gone would leave an empty list behind.
   const chosen = only && kinds.includes(only) ? only : null;
+  const waiting = downloads.filter((d) => d.state === 'ready');
+  const [keeping, setKeeping] = useState(false);
+  const keepAll = async () => {
+    setKeeping(true);
+    let kept = 0;
+    try {
+      for (const d of waiting) {
+        await bridge.downloadSave(d.id);
+        kept += 1;
+      }
+      useUI.getState().showToast(tx('{0} dosya kaydedildi.', kept));
+    } catch (e) {
+      say(e);
+    }
+    setKeeping(false);
+    await useUI.getState().refreshDownloads();
+  };
   const shown = chosen ? downloads.filter((d) => kindOf(d.file_name) === chosen) : downloads;
   return (
     <PageFrame title={tx('İndirmeler')} testId="downloads-page">
@@ -265,6 +287,14 @@ export default function DownloadsPage() {
               {kind ? tx(KIND_LABELS[kind]) : tx('Tümü')}
             </button>
           ))}
+        </div>
+      )}
+      {waiting.length > 1 && (
+        <div className="flex items-center justify-between gap-3 border-b border-line px-2 py-2.5">
+          <p className="text-[13px]">{tx('{0} dosya geçici: kaydedilmezse kapanışta silinir.', waiting.length)}</p>
+          <Button variant="primary" disabled={keeping} aria-busy={keeping} onClick={() => void keepAll()}>
+            {tx('Hepsini kaydet')}
+          </Button>
         </div>
       )}
       <div className="min-h-0 flex-1 overflow-y-auto py-1">

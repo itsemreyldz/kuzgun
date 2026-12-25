@@ -260,6 +260,7 @@ export const bridge = {
   downloadRemove: (id: number) => call<void>('download_remove', { id }),
   downloadSave: (id: number) => call<string>('download_save', { id }),
   downloadReveal: (id: number) => call<void>('download_reveal', { id }),
+  downloadOpen: (id: number) => call<boolean>('download_open', { id }),
   onDownloadsChanged: (cb: () => void): Promise<UnlistenFn> => listen('kuzgun://downloads', () => cb()),
 
   /** Resolve a host ahead of navigation (DNS warm-up). */

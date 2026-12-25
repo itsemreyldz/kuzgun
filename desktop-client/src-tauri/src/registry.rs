@@ -104,6 +104,7 @@ macro_rules! app_handlers {
             download_remove,
             download_save,
             download_reveal,
+            everyday::download_open,
             bag::bag_save,
             bag::bag_list,
             bag::bag_read,

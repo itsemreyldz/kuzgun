@@ -42,6 +42,38 @@ describe('download kinds', () => {
 });
 
 describe('download centre', () => {
+  it('opens a saved file that is looked at, and only shows the folder of one that runs', async () => {
+    const user = userEvent.setup();
+    const list = [file(1, 'fatura.pdf', { state: 'saved' }), file(2, 'kurulum.exe', { state: 'saved' }), file(3, 'sayfa.html', { state: 'saved' })];
+    vi.mocked(bridge).downloadsList.mockResolvedValue(list);
+    show(...list);
+    expect(screen.getAllByRole('button', { name: /dosyasını aç$/ }).map((x) => x.getAttribute('aria-label'))).toEqual(['fatura.pdf dosyasını aç']);
+    await user.click(screen.getByRole('button', { name: 'fatura.pdf dosyasını aç' }));
+    expect(bridge.downloadOpen).toHaveBeenCalledWith(1);
+    vi.mocked(bridge).downloadOpen.mockResolvedValue(false);
+    await user.click(screen.getByRole('button', { name: 'fatura.pdf dosyasını aç' }));
+    expect(useUI.getState().toast).toMatch(/klasöründe gösterildi/);
+  });
+
+  it('keeps several files with one press', async () => {
+    const user = userEvent.setup();
+    const list = [file(1, 'a.pdf'), file(2, 'b.jpg'), file(3, 'c.mp4', { state: 'active', received: 3 })];
+    vi.mocked(bridge).downloadsList.mockResolvedValue([]);
+    show(...list);
+    await user.click(screen.getByRole('button', { name: 'Hepsini kaydet' }));
+    expect(vi.mocked(bridge).downloadSave.mock.calls).toEqual([[1], [2]]);
+    expect(useUI.getState().toast).toBe('2 dosya kaydedildi.');
+  });
+
+  it('offers to open what was just saved', async () => {
+    useUI.setState({ downloads: [file(1, 'a.pdf')] });
+    vi.mocked(bridge).downloadSave.mockResolvedValue('C:/İndirilenler/a.pdf');
+    await useUI.getState().downloadAction(1, 'save');
+    expect(useUI.getState().offer?.label).toBe('Aç');
+    useUI.getState().offer?.run();
+    expect(bridge.downloadOpen).toHaveBeenCalledWith(1);
+  });
+
   it('offers to go on with a download that broke off', async () => {
     const user = userEvent.setup();
     const cut = file(1, 'film.mp4', { state: 'interrupted', received: 4 });

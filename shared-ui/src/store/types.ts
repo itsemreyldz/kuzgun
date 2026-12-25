@@ -339,7 +339,7 @@ export interface UIState {
   clearHistory: () => Promise<void>;
 
   refreshDownloads: () => Promise<void>;
-  downloadAction: (id: number, action: 'cancel' | 'save' | 'remove' | 'reveal' | 'resume' | 'pause') => Promise<void>;
+  downloadAction: (id: number, action: 'cancel' | 'save' | 'remove' | 'reveal' | 'open' | 'resume' | 'pause') => Promise<void>;
   clearSession: (clearHistory: boolean) => Promise<void>;
   /** Open what is on offer, or only these places of it. */
   restoreSession: (places?: number[]) => void;

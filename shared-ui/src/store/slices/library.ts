@@ -3,6 +3,7 @@ import { loadLanguage, tx } from '../../lib/lang';
 import { bridge, setNativeTitle, toCmdError } from '../../lib/bridge';
 import { applyVaultTheme } from '../../lib/theme';
 import { forgetOwnPicture } from '../../lib/ownPicture';
+import { seen } from '../../lib/downloadKinds';
 import { thumbs } from '../../lib/thumbs';
 import { panes } from '../../lib/panes';
 import { siteOf } from '../../lib/site';
@@ -325,7 +326,13 @@ export function librarySlice(ctx: Context) {
 
     async downloadAction(id, action) {
       try {
-        if (action === 'save') set({ toast: tx('Kaydedildi: {0}', await bridge.downloadSave(id)) });
+        if (action === 'save') {
+          const at = await bridge.downloadSave(id);
+          const name = get().downloads.find((d) => d.id === id)?.file_name ?? '';
+          get().showToast(tx('Kaydedildi: {0}', at), seen(name) ? { label: tx('Aç'), run: () => void get().downloadAction(id, 'open') } : { label: tx('Klasörde göster'), run: () => void get().downloadAction(id, 'reveal') });
+        } else if (action === 'open') {
+          if (!(await bridge.downloadOpen(id))) get().showToast(tx('Bu tür dosya buradan açılmaz; klasöründe gösterildi.'));
+        }
         else if (action === 'cancel') await bridge.downloadCancel(id);
         else if (action === 'remove') await bridge.downloadRemove(id);
         else if (action === 'resume') await bridge.downloadResume(id);
