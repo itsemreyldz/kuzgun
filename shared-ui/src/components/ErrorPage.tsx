@@ -6,8 +6,13 @@ import { openWithoutTunnel } from '../features/addons/tunnelRoute';
 import { hostOf } from '../lib/url';
 import { shortUrl } from '../lib/telemetry';
 import type { Tab, TabError } from '../lib/types';
+import { part } from '../lib/part';
 import { Button } from './ui';
 import { AlertIcon, ShieldIcon } from './icons';
+
+const SavedHere = part(() => import('./SavedHere'));
+/** The site was not reached: a saved copy is worth more than another try. */
+const UNREACHED: TabError['code'][] = ['dns', 'connect', 'timeout', 'offline'];
 
 export const ERROR_COPY: Record<TabError['code'], { title: string; body: string }> = {
   dns: { get title() {
@@ -250,6 +255,7 @@ export function ErrorPage({ tab }: { tab: Tab }) {
             {tx('Başka bir adres gir')}
           </Button>
         </div>
+        {UNREACHED.includes(error.code) && <SavedHere url={error.url} />}
         <p className="telemetry mt-5 text-ink-faint">{tx('Hata kodu • {0}', error.code)}</p>
       </div>
     </div>

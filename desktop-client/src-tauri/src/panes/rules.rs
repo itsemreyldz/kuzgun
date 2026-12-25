@@ -105,8 +105,9 @@ pub enum PaneEvent {
     /// An element of the page (a video) went full screen, or left it.
     Fullscreen { id: String, on: bool },
     /// The process that draws this page ended (`frozen: false`) or stopped answering (`frozen: true`).
-    /// Only this tab is affected; the engine keeps every other page running.
-    Crashed { id: String, frozen: bool },
+    /// Only this tab is affected; the engine keeps every other page running. `gone`: the tab's own engine ended
+    /// (an account or a tunnel has one), so its webview is of no more use.
+    Crashed { id: String, frozen: bool, gone: bool },
     /// The page was made larger or smaller.
     Zoom { id: String, percent: u16 },
 }

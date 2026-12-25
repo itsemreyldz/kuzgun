@@ -101,6 +101,7 @@ mod usbkey;
 mod wall;
 mod capsules;
 mod closing;
+mod comeback;
 mod everyday;
 mod wallpaper;
 mod watcher;

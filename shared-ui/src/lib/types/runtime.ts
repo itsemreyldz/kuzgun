@@ -115,6 +115,8 @@ export type Opened = { kind: 'page' | 'link'; url: string } | { kind: 'package';
 export interface TabError {
   code: 'dns' | 'connect' | 'timeout' | 'offline' | 'certificate' | 'engine' | 'blocked' | 'lookalike' | 'insecure' | 'focus' | 'tunnel' | 'crashed' | 'frozen';
   url: string;
+  /** The tab's own engine ended: its webview is given up, and trying again makes another one. */
+  gone?: true;
   /** Imitation warning: the address as it reads, and the site it imitates. */
   shown?: string;
   imitates?: string | null;

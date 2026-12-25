@@ -59,6 +59,9 @@ pub(crate) fn interface_lost(app: &AppHandle, engine_gone: bool) {
     std::thread::spawn(move || {
         crate::last_run::broken();
         crate::vault_commands::vault_lock(app.clone(), app.state::<AppState>());
+        if !crate::comeback::wanted(&app.state::<AppState>().data_dir) {
+            return app.exit(0);
+        }
         if engine_gone {
             app.request_restart();
         } else if let Some(main) = app.get_webview(crate::panes::MAIN_LABEL) {

@@ -166,11 +166,11 @@ export function paneEventsSlice(ctx: Context) {
           // A page the user chose to end comes back at once; anything else waits for a choice.
           const asked = ending.delete(ev.id);
           if (!get().tabs.some((t) => t.id === ev.id)) break;
-          if (asked && !ev.frozen) {
+          if (asked && !ev.frozen && !ev.gone) {
             patchTab(ev.id, (t) => ({ ...t, error: null }));
             void bridge.paneHistory(ev.id, 'reload').catch(fail);
           } else {
-            patchTab(ev.id, (t) => ({ ...t, error: { code: ev.frozen ? 'frozen' : 'crashed', url: t.url } }));
+            patchTab(ev.id, (t) => ({ ...t, error: { code: ev.frozen ? 'frozen' : 'crashed', url: t.url, ...(ev.gone ? { gone: true as const } : {}) } }));
           }
           break;
         }

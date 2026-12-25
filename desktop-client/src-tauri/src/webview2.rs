@@ -458,7 +458,8 @@ unsafe fn fullscreen(core: &ICoreWebView2, hooks: &Shared) -> windows_core::Resu
 
 /// What a failed engine process means for the page: `Some(frozen)` when this page is lost.
 /// A sub-frame's renderer, the graphics process and helpers are restarted by the engine itself;
-/// a lost browser process takes every page, including the interface, and needs a new webview.
+/// a lost browser process takes all its pages: with the interface among them KUZGUN starts anew (`interface_lost`),
+/// else it was the engine of one account or tunnel, and its tabs need new webviews (`gone`).
 fn lost_page(kind: COREWEBVIEW2_PROCESS_FAILED_KIND) -> Option<bool> {
     match kind {
         COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED => Some(false),
@@ -523,8 +524,9 @@ unsafe fn process_failed(core: &ICoreWebView2, hooks: &Shared) -> windows_core::
             let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
             args.ProcessFailedKind(&mut kind)?;
             note_failure(&args, kind, failed_part(kind));
-            if let Some(frozen) = lost_page(kind) {
-                (hooks.emit)(PaneEvent::Crashed { id: hooks.id.clone(), frozen });
+            let gone = kind == COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED;
+            if let Some(frozen) = lost_page(kind).or(gone.then_some(false)) {
+                (hooks.emit)(PaneEvent::Crashed { id: hooks.id.clone(), frozen, gone });
             }
             Ok(())
         })),

@@ -120,6 +120,8 @@ export function navigationSlice(ctx: Context) {
           const failed = tab.error;
           patchTab(tab.id, (t) => ({ ...t, error: null }));
           if (failed.code === 'blocked') return get().navigate(tab.id, failed.url);
+          // Its webview is made anew with the address: there is none yet that could reload.
+          if (failed.gone) return;
         } else {
           return;
         }

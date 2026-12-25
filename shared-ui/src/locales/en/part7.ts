@@ -242,6 +242,10 @@ const part: Dictionary = {
   "İndirileni kaydet ve kapat": "Save downloads and close",
   "Sakla veya gönder": "Keep or send",
   "Bu site için kural": "Rules for this site",
+  "Bu sayfanın {0} tarihli kopyası çantanızda.": "Your bag holds a copy of this page from {0}.",
+  "Çantanızdaki kayıtlı sayfalar internetsiz de okunur.": "The pages saved in your bag can be read without the internet.",
+  "Kopyayı oku": "Read the copy",
+  "Çantayı aç": "Open the bag",
 };
 
 export default part;
