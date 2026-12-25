@@ -15,10 +15,13 @@
 
 ## 2. YouTube'un yavaş açılması
 
-* **Durum:** açık; bir kullanıcı bildirdi, bizde yinelenemedi, düzeltildi sayılmaz.
-* **Bakılanlar (tek bilgisayar, kısa örnekler):** 3.0.1 ve 3.0.2'de oynatmada düşen kare yok, çözünürlük değişimi 0,3–0,5 saniye.
-* **Bakılmayanlar:** ana sayfanın ve ilk karenin açılış süresi eşlenmiş soğuk ve sıcak koşularla, yavaş bağlantı, eski ekran kartı, altyazı, ses ile
-  görüntünün uyumu.
+* **Durum:** kısmen çözüldü; bildiren kullanıcıdaki gecikmenin aynı neden olduğu doğrulanmadığı için açık kalır.
+* **Bulunan ve düzeltilen (3.0.3):** YouTube açılırken adres çubuğuna yazılan yeni adres bazen kayboluyor, eski sayfa kalıyordu. Sayfanın kabuğa
+  gönderdiği ileti süren gezinmeyi iptal ediyordu. Eşlenmiş ölçümde kaybolan adres 10 açılışta 3'ten 0'a indi (`e2e/test/zz-moving.e2e.mjs`).
+* **Ölçülen (tek bilgisayar, beş eş çift, soğuk ve sıcak):** açılış ve ilk kare süresinde 3.0.2'ye göre sapmayı aşan bir hız kazancı yok. 1080p'de en
+  çok 2/361 kare düştü. Kalkan sıcak açılışta ana içeriği yaklaşık 0,1 saniye geciktirir.
+* **Açıklanamayan:** 3.0.3'te bir soğuk açılışta ilk kare 11,1 saniye sürdü; yinelenmedi, nedeni bilinmiyor.
+* **Bakılmayanlar:** reklamlı açılış (ölçümlerde reklam görülmedi), yavaş bağlantı, eski ekran kartı, altyazı, ses ile görüntünün uyumu.
 * **Gereken:** gecikmenin ana sayfada mı, videonun açılışında mı, oynatmada mı olduğu.
 
 ## 3. Sınanmamış durumlar
