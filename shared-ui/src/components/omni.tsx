@@ -270,7 +270,7 @@ export function OmniList({ omni, name, className }: { omni: ReturnType<typeof us
           >
             <span className="grid h-[18px] w-[18px] shrink-0 place-items-center text-ink-dim">{plain.search ? <SearchIcon width={14} height={14} /> : <GlobeIcon width={14} height={14} />}</span>
             <span className="min-w-0 flex-1 truncate text-[13px]">{plain.words}</span>
-            <span className="telemetry shrink-0 text-ink-faint">{plain.search ? tx('{0} ile ara', plain.where) : tx('Adresi aç')}</span>
+            <span className="telemetry shrink-0 text-ink-dim">{plain.search ? tx('{0} ile ara', plain.where) : tx('Adresi aç')}</span>
           </li>
         )}
         {choices.map((c, i) => (

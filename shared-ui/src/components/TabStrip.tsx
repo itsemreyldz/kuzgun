@@ -127,6 +127,7 @@ const TabContent = memo(function TabContent({ t, on, marked, vertical, iconOnly,
       {!iconOnly && !t.pinned && (
         <button
           type="button"
+          data-close
           aria-label={tx('{0} sekmesini kapat', t.title)}
           tabIndex={on ? 0 : -1}
           onClick={() => useUI.getState().closeTab(t.id)}

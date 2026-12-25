@@ -93,6 +93,11 @@
 .kz-chrome .kz-tab:not(.kz-selected-tab) {
   margin-block: 6px 4px;
 }
+/* The way to close a tab takes room only while the pointer or the keyboard is on that tab; until then the name has it. */
+.kz-tab:not(.kz-selected-tab, :hover, :focus-within) > [data-close] {
+  position: absolute;
+  right: 0;
+}
 /* The plate the open tab stands on: rounded above, flowing into the toolbar below. It is there at once: tabs change too often
    for an entrance, and one on a pseudo-element is drawn by the page's own thread, waking every other slide with it. */
 .kz-chrome .kz-selected-tab::before {
