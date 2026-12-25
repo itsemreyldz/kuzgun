@@ -40,8 +40,9 @@ Yüksek karşıtlık, motorun kendi benzetimiyle sınandı; Windows'un gerçek k
 
 ## 4. Bir kez görülen, yinelenemeyenler
 
-* **Ödeme adresi bekçisi** (`z-page`): test bir kez kaldı. 643 denemede (yük altında ve yeni açılmış sayfada, iki derlemeyle) kayıp yok. Neden bilinmiyor;
-  test yeniden kalırsa panonun mu bildirimin mi eksik olduğunu söyler.
+* **Ödeme adresi bekçisi** (`z-page`): test altı tam pakette iki kez kaldı; ikincisinde pano geri konmamıştı. Paket dışında 1331
+  denemede (yük altında, yeni açılmış sayfada, testin kendi sırasıyla) kayıp yok. Neden bilinmiyor; test yeniden kalırsa neyin eksik olduğunu, sayfanın
+  ne gördüğünü ve geçen süreyi söyler.
 
 ## 5. Bilerek bırakılanlar
 

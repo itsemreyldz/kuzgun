@@ -187,12 +187,18 @@ describe('KUZGUN desktop — page tools', function () {
   });
 
   it('puts a copied wallet address back when something swaps it', async () => {
-    await cdp(page.label, 'Runtime.evaluate', { expression: `document.querySelector('#cuzdan').select(); document.execCommand('copy')`, userGesture: true });
+    // It failed twice in some hundreds of runs: which half was missing is told if it does again, and what the page itself saw.
+    const began = Date.now();
+    await cdp(page.label, 'Runtime.evaluate', {
+      expression: `addEventListener('copy', (e) => { window.sawCopy = [e.isTrusted, document.activeElement?.id, String(getSelection()).length, performance.timeOrigin]; }, { once: true, capture: true });
+        document.querySelector('#cuzdan').select(); window.copied = document.execCommand('copy')`,
+      userGesture: true,
+    });
     await sleep(300);
     await invoke('e2e_set_clipboard', { text: THIEF });
-    // It failed once in some hundreds of runs: which half was missing, the guard or its notice, is told if it does again.
+    const took = Date.now() - began; // the guard watches for about four seconds
     await until('warning', async () => /geri kondu/.test(await toast()), { timeout: 10000 }).catch(async (e) => {
-      throw new Error(`${e.message}; the clipboard ${(await invoke('e2e_clipboard')) === WALLET ? 'was put back without a notice' : 'was not put back'}`);
+      throw new Error(`${e.message}; the clipboard ${(await invoke('e2e_clipboard')) === WALLET ? 'was put back without a notice' : 'was not put back'}; swapped after ${took} ms; the page: ${await paneRead(page.label, 'JSON.stringify([window.copied, window.sawCopy, performance.timeOrigin, document.hasFocus()])')}`);
     });
     assert.equal(await invoke('e2e_clipboard'), WALLET);
   });
