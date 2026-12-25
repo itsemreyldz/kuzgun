@@ -132,6 +132,11 @@ impl VaultStore {
         Ok(Self { dir })
     }
 
+    /// Look at a store without touching it: another handle may be in the middle of a commit.
+    pub fn peek(dir: impl Into<PathBuf>) -> Self {
+        Self { dir: dir.into() }
+    }
+
     pub fn dir(&self) -> &Path {
         &self.dir
     }
