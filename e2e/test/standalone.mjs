@@ -202,6 +202,8 @@ export async function startStandalone(password, { name = 'standalone', env = {},
     enter,
     waitFor,
     restart,
+    /** Let go of KUZGUN's own screen, so that nothing debugs it. */
+    detach: () => shell?.close(),
     /** Connect again after KUZGUN's own screen was replaced (`fresh`: by a new engine process). */
     async reattach(fresh = false) {
       if (fresh) forgetPorts();

@@ -463,6 +463,14 @@ fn failed_part(kind: COREWEBVIEW2_PROCESS_FAILED_KIND) -> &'static str {
     }
 }
 
+/// The same for KUZGUN's own screen: a frozen interface is not a frozen page.
+fn failed_part_of_interface(kind: COREWEBVIEW2_PROCESS_FAILED_KIND) -> &'static str {
+    match failed_part(kind) {
+        "page" => "interface",
+        part => part,
+    }
+}
+
 /// The engine's own reason and exit code; never an address.
 unsafe fn how_it_failed(args: &ICoreWebView2ProcessFailedEventArgs) -> String {
     let Ok(more) = args.cast::<ICoreWebView2ProcessFailedEventArgs2>() else { return "unknown".into() };
@@ -481,8 +489,13 @@ unsafe fn how_it_failed(args: &ICoreWebView2ProcessFailedEventArgs) -> String {
     format!("{why} {code:#x}")
 }
 
-unsafe fn note_failure(args: &ICoreWebView2ProcessFailedEventArgs, kind: COREWEBVIEW2_PROCESS_FAILED_KIND) {
-    crate::health::note(failed_part(kind), &how_it_failed(args));
+unsafe fn note_failure(args: &ICoreWebView2ProcessFailedEventArgs, kind: COREWEBVIEW2_PROCESS_FAILED_KIND, part: &str) {
+    let how = how_it_failed(args);
+    if kind == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE {
+        crate::health::note_freeze(part, &how);
+    } else {
+        crate::health::note(part, &how);
+    }
 }
 
 /// Tell the UI when this page's process ends or stops answering, so only this tab shows it.
@@ -494,7 +507,7 @@ unsafe fn process_failed(core: &ICoreWebView2, hooks: &Shared) -> windows_core::
             let Some(args) = args else { return Ok(()) };
             let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
             args.ProcessFailedKind(&mut kind)?;
-            note_failure(&args, kind);
+            note_failure(&args, kind, failed_part(kind));
             if let Some(frozen) = lost_page(kind) {
                 (hooks.emit)(PaneEvent::Crashed { id: hooks.id.clone(), frozen });
             }
@@ -511,11 +524,7 @@ pub fn watch_interface(platform: &PlatformWebview, lost: impl Fn(bool) + 'static
         let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
         // SAFETY: the engine passes live arguments to its own handler.
         unsafe { args.ProcessFailedKind(&mut kind)? };
-        if lost_interface(kind) == Some(false) {
-            crate::health::note("interface", &unsafe { how_it_failed(&args) });
-        } else {
-            unsafe { note_failure(&args, kind) };
-        }
+        unsafe { note_failure(&args, kind, failed_part_of_interface(kind)) };
         if let Some(engine_gone) = lost_interface(kind) {
             lost(engine_gone);
         }
@@ -557,5 +566,14 @@ mod tests {
         assert_eq!(lost_interface(COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED), Some(false));
         assert_eq!(lost_interface(COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE), None);
         assert_eq!(lost_interface(COREWEBVIEW2_PROCESS_FAILED_KIND_GPU_PROCESS_EXITED), None);
+    }
+
+    #[test]
+    fn a_frozen_interface_is_not_noted_as_a_frozen_page() {
+        assert_eq!(failed_part_of_interface(COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE), "interface");
+        assert_eq!(failed_part_of_interface(COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED), "interface");
+        assert_eq!(failed_part_of_interface(COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED), "engine");
+        assert_eq!(failed_part_of_interface(COREWEBVIEW2_PROCESS_FAILED_KIND_GPU_PROCESS_EXITED), "gpu");
+        assert_eq!(failed_part(COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE), "page");
     }
 }

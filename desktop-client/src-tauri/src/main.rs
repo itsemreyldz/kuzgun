@@ -60,6 +60,10 @@ mod local_files;
 mod media;
 mod station;
 mod studio;
+#[cfg(windows)]
+mod system_log;
+#[cfg(windows)]
+mod last_words;
 mod ocr;
 mod pagetools;
 mod pairing;

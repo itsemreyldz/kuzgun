@@ -8,7 +8,8 @@ use serde::Serialize;
 use std::{
     collections::BTreeMap,
     path::PathBuf,
-    time::{Duration, Instant},
+    sync::atomic::{AtomicBool, Ordering},
+    time::{Duration, Instant, SystemTime},
 };
 use tauri::{AppHandle, Manager, State};
 
@@ -154,19 +155,75 @@ fn local_minute() -> String {
     format!("{} min", s / 60)
 }
 
+/// The parts that are frozen, and when the engine last said so. It repeats itself every fifteen seconds or so for as long
+/// as a freeze lasts: noted each time, one frozen page would push every other note out.
+#[derive(Default)]
+struct Freezes(BTreeMap<String, Instant>);
+const FREEZE_OVER: Duration = Duration::from_secs(60);
+
+impl Freezes {
+    fn is_new(&mut self, what: &str, now: Instant) -> bool {
+        self.0.insert(what.into(), now).is_none_or(|last| now.saturating_duration_since(last) > FREEZE_OVER)
+    }
+}
+
+/// The end of the run before this one has been told already, by the program itself.
+static TOLD: AtomicBool = AtomicBool::new(false);
+
+/// Remember that a part stopped answering; the same freeze is said once.
+pub(crate) fn note_freeze(what: &str, how: &str) {
+    static FREEZES: Mutex<Freezes> = Mutex::new(Freezes(BTreeMap::new()));
+    if FREEZES.lock().is_new(what, Instant::now()) {
+        note(what, how);
+    }
+}
+
+/// The run before this one ended without a word, and `last_seen` is when it last wrote its mark. Windows may know more.
+pub(crate) fn note_cut_off(last_seen: Option<SystemTime>) {
+    // Switched off, nothing is looked up either.
+    if TOLD.load(Ordering::SeqCst) || NOTES.lock().as_ref().is_none_or(|dir| dir.join(NOTES_OFF).exists()) {
+        return;
+    }
+    #[cfg(windows)]
+    {
+        use crate::system_log::{local_minute, own_stop};
+        if let Some((when, how)) = last_seen.and_then(|t| t.elapsed().ok()).and_then(own_stop) {
+            return note_at(&when, "program", &how);
+        }
+        if let Some(seen) = last_seen.and_then(local_minute) {
+            return note("run", &format!("ended without closing; last seen {seen}"));
+        }
+    }
+    let _ = last_seen;
+    note("run", "the run before this one ended without closing");
+}
+
 /// Remember that something stopped: `program`, `engine`, `interface`, `page`, `frame`, `gpu`, `helper` or `run`.
 pub(crate) fn note(what: &str, how: &str) {
+    note_at(&local_minute(), what, how);
+}
+
+fn note_at(when: &str, what: &str, how: &str) {
     // A panic in here must not wait for itself.
     let Some(notes) = NOTES.try_lock_for(Duration::from_millis(200)) else { return };
     let Some(dir) = notes.as_ref().filter(|dir| !dir.join(NOTES_OFF).exists()) else { return };
     let file = dir.join(CRASH_FILE);
     let kept = std::fs::read_to_string(&file).unwrap_or_default();
-    let _ = std::fs::write(&file, report::with_note(&kept, &report::note(&local_minute(), env!("CARGO_PKG_VERSION"), what, how)));
+    let _ = std::fs::write(&file, report::with_note(&kept, &report::note(when, env!("CARGO_PKG_VERSION"), what, how)));
 }
 
 /// From here on unexpected stops are noted. A failure in the program itself ends it: the place in the code is kept.
+/// A failure outside Rust leaves a mark that the next start turns into a note.
 pub fn watch_for_crashes(data_dir: PathBuf) {
-    *NOTES.lock() = Some(data_dir);
+    *NOTES.lock() = Some(data_dir.clone());
+    #[cfg(windows)]
+    {
+        if let Some((when, how)) = crate::last_words::take(&data_dir) {
+            note_at(&when, "program", &how);
+            TOLD.store(true, Ordering::SeqCst);
+        }
+        crate::last_words::watch(&data_dir, &data_dir.join(NOTES_OFF));
+    }
     let usual = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         if let Some(at) = info.location() {
@@ -262,5 +319,19 @@ mod tests {
         assert_eq!(share(7, 7, Duration::from_millis(500), 4), 0.0);
         assert_eq!(share(0, u64::MAX, Duration::from_millis(1), 1), 100.0);
         assert_eq!(share(0, 1, Duration::ZERO, 8), 0.0);
+    }
+
+    #[test]
+    fn a_freeze_the_engine_reports_again_and_again_is_one_note() {
+        let start = Instant::now();
+        let at = |s: u64| start + Duration::from_secs(s);
+        let mut freezes = Freezes::default();
+        assert!(freezes.is_new("page", at(0)));
+        for s in (15..3600).step_by(15) {
+            assert!(!freezes.is_new("page", at(s)), "{s}");
+        }
+        // Another part is another freeze, and so is one after the first has ended.
+        assert!(freezes.is_new("interface", at(3600)));
+        assert!(freezes.is_new("page", at(3600 + 120)));
     }
 }

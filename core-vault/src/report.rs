@@ -119,6 +119,58 @@ pub fn with_note(kept: &str, new: &str) -> String {
     lines[lines.len().saturating_sub(MAX_NOTES)..].join("\n") + "\n"
 }
 
+/// An unexpected stop as Windows itself wrote it down.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SystemStop {
+    /// UTC, to the second: `2026-12-24T17:31:09`.
+    pub when: String,
+    pub how: String,
+}
+
+fn after<'a>(text: &'a str, mark: &str) -> Option<&'a str> {
+    text.split_once(mark).map(|(_, rest)| rest)
+}
+
+/// `crashed 0xc0000005 in ntdll.dll`: a hexadecimal code and the plain name of a library, and nothing else that was given.
+pub fn how_it_broke(code: &str, library: &str) -> String {
+    let mut how = String::from("crashed");
+    let code = code.trim_start_matches("0x");
+    if (1..=8).contains(&code.len()) && code.chars().all(|c| c.is_ascii_hexdigit()) {
+        how.push_str(&format!(" 0x{code:0>8}"));
+    }
+    let named = [".dll", ".exe"].iter().any(|end| library.to_lowercase().ends_with(end));
+    if named && library.len() <= 40 && library.chars().all(|c| c.is_ascii_alphanumeric() || "._-".contains(c)) {
+        how.push_str(&format!(" in {library}"));
+    }
+    how
+}
+
+/// Reads one entry of Windows' application log. Only an entry about the program file `exe` counts, and only the code of
+/// the failure and the name of the library it happened in are taken: no folder, no computer or account name.
+pub fn system_stop(entry: &str, exe: &str) -> Option<SystemStop> {
+    let id = after(after(entry, "<EventID")?, ">")?.split('<').next()?.trim();
+    let when = after(entry, "<TimeCreated SystemTime=")?.get(1..20)?;
+    let data: Vec<String> = entry
+        .split("<Data")
+        .skip(1)
+        .filter_map(|piece| {
+            let (head, rest) = piece.split_once('>')?;
+            let value = if head.ends_with('/') { "" } else { rest.split('<').next()? };
+            Some(value.trim().replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&amp;", "&"))
+        })
+        .collect();
+    let same = exe.to_lowercase();
+    if !data.iter().any(|value| value.to_lowercase() == same) {
+        return None;
+    }
+    let how = match id {
+        "1000" => how_it_broke(data.get(6).map_or("", String::as_str), data.get(3).map_or("", String::as_str)),
+        "1002" => "stopped answering and was closed".into(),
+        _ => return None,
+    };
+    Some(SystemStop { when: when.into(), how })
+}
+
 /// The whole report. `notes` are the remembered unexpected stops.
 pub fn compose(facts: &[(&str, &str)], faults: &[Fault], notes: Option<&str>) -> String {
     let mut out = String::from("KUZGUN error report\nNo addresses, names, history or vault contents are included.\n\n");

@@ -402,6 +402,37 @@ pub fn e2e_pressure(app: AppHandle) {
     crate::governor::tell(&app);
 }
 
+/// Break the program outside Rust's own checks, as a faulty driver or library would.
+#[tauri::command]
+pub fn e2e_break() {
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn RaiseException(code: u32, flags: u32, count: u32, arguments: *const usize);
+    }
+    // SAFETY: ends the process, which is what is asked for.
+    unsafe { RaiseException(0xC000_0005, 1, 0, std::ptr::null()) };
+}
+
+/// Keep KUZGUN's own screen busy for a while and press on it meanwhile. Without a DevTools connection: the engine
+/// reports no freeze of a page that is being debugged.
+#[tauri::command]
+pub async fn e2e_freeze_interface(app: AppHandle, seconds: u64) -> CmdResult<()> {
+    let main = app.get_webview(crate::panes::MAIN_LABEL).ok_or_else(|| CmdError::internal("no interface"))?;
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_secs(1));
+        let _ = main.eval(format!("setTimeout(() => {{ const end = Date.now() + {seconds}000; while (Date.now() < end); }})"));
+        for n in 0..seconds {
+            std::thread::sleep(Duration::from_secs(1));
+            let kind = if n % 2 == 0 { "mousePressed" } else { "mouseReleased" };
+            let _ = main.with_webview(move |platform| {
+                let params = serde_json::json!({ "type": kind, "x": 5, "y": 300, "button": "left", "clickCount": 1 }).to_string();
+                crate::webview2::devtools(&platform, "Input.dispatchMouseEvent", &params, mpsc::channel().0);
+            });
+        }
+    });
+    Ok(())
+}
+
 /// Close KUZGUN in the ordinary way.
 #[tauri::command]
 pub fn e2e_exit(app: AppHandle) {
