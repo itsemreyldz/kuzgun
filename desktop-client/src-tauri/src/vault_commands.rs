@@ -92,12 +92,15 @@ where
     {
         let mut slot = state.vault.lock();
         if state.vault_epoch.load(Ordering::SeqCst) != epoch { return Err(CmdError::locked()); }
-        state.decoy_session.store(vault.dir() == state.decoy_dir(), Ordering::SeqCst);
+        let decoy = vault.dir() == state.decoy_dir();
+        state.decoy_session.store(decoy, Ordering::SeqCst);
+        state.downloads.belong_to(decoy);
         *slot = Some(vault);
     }
     watcher::refresh(app, state);
     research::refresh(app, state);
     crate::autolock::rearm(app);
+    crate::holding::after_open(app, state);
     Ok(out)
 }
 
@@ -136,6 +139,7 @@ pub(crate) fn vault_lock(app: AppHandle, state: State<'_, AppState>) {
     state.vault_epoch.fetch_add(1, Ordering::SeqCst);
     crate::hello::superseded();
     crate::autolock::stop();
+    crate::holding::at_lock(&app, &state);
     state.keep_blocked_count();
     state.watch.stop();
     state.research.stop();

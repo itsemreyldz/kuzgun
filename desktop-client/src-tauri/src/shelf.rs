@@ -11,6 +11,7 @@ const MAX_PICTURE_BYTES: usize = 40 * 1024 * 1024;
 
 /// A file of the list that is complete and still on disk.
 fn file(state: &AppState, id: u64) -> CmdResult<PathBuf> {
+    crate::holding::mine(state, id)?;
     state
         .downloads
         .get(id)

@@ -76,7 +76,7 @@ fn scratch(name: &str) -> PathBuf {
 
 fn fetch(found: &Found, to: &Path) -> (Outcome, Job) {
     let job = Job::new(found);
-    let outcome = job.run(&agent(None), found.response_for_whole(), to, &|| None, &|_| {});
+    let outcome = job.run(job.order(), &agent(None), found.response_for_whole(), to, &|| None, &|_| {});
     (outcome, job)
 }
 
@@ -140,11 +140,16 @@ fn a_stopped_download_goes_on_with_only_what_is_missing() {
             job.stop();
         }
     };
-    assert_eq!(job.run(&agent(None), None, &to, &|| None, &stop_early), Outcome::Stopped);
+    assert_eq!(job.run(job.order(), &agent(None), None, &to, &|| None, &stop_early), Outcome::Stopped);
     let had = job.received();
     assert!(had < body().len() as u64);
     let before = asked.lock().len();
-    assert_eq!(job.run(&agent(None), None, &to, &|| None, &|_| {}), Outcome::Done);
+    // Started and stopped again before the run began: nothing is fetched.
+    let order = job.order();
+    job.stop();
+    assert_eq!(job.run(order, &agent(None), None, &to, &|| None, &|_| {}), Outcome::Stopped);
+    assert_eq!(asked.lock().len(), before);
+    assert_eq!(job.run(job.order(), &agent(None), None, &to, &|| None, &|_| {}), Outcome::Done);
     assert_eq!(fs::read(&to).unwrap(), body());
     assert!(asked.lock().len() > before);
 }

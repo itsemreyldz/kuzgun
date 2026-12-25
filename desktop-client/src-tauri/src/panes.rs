@@ -85,7 +85,7 @@ const FALLBACK: PaneRect = PaneRect { x: 0.0, y: 0.0, w: 800.0, h: 600.0 };
 /// callbacks run on the main thread, which `sync` waits for).
 #[derive(Default)]
 pub struct Panes {
-    entries: Arc<Mutex<HashMap<String, PaneEntry>>>,
+    pub(crate) entries: Arc<Mutex<HashMap<String, PaneEntry>>>,
     gate: Mutex<bool>, // decoy side of the last synchronized pane set
     last_rect: Mutex<Option<PaneRect>>,
     /// Tabs with forced dark mode; kept while a tab sleeps.
@@ -264,7 +264,7 @@ pub fn reset(app: &AppHandle, state: &AppState, ids: Option<Vec<String>>) -> Cmd
     };
     for id in ids.iter().filter(|id| valid_id(id)) {
         if let Some(wv) = webview(app, id) {
-            wv.close().map_err(CmdError::internal)?;
+            crate::holding::close(app, state, id, &wv).map_err(CmdError::internal)?;
         }
         panes.entries.lock().remove(id);
         crate::wall::forget(Some(id));
@@ -273,9 +273,7 @@ pub fn reset(app: &AppHandle, state: &AppState, ids: Option<Vec<String>>) -> Cmd
     Ok(())
 }
 
-pub(crate) fn label(id: &str) -> String {
-    format!("pane-{id}")
-}
+pub(crate) use crate::holding::label;
 
 #[cfg(feature = "e2e")]
 pub fn announce_menu(app: &AppHandle, id: &str, action: &str, value: String) {
@@ -413,7 +411,7 @@ fn execute(app: &AppHandle, state: &AppState, op: &Op) -> Result<(), String> {
         }
         Op::Close { id } => {
             if let Some(wv) = app.get_webview(&label(id)) {
-                wv.close().map_err(|e| e.to_string())?;
+                crate::holding::close(app, state, id, &wv).map_err(|e| e.to_string())?;
             }
             containers::discard(&state.data_dir, id);
             crate::wall::forget(Some(id));

@@ -14,7 +14,8 @@ pub(crate) async fn shield_set_site(state: State<'_, AppState>, url: String, ena
 
 #[tauri::command]
 pub(crate) fn downloads_list(state: State<'_, AppState>) -> Vec<DownloadItem> {
-    state.downloads.list()
+    // A locked window knows of no download.
+    state.with_vault(|_| Ok(())).map(|_| state.downloads.list()).unwrap_or_default()
 }
 
 pub(crate) fn stop_download(app: &AppHandle, state: &AppState, id: u64) {
@@ -25,11 +26,11 @@ pub(crate) fn stop_download(app: &AppHandle, state: &AppState, id: u64) {
     }
 }
 
-fn resume_download(app: &AppHandle, state: &AppState, id: u64) {
+pub(crate) fn resume_download(app: &AppHandle, state: &AppState, id: u64) {
     if state.downloads.resume(id) {
         if !crate::fetching::go_on(app, state, id) {
             #[cfg(windows)]
-            let _ = app.run_on_main_thread(move || webview2::resume_download(id));
+            let _ = app.run_on_main_thread(move || webview2::release_download(id));
         }
         downloads_changed(app);
     }
@@ -45,12 +46,15 @@ pub(crate) fn resume_interrupted(app: &AppHandle) {
 
 #[tauri::command]
 pub(crate) fn download_resume(app: AppHandle, state: State<'_, AppState>, id: u64) {
-    resume_download(&app, &state, id);
+    if crate::holding::mine(&state, id).is_ok() {
+        resume_download(&app, &state, id);
+    }
 }
 
 /// SHA-256 of a finished file, computed when asked.
 #[tauri::command]
 pub(crate) async fn download_hash(state: State<'_, AppState>, id: u64) -> CmdResult<String> {
+    crate::holding::mine(&state, id)?;
     let item = state
         .downloads
         .get(id)
@@ -64,11 +68,16 @@ pub(crate) async fn download_hash(state: State<'_, AppState>, id: u64) -> CmdRes
 
 #[tauri::command]
 pub(crate) fn download_cancel(app: AppHandle, state: State<'_, AppState>, id: u64) {
-    stop_download(&app, &state, id);
+    if crate::holding::mine(&state, id).is_ok() {
+        stop_download(&app, &state, id);
+    }
 }
 
 #[tauri::command]
 pub(crate) fn download_remove(app: AppHandle, state: State<'_, AppState>, id: u64) {
+    if crate::holding::mine(&state, id).is_err() {
+        return;
+    }
     stop_download(&app, &state, id);
     state.downloads.remove(id);
     downloads_changed(&app);
@@ -77,6 +86,7 @@ pub(crate) fn download_remove(app: AppHandle, state: State<'_, AppState>, id: u6
 /// Keep a finished download: move it out of the session cache.
 #[tauri::command]
 pub(crate) async fn download_save(app: AppHandle, state: State<'_, AppState>, id: u64) -> CmdResult<String> {
+    crate::holding::mine(&state, id)?;
     // Portable mode leaves nothing on the host machine.
     let folder = if state.portable {
         state.data_dir.join("Downloads")
@@ -91,6 +101,7 @@ pub(crate) async fn download_save(app: AppHandle, state: State<'_, AppState>, id
 /// Show a saved download in the system file manager.
 #[tauri::command]
 pub(crate) fn download_reveal(state: State<'_, AppState>, id: u64) -> CmdResult<()> {
+    crate::holding::mine(&state, id)?;
     let item = state
         .downloads
         .get(id)

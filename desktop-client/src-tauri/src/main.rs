@@ -48,6 +48,7 @@ mod governor;
 mod guards;
 mod health;
 mod hello;
+mod holding;
 #[cfg(windows)]
 #[cfg_attr(feature = "e2e", allow(dead_code))]
 mod biometric;
@@ -347,6 +348,7 @@ fn shield_changed(app: &AppHandle) {
 
 fn downloads_changed(app: &AppHandle) {
     static PENDING: AtomicBool = AtomicBool::new(false);
+    holding::sweep_soon(app);
     emit_coalesced(app, &PENDING, EVT_DOWNLOADS);
 }
 

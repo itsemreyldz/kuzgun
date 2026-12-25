@@ -14,7 +14,7 @@ use std::{
     fs, io,
     path::{Path, PathBuf},
     sync::{
-        atomic::{AtomicU64, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
         Arc,
     },
 };
@@ -29,6 +29,8 @@ pub enum DownloadState {
     Active,
     /// The connection broke; what has arrived is kept and it can go on from there.
     Interrupted,
+    /// Held by the user, or by the lock; goes on only when asked to.
+    Paused,
     /// Complete, waiting in the session cache.
     Ready,
     /// Moved to the user's download folder.
@@ -55,6 +57,17 @@ pub struct DownloadItem {
     source: String,
     /// Connections of a download KUZGUN fetches itself; 0 for the engine's.
     pub parts: u8,
+    /// Whether the server hands out the rest of the same file later; `None` until it was asked.
+    pub resumable: Option<bool>,
+    /// From a page that leaves nothing behind (private, temporary or tunnelled).
+    #[serde(skip)]
+    ephemeral: bool,
+    /// Which vault was open when it began.
+    #[serde(skip)]
+    decoy: bool,
+    /// Paused by the lock, so opening the vault lets it go on.
+    #[serde(skip)]
+    by_lock: bool,
     #[serde(skip)]
     job: Option<Arc<Job>>,
 }
@@ -65,6 +78,19 @@ impl DownloadItem {
             job.stop();
         }
     }
+}
+
+/// A download that has not ended, as the lock sees it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Unfinished {
+    pub id: u64,
+    pub pane: String,
+    pub ephemeral: bool,
+    pub decoy: bool,
+    pub by_lock: bool,
+    pub resumable: bool,
+    /// The engine fetches it, so its page's webview has to stay.
+    pub engine: bool,
 }
 
 /// A file name that is safe on every desktop file system. Server-provided names
@@ -135,7 +161,7 @@ pub fn sha256_of(path: &Path) -> io::Result<String> {
 }
 
 fn running(state: DownloadState) -> bool {
-    matches!(state, DownloadState::Active | DownloadState::Interrupted)
+    matches!(state, DownloadState::Active | DownloadState::Interrupted | DownloadState::Paused)
 }
 
 pub struct Downloads {
@@ -143,6 +169,8 @@ pub struct Downloads {
     inner: Mutex<Inner>,
     /// The user's speed limit in bytes per second; 0 means none.
     limit: AtomicU64,
+    /// The vault that is open is the second one.
+    decoy: AtomicBool,
 }
 
 /// WebView2 in an AppContainer can reject a destination that the host itself
@@ -197,7 +225,7 @@ impl Downloads {
     pub fn new(cache_dir: PathBuf) -> Self {
         // Saved files have a different parent and are outside this cleanup.
         let _ = fs::remove_dir_all(&cache_dir);
-        Self { cache_dir, inner: Mutex::new(Inner::default()), limit: AtomicU64::new(0) }
+        Self { cache_dir, inner: Mutex::new(Inner::default()), limit: AtomicU64::new(0), decoy: AtomicBool::new(false) }
     }
 
     pub fn set_limit(&self, bytes_per_second: u64) {
@@ -223,8 +251,54 @@ impl Downloads {
         self.change(id, DownloadState::Active, DownloadState::Interrupted)
     }
 
+    /// Let a broken off or paused download go on.
     pub fn resume(&self, id: u64) -> bool {
-        self.change(id, DownloadState::Interrupted, DownloadState::Active)
+        self.change(id, DownloadState::Interrupted, DownloadState::Active) || self.change(id, DownloadState::Paused, DownloadState::Active)
+    }
+
+    pub fn pause(&self, id: u64, by_lock: bool) -> bool {
+        let mut inner = self.inner.lock();
+        let Some(item) = inner.items.iter_mut().find(|i| i.id == id && running(i.state) && i.state != DownloadState::Paused) else { return false };
+        item.state = DownloadState::Paused;
+        item.by_lock = by_lock;
+        item.stop();
+        true
+    }
+
+    pub fn is_paused(&self, id: u64) -> bool {
+        self.get(id).is_some_and(|i| i.state == DownloadState::Paused)
+    }
+
+    /// Downloads begun from now on belong to this vault.
+    pub fn belong_to(&self, decoy: bool) {
+        self.decoy.store(decoy, Ordering::SeqCst);
+    }
+
+    /// Whether the open vault may know about `id`.
+    pub fn is_mine(&self, id: u64) -> bool {
+        self.get(id).is_some_and(|i| i.decoy == self.decoy.load(Ordering::SeqCst))
+    }
+
+    pub fn unfinished(&self) -> Vec<Unfinished> {
+        let inner = self.inner.lock();
+        let open = inner.items.iter().filter(|i| running(i.state));
+        open.map(|i| Unfinished {
+            id: i.id,
+            pane: i.pane.clone(),
+            ephemeral: i.ephemeral,
+            decoy: i.decoy,
+            by_lock: i.by_lock && i.state == DownloadState::Paused,
+            // One that broke off was already found to be resumable.
+            resumable: i.state == DownloadState::Interrupted || i.job.as_ref().map_or(i.resumable == Some(true), |j| j.resumable()),
+            engine: i.job.is_none(),
+        })
+        .collect()
+    }
+
+    pub fn set_resumable(&self, id: u64, can: bool) {
+        if let Some(item) = self.inner.lock().items.iter_mut().find(|i| i.id == id) {
+            item.resumable = Some(can);
+        }
     }
 
     pub fn interrupted(&self) -> Vec<u64> {
@@ -237,6 +311,7 @@ impl Downloads {
         let (id, path) = self.begin("", name, host, job.total())?;
         if let Some(item) = self.inner.lock().items.iter_mut().find(|i| i.id == id) {
             item.parts = job.connections();
+            item.resumable = Some(job.resumable());
             item.job = Some(job);
         }
         Ok((id, path))
@@ -259,9 +334,10 @@ impl Downloads {
     }
 
     /// Remember the address a download comes from, to know it again.
-    pub fn set_source(&self, id: u64, url: &str) {
+    pub fn set_source(&self, id: u64, url: &str, ephemeral: bool) {
         if let Some(item) = self.inner.lock().items.iter_mut().find(|i| i.id == id) {
             item.source = url.to_string();
+            item.ephemeral = ephemeral;
         }
     }
 
@@ -305,6 +381,10 @@ impl Downloads {
             path: path.clone(),
             source: String::new(),
             parts: 0,
+            resumable: None,
+            ephemeral: false,
+            decoy: self.decoy.load(Ordering::SeqCst),
+            by_lock: false,
             job: None,
         });
         if inner.items.len() > MAX_ITEMS {
@@ -330,12 +410,15 @@ impl Downloads {
         before != (step(received, total), total)
     }
 
-    /// Move a running download to a final state; partial files are removed.
+    /// Move a running download to a final state; partial files are removed. One that says it is
+    /// complete is so only if the disk holds every byte that was counted.
     pub fn finish(&self, id: u64, state: DownloadState) -> bool {
         let mut inner = self.inner.lock();
         let Some(item) = inner.items.iter_mut().find(|i| i.id == id && running(i.state)) else {
             return false;
         };
+        let short = || item.job.is_none() && !item.source.is_empty() && fs::metadata(&item.path).map_or(0, |m| m.len()) != item.received;
+        let state = if state == DownloadState::Ready && short() { DownloadState::Failed } else { state };
         item.state = state;
         if state == DownloadState::Ready {
             if item.total == 0 {
@@ -349,8 +432,10 @@ impl Downloads {
         true
     }
 
+    /// The open vault's downloads, newest first.
     pub fn list(&self) -> Vec<DownloadItem> {
-        self.inner.lock().items.iter().rev().cloned().collect()
+        let decoy = self.decoy.load(Ordering::SeqCst);
+        self.inner.lock().items.iter().rev().filter(|i| i.decoy == decoy).cloned().collect()
     }
 
     pub fn get(&self, id: u64) -> Option<DownloadItem> {

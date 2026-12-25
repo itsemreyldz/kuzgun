@@ -200,7 +200,7 @@ fn a_resumption_the_engine_announces_again_is_the_same_download() {
     let d = Downloads::new(root.join("cache"));
     let url = "https://x.example/film";
     let (id, path) = d.begin("t1", "film.bin", "x.example", 10).unwrap();
-    d.set_source(id, url);
+    d.set_source(id, url, false);
     d.progress(id, 4, 10);
     assert_eq!(d.continuation("t1", url, 4), Some((id, path.clone())));
     // A second, fresh download of the same address is one of its own.
@@ -214,4 +214,49 @@ fn a_resumption_the_engine_announces_again_is_the_same_download() {
     d.finish(id, DownloadState::Ready);
     assert_eq!(d.continuation("t1", url, 10), None);
     let _ = fs::remove_dir_all(root);
+}
+
+#[test]
+fn a_paused_download_waits_for_its_owner_and_not_for_the_network() {
+    let dir = tempfile::tempdir().unwrap();
+    let d = Downloads::new(dir.path().join("cache"));
+    let (id, _) = d.begin("t1", "film.mp4", "a.example", 100).unwrap();
+    d.progress(id, 40, 100);
+    assert!(d.pause(id, true) && !d.pause(id, false), "paused once");
+    assert!(d.interrupted().is_empty(), "the returning network leaves it alone");
+    assert!(!d.progress(id, 41, 100));
+    let waiting = &d.unfinished()[0];
+    assert!(waiting.by_lock && waiting.engine && !waiting.resumable);
+    assert!(d.resume(id));
+    assert!(!d.unfinished()[0].by_lock);
+    assert!(d.progress(id, 50, 100));
+}
+
+#[test]
+fn each_vault_knows_only_its_own_downloads() {
+    let dir = tempfile::tempdir().unwrap();
+    let d = Downloads::new(dir.path().join("cache"));
+    let (first, _) = d.begin("t1", "asil.pdf", "a.example", 0).unwrap();
+    d.belong_to(true);
+    assert!(d.list().is_empty() && !d.is_mine(first));
+    let (second, _) = d.begin("t2", "ikinci.pdf", "b.example", 0).unwrap();
+    assert_eq!(d.list().iter().map(|i| i.id).collect::<Vec<_>>(), [second]);
+    d.belong_to(false);
+    assert_eq!(d.list().iter().map(|i| i.id).collect::<Vec<_>>(), [first]);
+    assert_eq!(d.unfinished().len(), 2, "both go on");
+}
+
+#[test]
+fn a_file_shorter_than_what_was_counted_is_not_called_complete() {
+    let dir = tempfile::tempdir().unwrap();
+    let d = Downloads::new(dir.path().join("cache"));
+    for (written, end) in [(100, DownloadState::Ready), (99, DownloadState::Failed)] {
+        let (id, path) = d.begin("t1", "f.bin", "a.example", 100).unwrap();
+        d.set_source(id, "https://a.example/f.bin", false);
+        fs::write(&path, vec![1u8; written]).unwrap();
+        d.progress(id, 100, 100);
+        assert!(d.finish(id, DownloadState::Ready));
+        assert_eq!(d.get(id).unwrap().state, end);
+        assert_eq!(path.exists(), end == DownloadState::Ready);
+    }
 }
