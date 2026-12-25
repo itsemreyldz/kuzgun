@@ -319,6 +319,16 @@ QuickJS ve wasmi), `sdk.rs` (paket ve mağaza komutları), `launcher.rs` (Alt+Sp
 * Windows bildirimi izlenen sayfanın, değerin veya araştırma konusunun adını taşımaz: Windows bildirimleri saklar.
 * Pencere testleri tam ekran bir oyun açıkken koşulmaz: KUZGUN oyun moduna geçer, testler yanlış yere düşer, gerçek tuşlar oyuna gidebilir.
 
+### 3.0.3'te eklenenler (her biri gerçek bir hatadan veya bir kararından)
+
+* Sayfanın iletisi sayfanın **kendi yerinde** gezinme olarak gönderilmez: süren gezinmeyi iptal eder (YouTube'da adres kayboluyordu) ve kaydedilmemiş
+  yazısı olan site "Siteden ayrılınsın mı?" diye sorar. İleti `target=_blank` ile yeni pencere ister; kabuk açmadan dinler (`Hooks.message`).
+* Motor, gezinme başladıktan sonra sayfaya verilen betiği o gezinme bitene dek bekletir: sayfaya bir şey söylenecekse gezinmeden önce söylenir.
+* Sayfa getirmeyen gezinmeden sonra adres çubuğu gerçek belgeye döner (`panes/leaving.rs`); yoksa aynı adresi yeniden vermek yalnız eski sayfayı yeniler.
+* `last_words.rs` program ölürken çalışır: bellek ayırmaz, kilit almaz, yalnız hata kodu ile kitaplık adını yazar. Donma olayı 15 saniyede bir yinelenir:
+  donma başına bir not yazılır. DevTools'a bağlı sayfanın donmasını motor bildirmez; donma sınaması bağlantıyı bırakarak koşar.
+* YouTube `e2e/scripts/measure-youtube.mjs` ile, yanında başka iş yokken ölçülür.
+
 ## 3. Tasarım sistemi — "Lykia"
 
 | Rol | Değer |

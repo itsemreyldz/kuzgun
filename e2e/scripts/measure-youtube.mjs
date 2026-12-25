@@ -91,7 +91,8 @@ async function visit(app, side, phase, pair) {
   await listed().catch(async () => {
     row.again = { page: await read('location.pathname'), ready: await read('document.readyState'), renderers: await read('document.querySelectorAll("ytd-video-renderer").length'), bar: await app.evaluate('document.querySelector("#address-bar").value') };
     console.log('  the list did not come', JSON.stringify(row.again));
-    await go(results);
+    // Another address: up to 3.0.2 giving the lost one again only reloads the page that stayed.
+    await go(results + '&again=1');
     await listed();
   });
   await sleep(1500);
