@@ -174,7 +174,7 @@ const part: Dictionary = {
   "KUZGUN hazır": "KUZGUN готов",
   "Hemen başlayabilirsiniz. Bunların hepsi Ayarlar’da da vardır.": "Можно начинать прямо сейчас. Всё это есть и в настройках.",
   "KUZGUN nasıl açılsın?": "Как открывать KUZGUN?",
-  "Gizlilik ve güvenlik": "Приватность и безопасность",
+  "Gizlilik ve güvenlik": "Приватность и защита",
   "Standart ve Korumalı kullanım": "Обычный и защищённый режим",
   "KUZGUN açılırken parola sorulup sorulmayacağı": "Спрашивать ли пароль при открытии KUZGUN",
   "Misafir penceresi": "Гостевое окно",

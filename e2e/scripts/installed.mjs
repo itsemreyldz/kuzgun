@@ -6,7 +6,7 @@
 // this script refuses any other installer. The one file it saves goes to the real Downloads folder and is deleted.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { sleep, until } from '../test/helpers.mjs';
 import { FILE_BODY, startSite } from '../test/server.mjs';
@@ -118,6 +118,24 @@ try {
   app = await start(exe);
   await app.call('vault_unlock', { password: PASSWORD });
   say('vault opens after installing over it');
+  // The same installation without a password: only an installed copy may offer it.
+  await app.call('usage_to_standard', { password: PASSWORD });
+  app.shell.close();
+  await stop(exe);
+  install();
+  app = await start(exe);
+  await until('the browser, without being asked', () => app.shell.evaluate(`!!document.querySelector('#address-bar')`), { timeout: 20000 });
+  assert.deepEqual(await app.call('usage_status'), { mode: 'standard', offered: true, has_password: true, has_code: false });
+  say('in Standart use it opens by itself after installing over it');
+  const guests = join(dataDirs[0], 'guest');
+  const known = pids(exe);
+  await app.call('guest_start');
+  await until('a guest session', () => existsSync(guests) && readdirSync(guests).length === 1 && pids(exe).length > known.length, { timeout: 20000 });
+  await sleep(4000);
+  await stop(exe);
+  app = await start(exe);
+  await until('what the guest left is gone', () => !existsSync(guests) || !readdirSync(guests).length, { timeout: 20000 });
+  say('a guest session runs beside it, and one that was cut off is cleared at the next start');
   app.shell.close();
   await stop(exe);
   }
