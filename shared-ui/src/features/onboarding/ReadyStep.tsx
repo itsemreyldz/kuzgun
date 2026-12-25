@@ -1,6 +1,6 @@
 // The browser is ready; what is offered here can be left for later. The vault is open already, so each
 // choice is saved the moment it is made.
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { ImportPicker } from '../../components/ImportPicker';
 import { Button } from '../../components/ui';
 import { ArrowIcon, LayersIcon, LockIcon, PaletteIcon, ShieldIcon } from '../../components/icons';
@@ -18,11 +18,10 @@ const EXTRAS: { id: Extra; name: string; hint: string; icon: typeof LockIcon }[]
   { id: 'code', name: mark('Kurtarma kodu'), hint: mark('Windows hesabınız değişirse kasayı açar'), icon: LockIcon },
 ];
 
-export function ReadyStep({ open, onOpen }: { open: Extra | null; onOpen: (extra: Extra | null) => void }) {
+export function ReadyStep({ open, seen, onOpen }: { open: Extra | null; seen: Extra[]; onOpen: (extra: Extra) => void }) {
   const note = useUI((s) => s.welcomeNote);
   const data = useUI((s) => s.vault?.data);
   const standard = useUI((s) => s.usage?.mode === 'standard');
-  const [seen, setSeen] = useState<Extra[]>([]);
   if (!data) return null;
   const { saveSettings, saveTheme, finishWelcome } = useUI.getState();
   const start = (
@@ -45,14 +44,7 @@ export function ReadyStep({ open, onOpen }: { open: Extra | null; onOpen: (extra
       privacy: () => <ShieldStep settings={data.settings} change={(next) => void saveSettings(next)} />,
       code: () => <RecoveryCode />,
     };
-    return (
-      <>
-        {body[open]()}
-        <Button className="mt-5 w-full" onClick={() => (setSeen([...seen, open]), onOpen(null))}>
-          {tx('Tamam')}
-        </Button>
-      </>
-    );
+    return body[open]();
   }
   return (
     <section aria-labelledby="ob-h2">

@@ -26,6 +26,7 @@ export function OnboardingWizard() {
   const data = useUI((s) => s.vault?.data);
   const [chosen, setStep] = useState(0);
   const [extra, setExtra] = useState<Extra | null>(null);
+  const [seen, setSeen] = useState<Extra[]>([]);
   const step = welcome ? READY : chosen;
   const look = step === READY && extra === 'look' && data;
   const side = useSide((data?.theme ?? DEFAULT_THEME).mode);
@@ -49,9 +50,16 @@ export function OnboardingWizard() {
             <div key={shown} ref={body} tabIndex={-1} className="kz-fade -mx-2 min-h-0 flex-1 overflow-y-auto px-2" style={{ outline: 'none' }}>
               {step === 0 && <WelcomeStep />}
               {step === 1 && <UsageStep create={(password, hello) => createVault(password, DEFAULTS, DEFAULT_THEME, hello)} onBack={() => setStep(0)} />}
-              {step === READY && <ReadyStep open={extra} onOpen={setExtra} />}
+              {step === READY && <ReadyStep open={extra} seen={seen} onOpen={setExtra} />}
             </div>
 
+            {step === READY && extra && (
+              <footer className="mt-5">
+                <Button className="min-h-11 w-full" onClick={() => (setSeen([...seen, extra]), setExtra(null))}>
+                  {tx('Tamam')}
+                </Button>
+              </footer>
+            )}
             {step === 0 && (
               <>
                 <footer className="mt-6">

@@ -38,6 +38,7 @@ describe('KUZGUN desktop — the first run', function () {
         seen.offers = await shell.evaluate(`[...document.querySelectorAll('[data-extra]')].map((e) => e.dataset.extra).join()`);
         await shell.click('[data-extra=look]');
         await shell.waitFor('[data-testid=small-browser]');
+        seen.done = await shell.evaluate(`(() => { const b = [...document.querySelectorAll('button')].find((e) => e.textContent.trim() === 'Tamam'), r = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); })()`);
         const layout = (value) => until(value, () => shell.evaluate(`document.querySelector('[data-testid=small-browser]').dataset.layout === '${value}'`));
         await shell.click('//label[normalize-space()="Üstte yatay"]');
         await layout('top');
@@ -61,7 +62,7 @@ describe('KUZGUN desktop — the first run', function () {
   });
 
   it('shows a choice in the small browser, and the real one opens with it', async () => {
-    assert.deepEqual([seen.offers, seen.small], ['import,look,privacy', true]);
+    assert.deepEqual([seen.offers, seen.small, seen.done], ['import,look,privacy', true, true], 'the way back is on the screen without scrolling');
     const vault = await app.call('vault_snapshot');
     assert.deepEqual([vault.data.settings.compact_bar, vault.data.settings.show_status_bar, vault.data.theme.wallpaper.id, vault.data.whats_new], [true, false, 'lykia', false]);
   });
