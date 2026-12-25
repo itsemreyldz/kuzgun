@@ -40,16 +40,17 @@ Yüksek karşıtlık, motorun kendi benzetimiyle sınandı; Windows'un gerçek k
 
 ## 4. Bir kez görülen, yinelenemeyenler
 
-* **Ödeme adresi bekçisi** (`z-page`): test altı tam pakette iki kez kaldı; ikincisinde pano geri konmamıştı. Paket dışında 1331
-  denemede (yük altında, yeni açılmış sayfada, testin kendi sırasıyla) kayıp yok. Neden bilinmiyor; test yeniden kalırsa neyin eksik olduğunu, sayfanın
-  ne gördüğünü ve geçen süreyi söyler.
+* **Ödeme adresi bekçisi** (`z-page`): test, altı tam pakette iki kez kaldı. Paket dışında 1595 denemede ve sayfadan kabuğa giden 4112 iletide
+  kayıp yok; iki hatanın nedeni **gösterilemedi**. Test o zaman sayfanın gerçekten kopyaladığını sormuyordu, artık önce bunu soruyor. Kod okunurken aynı
+  korumada üç kusur bulundu ve 3.0.3'te düzeltildi: ileti cevapsız kalınca yinelenmiyordu, pano o an kilitliyse geri koymaktan vazgeçiliyordu, geri konan
+  adres yeniden değiştirilince fark edilmiyordu.
 
 ## 5. Bilerek bırakılanlar
 
 * **Windows'un `ctfmon` sürecinde biriken bellek:** varsayılan çizim kipinde, adres alanından sayfa açtıkça pencere öndeyken sayfa başına yaklaşık 1 MB, arkadayken
-  üçte bir MB kalır ve ancak Windows oturumu kapanınca boşalır (3.0.2'de de böyle). Ayarlar › Performans › Sayfa çizimi › Optimize bitirir (bir saatte 0,9 MB).
-  Varsayılanı değiştirmek için Narrator ve NVDA ile gerçek dinleme gerekir; seçenek kalemle el yazısını da kapatır ve bunu henüz söylemez (`docs/lykia/DENEYLER.md`).
-* **Cüzdan adresi koruması testi** altı tam pakette iki kez kaldı, 1595 yinelemede hiç kalmadı. Nedeni bilinmiyor, ürün hatası dışlanamadı (`PROGRESS_3_0_3.md`).
+  üçte bir MB kalır ve ancak Windows oturumu kapanınca boşalır (3.0.2'de de böyle). Otomatik ve Optimize bitirir (bir saatte 0,9 MB). Otomatik, yardımcı araç
+  veya kalem varsa eski yolda kalır; varsayılan yapılması için Narrator ve NVDA ile gerçek dinleme gerekir (`docs/lykia/DENEYLER.md`).
+* **Görsel kipte kalemle el yazısı:** Microsoft bunun için `msAbydosForWindowlessWV2` anahtarını gösteriyor. Kalemli bir bilgisayarda ölçülmeden eklenmedi.
 * Axe'ın tek bulgusu: sekme listesinin içinde kapatma düğmeleri var. 3.0.2'de de böyleydi. Çıkarılırsa ekran okuyucuyla sekme kapatmak zorlaşır.
 * Arayüzde 46 döngüsel içe aktarma (çoğu mağaza ile özellikler arasında, işlev çağrısı anında çözülür). Çalışan kodu yalnız bunun için bölmek gerekmedi.
 

@@ -6,6 +6,9 @@ What changed for the people who use KUZGUN. The full notes of a version, in Turk
 
 Full notes: [releases/3.0.3.md](releases/3.0.3.md)
 
+### Security
+- The guard of a copied payment address puts it back as often as it is swapped in the seconds after the copy, tries again when the clipboard is held shut, and says so when another program wins.
+
 ### Fixed
 - A new address or a pressed link is no longer lost while the page in front reports to KUZGUN; this was seen most on YouTube.
 - A site with unsaved text no longer asks "Leave site?" when nobody is leaving it.
@@ -27,6 +30,7 @@ Full notes: [releases/3.0.3.md](releases/3.0.3.md)
 - A finished download says that it is temporary; closing asks before unsaved files are deleted.
 - A saved file can be opened from Downloads, and several can be saved with one press.
 - The first suggestion says what Enter will do; the offline page offers the copy you kept.
+- Page drawing names the limits of Optimized one by one; Automatic also keeps the compatible way where there is a pen.
 
 ## 3.0.2
 

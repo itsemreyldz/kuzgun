@@ -341,6 +341,9 @@ QuickJS ve wasmi), `sdk.rs` (paket ve mağaza komutları), `launcher.rs` (Alt+Sp
 * Sayfa boyutu site başına yalnız bellekte durur, kilitte ve Oturumu Temizle'de unutulur (`webview2/everyday.rs`). `SetZoomFactor` olay göndermez: kabuk yeni
   yüzdeyi kendisi söyler. Motorun arama çubuğu ayrı bir motor penceresidir; PrintWindow resminde görünmez.
 * İndirilen dosya yalnız bakılan türdense açılır (`everyday::opens`); program, betik ve web sayfası klasöründe gösterilir. Yeni tür oraya eklenmeden açılmaz.
+* Kaybolduğunu kullanıcının hiç bilemeyeceği ileti (`copied`) her seferinde cevap ister ve cevap gelene dek yinelenir (`SURE`, `leaving::hear`). Ödeme adresi
+  bekçisi pano kilitliyken vazgeçmez, izlediği süre boyunca her değişimi geri alır; son sözü öbür program söylediyse “geri kondu” demez (`watch_copy`).
+* Otomatik çizim kipi kalem olan bilgisayarda da Uyumluluk'ta kalır (`drawing::pen`); Optimize'ın kısıtlamaları seçildiği yerde tek tek yazar.
 * Durumu yalnız renkle anlatan her yeni öğe `contrast.css` içinde de işaret alır: Windows yüksek karşıtlıkta sistem rengi olmayan her rengi siler.
 
 ## 3. Tasarım sistemi — "Lykia"

@@ -109,6 +109,14 @@ Yukarıdaki “üçte bir MiB” arkadaki pencerenin değeridir; önde çalışa
 verecek desteklenen yol, görünümü uygulamanın kendisinin birleştirmesi (`ICoreWebView2CompositionController2`, `AutomationProvider`) ve yanıtı kendisinin
 bağlamasıdır: pencere katmanı değişir, bu sürümde yapılmadı. Bugün en uygun seçim **Otomatik**’tir; varsayılan, gerçek ekran okuyucuyla dinlenene kadar Uyumluluk kalır.
 
+**26 Aralık 2026.** Otomatik artık kalem olan bilgisayarda da olağan kipte kalır (`GetSystemMetrics(SM_DIGITIZER)`), Optimize seçilince kısıtlamalarının üçü de
+yazar. Microsoft'un belgesi görsel kipte el yazısının `msAbydosForWindowlessWV2` anahtarıyla desteklendiğini söylüyor; kalemli bilgisayarda ölçülemediği için
+eklenmedi. Varsayılan değişmedi.
+
+**709–764 MB görülen saat (25 Aralık).** Sızıntı değil: KUZGUN'un ayırdığı bellek o koşuda öbür iki saattekinden **azdı** (1100–1128 MB'a karşı 1330–1400) ve 35
+dakika sabit kaldı; Windows yalnız daha çoğunu fiziksel bellekte tuttu (%67'ye karşı %37). O sırada bilgisayarın ayırabileceği bellek 567 MB'a inmiş, ardından sayfa
+dosyası büyümüştü. Motorun ekran kartından yazılıma düştüğü varsayımı denendi ve tutmadı (24 sekmede 402 → 350–401 MB). Geçişi neyin başlattığı bilinmiyor.
+
 Olağan kipteki birikimi KUZGUN boşaltamaz: `ctfmon` Windows’undur, ona dokunulmaz; oturumu kapatınca boşalır.
 
 Ölçmek için: `KUZGUN_E2E_DRAWING=optimized node e2e/scripts/measure-text-input.mjs` (değişken yoksa Uyumluluk).
