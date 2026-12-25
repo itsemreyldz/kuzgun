@@ -6,12 +6,16 @@ import { KIND_LABELS, kindOf, type Kind } from '../../lib/downloadKinds';
 import { errorText } from '../../i18n';
 import type { DownloadItem, DownloadState } from '../../lib/types';
 import { Button, Empty, inputClass } from '../../components/ui';
+import { LIMITS, limitName, PauseQuestion } from './AtLock';
 import { PageFrame } from '../../components/PageFrame';
 import { DownloadIcon } from '../../components/icons';
 
 const STATE_LABEL: Record<DownloadState, string> = {
   get active() {
     return tx('İndiriliyor');
+  },
+  get paused() {
+    return tx('Duraklatıldı');
   },
   get interrupted() {
     return tx('Yarıda kaldı');
@@ -98,12 +102,9 @@ function FromAddress() {
   );
 }
 
-const LIMITS = [0, 256, 1024, 2048, 5120, 10240];
-
 function SpeedLimit() {
   const settings = useUI((s) => s.vault?.data.settings);
   if (!settings) return null;
-  const label = (kb: number) => (kb === 0 ? tx('Sınırsız') : kb < 1024 ? `${kb} KB/s` : `${kb / 1024} MB/s`);
   return (
     <label className="flex items-center justify-between gap-3 border-t border-line px-2 py-2.5 text-[13px]">
       {tx('İndirme başına hız sınırı')}
@@ -114,7 +115,7 @@ function SpeedLimit() {
       >
         {LIMITS.map((kb) => (
           <option key={kb} value={kb}>
-            {label(kb)}
+            {limitName(kb)}
           </option>
         ))}
       </select>
@@ -124,8 +125,15 @@ function SpeedLimit() {
 
 function Row({ d }: { d: DownloadItem }) {
   const [hash, setHash] = useState('');
-  const running = d.state === 'active' || d.state === 'interrupted';
+  const running = d.state === 'active' || d.state === 'paused' || d.state === 'interrupted';
   const act = useUI((s) => s.downloadAction);
+  const [asking, setAsking] = useState(false);
+  // A server that cannot go on in the middle would make the user begin again: said before, not after.
+  const pause = async () => {
+    const safe = await bridge.downloadResumable(d.id).catch(() => false);
+    if (safe) return act(d.id, 'pause');
+    setAsking(true);
+  };
   // The page a file can go to: the one in front, or, from this page's own tab, the one it was opened from.
   const page = useUI((s) => {
     const here = activeTab(s);
@@ -177,6 +185,16 @@ function Row({ d }: { d: DownloadItem }) {
           <span className="w-9 text-right font-mono text-[11px] text-ink-dim">{percent === null ? '…' : `%${percent}`}</span>
         </div>
       )}
+      {asking && d.state === 'active' && (
+        <PauseQuestion
+          received={formatBytes(d.received)}
+          onKeep={() => setAsking(false)}
+          onPause={() => {
+            setAsking(false);
+            void act(d.id, 'pause');
+          }}
+        />
+      )}
       {hash && <Hash hash={hash} />}
       <div className="mt-2 flex flex-wrap justify-end gap-1">
         {running ? (
@@ -193,7 +211,12 @@ function Row({ d }: { d: DownloadItem }) {
             {tx('Parçalı indir')}
           </Button>
         )}
-        {d.state === 'interrupted' && (
+        {d.state === 'active' && (
+          <Button aria-label={tx('{0} indirmesini duraklat', d.file_name)} onClick={() => void pause()}>
+            {tx('Duraklat')}
+          </Button>
+        )}
+        {(d.state === 'interrupted' || d.state === 'paused') && (
           <Button variant="primary" onClick={() => void act(d.id, 'resume')}>
             {tx('Sürdür')}
           </Button>

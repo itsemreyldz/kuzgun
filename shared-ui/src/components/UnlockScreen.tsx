@@ -10,6 +10,8 @@ import { Scene } from '../features/onboarding/Scene';
 import { useShownSide } from '../lib/useSide';
 import { Button } from './ui';
 import type { SharesStatus } from '../lib/types';
+import { startGuest } from '../features/usage/guest';
+import { CodeForm, OpenButton, StartOver } from '../features/usage/OpenVault';
 
 const SharesRecover = part(async () => ({ default: (await import('./SharesRecover')).SharesRecover }));
 
@@ -23,6 +25,16 @@ export function UnlockScreen() {
   const [waiting, setWaiting] = useState(false);
   const [parts, setParts] = useState<SharesStatus | null>(null);
   const [recovering, setRecovering] = useState(false);
+  const usage = useUI((s) => s.usage);
+  const standard = usage?.mode === 'standard';
+  // Windows did not give the key: from here on the other ways in are offered.
+  const [refused, setRefused] = useState(error?.code === 'device_key');
+  const [coding, setCoding] = useState(false);
+  useEffect(() => {
+    if (error?.code === 'device_key') setRefused(true);
+  }, [error]);
+  const wrong = error && error.code !== 'device_key' ? errorText(error.code, error.message) : '';
+  const asksPassword = !standard || (refused && usage.has_password);
 
   useEffect(() => {
     void bridge.helloStatus().then(
@@ -59,8 +71,24 @@ export function UnlockScreen() {
           <Generation size={16} />
         </h1>
         <p className="mt-3 mb-6 text-[13px] text-ink-dim">{tx('Kasanız bu bilgisayarda şifreli duruyor.')}</p>
+        {refused && standard && !coding && (
+          <p role="alert" className="mb-5 text-[13px] leading-relaxed text-pretty text-danger-ink">
+            {errorText('device_key', '')}
+          </p>
+        )}
         {recovering && parts ? (
             <SharesRecover needed={parts.needed} onBack={() => (useUI.setState({ error: null }), setRecovering(false))} />
+        ) : coding ? (
+          <CodeForm onBack={() => (useUI.setState({ error: null }), setCoding(false))} />
+        ) : !asksPassword ? (
+          <div className="flex flex-col gap-4">
+            {!refused && <OpenButton />}
+            {wrong && (
+              <p role="alert" className="text-[13px] text-pretty text-danger-ink">
+                {wrong}
+              </p>
+            )}
+          </div>
         ) : (
         <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
           <div>
@@ -74,8 +102,8 @@ export function UnlockScreen() {
                 autoComplete="current-password"
                 autoFocus
                 value={pw}
-                aria-invalid={error ? true : undefined}
-                aria-describedby={error ? 'master-password-error' : undefined}
+                aria-invalid={wrong ? true : undefined}
+                aria-describedby={wrong ? 'master-password-error' : undefined}
                 onChange={(e) => setPw(e.target.value)}
                 className="h-full min-w-0 flex-1 bg-transparent text-[15px] outline-none"
               />
@@ -84,8 +112,8 @@ export function UnlockScreen() {
                 <ArrowIcon width={17} height={17} />
               </button>
             </div>
-            <p id="master-password-error" role={error ? 'alert' : undefined} className="mt-2.5 text-[13px] empty:hidden text-pretty text-danger-ink">
-              {error ? errorText(error.code, error.message) : ''}
+            <p id="master-password-error" role={wrong ? 'alert' : undefined} className="mt-2.5 text-[13px] empty:hidden text-pretty text-danger-ink">
+              {wrong}
             </p>
           </div>
           {device && (
@@ -104,6 +132,24 @@ export function UnlockScreen() {
             </button>
           )}
         </form>
+        )}
+        {!coding && !recovering && (
+          <div className="mt-4 flex flex-col items-center gap-2">
+            {standard && refused && usage.has_code && (
+              <Button variant={usage.has_password ? 'secondary' : 'primary'} className="w-full" onClick={() => (useUI.setState({ error: null }), setCoding(true))}>
+                {tx('Kurtarma koduyla aç')}
+              </Button>
+            )}
+            {standard && refused && (
+              <Button className="w-full" disabled={busy} onClick={() => void useUI.getState().openWithoutPassword()}>
+                {tx('Yeniden dene')}
+              </Button>
+            )}
+            {standard && refused && !usage.has_password && <StartOver />}
+            <button type="button" className="min-h-6 text-xs text-ink-dim underline hover:text-ink" onClick={() => void startGuest(useUI.getState())}>
+              {tx('Misafir penceresi aç')}
+            </button>
+          </div>
         )}
       </div>
     </main>

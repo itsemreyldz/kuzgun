@@ -547,7 +547,7 @@ describe('drawers', () => {
     const user = await bootApp();
     act(() => useUI.getState().openSettings());
     const drawer = await screen.findByRole('region', { name: 'Ayarlar' });
-    await user.click(within(drawer).getByRole('button', { name: 'Gizlilik' }));
+    await user.click(within(drawer).getByRole('button', { name: 'Gizlilik ve güvenlik' }));
     expect(drawer).toHaveTextContent('yeniden başlatıldığında');
     await user.click(within(drawer).getByRole('button', { name: 'Performans' }));
     await user.click(within(drawer).getByRole('switch', { name: 'Sekme uyutma' }));

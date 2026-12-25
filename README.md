@@ -19,7 +19,7 @@ An open-source browser for Windows that keeps bookmarks, history and passwords i
 </div>
 
 <!-- status:start -->
-> **Status.** The stable version is **KUZGUN Lykia (3.0.1)**.
+> **Status.** The stable version is **KUZGUN Lykia (3.0.2)**.
 <!-- status:end -->
 
 ## Why KUZGUN?
@@ -55,7 +55,7 @@ Updates inside the app are checked with an Ed25519 signature and installed only 
 <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="website/assets/shots/en-dark/shield-960.webp"><img src="website/assets/shots/en-light/shield-960.webp" alt="The Shield card over a page"></picture><br><b>Shield.</b> Blocked trackers, permissions and data of the site you are on, in one card.</td>
 </tr>
 <tr>
-<td><picture><source media="(prefers-color-scheme: dark)" srcset="website/assets/shots/en-dark/lock-960.webp"><img src="website/assets/shots/en-light/lock-960.webp" alt="The lock screen of the vault"></picture><br><b>Vault.</b> Passwords, codes, notes and documents; two copies, five snapshots and optional recovery shares.</td>
+<td><picture><source media="(prefers-color-scheme: dark)" srcset="website/assets/shots/en-dark/lock-960.webp"><img src="website/assets/shots/en-light/lock-960.webp" alt="The lock screen of the vault"></picture><br><b>Vault.</b> Passwords, codes, notes and documents, opened with a master password or by your Windows account; two copies, five snapshots and optional recovery shares.</td>
 <td><picture><source media="(prefers-color-scheme: dark)" srcset="website/assets/shots/en-dark/draw-960.webp"><img src="website/assets/shots/en-light/draw-960.webp" alt="The drawing editor with redacted lines on a sample bill"></picture><br><b>Drawing and PDF.</b> Mark up pictures and PDFs. Redacted text is not in the exported file.</td>
 </tr>
 </table>
@@ -124,6 +124,8 @@ npm --prefix e2e run all
 - Extensions: a part of Manifest V3 works. There is no extension store and no automatic update, and an extension you allow on a site can read what you type there.
 - Some audio and video conversions need FFmpeg on your computer.
 - A forgotten master password cannot be recovered unless you made recovery shares beforehand.
+- Opening without a password (Standard use) means that anyone who can use your Windows account can open KUZGUN too. If that account or the computer changes, you need a recovery code made beforehand, or the password if the vault has one. The portable version always asks for a password.
+- An unexpected exit and slow opening of YouTube were each reported by one person and could not be reproduced. They stay open; the list is in [docs/ACIK-GOREVLER.md](docs/ACIK-GOREVLER.md) (Turkish).
 - The engine's SmartScreen address check is off so that addresses are not sent to Microsoft; you therefore do not get its warnings about harmful sites.
 
 ## Roadmap

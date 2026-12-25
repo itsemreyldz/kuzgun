@@ -86,7 +86,7 @@ export function paletteItems(): PaletteItem[] {
   act('sync', 'extensions', 'addons', 'settings', 'canvas', 'studio', 'health', 'overview', 'shield', 'xray', 'dark', 'read_area', 'qr', 'phone', 'compare');
   act('lens', 'persona', 'alias', 'copy_clean', 'share', 'screenshot', 'screenshot_region', 'screenshot_full', 'identity', 'email', 'import', 'game', 'summarize', 'reading');
   if (s.restore) cmd(tx('Oturumu Geri Yükle'), () => s.restoreSession());
-  act('ring', 'theme', 'clear_history', 'clear', 'updates', 'ghost', 'lock');
+  act('ring', 'theme', 'clear_history', 'clear', 'updates', 'ghost', 'lock', 'guest');
 
   if (data) {
     for (const p of PRESETS) {

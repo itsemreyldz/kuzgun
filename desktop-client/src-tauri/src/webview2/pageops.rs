@@ -167,6 +167,24 @@ pub fn evaluate(platform: &PlatformWebview, script: &str, reply: Sender<String>)
 }
 
 /// A DevTools protocol call whose JSON answer (or error) goes to `reply`.
+/// Replace the page by an empty one. A page may ask before it is left; nobody is there to answer, so
+/// the question is answered through the same protocol that heard it.
+pub fn empty(platform: &PlatformWebview) {
+    // SAFETY: called by `with_webview` on the owning thread.
+    let Ok(core) = (unsafe { platform.controller().CoreWebView2() }) else { return };
+    let asked = core.clone();
+    on_devtools_event(platform, "Page.javascriptDialogOpening", move |_| tell(&asked, "Page.handleJavaScriptDialog", r#"{"accept":true}"#));
+    tell(&core, "Page.enable", "{}");
+    tell(&core, "Page.navigate", r#"{"url":"about:blank"}"#);
+}
+
+/// A protocol command whose answer does not matter.
+fn tell(core: &ICoreWebView2, method: &str, params: &str) {
+    let done = CallDevToolsProtocolMethodCompletedHandler::create(Box::new(|_, _| Ok(())));
+    // SAFETY: on the thread that owns `core`.
+    let _ = unsafe { core.CallDevToolsProtocolMethod(&HSTRING::from(method), &HSTRING::from(params), &done) };
+}
+
 pub fn devtools(platform: &PlatformWebview, method: &str, params: &str, reply: Sender<Result<String, String>>) {
     let done_reply = reply.clone();
     let done = CallDevToolsProtocolMethodCompletedHandler::create(Box::new(move |result, json| {

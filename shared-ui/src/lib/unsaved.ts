@@ -8,7 +8,7 @@ import { tx } from './lang';
 export function unsaved(): string[] {
   const drawing = keptDrawing();
   // A finished one that was not saved yet is only a temporary file.
-  const running = useUI.getState().downloads.filter((d) => ['active', 'interrupted', 'ready'].includes(d.state)).length;
+  const running = useUI.getState().downloads.filter((d) => ['active', 'paused', 'interrupted', 'ready'].includes(d.state)).length;
   return [
     ...(drawing && isDirty(drawing.history) ? [tx('Kaydedilmemiş çizim: {0}', drawing.name)] : []),
     ...(keptPdf() ? [tx('Kaydedilmemiş PDF işaretleri: {0}', keptPdf()!.file.name)] : []),

@@ -170,8 +170,8 @@ fn run(app: &AppHandle, state: &AppState, topic: &Topic) -> CmdResult<()> {
     let report = made?;
     saved?;
     if !state.quiet_notices.load(Ordering::Relaxed) {
-        // Only the topic's name: the text stays in the vault.
-        let _ = app.notification().builder().title(core_vault::lang::DISPLAY_NAME).body(&report.name).show();
+        // Not even the topic: Windows keeps notices outside the vault.
+        let _ = app.notification().builder().title(core_vault::lang::DISPLAY_NAME).body(core_vault::lang::tr("Yeni araştırma raporu hazır")).show();
     }
     let _ = app.emit_to(panes::MAIN_LABEL, EVT_RESEARCH, &report.name);
     Ok(())

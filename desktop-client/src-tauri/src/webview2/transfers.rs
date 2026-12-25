@@ -2,6 +2,26 @@
 
 use super::*;
 
+thread_local! {
+    /// Paused by the user or the lock, not by the throttle.
+    pub(super) static PAUSED: RefCell<std::collections::HashSet<u64>> = RefCell::default();
+}
+
+pub fn pause_download(id: u64) {
+    if let Some(op) = OPERATIONS.with(|m| m.borrow().get(&id).cloned()) {
+        PAUSED.with(|p| p.borrow_mut().insert(id));
+        // SAFETY: the COM object belongs to this (main) thread.
+        let _ = unsafe { op.Pause() };
+    }
+}
+
+/// The end of [`pause_download`].
+pub fn release_download(id: u64) {
+    PAUSED.with(|p| p.borrow_mut().remove(&id));
+    THROTTLES.with(|m| m.borrow_mut().remove(&id));
+    resume_download(id);
+}
+
 /// The speed a running full-screen game leaves to downloads.
 fn game_limit(hooks: &Shared) -> Option<u64> {
     hooks.pulse.active().then_some(DOWNLOAD_LIMIT)
@@ -48,7 +68,8 @@ pub(super) unsafe fn downloads(core: &ICoreWebView2, hooks: &Shared) -> windows_
                         args.SetCancel(true)?;
                         return keep_document(webview, &hooks);
                     };
-                    hooks.downloads.set_source(new.0, &uri);
+                    hooks.downloads.set_source(new.0, &uri, hooks.ephemeral);
+                    (hooks.download_begun)(new.0);
                     new
                 }
             };
@@ -128,7 +149,8 @@ pub(super) unsafe fn downloads(core: &ICoreWebView2, hooks: &Shared) -> windows_
                             }
                             let mut resumable = Default::default();
                             operation.CanResume(&mut resumable)?;
-                            if resumable.as_bool() && state.downloads.interrupt(id) {
+                            // A long pause outlives its connection; it can still go on later.
+                            if resumable.as_bool() && (state.downloads.interrupt(id) || state.downloads.is_paused(id)) {
                                 THROTTLES.with(|m| m.borrow_mut().remove(&id));
                                 (state.downloads_changed)();
                                 return Ok(());

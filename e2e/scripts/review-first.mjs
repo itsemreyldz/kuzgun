@@ -63,11 +63,28 @@ async function firstRun(shell) {
   await shell.waitFor('#ob-h0');
   await shell.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: look }] });
   await shell.evaluate(`window.__TAURI_INTERNALS__.invoke('shell_theme', ${JSON.stringify({ mode, light: look === 'light' })})`);
-  for (const [i, name] of ['karsilama', 'gizlilik', 'gorunum', 'parola'].entries()) {
-    await sleep(700);
-    await take(`08-${i + 1}-${name}`, shell, shell.pid());
-    if (name !== 'parola') await shell.click('main footer button:last-child');
+  const say = async (name) => (await sleep(700), take(name, shell, shell.pid()));
+  await say('08-1-karsilama');
+  await shell.click('main footer button:last-child');
+  await shell.waitFor('#ob-h1');
+  await say('08-2-kullanim');
+  await shell.click('[data-way=protected] input');
+  await say('08-2b-kullanim-secili');
+  await shell.click('//button[normalize-space()="Devam"]');
+  await say('08-4-parola');
+  await shell.type('main form input', PASSWORD);
+  await shell.type('//label[normalize-space()="Parolayı doğrulayın"]/../input', PASSWORD);
+  await shell.click('[data-testid=no-recovery]');
+  await shell.click('//button[normalize-space()="Kasayı oluştur"]');
+  await shell.waitFor('[data-extra=look]', 60000);
+  await say('08-3-hazir');
+  for (const extra of ['import', 'look', 'privacy']) {
+    await shell.click(`[data-extra=${extra}]`);
+    await say(`08-3-${extra}`);
+    await shell.click('//button[normalize-space()="Tamam"]');
   }
+  await shell.click('//button[normalize-space()="KUZGUN’u başlat"]');
+  await shell.waitFor('#address-bar');
 }
 const wear = async () => {
   const { data } = await app.call('vault_snapshot');

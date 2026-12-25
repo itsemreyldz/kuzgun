@@ -57,6 +57,11 @@ pub struct Found {
 }
 
 impl Found {
+    /// The rest can be asked for later, and it is certain to be of the same file.
+    pub fn can_go_on(&self) -> bool {
+        self.ranged && self.validator.is_some()
+    }
+
     pub fn response_for_whole(&self) -> Option<Response> {
         self.whole.lock().take()
     }
@@ -167,6 +172,10 @@ pub struct Job {
     pieces: Vec<Piece>,
     received: AtomicU64,
     stop: AtomicBool,
+    /// Counts the starts and stops, so that a start that was taken back never runs.
+    orders: AtomicU64,
+    /// One run at a time: a new one waits until the last has let go of the file.
+    turn: Mutex<()>,
 }
 
 impl Job {
@@ -179,6 +188,8 @@ impl Job {
             pieces: if found.ranged { pieces(found.total) } else { Vec::new() },
             received: AtomicU64::new(0),
             stop: AtomicBool::new(false),
+            orders: AtomicU64::new(0),
+            turn: Mutex::new(()),
         }
     }
 
@@ -194,6 +205,16 @@ impl Job {
         self.ranged
     }
 
+    /// The rest can be asked for later, and it is certain to be of the same file.
+    pub fn resumable(&self) -> bool {
+        self.ranged && self.validator.is_some()
+    }
+
+    /// Said before a run, by whoever wants it.
+    pub fn order(&self) -> u64 {
+        self.orders.fetch_add(1, Ordering::SeqCst) + 1
+    }
+
     pub fn received(&self) -> u64 {
         self.received.load(Ordering::SeqCst)
     }
@@ -203,6 +224,7 @@ impl Job {
     }
 
     pub fn stop(&self) {
+        self.orders.fetch_add(1, Ordering::SeqCst);
         self.stop.store(true, Ordering::SeqCst);
     }
 
@@ -214,13 +236,18 @@ impl Job {
     /// `Stopped` or `Broken`. `limit` is the speed allowed right now.
     pub fn run(
         &self,
+        order: u64,
         agent: &ureq::Agent,
         whole: Option<Response>,
         to: &Path,
         limit: &(dyn Fn() -> Option<u64> + Sync),
         progress: &(dyn Fn(u64) + Sync),
     ) -> Outcome {
+        let _turn = self.turn.lock();
         self.stop.store(false, Ordering::SeqCst);
+        if self.orders.load(Ordering::SeqCst) != order {
+            return Outcome::Stopped;
+        }
         if self.prepare(to).is_err() {
             return Outcome::Failed;
         }
@@ -243,7 +270,7 @@ impl Job {
                         if let Err(outcome) = pace.fetch(agent, piece, to) {
                             trouble.lock().get_or_insert(outcome);
                             // The others stop too: the whole download has the same fate.
-                            self.stop();
+                            self.stop.store(true, Ordering::SeqCst);
                             return;
                         }
                     }

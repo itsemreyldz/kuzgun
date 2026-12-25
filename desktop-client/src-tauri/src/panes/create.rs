@@ -359,7 +359,7 @@ pub(super) fn create_pane(
         wv.hide().map_err(|e| e.to_string())?;
     }
     #[cfg(windows)]
-    install_hooks(app, state, id, url, private || own.is_some(), setup.identity, &wv)?;
+    install_hooks(app, state, id, url, (private || own.is_some(), crate::holding::is_ephemeral(private, container, tunnel)), setup.identity, &wv)?;
     Ok(())
 }
 
@@ -369,7 +369,7 @@ pub(super) fn install_hooks(
     state: &AppState,
     id: &str,
     url: &str,
-    private: bool,
+    (private, ephemeral): (bool, bool),
     identity: Option<HardwareProfile>,
     wv: &tauri::Webview,
 ) -> Result<(), String> {
@@ -380,6 +380,7 @@ pub(super) fn install_hooks(
     let levels = state.panes.audio.clone();
     let shield_app = app.clone();
     let download_app = app.clone();
+    let begun_app = app.clone();
     let kept_entries = state.panes.entries.clone();
     let loaded_entries = state.panes.entries.clone();
     let refused_entries = state.panes.entries.clone();
@@ -390,6 +391,8 @@ pub(super) fn install_hooks(
         id: id.to_string(),
         shield: state.shield.clone(),
         downloads: state.downloads.clone(),
+        ephemeral,
+        download_begun: Box::new(move |download| crate::holding::learn(&begun_app, download)),
         identity,
         force_dark: state.panes.dark.lock().contains(id)
             || (state.with_vault(|v| Ok(v.data().settings.auto_dark)).unwrap_or(false)

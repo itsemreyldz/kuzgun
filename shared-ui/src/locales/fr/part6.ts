@@ -493,7 +493,6 @@ const part: Dictionary = {
   "Hepsini karart": "Tout caviarder",
   "Bu belge imzalı. Kaydedilen kopyada imza geçersiz olur; asıl dosya değişmez.": "Ce document est signé. Dans la copie, la signature n’est plus valable ; l’original reste intact.",
   "Aranıyor…": "Recherche…",
-  "Bu adımı geçebilirsiniz; aktarma Ayarlar’da da vardır.": "Vous pouvez passer cette étape ; l’import est aussi dans les Réglages.",
   "Ekran görüntüsüne çizin, PDF’te arayın, not ekleyin, bilgiyi kalıcı karartın.": "Dessinez sur les captures, cherchez dans les PDF, annotez, caviardez pour de bon.",
   "Gruplar, önizleme penceresi, kayıtlı oturumlar ve kapanan işi geri getirme.": "Groupes, fenêtre d’aperçu, sessions enregistrées et reprise du travail fermé.",
   "Görünümünüz, ayarlarınız ve çalışma alanlarınız olduğu gibi duruyor.": "Votre apparence, vos réglages et vos espaces n’ont pas changé.",

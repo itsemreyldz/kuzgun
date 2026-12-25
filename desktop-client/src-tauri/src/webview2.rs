@@ -52,9 +52,10 @@ mod addons;
 pub use addons::{Report, sync_extensions};
 mod transfers;
 use transfers::*;
+pub use transfers::{pause_download, release_download};
 mod pageops;
 use pageops::*;
-pub use pageops::{reload, on_devtools_event, print_pdf, try_suspend, page_process, process_memory, set_muted, evaluate, devtools, set_force_dark, capture_png, set_memory_low, is_playing_audio, favicon, list_processes, prefer_light, process_time};
+pub use pageops::{reload, empty, on_devtools_event, print_pdf, try_suspend, page_process, process_memory, set_muted, evaluate, devtools, set_force_dark, capture_png, set_memory_low, is_playing_audio, favicon, list_processes, prefer_light, process_time};
 
 #[link(name = "user32")]
 extern "system" {
@@ -69,6 +70,9 @@ pub struct Hooks {
     pub id: String,
     pub shield: Arc<Shield>,
     pub downloads: Arc<Downloads>,
+    /// The page leaves nothing behind, and neither do its unfinished downloads.
+    pub ephemeral: bool,
+    pub download_begun: Box<dyn Fn(u64) + Send>,
     /// Hardware profile this page presents.
     pub identity: Option<HardwareProfile>,
     /// The tab had forced dark mode on.
@@ -103,7 +107,11 @@ thread_local! {
     static DARK_SCRIPTS: RefCell<HashMap<String, String>> = RefCell::new(HashMap::new());
 }
 
+/// Bring a download on again after the throttle's wait; one that was paused stays so.
 pub fn resume_download(id: u64) {
+    if PAUSED.with(|p| p.borrow().contains(&id)) {
+        return;
+    }
     if let Some(op) = OPERATIONS.with(|m| m.borrow().get(&id).cloned()) {
         // SAFETY: the COM object belongs to this (main) thread.
         let _ = unsafe { op.Resume() };
@@ -123,6 +131,7 @@ pub fn reset_throttles() {
 }
 
 pub fn cancel_download(id: u64) {
+    PAUSED.with(|p| p.borrow_mut().remove(&id));
     if let Some(op) = OPERATIONS.with(|m| m.borrow_mut().remove(&id)) {
         // SAFETY: the COM object belongs to this (main) thread.
         let _ = unsafe { op.Cancel() };

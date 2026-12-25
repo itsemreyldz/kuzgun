@@ -10,6 +10,8 @@ pub(super) struct AppInfo {
     pub(super) data_dir: String,
     pub(super) target: String,
     pub(super) vault_exists: bool,
+    /// A temporary session apart from the vault.
+    pub(super) guest: bool,
     pub(super) unlocked: bool,
     /// Interface language code.
     pub(super) lang: &'static str,
@@ -24,6 +26,7 @@ pub(crate) fn app_info(state: State<'_, AppState>) -> AppInfo {
         data_dir: state.data_dir.display().to_string(),
         target: core_vault::updater::current_target(),
         vault_exists: Vault::exists(state.vault_dir()),
+        guest: state.guest,
         unlocked: state.vault.lock().is_some(),
         lang: core_vault::lang::current(),
     }
@@ -92,12 +95,15 @@ where
     {
         let mut slot = state.vault.lock();
         if state.vault_epoch.load(Ordering::SeqCst) != epoch { return Err(CmdError::locked()); }
-        state.decoy_session.store(vault.dir() == state.decoy_dir(), Ordering::SeqCst);
+        let decoy = vault.dir() == state.decoy_dir();
+        state.decoy_session.store(decoy, Ordering::SeqCst);
+        state.downloads.belong_to(decoy);
         *slot = Some(vault);
     }
     watcher::refresh(app, state);
     research::refresh(app, state);
     crate::autolock::rearm(app);
+    crate::holding::after_open(app, state);
     Ok(out)
 }
 
@@ -121,6 +127,7 @@ pub(crate) async fn vault_unlock(app: AppHandle, state: State<'_, AppState>, pas
     })
     .await?;
     crate::autolock::after_unlock(&state, true);
+    crate::usage::settle(&state);
     if !state.decoy_session.load(Ordering::SeqCst) {
         let dir = state.vault_dir();
         tauri::async_runtime::spawn_blocking(move || crate::hello::forget_unusable(&dir)).await.map_err(CmdError::internal)?;
@@ -132,10 +139,16 @@ pub(crate) async fn vault_unlock(app: AppHandle, state: State<'_, AppState>, pas
 
 #[tauri::command]
 pub(crate) fn vault_lock(app: AppHandle, state: State<'_, AppState>) {
+    if state.guest {
+        // Nobody could open it again: the session ends here.
+        *state.vault.lock() = None;
+        return app.exit(0);
+    }
     // Dropping the Vault zeroizes and unlocks its key.
     state.vault_epoch.fetch_add(1, Ordering::SeqCst);
     crate::hello::superseded();
     crate::autolock::stop();
+    crate::holding::at_lock(&app, &state);
     state.keep_blocked_count();
     state.watch.stop();
     state.research.stop();
@@ -189,10 +202,16 @@ pub(crate) async fn vault_snapshot(app: AppHandle) -> Option<VaultView> {
 
 #[tauri::command]
 pub(crate) async fn vault_change_password(state: State<'_, AppState>, new_password: String) -> CmdResult<VaultView> {
+    let standard = state.with_vault(|v| Ok(crate::usage::is_standard(v.dir())))?;
+    rekey(&state, SecureBytes::from_string(new_password), standard).await
+}
+
+/// Give the vault a new password and with it a new key. With `standard` this computer goes on
+/// opening it by itself; otherwise nothing but the password does.
+pub(crate) async fn rekey(state: &AppState, pw: SecureBytes, standard: bool) -> CmdResult<VaultView> {
     crate::hello::superseded();
-    let pw = SecureBytes::from_string(new_password);
     let epoch = state.vault_epoch.load(Ordering::SeqCst);
-    let _transition = Transition::begin(&state)?;
+    let _transition = Transition::begin(state)?;
     // Take the vault out so the slow KDF does not hold the state lock.
     let mut vault = state.vault.lock().take().ok_or_else(CmdError::locked)?;
     let (vault, res) = tauri::async_runtime::spawn_blocking(move || {
@@ -204,6 +223,10 @@ pub(crate) async fn vault_change_password(state: State<'_, AppState>, new_passwo
     let out = view(&vault);
     if res.is_ok() {
         crate::shares::forget_password_copies(vault.dir());
+        if standard {
+            // Without it the vault is still safe and asks for the new password.
+            let _ = crate::usage::follow(&vault);
+        }
     }
     {
         let mut slot = state.vault.lock();

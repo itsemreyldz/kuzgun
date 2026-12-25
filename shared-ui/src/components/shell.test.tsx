@@ -333,24 +333,18 @@ describe('first run and the shield card', () => {
     expect(levelOf({ ...withLevel(base, 'strict'), preconnect: true })).toBeNull();
   });
 
-  it('the wizard saves the chosen theme and level', async () => {
-    const createVault = vi.fn(async () => true);
-    useUI.setState({ createVault, phase: 'onboarding' });
+  it('the last step of the wizard saves the chosen look and wears it at once', async () => {
+    unlocked([tab('a')]);
+    const saveTheme = vi.fn(async (theme) => (useUI.setState((s) => ({ vault: { ...s.vault!, data: { ...s.vault!.data, theme } } })), true));
+    const saveSettings = vi.fn(async () => true);
+    useUI.setState({ welcome: true, saveTheme, saveSettings });
     render(<OnboardingWizard />);
-    fireEvent.click(screen.getByRole('button', { name: 'Başla' }));
-    fireEvent.click(screen.getByRole('radio', { name: /^Hayalet/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Devam' }));
+    fireEvent.click(screen.getByRole('button', { name: /Görünüm/ }));
     fireEvent.click(screen.getByRole('radio', { name: 'Koyu' }));
     fireEvent.click(screen.getByRole('radio', { name: 'Okyanus' }));
-    expect(document.documentElement.dataset.theme).toBe('ocean');
+    expect(saveTheme).toHaveBeenLastCalledWith(expect.objectContaining({ preset: 'ocean', mode: 'obsidian' }));
     fireEvent.click(screen.getByRole('switch', { name: 'Son sekmeleri geri aç' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Devam' }));
-    const pw = 'Zq7!mTr-4Vx#Lw9pRb2';
-    fireEvent.change(screen.getByLabelText('Ana parola'), { target: { value: pw } });
-    fireEvent.change(screen.getByLabelText('Parolayı doğrulayın'), { target: { value: pw } });
-    fireEvent.click(screen.getByLabelText(/kurtarılamayacağını anlıyorum/));
-    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Kasayı oluştur' })));
-    expect(createVault).toHaveBeenCalledWith(pw, expect.objectContaining({ save_history: false, search_cockpit: false, restore_session: true }), expect.objectContaining({ preset: 'ocean', mode: 'obsidian' }), false);
+    expect(saveSettings).toHaveBeenCalledWith(expect.objectContaining({ restore_session: true }));
   });
 
   it('names the companies it stopped', () => {

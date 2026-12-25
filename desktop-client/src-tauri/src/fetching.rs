@@ -15,7 +15,7 @@ fn agent_for(state: &AppState, url: &Url) -> ureq::Agent {
 
 /// Run a job on its own thread and record how it ends.
 fn drive(app: &AppHandle, id: u64, job: Arc<Job>, path: PathBuf, whole: Option<segmented::Response>) {
-    let app = app.clone();
+    let (app, order) = (app.clone(), job.order());
     std::thread::spawn(move || {
         let state = app.state::<AppState>();
         let (downloads, pulse) = (state.downloads.clone(), state.pulse.clone());
@@ -25,7 +25,7 @@ fn drive(app: &AppHandle, id: u64, job: Arc<Job>, path: PathBuf, whole: Option<s
                 downloads_changed(&app);
             }
         };
-        let changed = match job.run(&agent_for(&state, job.url()), whole, &path, &limit, &progress) {
+        let changed = match job.run(order, &agent_for(&state, job.url()), whole, &path, &limit, &progress) {
             Outcome::Done => downloads.finish(id, DownloadState::Ready),
             // Whoever stopped it has already said what it is now.
             Outcome::Stopped => false,
@@ -47,7 +47,7 @@ pub(crate) fn go_on(app: &AppHandle, state: &AppState, id: u64) -> bool {
 
 /// Ask the server about `url`. Every address it leads to passes the Shield, and
 /// a public one cannot lead into the local network.
-async fn look(app: &AppHandle, url: Url) -> CmdResult<segmented::Found> {
+pub(crate) async fn look(app: &AppHandle, url: Url) -> CmdResult<segmented::Found> {
     let app = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
@@ -75,6 +75,7 @@ fn start(app: &AppHandle, state: &AppState, found: segmented::Found) -> CmdResul
 
 #[tauri::command]
 pub(crate) async fn download_url(app: AppHandle, state: State<'_, AppState>, url: String) -> CmdResult<u64> {
+    state.with_vault(|_| Ok(()))?;
     let url = Url::parse(url.trim()).map_err(|_| CmdError::new("invalid_input", "not a web address"))?;
     let found = look(&app, url).await?;
     start(&app, &state, found)
@@ -84,6 +85,7 @@ pub(crate) async fn download_url(app: AppHandle, state: State<'_, AppState>, url
 /// is given up only once the server has shown that it can serve pieces of it.
 #[tauri::command]
 pub(crate) async fn download_split(app: AppHandle, state: State<'_, AppState>, id: u64) -> CmdResult<u64> {
+    crate::holding::mine(&state, id)?;
     let refused = || CmdError::new("no_ranges", "this download cannot be split");
     let (url, total) = state.downloads.page_source(id).ok_or_else(refused)?;
     state.panes.refuse_tunnelled(&state.downloads.pane_of(id))?;

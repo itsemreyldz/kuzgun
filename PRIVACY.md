@@ -1,6 +1,6 @@
 # Gizlilik Politikası — KUZGUN
 
-Son güncelleme: 24 Aralık 2026
+Son güncelleme: 25 Aralık 2026
 
 ## Kısaca
 
@@ -15,7 +15,10 @@ yönlendirdiği** bağlantıların tamamı yazılıdır.
 
 | Veri | Nerede | Koruma |
 |---|---|---|
-| Yer imleri (notları ve kart kapaklarıyla), geçmiş, oturum, ertelenen sekmeler, Hızlı Dok listesi, ana sayfaya sabitlediğiniz siteler ve haber akışı adresleri, günlük engelleme sayıları, ayarlar, site istisnaları, kapanışta silinecek ve engellediğiniz adres listeleri, takma e-posta için verdiğiniz adres, siteler için yazdığınız CSS ve JavaScript, çalışma tuvali panoları (notlar, alıntılar, tablolar, adresler), kaydettiğiniz iş akışları, araştırma konuları ve son 30 raporu, yerleşik eklentilerin kayıtları (ürün fiyatları, kaynakça, bilgi kartları, odakta kapatılan siteler, okunan akış adresleri, portföyünüz, tünel adresleri), mağazadan veya dosyadan yüklediğiniz araç ve temalar, donanım profili tohumu | Kasa dosyası | Argon2id + XChaCha20-Poly1305. Ana parola kurtarılamaz. |
+| Yer imleri (notları ve kart kapaklarıyla), geçmiş, oturum, ertelenen sekmeler, Hızlı Dok listesi, ana sayfaya sabitlediğiniz siteler ve haber akışı adresleri, günlük engelleme sayıları, ayarlar, site istisnaları, kapanışta silinecek ve engellediğiniz adres listeleri, takma e-posta için verdiğiniz adres, siteler için yazdığınız CSS ve JavaScript, çalışma tuvali panoları (notlar, alıntılar, tablolar, adresler), kaydettiğiniz iş akışları, araştırma konuları ve son 30 raporu, yerleşik eklentilerin kayıtları (ürün fiyatları, kaynakça, bilgi kartları, odakta kapatılan siteler, okunan akış adresleri, portföyünüz, tünel adresleri), mağazadan veya dosyadan yüklediğiniz araç ve temalar, donanım profili tohumu | Kasa dosyası | XChaCha20-Poly1305. Korumalı kullanımda anahtar, ana parolanızdan Argon2id ile üretilir; ana parola kurtarılamaz. Standart kullanımda aşağıdaki satır geçerlidir. |
+| Standart kullanımı seçerseniz kasanın anahtarı (`device.bin`) | Kasa klasörü | Windows’un veri korumasıyla (DPAPI) Windows hesabınıza kilitlidir. Bu hesabı kullanabilen herkes ve hesabınızda çalışan her program kasayı açabilir. Korumalı kullanıma geçince silinir ve kasa yeni bir anahtar alır. |
+| Kurtarma kodu oluşturursanız kasa anahtarının ikinci kopyası (`device-code.bin`) | Kasa klasörü | Kodla şifreli. Kod saklanmaz, yalnız oluştururken gösterilir. Yeni kod oluşturunca veya Korumalı kullanıma geçince eskisi geçersiz olur. |
+| Misafir oturumunun geçici verileri | Uygulama veri klasöründe oturum başına ayrı klasör (`guest`) | Sahibinin kasasını açmaz. Sayfalar gizli açılır; klasör oturum bitince, yarıda kaldıysa KUZGUN’un sonraki açılışında silinir. Misafirin kaydettiği dosyalar kalır. |
 | Kaydettiğiniz parolalar, kullanıcı adları, doğrulama anahtarları, şifreli notlar, ödeme kartları (güvenlik kodu saklanmaz), KUZGUN’da oluşturduğunuz passkey’ler ve kanıt dosyalarını imzalayan anahtar | Kasa dosyası | Aynı şifreleme. Kasa kilitliyken okunamaz. |
 | Kurarsanız ikinci (yanıltma) parolanın kasası | Ayrı bir kasa klasörü | Aynı şifreleme. Diski inceleyen biri ikinci bir kasa olduğunu görebilir. |
 | Dışa aktardığınız `.kuzgun-sync` dosyası | Seçtiğiniz yer | Tek seferlik kodla XChaCha20-Poly1305. Dosyayı KUZGUN silmez. |
@@ -36,7 +39,8 @@ yönlendirdiği** bağlantıların tamamı yazılıdır.
 | Tanımlarsanız USB anahtarının birim seri numarası ve adı | Uygulama veri klasörü (`usbkey.json`) | **Şifrelenmez**: kasa kilitliyken de tanınması gerekir. Anahtarı kaldırınca silinir. Belleğe hiçbir şey yazılmaz. |
 | Seçtiğiniz arayüz dili | Uygulama veri klasörü (`language.txt`) | **Şifrelenmez**: kilit ekranı da o dilde açılsın diye. Yalnız dil kodunu içerir. |
 | Tünelli sekmelerin çerez ve site verileri | Uygulama veri klasöründe vekil başına ayrı, geçici profil | Windows kullanıcı hesabınız. Kasa ile **şifrelenmez**. KUZGUN’un sonraki açılışında ve "Oturumu Temizle" ile silinir. |
-| Kaydetmediğiniz indirmeler | Oturum önbelleği | Oturum temizlenince silinir. |
+| Kaydetmediğiniz indirmeler | Oturum önbelleği | **Şifrelenmez**. Oturum temizlenince silinir. Kasa kilitlenince normal sekmelerin indirmeleri, siz değiştirmedikçe sürer; kilit ekranında adları görünmez. Gizli sekmelerinki iptal edilir. |
+| Kasa kilitlendiğinde indirmelere ne olacağı | Uygulama veri klasörü (`downloads.lock`) | **Şifrelenmez**: yalnız "duraklat" veya "iptal et" seçimini içerir. |
 | İndirip "Kaydet" dediğiniz dosyalar | Seçtiğiniz yer | KUZGUN artık yönetmez. |
 | Stüdyoda kaydettikleriniz: PDF kopyaları, CSV ve JSON tabloları, ekran kayıtları, kanıt dosyaları | Seçtiğiniz yer | **Şifrelenmez**. Kanıt dosyasında sayfanın kendisi ve görüntüsü bulunur. Kaydedilmeyen ekran kaydı yalnız bellektedir; kasa kilitlenince atılır. |
 | Model merkezinden indirdiğiniz modeller ve onları çalıştıran program | Uygulama veri klasörü (`models`, `engine`) | **Şifrelenmez**: herkese açık dosyalardır, kişisel veri içermez. Model merkezinden silinir. |
@@ -125,7 +129,8 @@ ffmpeg programını çalıştırır. Sepet yalnız bellektedir.
 
 Belge görüntüleme bellekte yapılır; diske okunur bir kopya yalnız "Kopya" dediğinizde yazılır. Sahte
 kimlik cihazda üretilir ve yalnız siz istediğinizde forma yazılır. Hesap kapatma adresleri cihazdaki
-sabit bir listeden gelir. Değişiklik bildirimi Windows bildirim merkezinde görünür.
+sabit bir listeden gelir. Değişiklik bildirimi Windows bildirim merkezinde görünür;
+hangi sayfanın değiştiğini ve değerini yazmaz.
 
 Yerleşik eklentiler kapalı gelir ve açılmadıkça çalışmaz. Fiyat radarı, kaynakça, tuzak avcısı, bilgi
 kartları ve tasarımcı aracı açık sayfayı cihazda okur; fiyat radarı gizli sekmede ve geçmiş kapalıyken

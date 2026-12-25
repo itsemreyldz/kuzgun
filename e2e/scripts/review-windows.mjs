@@ -17,7 +17,7 @@ if (!only) rmSync(output, { recursive: true, force: true });
 mkdirSync(output, { recursive: true });
 const PASSWORD = 'Synthetic-Layout!740';
 const TOOLS = ['Tema Stüdyosu', 'Sayfa araçları', 'Sayfayı özetle', 'Okuma görünümü', 'Yerel yardımcı', 'Sayfa ajanı', 'Medya ve sesli dinle', 'Sepet', 'Çevrimdışı çanta', 'Yerel hafıza', 'Çalışma tuvali', 'Stüdyo', 'Sistem Durumu', 'Takip ve makrolar', 'Dosya istasyonu', 'Komut halkası', 'QR ile aktar', 'Cihaz Eşitleme', 'Eklentiler', 'X-Ray aç/kapat'];
-const SECTIONS = ['Görünüm', 'Gizlilik', 'Arama ve temizlik', 'Gezinme', 'Performans', 'Ağ', 'Çalışma alanları', 'Kasa', 'Ertelenen sekmeler', 'Uygulama'];
+const SECTIONS = ['Görünüm', 'Gizlilik ve güvenlik', 'Arama ve temizlik', 'Gezinme', 'Performans', 'Ağ', 'Çalışma alanları', 'Kasa', 'İndirmeler', 'Ertelenen sekmeler', 'Uygulama'];
 const HISTORY = [
   ['https://tr.wikipedia.org/wiki/Kuzgun', 'Kuzgun – Vikipedi'],
   ['https://github.com/rust-lang/rust', 'rust-lang/rust'],
@@ -42,13 +42,26 @@ async function beforeCreate(shell) {
   // The first screens follow Windows, which has one look at a time.
   await shell.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: look }] });
   await shell.evaluate(`window.__TAURI_INTERNALS__.invoke('shell_theme', ${JSON.stringify({ mode, light: look === 'light' })})`);
-  for (const name of ['karşılama', 'gizlilik', 'görünüm', 'kurulum']) {
-    await sleep(700);
-    if (name === 'görünüm') await shell.evaluate(`[...document.querySelectorAll('main button, main label')].find((b) => /${look === 'light' ? 'Açık' : 'Koyu'}$/.test(b.textContent.trim()))?.click()`);
-    await sleep(400);
-    picture(shell.pid(), `ilk-açılış-${name}`);
-    if (name !== 'kurulum') await shell.click('main footer button:last-child');
-  }
+  const press = (name) => shell.click(`//button[normalize-space()="${name}"]`);
+  const say = async (name) => (await sleep(1000), picture(shell.pid(), `ilk-açılış-${name}`));
+  await say('karşılama');
+  await press('Başla');
+  await shell.click('[data-way=protected] input');
+  await say('kullanım');
+  await press('Devam');
+  await shell.type('//label[normalize-space()="Ana parola"]/..//input', PASSWORD);
+  await shell.type('//label[normalize-space()="Parolayı doğrulayın"]/../input', PASSWORD);
+  await shell.click('[data-testid=no-recovery]');
+  await say('parola');
+  await press('Kasayı oluştur');
+  await shell.waitFor('[data-extra=look]', 60000);
+  await say('hazır');
+  await shell.click('[data-extra=look]');
+  await shell.click(`//label[normalize-space()="${look === 'light' ? 'Açık' : 'Koyu'}"]`);
+  await say('görünüm');
+  await press('Tamam');
+  await press('KUZGUN’u başlat');
+  await shell.waitFor('#address-bar');
 }
 const key = (name, ctrlKey = true, shiftKey = false) =>
   app.evaluate(`window.dispatchEvent(new KeyboardEvent('keydown',${JSON.stringify({ key: name, ctrlKey, shiftKey, bubbles: true, cancelable: true })}))`);

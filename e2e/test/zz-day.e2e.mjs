@@ -54,19 +54,17 @@ describe('KUZGUN desktop — whole tasks', function () {
         await walkTo('Başla');
         await key('Enter');
         await on(1);
-        await walkTo('Devam');
-        await key('Enter');
-        await on(2);
-        // Back and forward: nothing chosen is lost, nothing is made twice.
+        // Back and forward: nothing is made on the way. A radio is chosen with the space bar, like any other.
         await walkTo('Geri');
         await key('Enter');
+        await on(0);
+        await walkTo('Başla');
+        await key('Enter');
         await on(1);
+        await walkTo('Korumalı');
+        await key(' ');
         await walkTo('Devam');
         await key('Enter');
-        await on(2);
-        await walkTo('Devam');
-        await key('Enter');
-        await on(3);
 
         await walkTo('Ana parola');
         await write(PASSWORD);

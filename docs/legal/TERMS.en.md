@@ -1,6 +1,6 @@
 # Terms of Use — KUZGUN
 
-Last updated: 7 December 2026
+Last updated: 25 December 2026
 
 This is a translation. If it differs from the [Turkish original](../../TERMS.md), the Turkish text applies.
 
@@ -38,7 +38,7 @@ The software is provided **as is**, as stated in section 15 of the AGPL-3.0, wit
 
 ## 4. Limitation of liability
 
-To the extent permitted by law and in accordance with section 16 of the AGPL-3.0, the developers cannot be held liable for damages (including loss of data) arising from the use of the software or the inability to use it. Backing up your vault is your responsibility; a forgotten master password cannot be recovered.
+To the extent permitted by law and in accordance with section 16 of the AGPL-3.0, the developers cannot be held liable for damages (including loss of data) arising from the use of the software or the inability to use it. Backing up your vault is your responsibility; a forgotten master password cannot be recovered. In Standard use the vault is tied to your Windows account: if you change the account or the computer and have neither a recovery code nor a backup, the vault cannot be opened.
 
 ## 5. Governing law
 

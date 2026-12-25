@@ -46,8 +46,10 @@ mod fetching;
 mod gamer;
 mod governor;
 mod guards;
+mod guest;
 mod health;
 mod hello;
+mod holding;
 #[cfg(windows)]
 #[cfg_attr(feature = "e2e", allow(dead_code))]
 mod biometric;
@@ -90,6 +92,7 @@ mod tint;
 mod tools;
 mod tray;
 mod vault_records;
+mod usage;
 mod usbkey;
 mod wall;
 mod capsules;
@@ -165,7 +168,11 @@ impl From<CoreError> for CmdError {
 
 struct AppState {
     data_dir: PathBuf,
+    /// Where KUZGUN's lasting data is; the same folder, except for a guest.
+    home_dir: PathBuf,
     portable: bool,
+    /// A temporary session apart from the vault (`guest.rs`).
+    guest: bool,
     vault: Mutex<Option<Vault>>,
     vault_epoch: AtomicU64,
     transitioning: AtomicBool,
@@ -209,6 +216,11 @@ struct AppState {
 }
 
 impl AppState {
+    /// The engine keeps its files beside ours instead of in Windows' usual place.
+    fn own_engine_folder(&self) -> bool {
+        self.portable || self.guest
+    }
+
     fn vault_dir(&self) -> PathBuf {
         self.data_dir.join("vault")
     }
@@ -347,6 +359,7 @@ fn shield_changed(app: &AppHandle) {
 
 fn downloads_changed(app: &AppHandle) {
     static PENDING: AtomicBool = AtomicBool::new(false);
+    holding::sweep_soon(app);
     emit_coalesced(app, &PENDING, EVT_DOWNLOADS);
 }
 
@@ -435,8 +448,9 @@ fn only_the_shell(
 ) -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
     move |invoke| {
         let from = invoke.message.webview_ref().label();
-        // The launcher and popup windows may call their own commands and nothing else.
-        if !shell_command(from, invoke.message.command()) {
+        // The launcher and popup windows may call their own commands and nothing else, and a guest
+        // nothing that belongs to the owner.
+        if !shell_command(from, invoke.message.command()) || (guest::requested() && !guest::may_call(invoke.message.command())) {
             invoke.resolver.reject("forbidden");
             return true;
         }
@@ -451,6 +465,10 @@ fn single_instance(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri:
     if std::env::var_os("KUZGUN_E2E_SECOND_INSTANCE").is_some() {
         return builder;
     }
+    // A guest runs beside the owner's window.
+    if guest::requested() {
+        return builder;
+    }
     builder.plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
         if local_files::received_while_running(app, args, Path::new(&cwd)) {
             launcher::show_main(app);
@@ -459,14 +477,21 @@ fn single_instance(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri:
 }
 
 fn main() {
+    if guest::cleaned() {
+        return;
+    }
     local_files::receive(std::env::args_os().map(|a| a.to_string_lossy().into_owned()), &std::env::current_dir().unwrap_or_default());
     single_instance(tauri::Builder::default())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_notification::init())
         .setup(|app| {
-            let (data_dir, portable) = resolve_data_dir(app.handle())?;
-            std::fs::create_dir_all(&data_dir)?;
+            let (home_dir, portable) = resolve_data_dir(app.handle())?;
+            std::fs::create_dir_all(&home_dir)?;
+            let guest = guest::requested();
+            let guests = if portable { home_dir.clone() } else { app.path().app_local_data_dir()? };
+            let data_dir = if guest { guest::begin(&guests, &home_dir)? } else { home_dir.clone() };
+            std::thread::spawn(move || guest::tidy(&guests));
             daily::recover_decoy_swap(&data_dir)?;
             drawing::apply(&data_dir);
             health::watch_for_crashes(data_dir.clone());
@@ -476,7 +501,7 @@ fn main() {
                 core_vault::lang::set(code.trim());
             }
             let shield = Arc::new(Shield::with_defaults());
-            let serial = load_persisted_filters(&shield, &data_dir);
+            let serial = load_persisted_filters(&shield, &home_dir);
             // Off by default: nothing listens unless the user switched it on.
             let dpi_port = data_dir.join("dpi.on").exists().then(proxy::bind).and_then(Result::ok).map(|(listener, port)| {
                 tauri::async_runtime::spawn(proxy::serve(listener, Arc::new(proxy::DohResolver::new())));
@@ -497,7 +522,9 @@ fn main() {
                 dpi_port,
                 capture: Mutex::new(None),
                 data_dir,
+                home_dir,
                 portable,
+                guest,
                 vault: Mutex::new(None),
                 vault_epoch: AtomicU64::new(0),
                 transitioning: AtomicBool::new(false),
@@ -513,12 +540,15 @@ fn main() {
             };
             build_main_window(app.handle(), &state)?;
             app.manage(state);
+            network::start(app.handle());
+            governor::start(app.handle());
+            if guest {
+                return Ok(());
+            }
             // A desktop without a notification area still gets its browser.
             if let Err(e) = tray::start(app.handle()) {
                 eprintln!("no tray icon: {e}");
             }
-            network::start(app.handle());
-            governor::start(app.handle());
             usbkey::start(app.handle());
             updates::center::spawn_background_updates(app.handle().clone());
             Ok(())
@@ -549,6 +579,7 @@ fn leaving(app: &AppHandle) {
         state.copied.wipe();
         model_hub::stop();
         state.downloads.wipe();
+        guest::end(&state);
     }
 }
 

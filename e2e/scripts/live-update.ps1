@@ -1,6 +1,6 @@
 ﻿# The published way from one version to the next, walked as a person does: the old program finds the new release by itself, checks its
 # signature, and is told to install it. Nothing is driven from inside: published programs do not allow that.
-#   On a clean Windows of GitHub:  pwsh e2e/scripts/live-update.ps1 -From 3.0.0 -To 3.0.1 -Package msi
+#   On a clean Windows of GitHub:  pwsh e2e/scripts/live-update.ps1 -From 3.0.1 -To 3.0.2 -Package msi
 #   -Package quiet is the setup without a window (it asks for no language), -ByHand is somebody who switched the checks off,
 #   -Rehearse walks up to the update and expects none: for trying this file before a release.
 #   Anywhere, with an unpacked portable copy that has never run (it only announces, and nothing is installed):  ... -Portable <KUZGUN.exe>

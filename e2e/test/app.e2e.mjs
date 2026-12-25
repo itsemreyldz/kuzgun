@@ -41,21 +41,11 @@ describe('KUZGUN desktop — native child webviews', function () {
     await shot('01-onboarding');
   });
 
-  it('walks the privacy and layout steps and creates the vault', async () => {
+  it('asks how to open, creates the vault, and offers the rest on the last step', async () => {
     await $('button=Başla').click();
-    await $('button=Devam').waitForClickable({ timeout: 5000 });
-    // The privacy level is picked by clicking its card; the list below follows.
-    await $('//label[.//span[normalize-space()="Hayalet"]]').click();
-    await until('the preview follows the level', async () => /Hiç kaydedilmez/.test(await text('dl')));
-    await $('//label[.//span[normalize-space()="Dengeli"]]').click();
-    await shot('01b-onboarding-privacy');
-    await $('button=Devam').click();
-
-    await $('//label[normalize-space()="Koyu"]').click();
-    await $('//label[normalize-space()="Orman"]').click();
-    assert.equal(await $('html').getAttribute('data-theme'), 'forest');
-    await $('//label[normalize-space()="Grafit"]').click();
-    await shot('01c-onboarding-look');
+    await $('[data-way=protected]').waitForDisplayed({ timeout: 5000 });
+    await shot('01b-onboarding-usage');
+    await $('[data-way=protected]').click();
     await $('button=Devam').click();
 
     const pw = await $('//label[normalize-space()="Ana parola"]/..//input');
@@ -71,9 +61,25 @@ describe('KUZGUN desktop — native child webviews', function () {
     await create.click();
     await $('button=KUZGUN’u başlat').waitForDisplayed({ timeout: 90000 }); // Argon2id 64 MB × 3
     assert.ok(await $('[aria-label="Pencereyi kapat"]').isDisplayed(), 'the last step can be closed too');
+    // The rest can wait; whoever wants it now finds it here, and each choice is kept at once.
+    await $('[data-extra=privacy]').click();
+    // The privacy level is picked by clicking its card; the list below follows.
+    await $('//label[.//span[normalize-space()="Hayalet"]]').click();
+    await until('the preview follows the level', async () => /Hiç kaydedilmez/.test(await text('dl')));
+    await $('//label[.//span[normalize-space()="Dengeli"]]').click();
+    await shot('01b-onboarding-privacy');
+    await $('button=Tamam').click();
+    await $('[data-extra=look]').click();
+    await $('//label[normalize-space()="Koyu"]').click();
+    await $('//label[normalize-space()="Orman"]').click();
+    assert.equal(await $('html').getAttribute('data-theme'), 'forest');
+    await $('//label[normalize-space()="Grafit"]').click();
+    await shot('01c-onboarding-look');
+    await $('button=Tamam').click();
   });
 
   it('brings Chrome bookmarks over on the last step, then starts the browser', async () => {
+    await $('[data-extra=import]').click();
     const chrome = await $('//label[normalize-space()="Chrome"]/input');
     await chrome.waitForDisplayed({ timeout: 10000 });
     assert.equal(await chrome.isSelected(), false, 'another browser is not read before it was chosen');
@@ -84,6 +90,7 @@ describe('KUZGUN desktop — native child webviews', function () {
     await shot('02b-import-preview');
     await $('button=2 yer imini ekle').click();
     await until('import reported', async () => /2 yer imi eklendi/.test(await text('[aria-live="polite"]')));
+    await $('button=Tamam').click();
     await $('button=KUZGUN’u başlat').click();
     await $('[data-testid="browser"]').waitForDisplayed({ timeout: 10000 });
     await $('#address-bar').waitForDisplayed({ timeout: 10000 });

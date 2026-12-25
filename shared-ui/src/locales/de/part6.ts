@@ -493,7 +493,6 @@ const part: Dictionary = {
   "Hepsini karart": "Alle schwärzen",
   "Bu belge imzalı. Kaydedilen kopyada imza geçersiz olur; asıl dosya değişmez.": "Dieses Dokument ist signiert. In der Kopie wird die Signatur ungültig; das Original bleibt.",
   "Aranıyor…": "Suche läuft…",
-  "Bu adımı geçebilirsiniz; aktarma Ayarlar’da da vardır.": "Sie können diesen Schritt auslassen; der Import ist auch in den Einstellungen.",
   "Ekran görüntüsüne çizin, PDF’te arayın, not ekleyin, bilgiyi kalıcı karartın.": "Auf Bildschirmfotos zeichnen, PDFs durchsuchen, Notizen setzen, endgültig schwärzen.",
   "Gruplar, önizleme penceresi, kayıtlı oturumlar ve kapanan işi geri getirme.": "Gruppen, ein Vorschaufenster, gespeicherte Sitzungen und Wiederherstellung.",
   "Görünümünüz, ayarlarınız ve çalışma alanlarınız olduğu gibi duruyor.": "Aussehen, Einstellungen und Arbeitsbereiche sind unverändert.",

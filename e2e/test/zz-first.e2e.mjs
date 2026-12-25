@@ -26,24 +26,27 @@ describe('KUZGUN desktop — the first run', function () {
         await until('dusk', async () => (await picture()) !== seen.day);
         seen.mode = await shell.evaluate('document.documentElement.dataset.mode');
         seen.text = await shell.evaluate('document.body.innerText');
-        // By keyboard alone: the button that was pressed keeps the focus.
         await shell.click('main footer button:last-child');
-        await shell.click('main footer button:last-child');
-        await shell.waitFor('[data-testid=small-browser]');
-        await shell.click('//label[normalize-space()="Üstte yatay"]');
-        seen.rows = await shell.evaluate(`document.querySelector('[data-testid=small-browser]').dataset.layout`);
-        await shell.click('//label[normalize-space()="Tek satır"]');
-        seen.layout = await shell.evaluate(`document.querySelector('[data-testid=small-browser]').dataset.layout`);
-        await shell.click('//label[normalize-space()="Lykia kıyısı"]');
-        seen.small = await shell.evaluate(`!!document.querySelector('[data-testid=small-browser] [data-testid=backdrop]')`);
-        await shell.click('main footer button:last-child');
+        await shell.click('[data-way=protected] input');
+        await shell.click('//button[normalize-space()="Devam"]');
         await shell.waitFor('[data-testid=no-recovery]');
         await shell.type('main form input', PASSWORD);
         await shell.type('//label[normalize-space()="Parolayı doğrulayın"]/../input', PASSWORD);
         await shell.click('[data-testid=no-recovery]');
         await shell.click('//button[normalize-space()="Kasayı oluştur"]');
         await shell.waitFor('//button[normalize-space()="KUZGUN’u başlat"]', 60000);
-        seen.skip = await shell.evaluate('document.body.innerText.includes("Bu adımı geçebilirsiniz")');
+        seen.offers = await shell.evaluate(`[...document.querySelectorAll('[data-extra]')].map((e) => e.dataset.extra).join()`);
+        await shell.click('[data-extra=look]');
+        await shell.waitFor('[data-testid=small-browser]');
+        seen.done = await shell.evaluate(`(() => { const b = [...document.querySelectorAll('button')].find((e) => e.textContent.trim() === 'Tamam'), r = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); })()`);
+        const layout = (value) => until(value, () => shell.evaluate(`document.querySelector('[data-testid=small-browser]').dataset.layout === '${value}'`));
+        await shell.click('//label[normalize-space()="Üstte yatay"]');
+        await layout('top');
+        await shell.click('//label[normalize-space()="Tek satır"]');
+        await layout('one');
+        await shell.click('//label[normalize-space()="Lykia kıyısı"]');
+        seen.small = await shell.evaluate(`!!document.querySelector('[data-testid=small-browser] [data-testid=backdrop]')`);
+        await shell.click('//button[normalize-space()="Tamam"]');
         await shell.click('//button[normalize-space()="KUZGUN’u başlat"]');
         await shell.waitFor('#address-bar');
       },
@@ -59,7 +62,7 @@ describe('KUZGUN desktop — the first run', function () {
   });
 
   it('shows a choice in the small browser, and the real one opens with it', async () => {
-    assert.deepEqual([seen.rows, seen.layout, seen.small, seen.skip], ['top', 'one', true, true]);
+    assert.deepEqual([seen.offers, seen.small, seen.done], ['import,look,privacy', true, true], 'the way back is on the screen without scrolling');
     const vault = await app.call('vault_snapshot');
     assert.deepEqual([vault.data.settings.compact_bar, vault.data.settings.show_status_bar, vault.data.theme.wallpaper.id, vault.data.whats_new], [true, false, 'lykia', false]);
   });

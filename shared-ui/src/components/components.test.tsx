@@ -39,8 +39,8 @@ describe('OnboardingWizard', () => {
 
   async function toPasswordStep(user: ReturnType<typeof userEvent.setup>) {
     await user.click(screen.getByRole('button', { name: 'Başla' }));
-    await user.click(await screen.findByRole('button', { name: 'Devam' }));
-    await user.click(await screen.findByRole('button', { name: 'Devam' }));
+    await user.click(await screen.findByRole('radio', { name: 'Korumalı' }));
+    await user.click(screen.getByRole('button', { name: 'Devam' }));
     await screen.findByRole('button', { name: 'Kasayı oluştur' });
   }
 
@@ -55,17 +55,11 @@ describe('OnboardingWizard', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Lykia’ya hoş geldiniz');
     await user.click(screen.getByRole('button', { name: 'Başla' }));
 
-    // step 2: pick the weather decoy and turn third-party-cookie blocking off
-    await user.click(await screen.findByLabelText('Hava durumu'));
-    const clipboard = screen.getByRole('switch', { name: /Kopyalanan parolaları/ });
-    expect(clipboard).toBeChecked();
-    await user.click(clipboard);
-    expect(clipboard).not.toBeChecked();
-    await user.click(screen.getByRole('switch', { name: 'Üçüncü taraf çerezleri engelle' }));
-    await user.click(screen.getByRole('button', { name: 'Devam' }));
-    // step 3: tabs down the side
-    await user.click(await screen.findByRole('radio', { name: 'Solda dikey' }));
-    await user.click(screen.getByRole('button', { name: 'Devam' }));
+    // step 2: nothing is chosen for the user
+    const next = await screen.findByRole('button', { name: 'Devam' });
+    expect(next).toBeDisabled();
+    await user.click(screen.getByRole('radio', { name: 'Korumalı' }));
+    await user.click(next);
 
     const create = await screen.findByRole('button', { name: 'Kasayı oluştur' });
     expect(create).toBeDisabled();
@@ -91,9 +85,9 @@ describe('OnboardingWizard', () => {
       update_download: true,
       update_metered: false,
       shield_enabled: true,
-      block_third_party_cookies: false,
+      block_third_party_cookies: true,
       fingerprint_guard: true,
-      ghost_decoy: 'weather',
+      ghost_decoy: 'news',
       save_history: true,
       memory_saver: true,
       sleep_after_minutes: 15,
@@ -115,7 +109,7 @@ describe('OnboardingWizard', () => {
       lookalike_warning: true,
       public_wifi_shield: true,
       capture_guard: true,
-      vertical_tabs: true,
+      vertical_tabs: false,
       group_tabs: false,
       auto_duck: true,
       link_hints: true,
@@ -139,10 +133,10 @@ describe('OnboardingWizard', () => {
       download_limit_kbps: 0,
       clipboard_links: true,
       recall: false,
-      compact_bar: false,
+      compact_bar: true,
       bookmarks_bar: false,
       auto_lock: 'on_close',
-      clipboard_clear_secs: 0,
+      clipboard_clear_secs: 30,
       workspaces: {},
       ring: ['private', 'summarize', 'xray', 'ghost'],
       toolbar: ['lock'],
@@ -163,36 +157,68 @@ describe('OnboardingWizard', () => {
     expect(b.helloEnable).not.toHaveBeenCalled();
   });
 
-  it('shows what each privacy level will do before it is chosen for good', async () => {
-    const user = userEvent.setup();
+  /** The last step, with the vault open and the shell saying yes to every choice. */
+  function ready() {
+    useUI.setState({ vault: makeVault(), phase: 'unlocked', welcome: true });
+    b.updateSettings.mockImplementation(async (settings) => makeVault({ settings }));
     render(<OnboardingWizard />);
-    await user.click(screen.getByRole('button', { name: 'Başla' }));
+  }
+
+  it('shows what each privacy level will do, and saves the one that is chosen', async () => {
+    const user = userEvent.setup();
+    ready();
+    await user.click(screen.getByRole('button', { name: /Gizlilik düzeyi/ }));
+    expect(screen.getByRole('switch', { name: 'Otomatik güncelleme' })).toBeChecked();
     const preview = await screen.findByLabelText('Bu seçimle olacaklar');
     expect(preview).toHaveTextContent('Gezinme geçmişiŞifreli kasada tutulur');
     expect(preview).toHaveTextContent('AramalarKUZGUN Arama (Google)');
     await user.click(screen.getByRole('radio', { name: /^Hayalet/ }));
     expect(preview).toHaveTextContent('Gezinme geçmişiHiç kaydedilmez');
     expect(preview).toHaveTextContent('AramalarDuckDuckGo');
+    expect(b.updateSettings).toHaveBeenCalledWith(expect.objectContaining({ save_history: false }));
+    await user.click(screen.getByRole('button', { name: 'Tamam' }));
+    await user.click(screen.getByRole('button', { name: /Gizlilik düzeyi/ }));
+    expect(await screen.findByRole('radio', { name: /^Hayalet/ })).toBeChecked();
   });
 
-  it('keeps every choice when the user goes back and forward again', async () => {
+  it('starts without a password when that is chosen, and says who can open it', async () => {
+    b.usageCreate.mockResolvedValue(makeVault());
+    b.updateSettings.mockResolvedValue(makeVault());
+    b.updateTheme.mockResolvedValue(makeVault());
     const user = userEvent.setup();
     render(<OnboardingWizard />);
-    expect(screen.queryByRole('button', { name: 'Geri' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Başla' }));
-    await user.click(await screen.findByRole('radio', { name: /^Hayalet/ }));
+    const way = await screen.findByRole('radio', { name: 'Standart' });
+    expect(way).toHaveAccessibleDescription(/bu Windows hesabını kullanabilen herkes/);
+    await user.click(way);
     await user.click(screen.getByRole('button', { name: 'Devam' }));
-    await user.click(await screen.findByRole('radio', { name: 'Solda dikey' }));
-    await user.click(screen.getByRole('button', { name: 'Geri' }));
-    expect(await screen.findByRole('radio', { name: /^Hayalet/ })).toBeChecked();
-    await user.click(screen.getByRole('button', { name: 'Devam' }));
-    expect(await screen.findByRole('radio', { name: 'Solda dikey' })).toBeChecked();
+    expect(await screen.findByRole('heading', { name: 'KUZGUN hazır' })).toBeInTheDocument();
+    expect(b.usageCreate).toHaveBeenCalled();
+    expect(b.vaultCreate).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'KUZGUN’u başlat' }));
+    expect(useUI.getState().welcome).toBe(false);
+  });
+
+  it('a portable copy cannot start without a password, and says why', async () => {
+    b.usageStatus.mockResolvedValue({ mode: 'protected', offered: false, has_password: true, has_code: false });
+    render(<OnboardingWizard />);
+    fireEvent.click(screen.getByRole('button', { name: 'Başla' }));
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'Standart' })).toBeDisabled());
+    expect(screen.getByRole('radio', { name: 'Standart' })).toHaveAccessibleDescription(/Taşınabilir kopyada yoktur/);
+  });
+
+  it('opens a guest window without setting anything up', async () => {
+    render(<OnboardingWizard />);
+    fireEvent.click(screen.getByRole('button', { name: 'Misafir olarak gez' }));
+    await waitFor(() => expect(b.guestStart).toHaveBeenCalled());
+    expect(b.usageCreate).not.toHaveBeenCalled();
   });
 
   it('sets up Windows Hello when this computer has it, then ends on the import step', async () => {
     const view = makeVault();
     b.vaultCreate.mockResolvedValue(view);
     b.updateSettings.mockResolvedValue(view);
+    b.updateTheme.mockResolvedValue(view);
     b.helloStatus.mockResolvedValue({ supported: true, enabled: false });
     b.helloEnable.mockRejectedValue({ code: 'internal', message: 'iptal' });
     b.importSources.mockResolvedValue([{ id: 'chrome', name: 'Chrome' }]);
@@ -206,10 +232,13 @@ describe('OnboardingWizard', () => {
     await user.click(screen.getByRole('button', { name: 'Kasayı oluştur' }));
 
     // Another browser is not read before it was chosen.
+    expect(await screen.findByRole('alert')).toHaveTextContent('Parmak iziyle açma kurulamadı');
+    await user.click(screen.getByRole('button', { name: /Verilerinizi getirin/ }));
     expect(await screen.findByRole('checkbox', { name: /Chrome/ })).not.toBeChecked();
     expect(b.importPreview).not.toHaveBeenCalled();
     expect(b.updateSettings).toHaveBeenCalledWith(expect.objectContaining({ clipboard_clear_secs: 30 }));
     expect(b.helloEnable).toHaveBeenCalledWith(STRONG);
+    await user.click(screen.getByRole('button', { name: 'Tamam' }));
     // The vault exists even though Hello did not work, and the step says so.
     expect(screen.getByRole('alert')).toHaveTextContent('Parmak iziyle açma kurulamadı');
     expect(useUI.getState().welcome).toBe(true);
@@ -220,13 +249,6 @@ describe('OnboardingWizard', () => {
     expect(frame.queryByRole('button', { name: 'Mini mod' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'KUZGUN’u başlat' }));
     expect(useUI.getState().welcome).toBe(false);
-  });
-
-  it('keeps auto-update on by default', async () => {
-    const user = userEvent.setup();
-    render(<OnboardingWizard />);
-    await user.click(screen.getByRole('button', { name: 'Başla' }));
-    expect(await screen.findByRole('switch', { name: 'Otomatik güncelleme' })).toBeChecked();
   });
 
   it('shows a backend failure and clears the confirmation field', async () => {

@@ -1,6 +1,6 @@
 # Güncelleme testleri
 
-Sürüm: 3.0.0, 24 Aralık 2026. Pencere testleri her koşuda ürettiği **ayrı deneme anahtarlarını** ve
+Sürüm: 3.0.1, 24 Aralık 2026 (3.0.0’ın sonuçları da tablodadır). Pencere testleri her koşuda ürettiği **ayrı deneme anahtarlarını** ve
 `127.0.0.1` üzerindeki yerel bir sürüm sunucusunu kullanır (`e2e/test/releases.mjs`); ürünün anahtarları hiçbir testte yoktur.
 
 | Durum | Nasıl sınandı | Sonuç |
@@ -19,6 +19,8 @@ Sürüm: 3.0.0, 24 Aralık 2026. Pencere testleri her koşuda ürettiği **ayrı
 | Yenilikler bir kez, düzeltme sürümünde hiç | `zz-updates`, `updates.test` | geçti |
 | Taşınabilir kopya kendini kurmaz | `zs-updates` | geçti |
 | **Yayımlanmış 2.0.1 → yayımlanmış 3.0.0, canlı GitHub üzerinden** | `live-update.yml`, temiz Windows: ekrandaki düğmelerle, içeriden sürmeden | geçti: 2.0.1 sürümü kendisi buldu, imzayı doğruladı, kurdu, 3.0.0 kendisi açıldı, 2.0.1’in kasası aynı parolayla açıldı |
+| **Yayımlanmış 3.0.0 → yayımlanmış 3.0.1, canlı GitHub üzerinden** | `live-update.yml`, temiz Windows; NSIS, sessiz NSIS, MSI ve denetimi kapatmış kullanıcı ayrı ayrı | dördü de geçti: kendiliğinden denetim kartı ve menü işaretini gösterdi, Windows bildirimi sistemin listesinde bulundu, “Daha sonra” kartı kapatıp işareti bıraktı, kurulumdan sonra aynı parola, açık sayfa ve denetim tercihi yerindeydi, sürüm yeniden önerilmedi |
+| Sessiz kurulu kopyanın güncellenirken dil sorması | aynı yürüyüşün `quiet` kolu; ikiz kimlikle pencere izlenerek | giderildi: soru çıkmıyor |
 | Yayımlanan dosyaların imzası | 2.0.1’in içindeki anahtarlarla; bir biti değiştirilen paket reddedildi | geçti |
 | 2.0.1’in üzerine kurma, temiz Windows | `clean-upgrade.ps1`, NSIS ve MSI | geçti; kullanıcının dosyaları değişmedi |
 | NSIS ve MSI: üzerine kurma, kaldırma, kasanın kalması | `setup-walk.ps1`, `installed.mjs`, ikiz kimlikle | geçti (3.0.0-alpha.1 paketleri) |
@@ -28,11 +30,5 @@ Sekiz durumun (iniyor, bulundu, hazır, güncel, çevrimdışı, imza hatası, y
 ## Sınanmayanlar
 
 * Windows kod imzası (Authenticode): sertifika yok, paketler imzasızdır. Güncelleme imzası bundan ayrıdır ve vardır.
-* Canlı yayında MSI kurulumunun kendi güncelleyicisiyle geçişi; MSI’nin üzerine kurma denendi.
 * Dolu disk: gereken yer hesaplanıp denetleniyor, dolu bir diskte denenmedi.
 * Kurulum sürerken elektrik kesilmesi ve başka bir programın kilitlediği dosya.
-
-## Bilinen küçük eksik
-
-**Sessiz** (`/S`) kurulmuş 2.0.1 güncellenirken kurulum bir kez dil sorar ve yanıt bekler: sessiz kurulum dil seçimini kaydetmez. Pencerelerle kuran
-kullanıcıya sorulmaz; seçimi kayıtlıdır.

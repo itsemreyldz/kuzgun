@@ -8,7 +8,7 @@ import BridgeChip from '../features/mesh/BridgeChip';
 import RecordingChip from '../features/studio/RecordingChip';
 import { AccountButton } from './AccountButton';
 import { AddressBar } from './AddressBar';
-import { AmbientChip, DownloadsButton, GameChip, MediaButton, NavigationButtons, OpenWifiChip, PlacesButton, SpaceSwitcher } from './chromeParts';
+import { AmbientChip, DownloadsButton, GameChip, GuestChip, MediaButton, NavigationButtons, OpenWifiChip, PlacesButton, SpaceSwitcher } from './chromeParts';
 import { PlusIcon } from './icons';
 import { MoreButton } from './MoreMenu';
 import { PlayerButton } from './PlayerButton';
@@ -76,6 +76,7 @@ export function SingleRow({ trusted }: { trusted: CSSProperties | undefined }) {
             <FocusChip />
           </span>
         )}
+        <GuestChip />
         <StatusPill />
         <AccountButton />
         <PlayerButton />

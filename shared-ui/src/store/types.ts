@@ -5,7 +5,7 @@ import { type ContainerId } from '../lib/containers';
 import { type Ambient } from '../lib/ambient';
 import { type BasketItem } from '../lib/basket';
 import type { Grant, GrantNews, Want } from '../lib/types/sites';
-import { type News, type PasskeyNews, type PinnedSite, type AppInfo, type CmdError, type DownloadItem, type Film, type PageSummary, type PaneEvent, type PulseStatus, type Region, type SessionTab, type Settings, type ShieldEvent, type ShieldStats, type ShortcutAction, type Tab, type Theme, type ToolDialog, type UpdateStatus, type VaultView } from '../lib/types';
+import { type News, type PasskeyNews, type PinnedSite, type AppInfo, type CmdError, type DownloadItem, type Film, type PageSummary, type PaneEvent, type PulseStatus, type Region, type SessionTab, type Settings, type ShieldEvent, type ShieldStats, type ShortcutAction, type Tab, type Theme, type ToolDialog, type UpdateStatus, type UsageStatus, type VaultView } from '../lib/types';
 
 export type Phase = 'booting' | 'native_required' | 'onboarding' | 'locked' | 'unlocked';
 export type SplitOrientation = 'row' | 'col';
@@ -157,7 +157,15 @@ export interface UIState {
   cutOff: { times: number; suspect: number | null } | null;
 
   boot: () => Promise<void>;
-  createVault: (password: string, settings: Settings, theme?: Theme, hello?: boolean) => Promise<boolean>;
+  /** How the vault opens here; null until the shell has said. */
+  usage: UsageStatus | null;
+  refreshUsage: () => Promise<void>;
+  /** Standart: open with this computer's own key. */
+  openWithoutPassword: () => Promise<void>;
+  /** With `newPassword` the vault asks for it from then on; without, it opens by itself here. */
+  recoverWithCode: (code: string, newPassword: string | null) => Promise<void>;
+  /** A password of null makes a vault that opens by itself. */
+  createVault: (password: string | null, settings: Settings, theme?: Theme, hello?: boolean) => Promise<boolean>;
   /** The last step of the first run is on screen: the vault is open, the browser not yet shown. */
   welcome: boolean;
   /** Something the first run could not do, said on its last step. */
@@ -331,7 +339,7 @@ export interface UIState {
   clearHistory: () => Promise<void>;
 
   refreshDownloads: () => Promise<void>;
-  downloadAction: (id: number, action: 'cancel' | 'save' | 'remove' | 'reveal' | 'resume') => Promise<void>;
+  downloadAction: (id: number, action: 'cancel' | 'save' | 'remove' | 'reveal' | 'resume' | 'pause') => Promise<void>;
   clearSession: (clearHistory: boolean) => Promise<void>;
   /** Open what is on offer, or only these places of it. */
   restoreSession: (places?: number[]) => void;

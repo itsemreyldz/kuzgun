@@ -29,6 +29,20 @@ export const bridgeModule = {
     vaultCreate: fn(),
     vaultUnlock: fn(),
     vaultLock: fn(),
+    usageStatus: fn(),
+    usageCreate: fn(),
+    usageOpen: fn(),
+    usageToStandard: fn(),
+    usageToProtected: fn(),
+    usageCode: fn(),
+    usageRecover: fn(),
+    usageSetAside: fn(),
+    guestStart: fn(),
+    guestOpen: fn(),
+    downloadPause: fn(),
+    downloadResumable: fn(),
+    downloadsAtLock: fn(),
+    downloadsAtLockSet: fn(),
     vaultSnapshot: fn(),
     vaultChangePassword: fn(),
     updateSettings: fn(),
@@ -428,6 +442,12 @@ export function resetBridgeMock() {
   b.panesSync!.mockResolvedValue(undefined);
   b.onPaneEvent!.mockResolvedValue(() => {});
   b.vaultLock!.mockResolvedValue(undefined);
+  b.usageStatus!.mockResolvedValue({ mode: 'protected', offered: true, has_password: true, has_code: false });
+  b.guestStart!.mockResolvedValue(undefined);
+  b.downloadPause!.mockResolvedValue(undefined);
+  b.downloadResumable!.mockResolvedValue(true);
+  b.downloadsAtLock!.mockResolvedValue('continue');
+  b.downloadsAtLockSet!.mockResolvedValue(undefined);
   b.onUpdateStatus!.mockResolvedValue(() => {});
   b.updateStatus!.mockResolvedValue(NO_UPDATE);
   b.updateCheck!.mockResolvedValue({ ...NO_UPDATE, stage: 'current', checked_ms: 1_700_000_000_000 });

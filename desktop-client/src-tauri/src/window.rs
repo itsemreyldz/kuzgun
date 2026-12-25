@@ -35,7 +35,7 @@ pub(crate) fn interface_engine<'a>(
         .additional_browser_args(&state.browser_args)
         .browser_extensions_enabled(state.extensions_on)
         .profile_identifier(INTERFACE_PROFILE);
-    if state.portable {
+    if state.own_engine_folder() {
         builder.data_directory(state.data_dir.join("webview"))
     } else {
         builder
@@ -44,7 +44,7 @@ pub(crate) fn interface_engine<'a>(
 
 /// The folder an earlier version kept for the interface: caches only, made anew by the engine.
 fn drop_old_interface_folder(app: &AppHandle, state: &AppState) {
-    let base = if state.portable { Some(state.data_dir.clone()) } else { app.path().app_local_data_dir().ok() };
+    let base = if state.own_engine_folder() { Some(state.data_dir.clone()) } else { app.path().app_local_data_dir().ok() };
     if let Some(old) = base.map(|b| b.join(OLD_INTERFACE_FOLDER)).filter(|p| p.is_dir()) {
         crate::containers::remove_soon(old, None);
     }

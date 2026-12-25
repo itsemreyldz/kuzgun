@@ -249,7 +249,11 @@ pub(super) fn note_version(data_dir: &Path) -> core_vault::rollback::History {
 /// The version that ran before this one, if it can be gone back to.
 fn previous(state: &AppState) -> Option<core_vault::rollback::Ran> {
     // The second vault must not look different, nor be able to change the program.
-    if state.portable || state.decoy_session.load(Ordering::SeqCst) {
+    if state.portable || state.guest || state.decoy_session.load(Ordering::SeqCst) {
+        return None;
+    }
+    // Earlier versions open a vault only with a password.
+    if core_vault::device_key::has_password(&state.vault_dir()) == Some(false) {
         return None;
     }
     let now = env!("CARGO_PKG_VERSION");
