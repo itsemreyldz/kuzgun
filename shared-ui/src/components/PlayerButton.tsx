@@ -19,7 +19,8 @@ export function PlayerButton() {
     if (id && url && awake) void useUI.getState().lookForFilm(id);
   }, [id, url, awake]);
   if (!shown || !awake) return null;
-  const at = button?.getBoundingClientRect();
+  // Measuring makes the engine lay the window out: only when the list needs a place to open.
+  const at = choice ? button?.getBoundingClientRect() : undefined;
   return (
     <>
       <IconButton ref={setButton} label={tx('Küçük oynatıcı (video)')} hint={tx('Video köşede, diğer pencerelerin üstünde oynar')} onClick={() => void useUI.getState().pressPlayer(id)}>

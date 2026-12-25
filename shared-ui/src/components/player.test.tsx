@@ -50,6 +50,29 @@ describe('small player', () => {
     });
   }
 
+  it('measures where its button stands only when there is a list to open there', async () => {
+    show([tab('a'), tab('b')]);
+    b.panePlayer.mockImplementation((async (_: string, film: number | null, look = false) =>
+      look ? { state: 'ready', url: 'https://a.example/' } : film === null ? { state: 'many', films: [{ film: 4, paused: false, time: 1, duration: 2 }, { film: 9, paused: true, time: 0, duration: 0 }] } : { state: 'on' }) as typeof bridge.panePlayer);
+    const read = vi.spyOn(HTMLButtonElement.prototype, 'getBoundingClientRect');
+    const mine = () => read.mock.contexts.filter((e) => /^Küçük oynatıcı/.test((e as HTMLElement).getAttribute('aria-label') ?? '')).length;
+    try {
+      render(<TopBar />);
+      await waitFor(() => expect(button()).not.toBeNull());
+      for (let i = 0; i < 5; i++) {
+        act(() => useUI.setState({ activeTabId: 'b' }));
+        act(() => useUI.setState({ activeTabId: 'a' }));
+      }
+      expect(button()).not.toBeNull();
+      expect(mine(), 'nothing is open').toBe(0);
+      await userEvent.click(button()!);
+      await screen.findByRole('menu', { name: 'Hangi video?' });
+      expect(mine()).toBeGreaterThan(0);
+    } finally {
+      read.mockRestore();
+    }
+  });
+
   it('does not take the answer of the page that is being left', async () => {
     show([tab('a')]);
     b.panePlayer.mockResolvedValue({ state: 'ready', url: 'https://a.example/film' });
