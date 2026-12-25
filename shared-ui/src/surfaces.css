@@ -212,6 +212,22 @@
 .kz-resting-site {
   inset: 0 66px;
 }
+/* No star and no reload on our own pages; the page's size stands beside them when it is not the ordinary one. */
+[data-keys='none'] > .kz-resting-site {
+  inset-inline: 36px;
+}
+[data-keys='more'] > .kz-resting-site {
+  inset-inline: 66px 112px;
+}
+/* In a short field the name of the site comes before the size of the page, which the menu says too. */
+@media (max-width: 1250px) {
+  .kz-row[data-room='crowded'] [data-testid='page-zoom'] {
+    display: none;
+  }
+  .kz-row[data-room='crowded'] [data-keys='more'] > .kz-resting-site {
+    inset-inline: 66px;
+  }
+}
 .kz-chrome[data-compact] [role='tablist'] {
   align-items: center;
   gap: 2px;

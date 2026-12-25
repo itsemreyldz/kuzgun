@@ -100,6 +100,7 @@ export function AddressBar({ style, oneRow = false }: { style?: CSSProperties; o
         role="search"
         data-resting={resting || undefined}
         data-one-row={oneRow || undefined}
+        data-keys={!tab?.url ? 'none' : tab.zoom && !tab.error ? 'more' : undefined}
         className="kz-address relative flex h-[34px] items-center gap-1 border pl-1 pr-1 transition-[border-color,box-shadow,background-color]"
       >
         <button
