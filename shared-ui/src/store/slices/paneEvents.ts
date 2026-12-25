@@ -55,6 +55,9 @@ export function paneEventsSlice(ctx: Context) {
         case 'tint':
           patchTab(ev.id, (t) => ({ ...t, tint: ev.color && isHexColor(ev.color) ? ev.color : null }));
           break;
+        case 'zoom':
+          patchTab(ev.id, (t) => ({ ...t, zoom: ev.percent === 100 ? undefined : ev.percent }));
+          break;
         case 'title': {
           const title = ev.title.trim();
           if (!title) break;

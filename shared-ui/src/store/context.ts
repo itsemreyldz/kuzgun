@@ -144,6 +144,7 @@ export function makeContext(write: Set, get: Get) {
     void bridge.onResearch((name) => get().showToast(tx('Yeni araştırma raporu: {0}', name)));
     void bridge.onNetwork((open) => set({ openWifi: open }));
     void bridge.onTray((action) => get().fromTray(action));
+    void bridge.onClosing((downloads) => get().askClosing(downloads));
     void bridge.onOpened(() => void get().openHanded());
     // The launcher window hands over what was chosen there.
     void bridge.onSpotlight(({ url, panel, action }) => {

@@ -45,13 +45,11 @@ export function paletteItems(): PaletteItem[] {
   const act = (...ids: ActionId[]) => {
     for (const id of ids) if (isReady(id, s)) cmd(tx(sayOf(id, isOn(id, s))), () => runAction(id), keysOf(id), { words: `${tx(ACTIONS[id].name)}, ${wordsOf(id)}`, danger: ACTIONS[id].danger });
   };
-  act('new_tab', 'private');
+  act('new_tab', 'private', 'reopen', 'find', 'print', 'zoom_in', 'zoom_out', 'zoom_reset');
   if (tab) {
     if (/^https?:/i.test(tab.url) && !tab.isPrivate) cmd(tx('Sekmeyi diğer cihaza gönder'), () => void sendTabToDevice(tab.url, tab.title));
     cmd(tx('Sekmeyi kapat'), () => s.closeTab(tab.id), 'Ctrl W');
     cmd(tab.pinned ? tx('Sekmenin sabitlemesini kaldır') : tx('Sekmeyi sabitle'), () => s.togglePin(tab.id));
-    for (const tag of TAGS) cmd(tx('Sekme etiketi: {0}', tag.label), () => s.setTag(tab.id, tag.id));
-    if (tab.tag) cmd(tx('Sekme etiketini kaldır'), () => s.setTag(tab.id, null));
   }
   if (tab?.url) {
     cmd(tx('Sayfayı yenile'), () => void s.pageAction('reload'), 'Ctrl R');
@@ -76,7 +74,7 @@ export function paletteItems(): PaletteItem[] {
   }
   act('page_tools', 'ai', 'media', 'station', 'basket', 'bag', 'memory', 'agent', 'auto');
   s.vault?.data.macros.forEach((m, i) => cmd(tx('Makro: {0}', m.name), () => s.runMacro(i), i < 9 ? `Alt ⇧ ${i + 1}` : undefined));
-  act('plain', 'reopen');
+  act('plain');
   if (tab?.url) {
     const modes = s.pageModes[tab.id] ?? {};
     cmd(modes.contents ? tx('İçindekiler menüsünü kapat') : tx('İçindekiler menüsünü aç'), () => void s.setPageMode('contents', !modes.contents));
@@ -87,6 +85,10 @@ export function paletteItems(): PaletteItem[] {
   act('lens', 'persona', 'alias', 'copy_clean', 'share', 'screenshot', 'screenshot_region', 'screenshot_full', 'identity', 'email', 'import', 'game', 'summarize', 'reading');
   if (s.restore) cmd(tx('Oturumu Geri Yükle'), () => s.restoreSession());
   act('ring', 'theme', 'clear_history', 'clear', 'updates', 'ghost', 'lock', 'guest');
+  if (tab) {
+    for (const tag of TAGS) cmd(tx('Sekme etiketi: {0}', tag.label), () => s.setTag(tab.id, tag.id));
+    if (tab.tag) cmd(tx('Sekme etiketini kaldır'), () => s.setTag(tab.id, null));
+  }
 
   if (data) {
     for (const p of PRESETS) {

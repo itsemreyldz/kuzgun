@@ -86,12 +86,12 @@ describe('opening the panels', () => {
     render(<TopBar />);
     await user.click(screen.getByRole('button', { name: 'Parolalar' }));
     expect(s().panel).toBe('passwords');
-    for (const [item, panel] of [
-      ['Cihaz Eşitleme', 'sync'],
-      ['Eklentiler', 'extensions'],
+    for (const [path, panel] of [
+      [['Araçlar', 'Cihaz Eşitleme'], 'sync'],
+      [['Eklentiler'], 'extensions'],
     ] as const) {
       await user.click(screen.getByRole('button', { name: 'Diğer araçlar' }));
-      await user.click(screen.getByRole('menuitem', { name: item }));
+      for (const item of path) await user.click(screen.getByRole('menuitem', { name: item }));
       expect(s().panel).toBe(panel);
     }
     const titles = paletteItems().map((i) => i.title);

@@ -100,6 +100,8 @@ mod usage;
 mod usbkey;
 mod wall;
 mod capsules;
+mod closing;
+mod everyday;
 mod wallpaper;
 mod watcher;
 #[cfg(windows)]

@@ -159,7 +159,10 @@ pub(crate) fn vault_lock(app: AppHandle, state: State<'_, AppState>) {
         crate::autolock::forget(&state.vault_dir());
     }
     #[cfg(windows)]
-    crate::panes::end_session(&app);
+    {
+        crate::panes::end_session(&app);
+        crate::webview2::forget_sizes();
+    }
     crate::window::take_media_intent(false);
     // It says "off" while locked: nothing about the reports shows.
     tray::relabel(&app);

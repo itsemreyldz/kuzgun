@@ -23,6 +23,13 @@ export const bridgeModule = {
   },
   bridge: {
     paneHistory: fn(),
+    paneFind: fn(),
+    panePrint: fn(),
+    paneZoom: fn(),
+    closeHolds: fn(),
+    closeStay: fn(),
+    closeAnyway: fn(),
+    onClosing: fn(),
     appInfo: fn(),
     langSet: fn(),
     shellTheme: fn(),
@@ -488,6 +495,8 @@ export function resetBridgeMock() {
   b.onOpenUrl!.mockResolvedValue(() => {});
   b.onNetwork!.mockResolvedValue(() => {});
   b.onTray!.mockResolvedValue(() => {});
+  b.onClosing!.mockResolvedValue(() => {});
+  for (const name of ['paneFind', 'panePrint', 'paneZoom', 'closeHolds', 'closeStay', 'closeAnyway']) b[name]!.mockResolvedValue(undefined);
   b.onPressure!.mockResolvedValue(() => {});
   b.onDrawing!.mockResolvedValue(() => {});
   b.drawingState!.mockResolvedValue({ choice: 'compatible', optimized: false, next: false, assisted: false });

@@ -95,6 +95,11 @@ pub(super) fn build_main_window(app: &AppHandle, state: &AppState) -> tauri::Res
     // A popup is anchored to the main window: moving or resizing it takes the anchor away.
     let handle = app.clone();
     window.on_window_event(move |event| {
+        if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+            if !crate::closing::may_close(&handle) {
+                api.prevent_close();
+            }
+        }
         if let tauri::WindowEvent::ThemeChanged(_) = event {
             // The window library hands the system's look to every page right after this event.
             let app = handle.clone();

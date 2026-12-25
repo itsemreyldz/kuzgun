@@ -164,6 +164,8 @@ export interface Tab {
   kept?: number;
   /** The page's own colour for browser chrome (#RRGGBB), once it has said one. */
   tint?: string | null;
+  /** How large the page is drawn, in percent, once that was changed. */
+  zoom?: number;
 }
 
 /** Game mode ("Gamer Pulse"): on by the switch, or because a full-screen game runs. */

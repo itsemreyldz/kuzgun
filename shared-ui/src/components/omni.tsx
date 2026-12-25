@@ -7,13 +7,16 @@ import { usePaneSuspend } from '../lib/panes';
 import { suggest, type Suggestion } from '../lib/suggest';
 import { shortUrl } from '../lib/telemetry';
 import type { Rates, Tab } from '../lib/types';
-import { isSearchUrl, normalizeInput } from '../lib/url';
+import { hostOf, isSearchUrl, normalizeInput, searchBase } from '../lib/url';
 import { pasteChoices, type PasteChoice } from '../lib/pasted';
 import { activeTab, publicNetwork, useUI } from '../store';
 import { ClockIcon, CopyIcon, GlobeIcon, SearchIcon, StarIcon } from './icons';
 import { Monogram } from './Monogram';
 
 // Typing where to go: the same words, answers and keys in the address field and in the middle of a new tab.
+
+/** Only what is typed here opens these: a site can never ask for them. */
+const OWN_PAGE = /^kuzgun:\/\/(settings|canvas|studio|health|history|downloads)\/?$/i;
 
 const PREFETCH_DELAY_MS = 120;
 const KIND_LABEL: Record<Suggestion['kind'], string> = { get tab() {
@@ -119,7 +122,13 @@ export function useOmni(input: RefObject<HTMLInputElement | null>, address: stri
   const choices = useMemo(() => (editing && pasted && value.trim() === pasted ? pasteChoices(pasted, !!vault?.settings.search_cockpit) : NO_CHOICES), [editing, pasted, value, vault?.settings.search_cockpit]);
   // The choices for pasted text come first; the arrows go through both.
   const lines = choices.length + suggestions.length;
-  const open = lines > 0 || !!answer;
+  /** What Enter does with the words as they stand: said in the list, chosen until another line is. */
+  const plain = useMemo(() => {
+    const url = editing && !choices.length ? normalizeInput(value, searchBase(!!vault?.settings.search_cockpit)) : null;
+    if (!url || OWN_PAGE.test(value.trim())) return null;
+    return isSearchUrl(url) ? { search: true, words: value.trim(), where: hostOf(url).startsWith('duck') ? 'DuckDuckGo' : 'Google' } : { search: false, words: hostOf(url), where: '' };
+  }, [editing, choices.length, value, vault?.settings.search_cockpit]);
+  const open = lines > 0 || !!answer || !!plain;
   usePaneSuspend(open, 'suggest'); // the list drops over the page
 
   // Warm up DNS for the likely destination. Never from a private tab.
@@ -172,7 +181,7 @@ export function useOmni(input: RefObject<HTMLInputElement | null>, address: stri
     if (!tab || !value.trim()) return;
     done();
     // Only what is typed here opens KUZGUN's own pages: a site can never ask for them.
-    const own = /^kuzgun:\/\/(settings|canvas|studio|health|history|downloads)\/?$/i.exec(value.trim())?.[1]?.toLowerCase();
+    const own = OWN_PAGE.exec(value.trim())?.[1]?.toLowerCase();
     if (own) {
       const s = useUI.getState();
       return { settings: s.openSettings, canvas: s.openCanvas, studio: s.openStudio, health: s.openHealth, history: s.openHistory, downloads: s.openDownloads }[own as 'health']();
@@ -180,8 +189,9 @@ export function useOmni(input: RefObject<HTMLInputElement | null>, address: stri
     void useUI.getState().navigate(tab.id, value);
   };
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'ArrowDown' && lines) setIndex((i) => (i + 1) % lines);
-    else if (e.key === 'ArrowUp' && lines) setIndex((i) => (i <= 0 ? lines - 1 : i - 1));
+    // Past either end the choice comes back to what was typed (-1).
+    if (e.key === 'ArrowDown' && lines) setIndex((i) => (i + 1 < lines ? i + 1 : plain ? -1 : 0));
+    else if (e.key === 'ArrowUp' && lines) setIndex((i) => (i > 0 ? i - 1 : i === 0 && plain ? -1 : lines - 1));
     else if (e.key === 'Escape') {
       if (editing) {
         rest();
@@ -197,6 +207,7 @@ export function useOmni(input: RefObject<HTMLInputElement | null>, address: stri
     answer,
     choices,
     take,
+    plain,
     suggestions,
     index,
     setIndex,
@@ -224,7 +235,7 @@ export function useOmni(input: RefObject<HTMLInputElement | null>, address: stri
 
 /** The lines under the field. `name` keeps the ids of two fields apart. */
 export function OmniList({ omni, name, className }: { omni: ReturnType<typeof useOmni>; name: string; className: string }) {
-  const { answer, choices, take, suggestions, index, setIndex, choose } = omni;
+  const { answer, choices, take, plain, suggestions, index, setIndex, choose, go } = omni;
   if (!omni.open) return null;
   return (
     <div className={`glass kz-suggest kz-drop absolute inset-x-0 z-50 p-1.5 text-left ${className}`}>
@@ -245,6 +256,23 @@ export function OmniList({ omni, name, className }: { omni: ReturnType<typeof us
         </button>
       )}
       <ul id={`${name}-suggestions`} role="listbox" aria-label={tx('Adres önerileri')}>
+        {plain && (
+          <li
+            role="option"
+            data-testid="typed-line"
+            aria-selected={index < 0}
+            onMouseDown={(e) => {
+              e.preventDefault();
+              go();
+            }}
+            onMouseEnter={() => setIndex(-1)}
+            className={`flex min-h-9 cursor-pointer items-center gap-2.5 rounded-md px-2 ${index < 0 ? 'bg-wash/[0.08]' : ''}`}
+          >
+            <span className="grid h-[18px] w-[18px] shrink-0 place-items-center text-ink-dim">{plain.search ? <SearchIcon width={14} height={14} /> : <GlobeIcon width={14} height={14} />}</span>
+            <span className="min-w-0 flex-1 truncate text-[13px]">{plain.words}</span>
+            <span className="telemetry shrink-0 text-ink-faint">{plain.search ? tx('{0} ile ara', plain.where) : tx('Adresi aç')}</span>
+          </li>
+        )}
         {choices.map((c, i) => (
           <li
             key={c.kind + c.url}

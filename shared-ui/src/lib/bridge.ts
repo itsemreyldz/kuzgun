@@ -4,7 +4,7 @@
 
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-import { siteCalls, smallCalls } from './bridgeParts';
+import { everydayCalls, siteCalls, smallCalls } from './bridgeParts';
 import { call, toCmdError } from './ipc';
 import { usageCalls } from './usageCalls';
 import type {
@@ -136,6 +136,7 @@ export async function userMedia(constraints: MediaStreamConstraints): Promise<Me
 
 export const bridge = {
   ...siteCalls,
+  ...everydayCalls,
   ...smallCalls,
   appInfo: () => call<AppInfo>('app_info'),
   langSet: (lang: string) => call<void>('lang_set', { lang }),

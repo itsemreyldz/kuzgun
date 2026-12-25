@@ -107,6 +107,8 @@ pub enum PaneEvent {
     /// The process that draws this page ended (`frozen: false`) or stopped answering (`frozen: true`).
     /// Only this tab is affected; the engine keeps every other page running.
     Crashed { id: String, frozen: bool },
+    /// The page was made larger or smaller.
+    Zoom { id: String, percent: u16 },
 }
 
 /// How the id of a page shown above another one starts.

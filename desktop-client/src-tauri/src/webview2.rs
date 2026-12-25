@@ -53,6 +53,8 @@ pub use addons::{Report, sync_extensions};
 mod transfers;
 use transfers::*;
 pub use transfers::{pause_download, release_download};
+mod everyday;
+pub use everyday::{find, forget_sizes, print, zoom, Zoom};
 mod pageops;
 use pageops::*;
 pub use pageops::{reload, title, empty, on_devtools_event, print_pdf, try_suspend, page_process, process_memory, set_muted, evaluate, devtools, set_force_dark, capture_png, set_memory_low, is_playing_audio, favicon, list_processes, prefer_light, process_time};
@@ -214,6 +216,7 @@ pub fn attach_and_load(
         load_state(&core, &hooks)?;
         sound(&core, &hooks)?;
         fullscreen(&core, &hooks)?;
+        everyday::zooming(&controller, &core, &hooks)?;
         process_failed(&core, &hooks)?;
         page_menu(&core, &environment_version, &hooks)?;
         if let Some(profile) = &hooks.identity {
@@ -323,7 +326,7 @@ unsafe fn keyboard_and_focus(
     let keys = hooks.clone();
     let page = core.clone();
     controller.add_AcceleratorKeyPressed(
-        &AcceleratorKeyPressedEventHandler::create(Box::new(move |_, args| {
+        &AcceleratorKeyPressedEventHandler::create(Box::new(move |controller, args| {
             let Some(args) = args else { return Ok(()) };
             let mut kind = COREWEBVIEW2_KEY_EVENT_KIND::default();
             args.KeyEventKind(&mut kind)?;
@@ -346,7 +349,12 @@ unsafe fn keyboard_and_focus(
                 shortcuts::Pressed::Swallow => args.SetHandled(true)?,
                 // A preview above the page closes; whatever the page does with the key happens too.
                 shortcuts::Pressed::Pass if key == 0x1B && keys.id.starts_with(panes::PREVIEW) => (keys.emit)(PaneEvent::Escape { id: keys.id.clone() }),
-                shortcuts::Pressed::Pass => {}
+                shortcuts::Pressed::Pass => {
+                    if let (Some(zoom), Some(controller)) = (everyday::zoom_key(key, held(0x11), held(0x10), held(0x12)), controller) {
+                        args.SetHandled(true)?;
+                        everyday::zoom_by_key(&controller, &keys, zoom)?;
+                    }
+                }
             }
             Ok(())
         })),

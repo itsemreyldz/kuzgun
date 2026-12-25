@@ -84,6 +84,7 @@ export const initial = {
   news: null as News | null,
   openWifi: false,
   small: null,
+  closing: null as string[] | null,
   ...closedOverlays,
   calm: false,
   addressFocus: 0,

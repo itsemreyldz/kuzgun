@@ -219,6 +219,7 @@ export type PaneEvent =
   | { kind: 'fullscreen'; id: string; on: boolean }
   /** The process that draws this page ended (`frozen: false`) or stopped answering (`frozen: true`). */
   | { kind: 'crashed'; id: string; frozen: boolean }
+  | { kind: 'zoom'; id: string; percent: number }
   | { kind: 'location'; id: string; url: string }
   | { kind: 'title'; id: string; title: string }
   /** The shield refused a navigation; `current` is what the pane still shows ('' = nothing). */

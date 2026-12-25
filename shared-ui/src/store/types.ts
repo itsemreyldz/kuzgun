@@ -431,6 +431,18 @@ export interface UIState {
   /** Keep a site's tabs awake, or no longer. */
   toggleNeverSleep: (host: string) => void;
 
+  /** The page's own search bar, its print preview and its size. */
+  findInPage: () => Promise<void>;
+  printPage: () => Promise<void>;
+  zoomPage: (step: 'in' | 'out' | 'reset') => Promise<void>;
+  /** What closing the window now would lose, while that is being asked. */
+  closing: string[] | null;
+  askClosing: (downloads: number) => void;
+  stayOpen: () => void;
+  closeAnyway: () => void;
+  /** Move the finished downloads out of the temporary folder, then close. */
+  keepAndClose: () => Promise<void>;
+
   checkUpdates: () => Promise<void>;
   downloadUpdate: () => Promise<void>;
   installUpdate: (version: string) => Promise<void>;

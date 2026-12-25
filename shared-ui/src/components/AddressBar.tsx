@@ -142,6 +142,17 @@ export function AddressBar({ style, oneRow = false }: { style?: CSSProperties; o
             {CONNECTIONS[how]()}
           </span>
         )}
+        {tab?.url && !tab.error && !!tab.zoom && (
+          <button
+            type="button"
+            data-testid="page-zoom"
+            title={tx('Sayfa %{0} boyutta. Gerçek boyuta dönmek için tıklayın (Ctrl+0)', tab.zoom)}
+            onClick={() => void useUI.getState().zoomPage('reset')}
+            className="telemetry h-[26px] shrink-0 cursor-pointer rounded-[10px] px-1.5 text-ink-dim hover:bg-wash/8 hover:text-ink"
+          >
+            {tx('%{0}', tab.zoom)}
+          </button>
+        )}
         {tab?.url && (
           <button
             type="button"

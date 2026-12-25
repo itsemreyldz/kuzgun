@@ -36,7 +36,8 @@ export function moreItems({ compact }: { compact: boolean }): MenuItem[] {
     ...(waiting(s.updater)
       ? [{ label: s.updater.stage === 'ready' ? tx('Güncelleme hazır') : tx('Yeni güncelleme'), icon: <RefreshIcon width={16} height={16} />, run: () => s.openSettings('updates') }]
       : []),
-    line('bookmarks', waiting(s.updater)),
+    line('private', waiting(s.updater)),
+    line('bookmarks', true),
     line('history'),
     line('downloads'),
     {
@@ -53,14 +54,14 @@ export function moreItems({ compact }: { compact: boolean }): MenuItem[] {
     {
       label: tx('Bu sayfa'),
       icon: <ScanIcon width={16} height={16} />,
-      items: [line('player'), line('page_tools'), line('summarize'), line('media'), line('screenshot', true), line('read_area'), line('qr'), line('agent', true), line('xray')],
+      items: [line('find'), line('print'), line('zoom_in', true), line('zoom_out'), line('zoom_reset'), line('player', true), line('page_tools'), line('summarize'), line('media'), line('screenshot', true), line('read_area'), line('qr'), line('agent', true), line('xray')],
     },
     {
       label: tx('Araçlar'),
       icon: <GridIcon width={16} height={16} />,
-      items: [line('sessions'), line('duplicates', true), line('canvas'), line('studio'), line('ai'), line('memory'), line('basket', true), line('bag'), line('station'), line('auto'), line('ring', true), line('game'), line('health')],
+      items: [line('sessions'), line('duplicates', true), line('canvas'), line('studio'), line('ai'), line('memory'), line('basket', true), line('bag'), line('station'), line('auto'), line('ring', true), line('game'), line('health'), ...(s.info?.guest ? [] : [line('sync')])],
     },
-    ...(s.info?.guest ? [] : [line('sync', true), line('extensions'), line('guest')]),
+    ...(s.info?.guest ? [] : [line('extensions', true), line('guest')]),
     ...missing.map((id, i) => (s.info?.guest && id === 'lock' ? { ...line(id), label: tx('Misafir oturumunu bitir') } : line(id, !!s.info?.guest && i === 0))),
     line('settings'),
   ];

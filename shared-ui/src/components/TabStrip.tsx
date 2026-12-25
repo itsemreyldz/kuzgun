@@ -20,7 +20,7 @@ import { Menu, type MenuItem } from './Menu';
 import { Monogram } from './Monogram';
 import { IconButton } from './ui';
 import { openTabOverview } from './TabOverview';
-import { ActivityIcon, BackIcon, ForwardIcon, ClockIcon, CloseIcon, DownloadIcon, EditIcon, EyeOffIcon, GearIcon, GridIcon, MoonIcon, MuteIcon, NoteIcon, PinIcon, PlusIcon, SplitIcon, SyncIcon, VolumeIcon } from './icons';
+import { ActivityIcon, BackIcon, ForwardIcon, ClockIcon, CloseIcon, DownloadIcon, EditIcon, EyeOffIcon, GearIcon, GridIcon, MoonIcon, MuteIcon, NoteIcon, PinIcon, PlusIcon, SplitIcon, SyncIcon, VolumeIcon, GlobeIcon, RefreshIcon } from './icons';
 import { sendTabToDevice } from '../features/mesh/drop';
 
 /** Minutes offered for a tab countdown. */
@@ -254,12 +254,6 @@ export function TabStrip({ vertical = false, oneRow = false }: { vertical?: bool
     const inSplit = split.enabled && (split.left === t.id || split.right === t.id);
     return [
       { label: t.pinned ? tx('Sabitlemeyi kaldır') : tx('Sekmeyi sabitle'), icon: <PinIcon width={14} height={14} />, run: () => s.togglePin(t.id) },
-      ...(/^https?:/i.test(t.url) && !t.isPrivate
-        ? [
-            { label: tx('Okuma listesine ekle'), icon: <NoteIcon width={16} height={16} />, run: () => void readLater(t) },
-            { label: tx('Cihaza gönder'), icon: <SyncIcon width={16} height={16} />, run: () => void sendTabToDevice(t.url, t.title) },
-          ]
-        : []),
       {
         label: inSplit ? tx('Bölünmüş görünümden çıkar') : tx('Yan yana aç'),
         icon: <SplitIcon width={14} height={14} />,
@@ -292,6 +286,16 @@ export function TabStrip({ vertical = false, oneRow = false }: { vertical?: bool
         ],
       },
       {
+        label: tx('Sakla veya gönder'),
+        icon: <NoteIcon width={14} height={14} />,
+        disabled: !/^https?:/i.test(t.url) || t.isPrivate,
+        items: [
+          { label: tx('Okuma listesine ekle'), icon: <NoteIcon width={14} height={14} />, run: () => void readLater(t) },
+          { label: tx('Hızlı Dok’a sabitle'), icon: <PinIcon width={14} height={14} />, run: () => void s.pinToDock(t.id) },
+          { label: tx('Cihaza gönder'), icon: <SyncIcon width={14} height={14} />, run: () => void sendTabToDevice(t.url, t.title) },
+        ],
+      },
+      {
         label: tx('Sekmeyi ertele'),
         icon: <ClockIcon width={14} height={14} />,
         disabled: !t.url || t.isPrivate,
@@ -311,19 +315,25 @@ export function TabStrip({ vertical = false, oneRow = false }: { vertical?: bool
         disabled: !t.url || t.asleep || shown.includes(t.id),
         run: () => s.sleepTab(t.id),
       },
-      ...(hostKey(t.url) && !t.isPrivate
-        ? [{ label: tx('Bu siteyi hiç uyutma'), checked: !!s.vault?.data.settings.never_sleep.includes(hostKey(t.url)), run: () => s.toggleNeverSleep(hostKey(t.url)) }]
+      ...(ruleHost
+        ? [
+            {
+              label: tx('Bu site için kural'),
+              icon: <GlobeIcon width={14} height={14} />,
+              items: [
+                { label: tx('Bu siteyi hiç uyutma'), checked: !!s.vault?.data.settings.never_sleep.includes(ruleHost), run: () => s.toggleNeverSleep(ruleHost) },
+                { label: tx('Bu siteyi hep burada aç'), checked: ruled, run: () => toggleRule(t) },
+              ],
+            },
+          ]
         : []),
-      { label: tx('Bu konudaki sekmeleri süpür'), disabled: !t.url || tabs.length < 2, run: () => s.openSweep(t.id) },
-      { label: tx('Hızlı Dok’a sabitle'), disabled: !t.url || t.isPrivate, run: () => void s.pinToDock(t.id) },
-      { label: tx('Diğer sekmeleri kapat'), disabled: tabs.length < 2, run: () => s.closeOtherTabs(t.id) },
       {
         label: t.url ? tx('Bu sayfayı ayrı hesapla aç') : tx('Ayrı hesapla sekme'),
         items: CONTAINERS.map((c) => ({ label: openLabel(c), checked: t.container === c.id, run: () => void s.newTab({ url: t.url, container: c.id, after: t.id }) })),
       },
-      ...(ruleHost
-        ? [{ label: tx('Bu siteyi hep burada aç'), checked: ruled, run: () => toggleRule(t) }]
-        : []),
+      { label: tx('Kapatılan sekmeyi geri aç'), icon: <RefreshIcon width={14} height={14} />, hint: 'Ctrl+Shift+T', separated: true, run: () => s.reopenTab() },
+      { label: tx('Bu konudaki sekmeleri süpür'), disabled: !t.url || tabs.length < 2, run: () => s.openSweep(t.id) },
+      { label: tx('Diğer sekmeleri kapat'), disabled: tabs.length < 2, run: () => s.closeOtherTabs(t.id) },
       { label: tx('Sekmeyi kapat'), icon: <CloseIcon width={14} height={14} />, hint: 'Ctrl+W', run: () => s.closeTab(t.id) },
     ];
   };

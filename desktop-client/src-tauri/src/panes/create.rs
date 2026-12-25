@@ -328,6 +328,8 @@ pub(super) fn create_pane(
     }
     let mut builder = builder
         .incognito(private)
+        // Ctrl with + − 0 or the wheel, as in every browser; the window library leaves it off.
+        .zoom_hotkeys_enabled(true)
         .disable_drag_drop_handler() // let sites use normal HTML5 drag & drop / file drops
         .initialization_script(pane_script(&token, &setup.tools))
         .on_navigation(move |u| !leaving::said_already(&nav_id, u) && handle_navigation(&nav_app, &nav_entries, &nav_id, &nav_token, &nav_shield, &nav_guards, u))
