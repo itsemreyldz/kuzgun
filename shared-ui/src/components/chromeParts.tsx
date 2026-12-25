@@ -5,6 +5,7 @@ import { CONTAINERS, openLabel } from '../lib/containers';
 import { tx } from '../lib/lang';
 import { GHOST_SPACE, SPACES, spaceOf } from '../lib/spaces';
 import { Emblem } from '../features/brand/Brand';
+import { endGuest } from '../features/usage/guest';
 import { activeTab, hiddenIds, publicNetwork, useUI, type UIState } from '../store';
 import type { Tab } from '../lib/types';
 import { hearing, useHeld } from '../store/audioDebounce';
@@ -36,23 +37,44 @@ export function MediaButton() {
   );
 }
 
+/** Says all the time that this window is not the owner's; one press ends the session. */
+export function GuestChip() {
+  const guest = useUI((s) => !!s.info?.guest);
+  if (!guest) return null;
+  return (
+    <button
+      type="button"
+      data-testid="guest-chip"
+      title={tx('Misafir oturumunu bitir')}
+      onClick={() => endGuest(useUI.getState())}
+      className="kz-spot inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-wash/[0.08] px-2.5 text-xs font-medium text-ink hover:bg-wash/[0.14]"
+    >
+      <UserIcon width={14} height={14} />
+      {tx('Misafir')}
+      <span className="sr-only">: {tx('Misafir oturumunu bitir')}</span>
+    </button>
+  );
+}
+
 /** Downloads button with a count and overall progress while files are arriving. */
 export function DownloadsButton({ quiet = false }: { quiet?: boolean }) {
   const downloads = useUI((s) => s.downloads);
   const shown = useUI((s) => activeTab(s)?.view === 'downloads');
   const active = downloads.filter((d) => d.state === 'active');
   const ready = downloads.filter((d) => d.state === 'ready').length;
+  const paused = downloads.filter((d) => d.state === 'paused').length;
   const interrupted = downloads.filter((d) => d.state === 'interrupted').length;
   const failed = downloads.filter((d) => d.state === 'failed').length;
   const problems = interrupted + failed;
   const known = active.filter((d) => d.total > 0);
   const total = known.reduce((n, d) => n + d.total, 0);
   const percent = total ? Math.floor((known.reduce((n, d) => n + d.received, 0) / total) * 100) : null;
-  const badge = problems ? `!${problems}` : active.length ? (percent === null ? `${active.length}` : `%${percent}`) : ready ? `${ready}` : null;
+  const badge = problems ? `!${problems}` : active.length ? (percent === null ? `${active.length}` : `%${percent}`) : paused ? `${paused}` : ready ? `${ready}` : null;
   // On the single line it is there while there is something to say, and one press away in the menu otherwise.
   if (quiet && !badge && !shown) return null;
   const label = [
     active.length ? tx('İndirmeler: {0} sürüyor{1}', active.length, percent === null ? '' : tx(', yüzde {0}', percent)) : tx('İndirmeler'),
+    paused ? tx('{0} duraklatıldı', paused) : '',
     interrupted ? tx('{0} yarıda kaldı', interrupted) : '',
     failed ? tx('{0} başarısız', failed) : '',
   ].filter(Boolean).join(', ');

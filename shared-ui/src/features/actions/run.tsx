@@ -10,6 +10,7 @@ import { ACTIONS, isAction, type ActionId } from '../../lib/actionList';
 import { bookmarksBarOn } from '../../lib/bookmarksBar';
 import { tx } from '../../lib/lang';
 import { openRing } from '../../lib/radial';
+import { endGuest, startGuest } from '../usage/guest';
 import { activeTab, useUI } from '../../store';
 import type { Panel, UIState } from '../../store/types';
 
@@ -24,9 +25,13 @@ interface Runner {
 
 const panel = (icon: Runner['icon'], id: Panel): Runner => ({ icon, panel: id, run: (s) => s.setPanel(id) });
 
+/** The owner's own; a guest session has none of it. */
+const OWNERS = new Set<ActionId>(['guest', 'sync', 'extensions', 'import', 'updates']);
+
 const RUNNERS: Record<ActionId, Runner> = {
   new_tab: { icon: PlusIcon, run: (s) => s.runShortcut('new_tab') },
   private: { icon: EyeOffIcon, run: (s) => s.newTab({ isPrivate: true }) },
+  guest: { icon: UserIcon, run: (s) => startGuest(s) },
   reopen: { icon: RefreshIcon, run: (s) => s.reopenTab() },
   overview: { icon: GridIcon, run: () => openTabOverview() },
   bookmarks: panel(StarIcon, 'bookmarks'),
@@ -87,7 +92,7 @@ const RUNNERS: Record<ActionId, Runner> = {
   clear_history: { icon: TrashIcon, run: (s) => s.showToast(tx('Geçmişin tamamı silinsin mi?'), { label: tx('Evet, hepsini sil'), run: () => void s.clearHistory() }) },
   clear: { icon: EraserIcon, run: (s) => s.setClearOpen(true) },
   ghost: { icon: EraserIcon, run: (s) => s.setGhost(true) },
-  lock: { icon: LockIcon, run: (s) => s.lock() },
+  lock: { icon: LockIcon, run: (s) => (s.info?.guest ? endGuest(s) : s.lock()) },
 };
 
 export function ActionIcon({ id, size = 16 }: { id: ActionId; size?: number }) {
@@ -119,4 +124,4 @@ export const staysOn = (id: ActionId): boolean => !!RUNNERS[id].on;
 export const isOn = (id: ActionId, s: UIState): boolean => RUNNERS[id].on?.(s) ?? false;
 export const isPressed = (id: ActionId, s: UIState): boolean => isOn(id, s) || (!!RUNNERS[id].panel && s.panel === RUNNERS[id].panel) || (id === 'palette' && s.paletteOpen);
 /** Whether there is anything to run it on. */
-export const isReady = (id: ActionId, s: UIState): boolean => !ACTIONS[id].page || !!activeTab(s)?.url;
+export const isReady = (id: ActionId, s: UIState): boolean => !(s.info?.guest && OWNERS.has(id)) && !ACTIONS[id].page || !!activeTab(s)?.url;

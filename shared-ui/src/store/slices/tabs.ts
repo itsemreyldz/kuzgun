@@ -38,7 +38,7 @@ export function tabsSlice(ctx: Context) {
       if (sent) return sent;
       const id = newId();
       // A temporary tab is also private: no history, not saved, nothing offered later.
-      const isPrivate = !!opts.isPrivate || opts.container === 'temp' || get().space === 'ghost';
+      const isPrivate = !!opts.isPrivate || opts.container === 'temp' || get().space === 'ghost' || !!get().info?.guest;
       // Admit the new page only when selectTab has chosen both visible sides.
       const tab = withDefaults(makeTab({ id, url: opts.url ?? '', asleep: !!opts.url, isPrivate, tag: opts.tag ?? null, ...(opts.title ? { title: opts.title } : {}) }));
       if (opts.from) tab.from = opts.from;

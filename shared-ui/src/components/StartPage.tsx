@@ -65,17 +65,18 @@ function SearchBox({ isPrivate }: { isPrivate?: boolean }) {
 }
 
 function PrivateStart({ container }: { container: string | null | undefined }) {
+  const guest = useUI((s) => !!s.info?.guest);
   return (
     <div className="kz-private flex h-full overflow-y-auto bg-obsidian p-6" data-testid="start-page">
       <div className="m-auto w-full max-w-[560px] text-center">
         <EyeOffIcon width={30} height={30} className="mx-auto text-danger-ink" />
-        <h1 className="mt-4 text-[26px] font-semibold tracking-tight">{tx('Gizli sekme')}</h1>
+        <h1 className="mt-4 text-[26px] font-semibold tracking-tight">{guest ? tx('Misafir oturumu') : tx('Gizli sekme')}</h1>
         <div className="mt-7 mb-6 text-left">
           <SearchBox isPrivate />
         </div>
         {container === 'temp' && <p className="mb-2 text-[13px]">{containerHint(containerOf('temp')!)}</p>}
         <p className="mx-auto max-w-[46ch] text-[13px] leading-relaxed text-pretty text-ink-dim">
-          {tx('Geçmişe ve oturuma yazılmaz; çerezler sekme kapanınca silinir. Servis sağlayıcınız ve siteler sizi yine görebilir.')}
+          {guest ? `${tx('Bilgisayar sahibinin kasası bu pencerede açık değildir. Kapatınca geçmiş, çerezler ve girişler silinir.')} ${tx('Kaydettiğiniz dosyalar İndirilenler klasöründe kalır. Siteler ve ağ sizi yine görebilir.')}` : tx('Geçmişe ve oturuma yazılmaz; çerezler sekme kapanınca silinir. Servis sağlayıcınız ve siteler sizi yine görebilir.')}
         </p>
       </div>
     </div>

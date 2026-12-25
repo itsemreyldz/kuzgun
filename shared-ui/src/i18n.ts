@@ -8,6 +8,15 @@ export const ERRORS: Record<string, string> = {
   get wrong_password() {
     return tx('Parola yanlış veya kasa değiştirilmiş.');
   },
+  get no_password() {
+    return tx('Bu kasanın ana parolası yok; bu bilgisayarın anahtarıyla veya kurtarma koduyla açılır.');
+  },
+  get device_key() {
+    return tx('Windows bu kasanın anahtarını açamadı. Kasa başka bir Windows hesabından veya bilgisayardan gelmiş olabilir.');
+  },
+  get code_typo() {
+    return tx('Kodda bir yazım hatası var. Harfleri ve rakamları yeniden denetleyin.');
+  },
   get empty_password() {
     return tx('Parola boş olamaz.');
   },

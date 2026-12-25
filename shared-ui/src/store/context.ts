@@ -115,6 +115,7 @@ export function makeContext(write: Set, get: Get) {
       if (last?.cut_off && get().restore) set({ cutOff: { times: last.cut_off, suspect: suspect < 0 ? null : suspect } });
       else if (vault.data.settings.restore_session) get().restoreSession();
     });
+    void get().refreshUsage();
     void bridge.gameStatus().then((s) => get().applyPulse(s), () => {});
     // Keys another program took since last time would otherwise just do nothing.
     if (vault.data.settings.launcher) {

@@ -1,5 +1,5 @@
-// The first three steps of the first run: what KUZGUN is, how much it holds back, and
-// how it looks. Each choice is shown the moment it is made.
+// The welcome of the first run, and what its last step offers to those who want it now: how much KUZGUN
+// holds back and how it looks. Each choice is shown the moment it is made.
 
 import { useId, type CSSProperties } from 'react';
 import { Switch } from '../../components/ui';

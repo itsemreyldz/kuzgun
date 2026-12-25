@@ -1,16 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { inputClass, Switch } from '../../components/ui';
-import { SearchIcon, PaletteIcon, ShieldIcon, GlobeIcon, ActivityIcon, SyncIcon, GridIcon, LockIcon, ClockIcon, GearIcon, RefreshIcon, SplitIcon, StarIcon } from '../../components/icons';
+import { DownloadIcon, SearchIcon, PaletteIcon, ShieldIcon, GlobeIcon, ActivityIcon, SyncIcon, GridIcon, LockIcon, ClockIcon, GearIcon, RefreshIcon, SplitIcon, StarIcon } from '../../components/icons';
 import { tx } from '../../lib/lang';
 import type { Settings } from '../../lib/types';
 import { useUI } from '../../store';
 import { makeMatcher } from '../../lib/suggest';
-import { SECTIONS, type Row, type Section } from './sections';
+import { SECTIONS as ALL, type Row, type Section } from './sections';
 
 const sectionIcons: Record<string, typeof SearchIcon> = {
   look: PaletteIcon, layout: SplitIcon, privacy: ShieldIcon, search: SearchIcon, browsing: GlobeIcon,
   speed: ActivityIcon, network: SyncIcon, workspaces: GridIcon, vault: LockIcon,
-  updates: RefreshIcon, snoozed: ClockIcon, app: GearIcon, about: StarIcon,
+  downloads: DownloadIcon, updates: RefreshIcon, snoozed: ClockIcon, app: GearIcon, about: StarIcon,
 };
 
 function SectionIcon({ id }: { id: string }) {
@@ -18,10 +18,22 @@ function SectionIcon({ id }: { id: string }) {
   return <Icon aria-hidden="true" width={16} height={16} />;
 }
 
+/** What a guest cannot change: the owner's vault and the program itself. */
+const OWNERS = ['vault', 'updates', 'snoozed', 'app'];
+const OWNERS_ROWS = ['usage', 'code', 'guest', 'launcher', 'atlock'];
+
 const rowId = (row: Row) => (row.kind === 'custom' ? row.id : row.key);
 
+function sectionsFor(guest: boolean): Section[] {
+  if (!guest) return ALL;
+  return ALL.filter((s) => !OWNERS.includes(s.id)).map((s) => ({
+    ...s,
+    groups: s.groups.map((g) => ({ ...g, rows: g.rows.filter((r) => !OWNERS_ROWS.includes(rowId(r))) })).filter((g) => g.rows.length),
+  }));
+}
+
 /** The sections, groups and rows whose words contain every word of the search. */
-function matching(query: string): Section[] {
+function matching(SECTIONS: Section[], query: string): Section[] {
   const wanted = makeMatcher(query);
   return SECTIONS.map((section) => ({
     ...section,
@@ -76,6 +88,8 @@ function SettingRow({ row, settings }: { row: Row; settings: Settings }) {
 /** `kuzgun://settings`: its own tab. One section at a time; the search looks through all of them. */
 export default function SettingsPage() {
   const settings = useUI((s) => s.vault?.data.settings);
+  const guest = useUI((s) => !!s.info?.guest);
+  const SECTIONS = useMemo(() => sectionsFor(guest), [guest]);
   const [query, setQuery] = useState('');
   const asked = useUI((s) => s.settingsSection);
   const [current, setCurrent] = useState(asked ?? SECTIONS[0]!.id);
@@ -89,7 +103,7 @@ export default function SettingsPage() {
   }, [asked]);
   if (!settings) return null;
   const searching = !!query.trim();
-  const sections = searching ? matching(query) : SECTIONS.filter((s) => s.id === current);
+  const sections = searching ? matching(SECTIONS, query) : SECTIONS.filter((s) => s.id === current);
   const go = (id: string) => {
     setCurrent(id);
     setQuery('');

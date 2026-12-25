@@ -201,6 +201,27 @@ pub async fn usage_recover(app: AppHandle, state: State<'_, AppState>, code: Str
     Ok(out)
 }
 
+/// A vault that nothing here can open: no password, and Windows does not give its key. It is moved
+/// aside, never deleted, so that KUZGUN can be used again; its account or recovery code still opens it.
+#[tauri::command]
+pub async fn usage_set_aside(state: State<'_, AppState>) -> CmdResult<()> {
+    let dir = state.vault_dir();
+    let shut = state.vault.lock().is_none() && device_key::has_password(&dir) == Some(false) && unseal(&dir).is_none();
+    if state.guest || !shut {
+        return Err(CmdError::new("invalid_input", "this vault can still be opened"));
+    }
+    set_aside(&dir).map_err(|e| CmdError::new("io", e.to_string()))?;
+    Ok(())
+}
+
+fn set_aside(dir: &Path) -> std::io::Result<std::path::PathBuf> {
+    let name = dir.file_name().unwrap_or_default().to_string_lossy();
+    let free = (1..1000).map(|n| dir.with_file_name(format!("{name}-kenarda-{n}"))).find(|p| !p.exists());
+    let to = free.ok_or_else(|| std::io::Error::other("too many vaults were set aside"))?;
+    fs::rename(dir, &to)?;
+    Ok(to)
+}
+
 /// After the vault got a new key while it was in Standart: the computer's copy follows.
 pub(crate) fn follow(vault: &Vault) -> Result<(), CoreError> {
     keep(vault)
@@ -224,6 +245,18 @@ mod tests {
         assert!(is_standard(dir.path()));
         shares::forget_password_copies(dir.path());
         assert!(!dir.path().join(device_key::FILE).exists());
+    }
+
+    #[test]
+    fn a_vault_set_aside_is_kept_whole() {
+        let root = tempfile::tempdir().unwrap();
+        let dir = root.path().join("vault");
+        let made = Vault::create_without_password(&dir, keep).unwrap();
+        drop(made);
+        let first = set_aside(&dir).unwrap();
+        assert!(!dir.exists() && Vault::unlock_owner(&first, &unseal(&first).unwrap()).is_ok());
+        drop(Vault::create_without_password(&dir, keep).unwrap());
+        assert_ne!(set_aside(&dir).unwrap(), first);
     }
 
     #[test]

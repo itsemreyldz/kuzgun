@@ -20,6 +20,8 @@ import { AutoLockSetting } from '../autolock/AutoLockSetting';
 import { WorkspaceSettings } from '../workspaces/WorkspaceSettings';
 import { SiteRules } from '../workspaces/SiteRules';
 import { NeverSleep } from './NeverSleep';
+import { AtLockSetting, LIMITS, limitName } from '../downloads/AtLock';
+import { GuestSetting, OnlyProtected, RecoveryCode, UsageSetting } from '../usage/UsageSetting';
 import { DrawingSetting } from '../drawing/DrawingSetting';
 import { OrderEditor } from '../appearance/OrderEditor';
 import { ResetLook, Widths } from '../appearance/Widths';
@@ -178,8 +180,16 @@ export const SECTIONS: Section[] = [
   },
   {
     id: 'privacy',
-    title: mark('Gizlilik'),
+    title: mark('Gizlilik ve güvenlik'),
     groups: [
+      {
+        title: mark('Kullanım modu'),
+        rows: [
+          { kind: 'custom', id: 'usage', label: mark('Standart ve Korumalı kullanım'), hint: mark('KUZGUN açılırken parola sorulup sorulmayacağı'), render: () => <UsageSetting /> },
+          { kind: 'custom', id: 'code', label: mark('Kurtarma kodu'), render: () => <RecoveryCode /> },
+          { kind: 'custom', id: 'guest', label: mark('Misafir penceresi'), hint: mark('Bilgisayarı başkasına verirken'), render: () => <GuestSetting /> },
+        ],
+      },
       {
         title: mark('Siteler sizi izleyemesin'),
         rows: [
@@ -324,8 +334,8 @@ export const SECTIONS: Section[] = [
       {
         title: mark('Kilit'),
         rows: [
-          { kind: 'custom', id: 'autolock', label: mark('Otomatik kilit'), render: () => <AutoLockSetting /> },
-          { kind: 'custom', id: 'hello', label: mark('Parmak iziyle açma'), render: () => <HelloSetting /> },
+          { kind: 'custom', id: 'autolock', label: mark('Otomatik kilit'), render: () => <OnlyProtected say><AutoLockSetting /></OnlyProtected> },
+          { kind: 'custom', id: 'hello', label: mark('Parmak iziyle açma'), render: () => <OnlyProtected><HelloSetting /></OnlyProtected> },
           { kind: 'custom', id: 'usb', label: mark('USB anahtarı'), render: () => <UsbKey /> },
         ],
       },
@@ -333,8 +343,20 @@ export const SECTIONS: Section[] = [
         title: mark('Kurtarma ve koruma'),
         rows: [
           { kind: 'custom', id: 'recovery', label: mark('Kurtarma paketi'), render: () => <RecoverySetting /> },
-          { kind: 'custom', id: 'shares', label: mark('Parola kurtarma parçaları'), render: () => <SharesSetting /> },
-          { kind: 'custom', id: 'decoy', label: mark('Zorlama altında ikinci parola'), render: () => <DecoyVault /> },
+          { kind: 'custom', id: 'shares', label: mark('Parola kurtarma parçaları'), render: () => <OnlyProtected><SharesSetting /></OnlyProtected> },
+          { kind: 'custom', id: 'decoy', label: mark('Zorlama altında ikinci parola'), render: () => <OnlyProtected><DecoyVault /></OnlyProtected> },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'downloads',
+    title: mark('İndirmeler'),
+    groups: [
+      {
+        rows: [
+          { kind: 'custom', id: 'atlock', label: mark('Kasa kilitlendiğinde indirmeler'), hint: mark('Devam et, duraklat veya iptal et'), render: () => <AtLockSetting /> },
+          { kind: 'select', key: 'download_limit_kbps', label: mark('İndirme başına hız sınırı'), options: () => LIMITS.map((kb): [number, string] => [kb, limitName(kb)]) },
         ],
       },
     ],

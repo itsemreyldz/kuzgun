@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { StartPage } from '../../components/StartPage';
@@ -6,6 +6,7 @@ import { bridge } from '../../lib/bridge';
 import { DEFAULT_THEME } from '../../lib/theme';
 import { resetUIForTests, useUI } from '../../store';
 import { makeVault, resetBridgeMock } from '../../test/bridgeMock';
+import { DEFAULTS } from './defaults';
 import { OnboardingWizard } from './OnboardingWizard';
 
 vi.mock('../../lib/bridge', async () => (await import('../../test/bridgeMock')).bridgeModule);
@@ -31,22 +32,25 @@ describe('the first run', () => {
     expect(screen.queryByText('Ön sürüm')).toBeNull();
   });
 
-  it('shows the look being chosen in a small browser', () => {
+  it('shows the look being chosen in a small browser', async () => {
+    const start = makeVault();
+    useUI.setState({ phase: 'unlocked', welcome: true, vault: { ...start, data: { ...start.data, settings: DEFAULTS, theme: DEFAULT_THEME } } });
+    b.updateSettings.mockImplementation(async (settings) => { const v = useUI.getState().vault!; return { ...v, data: { ...v.data, settings } }; });
+    b.updateTheme.mockImplementation(async (theme) => { const v = useUI.getState().vault!; return { ...v, data: { ...v.data, theme } }; });
     render(<OnboardingWizard />);
     expect(screen.queryByTestId('small-browser')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Başla' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Devam' }));
+    await userEvent.click(screen.getByRole('button', { name: /Görünüm/ }));
     const small = screen.getByTestId('small-browser');
     // The plain single row is what a new profile starts with, on our own coast.
     expect(small.dataset.layout).toBe('one');
     expect(within(small).getByTestId('backdrop')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('radio', { name: 'Üstte yatay' }));
+    await userEvent.click(screen.getByRole('radio', { name: 'Üstte yatay' }));
     expect(small.dataset.layout).toBe('top');
-    fireEvent.click(screen.getByRole('radio', { name: 'Solda dikey' }));
+    await userEvent.click(screen.getByRole('radio', { name: 'Solda dikey' }));
     expect(small.dataset.layout).toBe('side');
-    fireEvent.click(screen.getByRole('radio', { name: 'Yok' }));
+    await userEvent.click(screen.getByRole('radio', { name: 'Yok' }));
     expect(within(small).queryByTestId('backdrop')).toBeNull();
-    fireEvent.click(screen.getByRole('radio', { name: 'Lykia kıyısı' }));
+    await userEvent.click(screen.getByRole('radio', { name: 'Lykia kıyısı' }));
     expect(within(small).getByTestId('backdrop')).toBeInTheDocument();
   });
 

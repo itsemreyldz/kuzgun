@@ -113,6 +113,8 @@ export function WayBack() {
   const [previous, setPrevious] = useState<{ version: string; restores_vault: boolean } | null>(null);
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
+  // Versions before 3.0.2 only know vaults with a password.
+  const bare = useUI((s) => s.usage?.mode === 'standard' && !s.usage.has_password);
   useEffect(() => {
     void bridge.appPreviousVersion().then(setPrevious, () => {});
   }, []);
@@ -127,7 +129,7 @@ export function WayBack() {
     <div className="kz-setting flex min-h-[52px] items-center justify-between gap-5 py-2.5 text-[13px] font-medium">
       <span className="min-w-0">
         {tx('Önceki sürüme dön')}
-        <span className="block text-xs font-normal text-ink-dim">{previous ? tx('Güncellemeden önceki sürüm: {0}', previous.version) : tx('Bu kopyada dönülebilecek bir sürüm yok.')}</span>
+        <span className="block text-xs font-normal text-ink-dim">{previous ? tx('Güncellemeden önceki sürüm: {0}', previous.version) : bare ? tx('Önceki sürümler parolasız kasayı açamaz. Dönmek için önce Korumalı kullanıma geçin.') : tx('Bu kopyada dönülebilecek bir sürüm yok.')}</span>
       </span>
       {previous && <Button onClick={() => setAsking(true)}>{tx('Geri dön…')}</Button>}
       {asking && previous && (

@@ -6,7 +6,7 @@ import { type BasketItem } from '../lib/basket';
 import type { Grant, Want } from '../lib/types/sites';
 import { hostKey } from '../lib/site';
 import { titleFor } from '../lib/url';
-import { type News, type DownloadItem, type PulseStatus, type SessionTab, type ShieldEvent, type Tab, type TabError, type UpdateStatus } from '../lib/types';
+import { type News, type DownloadItem, type PulseStatus, type SessionTab, type ShieldEvent, type Tab, type TabError, type UpdateStatus, type UsageStatus } from '../lib/types';
 import { type Phase, type PageModes, type SplitState, MAX_LIVE_PAGES, type SummaryState, type UIState } from './types';
 import { memo } from './memo';
 
@@ -58,6 +58,7 @@ export const idlePulse: PulseStatus = { active: false, manual: false, detected: 
 export const initial = {
   /** The tab whose page is full screen (see `fullscreen` in the store types). */
   fullscreen: null as string | null,
+  usage: null as UsageStatus | null,
   phase: 'booting' as Phase,
   info: null,
   lang: 'tr' as Lang,
@@ -190,7 +191,7 @@ export const pinnedFirst = (tabs: Tab[]): Tab[] => [...tabs.filter((t) => t.pinn
 
 /** An interrupted transfer can still need the original WebView to resume. */
 export function busyPage(t: Tab, downloads: DownloadItem[]): boolean {
-  return t.playing || !!t.floating || downloads.some((d) => d.pane === t.id && (d.state === 'active' || d.state === 'interrupted'));
+  return t.playing || !!t.floating || downloads.some((d) => d.pane === t.id && (d.state === 'active' || d.state === 'paused' || d.state === 'interrupted'));
 }
 
 export const sleepPage = (t: Tab): Tab => ({ ...t, asleep: true, suspended: false, playing: false, floating: false, draft: false });

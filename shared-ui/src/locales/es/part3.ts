@@ -409,7 +409,6 @@ const part: Dictionary = {
   "Aramanızla eşleşen ayar yok.": "Ningún ajuste coincide con su búsqueda.",
   "Açık renkli sayfaları koyulaştırır · yeni sayfalarda": "Oscurece páginas claras · páginas nuevas",
   "Sabah 06:00’ya kadar sıcak ton; uyarılar sessizce birikir": "Tonos cálidos hasta las 06:00; los avisos esperan en silencio",
-  "Gizlilik": "Privacidad",
   "Panodaki kargo takip numarasını ana sayfada gösterir": "Muestra en la pestaña nueva un número de envío del portapapeles",
 };
 

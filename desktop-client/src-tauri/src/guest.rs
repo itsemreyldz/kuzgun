@@ -188,7 +188,7 @@ mod tests {
 
     #[test]
     fn only_a_session_folder_is_ever_deleted() {
-        for path in ["C:/x/guest", "C:/x/guest/abc", "C:/Users/a/0123456789abcdef0123456789abcdef", "C:/x/guest/0123456789abcdef0123456789abcdeg"] {
+        for path in ["C:/x/guest", "C:/x/guest/abc", "C:/x/konuk/0123456789abcdef0123456789abcdef", "C:/x/guest/0123456789abcdef0123456789abcdeg"] {
             assert!(!is_session(Path::new(path)), "{path}");
         }
         assert!(is_session(Path::new("C:/x/guest/0123456789abcdef0123456789abcdef")));

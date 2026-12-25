@@ -30,7 +30,11 @@ export function sessionSlice(ctx: Context) {
         subscribe();
         if (snap) {
           if (get().phase !== 'unlocked') enterBrowser(snap);
+        } else if (info.guest) {
+          enterBrowser(await bridge.guestOpen());
         } else if (info.vault_exists) {
+          await get().refreshUsage();
+          if (get().usage?.mode === 'standard') return await get().openWithoutPassword();
           set({ phase: 'locked' });
           // A vault left as a "session" opens without the lock screen; any refusal is just the lock screen.
           await bridge.sessionUnlock().then(enterBrowser, () => {});
@@ -42,10 +46,34 @@ export function sessionSlice(ctx: Context) {
       }
     },
 
+    async refreshUsage() {
+      const usage = await bridge.usageStatus().catch(() => null);
+      if (usage) set({ usage });
+    },
+
+    async openWithoutPassword() {
+      set({ busy: true, error: null });
+      try {
+        enterBrowser(await bridge.usageOpen());
+      } catch (e) {
+        set({ error: toCmdError(e), busy: false, phase: 'locked' });
+      }
+    },
+
+    async recoverWithCode(code, newPassword) {
+      set({ busy: true, error: null });
+      try {
+        enterBrowser(await bridge.usageRecover(code, newPassword));
+        get().showToast(newPassword ? tx('Kasanız açıldı ve artık yeni parolanızı ister.') : tx('Kasanız açıldı ve bu bilgisayarda kendiliğinden açılacak.'));
+      } catch (e) {
+        set({ error: toCmdError(e), busy: false });
+      }
+    },
+
     async createVault(password, settings, theme, hello) {
       set({ busy: true, error: null });
       try {
-        await bridge.vaultCreate(password);
+        await (password === null ? bridge.usageCreate() : bridge.vaultCreate(password));
         let welcomeNote: string | null = null;
         let view: VaultView;
         try {
@@ -59,7 +87,7 @@ export function sessionSlice(ctx: Context) {
           view = made;
           welcomeNote = tx('Kasanız hazır, ama seçimleriniz kaydedilemedi; Ayarlar’dan yeniden yapın.');
         }
-        if (hello) {
+        if (hello && password !== null) {
           await bridge.helloEnable(password).catch(() => {
             welcomeNote = tx('Parmak iziyle açma kurulamadı; Ayarlar’dan yeniden deneyebilirsiniz.');
           });
@@ -76,7 +104,11 @@ export function sessionSlice(ctx: Context) {
     async unlock(password) {
       set({ busy: true, error: null });
       try {
+        const before = get().usage?.mode;
         enterBrowser(await bridge.vaultUnlock(password));
+        await get().refreshUsage();
+        // The folder came from another account: this one was never allowed to open it by itself.
+        if (before === 'standard' && get().usage?.mode === 'protected') get().showToast(tx('Kasa bu Windows hesabında parola istiyor. Parolasız açılması için Ayarlar › Gizlilik ve güvenlik’ten Standart’ı seçin.'));
         return true;
       } catch (e) {
         set({ error: toCmdError(e), busy: false });

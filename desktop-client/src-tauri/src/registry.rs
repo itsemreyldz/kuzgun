@@ -21,6 +21,7 @@ macro_rules! app_handlers {
             usage::usage_to_protected,
             usage::usage_code,
             usage::usage_recover,
+            usage::usage_set_aside,
             guest::guest_start,
             guest::guest_open,
             vault_snapshot,

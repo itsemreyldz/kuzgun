@@ -31,7 +31,7 @@ export function moreItems({ compact }: { compact: boolean }): MenuItem[] {
   const s = useUI.getState();
   // What was taken off the toolbar is found here.
   const shown = toolbarActions(compact);
-  const missing = (['passwords', 'palette', 'clear', 'lock'] as const).filter((id) => !shown.includes(id));
+  const missing = (['passwords', 'palette', 'clear', 'lock'] as const).filter((id) => !shown.includes(id) || (id === 'lock' && s.info?.guest));
   return [
     ...(waiting(s.updater)
       ? [{ label: s.updater.stage === 'ready' ? tx('Güncelleme hazır') : tx('Yeni güncelleme'), icon: <RefreshIcon width={16} height={16} />, run: () => s.openSettings('updates') }]
@@ -60,9 +60,8 @@ export function moreItems({ compact }: { compact: boolean }): MenuItem[] {
       icon: <GridIcon width={16} height={16} />,
       items: [line('sessions'), line('duplicates', true), line('canvas'), line('studio'), line('ai'), line('memory'), line('basket', true), line('bag'), line('station'), line('auto'), line('ring', true), line('game'), line('health')],
     },
-    line('sync', true),
-    line('extensions'),
-    ...missing.map((id) => line(id)),
+    ...(s.info?.guest ? [] : [line('sync', true), line('extensions'), line('guest')]),
+    ...missing.map((id, i) => (s.info?.guest && id === 'lock' ? { ...line(id), label: tx('Misafir oturumunu bitir') } : line(id, !!s.info?.guest && i === 0))),
     line('settings'),
   ];
 }

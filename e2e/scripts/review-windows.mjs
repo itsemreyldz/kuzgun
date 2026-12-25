@@ -17,7 +17,7 @@ if (!only) rmSync(output, { recursive: true, force: true });
 mkdirSync(output, { recursive: true });
 const PASSWORD = 'Synthetic-Layout!740';
 const TOOLS = ['Tema Stüdyosu', 'Sayfa araçları', 'Sayfayı özetle', 'Okuma görünümü', 'Yerel yardımcı', 'Sayfa ajanı', 'Medya ve sesli dinle', 'Sepet', 'Çevrimdışı çanta', 'Yerel hafıza', 'Çalışma tuvali', 'Stüdyo', 'Sistem Durumu', 'Takip ve makrolar', 'Dosya istasyonu', 'Komut halkası', 'QR ile aktar', 'Cihaz Eşitleme', 'Eklentiler', 'X-Ray aç/kapat'];
-const SECTIONS = ['Görünüm', 'Gizlilik', 'Arama ve temizlik', 'Gezinme', 'Performans', 'Ağ', 'Çalışma alanları', 'Kasa', 'Ertelenen sekmeler', 'Uygulama'];
+const SECTIONS = ['Görünüm', 'Gizlilik ve güvenlik', 'Arama ve temizlik', 'Gezinme', 'Performans', 'Ağ', 'Çalışma alanları', 'Kasa', 'İndirmeler', 'Ertelenen sekmeler', 'Uygulama'];
 const HISTORY = [
   ['https://tr.wikipedia.org/wiki/Kuzgun', 'Kuzgun – Vikipedi'],
   ['https://github.com/rust-lang/rust', 'rust-lang/rust'],

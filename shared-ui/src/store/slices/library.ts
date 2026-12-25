@@ -313,6 +313,7 @@ export function librarySlice(ctx: Context) {
         else if (action === 'cancel') await bridge.downloadCancel(id);
         else if (action === 'remove') await bridge.downloadRemove(id);
         else if (action === 'resume') await bridge.downloadResume(id);
+        else if (action === 'pause') await bridge.downloadPause(id);
         else await bridge.downloadReveal(id);
       } catch (e) {
         fail(e);

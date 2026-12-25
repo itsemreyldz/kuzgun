@@ -493,7 +493,6 @@ const part: Dictionary = {
   "Hepsini karart": "Redact all",
   "Bu belge imzalı. Kaydedilen kopyada imza geçersiz olur; asıl dosya değişmez.": "This document is signed. In the saved copy the signature is void; the original stays unchanged.",
   "Aranıyor…": "Searching…",
-  "Bu adımı geçebilirsiniz; aktarma Ayarlar’da da vardır.": "You can skip this step; importing is in Settings too.",
   "Ekran görüntüsüne çizin, PDF’te arayın, not ekleyin, bilgiyi kalıcı karartın.": "Draw on screenshots, search PDFs, add notes, redact for good.",
   "Gruplar, önizleme penceresi, kayıtlı oturumlar ve kapanan işi geri getirme.": "Groups, a preview window, saved sessions and getting closed work back.",
   "Görünümünüz, ayarlarınız ve çalışma alanlarınız olduğu gibi duruyor.": "Your look, settings and workspaces are just as they were.",

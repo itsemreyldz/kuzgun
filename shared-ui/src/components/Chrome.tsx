@@ -3,7 +3,7 @@ import { activeTab, isLive, useUI } from '../store';
 import { AccountButton } from './AccountButton';
 import { AddressBar } from './AddressBar';
 import { BookmarksBar, useBookmarksBarOn } from './BookmarksBar';
-import { AmbientChip, DownloadsButton, GameChip, Launcher, MediaButton, NavigationButtons, OpenWifiChip, SpaceSwitcher } from './chromeParts';
+import { AmbientChip, DownloadsButton, GameChip, GuestChip, Launcher, MediaButton, NavigationButtons, OpenWifiChip, SpaceSwitcher } from './chromeParts';
 import { MoreButton } from './MoreMenu';
 import { PlayerButton } from './PlayerButton';
 import { SingleRow } from './SingleRow';
@@ -69,6 +69,7 @@ export function TopBar() {
                   <FocusChip />
                 </>
               )}
+              <GuestChip />
               <StatusPill />
               <AccountButton />
               <PlayerButton />

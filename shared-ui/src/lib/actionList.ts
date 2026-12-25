@@ -26,6 +26,7 @@ export interface ActionRecord {
 const records = {
   new_tab: { name: mark('Yeni sekme'), keys: 'Ctrl+T', words: mark('sayfa aç') },
   private: { name: mark('Yeni gizli sekme'), keys: 'Ctrl+Shift+N', words: mark('gizli gezinme, iz bırakma, incognito') },
+  guest: { name: mark('Misafir penceresi'), say: mark('Misafir penceresi aç'), inside: true, words: mark('misafir, konuk, başkası kullansın, geçici, guest') },
   reopen: { name: mark('Kapatılan sekmeyi geri aç'), keys: 'Ctrl+Shift+T', words: mark('kapanan sekme, geri getir, son kapatılan') },
   overview: { name: mark('Tüm sekmeleri göster'), inside: true, words: mark('sekmelerim, sekme listesi') },
   bookmarks: { name: mark('Yer imleri'), say: mark('Yer imlerini aç'), keys: 'Ctrl+B', words: mark('favoriler, kaydettiklerim, sık kullanılanlar') },

@@ -79,7 +79,7 @@ export interface CmdError {
   message: string;
 }
 
-export type DownloadState = 'active' | 'interrupted' | 'ready' | 'saved' | 'failed' | 'cancelled';
+export type DownloadState = 'active' | 'paused' | 'interrupted' | 'ready' | 'saved' | 'failed' | 'cancelled';
 
 export interface DownloadItem {
   id: number;
@@ -93,6 +93,8 @@ export interface DownloadItem {
   state: DownloadState;
   /** Connections of a download KUZGUN fetches itself; 0 for the engine's. */
   parts?: number;
+  /** Whether the server lets it go on where it stopped; absent while not known. */
+  resumable?: boolean | null;
 }
 
 /** A picture, sound or video the open page points at. */

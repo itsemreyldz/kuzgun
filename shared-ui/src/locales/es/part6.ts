@@ -493,7 +493,6 @@ const part: Dictionary = {
   "Hepsini karart": "Tachar todo",
   "Bu belge imzalı. Kaydedilen kopyada imza geçersiz olur; asıl dosya değişmez.": "Este documento está firmado. En la copia la firma no vale; el original no cambia.",
   "Aranıyor…": "Buscando…",
-  "Bu adımı geçebilirsiniz; aktarma Ayarlar’da da vardır.": "Puede omitir este paso; la importación también está en Ajustes.",
   "Ekran görüntüsüne çizin, PDF’te arayın, not ekleyin, bilgiyi kalıcı karartın.": "Dibuje en capturas, busque en PDF, añada notas y tache para siempre.",
   "Gruplar, önizleme penceresi, kayıtlı oturumlar ve kapanan işi geri getirme.": "Grupos, ventana de vista previa, sesiones guardadas y recuperación.",
   "Görünümünüz, ayarlarınız ve çalışma alanlarınız olduğu gibi duruyor.": "Su aspecto, ajustes y espacios de trabajo siguen igual.",

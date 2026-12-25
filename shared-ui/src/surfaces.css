@@ -703,21 +703,21 @@ section:has(> .kz-stats) {
   padding: 34px 32px 22px;
   border-radius: calc(26px * var(--kz-round));
 }
-.kz-pane:is([data-step='1'], [data-step='4']) {
+.kz-pane:is([data-step='1'], [data-step='2']) {
   max-width: 520px;
 }
-.kz-pane[data-step='2'] {
+.kz-pane[data-step='look'] {
   max-width: 520px;
 }
 @media (min-width: 860px) {
-  .kz-pane[data-step='2'] {
+  .kz-pane[data-step='look'] {
     display: grid;
     grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
     gap: 32px;
     max-width: 900px;
   }
-  .kz-pane[data-step='2'] > :first-child {
+  .kz-pane[data-step='look'] > :first-child {
     align-self: center;
   }
 }

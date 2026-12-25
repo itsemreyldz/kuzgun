@@ -493,7 +493,6 @@ const part: Dictionary = {
   "Hepsini karart": "Закрасить все",
   "Bu belge imzalı. Kaydedilen kopyada imza geçersiz olur; asıl dosya değişmez.": "Документ подписан. В копии подпись недействительна; исходный файл не меняется.",
   "Aranıyor…": "Поиск…",
-  "Bu adımı geçebilirsiniz; aktarma Ayarlar’da da vardır.": "Этот шаг можно пропустить; перенос есть и в настройках.",
   "Ekran görüntüsüne çizin, PDF’te arayın, not ekleyin, bilgiyi kalıcı karartın.": "Рисуйте на снимках, ищите в PDF, добавляйте заметки, закрашивайте насовсем.",
   "Gruplar, önizleme penceresi, kayıtlı oturumlar ve kapanan işi geri getirme.": "Группы, окно предпросмотра, сохранённые сеансы и возврат закрытого.",
   "Görünümünüz, ayarlarınız ve çalışma alanlarınız olduğu gibi duruyor.": "Вид, настройки и рабочие пространства остались прежними.",

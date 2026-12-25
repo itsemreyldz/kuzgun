@@ -432,4 +432,19 @@ export interface AppInfo {
   vault_exists: boolean;
   unlocked: boolean;
   lang: string;
+  /** A temporary session apart from the vault. */
+  guest?: boolean;
 }
+
+/** How the vault is opened on this computer (`usage.rs`). */
+export interface UsageStatus {
+  mode: 'standard' | 'protected' | 'guest';
+  /** Opening without a password is possible here. */
+  offered: boolean;
+  /** The vault can also be opened with a master password. */
+  has_password: boolean;
+  has_code: boolean;
+}
+
+/** What becomes of running downloads when the vault locks. */
+export type AtLock = 'continue' | 'pause' | 'cancel';

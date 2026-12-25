@@ -6,6 +6,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { siteCalls, smallCalls } from './bridgeParts';
 import { call, toCmdError } from './ipc';
+import { usageCalls } from './usageCalls';
 import type {
   AppInfo,
   UpdateStatus,
@@ -144,6 +145,7 @@ export const bridge = {
   vaultCreate: (password: string) => call<VaultView>('vault_create', { password }),
   vaultUnlock: (password: string) => call<VaultView>('vault_unlock', { password }),
   vaultLock: () => call<void>('vault_lock'),
+  ...usageCalls,
   vaultSnapshot: () => call<VaultView | null>('vault_snapshot'),
   vaultChangePassword: (newPassword: string) => call<VaultView>('vault_change_password', { newPassword }),
   updateSettings: (settings: Settings) => call<VaultView>('vault_update_settings', { settings }),
