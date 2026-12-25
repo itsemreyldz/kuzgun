@@ -796,6 +796,10 @@ section:has(> .kz-stats) {
 .kz-menu-row svg {
   flex: none;
 }
+/* The line under the pointer or the keyboard is lighter: the quiet words on it step up with it, or they fall under 4.5 to 1. */
+.kz-menu-row:is(:hover, :focus-visible) .text-ink-faint {
+  color: var(--kz-ink-dim);
+}
 /* The rule between two groups stands in the gap, so every line of a menu has the same height. */
 .kz-menu-parted {
   position: relative;

@@ -369,7 +369,7 @@ Biçim dili (`surfaces.css`):
 * Araç çubuğunda her gün kullanılanlar durur; Bölünmüş görünüm, Oyun Modu ve Tema Stüdyosu Diğer menüsündedir.
 * Hareket kısadır ve yalnız bir eyleme yanıttır; dört düzeyi vardır, sistemin "hareketi azalt" isteği her zaman önceliklidir. Koyu/açık geçişi `startViewTransition` ile bir kez erir.
 * Soluk yazı, çerçeve ve tuş etiketi zemininde de 4,5:1 okunur (`washesOf`, `frameOf`; testi var). Dokunulan öğe en az 24 × 24 pikseldir.
-* Görünüm değişince `node e2e/scripts/review-windows.mjs <dark|light>` koşar: 69 ekranın resmini alır, kontrastı, adları ve hedef boylarını denetler.
+* Görünüm değişince `node e2e/scripts/review-windows.mjs <dark|light>` koşar: 71 ekranın resmini alır, kontrastı (imleç altındakini de), adları ve hedef boylarını denetler.
 
 ## 4. Doğrulama
 

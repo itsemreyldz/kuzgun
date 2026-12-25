@@ -19,6 +19,7 @@ Full notes: [releases/3.0.3.md](releases/3.0.3.md)
 - Moving between many tabs is far quicker, and the memory it left behind is gone.
 - In Windows' high contrast the switches, the chosen option and the field in use can be seen.
 - Tab names and the name in the address field use the room beside them.
+- The shortcut on a menu's highlighted line, and the way on past a security warning, stay readable under the pointer.
 
 ### Added
 - Page size (Ctrl and + − 0, or the menu), find in page and print have a place in the menu.
