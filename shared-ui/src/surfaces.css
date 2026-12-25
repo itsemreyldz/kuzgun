@@ -93,14 +93,14 @@
 .kz-chrome .kz-tab:not(.kz-selected-tab) {
   margin-block: 6px 4px;
 }
-/* The plate the open tab stands on: rounded above, flowing into the toolbar below. */
+/* The plate the open tab stands on: rounded above, flowing into the toolbar below. It is there at once: tabs change too often
+   for an entrance, and one on a pseudo-element is drawn by the page's own thread, waking every other slide with it. */
 .kz-chrome .kz-selected-tab::before {
   content: '';
   position: absolute;
   inset: 0 -8px;
   z-index: -1;
   pointer-events: none;
-  transform-origin: 50% 100%;
   background:
     radial-gradient(circle at 0 0, transparent 7.5px, var(--plate) 8px) 0 100% / 8px 8px no-repeat,
     radial-gradient(circle at 100% 0, transparent 7.5px, var(--plate) 8px) 100% 100% / 8px 8px no-repeat,
@@ -108,13 +108,6 @@
     radial-gradient(circle at 0 100%, var(--plate) 9.5px, transparent 10px) calc(100% - 8px) 0 / 10px 10px no-repeat,
     linear-gradient(var(--plate) 0 0) 50% 0 / calc(100% - 36px) 10px no-repeat,
     linear-gradient(var(--plate) 0 0) 50% 100% / calc(100% - 16px) calc(100% - 10px) no-repeat;
-  animation: kz-plate var(--kz-enter) var(--kz-spring) both;
-}
-@keyframes kz-plate {
-  from {
-    opacity: 0;
-    transform: translateY(calc(5px * var(--kz-far)));
-  }
 }
 .kz-chrome [role='tablist'] {
   padding-inline: 8px;

@@ -317,7 +317,7 @@ progress:indeterminate {
 }
 .kz-tab {
   transition: background-color var(--kz-short) ease-out;
-  animation: kz-tab var(--kz-enter) var(--kz-spring) both;
+  animation: kz-tab var(--kz-enter) var(--kz-spring) backwards;
 }
 /* A passing light over placeholder lines; it runs only while something is loading. */
 .kz-shimmer {

@@ -3,7 +3,6 @@ import { calm } from './theme';
 
 const SPRING = 'cubic-bezier(0.22, 1, 0.36, 1)';
 
-/** Slide `[data-flip]` children to their new place after a reorder or a close. */
 /** A closed tab shrinks away where it was: a lifeless copy, gone after the animation. */
 function leave(old: Place): void {
   if (old.el.hasAttribute('data-private')) return;
@@ -30,13 +29,24 @@ function leave(old: Place): void {
 }
 
 interface Place {
+  /** Where it stands on the screen. */
   x: number;
   y: number;
+  /** Where it stands among its neighbours: neither a scrolled strip nor a slide under way is in these. */
+  inX: number;
+  inY: number;
   w: number;
   h: number;
   el: HTMLElement;
 }
 
+/** Whether any of it stands inside the box, in a row or in a column. */
+const within = (p: Place, box: DOMRect) => p.x <= box.right && p.x + p.w >= box.left && p.y <= box.bottom && p.y + p.h >= box.top;
+
+/**
+ * Slide `[data-flip]` children to their new place after a reorder or a close. Only what changed its place and can be seen
+ * moves: every running slide is styled again in each drawn frame, and with forty tabs most stand outside the strip.
+ */
 export function useFlip(ref: RefObject<HTMLElement | null>): void {
   const seen = useRef(new Map<string, Place>());
   useLayoutEffect(() => {
@@ -47,20 +57,25 @@ export function useFlip(ref: RefObject<HTMLElement | null>): void {
       return;
     }
     const next = new Map<string, Place>();
+    const view = box.getBoundingClientRect();
     for (const el of box.querySelectorAll<HTMLElement>('[data-flip]')) {
-      const { x, y, width: w, height: h } = el.getBoundingClientRect();
-      next.set(el.dataset.flip!, { x, y, w, h, el });
+      const own = el.offsetParent === box;
+      const [inX, inY] = [el.offsetLeft - (own ? 0 : box.offsetLeft), el.offsetTop - (own ? 0 : box.offsetTop)];
+      next.set(el.dataset.flip!, { x: view.x - box.scrollLeft + inX, y: view.y - box.scrollTop + inY, inX, inY, w: el.offsetWidth, h: el.offsetHeight, el });
     }
     // Finish layout reads before scheduling any compositor work.
-    for (const [id, { x, y, el }] of next) {
+    const slides: [HTMLElement, number, number][] = [];
+    for (const [id, now] of next) {
       const old = seen.current.get(id);
-      if (old && (old.x !== x || old.y !== y)) {
-        el.animate?.([{ transform: `translate(${old.x - x}px, ${old.y - y}px)` }, { transform: 'none' }], { duration: 260, easing: SPRING });
-      }
+      if (!old || (old.inX === now.inX && old.inY === now.inY) || !(within(old, view) || within(now, view))) continue;
+      // One that is still sliding goes on from where the eye has it.
+      const drawn = now.el.getBoundingClientRect();
+      slides.push([now.el, old.inX - now.inX + Math.round(drawn.x - now.x), old.inY - now.inY + Math.round(drawn.y - now.y)]);
     }
+    for (const [el, dx, dy] of slides) el.animate?.([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 260, easing: SPRING });
     // Only a single close is animated; switching spaces replaces the whole strip.
     const closed = [...seen.current].filter(([id]) => !next.has(id));
-    if (closed.length === 1) leave(closed[0]![1]);
+    if (closed.length === 1 && within(closed[0]![1], view)) leave(closed[0]![1]);
     seen.current = next;
   });
 }
