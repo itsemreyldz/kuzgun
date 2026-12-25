@@ -46,9 +46,10 @@ Yüksek karşıtlık, motorun kendi benzetimiyle sınandı; Windows'un gerçek k
 
 ## 5. Bilerek bırakılanlar
 
-* **Windows'un `ctfmon` sürecinde biriken bellek:** varsayılan çizim kipinde, yazı kutusu odak alıp ardından yeni sayfa gelince sayfa başına yaklaşık üçte bir
-  MiB kalır ve ancak Windows oturumu kapanınca boşalır. 25 Aralık 2026'da bir günlük sınama 17,3 GB biriktirdi ve son adayın 60 dakikalık koşusunu kestirdi.
-  Ayarlar › Performans › Sayfa çizimi › Optimize birikimi bitirir; gerçek ekran okuyucuyla doğrulanmadan varsayılan yapılmaz (`docs/lykia/DENEYLER.md`).
+* **Windows'un `ctfmon` sürecinde biriken bellek:** varsayılan çizim kipinde, adres alanından sayfa açtıkça pencere öndeyken sayfa başına yaklaşık 1 MB, arkadayken
+  üçte bir MB kalır ve ancak Windows oturumu kapanınca boşalır (3.0.2'de de böyle). Ayarlar › Performans › Sayfa çizimi › Optimize bitirir (bir saatte 0,9 MB).
+  Varsayılanı değiştirmek için Narrator ve NVDA ile gerçek dinleme gerekir; seçenek kalemle el yazısını da kapatır ve bunu henüz söylemez (`docs/lykia/DENEYLER.md`).
+* **Cüzdan adresi koruması testi** altı tam pakette iki kez kaldı, 1595 yinelemede hiç kalmadı. Nedeni bilinmiyor, ürün hatası dışlanamadı (`PROGRESS_3_0_3.md`).
 * Axe'ın tek bulgusu: sekme listesinin içinde kapatma düğmeleri var. 3.0.2'de de böyleydi. Çıkarılırsa ekran okuyucuyla sekme kapatmak zorlaşır.
 * Arayüzde 46 döngüsel içe aktarma (çoğu mağaza ile özellikler arasında, işlev çağrısı anında çözülür). Çalışan kodu yalnız bunun için bölmek gerekmedi.
 
