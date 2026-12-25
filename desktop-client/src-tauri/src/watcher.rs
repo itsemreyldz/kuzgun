@@ -114,10 +114,10 @@ fn value_in(html: &str, selector: &str) -> Option<String> {
 }
 
 fn tell(app: &AppHandle, state: &AppState, watcher: &Watcher, change: &Change) {
-    let body = format!("{} → {}", change.before, change.after);
     // In quiet hours the change is only listed inside KUZGUN.
     if !state.quiet_notices.load(std::sync::atomic::Ordering::Relaxed) {
-        let _ = app.notification().builder().title(format!("KUZGUN: {}", change.label)).body(&body).show();
+        // Windows keeps notices and may show them on its own lock screen: what changed is told inside.
+        let _ = app.notification().builder().title(core_vault::lang::DISPLAY_NAME).body(core_vault::lang::tr("İzlediğiniz bir sayfa değişti")).show();
     }
     let _ = app.emit_to(panes::MAIN_LABEL, EVT_WATCH, change);
 
