@@ -189,7 +189,7 @@ cihazda elle denenmedi (uygulama `FLAG_SECURE` olduğu için ekran görüntüsü
 hedefine ulaşmadı (kilit ekranı 287 ms, motorun pencere kurulumu ~215 ms); popup e2e testleri başka bir uygulama öne geçerse
 kendiliğinden kapanan popup yüzünden bilgisayar kullanılırken sahte hata verebilir.
 
-## 3.0.2 (dal `lykia/3.0.2`, gönderilmedi, etiket atılmadı)
+## 3.0.2
 
 - [x] Çekirdek: cihaz anahtarı, kurtarma kodu, atomik mod geçişi
 - [x] Kabuk: Standart, Korumalı, misafir; kilitte süren, duraklayan veya iptal edilen indirme
@@ -201,7 +201,7 @@ kendiliğinden kapanan popup yüzünden bilgisayar kullanılırken sahte hata ve
 - [x] Görünüm denetimi 71 + 71 resim; tek bulgu (gizli sekmede oyun rozetinin kontrastı) düzeltildi, resmi yeniden çekilmedi
 
 Sınanmayanlar: gerçek ikinci Windows hesabı ve başka bilgisayar (anahtar dosyası bozularak benzetildi), Windows Hello, gerçek ekran okuyucu,
-ikinci monitör ve ekran ölçeği, uyku, dolu disk. Arkadaşın bildirdiği kapanma yinelenemedi, açık. `review-surfaces.mjs` ilk açılıştan sonra, 3.0'da
+ikinci monitör ve ekran ölçeği, uyku, dolu disk. Bildirilen kapanma ve YouTube'un yavaş açılması açık: `docs/ACIK-GOREVLER.md`. `review-surfaces.mjs` ilk açılıştan sonra, 3.0'da
 kaldırılmış sekme parıltısını aradığı için durur; ürün hatası değildir.
 
 ## Bilinen engeller ve bu bilgisayarın durumu
