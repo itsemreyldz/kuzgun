@@ -297,7 +297,7 @@ QuickJS ve wasmi), `sdk.rs` (paket ve mağaza komutları), `launcher.rs` (Alt+Sp
 
 * Küçük oynatıcı (`page_scripts/tools.js` `player`, `store/slices/player.ts`) her cevabında ve `film` olayında sayfanın kendi adresini taşır:
   gezinmeden sonra eski belgenin geç cevabı yeni sayfada düğme bırakıyordu. `film` iletisi sayfanın kullanıcı hareketini harcar; hareket
-  sıcakken 5,5 sn bekletilir. Oynayan videosu küçük pencerede olan sekme uyutulmaz.
+  sıcakken bekletilir ve saniyede bir yeniden bakılır. Oynayan videosu küçük pencerede olan sekme uyutulmaz.
 * Tehlikeli komut (`danger`) arama sonucunda kendiliğinden seçili gelmez (`firstChoice`); yakın yazım yalnız beş harften uzun sözcükte aranır.
 * Beklenmeyen kapanma notu en çok 12 kayıttır, yalnız tür, saat ve sürüm tutar; adres, başlık ve yol yazılmaz. Kapatma işareti `crash_notes.off`'tur.
 * Sessiz veya `/P` kurulum dil sormaz: hatırlanan dil, yoksa Windows'un dili kullanılır (`hooks.nsh`, `MUI_LANGDLL_DISPLAY`).
@@ -329,6 +329,17 @@ QuickJS ve wasmi), `sdk.rs` (paket ve mağaza komutları), `launcher.rs` (Alt+Sp
   donma başına bir not yazılır. DevTools'a bağlı sayfanın donmasını motor bildirmez; donma sınaması bağlantıyı bırakarak koşar.
 * Sayfa, resmi çekilirken gizlenmez: araç penceresi sayfayı iki kez örter (uygulama, sonra `Modal`); ikinci örtü ilk resmin bitmesini bekler (`freeze.ts`).
 * YouTube `e2e/scripts/measure-youtube.mjs` ile, yanında başka iş yokken ölçülür.
+* Yeni pencereyi yasaklayan sitede (CSP `sandbox`) ileti sayfanın kendi yerinde gider; sayfa terk edilirken bekletilir (`panes/create.rs`, `LATER`). Yalnız
+  orada `beforeunload` dinlenir.
+* Arayüz ölürse yeniden açılma sınırlıdır (`comeback.rs`: 2 dakikada 3); sonra Windows penceresiyle sorulur. Kendi motoru olan sekmenin (kapsayıcı, tünel)
+  motoru ölürse sekme `gone` olur: canlı sayılmaz, yeniden yükleme webview'ı baştan kurar.
+* Sessiz oynayan video da kullanımdır: sekmesi uyutulmaz (`float('look')`).
+* Sekme kayma hareketi (FLIP) yerleşim yerleriyle ölçülür ve yalnız görünen, gerçekten yer değiştiren sekmede çalışır; yoksa her geçişte yüzlerce stil birikir.
+* Kaydedilmemiş indirme, çizim veya PDF varken pencere bir kez sorarak kapanır (`closing.rs`, `holdWindow`); ikinci kapatma isteği her zaman kapatır.
+* Sayfa boyutu site başına yalnız bellekte durur, kilitte ve Oturumu Temizle'de unutulur (`webview2/everyday.rs`). `SetZoomFactor` olay göndermez: kabuk yeni
+  yüzdeyi kendisi söyler. Motorun arama çubuğu ayrı bir motor penceresidir; PrintWindow resminde görünmez.
+* İndirilen dosya yalnız bakılan türdense açılır (`everyday::opens`); program, betik ve web sayfası klasöründe gösterilir. Yeni tür oraya eklenmeden açılmaz.
+* Durumu yalnız renkle anlatan her yeni öğe `contrast.css` içinde de işaret alır: Windows yüksek karşıtlıkta sistem rengi olmayan her rengi siler.
 
 ## 3. Tasarım sistemi — "Lykia"
 

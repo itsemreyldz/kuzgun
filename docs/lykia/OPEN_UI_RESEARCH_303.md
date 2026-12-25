@@ -68,6 +68,35 @@ anlatır. Hiçbir çizim, simge, logo veya metin alınmadı; yalnız **çözüle
 * **Uyarlama:** Bu sayfanın çantada kopyası varsa tarihiyle "Kopyayı oku"; yoksa çantada başka sayfa varsa "Çantayı aç"; çanta boşsa
   hiçbir şey eklenmez. Kaydın sallanan feneri alınmadı: KUZGUN'da boşta süren animasyon yoktur.
 
+### 8. Kaydedilen dosya bir adımda açılır
+* **Kaynak:** Telegram ve Super kayıtları (3. madde): işin sonucu, söylendiği yerden kullanılabilir.
+* **KUZGUN'da:** Kaydedilen dosya İndirilenler'den açılamıyordu; klasöre gidip bulmak gerekiyordu. Birden çok dosya tek tek kaydediliyordu.
+* **Uyarlama:** Kaydedince bildirimde ve listede **Aç** (belge, resim, ses, video). Program, betik ve web sayfası buradan açılmaz; klasöründe
+  gösterilir. Birden çok geçici dosya varsa **Hepsini kaydet**.
+
+## Kayıtlardan bağımsız bulunan ve düzeltilenler
+
+* Yüksek karşıtlık kipinde ayar anahtarları görünmüyor, seçili seçenek ayırt edilmiyor, adres alanında iki yazı yan yana duruyor, arama
+  kutusunun odağı görünmüyordu (`contrast.css`, `zz-look` testi).
+* Üç sekme açıkken adlar "Geç…", "İndir…" diye kesiliyordu; yerlerini görünmeyen kapatma düğmesi tutuyordu. Kapatma düğmesi yalnız üzerine
+  gelince yer kaplar.
+* Dar pencerede adres alanı yer olduğu hâlde "İndirme…" yazıyordu; artık boş yeri kullanır, dar alanda site adı sayfa boyutundan önce gelir.
+
+## Adım sayıları
+
+Fareyle, açık bir sayfadan başlayarak; her basış bir adımdır.
+
+| İş | 3.0.2 | 3.0.3 |
+|---|---|---|
+| Sayfayı büyütmek | yapılamıyordu | 3 (menü, Bu sayfa, Büyüt) veya Ctrl++ |
+| Sayfada aramak, yazdırmak | yalnız kısayol | 3 veya kısayol |
+| Gizli sekme | düzene göre kısayol veya simge | 2 (menü, ilk satır) |
+| Kapatılan sekmeyi geri açmak | yalnız kısayol | 2 (sekme menüsü) |
+| İnen dosyayı kaydetmek | 2 (İndirilenler, Kaydet) | 1 (bildirimde Kaydet) |
+| Kaydedilen dosyayı açmak | 3 (Klasörde göster, dosyayı bul, çift tıkla) | 1 |
+| N dosyayı kaydetmek | N | 1 |
+| Bağlantı yokken saklanan kopyayı okumak | 4 (menü, Araçlar, çanta, kayıt) | 1 |
+
 ## Bakılan, ama değiştirilmeyenler
 
 | Kaynak | Görülen | Karar |

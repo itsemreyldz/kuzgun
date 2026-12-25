@@ -12,6 +12,19 @@ Full notes: [releases/3.0.3.md](releases/3.0.3.md)
 - When a new address brings no page, the address bar goes back to the page that is there.
 - The page behind a tool window no longer turns black at times: its picture is waited for.
 - Notes about unexpected stops tell the program, the interface and a page apart, are written once for each freeze, and carry the failure code, the library and the time the run was last seen.
+- An address given to a page whose site forbids new windows arrives too.
+- KUZGUN no longer starts itself again without end when its engine keeps stopping; it asks after the third time in two minutes.
+- A tab with an engine of its own (another account, a tunnel) says so when that engine stops, and comes back on reload.
+- A video that plays without a sound keeps its tab awake.
+- Moving between many tabs is far quicker, and the memory it left behind is gone.
+- In Windows' high contrast the switches, the chosen option and the field in use can be seen.
+- Tab names and the name in the address field use the room beside them.
+
+### Added
+- Page size (Ctrl and + − 0, or the menu), find in page and print have a place in the menu.
+- A finished download says that it is temporary; closing asks before unsaved files are deleted.
+- A saved file can be opened from Downloads, and several can be saved with one press.
+- The first suggestion says what Enter will do; the offline page offers the copy you kept.
 
 ## 3.0.2
 
