@@ -9,16 +9,28 @@ pub(super) const PANE_SCRIPT: &str = r#"
   const TOKEN = '__TOKEN__';
   // Capture what we need now so later page scripts cannot observe or tamper with it.
   const createEl = Document.prototype.createElement, setAttr = Element.prototype.setAttribute, click = HTMLElement.prototype.click;
-  // Asked for as a new window: in the page's own place it would end a navigation under way, and a page with unsaved
-  // text would ask whether to leave. The shell opens nothing.
-  const send = (name, query) => {
+  const press = (href, apart) => {
     try {
       const a = createEl.call(document, 'a');
-      setAttr.call(a, 'href', 'kuzgun-cmd://' + TOKEN + '/' + name + (query ? '?' + query : ''));
-      setAttr.call(a, 'target', '_blank');
-      setAttr.call(a, 'rel', 'noopener');
+      setAttr.call(a, 'href', href);
+      if (apart) { setAttr.call(a, 'target', '_blank'); setAttr.call(a, 'rel', 'noopener'); }
       click.call(a);
     } catch (_) { /* best effort */ }
+  };
+  // Asked for as a new window: in the page's own place it would end a navigation under way, and a page with unsaved
+  // text would ask whether to leave. The shell opens nothing. A site's own rules (CSP `sandbox`) can forbid new
+  // windows without a word: until the shell has once said that it hears, a message it did not answer goes the old way.
+  // What nobody waits for gets more time, so that it does not end a navigation which only holds the answer back.
+  const LATER = { fp: 5000, form: 5000, film: 5000 };
+  let heard = false, deaf = false;
+  try { Object.defineProperty(window, '__kuzgunHeard', { value: () => { heard = true; } }); } catch (_) { return; }
+  const send = (name, query) => {
+    const href = 'kuzgun-cmd://' + TOKEN + '/' + name + '?' + (query || '');
+    if (heard) return press(href, true);
+    if (deaf) return press(href, false);
+    const once = href + '&once=' + Math.floor(Math.random() * 1e9);
+    press(once, true);
+    setTimeout(() => { if (!heard) { deaf = true; press(once, false); } }, LATER[name] || 400);
   };
 
   // Right-button hold → radial command ring.
@@ -318,7 +330,7 @@ pub(super) fn create_pane(
         .incognito(private)
         .disable_drag_drop_handler() // let sites use normal HTML5 drag & drop / file drops
         .initialization_script(pane_script(&token, &setup.tools))
-        .on_navigation(move |u| handle_navigation(&nav_app, &nav_entries, &nav_id, &nav_token, &nav_shield, &nav_guards, u))
+        .on_navigation(move |u| !leaving::said_already(&nav_id, u) && handle_navigation(&nav_app, &nav_entries, &nav_id, &nav_token, &nav_shield, &nav_guards, u))
         .initialization_script_for_all_frames(format!("{}();", page_scripts::VOLUME_JS.trim_end()))
         .on_document_title_changed(move |wv, title| {
             // Single-page apps (YouTube, …) change the URL without a navigation event; the title change catches them.
@@ -355,6 +367,7 @@ pub(super) fn create_pane(
         let (said_entries, said_token, said_guards) = (state.panes.entries.clone(), token.clone(), state.panes.guards.clone());
         builder = builder.on_new_window(move |u, _| {
             if u.scheme() == CMD_SCHEME {
+                leaving::hear(&popup_app, &popup_id, &u);
                 handle_navigation(&popup_app, &said_entries, &popup_id, &said_token, &popup_shield, &said_guards, &u);
                 return tauri::webview::NewWindowResponse::Deny;
             }
@@ -452,6 +465,7 @@ pub(super) fn install_hooks(
         message: Box::new(move |url| {
             let Some(url) = Url::parse(url).ok().filter(|u| u.scheme() == CMD_SCHEME) else { return false };
             if url.host_str() == Some(token.as_str()) {
+                leaving::hear(&said_app, &said_id, &url);
                 handle_navigation(&said_app, &said_entries, &said_id, &token, &said_shield, &said_guards, &url);
             }
             true

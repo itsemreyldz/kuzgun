@@ -1,15 +1,42 @@
-//! A navigation that brought no page: ended by the user, answered with nothing, or replaced by a download elsewhere.
+//! What must not get between a page and its next one. First, a page's messages: they ask for a new window, and the page
+//! learns once that this way is open. Second, a navigation that brought no page: ended by the user, answered with nothing, or replaced by a download elsewhere.
 //! The address bar goes back to where the pane really is; otherwise giving the same address again would only reload the
 //! page that stayed.
 
 use super::*;
 use std::{
+    collections::BTreeMap,
     sync::atomic::{AtomicU32, Ordering},
     time::Duration,
 };
 
 /// A navigation that ended may have been ended by the next one, which is heard of a moment later.
 const SETTLE: Duration = Duration::from_millis(200);
+
+/// The message of each pane that asked for an answer last.
+static ONCE: Mutex<BTreeMap<String, String>> = Mutex::new(BTreeMap::new());
+
+fn once(url: &Url) -> Option<String> {
+    url.query_pairs().find(|(k, _)| k == "once").map(|(_, v)| v.chars().take(12).collect())
+}
+
+/// A message came as a new window. One that asks for an answer gets it, so that the page does not send it again.
+pub(super) fn hear(app: &AppHandle, id: &str, url: &Url) {
+    let Some(mark) = once(url) else { return };
+    ONCE.lock().insert(id.to_string(), mark);
+    if let Some(wv) = webview(app, id) {
+        crate::tools::run_quietly(&wv, "window.__kuzgunHeard && window.__kuzgunHeard()".into());
+    }
+}
+
+/// The same message again, in the page's own place: the answer was late.
+pub(super) fn said_already(id: &str, url: &Url) -> bool {
+    url.scheme() == CMD_SCHEME && once(url).is_some_and(|mark| ONCE.lock().get(id) == Some(&mark))
+}
+
+pub(super) fn forget(id: &str) {
+    ONCE.lock().remove(id);
+}
 
 /// One count for the whole run: a pane made anew never starts behind the interface.
 pub(super) fn next_mark() -> u32 {

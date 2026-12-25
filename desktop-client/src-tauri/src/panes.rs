@@ -417,6 +417,7 @@ fn execute(app: &AppHandle, state: &AppState, op: &Op) -> Result<(), String> {
             containers::discard(&state.data_dir, id);
             crate::wall::forget(Some(id));
             crate::passkeys::closed(app, id);
+            leaving::forget(id);
             Ok(())
         }
     }

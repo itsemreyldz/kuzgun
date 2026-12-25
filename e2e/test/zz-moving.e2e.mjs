@@ -23,6 +23,8 @@ describe('KUZGUN desktop — leaving a page', function () {
       res.setHeader('content-type', 'text/html');
       if (req.url.startsWith('/hedef')) return void setTimeout(() => res.end('<!doctype html><title>hedef</title>hedef'), SLOW);
       if (req.url.startsWith('/bos')) return void setTimeout(() => res.writeHead(204).end(), 300);
+      // This site's own rules let no page of it ask for a new window.
+      if (req.url.startsWith('/dar')) res.setHeader('content-security-policy', 'sandbox allow-scripts allow-same-origin');
       res.end(PROBING);
     });
     await new Promise((done) => server.listen(0, '127.0.0.1', done));
@@ -86,6 +88,19 @@ describe('KUZGUN desktop — leaving a page', function () {
     const answer = await Promise.race([read('[told, yazi.value]'), sleep(4000).then(() => 'no answer')]);
     assert.deepEqual(answer, [0, 'yarım']);
     await read('(yazi.remove(), history.replaceState(null, "", "/ev?bitti"), true)');
+  });
+
+  it('hears a page whose site forbids new windows', async () => {
+    await give('/dar');
+    await at('/dar');
+    const before = await probes();
+    // Nobody waits for a report: the page gives the answer five seconds.
+    await until('a report', async () => (await probes()) > before, { timeout: 9000 });
+    const id = await active();
+    const press = (type, y) => app.call('e2e_pane_cdp', { id, method: 'Input.dispatchMouseEvent', params: { type, x: 500, y, button: 'right', buttons: type === 'mouseReleased' ? 0 : 2, clickCount: 1 } });
+    await press('mousePressed', 300);
+    await until('the ring of commands', async () => (await app.evaluate(`window.__heard.filter((k) => k === 'ring').length`)) === 1, { timeout: 3000 });
+    await press('mouseReleased', 300);
   });
 
   it('shows where it is when the new address brings no page, and goes on hearing the page', async () => {

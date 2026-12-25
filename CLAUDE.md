@@ -64,7 +64,7 @@ Kasa şeması değişince Android ve iOS modelleri de güncellenir; yoksa mobild
 * Her sekmenin sitesi **native child webview**'dır (`panes.rs`); HTML'in **üstüne** çizilir. İçerik
   alanını kaplayan her arayüz parçası `usePaneSuspend` ile sayfaları gizlemek zorundadır (`Modal` bunu
   kendisi yapar). Yan panel (`Drawer`) istisnadır: sayfayı gizlemez, sayfa alanı daralır.
-* Sayfalara IPC verilmez. Sayfa → kabuk mesajı yalnızca pane’e özel gizli `kuzgun-cmd://` adresine istenen ve hiç açılmayan yeni penceredir (`target=_blank`).
+* Sayfalara IPC verilmez. Sayfa → kabuk mesajı yalnızca pane’e özel gizli `kuzgun-cmd://` adresine istenen ve hiç açılmayan yeni penceredir (`target=_blank`); yalnız site yeni pencereyi yasaklıyorsa (CSP `sandbox`) sayfanın kendi yerinde gezinme olarak gider.
 * `webview2.rs` (yalnız Windows): istek engelleme, kısayollar, açılır pencereler, indirmeler, hata durumu.
 * Tüm webview'lar **aynı tarayıcı argümanlarını** kullanmalıdır (WebView2 şartı); argüman değiştiren
   ayarlar kasa dışındaki işaret dosyalarına yansıtılır ve yeniden başlatınca geçerli olur.
