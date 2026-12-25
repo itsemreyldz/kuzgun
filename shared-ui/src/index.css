@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import './surfaces.css';
+@import './contrast.css';
 
 /* ── Lykia tokens ─────────────────────────────────────────────────────────
    Colours: lib/themes.ts holds every palette and lib/theme.ts writes the chosen one here at run time.

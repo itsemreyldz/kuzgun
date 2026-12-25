@@ -190,7 +190,10 @@ describe('KUZGUN desktop — page tools', function () {
     await cdp(page.label, 'Runtime.evaluate', { expression: `document.querySelector('#cuzdan').select(); document.execCommand('copy')`, userGesture: true });
     await sleep(300);
     await invoke('e2e_set_clipboard', { text: THIEF });
-    await until('warning', async () => /geri kondu/.test(await toast()), { timeout: 10000 });
+    // It failed once in some hundreds of runs: which half was missing, the guard or its notice, is told if it does again.
+    await until('warning', async () => /geri kondu/.test(await toast()), { timeout: 10000 }).catch(async (e) => {
+      throw new Error(`${e.message}; the clipboard ${(await invoke('e2e_clipboard')) === WALLET ? 'was put back without a notice' : 'was not put back'}`);
+    });
     assert.equal(await invoke('e2e_clipboard'), WALLET);
   });
 

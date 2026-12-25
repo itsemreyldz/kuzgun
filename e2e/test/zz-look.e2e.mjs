@@ -176,4 +176,44 @@ describe('KUZGUN desktop — the look', function () {
     await until('the overview is open', () => app.evaluate(`!!document.querySelector('[role="dialog"] [role="option"]')`), { timeout: 15000 });
     await shot('overview');
   });
+
+  it('Windows high contrast shows switches, choices, the field in use and one name in the address', async () => {
+    await setLook({ compact: true });
+    await app.send('Emulation.setEmulatedMedia', { features: [{ name: 'forced-colors', value: 'active' }] });
+    try {
+      await app.type('#address-bar', 'kuzgun://settings');
+      await app.enter();
+      await app.waitFor('[data-testid="settings"] nav button');
+      await app.evaluate(`document.querySelectorAll('[data-testid=settings] nav button')[2].click()`);
+      const seen = await until('the switches', () =>
+        app.evaluate(`(() => {
+          const css = (e) => getComputedStyle(e);
+          const all = [...document.querySelectorAll('.kz-switch:not(:disabled)')];
+          const [on, off] = ['true', 'false'].map((v) => all.find((e) => e.getAttribute('aria-checked') === v));
+          if (!on || !off) return null;
+          const search = document.querySelector('[data-testid=settings] input[type=search]');
+          search.focus();
+          const way = document.querySelector('[data-way]:has(input:checked)');
+          return {
+            lines: [on, off].map((e) => css(e).outlineStyle),
+            fills: [on, off].map((e) => css(e).backgroundColor),
+            knobs: [on, off].map((e) => css(e.firstElementChild).backgroundColor),
+            search: css(search).outlineStyle,
+            way: way && [css(way).outlineStyle, css(way.querySelector('.bg-accent')).backgroundColor, css(way).backgroundColor],
+            under: css(document.getElementById('address-bar')).color,
+          };
+        })()`),
+      );
+      assert.deepEqual(seen.lines, ['solid', 'solid']);
+      assert.notEqual(seen.fills[0], seen.fills[1], 'on and off differ');
+      seen.knobs.forEach((k, n) => assert.notEqual(k, seen.fills[n], 'the knob is seen on its ground'));
+      assert.equal(seen.search, 'solid', 'the field in use is outlined');
+      assert.equal(seen.way[0], 'solid');
+      assert.notEqual(seen.way[1], seen.way[2], 'the chosen way has its dot');
+      assert.match(seen.under, /, 0\)$/, 'the address under the name of the page is not drawn');
+      await shot('forced-colors');
+    } finally {
+      await app.send('Emulation.setEmulatedMedia', { features: [] });
+    }
+  });
 });
