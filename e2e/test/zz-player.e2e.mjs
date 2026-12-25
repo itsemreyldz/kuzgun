@@ -101,6 +101,12 @@ for (const [name, twoRows, port] of [['single', false, 9391], ['classic', true, 
       await go('film?mute=1');
       await start();
       await until('the button', offered, { timeout: 9000 });
+      // The engine reports sound only: such a page says itself that it is being watched, and is not put to rest.
+      const look = async () => app.call('pane_float', { id: await active(), what: 'look' });
+      assert.equal(await look(), 'playing');
+      await read('(film.pause(), true)');
+      assert.equal(await look(), 'none');
+      await read('(film.play(), true)');
       await read(`(history.pushState(null, '', '/film?mute=2'), true)`);
       await until('the button for the new address', offered, { timeout: 6000 });
       await app.click(KEY);

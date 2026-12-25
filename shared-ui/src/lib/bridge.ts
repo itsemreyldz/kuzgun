@@ -300,7 +300,7 @@ export const bridge = {
   onPaneEvent: (cb: (e: PaneEvent) => void): Promise<UnlistenFn> => listen<PaneEvent>('kuzgun://pane', (e) => cb(e.payload)),
   /** Back / forward / reload inside one page webview. */
   paneHistory: (id: string, action: 'back' | 'forward' | 'reload') => call<void>('pane_history', { id, action }),
-  paneFloat: (id: string, what: 'on' | 'off' | 'end' | 'look') => call<'on' | 'off' | 'none' | 'refused' | 'closed' | 'back'>('pane_float', { id, what }),
+  paneFloat: (id: string, what: 'on' | 'off' | 'end' | 'look') => call<'on' | 'off' | 'none' | 'refused' | 'closed' | 'back' | 'playing'>('pane_float', { id, what }),
   /** The small player of a page: only look, press (out or back), or one video by its number. */
   panePlayer: (id: string, film: number | null, look = false) => call<PlayerAnswer>('pane_player', { id, film, look }),
   panesAudible: () => call<string[]>('panes_audible'),

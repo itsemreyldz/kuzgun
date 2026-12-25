@@ -112,10 +112,10 @@ describe('small player', () => {
     expect(b.paneFloat).toHaveBeenCalledWith('a', 'end');
   });
 
-  it('keeps a page awake while the user watches its video in the small player', async () => {
+  it.each(['on', 'playing'] as const)('keeps a page awake while its video plays, in the small player or silently in the page (%s)', async (where) => {
     const old = Date.now() - 10 * 60 * 60_000;
     show([tab('a'), tab('b', { lastActive: old, muted: true }), tab('c', { lastActive: old })], { memory_saver: true });
-    b.paneFloat.mockImplementation((async (id: string) => (id === 'b' ? 'on' : 'none')) as typeof bridge.paneFloat);
+    b.paneFloat.mockImplementation((async (id: string) => (id === 'b' ? where : 'none')) as typeof bridge.paneFloat);
     b.paneSuspend.mockResolvedValue(true);
     expect(Date.now() - old).toBeGreaterThan(SUSPEND_AFTER_MS);
     await ui().suspendIdleTabs();
