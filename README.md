@@ -19,7 +19,7 @@ An open-source browser for Windows that keeps bookmarks, history and passwords i
 </div>
 
 <!-- status:start -->
-> **Status.** The stable version is **KUZGUN Lykia (3.0.2)**.
+> **Status.** The stable version is **KUZGUN Lykia (3.0.3)**.
 <!-- status:end -->
 
 ## Why KUZGUN?
@@ -125,12 +125,13 @@ npm --prefix e2e run all
 - Some audio and video conversions need FFmpeg on your computer.
 - A forgotten master password cannot be recovered unless you made recovery shares beforehand.
 - Opening without a password (Standard use) means that anyone who can use your Windows account can open KUZGUN too. If that account or the computer changes, you need a recovery code made beforehand, or the password if the vault has one. The portable version always asks for a password.
-- An unexpected exit and slow opening of YouTube were each reported by one person and could not be reproduced. They stay open; the list is in [docs/ACIK-GOREVLER.md](docs/ACIK-GOREVLER.md) (Turkish).
+- An unexpected exit that one person reported could not be reproduced. Why addresses were lost on YouTube was found and fixed in 3.0.3; whether the person who reported slow opening had the same cause is not confirmed. What stays open is in [docs/ACIK-GOREVLER.md](docs/ACIK-GOREVLER.md) (Turkish).
 - The engine's SmartScreen address check is off so that addresses are not sent to Microsoft; you therefore do not get its warnings about harmful sites.
+- In long sessions with very many pages, Windows' text input (`ctfmon`) can gather memory, which signing out of Windows frees. Settings › Performance › Page drawing › Automatic prevents it on most computers; the limits of Optimized are listed there.
 
 ## Roadmap
 
-Intentions, without dates: a Windows code-signing certificate, an independent review of the encryption, a permanent Android signing key with tests on more devices, and trials with people who use screen readers.
+Intentions, without dates: a Windows code-signing certificate, an independent review of the encryption, a permanent Android signing key with tests on more devices, trials with people who use screen readers (and then the page drawing that gathers less memory as the default), and trials with a pen. Smaller known work is in [docs/ACIK-GOREVLER.md](docs/ACIK-GOREVLER.md) (Turkish).
 
 ## Contributing
 
