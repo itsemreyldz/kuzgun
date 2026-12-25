@@ -687,14 +687,24 @@ section:has(> .kz-stats) {
   -webkit-backdrop-filter: blur(var(--kz-glass-blur)) saturate(165%);
   backdrop-filter: blur(var(--kz-glass-blur)) saturate(165%);
   border: 1px solid color-mix(in srgb, #fff 13%, transparent);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 13%), 0 10px 30px -12px rgb(4 12 28 / 45%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 13%), 0 var(--kz-cast) rgb(4 12 28 / 45%);
 }
 :root {
   --kz-thin: 0.26;
+  /* Down, blur, spread. Down + 1.5 x blur + spread is how far the shadow is drawn, and it ends before the next sheet of glass: where
+     it reached one, the engine painted that strip of glass twice whenever the sheet above changed. 24px lie between sheets, 14 between modules. */
+  --kz-cast: 6px 18px -10px;
+}
+.kz-modules {
+  --kz-cast: 4px 12px -9px;
+}
+/* This one stands alone. */
+.kz-pane {
+  --kz-cast: 10px 30px -13px;
 }
 :root[data-mode='light'] :is(.kz-pane, [data-picture] :is(.kz-shelf, .kz-resume, .kz-over, .kz-module, .kz-search), .kz-edit) {
   border-color: rgb(255 255 255 / 62%);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 80%), 0 10px 30px -14px rgb(20 50 70 / 30%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 80%), 0 var(--kz-cast) rgb(20 50 70 / 30%);
 }
 /* On thin glass the quieter inks step up: what lies behind may be of any light. */
 :is(.kz-pane, [data-picture] :is(.kz-shelf, .kz-resume, .kz-module), [data-testid='start-page'] > .kz-edit) .text-ink-faint,

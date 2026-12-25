@@ -321,6 +321,8 @@ QuickJS ve wasmi), `sdk.rs` (paket ve mağaza komutları), `launcher.rs` (Alt+Sp
 
 ### 3.0.3'te eklenenler (her biri gerçek bir hatadan veya bir kararından)
 
+* Yeni sekmede bir camın gölgesi komşu cama değmez (`--kz-cast`; aşağı + 1,5 × bulanıklık + yayılma < aradaki boşluk, testi var): değerse motor, üstteki değiştikçe
+  o şeridi iki kez boyar.
 * Sayfanın iletisi sayfanın **kendi yerinde** gezinme olarak gönderilmez: süren gezinmeyi iptal eder (YouTube'da adres kayboluyordu) ve kaydedilmemiş
   yazısı olan site "Siteden ayrılınsın mı?" diye sorar. İleti `target=_blank` ile yeni pencere ister; kabuk açmadan dinler (`Hooks.message`).
 * Motor, gezinme başladıktan sonra sayfaya verilen betiği o gezinme bitene dek bekletir: sayfaya bir şey söylenecekse gezinmeden önce söylenir.

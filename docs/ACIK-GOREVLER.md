@@ -42,8 +42,6 @@ Yüksek karşıtlık, motorun kendi benzetimiyle sınandı; Windows'un gerçek k
 
 * **Ödeme adresi bekçisi** (`z-page`): test bir kez kaldı. 643 denemede (yük altında ve yeni açılmış sayfada, iki derlemeyle) kayıp yok. Neden bilinmiyor;
   test yeniden kalırsa panonun mu bildirimin mi eksik olduğunu söyler.
-* **Rafın üstündeki koyu şerit** (yeni sekme, "dağ" duvar kâğıdı, koyu): buzlu camın üst 19 satırı bir resimde iki kat koyu çizildi. 62 yeni açılışta (iki
-  sürüm) ve sonraki tam resim turunda (açık ve koyu) görülmedi. Motorun kısmi çizimine benziyor, gösterilmedi.
 
 ## 5. Bilerek bırakılanlar
 
