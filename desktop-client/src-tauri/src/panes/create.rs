@@ -9,10 +9,14 @@ pub(super) const PANE_SCRIPT: &str = r#"
   const TOKEN = '__TOKEN__';
   // Capture what we need now so later page scripts cannot observe or tamper with it.
   const createEl = Document.prototype.createElement, setAttr = Element.prototype.setAttribute, click = HTMLElement.prototype.click;
+  // Asked for as a new window: in the page's own place it would end a navigation under way, and a page with unsaved
+  // text would ask whether to leave. The shell opens nothing.
   const send = (name, query) => {
     try {
       const a = createEl.call(document, 'a');
       setAttr.call(a, 'href', 'kuzgun-cmd://' + TOKEN + '/' + name + (query ? '?' + query : ''));
+      setAttr.call(a, 'target', '_blank');
+      setAttr.call(a, 'rel', 'noopener');
       click.call(a);
     } catch (_) { /* best effort */ }
   };
@@ -58,13 +62,14 @@ pub(super) const PANE_SCRIPT: &str = r#"
   }, true);
 
   // Fingerprint probes reported by the guard script → X-Ray (batched).
-  const queue = []; let flushTimer = null;
-  const flush = () => { flushTimer = null; if (queue.length) send('fp', 'd=' + encodeURIComponent(JSON.stringify(queue.splice(0, 50)))); };
+  const queue = []; let flushTimer = null, pause = 300;
+  // A page that goes on probing is reported in ever larger batches.
+  const flush = () => { flushTimer = null; pause = Math.min(pause * 2, 4800); if (queue.length) send('fp', 'd=' + encodeURIComponent(JSON.stringify(queue.splice(0, 50)))); };
   try {
     Object.defineProperty(window, '__KUZGUN_FP__', {
       value: (api, href) => {
         if (queue.length < 200) queue.push([String(api).slice(0, 64), String(href).slice(0, 512)]);
-        if (flushTimer === null) flushTimer = setTimeout(flush, 300);
+        if (flushTimer === null) flushTimer = setTimeout(flush, pause);
       },
     });
   } catch (_) { /* already defined */ }
@@ -150,6 +155,7 @@ pub(super) fn handle_navigation(
                     e.committed = url.to_string();
                     e.url = e.committed.clone();
                     e.blocked = None;
+                    e.turn = e.turn.wrapping_add(1);
                 }
                 emit(app, &PaneEvent::Location { id: id.to_string(), url: url.to_string() });
             }
@@ -269,6 +275,8 @@ pub(super) fn create_pane(
     let nav_entries = state.panes.entries.clone();
     let nav_id = id.to_string();
     let nav_token = token.clone();
+    #[cfg(windows)]
+    let page_token = token.clone();
     let nav_shield = state.shield.clone();
     let nav_guards = state.panes.guards.clone();
 
@@ -344,7 +352,12 @@ pub(super) fn create_pane(
         let popup_app = app.clone();
         let popup_shield = state.shield.clone();
         let popup_id = id.to_string();
+        let (said_entries, said_token, said_guards) = (state.panes.entries.clone(), token.clone(), state.panes.guards.clone());
         builder = builder.on_new_window(move |u, _| {
+            if u.scheme() == CMD_SCHEME {
+                handle_navigation(&popup_app, &said_entries, &popup_id, &said_token, &popup_shield, &said_guards, &u);
+                return tauri::webview::NewWindowResponse::Deny;
+            }
             // These engines already require a user gesture for new windows.
             if let Popup::OpenTab(url) = popup_decision(u.as_str(), "", true, cfg!(debug_assertions), &popup_shield) {
                 emit(&popup_app, &PaneEvent::OpenTab { behind: take_middle(&popup_id), id: popup_id.clone(), url });
@@ -359,7 +372,7 @@ pub(super) fn create_pane(
         wv.hide().map_err(|e| e.to_string())?;
     }
     #[cfg(windows)]
-    install_hooks(app, state, id, url, (private || own.is_some(), crate::holding::is_ephemeral(private, container, tunnel)), setup.identity, &wv)?;
+    install_hooks(app, state, (id, page_token), url, (private || own.is_some(), crate::holding::is_ephemeral(private, container, tunnel)), setup.identity, &wv)?;
     Ok(())
 }
 
@@ -367,7 +380,7 @@ pub(super) fn create_pane(
 pub(super) fn install_hooks(
     app: &AppHandle,
     state: &AppState,
-    id: &str,
+    (id, token): (&str, String),
     url: &str,
     (private, ephemeral): (bool, bool),
     identity: Option<HardwareProfile>,
@@ -386,6 +399,9 @@ pub(super) fn install_hooks(
     let refused_entries = state.panes.entries.clone();
     let refused_id = id.to_string();
     let kept_id = id.to_string();
+    let (stayed_app, stayed_entries, stayed_id) = (app.clone(), state.panes.entries.clone(), id.to_string());
+    let (said_app, said_entries, said_id) = (app.clone(), state.panes.entries.clone(), id.to_string());
+    let (said_shield, said_guards) = (state.shield.clone(), state.panes.guards.clone());
     let (permit_app, permit_id) = (app.clone(), id.to_string());
     let hooks = crate::webview2::Hooks {
         id: id.to_string(),
@@ -426,13 +442,19 @@ pub(super) fn install_hooks(
             emit(&event_app, &event)
         }),
         document_kept: Box::new(move |document| {
-            // One count for the whole run: a pane made anew never starts behind the interface.
-            static MARKS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-            let mark = MARKS.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+            let mark = leaving::next_mark();
             if let Some(e) = kept_entries.lock().get_mut(&kept_id) {
                 e.keep_document(document, mark);
             }
             mark
+        }),
+        stayed: Box::new(move || leaving::ended(&stayed_app, &stayed_entries, &stayed_id)),
+        message: Box::new(move |url| {
+            let Some(url) = Url::parse(url).ok().filter(|u| u.scheme() == CMD_SCHEME) else { return false };
+            if url.host_str() == Some(token.as_str()) {
+                handle_navigation(&said_app, &said_entries, &said_id, &token, &said_shield, &said_guards, &url);
+            }
+            true
         }),
         shield_changed: Box::new(move || crate::shield_changed(&shield_app)),
         downloads_changed: Box::new(move || crate::downloads_changed(&download_app)),

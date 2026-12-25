@@ -55,7 +55,7 @@ use transfers::*;
 pub use transfers::{pause_download, release_download};
 mod pageops;
 use pageops::*;
-pub use pageops::{reload, empty, on_devtools_event, print_pdf, try_suspend, page_process, process_memory, set_muted, evaluate, devtools, set_force_dark, capture_png, set_memory_low, is_playing_audio, favicon, list_processes, prefer_light, process_time};
+pub use pageops::{reload, title, empty, on_devtools_event, print_pdf, try_suspend, page_process, process_memory, set_muted, evaluate, devtools, set_force_dark, capture_png, set_memory_low, is_playing_audio, favicon, list_processes, prefer_light, process_time};
 
 #[link(name = "user32")]
 extern "system" {
@@ -91,6 +91,10 @@ pub struct Hooks {
     pub emit: Box<dyn Fn(PaneEvent) + Send>,
     /// A navigation turned out not to replace the document (it became a download).
     pub document_kept: Box<dyn Fn(String) -> u32 + Send>,
+    /// The last navigation ended without a new page.
+    pub stayed: Box<dyn Fn() + Send>,
+    /// Whether a window asked for at this address is a message of the page to the shell; if so it was heard.
+    pub message: Box<dyn Fn(&str) -> bool + Send>,
     /// The shield logged something new.
     pub shield_changed: Box<dyn Fn() + Send>,
     pub downloads_changed: Box<dyn Fn() + Send>,
@@ -369,6 +373,9 @@ unsafe fn popups(core: &ICoreWebView2, hooks: &Shared) -> windows_core::Result<(
             let mut user = BOOL::default();
             args.IsUserInitiated(&mut user)?;
             let url = wide_string(|p| args.Uri(p))?;
+            if (hooks.message)(&url) {
+                return Ok(());
+            }
             let top = (hooks.top_url)();
             // VK_CONTROL and VK_SHIFT as they are now: the page, not this window, has the keyboard.
             let held = |vk: i32| GetAsyncKeyState(vk) < 0;

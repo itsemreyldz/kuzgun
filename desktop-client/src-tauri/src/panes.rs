@@ -16,9 +16,9 @@
 //! * [`decide_navigation`] additionally refuses every navigation to the app's
 //!   own origin (`tauri.localhost`, the dev server, …) so a page can never
 //!   turn itself into a "local" origin, and applies the shield to documents.
-//! * Pages talk to the shell through a per-pane secret navigation to a
-//!   private scheme (`kuzgun-cmd://<token>/…`) that is intercepted and
-//!   cancelled; no IPC is exposed to them.
+//! * Pages talk to the shell by asking for a new window at a private address
+//!   with a per-pane secret (`kuzgun-cmd://<token>/…`), which never opens; no
+//!   IPC is exposed to them.
 //! * On Windows a pane is born empty, gets its engine hooks (request blocking,
 //!   downloads, popups — see `webview2.rs`) and only then loads its URL.
 
@@ -49,6 +49,7 @@ use tauri::{
 
 #[cfg(windows)]
 mod session;
+mod leaving;
 mod route;
 mod sites;
 mod rules;

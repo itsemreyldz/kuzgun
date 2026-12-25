@@ -119,10 +119,28 @@ pub fn set_muted(platform: &PlatformWebview, muted: bool) {
     };
 }
 
+pub fn title(platform: &PlatformWebview) -> Option<String> {
+    // SAFETY: called by `with_webview` on the owning thread.
+    unsafe { platform.controller().CoreWebView2().and_then(|core| wide_string(|p| core.DocumentTitle(p))).ok() }
+}
+
 pub(super) unsafe fn load_state(core: &ICoreWebView2, hooks: &Shared) -> windows_core::Result<()> {
     let hooks = hooks.clone();
     let first = Cell::new(true);
+    // The navigation begun last: only its end says that the page stays.
+    let latest = std::rc::Rc::new(Cell::new(0u64));
+    let begun = latest.clone();
     let mut token = 0i64;
+    core.add_NavigationStarting(
+        &webview2_com::NavigationStartingEventHandler::create(Box::new(move |_, args| {
+            let Some(args) = args else { return Ok(()) };
+            let mut id = 0;
+            args.NavigationId(&mut id)?;
+            begun.set(id);
+            Ok(())
+        })),
+        &mut token,
+    )?;
     core.add_NavigationCompleted(
         &NavigationCompletedEventHandler::create(Box::new(move |webview, args| {
             let (Some(webview), Some(args)) = (webview, args) else { return Ok(()) };
@@ -138,6 +156,11 @@ pub(super) unsafe fn load_state(core: &ICoreWebView2, hooks: &Shared) -> windows
             match load_error_code(status).filter(|_| !ok.as_bool()) {
                 Some(code) => (hooks.emit)(PaneEvent::LoadError { id: hooks.id.clone(), url, code: code.into() }),
                 None => (hooks.emit)(PaneEvent::Loaded { id: hooks.id.clone() }),
+            }
+            let mut id = 0;
+            args.NavigationId(&mut id)?;
+            if !ok.as_bool() && latest.get() == id {
+                (hooks.stayed)();
             }
             // Drop the about:blank entry so "back" never lands on an empty page.
             if first.replace(false) {

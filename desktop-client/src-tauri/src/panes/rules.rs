@@ -329,6 +329,8 @@ pub struct PaneEntry {
     pub rect: Option<PaneRect>,
     /// Mark of the last navigation that did not replace the document.
     pub kept: u32,
+    /// Goes up with every navigation, so what is found out later about one is not taken for news of the next.
+    pub turn: u32,
 }
 
 impl PaneEntry {
@@ -338,6 +340,12 @@ impl PaneEntry {
         self.url = document.clone();
         self.committed = document;
         self.kept = mark;
+    }
+
+    /// The address shown is that of a navigation that brought no page, and the pane still is at `here`.
+    /// Not while the interface wants another address, or a warning about one is shown.
+    pub fn strayed_from(&self, here: &str) -> bool {
+        is_page_url(here) && self.blocked.is_none() && self.url == self.committed && self.committed != here
     }
 }
 
@@ -427,6 +435,7 @@ pub fn commit(entries: &mut HashMap<String, PaneEntry>, op: &Op) {
                     shown: *show,
                     rect: Some(*rect),
                     kept: 0,
+                    turn: 0,
                 },
             );
         }
@@ -434,6 +443,7 @@ pub fn commit(entries: &mut HashMap<String, PaneEntry>, op: &Op) {
             if let Some(e) = entries.get_mut(id) {
                 e.url = url.clone();
                 e.blocked = None;
+                e.turn = e.turn.wrapping_add(1);
             }
         }
         Op::Place { id, rect } => {
