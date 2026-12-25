@@ -150,7 +150,7 @@ pub(crate) fn installs_itself(state: &AppState) -> bool {
     if std::env::var_os("KUZGUN_E2E_UPDATE_RUN").is_some() {
         return true;
     }
-    !state.portable
+    !state.portable && !state.guest
 }
 
 async fn look(app: &AppHandle, state: &AppState) -> CmdResult<Option<Offer>> {

@@ -61,7 +61,8 @@ pub fn rearm(app: &AppHandle) {
     stop();
     let generation = GENERATION.load(Ordering::SeqCst);
     let state = app.state::<AppState>();
-    let Some(limit) = state.with_vault(|v| Ok(limit_ms(v.data().settings.auto_lock))).ok().flatten() else {
+    // A vault that opens by itself gains nothing from closing by itself.
+    let Some(limit) = state.with_vault(|v| Ok((!crate::usage::is_standard(v.dir())).then(|| limit_ms(v.data().settings.auto_lock)).flatten())).ok().flatten() else {
         return;
     };
     let app = app.clone();
@@ -141,7 +142,7 @@ pub fn forget(dir: &Path) {
 pub fn after_unlock(state: &AppState, refresh: bool) {
     let _ = state.with_vault(|v| {
         if v.dir() != state.vault_dir() { return Ok(()); }
-        if v.data().settings.auto_lock != AutoLock::Session || (refresh && seal(v).is_err()) {
+        if v.data().settings.auto_lock != AutoLock::Session || crate::usage::is_standard(v.dir()) || (refresh && seal(v).is_err()) {
             forget(v.dir());
         }
         Ok(())
@@ -171,6 +172,8 @@ pub async fn session_unlock(app: AppHandle, state: State<'_, AppState>) -> CmdRe
     crate::shred::wipe_all(&app, &state).await;
     Ok(out)
 }
+
+pub(crate) use dpapi::{protect, unprotect};
 
 #[cfg(windows)]
 mod dpapi {

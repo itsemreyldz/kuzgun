@@ -89,7 +89,7 @@ pub(crate) async fn download_save(app: AppHandle, state: State<'_, AppState>, id
     crate::holding::mine(&state, id)?;
     // Portable mode leaves nothing on the host machine.
     let folder = if state.portable {
-        state.data_dir.join("Downloads")
+        state.home_dir.join("Downloads")
     } else {
         app.path().download_dir().map_err(CmdError::internal)?
     };
@@ -300,7 +300,9 @@ pub(crate) async fn session_clear(app: AppHandle, state: State<'_, AppState>, cl
 /// they match what the UI wants. Idempotent. `async` on purpose: creating a
 /// webview waits for the main thread, which a synchronous command would block.
 #[tauri::command]
-pub(crate) async fn panes_sync(app: AppHandle, state: State<'_, AppState>, panes: Vec<panes::PaneSpec>) -> CmdResult<()> {
+pub(crate) async fn panes_sync(app: AppHandle, state: State<'_, AppState>, mut panes: Vec<panes::PaneSpec>) -> CmdResult<()> {
+    // Every page of a guest is private, whatever the interface says.
+    panes.iter_mut().filter(|_| state.guest).for_each(|p| p.private = true);
     panes::sync(&app, &state, panes)
 }
 

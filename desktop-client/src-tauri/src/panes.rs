@@ -201,7 +201,7 @@ pub fn webview(app: &AppHandle, id: &str) -> Option<tauri::Webview> {
 /// the same profile).
 fn page_profile<R: tauri::Runtime>(builder: WebviewBuilder<R>, state: &AppState) -> WebviewBuilder<R> {
     let builder = builder.additional_browser_args(&state.browser_args).browser_extensions_enabled(state.extensions_on);
-    if state.portable {
+    if state.own_engine_folder() {
         builder.data_directory(state.data_dir.join("webview"))
     } else {
         builder

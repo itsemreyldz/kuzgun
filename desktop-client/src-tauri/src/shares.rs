@@ -17,6 +17,7 @@ pub(crate) fn forget_password_copies(dir: &Path) {
     let _ = fs::remove_file(dir.join(shares::FILE));
     let _ = fs::remove_file(dir.join(quick_unlock::FILE));
     crate::autolock::forget(dir);
+    crate::usage::forget(dir);
 }
 
 /// Of the open vault, or of the main one while locked.
