@@ -213,10 +213,6 @@ export default function ExtensionsDrawer() {
         <Button className="w-full" onClick={() => useUI.getState().setPanel('addons')}>
           {tx('Yerleşik eklentiler')}
         </Button>
-        <section className="rounded-lg border border-dashed border-line-strong p-3" aria-label={tx('Eklenti mağazası')}>
-          <p className="text-[13px] font-semibold">{tx('Eklenti Mağazası Geliştiriliyor (Yakında)')}</p>
-          <p className="mt-1 text-xs text-ink-dim">{tx('Şimdilik bir eklentiyi aşağıdan, bilgisayarınızdaki klasör veya arşivden yükleyebilirsiniz.')}</p>
-        </section>
         <Switch
           label={tx('Eklenti desteği')}
           description={tx('Manifest V3 eklentileri, yalnız sizin yükledikleriniz')}
@@ -252,7 +248,7 @@ export default function ExtensionsDrawer() {
         )}
       </div>
       <p className="border-t border-line p-3 text-xs text-ink-dim">
-        {tx('Eklentiler kasaya ve arayüze erişemez, gizli sekmede çalışmaz. Bazı Chrome özellikleri yoktur; sayfayı yenileyin.')}
+        {tx('Eklentiler kasaya ve arayüze erişemez, gizli sekmede çalışmaz. Bazı Chrome özellikleri desteklenmez.')}{' '}{tx('Bir eklentiyi açıp kapatınca sayfayı yenileyin.')}
       </p>
     </Drawer>
   );

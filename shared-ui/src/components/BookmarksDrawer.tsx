@@ -180,7 +180,7 @@ function Cards({ items, folders, editing }: { items: Bookmark[]; folders: string
                 <Monogram site={b} className="aspect-[8/5] w-full text-2xl" />
               )}
               <span className="block truncate px-2 pt-1.5 text-[13px]">{b.title}</span>
-              <span className="line-clamp-2 min-h-[1.9rem] px-2 pb-1.5 text-[11px] text-ink-dim">{b.note || shortUrl(b.url)}</span>
+              <span className="mx-2 mb-1.5 line-clamp-2 min-h-[1.9rem] [overflow-wrap:anywhere] text-[11px] text-ink-dim">{b.note || shortUrl(b.url)}</span>
             </button>
             <IconButton
               label={tx('{0} yer imini düzenle', b.title)}

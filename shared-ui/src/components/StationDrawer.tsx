@@ -9,7 +9,7 @@ import { errorText } from '../i18n';
 import { convertImage, sizeText, stem, toBase64 } from '../lib/files';
 import { Button, Drawer, Field, inputClass } from './ui';
 
-const heading = 'telemetry mb-1 mt-4 text-ink-dim';
+const heading = 'mb-1 mt-4 text-xs font-semibold text-ink';
 
 const toast = (text: string) => useUI.setState({ toast: text });
 const report = (e: unknown) => {

@@ -114,8 +114,6 @@ const part: Dictionary = {
   "Hava durumu": "Météo",
   "Ana parolanızı belirleyin": "Définissez votre mot de passe maître",
   "Parola yalnızca bu cihazda kullanılır.": "Le mot de passe n’est utilisé que sur cet appareil.",
-  "Kurtarma yolu yoktur": "Aucune récupération n’est possible",
-  "— kaybederseniz kasa açılamaz.": "— si vous le perdez, le coffre ne s’ouvrira plus.",
   "En az 10 karakter. Uzun bir cümle en iyisidir.": "Au moins 10 caractères. Une longue phrase est idéale.",
   "Parolayı doğrulayın": "Confirmez le mot de passe",
   "Parolalar eşleşmiyor.": "Les mots de passe diffèrent.",

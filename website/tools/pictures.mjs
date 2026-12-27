@@ -13,7 +13,7 @@ const LOOKS = { light: ['porcelain', 'glacier', 'lavender', 'champagne', 'rose_q
 const [, , , onlyLang, onlyLook] = process.argv;
 for (const lang of onlyLang ? [onlyLang] : ['tr', 'en']) {
   for (const look of onlyLook ? [onlyLook] : ['light', 'dark']) {
-    const wanted = { hero: [960, 1600, 2400], split: [960, 1600], shield: [960, 1600], lock: [960, 1600], 'update-ready': [960, 1600] };
+    const wanted = { hero: [960, 1600, 2400], split: [960, 1600], shield: [960, 1600], lock: [960, 1600], 'update-ready': [960, 1600], player: [960, 1600] };
     for (const name of GALLERY) wanted[name] = [960, 1600];
     for (const name of LOOKS[look]) wanted[`look-${name}`] = [1600];
     for (const name of ['snow', 'rain', 'sakura', 'aurora']) wanted[`scene-${name}`] = [1600];

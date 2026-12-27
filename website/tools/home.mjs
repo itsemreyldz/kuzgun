@@ -56,8 +56,8 @@ export function home(lang, release) {
   const faq = (q, ...a) => `<details><summary>${q}</summary>${a.map((x) => `<p>${x}</p>`).join('')}</details>`;
 
   return `<section class="hero">
-<h1>${t('Tarayıcın sana ait.', 'Your browser belongs to you.')}</h1>
-<p class="lead">${t('Sekmelerini düzenle, görünümünü seç ve kasanı kendi cihazında yönet.', 'Arrange your tabs, choose how it looks and keep your vault on your own device.')}</p>
+<h1>${t('Alan senin.', 'The space is yours.')}</h1>
+<p class="lead">${t('Windows için açık kaynaklı tarayıcı. Düzenini sen seçersin, kasan kendi cihazında kalır.', 'An open-source browser for Windows. You choose the layout, and your vault stays on your own device.')}</p>
 <p class="actions">${out
     ? `<a class="button primary" href="#indir">${t('KUZGUN Lykia’yı indir', 'Download KUZGUN Lykia')}</a><a class="button" href="#yenilikler">${t('Yenilikleri gör', 'See what’s new')}</a>`
     : `<a class="button primary" href="#indir">${t('Kararlı sürümü indir', 'Download the stable version')}</a><a class="button" href="#yenilikler">${t('Lykia ön izlemesini keşfet', 'Explore the Lykia preview')}</a>`}</p>
@@ -79,6 +79,14 @@ export function home(lang, release) {
 <p>${t('Kalkan açık gelir. Listesindeki reklam ve izleyici isteklerini, cihazından çıkmadan durdurur ve kaçını durdurduğunu adres alanında söyler.', 'Shield is on from the start. It stops the ad and tracker requests on its list before they leave your device, and the address field tells you how many.')}</p>
 <p>${t('Bir site bozulursa yalnız o site için gevşetirsin. Gizli sekme, geçmişe ve oturuma hiçbir şey yazmaz.', 'If a site breaks, you ease it for that site alone. A private tab writes nothing to history or the session.')}</p>
 <p class="quiet">${t('Kalkan ve gizli sekme seni anonim yapmaz: IP adresin sitelere görünür.', 'Neither makes you anonymous: sites still see your IP address.')}</p></div>
+</section>
+
+<section class="story side update" aria-labelledby="h-player">
+<div class="words"><h2 id="h-player">${t('Video yanında gelsin', 'Take the video with you')}</h2>
+<p>${t('Küçük oynatıcı düğmesi videonun yanında durur. Bastığında aynı video, baştan yüklenmeden ayrı bir pencerede sürer.', 'The small player button sits next to the video. Press it and the same video goes on in a window of its own, without loading again.')}</p>
+<ul class="plain"><li>${t('Yerini ve boyutunu hatırlar', 'Remembers its place and size')}</li><li>${t('Üstte kalsın mı, sen seçersin', 'Stays on top only if you want it to')}</li><li>${t('Tek düğmeyle geldiği sekmeye döner', 'One button leads back to its tab')}</li></ul>
+<p class="quiet">${t('Korumalı yayınlarda ve izin vermeyen sitelerde çalışmayabilir.', 'It may not work with protected streams or on sites that do not allow it.')}</p></div>
+<figure>${pic('player', t('Bir sayfanın üstünde küçük oynatıcı penceresi', 'The small player window over a page'), { sizes: '(min-width: 900px) 700px, 94vw' })}</figure>
 </section>
 
 <section class="story vault" aria-labelledby="h-vault">

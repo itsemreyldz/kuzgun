@@ -2,16 +2,19 @@
 
 use super::{keep, placed, Rect, APP_ID, KEPT, PORTABLE, PRESSED};
 use parking_lot::Mutex;
-use std::{sync::atomic::Ordering, time::Instant};
+use std::{
+    sync::atomic::Ordering,
+    time::{Duration, Instant},
+};
 use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2;
 use windows::Win32::{
-    Foundation::{HWND, LPARAM, POINT, RECT, WPARAM},
+    Foundation::{CloseHandle, HANDLE, HWND, LPARAM, RECT, WAIT_TIMEOUT, WPARAM},
     Graphics::Gdi::{GetMonitorInfoW, MonitorFromRect, MONITORINFO, MONITOR_DEFAULTTONEAREST},
     Storage::EnhancedStorage::PKEY_AppUserModel_ID,
     System::{
         Com::{CoCreateInstance, CoInitializeEx, CoUninitialize, StructuredStorage::PROPVARIANT, CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED},
         LibraryLoader::GetModuleHandleW,
-        Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION},
+        Threading::{OpenProcess, WaitForSingleObject, PROCESS_SYNCHRONIZE},
     },
     UI::{
         Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK},
@@ -25,24 +28,60 @@ use windows_core::{HSTRING, PCWSTR};
 /// The icon group the build puts into the program.
 const ICON: PCWSTR = PCWSTR(32512 as *const u16);
 
-/// A window of the engine that is the small player, and whether the user was last in it.
+/// Closing the player hands the front to another window, and Windows may tell of that first.
+const HANDOVER: Duration = Duration::from_millis(400);
+
+/// A window of the engine that is the small player.
 struct Player {
     window: isize,
+    /// Whether it is the window the user is in, and when it stopped being that.
     front: bool,
+    left: Option<Instant>,
+}
+
+/// An engine process and what listens to it. Its handle stays open, so Windows cannot give its number to a stranger
+/// whose windows would then be taken for ours.
+struct Engine {
+    pid: u32,
+    process: isize,
+    hooks: [isize; 2],
 }
 
 static PLAYERS: Mutex<Vec<Player>> = Mutex::new(Vec::new());
 /// Engine processes already followed. One serves the interface and the pages; another account or a tunnel has its own.
-static FOLLOWED: Mutex<Vec<(u32, [isize; 3])>> = Mutex::new(Vec::new());
+static FOLLOWED: Mutex<Vec<Engine>> = Mutex::new(Vec::new());
+/// Hears which window of any program comes to the front, only while a small player is open.
+static FRONT: Mutex<Option<isize>> = Mutex::new(None);
+/// KUZGUN's icon by size, loaded once each and kept: windows go on using the handle.
+static ICONS: Mutex<Vec<(i32, isize)>> = Mutex::new(Vec::new());
 
 pub(super) fn name_this_process() {
     // SAFETY: a plain call with a static string, made before any window exists.
     let _ = unsafe { SetCurrentProcessExplicitAppUserModelID(&HSTRING::from(APP_ID)) };
 }
 
-fn alive(pid: u32) -> bool {
-    // SAFETY: the handle is closed at once.
-    unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).map(|h| windows::Win32::Foundation::CloseHandle(h)).is_ok() }
+fn unhook(hook: isize) {
+    // SAFETY: every hook is made and removed on the main thread.
+    let _ = unsafe { UnhookWinEvent(HWINEVENTHOOK(hook as *mut _)) };
+}
+
+fn hook(from: u32, to: u32, pid: u32) -> isize {
+    // SAFETY: `on_event` lives as long as the program; the events are queued to this thread.
+    unsafe { SetWinEventHook(from, to, None, Some(on_event), pid, 0, WINEVENT_OUTOFCONTEXT) }.0 as isize
+}
+
+/// The front is followed for every program while there is a player: leaving it for another program is news too.
+fn follow_front() {
+    let wanted = !PLAYERS.lock().is_empty();
+    let mut front = FRONT.lock();
+    match *front {
+        None if wanted => *front = Some(hook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, 0)),
+        Some(old) if !wanted => {
+            unhook(old);
+            *front = None;
+        }
+        _ => {}
+    }
 }
 
 /// Hear of the windows this page's engine opens. Called on the main thread, whose message loop delivers the news.
@@ -53,31 +92,26 @@ pub fn follow(core: &ICoreWebView2) {
         return;
     }
     let mut followed = FOLLOWED.lock();
-    if followed.iter().any(|(known, _)| *known == pid) {
+    if followed.iter().any(|e| e.pid == pid) {
         return;
     }
-    followed.retain(|(known, hooks)| {
-        let stays = alive(*known);
-        if !stays {
-            for hook in hooks {
-                // SAFETY: made on this same thread by the call below.
-                let _ = unsafe { UnhookWinEvent(HWINEVENTHOOK(*hook as *mut _)) };
-            }
+    followed.retain(|engine| {
+        let process = HANDLE(engine.process as *mut _);
+        // SAFETY: our own handle, closed exactly once, when the entry goes.
+        let runs = unsafe { WaitForSingleObject(process, 0) } == WAIT_TIMEOUT;
+        if !runs {
+            engine.hooks.iter().copied().for_each(unhook);
+            let _ = unsafe { CloseHandle(process) };
         }
-        stays
+        runs
     });
-    let hook = |from: u32, to: u32| {
-        // SAFETY: `on_event` lives as long as the program; the events are queued to this thread.
-        unsafe { SetWinEventHook(from, to, None, Some(on_event), pid, 0, WINEVENT_OUTOFCONTEXT) }.0 as isize
-    };
-    followed.push((
+    // SAFETY: the handle is kept in the entry and closed above.
+    let Ok(process) = (unsafe { OpenProcess(PROCESS_SYNCHRONIZE, false, pid) }) else { return };
+    followed.push(Engine {
         pid,
-        [
-            hook(EVENT_OBJECT_SHOW, EVENT_OBJECT_HIDE),
-            hook(EVENT_SYSTEM_MOVESIZEEND, EVENT_SYSTEM_MOVESIZEEND),
-            hook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND),
-        ],
-    ));
+        process: process.0 as isize,
+        hooks: [hook(EVENT_OBJECT_SHOW, EVENT_OBJECT_HIDE, pid), hook(EVENT_SYSTEM_MOVESIZEEND, EVENT_SYSTEM_MOVESIZEEND, pid)],
+    });
 }
 
 unsafe extern "system" fn on_event(_: HWINEVENTHOOK, event: u32, window: HWND, object: i32, child: i32, _: u32, _: u32) {
@@ -93,7 +127,15 @@ unsafe extern "system" fn on_event(_: HWINEVENTHOOK, event: u32, window: HWND, o
                 keep(|place| place.at = Some([at.left, at.top, at.right, at.bottom]));
             }
         }
-        EVENT_SYSTEM_FOREGROUND => PLAYERS.lock().iter_mut().for_each(|p| p.front = p.window == window.0 as isize),
+        EVENT_SYSTEM_FOREGROUND => {
+            for player in PLAYERS.lock().iter_mut() {
+                let front = player.window == window.0 as isize;
+                if player.front && !front {
+                    player.left = Some(Instant::now());
+                }
+                player.front = front;
+            }
+        }
         _ => {}
     }
 }
@@ -128,7 +170,10 @@ fn opened(window: HWND) {
         let mut players = PLAYERS.lock();
         // SAFETY: as above.
         players.retain(|p| unsafe { IsWindow(Some(HWND(p.window as *mut _))) }.as_bool());
-        players.push(Player { window: window.0 as isize, front: false });
+        let front = unsafe { GetForegroundWindow() } == window;
+        players.push(Player { window: window.0 as isize, front, left: None });
+        drop(players);
+        follow_front();
     }
     let window = window.0 as isize;
     // Another process answers these calls; the interface does not wait for it.
@@ -167,17 +212,27 @@ fn name(window: HWND) {
 
 /// KUZGUN's icon, drawn for the size this window's screen asks for.
 pub fn dress(window: HWND) {
-    // SAFETY: shared icons belong to the module and are never destroyed; posting hands over the handle only.
+    // SAFETY: the icons are kept for the life of the program; posting hands over the handle only.
     unsafe {
-        let Ok(module) = GetModuleHandleW(None) else { return };
         let dpi = GetDpiForWindow(window).max(96);
         for (which, metric) in [(ICON_BIG, SM_CXICON), (ICON_SMALL, SM_CXSMICON)] {
-            let size = GetSystemMetricsForDpi(metric, dpi);
-            if let Ok(icon) = LoadImageW(Some(module.into()), ICON, IMAGE_ICON, size, size, LR_SHARED) {
-                let _ = PostMessageW(Some(window), WM_SETICON, WPARAM(which as usize), LPARAM(icon.0 as isize));
+            if let Some(icon) = icon(GetSystemMetricsForDpi(metric, dpi)) {
+                let _ = PostMessageW(Some(window), WM_SETICON, WPARAM(which as usize), LPARAM(icon));
             }
         }
     }
+}
+
+/// The drawing made for this size. A shared load would answer with whichever size was asked for first.
+fn icon(size: i32) -> Option<isize> {
+    let mut icons = ICONS.lock();
+    if let Some((_, icon)) = icons.iter().find(|(known, _)| *known == size) {
+        return Some(*icon);
+    }
+    // SAFETY: the icon group is part of this program.
+    let icon = unsafe { LoadImageW(Some(GetModuleHandleW(None).ok()?.into()), ICON, IMAGE_ICON, size, size, LR_DEFAULTCOLOR) }.ok()?.0 as isize;
+    icons.push((size, icon));
+    Some(icon)
 }
 
 fn title(window: HWND) {
@@ -209,7 +264,9 @@ fn put(window: HWND) {
     // SAFETY: asks the window's own thread to move it.
     unsafe {
         let _ = match target {
-            Some(r) => SetWindowPos(window, Some(order(place.on_top)), r.left, r.top, r.width(), r.height(), quiet),
+            // Moved first and sized after: on a screen of another scale the engine resizes the window as it arrives.
+            Some(r) => SetWindowPos(window, Some(order(place.on_top)), r.left, r.top, 0, 0, quiet | SWP_NOSIZE)
+                .and_then(|()| SetWindowPos(window, None, r.left, r.top, r.width(), r.height(), quiet | SWP_NOZORDER)),
             None if !place.on_top => SetWindowPos(window, Some(order(false)), 0, 0, 0, 0, quiet | SWP_NOMOVE | SWP_NOSIZE),
             None => Ok(()),
         };
@@ -224,16 +281,14 @@ pub(super) fn lift(on: bool) {
 }
 
 fn closed(window: HWND) {
-    let front = {
+    let player = {
         let mut players = PLAYERS.lock();
         let Some(at) = players.iter().position(|p| p.window == window.0 as isize) else { return };
-        players.remove(at).front
+        players.remove(at)
     };
-    let mut cursor = POINT::default();
-    // SAFETY: the out value outlives the call.
-    let over = unsafe { GetCursorPos(&mut cursor) }.is_ok()
-        && rect_of(window).is_some_and(|r| (r.left..r.right).contains(&cursor.x) && (r.top..r.bottom).contains(&cursor.y));
-    if front || over {
+    follow_front();
+    // Closed while the user was in it. One that was left for another program was taken back by the page.
+    if player.front || player.left.is_some_and(|at| at.elapsed() < HANDOVER) {
         *PRESSED.lock() = Some(Instant::now());
     }
 }

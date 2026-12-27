@@ -238,6 +238,9 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* The engine draws an eye of its own in password fields; where ours stands beside them, one is enough. */
+.kz-own-eye input::-ms-reveal, input.kz-own-eye::-ms-reveal { display: none; }
+
 /* Visible keyboard focus everywhere (never remove outlines without a replacement) */
 :where(button, a, input, select, textarea, [role='menuitem'], [role='separator'], [tabindex]):focus-visible {
   outline: 2px solid var(--kz-accent);

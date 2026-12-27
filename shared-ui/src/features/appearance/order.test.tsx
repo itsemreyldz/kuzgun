@@ -46,7 +46,7 @@ describe('the toolbar', () => {
     const order = screen.getAllByRole('button').map((x) => x.getAttribute('aria-label'));
     expect(order.indexOf('Kasayı kilitle')).toBeLessThan(order.indexOf('Okuma görünümü'));
     expect(screen.queryByRole('button', { name: 'Parolalar' })).toBeNull();
-    expect(moreItems({ compact: false }).map((i) => i.label)).toEqual(expect.arrayContaining(['Parolalar', 'Komut paleti', 'Oturumu Temizle']));
+    expect(moreItems({ compact: false }).map((i) => i.label)).toEqual(expect.arrayContaining(['Parolalar', 'Komut paleti', 'Oturumu temizle']));
   });
 
   it('opens and closes a side panel with its button', async () => {
@@ -82,7 +82,7 @@ describe('ordering without a mouse', () => {
     expect(screen.queryByRole('button', { name: 'Sıfırla' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Parolalar: aşağı' }));
     expect(saved().toolbar).toEqual(['palette', 'passwords', 'clear', 'lock']);
-    await user.click(screen.getByRole('button', { name: 'Oturumu Temizle: çıkar' }));
+    await user.click(screen.getByRole('button', { name: 'Oturumu temizle: çıkar' }));
     await user.selectOptions(screen.getByRole('combobox', { name: /komut ekle/ }), 'qr');
     expect(saved().toolbar).toEqual(['palette', 'passwords', 'lock', 'qr']);
     await user.click(screen.getByRole('button', { name: 'Sıfırla' }));

@@ -19,7 +19,7 @@ const complain = (e: unknown) => {
 };
 
 const EMPTY_CARD: CardInput = { label: '', holder: '', number: '', exp_month: 1, exp_year: new Date().getFullYear() };
-const heading = 'telemetry px-4 pt-4 pb-1 text-ink-faint';
+const heading = 'px-4 pt-4 pb-1 text-xs font-semibold text-ink';
 const row = 'flex min-h-11 items-center gap-2 border-b border-line px-4';
 
 interface NoteDraft {

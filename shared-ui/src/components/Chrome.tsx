@@ -111,7 +111,7 @@ export function StatusBar() {
       </span>
       <div className="min-w-0 flex-1" />
       <p className="hidden shrink-0 items-center gap-1.5 text-[11.5px] text-ink-faint lg:flex" aria-label={tx('Klavye kısayolları')}>
-        <Kbd>{'Ctrl K'}</Kbd>{' '}{tx('Komutlar')}{' '}<span aria-hidden="true" className="w-1" /><Kbd>{tx('Ctrl ⇧ X')}</Kbd>{' '}{tx('Panik')}
+        <Kbd>{'Ctrl+K'}</Kbd>{' '}{tx('Komutlar')}{' '}<span aria-hidden="true" className="w-1" /><Kbd>{'Ctrl+Shift+X'}</Kbd>{' '}{tx('Panik')}
       </p>
     </footer>
   );

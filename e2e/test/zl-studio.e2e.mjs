@@ -79,7 +79,7 @@ describe('KUZGUN desktop — the studio', function () {
   });
 
   it('reads the tables of an open page and saves them as CSV', async () => {
-    await section('Veri');
+    await section('Veritabanı');
     await choose('Açık sayfadaki tablolar', 'Sipariş Sayfası');
     await until('shown', async () => /Ürün[\s\S]*Çay[\s\S]*90 TL/.test(await text(`${studio} table`)));
     await press('CSV kaydet');
@@ -87,14 +87,14 @@ describe('KUZGUN desktop — the studio', function () {
   });
 
   it('sends one request and shows the answer', async () => {
-    await section('API');
+    await section('İstek dene');
     await $(`${studio} input[aria-label="İstek adresi"]`).setValue(`${site.url}v1/models`);
     await press('Gönder');
     await until('answered', async () => /200[\s\S]*kuzgun-test-modeli/.test(await text('[data-testid="api-answer"]')));
   });
 
   it('records its own window and reads a picture of it', async () => {
-    await section('Kayıt');
+    await section('Ekran kaydı');
     // Refuse to go on unless the engine hands out the stand-in surface.
     const surface = await session.browser.executeAsync((done) => {
       navigator.mediaDevices.getDisplayMedia({ video: true }).then((stream) => {
@@ -122,11 +122,11 @@ describe('KUZGUN desktop — the studio', function () {
   });
 
   it('seals a page and tells a changed copy from an untouched one', async () => {
-    await section('Kanıt');
+    await section('Sayfa kanıtı');
     await choose('Kanıtlanacak sayfa', 'Sipariş Sayfası');
     const proof = await written('.zip');
     await openStudio();
-    await section('Kanıt');
+    await section('Sayfa kanıtı');
     await give('Kanıt dosyası', 'kanit.zip', proof);
     await until('valid', async () => /Geçerli[\s\S]*siparis[\s\S]*Bu kasanın anahtarıyla/.test(await text('[data-testid="proof-result"]')));
     await shot('studyo-kanit');

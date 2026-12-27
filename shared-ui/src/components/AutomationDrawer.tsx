@@ -23,7 +23,7 @@ const INTERVALS: [number, string][] = [
   [1440, mark('Günde bir')],
 ];
 
-const heading = 'telemetry px-4 pt-4 pb-1 text-ink-faint';
+const heading = 'px-4 pt-4 pb-1 text-xs font-semibold text-ink';
 const row = 'border-b border-line px-4 py-2';
 
 function WatchForm({ target, onDone }: { target: WatchTarget; onDone: () => void }) {

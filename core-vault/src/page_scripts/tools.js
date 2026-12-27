@@ -686,7 +686,12 @@
   addEventListener('playing', (e) => e.target.tagName === 'VIDEO' && tellFilm(), true);
   // The small player closes in two ways: its cross stops the video, its way back leaves it playing. The shell checks that
   // the user pressed something there, so a page that takes its video back by itself brings nothing forward.
-  addEventListener('leavepictureinpicture', (e) => setTimeout(() => !e.target.paused && !e.target.ended && post('home', {}), 60), true);
+  // An event the page made up is not one of these. A page that is already in use is not told about either: the message
+  // would use up the press the page's own button may still need.
+  addEventListener('leavepictureinpicture', (e) => {
+    const film = e.target;
+    if (e.isTrusted && film.tagName === 'VIDEO') setTimeout(() => !film.paused && !film.ended && !doc.hasFocus() && post('home', {}), 60);
+  }, true);
 
   const control = (i, action) => {
     const m = players().filter((x) => x.currentSrc || x.src || x.srcObject)[i];

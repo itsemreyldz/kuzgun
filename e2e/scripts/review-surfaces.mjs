@@ -117,7 +117,7 @@ try {
     await until('drawer closed', () => app.evaluate('!document.querySelector("aside[role=dialog]")'));
     await key('n', true, true);
     await capture(mode, 'private', '[data-testid="start-page"] h1');
-    await app.click('[aria-label="Oturumu Temizle"]');
+    await app.click('[aria-label="Oturumu temizle"]');
     await capture(mode, 'confirmation', '[role=dialog]');
     await key('Escape', false);
   }

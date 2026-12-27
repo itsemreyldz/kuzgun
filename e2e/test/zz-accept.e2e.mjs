@@ -254,7 +254,7 @@ describe('KUZGUN desktop — screens at their edges', function () {
   it('a question that erases begins on the answer that does not', async () => {
     await app.click('[aria-label="Diğer araçlar"]');
     await drawn('[role=menu]');
-    await popup(`[...document.querySelectorAll('[role=menuitem]')].find((b) => /Oturumu Temizle/.test(b.textContent)).click() ?? 0`);
+    await popup(`[...document.querySelectorAll('[role=menuitem]')].find((b) => /Oturumu temizle/.test(b.textContent)).click() ?? 0`);
     await app.waitFor('[role=dialog]');
     const tabs = await app.evaluate(`document.querySelectorAll('[role=tab][data-tab]').length`);
     assert.equal(await app.evaluate(`document.activeElement.textContent.trim()`), 'Vazgeç');

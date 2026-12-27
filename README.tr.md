@@ -5,7 +5,7 @@
   <img src="docs/media/signature-light.svg" alt="KUZGUN Lykia" width="340">
 </picture>
 
-**Tarayıcın sana ait.**
+**Alan senin.**
 
 Yer imlerini, geçmişini ve parolalarını kendi cihazındaki şifreli kasada tutan, Windows için açık kaynaklı tarayıcı.
 

@@ -58,7 +58,7 @@ pub fn config(data: &VaultData, private: bool) -> ToolsConfig {
     let s = &data.settings;
     ToolsConfig {
         sites: data.sites.iter().map(|p| (p.host.clone(), page_view(p.clone()))).collect(),
-        accent: data.theme.accent.clone(),
+        accent: data.theme.page_accent().into(),
         hints: s.link_hints || s.keyboard_mode,
         keys: if s.keyboard_mode { core_vault::keymap::single_keys(&s.single_keys) } else { Default::default() },
         gestures: s.mouse_gestures,

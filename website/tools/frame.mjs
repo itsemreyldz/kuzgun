@@ -59,7 +59,7 @@ ${LANGS.map((l) => `<link rel="alternate" hreflang="${l}" href="${ORIGIN}${pathO
 <meta property="og:image" content="${ORIGIN}/assets/share-${lang}.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="${t('KUZGUN Lykia: Tarayıcın sana ait', 'KUZGUN Lykia: Your browser, on your terms')}">
+<meta property="og:image:alt" content="${t('KUZGUN Lykia: Alan senin', 'KUZGUN Lykia: The space is yours')}">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="${up}assets/kuzgun-icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="${up}assets/style.css">

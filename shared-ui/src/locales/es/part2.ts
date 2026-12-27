@@ -114,8 +114,6 @@ const part: Dictionary = {
   "Hava durumu": "El tiempo",
   "Ana parolanızı belirleyin": "Establezca su contraseña maestra",
   "Parola yalnızca bu cihazda kullanılır.": "La contraseña solo se usa en este equipo.",
-  "Kurtarma yolu yoktur": "No hay forma de recuperarla",
-  "— kaybederseniz kasa açılamaz.": "— si la pierde, la bóveda no se podrá abrir.",
   "En az 10 karakter. Uzun bir cümle en iyisidir.": "Mínimo 10 caracteres. Lo mejor es una frase larga.",
   "Parolayı doğrulayın": "Confirme la contraseña",
   "Parolalar eşleşmiyor.": "Las contraseñas no coinciden.",

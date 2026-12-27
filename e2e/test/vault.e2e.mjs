@@ -366,7 +366,7 @@ describe('KUZGUN desktop — extensions', function () {
   it('keeps working after the session is cleared, which still empties the page profile', async () => {
     const page = await visit();
     await read(page, `(document.cookie = 'kalan=1; max-age=3600; path=/', true)`);
-    await app.click('[aria-label="Oturumu Temizle"]');
+    await app.click('[aria-label="Oturumu temizle"]');
     await app.click(button('Temizle'));
     await until('every page closed', async () => !(await views()).some((v) => v.label.startsWith('pane-')), { timeout: 20000 });
     const again = await goToSecond();

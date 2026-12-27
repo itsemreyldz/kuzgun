@@ -49,7 +49,22 @@ describe('KUZGUN desktop — back from the small player', function () {
     await app.click('button[aria-label^="Yeni sekme"]');
     await until('another tab in front', async () => (await active()) !== id);
     const window = JSON.parse(powershell('identity.ps1', '-RootId', app.pids()[0])).windows.find((w) => w.class.startsWith('Chrome_WidgetWin_') && w.offered);
-    powershell('real-pointer.ps1', '-Window', window.hwnd, '-Press', '(?i)sekme');
+    // The user was in the player and then went elsewhere: from there on the page cannot bring anything forward.
+    powershell('real-pointer.ps1', '-Window', window.hwnd, '-Press', '(?i)sesi|sustur|mute');
+    await sleep(1300); // our own press counts as somebody using the computer
+    const main = JSON.parse(powershell('identity.ps1', '-RootId', app.pids()[0])).windows.find((w) => w.pid === app.pids()[0] && w.offered);
+    powershell('real-pointer.ps1', '-Window', main.hwnd, '-Press', '(?i)ara veya adres', '-IdleSeconds', 1);
+    await sleep(600);
+    await read('(document.exitPictureInPicture(), 1)');
+    await sleep(700);
+    assert.notEqual(await active(), id);
+    await app.evaluate(`document.querySelector('[role="tab"][data-tab="${id}"]').click()`);
+    await app.click('button[aria-label^="Küçük oynatıcı (video)"]');
+    await until('the video in the corner once more', () => read('!!document.pictureInPictureElement'), { timeout: 6000 });
+    await app.click('button[aria-label^="Yeni sekme"]');
+    await until('another tab in front', async () => (await active()) !== id);
+    const last = JSON.parse(powershell('identity.ps1', '-RootId', app.pids()[0])).windows.find((w) => w.class.startsWith('Chrome_WidgetWin_') && w.offered);
+    powershell('real-pointer.ps1', '-Window', last.hwnd, '-Press', '(?i)sekme', '-IdleSeconds', 1);
     await until('the film’s tab in front', async () => (await active()) === id, { timeout: 4000 });
     assert.equal(await read('!film.paused && !document.pictureInPictureElement'), true);
   });

@@ -5,7 +5,7 @@
   <img src="docs/media/signature-light.svg" alt="KUZGUN Lykia" width="340">
 </picture>
 
-**Your browser belongs to you.**
+**The space is yours.**
 
 An open-source browser for Windows that keeps bookmarks, history and passwords in an encrypted vault on your own device.
 

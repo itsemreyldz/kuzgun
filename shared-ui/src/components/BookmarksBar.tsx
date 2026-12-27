@@ -8,7 +8,7 @@ import { openUrl } from './BookmarksDrawer';
 import { Menu, type MenuItem } from './Menu';
 import { Monogram } from './Monogram';
 import { IconButton } from './ui';
-import { FolderIcon, PlusIcon } from './icons';
+import { FolderIcon, StarIcon } from './icons';
 
 /** Whether the bar is shown in the workspace that is open. */
 export function useBookmarksBarOn(): boolean {
@@ -88,7 +88,7 @@ export function BookmarksBar() {
         )}
       </div>
       <IconButton label={tx('Bu sayfayı yer imlerine ekle')} disabled={!hasPage} onClick={() => void useUI.getState().bookmarkCurrent()} className="h-6 min-w-6">
-        <PlusIcon width={14} height={14} />
+        <StarIcon width={14} height={14} />
       </IconButton>
       {menu && <Menu label={menu.label} at={{ x: menu.x, y: menu.y }} items={menu.items} onClose={() => setMenu(null)} />}
     </div>

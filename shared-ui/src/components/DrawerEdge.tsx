@@ -1,4 +1,4 @@
-import { useEffect, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { tx } from '../lib/lang';
 import { panes } from '../lib/panes';
 import { useUI } from '../store';
@@ -11,7 +11,17 @@ const fit = (px: number) => Math.round(Math.min(MAX, Math.max(MIN, px)));
 export function DrawerEdge() {
   const kept = useUI((s) => s.vault?.data.settings.panel_width);
   const [moving, setMoving] = useState<number | null>(null);
-  useEffect(() => () => panes.suspend('drag', false), []);
+  const edge = useRef<HTMLDivElement>(null);
+  const browser = useRef<HTMLElement | null>(null);
+  // Closed in the middle of a drag: the width goes back to the one that is kept.
+  useEffect(
+    () => () => {
+      panes.suspend('drag', false);
+      const px = useUI.getState().vault?.data.settings.panel_width;
+      if (px) browser.current?.style.setProperty('--kz-drawer', `min(${px}px, 100vw)`);
+    },
+    [],
+  );
   if (kept === undefined) return null;
   const width = moving ?? kept;
 
@@ -24,7 +34,7 @@ export function DrawerEdge() {
     if (moving === null || e.buttons !== 1) return;
     const next = fit(innerWidth - e.clientX);
     // Panel and page read one variable: both follow the pointer, and only the end is written to the vault.
-    e.currentTarget.closest<HTMLElement>('[data-testid="browser"]')?.style.setProperty('--kz-drawer', `min(${next}px, 100vw)`);
+    browser.current?.style.setProperty('--kz-drawer', `min(${next}px, 100vw)`);
     setMoving(next);
   };
   const end = () => {
@@ -41,6 +51,7 @@ export function DrawerEdge() {
 
   return (
     <div
+      ref={edge}
       role="separator"
       tabIndex={0}
       aria-orientation="vertical"
@@ -51,6 +62,7 @@ export function DrawerEdge() {
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId);
         panes.suspend('drag', true); // a native page under the cursor would steal the drag
+        browser.current = edge.current?.closest<HTMLElement>('[data-testid="browser"]') ?? null;
         setMoving(kept);
       }}
       onPointerMove={drag}

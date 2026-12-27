@@ -202,6 +202,9 @@ function InsecureWarning({ tab }: { tab: Tab }) {
   );
 }
 
+/** Pages asked for again once because the network was back before they were looked at. */
+const askedAgain = new Map<string, string>();
+
 /** Shown instead of the native page (which is hidden while this is on screen). */
 export function ErrorPage({ tab }: { tab: Tab }) {
   const error = tab.error!;
@@ -215,8 +218,13 @@ export function ErrorPage({ tab }: { tab: Tab }) {
       void (s.activeTabId === tab.id ? s.pageAction('reload') : s.navigate(tab.id, tab.error!.url));
     };
     addEventListener('online', back);
+    // A tab that was not in front has missed that moment; it is asked for once, not again and again.
+    if (error.code === 'offline' && navigator.onLine && askedAgain.get(tab.id) !== error.url) {
+      askedAgain.set(tab.id, error.url);
+      back();
+    }
     return () => removeEventListener('online', back);
-  }, [unreached, tab.id]);
+  }, [unreached, tab.id, error.code, error.url]);
   if (error.code === 'lookalike') return <LookalikeWarning tab={tab} />;
   if (error.code === 'certificate') return <CertificateWarning tab={tab} />;
   if (error.code === 'insecure') return <InsecureWarning tab={tab} />;

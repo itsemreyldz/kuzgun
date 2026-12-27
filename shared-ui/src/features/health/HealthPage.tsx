@@ -43,7 +43,7 @@ const complain = (e: unknown) => {
 
 const size = (bytes: number) => `${(bytes / 1_048_576).toLocaleString(locale(), { maximumFractionDigits: 0 })} MiB`;
 const percent = (value: number) => `%${value.toLocaleString(locale(), { maximumFractionDigits: 1 })}`;
-const usage = (memory: number, cpu: number) => tx('{0} ayrılmış özel bellek, {1} işlemci', size(memory), percent(cpu));
+const usage = (memory: number, cpu: number) => tx('{0} bellek, {1} işlemci', size(memory), percent(cpu));
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -58,7 +58,7 @@ function Row({ name, detail, action }: { name: string; detail: string; action?: 
   return (
     <li className="flex items-center gap-3 border-t border-line py-2 first:border-t-0">
       <span className="min-w-0 flex-1 truncate text-[13px]">{name}</span>
-      <span className="shrink-0 font-mono text-xs text-ink-dim">{detail}</span>
+      <span className="shrink-0 text-xs tabular-nums text-ink-dim">{detail}</span>
       {action}
     </li>
   );
@@ -251,7 +251,7 @@ export default function HealthPage() {
       <div className="mx-auto flex max-w-2xl flex-col gap-4 p-6">
         <header>
           <h1 className="text-[1.75rem] font-semibold tracking-tight">{tx('Sistem Durumu')}</h1>
-          <p data-testid="health-total" className="font-mono text-xs text-ink-dim">
+          <p data-testid="health-total" className="text-xs tabular-nums text-ink-dim">
             {health ? tx('Toplam: {0}', usage(total((p) => p.memory), total((p) => p.cpu))) : tx('ölçülüyor')}
           </p>
         </header>

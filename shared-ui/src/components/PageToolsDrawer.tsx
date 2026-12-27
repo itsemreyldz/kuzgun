@@ -125,7 +125,7 @@ export default function PageToolsDrawer() {
   );
 
   const group = 'divide-y divide-line px-4';
-  const heading = 'telemetry px-4 pt-4 pb-1 text-ink-faint';
+  const heading = 'px-4 pt-4 pb-1 text-xs font-semibold text-ink';
   return (
     <Drawer title={tx('Sayfa araçları')} onClose={() => useUI.getState().setPanel(null)}>
       <div className="min-h-0 flex-1 overflow-y-auto pb-4">

@@ -145,7 +145,7 @@ pub(super) fn page_setup(state: &AppState, private: bool) -> PageSetup {
         cookie_banners: s.cookie_banners,
         youtube: s.youtube_cleaner,
         search_cockpit: s.search_cockpit,
-        accent: data.theme.accent.clone(),
+        accent: data.theme.page_accent().into(),
         skip: data.shield_exceptions.iter().cloned().chain(state.shield.paused()).collect(),
         ..Default::default()
     };

@@ -90,7 +90,7 @@ const records = {
   updates: { name: mark('Güncellemeleri denetle'), inside: true, words: mark('güncelle, yeni sürüm') },
   settings: { name: mark('Ayarlar'), words: mark('seçenekler, tercihler') },
   clear_history: { name: mark('Geçmişi temizle'), danger: true, inside: true, words: mark('temizle, sil, geçmişi sil') },
-  clear: { name: mark('Oturumu Temizle'), danger: true, inside: true, words: mark('temizle, çerezleri sil, önbelleği sil') },
+  clear: { name: mark('Oturumu temizle'), danger: true, inside: true, words: mark('temizle, çerezleri sil, önbelleği sil') },
   ghost: { name: mark('Hayalet Mod (bellekten sil)'), say: mark('Panik ekranı (bellekten sil)'), keys: 'Ctrl+Shift+X', danger: true, inside: true, words: mark('panik, her şeyi gizle') },
   lock: { name: mark('Kasayı kilitle'), inside: true, words: mark('kilitle, çıkış') },
 } satisfies Record<string, ActionRecord>;
@@ -104,8 +104,8 @@ export const known = (ids: readonly string[]): ActionId[] => ids.filter(isAction
 
 export const nameOf = (id: ActionId, on = false): string => (on ? ACTIONS[id].nameOn : undefined) ?? ACTIONS[id].name;
 export const sayOf = (id: ActionId, on = false): string => (on ? ACTIONS[id].sayOn : undefined) ?? ACTIONS[id].say ?? ACTIONS[id].name;
-/** "Ctrl ⇧ N", the way the palette prints keys. */
-export const keysOf = (id: ActionId): string | undefined => ACTIONS[id].keys?.replace('Shift', '⇧').split(/\+(?=.)/).join(' ');
+/** "Ctrl+Shift+N", written the same way wherever a key is named. */
+export const keysOf = (id: ActionId): string | undefined => ACTIONS[id].keys;
 
 /** What a command is found by besides its name. */
 export const wordsOf = (id: ActionId): string => (ACTIONS[id].words ? tx(ACTIONS[id].words) : '');

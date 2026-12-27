@@ -16,7 +16,7 @@ import { BOOST_STEP } from '../lib/volume';
 import { Button, Drawer, inputClass, Switch } from './ui';
 import { PageFiles } from '../features/media/PageFiles';
 
-const heading = 'telemetry mb-1 mt-4 text-ink-dim';
+const heading = 'mb-1 mt-4 text-xs font-semibold text-ink';
 
 const toast = (text: string) => useUI.setState({ toast: text });
 const report = (e: unknown) => {
@@ -114,8 +114,8 @@ function Players() {
 
   return (
     <section aria-label={tx('Sekmelerdeki oynatıcılar')}>
-      <div className="flex items-end gap-2">
-        <h3 className={`${heading} flex-1 pb-1.5`}>{tx('Sekmelerde çalanlar')}</h3>
+      <div className="mt-3 flex items-center gap-2">
+        <h3 className="flex-1 text-xs font-semibold text-ink">{tx('Sekmelerde çalanlar')}</h3>
         <Button variant="quiet" onClick={() => void load()}>
           {tx('Yenile')}
         </Button>
@@ -141,7 +141,7 @@ function Players() {
                   {tx('+10 sn')}
                 </Button>
                 {p.video && (
-                  <Button variant="quiet" onClick={() => void useUI.getState().pressPlayer(g.id, p.film)}>
+                  <Button variant="quiet" onClick={() => void useUI.getState().pressPlayer(g.id, p.film).then(load)}>
                     {p.out ? tx('Sayfaya geri al') : tx('Küçük oynatıcı')}
                   </Button>
                 )}

@@ -220,7 +220,7 @@ export function SplitViewManager() {
             aria-label={tx('İkinci bölmede gösterilecek sekme')}
             value={right.id}
             onChange={(e) => showOnRight(e.target.value)}
-            className="h-5 max-w-[40%] cursor-pointer rounded border border-line bg-obsidian px-1 text-[11px] text-ink"
+            className="h-6 max-w-[40%] cursor-pointer rounded border border-line bg-obsidian px-1 text-[11px] text-ink"
           >
             {tabs
               .filter((t) => t.id !== left.id)

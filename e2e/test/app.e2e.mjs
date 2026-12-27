@@ -612,8 +612,8 @@ describe('KUZGUN desktop — shield, privacy and browser features (local site)',
     await until('restored tab loads', someVisible, { timeout: 60000, interval: 500 });
   });
 
-  it('"Oturumu Temizle" closes every tab and empties the download list', async () => {
-    await $('[aria-label="Oturumu Temizle"]').click();
+  it('"Oturumu temizle" closes every tab and empties the download list', async () => {
+    await $('[aria-label="Oturumu temizle"]').click();
     await until('pages hidden behind the dialog', allHidden);
     await shot('19-clear-session');
     await $('button=Temizle').click();
@@ -628,7 +628,7 @@ describe('KUZGUN desktop — shield, privacy and browser features (local site)',
   describe('page lifecycle regressions', function () {
     this.timeout(150000);
     const fresh = async () => {
-      await $('[aria-label="Oturumu Temizle"]').click();
+      await $('[aria-label="Oturumu temizle"]').click();
       await $('button=Temizle').click();
       await until('one blank tab without native pages', async () =>
         (await tabNames()).join('|') === 'Yeni Sekme' && !(await panes()).length);

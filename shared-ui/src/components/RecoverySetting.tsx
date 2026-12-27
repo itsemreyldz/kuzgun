@@ -34,6 +34,7 @@ export function RecoverySetting() {
 
   return (
     <div className="space-y-2 py-2">
+      <p className="text-[13px] font-medium">{tx('Kurtarma paketi')}</p>
       <p className="text-xs text-ink-dim">
         {tx('Kasanızı yeni bir bilgisayara taşır ya da bozulursa geri getirir. Dosyayı güvendiğiniz bir yerde saklayın.')}
       </p>
