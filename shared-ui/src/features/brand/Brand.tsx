@@ -1,38 +1,24 @@
-import { tx } from '../../lib/lang';
 import paths from './paths';
 
-const GLYPHS: Record<string, string> = paths.glyphs;
-const ADVANCE = 13;
+/** The largest approved drawing that is not meant for a bigger size than this. */
+export const markFor = (size: number) => (paths.marks.findLast(([from]) => from <= size) ?? paths.marks[0]!)[1];
 
-/** The raven in the colour of its text. Small sizes get their own drawing. Decorative unless given a label. */
+/** The mark in the colour of its text. Decorative unless given a label. */
 export function Emblem({ size = 32, label }: { size?: number; label?: string }) {
   return (
-    <svg viewBox="0 0 48 48" width={size} height={size} {...naming(label)}>
-      <path d={size < 32 ? paths.small : paths.raven} fill="currentColor" fillRule="evenodd" />
+    <svg viewBox="0 0 100 100" width={size} height={size} {...naming(label)}>
+      <path d={markFor(size)} fill="currentColor" fillRule="evenodd" />
     </svg>
   );
 }
 
-/** The raven inside a lens: KUZGUN Search. */
-export function SearchEmblem({ size = 32, label }: { size?: number; label?: string }) {
-  return (
-    <svg viewBox="0 0 48 48" width={size} height={size} {...naming(label)}>
-      <path d={paths.lens} fill="none" strokeWidth="3" strokeLinecap="square" className="stroke-accent" />
-      <g transform="translate(10.5 10) scale(0.54)">
-        <path d={paths.small} fill="currentColor" fillRule="evenodd" />
-      </g>
-    </svg>
-  );
-}
+const Letters = () => paths.letters.map(([x, d]) => <path key={x} d={d} transform={`translate(${x} 0)`} fill="currentColor" fillRule="evenodd" />);
 
-/** A word drawn from our own letters, so no font can change it. */
-export function Wordmark({ word = 'KUZGUN', height = 14, className }: { word?: string; height?: number; className?: string }) {
-  const width = word.length * ADVANCE - 3;
+/** The name in its own letters, so no font can change it. */
+export function Wordmark({ height = 14, className }: { height?: number; className?: string }) {
   return (
-    <svg viewBox={`-1 -1 ${width + 2} 16`} height={height} width={(height * (width + 2)) / 16} aria-hidden="true" focusable="false" className={className}>
-      {[...word].map((letter, i) => (
-        <path key={i} d={GLYPHS[letter]} transform={`translate(${i * ADVANCE} 0)`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="butt" strokeLinejoin="round" />
-      ))}
+    <svg viewBox="0 -2 624 104" height={height} width={height * 6} aria-hidden="true" focusable="false" className={className}>
+      <Letters />
     </svg>
   );
 }
@@ -46,16 +32,17 @@ export function Generation({ size = 17 }: { size?: number }) {
   );
 }
 
-/** Emblem and name together: the head of the new tab page. */
-export function Lockup({ search = false, turkish = true }: { search?: boolean; turkish?: boolean }) {
+/** Mark and name in their approved places to each other: the head of the new tab page. */
+export function Lockup({ height = 40 }: { height?: number }) {
   return (
-    <div role="img" aria-label={search ? tx('KUZGUN Arama') : 'KUZGUN Lykia'} className="kz-lockup flex items-center justify-center gap-3">
-      {search ? <SearchEmblem size={36} /> : <Emblem size={36} />}
-      <div className="flex items-center gap-2.5">
-        <Wordmark height={15} />
-        {!search && <Generation />}
-        {search && <Wordmark word={turkish ? 'ARAMA' : 'SEARCH'} height={15} className="text-ink-faint" />}
-      </div>
+    <div role="img" aria-label="KUZGUN Lykia" className="kz-lockup flex items-center justify-center gap-3">
+      <svg viewBox="0 0 378 100" height={height} width={height * 3.78} aria-hidden="true" focusable="false">
+        <path d={markFor(height)} fill="currentColor" fillRule="evenodd" />
+        <g transform="translate(110 27) scale(0.42)">
+          <Letters />
+        </g>
+      </svg>
+      <Generation />
     </div>
   );
 }

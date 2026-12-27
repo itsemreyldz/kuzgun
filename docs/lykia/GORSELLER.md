@@ -7,7 +7,7 @@ zekâ görseli veya başka bir ürünün duvar kâğıdı kullanılmadı. Projen
 |---|---|---|
 | `shared-ui/src/assets/wallpapers/*.svg` (14) | `scripts/wallpapers.mjs` içindeki çizim kuralları | `node scripts/wallpapers.mjs` |
 | Lykia çifti (`lykia-day`, `lykia-dusk`) | aynı betik; kıyı, koy ve kaya mezarı siluetleri soyut biçimdir, belirli bir yerin fotoğrafından çizilmedi | aynı |
-| Kuzgun işareti ve kelime işareti | `brand/raven.svg`, `brand/raven-small.svg`, `shared-ui/src/features/brand/paths.ts` | elle |
+| Kuzgun işareti ve kelime işareti (Telek 09) | `brand/telek-09/` onaylı dosyalar, `shared-ui/src/features/brand/paths.ts` kopyası | değiştirilmez; test birebir karşılaştırır |
 | Uygulama simgeleri, yükleyici görselleri | `brand/icon.svg`, `brand/icon-small.svg`, Lykia gündüz çizimi | `node scripts/brand.mjs` |
 
 Kullanıcının kendi duvar kâğıdı depoya veya dışarıya gitmez: arayüzde küçültülür, üst verisi düşer, kasanın yanında

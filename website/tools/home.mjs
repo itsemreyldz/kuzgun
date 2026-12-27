@@ -3,13 +3,13 @@ import { escape, REPO } from './frame.mjs';
 
 const SHOT = { w: 2880, h: 1800 };
 const LOOKS = [
-  ['porcelain', 'light', 'Porselen', 'Porcelain', '#F5F6F8', '#345FE5'],
+  ['porcelain', 'light', 'Porselen', 'Porcelain', '#FAF9F4', '#394BA8'],
   ['glacier', 'light', 'Buzul', 'Glacier', '#EDF8FB', '#07698E'],
   ['lavender', 'light', 'Lavanta', 'Lavender', '#F6F4FF', '#6A48B9'],
   ['champagne', 'light', 'Şampanya', 'Champagne', '#FBF5EB', '#844B07'],
   ['rose_quartz', 'light', 'Pembe kuvars', 'Rose quartz', '#FEF2F4', '#A13155'],
   ['graphite', 'dark', 'Grafit', 'Graphite', '#17181B', '#86A6FF'],
-  ['midnight', 'dark', 'Gece yarısı', 'Midnight', '#0E1221', '#8DABFA'],
+  ['midnight', 'dark', 'Gece yarısı', 'Midnight', '#121625', '#BFCBFF'],
   ['ocean', 'dark', 'Okyanus', 'Ocean', '#041D26', '#56D2DF'],
   ['forest', 'dark', 'Orman', 'Forest', '#0E1A13', '#6FD395'],
   ['obsidian', 'dark', 'Obsidyen', 'Obsidian', '#08090A', '#C9CDD8'],
