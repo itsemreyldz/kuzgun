@@ -357,6 +357,13 @@ QuickJS ve wasmi), `sdk.rs` (paket ve mağaza komutları), `launcher.rs` (Alt+Sp
 * Panelin kenarı sürüklenirken genişlik yalnız `--kz-drawer`'a yazılır, kasaya bırakınca kaydedilir. Kenar panelin içinde **en sondadır**: açılan panelde odak içeriğe gider.
 * Ulaşılamayan sayfa ağ geri gelince (`online` olayı) bir kez kendiliğinden yenilenir; engellenen, taklit veya sertifikası bozuk sayfa yenilenmez.
 * Varsayılan tema yalnız yeni kasada değişir; var olan kasa kendi temasını yazılı taşır.
+* Geri dönüş “odakta mı” diye değil “görünüyor mu” diye sorar (`visibilityState`): arkada kalan sekme kendini odakta sanabilir ve düğme boşa basılmış olur.
+  Oynatıcının çarpısı kayıtlı videoyu durdurur, canlı akışı durdurmaz: canlı akışta çarpı ile geri dönüş ayırt edilemez.
+* Sertifika cevabı, motorun o anda gösterdiği adresi de taşır; başka kaynağınsa gösterilmez (sayfa henüz değişiyor olabilir).
+* Pencerenin en küçük boyu `tauri.conf.json`'dadır ve başka yerde yazılmaz (`mini.rs` oradan okur). Yan panel sayfaya en az 240 px bırakır (`drawerWidth`).
+* Pencere testleri sürerken `shared-ui` yeniden derlenmez: program arayüzden eski sayılır ve kalan dosyalar başarısız olur.
+* Bir resmin yüklenmesi çizilmesi değildir: paylaşım resmi `decode()` ve iki kareden sonra alınır (`share-pictures.mjs`).
+* `node e2e/scripts/review-sizes.mjs` altı dilde ve bütün boylarda taşma ile kesik yazı arar; `keeps-vault.mjs` kasayı eski sürüme götürüp getirir ve bütün alanları karşılaştırır.
 
 ## 3. Tasarım sistemi — "Lykia"
 
