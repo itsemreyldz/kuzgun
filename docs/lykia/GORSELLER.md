@@ -8,12 +8,15 @@ zekâ görseli veya başka bir ürünün duvar kâğıdı kullanılmadı. Projen
 | `shared-ui/src/assets/wallpapers/*.svg` (14) | `scripts/wallpapers.mjs` içindeki çizim kuralları | `node scripts/wallpapers.mjs` |
 | Lykia çifti (`lykia-day`, `lykia-dusk`) | aynı betik; kıyı, koy ve kaya mezarı siluetleri soyut biçimdir, belirli bir yerin fotoğrafından çizilmedi | aynı |
 | Kuzgun işareti ve kelime işareti (Telek 09) | `brand/telek-09/` onaylı dosyalar, `shared-ui/src/features/brand/paths.ts` kopyası | değiştirilmez; test birebir karşılaştırır |
-| Uygulama simgeleri, yükleyici görselleri | `brand/icon.svg`, `brand/icon-small.svg`, Lykia gündüz çizimi | `node scripts/brand.mjs` |
+| Uygulama simgeleri, yükleyici görselleri | `brand/telek-09/` (Obsidyen boy çizimleri ve ICO), Lykia gündüz çizimi | `node scripts/brand.mjs` |
 
 Kullanıcının kendi duvar kâğıdı depoya veya dışarıya gitmez: arayüzde küçültülür, üst verisi düşer, kasanın yanında
 şifreli dosya olarak durur ve tema dosyasına yazılmaz.
 
 ## Logo seçimi
+
+3.1.0'dan beri işaret Telek 09'dur (`brand/telek-09/`, onaylı dosyalar). Aşağıdaki karşılaştırma 3.0 işaretinin geçmişidir;
+çizimleri depodan kalktı, git geçmişinde durur.
 
 Üç yön çizildi (`brand/directions/`): A kuzgun profili, B K ile kanat, C tek tüy. Dört ölçüyle karşılaştırıldı:
 

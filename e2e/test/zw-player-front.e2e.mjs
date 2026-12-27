@@ -53,7 +53,7 @@ describe('KUZGUN desktop — back from the small player', function () {
     powershell('real-pointer.ps1', '-Window', window.hwnd, '-Press', '(?i)sesi|sustur|mute');
     await sleep(1300); // our own press counts as somebody using the computer
     const main = JSON.parse(powershell('identity.ps1', '-RootId', app.pids()[0])).windows.find((w) => w.pid === app.pids()[0] && w.offered);
-    powershell('real-pointer.ps1', '-Window', main.hwnd, '-Press', '(?i)ara veya adres', '-IdleSeconds', 1);
+    powershell('real-pointer.ps1', '-Window', main.hwnd, '-Press', '(?i)^adres', '-IdleSeconds', 1);
     await sleep(600);
     await read('(document.exitPictureInPicture(), 1)');
     await sleep(700);

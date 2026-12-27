@@ -33,7 +33,7 @@ test('a size without a drawing of its own takes the next one up', () => {
 });
 
 test('site, Android and favicon carry the approved mark', () => {
-  for (const path of ['shared-ui/public/kuzgun-icon.svg', 'website/assets/kuzgun-icon.svg']) assert.equal(text(path), text('brand/telek-09/Obsidyen.svg'));
+  for (const path of ['shared-ui/public/kuzgun-icon.svg', 'website/assets/kuzgun-icon.svg', 'assets/kuzgun-icon.svg']) assert.equal(text(path), text('brand/telek-09/Obsidyen.svg'));
   const site = text('website/tools/frame.mjs');
   assert.ok(site.includes(drawing('brand/telek-09/Gece-24.svg')));
   for (const [, d] of text('brand/telek-09/Gece-Yazi.svg').matchAll(/ d="([^"]+)"/g)) assert.ok(site.includes(d));

@@ -220,7 +220,7 @@ async function main() {
   for (const { path, size } of named) put(path, encode(at(size, path.includes('ios') ? 1030 : 0)));
   put(join(ICONS, 'icon.ico'), ico(layers(readFileSync(join(BRAND, 'Obsidyen.ico')))));
   put(join(ICONS, 'icon.icns'), icns((s) => at(s)));
-  for (const path of ['shared-ui/public/kuzgun-icon.svg', 'website/assets/kuzgun-icon.svg']) put(join(ROOT, path), source('Obsidyen.svg'));
+  for (const path of ['shared-ui/public/kuzgun-icon.svg', 'website/assets/kuzgun-icon.svg', 'assets/kuzgun-icon.svg']) put(join(ROOT, path), source('Obsidyen.svg'));
 
   // Installer pictures: the Lykia coast with the mark; Windows draws its own text beside them.
   const coast = pathToFileURL(join(ROOT, 'shared-ui/src/assets/wallpapers/lykia-day.svg')).href;
