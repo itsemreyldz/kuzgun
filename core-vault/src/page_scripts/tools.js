@@ -629,6 +629,7 @@
         paused: m.paused,
         time: Math.round(m.currentTime || 0),
         duration: Number.isFinite(m.duration) ? Math.round(m.duration) : 0,
+        out: doc.pictureInPictureElement === m,
         src: /^https?:/.test(m.currentSrc) ? m.currentSrc : '',
       }));
   /** Videos a person would call one: not a strip of sound, not a moving background. */
@@ -683,6 +684,9 @@
     post('film', { u: told });
   };
   addEventListener('playing', (e) => e.target.tagName === 'VIDEO' && tellFilm(), true);
+  // The small player closes in two ways: its cross stops the video, its way back leaves it playing. The shell checks that
+  // the user pressed something there, so a page that takes its video back by itself brings nothing forward.
+  addEventListener('leavepictureinpicture', (e) => setTimeout(() => !e.target.paused && !e.target.ended && post('home', {}), 60), true);
 
   const control = (i, action) => {
     const m = players().filter((x) => x.currentSrc || x.src || x.srcObject)[i];

@@ -87,6 +87,10 @@ fn build(app: &AppHandle, state: &AppState) -> tauri::Result<()> {
         .on_navigation(move |url| crate::navigation_allowed(url, dev));
     let window = crate::window::interface_engine(builder, state).build()?;
     #[cfg(windows)]
+    if let Ok(hwnd) = window.hwnd() {
+        crate::identity::dress(windows::Win32::Foundation::HWND(hwnd.0));
+    }
+    #[cfg(windows)]
     window.with_webview(|platform| crate::webview2::secure_window(&platform, false))?;
     let handle = app.clone();
     window.on_window_event(move |event| match event {

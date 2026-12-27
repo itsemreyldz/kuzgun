@@ -12,7 +12,8 @@ import { errorText } from '../i18n';
 import * as aloud from '../lib/readAloud';
 import { useReadAloud } from '../lib/readAloud';
 import type { FoundMedia, MediaPlayer } from '../lib/types';
-import { Button, Drawer, inputClass } from './ui';
+import { BOOST_STEP } from '../lib/volume';
+import { Button, Drawer, inputClass, Switch } from './ui';
 import { PageFiles } from '../features/media/PageFiles';
 
 const heading = 'telemetry mb-1 mt-4 text-ink-dim';
@@ -27,6 +28,54 @@ interface Group {
   id: string;
   title: string;
   players: MediaPlayer[];
+}
+
+/** The loudness of one tab, as in its own menu, up to what the page itself asks for. */
+function Loudness({ id }: { id: string }) {
+  const tab = useUI((s) => s.tabs.find((t) => t.id === id));
+  if (!tab) return null;
+  const value = tab.volume ?? 100;
+  return (
+    <div className="mt-1 flex items-center gap-2">
+      <Button variant="quiet" aria-pressed={tab.muted} onClick={() => useUI.getState().toggleMute(id)}>
+        {tab.muted ? tx('Sesi aç') : tx('Sessize al')}
+      </Button>
+      <input
+        type="range"
+        min={0}
+        max={Math.max(100, value)}
+        step={BOOST_STEP}
+        value={value}
+        aria-label={tx('Bu sekmenin ses düzeyi')}
+        onChange={(e) => useUI.getState().setVolume(id, Number(e.target.value))}
+        className="min-w-0 flex-1 accent-[var(--kz-accent)]"
+      />
+      <span className="telemetry w-9 text-right text-ink-dim">%{value}</span>
+    </div>
+  );
+}
+
+/** Asked of the shell, which keeps it for the window itself. */
+function OnTop() {
+  const [on, setOn] = useState<boolean | null>(null);
+  useEffect(() => {
+    void bridge.playerPlace().then((place) => setOn(place.on_top), () => {});
+  }, []);
+  if (on === null) return null;
+  return (
+    <Switch
+      label={tx('Küçük oynatıcı üstte kalsın')}
+      description={tx('Kapalıyken diğer pencerelerin arkasına geçebilir.')}
+      checked={on}
+      onChange={(next) => {
+        setOn(next);
+        void bridge.playerOnTop(next).catch((e) => {
+          setOn(!next);
+          report(e);
+        });
+      }}
+    />
+  );
 }
 
 function Players() {
@@ -65,8 +114,8 @@ function Players() {
 
   return (
     <section aria-label={tx('Sekmelerdeki oynatıcılar')}>
-      <div className="flex items-center gap-2">
-        <h3 className={`${heading} flex-1`}>{tx('Sekmelerde çalanlar')}</h3>
+      <div className="flex items-end gap-2">
+        <h3 className={`${heading} flex-1 pb-1.5`}>{tx('Sekmelerde çalanlar')}</h3>
         <Button variant="quiet" onClick={() => void load()}>
           {tx('Yenile')}
         </Button>
@@ -93,14 +142,16 @@ function Players() {
                 </Button>
                 {p.video && (
                   <Button variant="quiet" onClick={() => void useUI.getState().pressPlayer(g.id, p.film)}>
-                    {tx('Küçük oynatıcı')}
+                    {p.out ? tx('Sayfaya geri al') : tx('Küçük oynatıcı')}
                   </Button>
                 )}
               </div>
+              <Loudness id={g.id} />
             </li>
           )),
         )}
       </ul>
+      {groups?.some((g) => g.players.some((p) => p.video)) && <OnTop />}
     </section>
   );
 }

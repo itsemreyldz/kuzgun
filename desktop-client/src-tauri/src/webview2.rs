@@ -208,6 +208,7 @@ pub fn attach_and_load(
     unsafe {
         let core = controller.CoreWebView2()?;
         let hooks = std::rc::Rc::new(hooks);
+        crate::identity::follow(&core);
         block_requests(&core, environment, &hooks)?;
         keyboard_and_focus(&controller, &core, &hooks)?;
         permissions(&core, false, Some(hooks.clone()))?;

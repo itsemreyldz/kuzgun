@@ -313,6 +313,8 @@ macro_rules! app_handlers {
             pagetools::pane_tool,
             pagetools::pane_float,
             pagetools::pane_player,
+            identity::player_place,
+            identity::player_on_top,
             pagetools::compare_pages,
             phone::phone_pick,
             phone::phone_drop,
