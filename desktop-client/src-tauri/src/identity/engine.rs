@@ -30,6 +30,8 @@ const ICON: PCWSTR = PCWSTR(32512 as *const u16);
 
 /// Closing the player hands the front to another window, and Windows may tell of that first.
 const HANDOVER: Duration = Duration::from_millis(400);
+/// From the press of a button in the player to the player's end.
+const AFTER_PRESS: Duration = Duration::from_millis(800);
 
 /// A window of the engine that is the small player.
 struct Player {
@@ -37,6 +39,8 @@ struct Player {
     /// Whether it is the window the user is in, and when it stopped being that.
     front: bool,
     left: Option<Instant>,
+    /// When a mouse button last went down or up in it. A click does not bring this window to the front.
+    pressed: Option<Instant>,
 }
 
 /// An engine process and what listens to it. Its handle stays open, so Windows cannot give its number to a stranger
@@ -44,7 +48,7 @@ struct Player {
 struct Engine {
     pid: u32,
     process: isize,
-    hooks: [isize; 2],
+    hooks: [isize; 3],
 }
 
 static PLAYERS: Mutex<Vec<Player>> = Mutex::new(Vec::new());
@@ -110,7 +114,11 @@ pub fn follow(core: &ICoreWebView2) {
     followed.push(Engine {
         pid,
         process: process.0 as isize,
-        hooks: [hook(EVENT_OBJECT_SHOW, EVENT_OBJECT_HIDE, pid), hook(EVENT_SYSTEM_MOVESIZEEND, EVENT_SYSTEM_MOVESIZEEND, pid)],
+        hooks: [
+            hook(EVENT_OBJECT_SHOW, EVENT_OBJECT_HIDE, pid),
+            hook(EVENT_SYSTEM_MOVESIZEEND, EVENT_SYSTEM_MOVESIZEEND, pid),
+            hook(EVENT_SYSTEM_CAPTURESTART, EVENT_SYSTEM_CAPTUREEND, pid),
+        ],
     });
 }
 
@@ -126,6 +134,9 @@ unsafe extern "system" fn on_event(_: HWINEVENTHOOK, event: u32, window: HWND, o
             if let Some(at) = rect_of(window) {
                 keep(|place| place.at = Some([at.left, at.top, at.right, at.bottom]));
             }
+        }
+        EVENT_SYSTEM_CAPTURESTART | EVENT_SYSTEM_CAPTUREEND if known => {
+            PLAYERS.lock().iter_mut().filter(|p| p.window == window.0 as isize).for_each(|p| p.pressed = Some(Instant::now()));
         }
         EVENT_SYSTEM_FOREGROUND => {
             for player in PLAYERS.lock().iter_mut() {
@@ -171,7 +182,7 @@ fn opened(window: HWND) {
         // SAFETY: as above.
         players.retain(|p| unsafe { IsWindow(Some(HWND(p.window as *mut _))) }.as_bool());
         let front = unsafe { GetForegroundWindow() } == window;
-        players.push(Player { window: window.0 as isize, front, left: None });
+        players.push(Player { window: window.0 as isize, front, left: None, pressed: None });
         drop(players);
         follow_front();
     }
@@ -287,8 +298,9 @@ fn closed(window: HWND) {
         players.remove(at)
     };
     follow_front();
-    // Closed while the user was in it. One that was left for another program was taken back by the page.
-    if player.front || player.left.is_some_and(|at| at.elapsed() < HANDOVER) {
+    // Closed by a press in it, or by a key while the user was in it. Anything else is the page taking its video back.
+    let within = |at: Option<Instant>, time| at.is_some_and(|at| at.elapsed() < time);
+    if player.front || within(player.left, HANDOVER) || within(player.pressed, AFTER_PRESS) {
         *PRESSED.lock() = Some(Instant::now());
     }
 }

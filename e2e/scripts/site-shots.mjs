@@ -26,6 +26,7 @@ const say = (tr, en) => (lang === 'tr' ? tr : en);
 const pages = await startPages(lang);
 const missed = [];
 let app;
+let film;
 const png = async (from) => Buffer.from((await from('Page.captureScreenshot', { format: 'png', clip: { x: 0, y: 0, ...(await size(from)), scale: SCALE } })).data, 'base64');
 const size = async (from) => {
   const { result } = await from('Runtime.evaluate', { expression: '[innerWidth, innerHeight]', returnByValue: true });
@@ -52,12 +53,27 @@ async function picture(name) {
   writeFileSync(file, readFileSync(whole));
   for (const f of [whole, ...layers.map(([part]) => part)]) rmSync(f);
 }
-const screen = async (name, open, { wait = 900, close } = {}) => {
+/** The small player is a window of the engine: twice as large on the desktop, it lies in the picture as sharp as the rest. */
+async function withPlayer(name) {
+  const ps = (script, ...args) => execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(ROOT, 'scripts', script), ...args.map(String)], { encoding: 'utf8' });
+  const player = JSON.parse(ps('identity.ps1', '-RootId', app.pids()[0])).windows.find((w) => w.class.startsWith('Chrome_WidgetWin_') && w.offered);
+  const [file, part, whole] = ['', '.player', '.whole'].map((x) => join(output, `${name}${x}.png`));
+  execFileSync('powershell', ['-NoProfile', '-Command', `Add-Type -Namespace K -Name P -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetWindowPos(System.IntPtr h, System.IntPtr a, int x, int y, int w, int v, uint f);'; [void][K.P]::SetWindowPos(${player.hwnd}, 0, 200, 200, 840, 473, 0x14)`]);
+  await sleep(700);
+  ps('press-window.ps1', '-Window', player.hwnd, '-Hover', '420,200');
+  await sleep(600);
+  ps('press-window.ps1', '-Window', player.hwnd, '-Shot', part);
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', file, '-i', part, '-filter_complex', '[0][1]overlay=W-w-56:H-h-56', '-frames:v', '1', whole]);
+  writeFileSync(file, readFileSync(whole));
+  for (const f of [part, whole]) rmSync(f);
+}
+const screen = async (name, open, { wait = 900, close, beside } = {}) => {
   if (only && !only.test(name)) return;
   try {
     await open?.();
     await sleep(wait);
     await picture(name);
+    if (beside) await withPlayer(name);
     console.log(lang, look, name);
   } catch (error) {
     missed.push(`${name}: ${error.message.split('\n')[0]}`);
@@ -147,6 +163,23 @@ try {
   await pickTab('trail');
   await loaded('trail');
   await screen('page');
+  await screen('player', async () => {
+    await key('t');
+    await go(`${addressOf('trail', lang)}film`);
+    const id = await app.evaluate(`document.querySelector('[role="tab"][data-tab][aria-selected="true"]').dataset.tab`);
+    const read = (script) => app.call('e2e_pane_read', { id, script });
+    await until('the film', () => read('document.querySelector("video")?.videoWidth > 0 && !document.querySelector("video").paused').catch(() => false), { timeout: 15000 });
+    await app.click(`button[aria-label^="${t('Küçük oynatıcı (video)')}"]`);
+    await until('the small player', () => read('!!document.pictureInPictureElement'));
+    film = id;
+    await pickTab('table');
+    await loaded('table');
+  }, { wait: 1500, beside: true, close: async () => {
+    await app.evaluate(`document.querySelector('[role="tab"][data-tab="${film}"]').click()`);
+    await key('w');
+    await pickTab('trail');
+    await loaded('trail');
+  } });
   await screen('split', async () => {
     await more('Görünüm', 'Bölünmüş görünüm');
     await until('two pages', async () => (await views()).filter((v) => v.visible && v.label.startsWith('pane-')).length === 2);

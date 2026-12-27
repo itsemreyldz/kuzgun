@@ -145,6 +145,15 @@ pub async fn pane_player(app: AppHandle, state: State<'_, AppState>, id: String,
     tools::evaluate_awaiting(&page(&app, &id)?, &script, !look)
 }
 
+/// Who vouches for the site of a page, and until when; nothing for a page that has no certificate.
+#[tauri::command]
+pub async fn pane_certificate(app: AppHandle, state: State<'_, AppState>, id: String) -> CmdResult<Option<crate::webview2::Certificate>> {
+    state.with_vault(|_| Ok(()))?;
+    let (reply, answer) = std::sync::mpsc::channel();
+    page(&app, &id)?.with_webview(move |platform| crate::webview2::certificate(&platform, reply)).map_err(|e| CmdError::internal(e.to_string()))?;
+    Ok(answer.recv_timeout(std::time::Duration::from_secs(3)).ok().flatten())
+}
+
 /// Save a book-like PDF of the page: menus, floating bars and adverts left out.
 /// Answers the file written, or nothing if the user closed the window.
 #[tauri::command]

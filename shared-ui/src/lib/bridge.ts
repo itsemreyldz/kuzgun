@@ -27,6 +27,7 @@ import type {
   ShieldStats,
   PaneEvent,
   PaneSpec,
+  Certificate,
   PlayerAnswer,
   Theme,
   VaultView,
@@ -304,6 +305,8 @@ export const bridge = {
   paneFloat: (id: string, what: 'on' | 'off' | 'end' | 'look') => call<'on' | 'off' | 'none' | 'refused' | 'closed' | 'back' | 'playing'>('pane_float', { id, what }),
   /** The small player of a page: only look, press (out or back), or one video by its number. */
   panePlayer: (id: string, film: number | null, look = false) => call<PlayerAnswer>('pane_player', { id, film, look }),
+  /** Who vouches for the page's site; null when the page has no certificate. */
+  paneCertificate: (id: string) => call<Certificate | null>('pane_certificate', { id }),
   /** Whether the small player stays above other windows. */
   playerPlace: () => call<{ on_top: boolean }>('player_place'),
   playerOnTop: (on: boolean) => call<void>('player_on_top', { on }),

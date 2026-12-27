@@ -291,6 +291,15 @@ export interface Film {
 }
 
 /** What became of the small player (`player` in core-vault/src/page_scripts/tools.js). */
+/** Who vouches for a site; the times are seconds since 1970. */
+export interface Certificate {
+  name: string;
+  issuer: string;
+  from: number;
+  to: number;
+  protocol: string;
+}
+
 export interface PlayerAnswer {
   state: 'ready' | 'none' | 'on' | 'off' | 'many' | 'refused' | 'embedded' | 'waiting' | 'gone';
   /** Of the page that answered, when it was only asked. */

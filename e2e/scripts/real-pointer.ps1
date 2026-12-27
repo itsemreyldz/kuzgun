@@ -28,9 +28,15 @@ try {
   $x = [int](($r.L + $r.Ri) / 2); $y = [int]($r.T + ($r.B - $r.T) * 0.4)
   [void][Hand]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 80; [Hand]::mouse_event(1, 2, 1, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 700
   $root = [Windows.Automation.AutomationElement]::FromHandle([IntPtr]$Window)
-  $all = @($root.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $b = $_.Current.BoundingRectangle; @{ type = $_.Current.ControlType.ProgrammaticName -replace 'ControlType.', ''; name = $_.Current.Name; x = [int]($b.X + $b.Width / 2); y = [int]($b.Y + $b.Height / 2); w = [int]$b.Width; h = [int]$b.Height } } | Where-Object { $_.name })
+  # The controls fade in under the pointer, and the engine names them a moment after it is first asked.
+  for ($i = 0; $i -lt 8; $i++) {
+    $all = @($root.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.BoundingRectangle.Width -gt 0 -and $_.Current.BoundingRectangle.Width -lt 20000 } | ForEach-Object { $b = $_.Current.BoundingRectangle; @{ type = $_.Current.ControlType.ProgrammaticName -replace 'ControlType.', ''; name = $_.Current.Name; x = [int]($b.X + $b.Width / 2); y = [int]($b.Y + $b.Height / 2); w = [int]$b.Width; h = [int]$b.Height } } | Where-Object { $_.name })
+    if (-not $Press -or @($all | Where-Object { $_.name -match $Press }).Count) { break }
+    [Hand]::mouse_event(1, $(if ($i % 2) { 3 } else { -3 }), 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 250
+  }
   if ($Press) {
     $one = $all | Where-Object { $_.name -match $Press } | Select-Object -First 1
+    if (-not $one) { [Console]::Error.WriteLine("nothing named $Press here: $(($all | ForEach-Object { $_.name }) -join ', ')"); exit 4 }
     if ($one) { [void][Hand]::SetCursorPos($one.x, $one.y); Start-Sleep -Milliseconds 150; [Hand]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 60; [Hand]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 200 }
   }
 } finally { [void][Hand]::SetCursorPos($was.X, $was.Y) }

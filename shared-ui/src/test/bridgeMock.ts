@@ -156,6 +156,7 @@ export const bridgeModule = {
     panesAudible: fn(),
     paneFloat: fn(),
     panePlayer: fn(),
+    paneCertificate: fn(),
     playerPlace: fn(),
     playerOnTop: fn(),
     shellFocus: fn(),

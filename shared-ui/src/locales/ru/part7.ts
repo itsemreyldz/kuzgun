@@ -270,6 +270,12 @@ const part: Dictionary = {
   "Bir eklentiyi açıp kapatınca sayfayı yenileyin.": "После включения или отключения расширения обновите страницу.",
   "Takma kimlik, takma e-posta ve yeni bir parola yazar.": "Псевдоним вписывает дополнительный адрес почты и новый пароль.",
   "Sahte kimlik, ad, adres ve telefon kutularını uydurma bilgilerle doldurur.": "Вымышленная личность заполняет имя, адрес и телефон придуманными данными.",
+  "Sertifikayı göster": "Показать сертификат",
+  "Bakılıyor…": "Проверка…",
+  "Sertifika bilgisi alınamadı.": "Не удалось прочитать сертификат.",
+  "Veren kuruluş": "Кем выдан",
+  "Geçerlilik": "Действует",
+  "Şifreleme": "Шифрование",
 };
 
 export default part;

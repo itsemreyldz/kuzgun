@@ -55,6 +55,8 @@ use transfers::*;
 pub use transfers::{pause_download, release_download};
 mod everyday;
 pub use everyday::{find, forget_sizes, print, zoom, Zoom};
+mod certificate;
+pub use certificate::{certificate, Certificate};
 mod pageops;
 use pageops::*;
 pub use pageops::{reload, title, empty, on_devtools_event, print_pdf, try_suspend, page_process, process_memory, set_muted, evaluate, devtools, set_force_dark, capture_png, set_memory_low, is_playing_audio, favicon, list_processes, prefer_light, process_time};

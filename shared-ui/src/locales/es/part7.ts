@@ -270,6 +270,12 @@ const part: Dictionary = {
   "Bir eklentiyi açıp kapatınca sayfayı yenileyin.": "Recargue la página después de activar o desactivar una extensión.",
   "Takma kimlik, takma e-posta ve yeni bir parola yazar.": "El alias escribe un correo alternativo y una contraseña nueva.",
   "Sahte kimlik, ad, adres ve telefon kutularını uydurma bilgilerle doldurur.": "La identidad inventada rellena nombre, dirección y teléfono con datos ficticios.",
+  "Sertifikayı göster": "Mostrar certificado",
+  "Bakılıyor…": "Comprobando…",
+  "Sertifika bilgisi alınamadı.": "No se pudo leer el certificado.",
+  "Veren kuruluş": "Emitido por",
+  "Geçerlilik": "Validez",
+  "Şifreleme": "Cifrado",
 };
 
 export default part;

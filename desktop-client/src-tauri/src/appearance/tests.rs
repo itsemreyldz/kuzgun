@@ -10,8 +10,8 @@ fn used_folder() -> tempfile::TempDir {
 #[test]
 fn the_window_is_painted_in_the_colour_the_interface_will_have() {
     let new = tempfile::tempdir().unwrap();
-    assert_eq!(look(new.path()).ground(true), Color(0xF5, 0xF6, 0xF8, 255));
-    assert_eq!(look(new.path()).ground(false), Color(0x17, 0x18, 0x1B, 255));
+    assert_eq!(look(new.path()).ground(true), Color(0xFA, 0xF9, 0xF4, 255));
+    assert_eq!(look(new.path()).ground(false), Color(0x12, 0x16, 0x25, 255));
     let old = used_folder();
     assert_eq!(look(old.path()).ground(true), Color(255, 255, 255, 255), "2.x keeps its own look");
     assert_eq!(look(old.path()).ground(false), Color(9, 9, 11, 255));

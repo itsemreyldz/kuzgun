@@ -49,7 +49,7 @@ describe('KUZGUN desktop — back from the small player', function () {
     await app.click('button[aria-label^="Yeni sekme"]');
     await until('another tab in front', async () => (await active()) !== id);
     const window = JSON.parse(powershell('identity.ps1', '-RootId', app.pids()[0])).windows.find((w) => w.class.startsWith('Chrome_WidgetWin_') && w.offered);
-    // The user was in the player and then went elsewhere: from there on the page cannot bring anything forward.
+    // The user pressed something in the player and then went elsewhere: from there on the page cannot bring anything forward.
     powershell('real-pointer.ps1', '-Window', window.hwnd, '-Press', '(?i)sesi|sustur|mute');
     await sleep(1300); // our own press counts as somebody using the computer
     const main = JSON.parse(powershell('identity.ps1', '-RootId', app.pids()[0])).windows.find((w) => w.pid === app.pids()[0] && w.offered);
