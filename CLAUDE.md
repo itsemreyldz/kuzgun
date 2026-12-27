@@ -346,16 +346,28 @@ QuickJS ve wasmi), `sdk.rs` (paket ve mağaza komutları), `launcher.rs` (Alt+Sp
 * Otomatik çizim kipi kalem olan bilgisayarda da Uyumluluk'ta kalır (`drawing::pen`); Optimize'ın kısıtlamaları seçildiği yerde tek tek yazar.
 * Durumu yalnız renkle anlatan her yeni öğe `contrast.css` içinde de işaret alır: Windows yüksek karşıtlıkta sistem rengi olmayan her rengi siler.
 
+### 3.1.0'da (Foundation Update) eklenenler (her biri gerçek bir hatadan veya bir kararından)
+
+* Küçük oynatıcı motorun kendi penceresidir ve öyle kalır: ikinci pencerede açmak videoyu yeniden yükler ve iki kez çözer. Motor ona kendi AppUserModelID'sini
+  verdiği için Windows onu ayrı program sayıyordu; `identity.rs` adını, simgesini, kimliğini, yerini ve “üstte kalsın”ı verir. Kanca yalnız kendi motorumuzun
+  sürecine bağlanır (`SetWinEventHook`, zamanlayıcı yok).
+* Süreç kimliği `com.kuzgun.browser`'dır: kısayollar ve bildirimler de bunu kullanır; değişirse sabitlenmiş simge ikiye bölünür. Taşınabilir kopya kimlik bildirmez.
+* Sayfanın “sekmeye dön” iletisi (`/home`) tek başına sekme getirmez: kullanıcı az önce oynatıcının penceresine basmış olmalıdır (`pressed_just_now`).
+* Amblem küçültülmez: 16, 20, 24 ve 32 px'in kendi çizimi vardır (`markFor`). Kuşa büyüteç veya rozet eklenmez, ad yazı tipiyle yazılmaz.
+* Panelin kenarı sürüklenirken genişlik yalnız `--kz-drawer`'a yazılır, kasaya bırakınca kaydedilir. Kenar panelin içinde **en sondadır**: açılan panelde odak içeriğe gider.
+* Ulaşılamayan sayfa ağ geri gelince (`online` olayı) bir kez kendiliğinden yenilenir; engellenen, taklit veya sertifikası bozuk sayfa yenilenmez.
+* Varsayılan tema yalnız yeni kasada değişir; var olan kasa kendi temasını yazılı taşır.
+
 ## 3. Tasarım sistemi — "Lykia"
 
 | Rol | Değer |
 |---|---|
-| Paletler | on iki tema, yalnız `shared-ui/src/lib/themes.ts`; yeni kasada açık Porselen, koyu Grafit, kip sistemi izler |
+| Paletler | on iki tema, yalnız `shared-ui/src/lib/themes.ts`; yeni kasada açık Porselen, koyu Gece yarısı (Telek'in Porselen/Çivit ve Gece/İris çiftleri), kip sistemi izler |
 | İlk kare | `index.css` varsayılan çiftin kopyasıdır (testi var); seçim kasa dışında `theme.mode` ve `theme.look` dosyalarındadır |
 | Vurgu | tek renk; temanınki veya kullanıcınınki, okunur hale getirilerek |
 | Yarıçap, hareket, yoğunluk | `--kz-r-*`, `--kz-pace`/`--kz-*`, `--kz-control/row/setting` belirteçleri |
 | Yazı | Windows'un kendi yazı tipi (Segoe UI Variable, Cascadia Mono); paketten veya uzaktan yazı tipi yüklenmez |
-| Marka | `features/brand` (SVG yolları `scripts/brand.mjs` ile üretilir); görünen ad “KUZGUN Lykia” |
+| Marka | Telek 09: `brand/telek-09` onaylı dosyalardır ve değiştirilmez; `features/brand/paths.ts` kopyasıdır (testi var), simge ve kurulum resimleri `scripts/brand.mjs` ile üretilir; görünen ad “KUZGUN Lykia”, söz “Alan senin.” |
 | Duvar kâğıtları | `shared-ui/src/assets/wallpapers` içindeki kendi çizimlerimiz; kullanıcının resmi kasada şifreli durur |
 
 Neon ışın, WebGL arka plan, boşta süren animasyon, kesik köşe ve emoji ikon **yoktur** (yükleme iskeletinin
@@ -371,6 +383,8 @@ Biçim dili (`surfaces.css`):
 * **Tepsi:** gruplar kenarlıklı kart değil sessiz zemindir (`kz-tray`); satır ayracı bir pikseldir.
 * Etiketler cümle düzenindedir; CSS `uppercase` ve tam büyük harfli metin kullanılmaz. Eş aralıklı yazı yalnız kod, özet
   değeri ve kısayoldadır.
+* Telek'in üç süresi vardır: yanıt 160 ms (`--kz-short`), panel 350 ms (`--kz-panel`), yer değişimi 550 ms (`--kz-long`). Yenisi eklenmez.
+* Gizli sekme Leylak'tır (`--kz-private`); tehlike kırmızısı (`--kz-ghost`) yalnız silme, panik ve uyarıdadır.
 * Araç çubuğunda her gün kullanılanlar durur; Bölünmüş görünüm, Oyun Modu ve Tema Stüdyosu Diğer menüsündedir.
 * Hareket kısadır ve yalnız bir eyleme yanıttır; dört düzeyi vardır, sistemin "hareketi azalt" isteği her zaman önceliklidir. Koyu/açık geçişi `startViewTransition` ile bir kez erir.
 * Soluk yazı, çerçeve ve tuş etiketi zemininde de 4,5:1 okunur (`washesOf`, `frameOf`; testi var). Dokunulan öğe en az 24 × 24 pikseldir.

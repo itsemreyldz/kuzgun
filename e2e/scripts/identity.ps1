@@ -1,6 +1,6 @@
 # What Windows shows of one KUZGUN copy: every visible top-level window of it and of the engine under it, with the
-# application identity the taskbar groups by, and the taskbar's own buttons. Reads only; prints JSON.
-param([Parameter(Mandatory)][int]$RootId, [switch]$Taskbar)
+# application identity the taskbar groups by. Reads only; prints JSON.
+param([Parameter(Mandatory)][int]$RootId)
 $ErrorActionPreference = 'Stop'
 Add-Type -TypeDefinition @'
 using System;
@@ -54,11 +54,4 @@ $all = Get-CimInstance Win32_Process -Property ProcessId, ParentProcessId, Name
 $pids = [System.Collections.Generic.HashSet[uint32]]::new(); [void]$pids.Add($RootId)
 do { $before = $pids.Count; foreach ($p in $all) { if ($pids.Contains($p.ParentProcessId) -and $p.Name -eq 'msedgewebview2.exe') { [void]$pids.Add($p.ProcessId) } } } while ($pids.Count -ne $before)
 $out = @{ windows = @([Ident]::Of($pids)) }
-if ($Taskbar) {
-  Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
-  Add-Type 'using System;using System.Runtime.InteropServices;public class Tray{[DllImport("user32",CharSet=CharSet.Unicode)]public static extern IntPtr FindWindowW(string c,string t);}'
-  $bar = [Windows.Automation.AutomationElement]::FromHandle([Tray]::FindWindowW('Shell_TrayWnd', $null))
-  $out.buttons = @($bar.FindAll('Descendants', (New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ClassNameProperty, 'Taskbar.TaskListButtonAutomationPeer'))) |
-    ForEach-Object { @{ id = $_.Current.AutomationId; name = $_.Current.Name } } | Where-Object { $_.id -match 'kuzgun|webview|msedge' -or $_.name -match 'kuzgun|webview' })
-}
 ConvertTo-Json -Compress -Depth 5 -InputObject $out
