@@ -3,13 +3,13 @@ import { escape, REPO } from './frame.mjs';
 
 const SHOT = { w: 2880, h: 1800 };
 const LOOKS = [
-  ['porcelain', 'light', 'Porselen', 'Porcelain', '#F5F6F8', '#345FE5'],
+  ['porcelain', 'light', 'Porselen', 'Porcelain', '#FAF9F4', '#394BA8'],
   ['glacier', 'light', 'Buzul', 'Glacier', '#EDF8FB', '#07698E'],
   ['lavender', 'light', 'Lavanta', 'Lavender', '#F6F4FF', '#6A48B9'],
   ['champagne', 'light', 'Şampanya', 'Champagne', '#FBF5EB', '#844B07'],
   ['rose_quartz', 'light', 'Pembe kuvars', 'Rose quartz', '#FEF2F4', '#A13155'],
   ['graphite', 'dark', 'Grafit', 'Graphite', '#17181B', '#86A6FF'],
-  ['midnight', 'dark', 'Gece yarısı', 'Midnight', '#0E1221', '#8DABFA'],
+  ['midnight', 'dark', 'Gece yarısı', 'Midnight', '#121625', '#BFCBFF'],
   ['ocean', 'dark', 'Okyanus', 'Ocean', '#041D26', '#56D2DF'],
   ['forest', 'dark', 'Orman', 'Forest', '#0E1A13', '#6FD395'],
   ['obsidian', 'dark', 'Obsidyen', 'Obsidian', '#08090A', '#C9CDD8'],
@@ -36,6 +36,9 @@ export function home(lang, release) {
   const at = (name) => `${REPO}/releases/download/v${release.version}/${name}`;
   const of = (kind) => release.files.find((f) => f.kind === kind);
   const out = release.lykia;
+  // What 3.1.0 brought is told once 3.1.0 is what the page hands out.
+  const [major, minor] = release.version.split('.').map(Number);
+  const foundation = major > 3 || (major === 3 && minor >= 1);
   const product = out ? 'KUZGUN Lykia' : `KUZGUN ${release.version}`;
 
   const captions = {
@@ -56,8 +59,8 @@ export function home(lang, release) {
   const faq = (q, ...a) => `<details><summary>${q}</summary>${a.map((x) => `<p>${x}</p>`).join('')}</details>`;
 
   return `<section class="hero">
-<h1>${t('Tarayıcın sana ait.', 'Your browser belongs to you.')}</h1>
-<p class="lead">${t('Sekmelerini düzenle, görünümünü seç ve kasanı kendi cihazında yönet.', 'Arrange your tabs, choose how it looks and keep your vault on your own device.')}</p>
+<h1>${t('Alan senin.', 'The space is yours.')}</h1>
+<p class="lead">${t('Windows için açık kaynaklı tarayıcı. Düzenini sen seçersin, kasan kendi cihazında kalır.', 'An open-source browser for Windows. You choose the layout, and your vault stays on your own device.')}</p>
 <p class="actions">${out
     ? `<a class="button primary" href="#indir">${t('KUZGUN Lykia’yı indir', 'Download KUZGUN Lykia')}</a><a class="button" href="#yenilikler">${t('Yenilikleri gör', 'See what’s new')}</a>`
     : `<a class="button primary" href="#indir">${t('Kararlı sürümü indir', 'Download the stable version')}</a><a class="button" href="#yenilikler">${t('Lykia ön izlemesini keşfet', 'Explore the Lykia preview')}</a>`}</p>
@@ -79,6 +82,14 @@ export function home(lang, release) {
 <p>${t('Kalkan açık gelir. Listesindeki reklam ve izleyici isteklerini, cihazından çıkmadan durdurur ve kaçını durdurduğunu adres alanında söyler.', 'Shield is on from the start. It stops the ad and tracker requests on its list before they leave your device, and the address field tells you how many.')}</p>
 <p>${t('Bir site bozulursa yalnız o site için gevşetirsin. Gizli sekme, geçmişe ve oturuma hiçbir şey yazmaz.', 'If a site breaks, you ease it for that site alone. A private tab writes nothing to history or the session.')}</p>
 <p class="quiet">${t('Kalkan ve gizli sekme seni anonim yapmaz: IP adresin sitelere görünür.', 'Neither makes you anonymous: sites still see your IP address.')}</p></div>
+</section>
+
+<section class="story side update" aria-labelledby="h-player">
+<div class="words"><h2 id="h-player">${t('Video yanında gelsin', 'Take the video with you')}</h2>
+<p>${t('Küçük oynatıcı düğmesi videonun yanında durur. Bastığında aynı video, baştan yüklenmeden ayrı bir pencerede sürer.', 'The small player button sits next to the video. Press it and the same video goes on in a window of its own, without loading again.')}</p>
+<ul class="plain"><li>${t('Yerini ve boyutunu hatırlar', 'Remembers its place and size')}</li><li>${t('Üstte kalsın mı, sen seçersin', 'Stays on top only if you want it to')}</li><li>${t('Tek düğmeyle geldiği sekmeye döner', 'One button leads back to its tab')}</li></ul>
+<p class="quiet">${t('Korumalı yayınlarda ve izin vermeyen sitelerde çalışmayabilir.', 'It may not work with protected streams or on sites that do not allow it.')}</p></div>
+<figure>${pic('player', t('Bir sayfanın üstünde küçük oynatıcı penceresi', 'The small player window over a page'), { sizes: '(min-width: 900px) 700px, 94vw' })}</figure>
 </section>
 
 <section class="story vault" aria-labelledby="h-vault">
@@ -161,7 +172,7 @@ export function home(lang, release) {
 
 <section class="story side update" aria-labelledby="h-update">
 <div class="words"><h2 id="h-update">${t('Güncelleme, sen hazır olunca', 'Updates, when you are ready')}</h2>
-<p>${t('KUZGUN yeni sürümü arka planda bulur, imzasını doğrular ve kurmadan önce sorar. İmzası tutmayan dosya uygulanmaz.', 'KUZGUN finds a new version in the background, checks its signature and asks before installing. A file whose signature does not match is not used.')}</p>
+<p>${t('KUZGUN yeni sürümü arka planda bulur, imzasını doğrular ve kurmadan önce sorar. İmzası tutmayan dosya uygulanmaz. Resimdeki taşınabilir kopya kurulum yapmaz, indirme sayfasını açar.', 'KUZGUN finds a new version in the background, checks its signature and asks before installing. A file whose signature does not match is not used. The portable copy in the picture installs nothing and opens the download page.')}</p>
 <p>${t('2.0.1’den gelenler kasalarını ve alışık oldukları düzeni korur; sade Lykia düzenine tek dokunuşla geçilir.', 'Coming from 2.0.1, you keep your vault and the layout you know; the simpler Lykia layout is one click away.')}</p></div>
 <figure>${pic('update-ready', t('Yazılım güncelleme ekranı: güncelleme hazır, imzası doğrulandı', 'The software update screen: an update is ready and its signature was verified'), { sizes: '(min-width: 900px) 700px, 94vw' })}</figure>
 </section>
@@ -183,14 +194,16 @@ ${row('portable', t('Taşınabilir ZIP', 'Portable ZIP'), t('Kurulum istemez, ve
 
 <section id="yenilikler" class="news" aria-labelledby="h-news">
 <h2 id="h-news">${out ? t('KUZGUN Lykia’da yeni', 'New in KUZGUN Lykia') : t('Sırada: KUZGUN Lykia', 'Next: KUZGUN Lykia')}</h2>
-<p>${out ? t('Üçüncü kuşak yayımlandı. Eski sürümden gelenler Ayarlar’daki Yazılım güncelleme’den geçer.', 'The third generation is out. If you have an earlier version, update from Software update in Settings.') : t('Üçüncü kuşak hazırlanıyor ve henüz indirilemez. Bu sayfadaki görüntüler ondan. Kararlı sürümü bugün kurarsan Lykia yayımlanınca kasanla birlikte geçersin.', 'The third generation is being prepared and cannot be downloaded yet. The pictures on this page are from it. Install the stable version today and you can move over with your vault when Lykia is released.')}</p>
+<p>${out && !foundation ? t('Üçüncü kuşak yayımlandı. Eski sürümden gelenler Ayarlar’daki Yazılım güncelleme’den geçer.', 'The third generation is out. If you have an earlier version, update from Software update in Settings.') : out ? t('Son güncelleme küçük oynatıcıyı, kimliği ve günlük kullanımı ele aldı. Eski sürümden gelenler Ayarlar’daki Yazılım güncelleme’den geçer.', 'The latest update looks after the small player, the identity and everyday use. If you have an earlier version, update from Software update in Settings.') : t('Üçüncü kuşak hazırlanıyor ve henüz indirilemez. Bu sayfadaki görüntüler ondan. Kararlı sürümü bugün kurarsan Lykia yayımlanınca kasanla birlikte geçersin.', 'The third generation is being prepared and cannot be downloaded yet. The pictures on this page are from it. Install the stable version today and you can move over with your vault when Lykia is released.')}</p>
 <ul class="plain two">
-<li>${t('Adres alanını ve sekmeleri birleştiren tek satırlık çubuk', 'A single row that joins the address field and the tabs')}</li>
+${foundation ? `<li>${t('Yerini, boyutunu ve sekmesini bilen küçük oynatıcı', 'A small player that knows its place, its size and its tab')}</li>
+<li>${t('Yeni kuzgun işareti ve yenilenen Porselen ile Gece yarısı', 'The new raven mark, with Porcelain and Midnight redrawn')}</li>
+<li>${t('Bağlantı gelince kendiliğinden açılan sayfalar', 'Pages that open by themselves once the connection is back')}</li>
+<li>${t('Kalkan’da sitenin sertifika bilgisi', 'A site’s certificate, shown in Shield')}</li>
+` : ''}<li>${t('Adres alanını ve sekmeleri birleştiren tek satırlık çubuk', 'A single row that joins the address field and the tabs')}</li>
 <li>${t('On iki tema, kendi duvar kâğıdın ve on ortam', 'Twelve themes, your own wallpaper and ten atmospheres')}</li>
 <li>${t('Site izinlerini “bu kez” verebilme', 'Site permissions you can grant just this once')}</li>
 <li>${t('Çizim, karartma ve PDF işaretleme', 'Drawing, redaction and PDF markup')}</li>
-<li>${t('Adlandırılmış oturumlar ve çökmeden sonra geri dönüş', 'Named sessions, and a way back after a crash')}</li>
-<li>${t('Sürüm yerine tarih söyleyen sakin güncelleme ekranı', 'A calmer update screen that speaks in dates, not numbers')}</li>
 </ul>
 <p>${out ? `<a href="${REPO}/releases/tag/v${release.version}">${t('Sürüm notlarının tamamı', 'Full release notes')}</a>` : `<a href="${REPO}/releases">${t('Yayımlanan sürümler', 'Published versions')}</a>`}</p>
 </section>

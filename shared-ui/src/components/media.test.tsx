@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import MediaDrawer from './MediaDrawer';
@@ -30,7 +30,7 @@ beforeEach(() => {
 });
 
 describe('media centre', () => {
-  const player: MediaPlayer = { i: 0, video: true, film: 7, paused: false, time: 65, duration: 130, src: '' };
+  const player: MediaPlayer = { i: 0, video: true, film: 7, paused: false, time: 65, duration: 130, out: false, src: '' };
 
   it('controls the players of every loaded tab', async () => {
     unlocked([tab('a'), tab('b'), tab('c', { asleep: true })]);
@@ -44,6 +44,48 @@ describe('media centre', () => {
     expect(b.paneTool).toHaveBeenCalledWith('b', 'control', [0, 'pause']);
     await userEvent.click(screen.getByRole('button', { name: 'Küçük oynatıcı' }));
     expect(b.panePlayer).toHaveBeenCalledWith('b', 7);
+  });
+
+  it('sets the loudness of the tab and whether the small player stays on top', async () => {
+    unlocked([tab('a'), tab('b')]);
+    b.paneTool.mockImplementation((async (id: string, name: string) => (name === 'media' ? (id === 'b' ? [{ ...player, out: true }] : []) : true)) as typeof bridge.paneTool);
+    b.mediaStreams.mockResolvedValue([]);
+    render(<MediaDrawer />);
+    expect(await screen.findByRole('button', { name: 'Sayfaya geri al' })).toBeInTheDocument();
+    fireEvent.change(screen.getByRole('slider', { name: 'Bu sekmenin ses düzeyi' }), { target: { value: '40' } });
+    expect(ui().tabs.find((t) => t.id === 'b')!.volume).toBe(40);
+    await userEvent.click(screen.getByRole('button', { name: 'Sessize al' }));
+    expect(ui().tabs.find((t) => t.id === 'b')!.muted).toBe(true);
+    const onTop = await screen.findByRole('switch', { name: 'Küçük oynatıcı üstte kalsın' });
+    b.playerOnTop.mockRejectedValueOnce({ code: 'internal', message: 'x' });
+    await userEvent.click(onTop);
+    expect(b.playerOnTop).toHaveBeenCalledWith(false);
+    await waitFor(() => expect(onTop).toHaveAttribute('aria-checked', 'true'));
+  });
+
+  it('is as wide as its edge is pulled, and keeps that', async () => {
+    unlocked([tab('a')]);
+    b.paneTool.mockResolvedValue([]);
+    b.mediaStreams.mockResolvedValue([]);
+    render(<MediaDrawer />);
+    const edge = screen.getByRole('separator', { name: 'Yan panelin eni' });
+    expect(edge).toHaveAttribute('aria-valuenow', '400');
+    expect(edge).not.toHaveFocus();
+    fireEvent.keyDown(edge, { key: 'ArrowLeft' });
+    expect(ui().vault!.data.settings.panel_width).toBe(416);
+    fireEvent.keyDown(edge, { key: 'End' });
+    expect(ui().vault!.data.settings.panel_width).toBe(640);
+    fireEvent.doubleClick(edge);
+    await waitFor(() => expect(ui().vault!.data.settings.panel_width).toBe(400));
+  });
+
+  it('goes to the tab whose small player sent the user back', () => {
+    unlocked([tab('a'), tab('b')]);
+    ui().applyPaneEvent({ kind: 'player_home', id: 'b' });
+    expect(ui().activeTabId).toBe('b');
+    expect(b.mainWindowForward).toHaveBeenCalled();
+    ui().applyPaneEvent({ kind: 'player_home', id: 'gone' });
+    expect(b.mainWindowForward).toHaveBeenCalledTimes(1);
   });
 
   it('saves what the page played, and says when ffmpeg is missing', async () => {

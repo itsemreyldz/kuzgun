@@ -201,6 +201,7 @@ kendiliğinden kapanan popup yüzünden bilgisayar kullanılırken sahte hata ve
 - [x] Görünüm denetimi 71 + 71 resim; tek bulgu (gizli sekmede oyun rozetinin kontrastı) düzeltildi, resmi yeniden çekilmedi
 - [x] Yayın öncesi son kaynakta: tam paket 362 geçti, 6 zaman aşımı (yan yana koşan pencereler birbirinin odağını aldı); altısı tek başına geçti. Dört ikiz paket ve 3.0.1 ↔ 3.0.2 yürüyüşü yeniden geçti
 - [x] Yayımlandı (25 Aralık 2026, `v3.0.2`); yayımlanmış 3.0.1 güncellemeyi temiz Windows'ta kendisi bulup kurdu (beş yol)
+- [x] Yayımlandı (26 Aralık 2026, `v3.0.3`); yayımlanmış 3.0.2 güncellemeyi temiz Windows'ta kendisi bulup kurdu (beş yol)
 
 Sınanmayanlar: gerçek ikinci Windows hesabı ve başka bilgisayar (anahtar dosyası bozularak benzetildi), Windows Hello, gerçek ekran okuyucu,
 ikinci monitör ve ekran ölçeği, uyku, dolu disk. Bildirilen kapanma ve YouTube'un yavaş açılması açık: `docs/ACIK-GOREVLER.md`. `review-surfaces.mjs` ilk açılıştan sonra, 3.0'da

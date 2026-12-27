@@ -35,7 +35,7 @@ const onPage = (path, title) =>
     interval: 300,
   });
 const openTab = async (path, title) => {
-  await click('[aria-label="Yeni sekme"]');
+  await click('[aria-label="Yeni sekme"]:not([role="tab"])');
   await typeAddress(`${site.url}${path.slice(1)}`);
   return onPage(path, title);
 };

@@ -10,8 +10,11 @@ const WIDTH: f64 = 460.0;
 const HEIGHT: f64 = 56.0;
 /// Kept clear of the screen edge and the taskbar, in logical pixels.
 const MARGIN: (f64, f64) = (16.0, 64.0);
-/// The normal window's smallest size (as in `tauri.conf.json`).
-const MIN_NORMAL: (f64, f64) = (900.0, 600.0);
+/// The normal window's smallest size, from `tauri.conf.json`.
+fn smallest(app: &AppHandle) -> Option<LogicalSize<f64>> {
+    let window = app.config().app.windows.iter().find(|w| w.label == panes::MAIN_LABEL)?;
+    Some(LogicalSize::new(window.min_width?, window.min_height?))
+}
 
 struct Before {
     size: PhysicalSize<u32>,
@@ -47,7 +50,7 @@ pub async fn mini_mode(app: AppHandle, on: bool, on_top: bool) -> CmdResult<()> 
     } else if let Some(was) = before.take() {
         window.set_always_on_top(false).map_err(fail)?;
         window.set_size(was.size).map_err(fail)?;
-        window.set_min_size(Some(LogicalSize::new(MIN_NORMAL.0, MIN_NORMAL.1))).map_err(fail)?;
+        window.set_min_size(smallest(&app)).map_err(fail)?;
         window.set_position(was.position).map_err(fail)?;
         if was.maximized {
             window.maximize().map_err(fail)?;

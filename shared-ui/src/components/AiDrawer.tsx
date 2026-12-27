@@ -18,7 +18,7 @@ import { Skeleton } from '../features/panel/parts';
 
 const EMPTY: LocalConfig = { ai_endpoint: 'http://127.0.0.1:11434', ai_model: '', ai_embed_model: '', speech_endpoint: '', speech_model: '', ffmpeg: '' };
 
-const heading = 'telemetry mb-1 mt-4 text-ink-dim';
+const heading = 'mb-1 mt-4 text-xs font-semibold text-ink';
 const ModelHub = part(() => import('../features/hub/ModelHub'));
 
 /** Where the model runs; closed once it works. */
@@ -305,6 +305,7 @@ export default function AiDrawer() {
         </form>
 
         <h3 className={heading}>{tx('Video ve ses')}</h3>
+        {!speech && <p className="mb-1 text-xs text-ink-dim">{tx('Ses özellikleri için sunucu ayarlarına bir ses tanıma sunucusu ekleyin.')}</p>}
         <Switch
           label={tx('Canlı altyazı')}
           description={tx('Sayfada oynayan videonun sözlerini altında gösterir.')}
@@ -314,8 +315,8 @@ export default function AiDrawer() {
         />
         <Switch
           label={tx('Altyazıyı Türkçeye çevir')}
-          checked={translateCaptions}
-          disabled={!!captionsTab}
+          checked={translateCaptions && speech}
+          disabled={!speech || !!captionsTab}
           onChange={setTranslateCaptions}
         />
         <Button disabled={!speech || !!busy} onClick={() => void session.subtitles()}>
@@ -339,7 +340,6 @@ export default function AiDrawer() {
             {said}
           </p>
         )}
-        {!speech && <p className="mt-1 text-xs text-ink-dim">{tx('Ses özellikleri için sunucu ayarlarına bir ses tanıma sunucusu ekleyin.')}</p>}
 
         {url && tab && <PageNotes url={url} title={tab.title} />}
       </div>

@@ -114,8 +114,6 @@ const part: Dictionary = {
   "Hava durumu": "Weather",
   "Ana parolanızı belirleyin": "Set your master password",
   "Parola yalnızca bu cihazda kullanılır.": "The password is used only on this device.",
-  "Kurtarma yolu yoktur": "There is no way to recover it",
-  "— kaybederseniz kasa açılamaz.": "— lose it and the vault cannot be opened.",
   "En az 10 karakter. Uzun bir cümle en iyisidir.": "At least 10 characters. A long sentence is best.",
   "Parolayı doğrulayın": "Confirm the password",
   "Parolalar eşleşmiyor.": "The passwords do not match.",

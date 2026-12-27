@@ -17,7 +17,7 @@ export function build() {
     pages[`${lang === 'tr' ? '' : `${lang}/`}index.html`] = frame({
       lang,
       page: '',
-      title: t('KUZGUN — Tarayıcın sana ait', 'KUZGUN — Your browser belongs to you'),
+      title: t('KUZGUN — Alan senin', 'KUZGUN — The space is yours'),
       description: t('Windows için açık kaynaklı tarayıcı. Yer imlerin, geçmişin ve parolaların kendi cihazındaki şifreli kasada kalır; hesap ve sunucu yoktur.', 'An open-source browser for Windows. Bookmarks, history and passwords stay in an encrypted vault on your own device, with no account and no server.'),
       body: home(lang, release),
     });

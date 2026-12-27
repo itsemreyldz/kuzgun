@@ -13,7 +13,7 @@ const shows = (title) => until(`${title} on screen`, async () => (await visibleP
 const active = () => session.browser.execute(() => document.querySelector('[role="tab"][aria-selected="true"]')?.getAttribute('aria-label') ?? '');
 
 const settings = async (change) => {
-  await press('[aria-label="Yeni sekme"]');
+  await press('[aria-label="Yeni sekme"]:not([role="tab"])');
   await typeAddress('kuzgun://settings');
   await $('[data-testid="settings"]').waitForDisplayed({ timeout: 15000 });
   await change();
@@ -31,7 +31,7 @@ describe('KUZGUN desktop — keyboard and contrast', function () {
     });
     // Page scripts are fixed when a page is made: open these after the switch.
     for (const path of ['/makale', '/']) {
-      await press('[aria-label="Yeni sekme"]');
+      await press('[aria-label="Yeni sekme"]:not([role="tab"])');
       await typeAddress(new URL(path, site.url).href);
       await until('the page', async () => (await visiblePanes()).some((v) => v.url.endsWith(path) && v.title), { timeout: 30000 });
     }

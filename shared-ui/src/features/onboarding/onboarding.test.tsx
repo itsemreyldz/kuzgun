@@ -91,7 +91,7 @@ describe('what is new', () => {
     b.updateTheme.mockImplementation(async (theme) => { const v = makeVault(); return { ...v, data: { ...v.data, theme } }; });
     b.whatsNewClose.mockImplementation(async () => { const v = useUI.getState().vault!; return { ...v, data: { ...v.data, whats_new: false } }; });
     await userEvent.click(screen.getByRole('button', { name: 'Lykia görünümüne geç' }));
-    expect(b.updateTheme).toHaveBeenCalledWith(expect.objectContaining({ preset: 'graphite', light_preset: 'porcelain', wallpaper: expect.objectContaining({ id: 'lykia' }) }));
+    expect(b.updateTheme).toHaveBeenCalledWith(expect.objectContaining({ preset: 'midnight', light_preset: 'porcelain', wallpaper: expect.objectContaining({ id: 'lykia' }) }));
     useUI.getState().offer!.run();
     expect(b.updateTheme).toHaveBeenLastCalledWith(before);
   });

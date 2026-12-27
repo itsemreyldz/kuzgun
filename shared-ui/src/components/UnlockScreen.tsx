@@ -3,7 +3,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { part } from '../lib/part';
 import { bridge } from '../lib/bridge';
 import { useUI } from '../store';
-import { Emblem, Generation, Wordmark } from '../features/brand/Brand';
+import { Lockup } from '../features/brand/Brand';
 import { errorText } from '../i18n';
 import { ArrowIcon } from './icons';
 import { Scene } from '../features/onboarding/Scene';
@@ -65,10 +65,8 @@ export function UnlockScreen() {
     <Scene side={side} />
     <main className="kz-lock relative flex h-full px-4 pt-11 pb-8">
       <div className="kz-pane kz-vault m-auto w-full text-center">
-        <h1 aria-label="KUZGUN Lykia" className="flex items-center justify-center gap-3">
-          <Emblem size={34} />
-          <Wordmark height={14} />
-          <Generation size={16} />
+        <h1>
+          <Lockup height={36} />
         </h1>
         <p className="mt-3 mb-6 text-[13px] text-ink-dim">{tx('Kasanız bu bilgisayarda şifreli duruyor.')}</p>
         {refused && standard && !coding && (

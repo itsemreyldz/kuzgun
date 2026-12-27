@@ -16,7 +16,7 @@ describe('KUZGUN desktop — after a crash', function () {
   const card = () => app.evaluate(`document.querySelector('[data-testid="recovery"]')?.innerText ?? ''`);
   const press = (name) => app.click(`//button[normalize-space()="${name}"]`);
   const visit = async (path) => {
-    await app.click('[aria-label="Yeni sekme"]');
+    await app.click('[aria-label="Yeni sekme"]:not([role="tab"])');
     await app.type('#address-bar', site.url + path);
     await app.enter();
     await until(`the page ${path}`, async () => (await pages()).includes(site.url + path), { timeout: 15000 });

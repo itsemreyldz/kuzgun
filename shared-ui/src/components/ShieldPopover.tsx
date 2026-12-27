@@ -12,6 +12,7 @@ import { PanelActions } from '../features/panel/parts';
 import { RequestWall } from '../features/shield/RequestWall';
 import { ShieldPause, SiteData, SitePermissions } from '../features/shield/SiteControl';
 import { connectionHere, CONNECTIONS } from './AddressBar';
+import { CertificateNote } from './CertificateNote';
 import { ChevronDownIcon, CloseIcon, LockIcon, ShieldIcon } from './icons';
 import { Button, IconButton, Switch, useDialogFocus } from './ui';
 
@@ -114,6 +115,11 @@ export function ShieldPopover() {
             </span>
           )}
         </p>
+        {connection === 'sealed' && tab && (
+          <div className="-mt-1 px-4 pb-2 text-xs">
+            <CertificateNote key={tab.url} id={tab.id} url={tab.url} />
+          </div>
+        )}
 
         <div className="min-h-0 flex-1 overflow-y-auto pb-1">
           <div className="px-4">

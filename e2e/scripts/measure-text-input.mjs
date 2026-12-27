@@ -32,7 +32,7 @@ try {
   await sleep(1500);
   const before = kept();
   for (let n = 0; n < Number(pages); n++) {
-    if (n) await app.evaluate(`document.querySelector('[aria-label="Yeni sekme"]').click()`);
+    if (n) await app.evaluate(`document.querySelector('[aria-label="Yeni sekme"]:not([role="tab"])').click()`);
     await sleep(120);
     await app.type('#address-bar', `http://${n % 2 ? 'localhost' : '127.0.0.1'}:${port}/${n}`);
     await app.enter();

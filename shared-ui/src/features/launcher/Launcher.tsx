@@ -114,7 +114,8 @@ export default function Launcher({ locked }: { locked: boolean }) {
             role="option"
             aria-selected={i === at}
             className={`flex cursor-pointer items-baseline gap-2 rounded px-3 py-1.5 text-sm ${i === at ? 'bg-raised' : ''}`}
-            onMouseEnter={() => setAt(i)}
+            // Not on entering: the list may open under a pointer at rest.
+            onMouseMove={() => i !== at && setAt(i)}
             onClick={() => act(hit)}
           >
             <span className="w-16 shrink-0 text-xs text-ink-faint">{tx(KINDS[hit.kind])}</span>

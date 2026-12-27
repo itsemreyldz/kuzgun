@@ -32,7 +32,7 @@ const onPage = (path, title) =>
   });
 /** Open a path of the local site in a new tab. */
 const openTab = async (path, title, base = site.url) => {
-  await click('[aria-label="Yeni sekme"]');
+  await click('[aria-label="Yeni sekme"]:not([role="tab"])');
   await typeAddress(`${base}${path.slice(1)}`);
   return onPage(path, title);
 };
@@ -234,7 +234,7 @@ describe('KUZGUN desktop — extensions', function () {
       { timeout: 30000, interval: 300 },
     );
   };
-  const visit = async (newTab = '[aria-label="Yeni sekme"]') => {
+  const visit = async (newTab = '[aria-label="Yeni sekme"]:not([role="tab"])') => {
     await app.click(newTab);
     return goToSecond();
   };
@@ -366,7 +366,7 @@ describe('KUZGUN desktop — extensions', function () {
   it('keeps working after the session is cleared, which still empties the page profile', async () => {
     const page = await visit();
     await read(page, `(document.cookie = 'kalan=1; max-age=3600; path=/', true)`);
-    await app.click('[aria-label="Oturumu Temizle"]');
+    await app.click('[aria-label="Oturumu temizle"]');
     await app.click(button('Temizle'));
     await until('every page closed', async () => !(await views()).some((v) => v.label.startsWith('pane-')), { timeout: 20000 });
     const again = await goToSecond();

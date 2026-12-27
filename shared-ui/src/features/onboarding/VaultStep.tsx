@@ -36,12 +36,12 @@ export function VaultStep({ create }: { create: (password: string, hello: boolea
   };
 
   return (
-    <form onSubmit={submit} aria-labelledby="ob-h3" noValidate>
+    <form onSubmit={submit} aria-labelledby="ob-h3" noValidate className="kz-own-eye">
       <h2 id="ob-h3" className="mb-1 text-2xl font-semibold tracking-tight">
         {tx('Ana parolanızı belirleyin')}
       </h2>
       <p className="mb-4 text-sm text-ink-dim">
-        {tx('Parola yalnızca bu cihazda kullanılır.')}{' '}<strong className="text-danger-ink">{tx('Kurtarma yolu yoktur')}</strong>{' '}{tx('— kaybederseniz kasa açılamaz.')}
+        {tx('Parola yalnızca bu cihazda kullanılır.')}{' '}<strong className="font-medium text-ink">{tx('Kurtarma parçası veya paketi hazırlamadıysanız, parolayı kaybedince kasa açılamaz.')}</strong>
       </p>
       <div className="flex flex-col gap-4">
         <Field

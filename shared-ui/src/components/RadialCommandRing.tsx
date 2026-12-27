@@ -193,6 +193,8 @@ export function RadialCommandRing() {
               aria-label={it.label}
               aria-disabled={it.off || undefined}
               onClick={() => choose(i)}
+              onFocus={() => setHover(i)}
+              onMouseEnter={() => setHover(i)}
               className={`absolute left-0 top-0 grid h-14 w-14 cursor-pointer place-items-center rounded-full border bg-raised transition-transform duration-100 hover:border-line-strong ${
                 active ? (it.danger ? 'border-ghost' : 'border-accent') : 'border-line'
               } ${it.danger ? 'text-danger-ink' : 'text-ink'} ${it.off ? 'opacity-45' : ''}`}
@@ -203,7 +205,7 @@ export function RadialCommandRing() {
           );
         })}
         <p
-          className="telemetry pointer-events-none absolute w-64 -translate-x-1/2 text-center text-ink"
+          className="pointer-events-none absolute w-max max-w-64 -translate-x-1/2 rounded-full border border-line bg-raised px-3 py-1 text-center text-[13px] text-ink"
           style={{ top: RADIUS + 40 }}
           aria-live="polite"
         >

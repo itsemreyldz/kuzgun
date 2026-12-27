@@ -476,7 +476,7 @@ describe('session restore', () => {
     b.vaultUnlock.mockResolvedValue(makeVault({ session }));
     await useUI.getState().unlock('pw');
     let s = useUI.getState();
-    expect(s.tabs.map((t) => [t.title, t.pinned])).toEqual([['Sabit', true], ['Yeni Sekme', false]]);
+    expect(s.tabs.map((t) => [t.title, t.pinned])).toEqual([['Sabit', true], ['Yeni sekme', false]]);
     expect(s.restore).toEqual([session[1]]);
     s.restoreSession();
     s = useUI.getState();

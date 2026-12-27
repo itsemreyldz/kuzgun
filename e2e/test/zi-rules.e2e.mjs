@@ -6,7 +6,7 @@ import { startSite } from './server.mjs';
 const $ = (selector) => session.browser.$(selector);
 
 const openTab = async (url) => {
-  const opener = await $('[aria-label="Yeni sekme"]');
+  const opener = await $('[aria-label="Yeni sekme"]:not([role="tab"])');
   await opener.waitForClickable({ timeout: 10000 });
   await opener.click();
   await typeAddress(url);

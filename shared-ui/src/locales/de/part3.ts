@@ -353,7 +353,6 @@ const part: Dictionary = {
   "Bu sayfada görünen bir video yok.": "Auf dieser Seite ist kein Video sichtbar.",
   "Bu sayfada başlık bulunamadı.": "Keine Überschrift auf dieser Seite gefunden.",
   "Bu sayfada işaretlenecek başlık veya eşleşme yok.": "Nichts zu markieren: weder Überschrift noch Treffer.",
-  "Yeni Sekme": "Neuer Tab",
   "Yarım kalan yazınız geri getirildi.": "Ihr angefangener Text wurde wiederhergestellt.",
   "Son ziyaretinizden beri eklenen {0} bölüm işaretlendi.": "{0} seit dem letzten Besuch neue Abschnitte markiert.",
   "Önce formun bulunduğu sayfayı açın.": "Öffnen Sie zuerst die Seite mit dem Formular.",

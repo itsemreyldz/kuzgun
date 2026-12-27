@@ -17,7 +17,7 @@ vi.mock('../lib/bridge', async () => (await import('../test/bridgeMock')).bridge
 const b = vi.mocked(bridge);
 const sleep = (ms: number) => act(() => new Promise<void>((r) => setTimeout(r, ms)));
 
-const tab = (id: string, url = '', isPrivate = false): Tab => makeTab({ id, url, isPrivate, title: url || 'Yeni Sekme' });
+const tab = (id: string, url = '', isPrivate = false): Tab => makeTab({ id, url, isPrivate, title: url || 'Yeni sekme' });
 
 beforeEach(() => {
   resetBridgeMock();
@@ -110,7 +110,7 @@ describe('SplitViewManager', () => {
     useUI.getState().toggleSplit();
     render(<SplitViewManager />);
     const second = screen.getByRole('region', { name: 'İkinci bölme' });
-    expect(second.querySelector('.bg-ghost')).not.toBeNull();
+    expect(second.querySelector('.bg-private')).not.toBeNull();
   });
 });
 
@@ -157,9 +157,9 @@ describe('ThemeStudioModal', () => {
     b.updateTheme.mockImplementation(async (theme) => makeVault({ theme }));
     render(<ThemeStudioModal />);
     const modes = within(await screen.findByRole('group', { name: 'Açık ya da koyu' }));
-    expect(modes.getByRole('radio', { name: 'Koyu' })).toBeChecked();
-    await user.click(modes.getByRole('radio', { name: 'Açık' }));
-    expect(modes.getByRole('radio', { name: 'Açık' })).toBeChecked();
+    expect(modes.getByRole('radio', { name: 'Koyu tema' })).toBeChecked();
+    await user.click(modes.getByRole('radio', { name: 'Açık tema' }));
+    expect(modes.getByRole('radio', { name: 'Açık tema' })).toBeChecked();
     expect(document.documentElement.dataset.mode).toBe('light');
     await user.click(screen.getByRole('button', { name: 'Kaydet' }));
     await waitFor(() => expect(b.updateTheme).toHaveBeenCalledWith(expect.objectContaining({ mode: 'light' })));
@@ -169,7 +169,7 @@ describe('ThemeStudioModal', () => {
   it('puts the dark look back when the light preview is discarded', async () => {
     const user = userEvent.setup();
     render(<ThemeStudioModal />);
-    await user.click(await screen.findByRole('radio', { name: 'Açık' }));
+    await user.click(await screen.findByRole('radio', { name: 'Açık tema' }));
     expect(document.documentElement.dataset.mode).toBe('light');
     await user.keyboard('{Escape}');
     expect(document.documentElement.dataset.mode).toBe('dark');
@@ -182,7 +182,7 @@ describe('ThemeStudioModal', () => {
     const shown = () => ['Açık tema', 'Koyu tema'].filter((n) => screen.queryByRole('group', { name: new RegExp(n) }));
     await screen.findByRole('dialog');
     expect(shown()).toEqual(['Koyu tema']);
-    await user.click(screen.getByRole('radio', { name: 'Açık' }));
+    await user.click(screen.getByRole('radio', { name: 'Açık tema' }));
     expect(shown()).toEqual(['Açık tema']);
     await user.click(screen.getByRole('radio', { name: 'Sistemi izle' }));
     expect(shown()).toEqual(['Açık tema', 'Koyu tema']);

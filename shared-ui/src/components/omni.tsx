@@ -265,7 +265,8 @@ export function OmniList({ omni, name, className }: { omni: ReturnType<typeof us
               e.preventDefault();
               go();
             }}
-            onMouseEnter={() => setIndex(-1)}
+            // A pointer at rest where the list opens chooses nothing: only one that moves does.
+            onMouseMove={() => index !== -1 && setIndex(-1)}
             className={`flex min-h-9 cursor-pointer items-center gap-2.5 rounded-md px-2 ${index < 0 ? 'bg-wash/[0.08]' : ''}`}
           >
             <span className="grid h-[18px] w-[18px] shrink-0 place-items-center text-ink-dim">{plain.search ? <SearchIcon width={14} height={14} /> : <GlobeIcon width={14} height={14} />}</span>
@@ -283,7 +284,7 @@ export function OmniList({ omni, name, className }: { omni: ReturnType<typeof us
               e.preventDefault();
               take(c);
             }}
-            onMouseEnter={() => setIndex(i)}
+            onMouseMove={() => index !== i && setIndex(i)}
             className={`flex min-h-9 cursor-pointer items-center gap-2.5 rounded-md px-2 ${i === index ? 'bg-wash/[0.08]' : ''}`}
           >
             <span className="grid h-[18px] w-[18px] shrink-0 place-items-center text-ink-dim">
@@ -307,7 +308,7 @@ export function OmniList({ omni, name, className }: { omni: ReturnType<typeof us
               e.preventDefault();
               choose(s);
             }}
-            onMouseEnter={() => setIndex(i)}
+            onMouseMove={() => index !== i && setIndex(i)}
             className={`flex min-h-9 cursor-pointer items-center gap-2.5 rounded-md px-2 ${i === index ? 'bg-wash/[0.08]' : ''}`}
           >
             <Monogram site={s} className="h-[18px] w-[18px] rounded-[5px] text-[10.5px]" />

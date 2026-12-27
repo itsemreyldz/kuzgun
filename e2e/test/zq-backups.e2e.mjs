@@ -32,7 +32,7 @@ describe('KUZGUN desktop — snapshots and moving the vault', function () {
     await press('[aria-label="Kasayı kilitle"]');
     for (const slot of SLOTS) writeFileSync(slot, 'bozuk');
     await unlock(PASSWORD);
-    await press('[aria-label="Yeni sekme"]');
+    await press('[aria-label="Yeni sekme"]:not([role="tab"])');
     await $('//p[@role="status" and contains(., "tarihli yedekten açıldı")]').waitForDisplayed({ timeout: 15000 });
     assert.ok((await titles()).includes('Taşınan Yer İmi'));
     for (const slot of SLOTS) assert.ok(statSync(slot).size > 100, 'both copies are whole again');

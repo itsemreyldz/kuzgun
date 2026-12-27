@@ -1,6 +1,6 @@
 # Güncelleme testleri
 
-Sürüm: 3.0.2, 25 Aralık 2026 (3.0.0 ve 3.0.1’in sonuçları da tablodadır). Pencere testleri her koşuda ürettiği **ayrı deneme anahtarlarını** ve
+Sürüm: 3.0.3, 26 Aralık 2026 (3.0.0, 3.0.1 ve 3.0.2’nin sonuçları da tablodadır). Pencere testleri her koşuda ürettiği **ayrı deneme anahtarlarını** ve
 `127.0.0.1` üzerindeki yerel bir sürüm sunucusunu kullanır (`e2e/test/releases.mjs`); ürünün anahtarları hiçbir testte yoktur.
 
 | Durum | Nasıl sınandı | Sonuç |
@@ -20,6 +20,7 @@ Sürüm: 3.0.2, 25 Aralık 2026 (3.0.0 ve 3.0.1’in sonuçları da tablodadır)
 | Taşınabilir kopya kendini kurmaz | `zs-updates` | geçti |
 | **Yayımlanmış 2.0.1 → yayımlanmış 3.0.0, canlı GitHub üzerinden** | `live-update.yml`, temiz Windows: ekrandaki düğmelerle, içeriden sürmeden | geçti: 2.0.1 sürümü kendisi buldu, imzayı doğruladı, kurdu, 3.0.0 kendisi açıldı, 2.0.1’in kasası aynı parolayla açıldı |
 | **Yayımlanmış 3.0.0 → yayımlanmış 3.0.1, canlı GitHub üzerinden** | `live-update.yml`, temiz Windows; NSIS, sessiz NSIS, MSI ve denetimi kapatmış kullanıcı ayrı ayrı | dördü de geçti: kendiliğinden denetim kartı ve menü işaretini gösterdi, Windows bildirimi sistemin listesinde bulundu, “Daha sonra” kartı kapatıp işareti bıraktı, kurulumdan sonra aynı parola, açık sayfa ve denetim tercihi yerindeydi, sürüm yeniden önerilmedi |
+| **Yayımlanmış 3.0.2 → yayımlanmış 3.0.3, canlı GitHub üzerinden** | `live-update.yml`, temiz Windows; NSIS, sessiz NSIS, MSI, denetimi kapatmış kullanıcı ve taşınabilir kopya ayrı ayrı | beşi de geçti: kurulumdan sonra aynı parola, açık kalan sayfa ve seçimler yerinde; taşınabilir kopya yalnız haber verdi |
 | **Yayımlanmış 3.0.1 → yayımlanmış 3.0.2, canlı GitHub üzerinden** | `live-update.yml`, temiz Windows; NSIS, sessiz NSIS, MSI, denetimi kapatmış kullanıcı ve taşınabilir kopya ayrı ayrı | beşi de geçti: kendiliğinden bulunan üç yolda Windows bildirimi sistemin listesinde; kurulumdan sonra aynı parola, açık kalan sayfa ve seçimler yerinde; taşınabilir kopya yalnız haber verdi |
 | Sessiz kurulu kopyanın güncellenirken dil sorması | aynı yürüyüşün `quiet` kolu; ikiz kimlikle pencere izlenerek | giderildi: soru çıkmıyor |
 | Yayımlanan dosyaların imzası | 2.0.1’in içindeki anahtarlarla; bir biti değiştirilen paket reddedildi | geçti |

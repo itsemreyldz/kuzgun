@@ -9,8 +9,8 @@ import { Range, Segments, Swatch } from './choices';
 type Named<T extends string> = readonly (readonly [T, string])[];
 
 const MODES: Named<ThemeMode> = [
-  ['light', mark('Açık')],
-  ['obsidian', mark('Koyu')],
+  ['light', mark('Açık tema')],
+  ['obsidian', mark('Koyu tema')],
   ['system', mark('Sistemi izle')],
 ];
 const DENSITIES: Named<Density> = [

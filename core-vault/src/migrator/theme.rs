@@ -204,14 +204,17 @@ pub struct Theme {
     pub atmosphere: Atmosphere,
 }
 
+/// Çivit, the accent of the light side of Telek.
+const BRAND_ACCENT: &str = "#394BA8";
+
 impl Default for Theme {
     fn default() -> Self {
         Self {
-            preset: ThemePreset::Graphite,
+            preset: ThemePreset::Midnight,
             light_preset: ThemePreset::Porcelain,
             mode: ThemeMode::System,
             accent_auto: true,
-            accent: "#345FE5".into(),
+            accent: BRAND_ACCENT.into(),
             ghost_accent: "#E11D48".into(),
             glass_opacity: 0.92,
             glass_blur: 24,
@@ -228,6 +231,11 @@ impl Default for Theme {
 }
 
 impl Theme {
+    /// The colour of what KUZGUN draws on pages: the user's own, or Çivit when each palette brings its own.
+    pub fn page_accent(&self) -> &str {
+        if self.accent_auto { BRAND_ACCENT } else { &self.accent }
+    }
+
     /// Validate user-supplied colours and bring every number into its range.
     pub fn validated(mut self) -> Result<Theme> {
         if !is_hex_color(&self.accent) || !is_hex_color(&self.ghost_accent) {
@@ -237,7 +245,7 @@ impl Theme {
             return Err(Error::InvalidInput("glass opacity must be a number"));
         }
         if !self.preset.fits_dark() {
-            self.preset = ThemePreset::Graphite;
+            self.preset = ThemePreset::Midnight;
         }
         if !self.light_preset.fits_light() {
             self.light_preset = ThemePreset::Porcelain;

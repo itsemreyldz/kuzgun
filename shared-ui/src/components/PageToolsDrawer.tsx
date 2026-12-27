@@ -125,7 +125,7 @@ export default function PageToolsDrawer() {
   );
 
   const group = 'divide-y divide-line px-4';
-  const heading = 'telemetry px-4 pt-4 pb-1 text-ink-faint';
+  const heading = 'px-4 pt-4 pb-1 text-xs font-semibold text-ink';
   return (
     <Drawer title={tx('Sayfa araçları')} onClose={() => useUI.getState().setPanel(null)}>
       <div className="min-h-0 flex-1 overflow-y-auto pb-4">
@@ -149,11 +149,9 @@ export default function PageToolsDrawer() {
                 <input value={term} onChange={(e) => setTerm(e.target.value)} placeholder={tx('Sayfada ara')} aria-label={tx('Sayfada aranacak sözcük')} className={inputClass} />
                 <Button type="submit">{tx('Göster')}</Button>
               </form>
-              <div className="flex min-h-11 items-center justify-between gap-2">
+              <div className="flex min-h-11 flex-wrap items-center gap-2 py-1">
                 <Button onClick={() => void markSelection()}>{tx('Seçili satırı işaretle')}</Button>
                 <Button onClick={() => void savePdf()}>{tx('Temiz PDF kaydet')}</Button>
-              </div>
-              <div className="flex min-h-11 items-center">
                 <Button onClick={() => void quoteSelection()}>{tx('Seçimi tuvale ekle')}</Button>
               </div>
             </div>

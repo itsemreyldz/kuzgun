@@ -44,7 +44,7 @@ let site;
 const onPage = (url) =>
   until(`${url} loaded`, async () => (await visiblePanes()).find((v) => v.url === url && v.title), { timeout: 30000, interval: 300 });
 const openTab = async (url) => {
-  await click('[aria-label="Yeni sekme"]');
+  await click('[aria-label="Yeni sekme"]:not([role="tab"])');
   await typeAddress(url);
   return onPage(url);
 };
@@ -77,7 +77,7 @@ describe('KUZGUN desktop — work spaces and background pages', function () {
   });
 
   it('keeps every entry of a long menu reachable in the smallest window', async () => {
-    // 900×600 is the smallest size the window allows. The menu lives in a window of its own,
+    // A small window (the smallest is 640×480). The menu lives in a window of its own,
     // which is never taller than the screen's work area: what does not fit scrolls.
     await cdp('Emulation.setDeviceMetricsOverride', { width: 900, height: 600, deviceScaleFactor: 1, mobile: false });
     try {
@@ -133,7 +133,7 @@ describe('KUZGUN desktop — work spaces and background pages', function () {
 
   it('silences, hides distracting tabs and warms pages in an ambient mode', async () => {
     const reading = await openTab(`${site.url}makale`);
-    await click('[aria-label="Yeni sekme"]');
+    await click('[aria-label="Yeni sekme"]:not([role="tab"])');
     await typeAddress('https://www.youtube.com/');
     await until('the video tab is named', async () => (await tabNames()).some((n) => /youtube/i.test(n)), { timeout: 30000 });
     const count = (await tabNames()).length;
@@ -155,14 +155,14 @@ describe('KUZGUN desktop — work spaces and background pages', function () {
   it('recognises a copied parcel number on the start page once asked to', async () => {
     const settings = (await invoke('vault_snapshot')).data.settings;
     await invoke('clipboard_write', { text: 'Aras Kargo takip no: 1234567890123' });
-    await click('[aria-label="Yeni sekme"]');
+    await click('[aria-label="Yeni sekme"]:not([role="tab"])');
     assert.equal(await $('[aria-label="Kargo takibi"]').then((el) => el.isExisting()), false, 'off by default');
     assert.equal(settings.parcel_card, false);
     await palette('Ayarlar');
     await (await findSetting('//div[normalize-space()="Kargo numarasını tanı"]/../following-sibling::button')).click();
     // Settings took over the blank tab, so closing it needs a new one for the start page.
     await closeSettings();
-    await click('[aria-label="Yeni sekme"]');
+    await click('[aria-label="Yeni sekme"]:not([role="tab"])');
     const card = await $('[aria-label="Kargo takibi"]');
     await card.waitForDisplayed({ timeout: 8000 });
     assert.match(await card.getText(), /1234567890123[\s\S]*Aras Kargo sayfasını aç/);
@@ -308,7 +308,7 @@ describe('KUZGUN desktop — work spaces and background pages', function () {
   });
 
   it('keeps a news reader, pinned sites and a quick note on the new tab page', async () => {
-    await click('[aria-label="Yeni sekme"]');
+    await click('[aria-label="Yeni sekme"]:not([role="tab"])');
     const page = '[data-testid="start-page"]';
     await $(page).waitForDisplayed({ timeout: 5000 });
     // Both are off until the user puts them on the page.
@@ -338,7 +338,7 @@ describe('KUZGUN desktop — work spaces and background pages', function () {
   it('holds back an unencrypted page on a network without a password', async () => {
     await invoke('e2e_network', { open: true });
     await until('the status bar says so', async () => /Açık ağ/.test(await text('footer')));
-    await click('[aria-label="Yeni sekme"]');
+    await click('[aria-label="Yeni sekme"]:not([role="tab"])');
     // Cancelled before anything is looked up, so the host need not exist.
     await typeAddress('http://parolasiz.example.test/giris');
     const warning = '[data-testid="insecure-page"]';
@@ -433,9 +433,9 @@ describe('KUZGUN desktop — work spaces and background pages', function () {
     await click(`[data-tab="${id(daily)}"]`);
     await onPage(`${site.url}second`);
     // Empty start tabs are not kept when a space is left.
-    const before = (await tabNames()).filter((n) => !n.startsWith('Yeni Sekme'));
+    const before = (await tabNames()).filter((n) => !n.startsWith('Yeni sekme'));
     await palette('Çalışma alanına geç: İş');
-    await until('a fresh space', async () => (await tabNames()).join('|') === 'Yeni Sekme');
+    await until('a fresh space', async () => (await tabNames()).join('|') === 'Yeni sekme');
     await until('the other pages closed', async () => !(await urls()).includes(`${site.url}second`));
     await typeAddress(`${site.url}makale`);
     await onPage(`${site.url}makale`);

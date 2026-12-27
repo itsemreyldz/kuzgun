@@ -13,6 +13,7 @@ import { createPortal } from 'react-dom';
 import { usePaneSuspend } from '../lib/panes';
 import { useLeaving } from '../lib/leaving';
 import { useUI } from '../store';
+import { DrawerEdge } from './DrawerEdge';
 import { CloseIcon } from './icons';
 
 type BtnVariant = 'primary' | 'secondary' | 'danger' | 'quiet';
@@ -366,6 +367,8 @@ export function Drawer({
           </IconButton>
         </header>
         {children}
+        {/* Last: opening a panel puts the keyboard on what it holds, not on its edge. */}
+        <DrawerEdge />
       </aside>
   );
 }

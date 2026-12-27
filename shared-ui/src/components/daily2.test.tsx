@@ -48,7 +48,7 @@ describe('the tab sweeper', () => {
     tab('other', 'https://haber.example/', 'Bugünün haberleri'),
     tab('pinned', 'https://kus.example/p', 'Sabit', { pinned: true }),
     tab('private', 'https://kus.example/g', 'Gizli', { isPrivate: true }),
-    tab('empty', '', 'Yeni Sekme'),
+    tab('empty', '', 'Yeni sekme'),
   ];
 
   it('finds the same research and leaves everything else', () => {
@@ -74,7 +74,7 @@ describe('the tab sweeper', () => {
   });
 
   it('needs a page to start from', () => {
-    unlocked([tab('empty', '', 'Yeni Sekme')]);
+    unlocked([tab('empty', '', 'Yeni sekme')]);
     act(() => ui().openSweep());
     expect(ui().sweeping).toBeNull();
     expect(ui().toast).toMatch(/Süpürge/);

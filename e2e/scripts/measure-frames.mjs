@@ -51,7 +51,7 @@ async function all(setting) {
   print(await study('nothing moves', { open: '' }));
   // By its key: which buttons the toolbar holds differs between versions.
   print(await study('side panel', { open: `window.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', code: 'KeyB', ctrlKey: true, bubbles: true, cancelable: true }));`, close: shut }));
-  print(await study('new tab', { open: click('[aria-label="Yeni sekme"]') }));
+  print(await study('new tab', { open: click('[aria-label="Yeni sekme"]:not([role="tab"])') }));
   print(await study('tab switch', { open: `const t = document.querySelectorAll('[role=tab][data-tab]'); t[$n % (t.length - 1)].click();`, ms: 260 }));
   print(await study('tab close', { open: `const t = document.querySelectorAll('[role=tab][data-tab]'); if (t.length > 1) t[t.length - 1].parentElement.querySelector('button[aria-label$="sekmesini kapat"]').click();` }));
   await app.click('#address-bar');

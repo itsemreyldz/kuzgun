@@ -29,15 +29,16 @@ export function TabOverview() {
   if (!open) return null;
   const close = () => useUI.getState().setOverviewOpen(false);
   return (
-    <Modal title={tx('Sekme özeti')} description={tx('{0} sekme', tabs.length)} onClose={close} className="max-w-5xl">
-      <ul role="listbox" aria-label={tx('Açık sekmeler')} className="grid max-h-[65vh] grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-3 overflow-y-auto p-1">
+    <Modal title={tx('Tüm sekmeler')} description={tx('{0} sekme', tabs.length)} onClose={close} className="max-w-5xl">
+      <ul aria-label={tx('Açık sekmeler')} className="grid max-h-[65vh] grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-3 overflow-y-auto p-1">
         {tabs.map((tab) => {
           const picture = tab.isPrivate ? undefined : thumbs.get(tab.id);
           const on = tab.id === activeId;
           return (
-            <li key={tab.id} role="option" aria-selected={on} aria-label={tab.title} className="kz-card group relative">
+            <li key={tab.id} className="kz-card group relative">
               <button
                 type="button"
+                aria-current={on || undefined}
                 onClick={() => {
                   useUI.getState().selectTab(tab.id);
                   close();
@@ -67,7 +68,7 @@ export function TabOverview() {
             </li>
           );
         })}
-        <li role="presentation">
+        <li>
           <button
             type="button"
             aria-label={tx('Yeni sekme')}

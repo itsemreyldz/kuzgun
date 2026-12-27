@@ -166,6 +166,11 @@ export function paneEventsSlice(ctx: Context) {
           if (get().tabs.some((t) => t.id === ev.id)) set((s) => ({ films: { ...s.films, [ev.id]: ev.url } }));
           break;
         }
+        case 'player_home':
+          if (!get().tabs.some((t) => t.id === ev.id)) break;
+          get().selectTab(ev.id);
+          void bridge.mainWindowForward().catch(() => {});
+          break;
         case 'crashed': {
           // A page the user chose to end comes back at once; anything else waits for a choice.
           const asked = ending.delete(ev.id);

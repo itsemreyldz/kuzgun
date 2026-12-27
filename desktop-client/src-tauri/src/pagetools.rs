@@ -58,7 +58,7 @@ pub fn config(data: &VaultData, private: bool) -> ToolsConfig {
     let s = &data.settings;
     ToolsConfig {
         sites: data.sites.iter().map(|p| (p.host.clone(), page_view(p.clone()))).collect(),
-        accent: data.theme.accent.clone(),
+        accent: data.theme.page_accent().into(),
         hints: s.link_hints || s.keyboard_mode,
         keys: if s.keyboard_mode { core_vault::keymap::single_keys(&s.single_keys) } else { Default::default() },
         gestures: s.mouse_gestures,
@@ -143,6 +143,15 @@ pub async fn pane_player(app: AppHandle, state: State<'_, AppState>, id: String,
     };
     let script = format!("window.__kz ? window.__kz.player({what}) : {{ state: 'none' }}");
     tools::evaluate_awaiting(&page(&app, &id)?, &script, !look)
+}
+
+/// Who vouches for the site of a page, and until when; nothing for a page that has no certificate.
+#[tauri::command]
+pub async fn pane_certificate(app: AppHandle, state: State<'_, AppState>, id: String) -> CmdResult<Option<crate::webview2::Certificate>> {
+    state.with_vault(|_| Ok(()))?;
+    let (reply, answer) = std::sync::mpsc::channel();
+    page(&app, &id)?.with_webview(move |platform| crate::webview2::certificate(&platform, reply)).map_err(|e| CmdError::internal(e.to_string()))?;
+    Ok(answer.recv_timeout(std::time::Duration::from_secs(3)).ok().flatten())
 }
 
 /// Save a book-like PDF of the page: menus, floating bars and adverts left out.

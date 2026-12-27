@@ -54,8 +54,8 @@ function LiveSample() {
             <span className="block font-semibold">{tx('Başlık')}</span>
             <span className="text-ink-dim">{tx('İkincil yazı')}</span> <span className="text-warn">{tx('Uyarı')}</span> <span className="text-danger-ink">{tx('Hata')}</span>
           </span>
-          <span className="rounded-lg bg-wash/8 px-3 py-1.5 text-xs">{tx('Vazgeç')}</span>
-          <span className="rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-on-accent">{tx('Kaydet')}</span>
+          <span className="rounded-lg bg-wash/8 px-3 py-1.5 text-xs">{tx('Düğme')}</span>
+          <span className="rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-on-accent">{tx('Vurgulu düğme')}</span>
         </div>
       </div>
     </div>

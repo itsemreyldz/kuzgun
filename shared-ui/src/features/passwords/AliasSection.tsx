@@ -30,6 +30,7 @@ export function AliasSection() {
       <Button className="w-full" onClick={() => void useUI.getState().fillAlias()}>
         {tx('Kayıt formunu takma kimlikle doldur')}
       </Button>
+      <p className="text-xs text-ink-dim">{tx('Takma kimlik, takma e-posta ve yeni bir parola yazar.')}{' '}{tx('Sahte kimlik, ad, adres ve telefon kutularını uydurma bilgilerle doldurur.')}</p>
     </div>
   );
 }

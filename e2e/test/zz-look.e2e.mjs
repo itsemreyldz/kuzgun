@@ -173,7 +173,7 @@ describe('KUZGUN desktop — the look', function () {
   it('the tab overview shows every tab as a card', async () => {
     await app.evaluate(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
     await app.click('button[aria-label="Tüm sekmeleri göster"]');
-    await until('the overview is open', () => app.evaluate(`!!document.querySelector('[role="dialog"] [role="option"]')`), { timeout: 15000 });
+    await until('the overview is open', () => app.evaluate(`!!document.querySelector('[role="dialog"] ul[aria-label="Açık sekmeler"] li')`), { timeout: 15000 });
     await shot('overview');
   });
 

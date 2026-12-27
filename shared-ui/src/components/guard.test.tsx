@@ -50,6 +50,32 @@ describe('a page that could not be loaded', () => {
     await userEvent.setup().click(screen.getByRole('button', { name: 'Yeniden dene' }));
     await waitFor(() => expect(ui().tabs[0]!.error).toBeNull());
   });
+
+  it('opens by itself once the network is back, but a blocked page does not', async () => {
+    const failed = (code: 'offline' | 'blocked') => makeTab({ id: 'a', url: 'https://a.example/', error: { code, url: 'https://a.example/' } });
+    useUI.setState({ tabs: [failed('blocked')] });
+    const first = render(<ErrorPage tab={ui().tabs[0]!} />);
+    act(() => void dispatchEvent(new Event('online')));
+    expect(ui().tabs[0]!.error).not.toBeNull();
+    first.unmount();
+    useUI.setState({ tabs: [failed('offline')] });
+    render(<ErrorPage tab={ui().tabs[0]!} />);
+    act(() => void dispatchEvent(new Event('online')));
+    await waitFor(() => expect(ui().tabs[0]!.error).toBeNull());
+  });
+
+  it('asks once for a page that was not in front when the network came back', async () => {
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+    const lost = () => useUI.setState({ tabs: [makeTab({ id: 'late', url: 'https://late.example/', error: { code: 'offline', url: 'https://late.example/' } })], activeTabId: 'late' });
+    lost();
+    const first = render(<ErrorPage tab={ui().tabs[0]!} />);
+    await waitFor(() => expect(ui().tabs[0]!.error).toBeNull());
+    first.unmount();
+    lost(); // it failed again: no loop
+    render(<ErrorPage tab={ui().tabs[0]!} />);
+    expect(ui().tabs[0]!.error).not.toBeNull();
+    online.mockRestore();
+  });
 });
 
 describe('USB key', () => {

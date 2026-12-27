@@ -10,7 +10,7 @@ import com.kuzgun.browser.model.Theme
 
 /** The dark palette. Accent / ghost / glass opacity come from the vault's Theme Studio settings. */
 data class KzColors(
-    val accent: Color = Color(0xFF86A6FF), // graphite blue
+    val accent: Color = Color(0xFFBFCBFF), // İris of the brand
     val ghost: Color = Color(0xFFE11D48), // matte red
     val glassAlpha: Float = 0.72f,
 ) {

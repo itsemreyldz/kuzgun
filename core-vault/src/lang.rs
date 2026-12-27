@@ -83,6 +83,7 @@ const TABLE: &[(&str, [&str; 5])] = &[
     ("Önizle", ["Preview", "Vorschau", "Предпросмотр", "Vista previa", "Aperçu"]),
     ("Temiz bağlantıyı kopyala", ["Copy clean link", "Bereinigten Link kopieren", "Копировать чистую ссылку", "Copiar enlace limpio", "Copier le lien nettoyé"]),
     ("KUZGUN eklentisi", ["KUZGUN extension", "KUZGUN-Erweiterung", "расширение KUZGUN", "extensión de KUZGUN", "extension KUZGUN"]),
+    ("Küçük oynatıcı · KUZGUN Lykia", ["Small player · KUZGUN Lykia", "Kleiner Player · KUZGUN Lykia", "Мини-плеер · KUZGUN Lykia", "Reproductor pequeño · KUZGUN Lykia", "Petit lecteur · KUZGUN Lykia"]),
     ("Yeni güncelleme hazır", ["A new update is ready", "Neues Update bereit", "Доступно обновление", "Nueva actualización lista", "Nouvelle mise à jour prête"]),
     ("İzlediğiniz bir sayfa değişti", ["A page you watch has changed", "Eine beobachtete Seite hat sich geändert", "Отслеживаемая страница изменилась", "Una página que vigila ha cambiado", "Une page que vous suivez a changé"]),
     ("Yeni araştırma raporu hazır", ["A new research report is ready", "Ein neuer Recherchebericht ist fertig", "Готов новый отчёт исследования", "Nuevo informe de investigación listo", "Un nouveau rapport de recherche est prêt"]),

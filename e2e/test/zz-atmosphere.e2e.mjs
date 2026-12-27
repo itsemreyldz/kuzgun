@@ -89,7 +89,7 @@ describe('KUZGUN desktop — the atmosphere of a new tab', function () {
     await app.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
     await focused(true);
     await app.evaluate(COUNT);
-    await app.click('[aria-label="Yeni sekme"]');
+    await app.click('[aria-label="Yeni sekme"]:not([role="tab"])');
     await until('the picture', async () => (await canvases()) === 1);
     await sleep(500);
     assert.ok((await frames()) <= 2);

@@ -70,7 +70,7 @@ describe('KUZGUN desktop — native child webviews', function () {
     await shot('01b-onboarding-privacy');
     await $('button=Tamam').click();
     await $('[data-extra=look]').click();
-    await $('//label[normalize-space()="Koyu"]').click();
+    await $('//label[normalize-space()="Koyu tema"]').click();
     await $('//label[normalize-space()="Orman"]').click();
     assert.equal(await $('html').getAttribute('data-theme'), 'forest');
     await $('//label[normalize-space()="Grafit"]').click();
@@ -152,7 +152,7 @@ describe('KUZGUN desktop — native child webviews', function () {
 
     // The tab strip followed the page title.
     const tabText = await $('[role="tab"][aria-selected="true"]').getAttribute('aria-label');
-    assert.ok(tabText && !/Yeni Sekme/.test(tabText), `tab title not updated: "${tabText}"`);
+    assert.ok(tabText && !/Yeni sekme/.test(tabText), `tab title not updated: "${tabText}"`);
     await sleep(1500);
     await shot('03-youtube');
 
@@ -164,7 +164,7 @@ describe('KUZGUN desktop — native child webviews', function () {
   });
 
   it('a second tab (Google, which sends X-Frame-Options: SAMEORIGIN) loads too; switching tabs hides/shows pages', async () => {
-    await $('[aria-label="Yeni sekme"]').click();
+    await $('[aria-label="Yeni sekme"]:not([role="tab"])').click();
     await until('YouTube pane hidden while the new tab is active', allHidden);
     await typeAddress('https://www.google.com');
     const g = await until('Google pane loaded', async () => (await panes()).find((v) => v.url.includes('google.') && v.title && v.visible), {
@@ -357,7 +357,7 @@ describe('KUZGUN desktop — shield, privacy and browser features (local site)',
 
   it('blocks a tracking request before it reaches the network', async () => {
     const before = await text('[aria-label="Durum özeti"]');
-    await $('[aria-label="Yeni sekme"]').click();
+    await $('[aria-label="Yeni sekme"]:not([role="tab"])').click();
     await typeAddress(site.url);
     await until('local page loaded', async () => (await local())?.title === 'Kuzgun Test Sayfası', { timeout: 30000, interval: 300 });
     await until('allowed script requested', () => site.count('/ok.js') > 0);
@@ -549,7 +549,7 @@ describe('KUZGUN desktop — shield, privacy and browser features (local site)',
       const url = site.url + 'second?pin';
       await typeAddress(url);
       await until('first tab loaded', async () => (await visiblePanes()).some((p) => p.label === target && p.url === url));
-      await $('[aria-label="Yeni sekme"]').click();
+      await $('[aria-label="Yeni sekme"]:not([role="tab"])').click();
       await typeAddress(site.url);
       await until('foreground page loaded', local);
     }
@@ -612,12 +612,12 @@ describe('KUZGUN desktop — shield, privacy and browser features (local site)',
     await until('restored tab loads', someVisible, { timeout: 60000, interval: 500 });
   });
 
-  it('"Oturumu Temizle" closes every tab and empties the download list', async () => {
-    await $('[aria-label="Oturumu Temizle"]').click();
+  it('"Oturumu temizle" closes every tab and empties the download list', async () => {
+    await $('[aria-label="Oturumu temizle"]').click();
     await until('pages hidden behind the dialog', allHidden);
     await shot('19-clear-session');
     await $('button=Temizle').click();
-    await until('one blank tab left', async () => (await tabNames()).join('|') === 'Yeni Sekme', { timeout: 15000 });
+    await until('one blank tab left', async () => (await tabNames()).join('|') === 'Yeni sekme', { timeout: 15000 });
     await until('no native page left', async () => (await panes()).length === 0);
     await $('[aria-label^="İndirmeler"]').click();
     await until('download list empty', async () => /indirme yok/.test(await text('[data-testid="downloads-page"]')));
@@ -628,10 +628,10 @@ describe('KUZGUN desktop — shield, privacy and browser features (local site)',
   describe('page lifecycle regressions', function () {
     this.timeout(150000);
     const fresh = async () => {
-      await $('[aria-label="Oturumu Temizle"]').click();
+      await $('[aria-label="Oturumu temizle"]').click();
       await $('button=Temizle').click();
       await until('one blank tab without native pages', async () =>
-        (await tabNames()).join('|') === 'Yeni Sekme' && !(await panes()).length);
+        (await tabNames()).join('|') === 'Yeni sekme' && !(await panes()).length);
     };
     beforeEach(fresh);
     after(fresh);
@@ -648,7 +648,7 @@ describe('KUZGUN desktop — shield, privacy and browser features (local site)',
     it('keeps the selected document at 32, 33 and 100 tabs, including after closing it', async () => {
       const add = async (n) => {
         await session.browser.execute((count) => {
-          for (let i = 0; i < count; ++i) document.querySelector('[aria-label="Yeni sekme"]').click();
+          for (let i = 0; i < count; ++i) document.querySelector('[aria-label="Yeni sekme"]:not([role="tab"])').click();
         }, n);
       };
       await add(31);
@@ -675,7 +675,7 @@ describe('KUZGUN desktop — shield, privacy and browser features (local site)',
 
     it('keeps 24 real webviews when the 25th page displaces a tab and the user wakes it', async () => {
       for (let i = 0; i < 25; i++) {
-        if (i) await $('[aria-label="Yeni sekme"]').click();
+        if (i) await $('[aria-label="Yeni sekme"]:not([role="tab"])').click();
         const url = site.url + 'second?n=' + i;
         await typeAddress(url);
         await expectDocument(url, 'İkinci Sayfa');

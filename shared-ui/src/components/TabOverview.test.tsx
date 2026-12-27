@@ -43,17 +43,17 @@ describe('the tab overview', () => {
     );
     expect(screen.queryByRole('dialog')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Tüm sekmeleri göster' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Sekme özeti' });
-    expect(within(dialog).getAllByRole('option')).toHaveLength(3);
-    expect(within(dialog).getByRole('option', { name: /Birinci/ })).toHaveAttribute('aria-selected', 'true');
+    const dialog = await screen.findByRole('dialog', { name: 'Tüm sekmeler' });
+    expect(within(dialog).getAllByRole('listitem')).toHaveLength(4); // three tabs and the card of a new one
+    expect(within(dialog).getByRole('button', { name: /^Birinci/, current: true })).toBeInTheDocument();
   });
 
   it('jumps to the card that is clicked and closes', async () => {
     const user = userEvent.setup();
     act(() => useUI.getState().setOverviewOpen(true));
     render(<TabOverview />);
-    const card = await screen.findByRole('option', { name: /İkinci/ });
-    await user.click(within(card).getAllByRole('button')[0]!);
+    const card = await screen.findByRole('button', { name: /^İkinci(?! sekmesini)/ });
+    await user.click(card);
     expect(useUI.getState().activeTabId).toBe('b');
     expect(useUI.getState().overviewOpen).toBe(false);
   });
@@ -65,7 +65,7 @@ describe('the tab overview', () => {
     await user.click(await screen.findByRole('button', { name: 'İkinci sekmesini kapat' }));
     expect(useUI.getState().tabs.map((t) => t.id)).toEqual(['a', 'c']);
     expect(useUI.getState().overviewOpen).toBe(true);
-    expect(screen.getAllByRole('option')).toHaveLength(2);
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
   });
 
   it('opens a new tab from its own card and closes', async () => {
@@ -81,7 +81,7 @@ describe('the tab overview', () => {
     thumbs.clear();
     act(() => useUI.getState().setOverviewOpen(true));
     render(<TabOverview />);
-    const card = await screen.findByRole('option', { name: /Gizli/ });
+    const card = await screen.findByRole('button', { name: /^Gizli(?!.*kapat)/ });
     expect(card.querySelector('img')).toBeNull();
   });
 

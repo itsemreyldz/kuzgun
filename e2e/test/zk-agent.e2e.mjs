@@ -22,7 +22,7 @@ const asked = async (pattern) => until(`asked ${pattern}`, async () => (await ca
 let site;
 const shop = () => visiblePanes().then((all) => all.find((v) => v.url.includes('/siparis')));
 const openShop = async () => {
-  await click('[aria-label="Yeni sekme"]');
+  await click('[aria-label="Yeni sekme"]:not([role="tab"])');
   await typeAddress(`${site.url}siparis`);
   return until('the shop loaded', async () => (await shop())?.title === 'Sipariş Sayfası' && shop(), { timeout: 30000 });
 };

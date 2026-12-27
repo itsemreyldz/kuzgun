@@ -1,16 +1,16 @@
 import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import icon from '../../../../brand/icon.svg?raw';
-import small from '../../../../brand/raven-small.svg?raw';
-import raven from '../../../../brand/raven.svg?raw';
 import searchSource from '../../../../core-vault/src/page_scripts/search_cockpit.js?raw';
 import { StartPage } from '../../components/StartPage';
 import { makeTab, resetUIForTests, useUI } from '../../store';
 import { makeVault, resetBridgeMock } from '../../test/bridgeMock';
-import { Lockup, Wordmark } from './Brand';
+import { Emblem, markFor, Wordmark } from './Brand';
 import paths from './paths';
 
 vi.mock('../../lib/bridge', async () => (await import('../../test/bridgeMock')).bridgeModule);
+
+const sources = import.meta.glob('../../../../brand/telek-09/*.svg', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+const source = (name: string) => sources[`../../../../brand/telek-09/${name}.svg`]!;
 
 beforeEach(() => {
   resetBridgeMock();
@@ -18,21 +18,20 @@ beforeEach(() => {
 });
 
 describe('brand', () => {
-  it('draws every letter its words need', () => {
-    for (const letter of 'KUZGUNARAMASEARCH') expect(paths.glyphs, letter).toHaveProperty(letter);
+  it('is the approved drawing at every size', () => {
+    for (const size of [16, 20, 24, 32]) expect(source(`Gece-${size}`)).toContain(`d="${markFor(size)}"`);
+    for (const size of [40, 64, 300]) expect(source('Gece')).toContain(`d="${markFor(size)}"`);
+    expect(markFor(13)).toBe(markFor(16));
+    expect(markFor(18)).toBe(markFor(16));
+    const { container } = render(<Emblem size={20} />);
+    expect(container.querySelector('path')).toHaveAttribute('d', markFor(20));
+  });
+
+  it('writes the name in the approved letters, not in a font', () => {
     const { container } = render(<Wordmark />);
-    expect(container.querySelectorAll('path')).toHaveLength(6);
     expect(container.textContent).toBe('');
-  });
-
-  it('matches the editable sources', () => {
-    for (const file of [raven, icon]) expect(file).toContain(`d="${paths.raven}"`);
-    expect(small).toContain(`d="${paths.small}"`);
-  });
-
-  it('is announced by name, not read as shapes', () => {
-    render(<Lockup search />);
-    expect(screen.getByRole('img', { name: 'KUZGUN Arama' })).toBeInTheDocument();
+    expect(container.querySelectorAll('path')).toHaveLength(6);
+    for (const [x, d] of paths.letters) expect(source('Gece-Yazi')).toContain(`<g transform="translate(${x} 0) scale(1)"><path fill-rule="evenodd" fill="#121625" d="${d}"/>`);
   });
 
   it('heads the new tab, whose search says where it looks', () => {
@@ -49,9 +48,7 @@ describe('brand', () => {
   });
 
   it('is the same drawing on the search results page', () => {
-    for (const path of [paths.small, paths.lens, ...[...'KUZGN'].map((l) => paths.glyphs[l as 'K'])]) {
-      expect(searchSource).toContain(`'${path}'`);
-    }
+    for (const path of [markFor(24), ...paths.letters.map(([, d]) => d)]) expect(searchSource).toContain(`'${path}'`);
     expect(searchSource).not.toMatch(/el\('strong'/);
   });
 });

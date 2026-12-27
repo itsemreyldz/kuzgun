@@ -629,6 +629,7 @@
         paused: m.paused,
         time: Math.round(m.currentTime || 0),
         duration: Number.isFinite(m.duration) ? Math.round(m.duration) : 0,
+        out: doc.pictureInPictureElement === m,
         src: /^https?:/.test(m.currentSrc) ? m.currentSrc : '',
       }));
   /** Videos a person would call one: not a strip of sound, not a moving background. */
@@ -683,6 +684,24 @@
     post('film', { u: told });
   };
   addEventListener('playing', (e) => e.target.tagName === 'VIDEO' && tellFilm(), true);
+  // The small player closes in two ways: its cross stops the video, its way back leaves it playing. The shell checks that
+  // the user pressed something there, so a page that takes its video back by itself brings nothing forward.
+  // An event the page made up is not one of these. A page that is already in use is not told about either: the message
+  // would use up the press the page's own button may still need.
+  addEventListener('leavepictureinpicture', (e) => {
+    const film = e.target;
+    if (!e.isTrusted || film.tagName !== 'VIDEO') return;
+    // The cross stops the video; a page that starts it again at once does not turn that into a way back.
+    let stopped = film.paused;
+    const stop = () => (stopped = true);
+    film.addEventListener('pause', stop);
+    setTimeout(() => {
+      film.removeEventListener('pause', stop);
+      // A page behind another tab may still take itself to be in focus, but it knows that it is not seen.
+      const used = doc.visibilityState === 'visible' && doc.hasFocus();
+      if (!stopped && !film.paused && !film.ended && !used) post('home', {});
+    }, 60);
+  }, true);
 
   const control = (i, action) => {
     const m = players().filter((x) => x.currentSrc || x.src || x.srcObject)[i];

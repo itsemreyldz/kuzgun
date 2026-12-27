@@ -11,10 +11,10 @@ type Part = ComponentType<{ toDrawing?: () => void }>;
 const SECTIONS = [
   { id: 'pdf', name: mark('PDF'), Body: part(() => import('./PdfStudio')) },
   { id: 'draw', name: mark('Çizim'), Body: part(() => import('../draw/DrawStudio')) },
-  { id: 'data', name: mark('Veri'), Body: part(() => import('./DataReader')) },
-  { id: 'api', name: mark('API'), Body: part(() => import('./ApiStation')) },
-  { id: 'record', name: mark('Kayıt'), Body: part(() => import('./Recorder')) },
-  { id: 'proof', name: mark('Kanıt'), Body: part(() => import('./Proof')) },
+  { id: 'data', name: mark('Veritabanı'), Body: part(() => import('./DataReader')) },
+  { id: 'api', name: mark('İstek dene'), Body: part(() => import('./ApiStation')) },
+  { id: 'record', name: mark('Ekran kaydı'), Body: part(() => import('./Recorder')) },
+  { id: 'proof', name: mark('Sayfa kanıtı'), Body: part(() => import('./Proof')) },
 ] as const;
 
 export default function StudioPage() {

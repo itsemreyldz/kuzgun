@@ -48,16 +48,16 @@ export function paletteItems(): PaletteItem[] {
   act('new_tab', 'private', 'reopen', 'find', 'print', 'zoom_in', 'zoom_out', 'zoom_reset');
   if (tab) {
     if (/^https?:/i.test(tab.url) && !tab.isPrivate) cmd(tx('Sekmeyi diğer cihaza gönder'), () => void sendTabToDevice(tab.url, tab.title));
-    cmd(tx('Sekmeyi kapat'), () => s.closeTab(tab.id), 'Ctrl W');
+    cmd(tx('Sekmeyi kapat'), () => s.closeTab(tab.id), 'Ctrl+W');
     cmd(tab.pinned ? tx('Sekmenin sabitlemesini kaldır') : tx('Sekmeyi sabitle'), () => s.togglePin(tab.id));
   }
   if (tab?.url) {
-    cmd(tx('Sayfayı yenile'), () => void s.pageAction('reload'), 'Ctrl R');
-    cmd(tx('Yer imi ekle'), () => void s.bookmarkCurrent(), 'Ctrl D');
+    cmd(tx('Sayfayı yenile'), () => void s.pageAction('reload'), 'Ctrl+R');
+    cmd(tx('Yer imi ekle'), () => void s.bookmarkCurrent(), 'Ctrl+D');
     cmd(tx('Sekme süpürgesi (bu konudaki diğer sekmeleri kapat)'), () => s.openSweep(tab.id));
     if (!tab.isPrivate) cmd(tx('Bu sayfayı Hızlı Dok’a ekle'), () => void s.pinToDock(tab.id));
   }
-  cmd(tx('Adres çubuğuna git'), () => s.focusAddress(), 'Ctrl L');
+  cmd(tx('Adres çubuğuna git'), () => s.focusAddress(), 'Ctrl+L');
   for (const space of [...SPACES, GHOST_SPACE]) {
     if (space.id !== s.space) cmd(tx('Çalışma alanına geç: {0}', space.label), () => s.switchSpace(space.id));
   }
@@ -73,7 +73,7 @@ export function paletteItems(): PaletteItem[] {
     cmd(tab.muted ? tx('Sekmenin sesini aç') : tx('Sekmeyi sessize al'), () => s.toggleMute(tab.id));
   }
   act('page_tools', 'ai', 'media', 'station', 'basket', 'bag', 'memory', 'agent', 'auto');
-  s.vault?.data.macros.forEach((m, i) => cmd(tx('Makro: {0}', m.name), () => s.runMacro(i), i < 9 ? `Alt ⇧ ${i + 1}` : undefined));
+  s.vault?.data.macros.forEach((m, i) => cmd(tx('Makro: {0}', m.name), () => s.runMacro(i), i < 9 ? `Alt+Shift+${i + 1}` : undefined));
   act('plain');
   if (tab?.url) {
     const modes = s.pageModes[tab.id] ?? {};

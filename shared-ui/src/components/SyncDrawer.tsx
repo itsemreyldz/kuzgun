@@ -42,7 +42,7 @@ interface Notice {
   text: string;
 }
 
-const heading = 'telemetry text-ink-faint';
+const heading = 'text-xs font-semibold text-ink';
 
 /** Pages from the other device arrive as tabs that are not loaded yet. */
 const openTheirs = (r: SyncReport) => useUI.getState().addAsleep(r.tabs);
@@ -202,8 +202,6 @@ export default function SyncDrawer() {
           )}
         </section>
 
-        <Bridge />
-
         <form className="space-y-2.5" onSubmit={connect}>
           <h3 className={heading}>{tx('Aynı ağda • Diğer cihaza bağlan')}</h3>
           {scanning ? (
@@ -242,6 +240,8 @@ export default function SyncDrawer() {
             {tx('Bağlan ve eşitle')}
           </Button>
         </form>
+
+        <Bridge />
 
         <section className="space-y-2.5">
           <h3 className={heading}>{tx('Dosyayla (.kuzgun-sync)')}</h3>

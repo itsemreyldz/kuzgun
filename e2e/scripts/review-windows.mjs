@@ -57,7 +57,7 @@ async function beforeCreate(shell) {
   await shell.waitFor('[data-extra=look]', 60000);
   await say('hazır');
   await shell.click('[data-extra=look]');
-  await shell.click(`//label[normalize-space()="${look === 'light' ? 'Açık' : 'Koyu'}"]`);
+  await shell.click(`//label[normalize-space()="${look === 'light' ? 'Açık tema' : 'Koyu tema'}"]`);
   await say('görünüm');
   await press('Tamam');
   await press('KUZGUN’u başlat');
@@ -185,7 +185,7 @@ try {
   // Its key may belong to another program here; the note about that would lie over the screens that follow.
   await settings({ launcher: false });
   await screen('gizli sekme', () => key('n', true, true));
-  await screen('onay penceresi', () => tool('[aria-label="Oturumu Temizle"]', 'Oturumu Temizle'), { close: escape });
+  await screen('onay penceresi', () => tool('[aria-label="Oturumu temizle"]', 'Oturumu temizle'), { close: escape });
   await screen('hata sayfası', async () => (await key('t'), await visit('https://yok.invalid/'), app.waitFor('[data-testid="error-page"]', 20000)));
   await screen('taklit adres uyarısı', async () => (await key('t'), await visit('https://paypa1.com/'), app.waitFor('[data-testid="lookalike-page"]', 20000)));
   await screen('güncelleme bildirimi', () => app.call('e2e_update', { version: '9.9.0', notes: '## Yenilikler\n- Deneme maddesi' }));

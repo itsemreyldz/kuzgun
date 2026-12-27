@@ -41,6 +41,7 @@ yönlendirdiği** bağlantıların tamamı yazılıdır.
 | Tünelli sekmelerin çerez ve site verileri | Uygulama veri klasöründe vekil başına ayrı, geçici profil | Windows kullanıcı hesabınız. Kasa ile **şifrelenmez**. KUZGUN’un sonraki açılışında ve "Oturumu Temizle" ile silinir. |
 | Kaydetmediğiniz indirmeler | Oturum önbelleği | **Şifrelenmez**. Oturum temizlenince silinir. Kasa kilitlenince normal sekmelerin indirmeleri, siz değiştirmedikçe sürer; kilit ekranında adları görünmez. Gizli sekmelerinki iptal edilir. |
 | Kasa kilitlendiğinde indirmelere ne olacağı | Uygulama veri klasörü (`downloads.lock`) | **Şifrelenmez**: yalnız "duraklat" veya "iptal et" seçimini içerir. |
+| Küçük oynatıcının yeri ve boyutu, üstte kalıp kalmayacağı | Uygulama veri klasörü (`player.place`) | **Şifrelenmez**: yalnız pencerenin dört kenarını ve bir seçimi içerir, izlenen videoya dair bir şey yazılmaz. |
 | İndirip "Kaydet" dediğiniz dosyalar | Seçtiğiniz yer | KUZGUN artık yönetmez. |
 | Stüdyoda kaydettikleriniz: PDF kopyaları, CSV ve JSON tabloları, ekran kayıtları, kanıt dosyaları | Seçtiğiniz yer | **Şifrelenmez**. Kanıt dosyasında sayfanın kendisi ve görüntüsü bulunur. Kaydedilmeyen ekran kaydı yalnız bellektedir; kasa kilitlenince atılır. |
 | Model merkezinden indirdiğiniz modeller ve onları çalıştıran program | Uygulama veri klasörü (`models`, `engine`) | **Şifrelenmez**: herkese açık dosyalardır, kişisel veri içermez. Model merkezinden silinir. |

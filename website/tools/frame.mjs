@@ -4,8 +4,18 @@ export const REPO = 'https://github.com/itsemreyldz/kuzgun';
 export const LANGS = ['tr', 'en'];
 export const escape = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-const RAVEN = 'M0.75 43.5C3.25 27 8.75 14.5 17.75 8.25C21.25 5.75 25 5 28.5 5.5C29.65 5.7 30.75 6.3 31.75 7.15C37.75 8 43.25 11.5 47.25 19C40.5 17.5 34.5 17.5 28 19.25L43.75 21.5C39.5 24.75 34.75 26 30 25.5L31.25 31.75L25.75 29.75L25.5 36.5L20.25 34C18.5 38.75 15.25 41.75 10.75 43.5Z';
-export const raven = (size) => `<svg viewBox="0 0 48 48" width="${size}" height="${size}" aria-hidden="true" focusable="false"><path fill="currentColor" fill-rule="evenodd" d="${RAVEN}"/></svg>`;
+// Telek 09 at the sizes the bar and the foot use, and the name in its own letters: copies of brand/telek-09 (a test compares).
+const MARK = 'M6 47Q7 36 12 29L29 18L15 20Q25 2 48 2C44 19 26 37 6 47ZM1 95Q7 81 9 61Q26 50 44 32C54 22 59 17 73 20C82 25 99 24 100 48C85 40 62 46 62 67Q62 82 83 95Q53 95 38 64Q17 87 1 95ZM56.5767 31.25a3.84 3.84 0 1 0 7.68 0a3.84 3.84 0 1 0 -7.68 0Z';
+const LETTERS = [
+  [0, 'M0 43V25L10 16L0 20Q0 0 18 0V17Q18 30 0 43ZM0 100V57Q10 50 18 42L59 0H82L43 43Q58 69 87 100H62Q44 80 31 57L18 70V100Z'],
+  [101, 'M0 0H18V59C18 76 27 85 42 85C57 85 66 76 66 59V0H84V60C84 87 68 101.5 42 101.5C16 101.5 0 87 0 60Z'],
+  [206, 'M0 0H80V13L24 84H81V100H0V87L56 16H0Z'],
+  [305, 'M96 24L81 33C75 22 65 15 51 15C32 15 18 30 18 50C18 71 32 85 52 85C68 85 79 76 82 62H51V46H100V52C100 82 81 101.5 51 101.5C21 101.5 0 80 0 50C0 20 22 -1.5 51 -1.5C73 -1.5 88 7 96 24Z'],
+  [425, 'M0 0H18V59C18 76 27 85 42 85C57 85 66 76 66 59V0H84V60C84 87 68 101.5 42 101.5C16 101.5 0 87 0 60Z'],
+  [535, 'M0 100V0H17L71 70V0H89V100H72L18 30V100Z'],
+];
+export const mark = (size) => `<svg viewBox="0 0 100 100" width="${size}" height="${size}" aria-hidden="true" focusable="false"><path fill="currentColor" fill-rule="evenodd" d="${MARK}"/></svg>`;
+export const word = (height) => `<svg viewBox="0 -2 624 104" width="${height * 6}" height="${height}" role="img" aria-label="KUZGUN" focusable="false">${LETTERS.map(([x, d]) => `<path fill="currentColor" fill-rule="evenodd" transform="translate(${x} 0)" d="${d}"/>`).join('')}</svg>`;
 
 /** Where a page of one language lives; Turkish is at the root. */
 export const pathOf = (lang, page = '') => (lang === 'tr' ? `/${page}` : `/${lang}/${page}`);
@@ -49,7 +59,7 @@ ${LANGS.map((l) => `<link rel="alternate" hreflang="${l}" href="${ORIGIN}${pathO
 <meta property="og:image" content="${ORIGIN}/assets/share-${lang}.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="${t('KUZGUN Lykia: Tarayıcın sana ait', 'KUZGUN Lykia: Your browser, on your terms')}">
+<meta property="og:image:alt" content="${t('KUZGUN Lykia: Alan senin', 'KUZGUN Lykia: The space is yours')}">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="${up}assets/kuzgun-icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="${up}assets/style.css">
@@ -60,7 +70,7 @@ ${scripts ? `<script src="${up}assets/app.js" defer></script>` : ''}
 <a class="skip" href="#content">${t('İçeriğe geç', 'Skip to content')}</a>
 <header class="bar">
 <div class="bar-in">
-<a class="brand" href="${home || './'}">${raven(26)}<span>KUZGUN</span></a>
+<a class="brand" href="${home || './'}">${mark(28)}${word(13)}</a>
 <nav class="wide" aria-label="${t('Site', 'Site')}">
 ${links}
 ${source}
@@ -80,7 +90,7 @@ ${body}
 </main>
 <footer class="foot">
 <div class="foot-in">
-<p class="brand">${raven(22)}<span>KUZGUN</span></p>
+<p class="brand">${mark(24)}${word(11)}</p>
 <nav aria-label="${t('Alt bağlantılar', 'Footer')}">
 <a href="${home}#yenilikler">${t('Yenilikler', 'What’s new')}</a>
 <a href="${REPO}">${t('Kaynak kodu', 'Source code')}</a>

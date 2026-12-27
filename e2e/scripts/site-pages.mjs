@@ -40,7 +40,10 @@ const LOOK = { trail: ['lykia-day', '#0b6b86', '#7fd0e0'], table: ['pastel', '#8
 // What a page full of trackers asks for. Shield stops these before anything leaves the computer.
 const TRACKERS = ['https://www.google-analytics.com/analytics.js', 'https://www.googletagmanager.com/gtm.js', 'https://static.doubleclick.net/instream/ad_status.js', 'https://sb.scorecardresearch.com/beacon.js'];
 
-function page(kind, lang) {
+/** A film of our own: a slow look along the drawing, painted here. */
+const FILM = `<video muted autoplay playsinline style="width:100%;height:100%;object-fit:cover"></video><script>(async () => { const i = new Image(); i.src = '/film.svg'; await i.decode(); const c = document.createElement('canvas'); c.width = 1280; c.height = 720; const x = c.getContext('2d'); let n = 0; const draw = () => { const k = i.width / i.height, h = 860; x.drawImage(i, -((n++ / 6) % 200), -110, h * k, h); requestAnimationFrame(draw); }; draw(); const v = document.querySelector('video'); v.srcObject = c.captureStream(30); await v.play(); })()</script>`;
+
+function page(kind, lang, film) {
   const w = WORDS[lang][kind];
   const [, day, night] = LOOK[kind];
   return `<!doctype html><html lang="${lang}"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="light dark"><title>${w.title}</title>
@@ -49,7 +52,7 @@ header{display:flex;gap:28px;align-items:center;padding:18px 40px}header b{font-
 figure{margin:0 40px;height:min(38vh,330px);border-radius:14px;overflow:hidden}img{width:100%;height:100%;object-fit:cover;object-position:50% 62%}
 main{max-width:880px;margin:0 auto;padding:30px 40px 60px}h1{font:650 40px/1.15 "Segoe UI Variable Display","Segoe UI",sans-serif;letter-spacing:-.02em;margin:0 0 12px;text-wrap:balance}p{margin:0 0 14px;max-width:66ch}.lead{font-size:20px;color:light-dark(#474f5a,#c0c6d0)}
 dl{display:flex;gap:44px;margin:22px 0 26px;padding:0}dt{font-size:14px;color:light-dark(#5c6470,#a7aeb9)}dd{margin:0;font-weight:600;font-size:18px}h2{font-size:22px;margin:26px 0 6px}</style>
-<header><b>${w.site}</b>${w.nav.map((n) => `<span>${n}</span>`).join('')}</header><figure><img alt="" src="/d.svg"></figure>
+<header><b>${w.site}</b>${w.nav.map((n) => `<span>${n}</span>`).join('')}</header><figure>${film ? FILM : '<img alt="" src="/d.svg">'}</figure>
 <main><h1>${w.title}</h1><p class="lead">${w.lead}</p><dl>${w.facts.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>${w.parts.map(([a, b]) => `<h2>${a}</h2><p>${b}</p>`).join('')}</main>
 ${kind === 'news' ? TRACKERS.map((u) => `<script async src="${u}"></script>`).join('') : ''}</html>`;
 }
@@ -68,8 +71,9 @@ export async function startPages(lang) {
     const kind = Object.keys(HOSTS[lang]).find((k) => HOSTS[lang][k] === (req.headers.host ?? '').split(':')[0]);
     if (!kind) return void res.writeHead(404).end();
     if (req.url === '/d.svg') return void res.writeHead(200, { 'content-type': 'image/svg+xml' }).end(drawing(LOOK[kind][0]));
-    if (req.url !== '/') return void res.writeHead(404).end();
-    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(page(kind, lang));
+    if (req.url === '/film.svg') return void res.writeHead(200, { 'content-type': 'image/svg+xml' }).end(drawing('lykia-dusk'));
+    if (req.url !== '/' && req.url !== '/film') return void res.writeHead(404).end();
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(page(kind, lang, req.url === '/film'));
   });
   await new Promise((ready) => server.listen(0, '127.0.0.1', ready));
   const { port } = server.address();

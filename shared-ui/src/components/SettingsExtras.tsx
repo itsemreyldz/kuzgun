@@ -31,7 +31,8 @@ export function DecoyVault() {
   };
 
   return (
-    <form onSubmit={save} className="flex flex-col gap-2 px-4 py-1">
+    <form onSubmit={save} className="flex flex-col gap-2 py-2">
+      <p className="text-[13px] font-medium">{tx('Zorlama altında ikinci parola')}</p>
       <p className="text-xs text-ink-dim">
         {tx('İkinci parola, yalnız sıradan yer imleri olan ayrı bir kasa açar. Diski inceleyen biri ikinci kasayı görebilir.')}
       </p>
@@ -62,7 +63,7 @@ export function DecoyVault() {
 
 export function SnoozedList() {
   const snoozed = useUI((s) => s.vault?.data.snoozed ?? []);
-  if (!snoozed.length) return <p className="px-4 py-1 text-xs text-ink-dim">{tx('Ertelenmiş sekme yok.')}</p>;
+  if (!snoozed.length) return <p className="py-3 text-xs text-ink-dim">{tx('Ertelenmiş sekme yok.')}</p>;
   return (
     <ul className="divide-y divide-line px-4">
       {snoozed.map((t) => (

@@ -27,16 +27,16 @@ describe('KUZGUN desktop — system health', function () {
   after(() => site.close());
 
   it('measures the open pages and the engine, and puts a tab to sleep', async () => {
-    await press('[aria-label="Yeni sekme"]');
+    await press('[aria-label="Yeni sekme"]:not([role="tab"])');
     await typeAddress(new URL('/makale', site.url).href);
     await until('the article', async () => (await visiblePanes()).some((v) => v.title === 'Uzun Makale'), { timeout: 30000 });
-    await press('[aria-label="Yeni sekme"]');
+    await press('[aria-label="Yeni sekme"]:not([role="tab"])');
     await typeAddress('kuzgun://health');
     await $('[data-testid="health"]').waitForDisplayed({ timeout: 15000 });
 
-    await until('a total', async () => /Toplam: [\d.]+ MiB ayrılmış özel bellek/.test(await textOf('[data-testid="health-total"]')), { timeout: 20000 });
+    await until('a total', async () => /Toplam: [\d.]+ MiB bellek/.test(await textOf('[data-testid="health-total"]')), { timeout: 20000 });
     const tabs = '//section[@aria-label="Sekmeler"]';
-    await until('the article is measured', async () => /Uzun Makale\s+[\d.]+ MiB ayrılmış özel bellek/.test(await textOf(tabs)), { timeout: 20000 });
+    await until('the article is measured', async () => /Uzun Makale\s+[\d.]+ MiB bellek/.test(await textOf(tabs)), { timeout: 20000 });
     const engine = await textOf('//section[@aria-label="Motor ve çekirdek"]');
     assert.match(engine, /KUZGUN çekirdeği\s+[\d.]+ MiB/);
     assert.match(engine, /Motor ana süreci\s+[\d.]+ MiB/);

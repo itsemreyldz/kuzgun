@@ -1,9 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- brand/raven-small.svg for notifications: Android tints it. -->
+<!-- brand/telek-09/Gece-24.svg for notifications: Android tints it. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="48"
-    android:viewportHeight="48">
-    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M0.25 44C2.25 26 8.25 13 18.25 7C22.25 4.75 26.25 4.25 29.75 5.25C31.75 5.75 33 6.5 34 7.5C39.75 8.75 44.75 12.5 47.75 20.5C41.75 19.25 36.25 20 29.75 22.5L43.25 24.75C39.25 28.25 35.25 29.5 30.75 29L31.25 37L24.25 33.75C22.25 39.25 18.25 42.75 12.75 44Z" />
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <group>
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M6 47Q7 36 12 29L29 18L15 20Q25 2 48 2C44 19 26 37 6 47ZM1 95Q7 81 9 61Q26 50 44 32C54 22 59 17 73 20C82 25 99 24 100 48C85 40 62 46 62 67Q62 82 83 95Q53 95 38 64Q17 87 1 95ZM56.5767 31.25a3.84 3.84 0 1 0 7.68 0a3.84 3.84 0 1 0 -7.68 0Z" />
+    </group>
 </vector>

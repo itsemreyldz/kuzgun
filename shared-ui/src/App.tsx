@@ -10,6 +10,7 @@ import { PeekView } from './features/tabs/PeekView';
 import { CalmBar } from './features/focus/CalmBar';
 import { bridge } from './lib/bridge';
 import { installSpotlight } from './lib/spotlight';
+import { drawerWidth } from './components/DrawerEdge';
 import { TabStrip } from './components/TabStrip';
 import { BookmarksDrawer } from './components/BookmarksDrawer';
 import { StatusBar, TitleStrip, TopBar } from './components/Chrome';
@@ -425,7 +426,7 @@ function useWidths() {
   const tab = useUI((s) => s.vault?.data.settings.tab_width);
   const rail = useUI((s) => s.vault?.data.settings.rail_width);
   const panel = useUI((s) => s.vault?.data.settings.panel_width);
-  return { ...(tab ? { '--kz-tab': `${tab}px` } : {}), ...(rail ? { '--kz-rail': `${rail}px` } : {}), ...(panel ? { '--kz-drawer': `min(${panel}px, 100vw)` } : {}) };
+  return { ...(tab ? { '--kz-tab': `${tab}px` } : {}), ...(rail ? { '--kz-rail': `${rail}px` } : {}), ...(panel ? { '--kz-drawer': drawerWidth(panel) } : {}) };
 }
 
 /** A full screen below the window's own title strip, or, with `over`, behind it: a picture reaches the edge. */

@@ -156,6 +156,9 @@ export const bridgeModule = {
     panesAudible: fn(),
     paneFloat: fn(),
     panePlayer: fn(),
+    paneCertificate: fn(),
+    playerPlace: fn(),
+    playerOnTop: fn(),
     shellFocus: fn(),
     paneFocus: fn(),
     shieldCheck: fn(),
@@ -479,6 +482,7 @@ export function resetBridgeMock() {
   b.panesAudible!.mockResolvedValue([]);
   b.paneFloat!.mockResolvedValue('none');
   b.panePlayer!.mockResolvedValue({ state: 'none' });
+  b.playerPlace!.mockResolvedValue({ on_top: true });
   b.shellFocus!.mockResolvedValue(undefined);
   b.paneFocus!.mockResolvedValue(undefined);
   b.paneHistory!.mockResolvedValue(undefined);

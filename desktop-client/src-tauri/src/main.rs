@@ -69,6 +69,7 @@ mod pagetools;
 mod pairing;
 mod containers;
 mod home;
+mod identity;
 mod mesh;
 mod mini;
 mod model_hub;
@@ -501,6 +502,7 @@ fn main() {
             std::thread::spawn(move || guest::tidy(&guests));
             daily::recover_decoy_swap(&data_dir)?;
             drawing::apply(&data_dir);
+            identity::begin(&data_dir, portable);
             health::watch_for_crashes(data_dir.clone());
             updates::note_version(&data_dir);
             containers::tidy_at_start(&data_dir);

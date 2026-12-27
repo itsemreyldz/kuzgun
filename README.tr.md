@@ -5,7 +5,7 @@
   <img src="docs/media/signature-light.svg" alt="KUZGUN Lykia" width="340">
 </picture>
 
-**Tarayıcın sana ait.**
+**Alan senin.**
 
 Yer imlerini, geçmişini ve parolalarını kendi cihazındaki şifreli kasada tutan, Windows için açık kaynaklı tarayıcı.
 
@@ -19,7 +19,7 @@ Yer imlerini, geçmişini ve parolalarını kendi cihazındaki şifreli kasada t
 </div>
 
 <!-- status:start -->
-> **Durum.** Kararlı sürüm: **KUZGUN Lykia (3.0.3)**.
+> **Durum.** Kararlı sürüm: **KUZGUN Lykia (3.1.0)**.
 <!-- status:end -->
 
 ## Neden KUZGUN?
@@ -59,6 +59,10 @@ Uygulama içi güncellemeler Ed25519 imzasıyla denetlenir ve ancak sen onaylay�
 <td><picture><source media="(prefers-color-scheme: dark)" srcset="website/assets/shots/tr-dark/draw-960.webp"><img src="website/assets/shots/tr-light/draw-960.webp" alt="Örnek bir faturanın satırları karartılmış çizim düzenleyicisi"></picture><br><b>Çizim ve PDF.</b> Resim ve PDF'leri işaretle. Karartılan yazı dışa aktarılan dosyada bulunmaz.</td>
 </tr>
 </table>
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="website/assets/shots/tr-dark/player-1600.webp"><img src="website/assets/shots/tr-light/player-1600.webp" alt="Bir sayfanın üstünde küçük oynatıcı"></picture>
+
+**Küçük oynatıcı.** Videonun yanındaki tek düğme onu baştan yüklemeden ayrı bir pencereye alır. Yerini ve boyutunu hatırlar, istersen üstte kalır, geldiği sekmeye geri döner. Korumalı yayınlarda ve izin vermeyen sitelerde çalışmayabilir.
 
 Arayüz Türkçe, İngilizce, Almanca, Rusça, İspanyolca ve Fransızcadır.
 

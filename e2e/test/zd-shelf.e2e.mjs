@@ -28,7 +28,7 @@ const onPage = (url, title) =>
     interval: 300,
   });
 const openTab = async (url, title) => {
-  await click('[aria-label="Yeni sekme"]');
+  await click('[aria-label="Yeni sekme"]:not([role="tab"])');
   await typeAddress(url);
   return onPage(url, title);
 };
@@ -114,7 +114,7 @@ describe('KUZGUN desktop — cards, dock, sweeper and weekly count', function ()
     await unlock(PASSWORD);
     // Written once: neither lost nor counted twice.
     assert.equal((await invoke('privacy_summary')).week, before);
-    await click('[aria-label="Yeni sekme"]');
+    await click('[aria-label="Yeni sekme"]:not([role="tab"])');
     // A new vault begins with a quiet page: the card is there for those who ask for it.
     await click('//button[@aria-label="Sayfayı düzenle"]');
     await click('//div[@role="dialog"][@aria-label="Sayfayı düzenle"]//*[@role="switch"][@aria-label="Bugün korunanlar" or ancestor::label[contains(., "Bugün korunanlar")] or ../*[normalize-space()="Bugün korunanlar"]]');

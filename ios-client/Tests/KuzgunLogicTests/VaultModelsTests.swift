@@ -31,7 +31,7 @@ final class VaultModelsTests: XCTestCase {
         let v = try VaultJSON.parse(#"{"schema_version":2}"#)
         XCTAssertTrue(v.settings.autoUpdate)      // auto-update is on by default
         XCTAssertTrue(v.settings.shieldEnabled)
-        XCTAssertEqual(v.theme.accent, "#345FE5")
+        XCTAssertEqual(v.theme.accent, "#394BA8")
         XCTAssertEqual(v.theme.shownAccent, Theme.darkAccent)
         XCTAssertTrue(v.bookmarks.isEmpty)
     }

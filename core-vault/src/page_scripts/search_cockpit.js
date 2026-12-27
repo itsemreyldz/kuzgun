@@ -109,7 +109,7 @@
     if (css) node.setAttribute('style', css);
     return node;
   };
-  // The KUZGUN Search emblem and name. Built node by node: Google forbids markup from strings.
+  // The KUZGUN mark and name. Built node by node: Google forbids markup from strings.
   const logo = () => {
     const shape = (parent, name, attrs) => {
       const node = document.createElementNS('http://www.w3.org/2000/svg', name);
@@ -118,24 +118,24 @@
       return node;
     };
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.setAttribute('viewBox', '0 0 140 48');
-    svg.setAttribute('width', '88');
+    svg.setAttribute('viewBox', '0 0 378 100');
+    svg.setAttribute('width', '113');
     svg.setAttribute('height', '30');
     svg.setAttribute('role', 'img');
     svg.setAttribute('aria-label', 'KUZGUN ARAMA');
     svg.setAttribute('style', 'flex:none');
-    shape(svg, 'path', { d: 'M42 24A18 18 0 1 1 24 6A18 18 0 0 1 42 24ZM37 37L45 45', fill: 'none', stroke: accent, 'stroke-width': '3', 'stroke-linecap': 'square' });
-    const bird = shape(svg, 'g', { transform: 'translate(10.5 10) scale(0.54)' });
-    shape(bird, 'path', { d: 'M0.25 44C2.25 26 8.25 13 18.25 7C22.25 4.75 26.25 4.25 29.75 5.25C31.75 5.75 33 6.5 34 7.5C39.75 8.75 44.75 12.5 47.75 20.5C41.75 19.25 36.25 20 29.75 22.5L43.25 24.75C39.25 28.25 35.25 29.5 30.75 29L31.25 37L24.25 33.75C22.25 39.25 18.25 42.75 12.75 44Z', fill: '#E4E4E7', 'fill-rule': 'evenodd' });
-    const letters = {
-      K: 'M1 0V14M9.4 0L2 7.6M4.3 5.3L10 14',
-      U: 'M1 0V8.5C1 11.5 2.6 13 5 13C7.4 13 9 11.5 9 8.5V0',
-      Z: 'M0.5 1H9L1 13H9.5',
-      G: 'M9.3 3.6C8.5 1.9 7 1 5.2 1C2.6 1 1 3.3 1 7C1 10.7 2.6 13 5.2 13C7.7 13 9.3 11.3 9.3 8.6V7.6H5.6',
-      N: 'M1 14V1.2L9 12.8V0',
-    };
-    const word = shape(svg, 'g', { transform: 'translate(58 17)', fill: 'none', stroke: '#E4E4E7', 'stroke-width': '2' });
-    [...'KUZGUN'].forEach((c, i) => shape(word, 'path', { d: letters[c], transform: 'translate(' + i * 13 + ' 0)' }));
+    // Mark and letters exactly as in brand/telek-09 (a test compares them).
+    shape(svg, 'path', { d: 'M6 47Q7 36 12 29L29 18L15 20Q25 2 48 2C44 19 26 37 6 47ZM1 95Q7 81 9 61Q26 50 44 32C54 22 59 17 73 20C82 25 99 24 100 48C85 40 62 46 62 67Q62 82 83 95Q53 95 38 64Q17 87 1 95ZM56.5767 31.25a3.84 3.84 0 1 0 7.68 0a3.84 3.84 0 1 0 -7.68 0Z', fill: '#FFF', 'fill-rule': 'evenodd' });
+    const word = shape(svg, 'g', { transform: 'translate(110 27) scale(0.42)', fill: '#FFF' });
+    const letters = [
+      [0, 'M0 43V25L10 16L0 20Q0 0 18 0V17Q18 30 0 43ZM0 100V57Q10 50 18 42L59 0H82L43 43Q58 69 87 100H62Q44 80 31 57L18 70V100Z'],
+      [101, 'M0 0H18V59C18 76 27 85 42 85C57 85 66 76 66 59V0H84V60C84 87 68 101.5 42 101.5C16 101.5 0 87 0 60Z'],
+      [206, 'M0 0H80V13L24 84H81V100H0V87L56 16H0Z'],
+      [305, 'M96 24L81 33C75 22 65 15 51 15C32 15 18 30 18 50C18 71 32 85 52 85C68 85 79 76 82 62H51V46H100V52C100 82 81 101.5 51 101.5C21 101.5 0 80 0 50C0 20 22 -1.5 51 -1.5C73 -1.5 88 7 96 24Z'],
+      [425, 'M0 0H18V59C18 76 27 85 42 85C57 85 66 76 66 59V0H84V60C84 87 68 101.5 42 101.5C16 101.5 0 87 0 60Z'],
+      [535, 'M0 100V0H17L71 70V0H89V100H72L18 30V100Z'],
+    ];
+    letters.forEach(([x, d]) => shape(word, 'path', { d, transform: 'translate(' + x + ' 0)', 'fill-rule': 'evenodd' }));
     return svg;
   };
   let header = null;

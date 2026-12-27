@@ -41,10 +41,10 @@
 }
 /* A private tab colours its whole plate, so it is never mistaken for an ordinary one. */
 .kz-chrome[data-private] {
-  --plate: color-mix(in srgb, var(--kz-ghost) 13%, var(--kz-bg));
+  --plate: color-mix(in srgb, var(--kz-private) 15%, var(--kz-bg));
 }
 :root[data-mode='light'] .kz-chrome[data-private] {
-  --plate: color-mix(in srgb, var(--kz-ghost) 6%, var(--kz-bg));
+  --plate: color-mix(in srgb, var(--kz-private) 13%, var(--kz-bg));
 }
 .kz-toolbar {
   background-color: var(--plate);
@@ -129,10 +129,10 @@
   --well: color-mix(in srgb, var(--kz-ink) 6%, var(--frame));
 }
 .kz-chrome[data-compact][data-private] {
-  --frame: color-mix(in srgb, var(--kz-ghost) 12%, var(--kz-surface));
+  --frame: color-mix(in srgb, var(--kz-private) 14%, var(--kz-surface));
 }
 :root[data-mode='light'] .kz-chrome[data-compact][data-private] {
-  --frame: color-mix(in srgb, var(--kz-ghost) 7%, var(--kz-bg));
+  --frame: color-mix(in srgb, var(--kz-private) 14%, var(--kz-bg));
 }
 .kz-row {
   display: grid;
@@ -161,6 +161,17 @@
 }
 .kz-row[data-room='crowded'] .kz-selected-tab {
   min-width: 116px;
+}
+/* Half of a small screen: the open tab is its mark too, and the address gives a little. The way to every tab stays. */
+@media (max-width: 760px) {
+  .kz-row[data-room='crowded'] {
+    grid-template-columns: minmax(0, 1fr) 9rem minmax(max-content, 1fr);
+    column-gap: 8px;
+  }
+  .kz-row[data-room='crowded'] .kz-selected-tab {
+    width: 44px;
+    min-width: 38px;
+  }
 }
 @container (max-width: 76px) {
   .kz-tab [role='tab'] {
@@ -663,6 +674,17 @@ section:has(> .kz-stats) {
 .kz-drawer {
   background-color: var(--kz-surface);
 }
+.kz-drawer-edge {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 6px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.kz-drawer-edge:is(:hover, :focus-visible, :active) {
+  outline: none;
+  box-shadow: inset 2px 0 0 var(--kz-accent-ink);
+}
 .kz-drawer > header {
   min-height: 52px;
   padding-inline: 18px 10px;
@@ -953,7 +975,7 @@ label:has(> input[type='checkbox']) {
   fill: var(--kz-tray);
 }
 .kz-daylight-sun {
-  transition: transform calc(var(--kz-long, 280ms) * 2) var(--kz-ease, ease-out);
+  transition: transform var(--kz-long) var(--kz-spring);
 }
 .kz-progress-track {
   background-color: color-mix(in srgb, var(--kz-wash) 12%, transparent);

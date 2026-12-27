@@ -10,7 +10,7 @@ import { type News, type DownloadItem, type PulseStatus, type SessionTab, type S
 import { type Phase, type PageModes, type SplitState, MAX_LIVE_PAGES, type SummaryState, type UIState } from './types';
 import { memo } from './memo';
 
-export const newTabTitle = () => tx('Yeni Sekme');
+export const newTabTitle = () => tx('Yeni sekme');
 const VIEW_TITLES = { settings: mark('Ayarlar'), canvas: mark('Çalışma tuvali'), studio: mark('Stüdyo'), health: mark('Sistem Durumu'), history: mark('Geçmiş'), downloads: mark('İndirmeler') };
 export const viewTitle = (view: NonNullable<Tab['view']>) => tx(VIEW_TITLES[view]);
 export const RELEASES_URL = 'https://github.com/itsemreyldz/kuzgun/releases/latest';

@@ -119,11 +119,11 @@ describe('the compact bar', () => {
     unlocked([tab('a', 'https://site.example/')], compactVault(true));
     const user = userEvent.setup();
     render(<TopBar />);
-    for (const name of ['Bölünmüş görünüm', 'Tema Stüdyosu', 'Oyun Modu', 'Oturumu Temizle']) expect(screen.queryByRole('button', { name })).toBeNull();
+    for (const name of ['Bölünmüş görünüm', 'Tema Stüdyosu', 'Oyun Modu', 'Oturumu temizle']) expect(screen.queryByRole('button', { name })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Diğer araçlar' }));
     const menu = await screen.findByRole('menu', { name: 'Diğer araçlar' });
     const line = (name: string, role = 'menuitem') => within(menu).getByRole(role, { name });
-    expect(line('Oturumu Temizle')).toBeInTheDocument();
+    expect(line('Oturumu temizle')).toBeInTheDocument();
     // The two switches are checkable entries, each in its group.
     await user.click(line('Araçlar'));
     expect(line('Oyun Modu', 'menuitemcheckbox')).toBeInTheDocument();
@@ -141,7 +141,7 @@ describe('the compact bar', () => {
     const all = items.flatMap((i) => i.items ?? [i]);
     expect(all.every((i) => i.run)).toBe(true);
     expect(all.map((i) => i.label)).toEqual(expect.arrayContaining([
-      'Bölünmüş görünüm', 'Oyun Modu', 'Tema Stüdyosu', 'Oturumu Temizle', 'Yer imleri', 'Yer imleri çubuğu', 'Geçmiş', 'X-Ray aç/kapat', 'Sayfa araçları', 'Sayfayı özetle',
+      'Bölünmüş görünüm', 'Oyun Modu', 'Tema Stüdyosu', 'Oturumu temizle', 'Yer imleri', 'Yer imleri çubuğu', 'Geçmiş', 'X-Ray aç/kapat', 'Sayfa araçları', 'Sayfayı özetle',
       'Okuma görünümü', 'Yerel yardımcı', 'Sayfa ajanı', 'Medya ve sesli dinle', 'Sepet', 'Çevrimdışı çanta', 'Yerel hafıza', 'Çalışma tuvali', 'Stüdyo', 'Sistem Durumu', 'Takip ve makrolar',
       'Dosya istasyonu', 'Ekran görüntüsü', 'Komut halkası', 'Gece modu (bu sekme)', 'Alandan metin oku', 'QR ile aktar', 'Cihaz Eşitleme', 'Eklentiler', 'Ayarlar', 'Yeni gizli sekme', 'Sayfada bul', 'Yazdır', 'Sayfayı büyüt', 'Sayfayı küçült',
     ]));
@@ -228,7 +228,7 @@ describe('window chrome', () => {
   it('carries every command of the command bar', () => {
     unlocked([tab('a', 'https://site.example/')]);
     render(<TopBar />);
-    for (const name of ['Geri', 'İleri', 'Yenile', 'Kalkan denetimi', 'Yer imi ekle', 'İndirmeler', 'Komut paleti', 'Diğer araçlar', 'Oturumu Temizle', 'Kasayı kilitle']) {
+    for (const name of ['Geri', 'İleri', 'Yenile', 'Kalkan denetimi', 'Yer imi ekle', 'İndirmeler', 'Komut paleti', 'Diğer araçlar', 'Oturumu temizle', 'Kasayı kilitle']) {
       expect(screen.getByRole('button', { name })).toBeInTheDocument();
     }
   });
@@ -371,6 +371,13 @@ describe('address bar', () => {
     expect(typed).toHaveTextContent('istanbulGoogle ile ara');
     expect(typed).toHaveAttribute('aria-selected', 'true');
     expect(found).toHaveTextContent('İstanbul Haber');
+    // The list opened under a pointer at rest: the engine says it entered the line, but nobody pointed at it.
+    fireEvent.mouseEnter(found!);
+    fireEvent.mouseOver(found!);
+    expect(typed).toHaveAttribute('aria-selected', 'true');
+    fireEvent.mouseMove(found!);
+    expect(found).toHaveAttribute('aria-selected', 'true');
+    fireEvent.mouseMove(typed!);
     await user.keyboard('{ArrowDown}{ArrowDown}');
     expect(typed).toHaveAttribute('aria-selected', 'true');
     await user.keyboard('{ArrowUp}{Enter}');
@@ -568,7 +575,7 @@ describe('clearing the session', () => {
   it('asks first, then wipes with the chosen history option', async () => {
     b.sessionClear.mockResolvedValue(makeVault());
     const user = await bootApp();
-    await user.click(screen.getByRole('button', { name: 'Oturumu Temizle' }));
+    await user.click(screen.getByRole('button', { name: 'Oturumu temizle' }));
     const dialog = screen.getByRole('dialog', { name: 'Oturumu temizle' });
     expect(b.sessionClear).not.toHaveBeenCalled();
     await user.click(within(dialog).getByRole('checkbox', { name: 'Gezinme geçmişini de sil' }));

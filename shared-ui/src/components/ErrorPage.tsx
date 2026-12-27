@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { tx } from '../lib/lang';
 import { useUI } from '../store';
 import { endFrozenPage } from '../store/slices/paneEvents';
@@ -33,7 +34,7 @@ export const ERROR_COPY: Record<TabError['code'], { title: string; body: string 
   offline: { get title() {
     return tx('İnternet bağlantısı yok');
   }, get body() {
-    return tx('Ağ bağlantınızı kontrol edip yeniden deneyin.');
+    return tx('Ağ bağlantınızı kontrol edin. Bağlantı gelince sayfa kendiliğinden açılır.');
   } },
   certificate: {
     get title() {
@@ -201,9 +202,29 @@ function InsecureWarning({ tab }: { tab: Tab }) {
   );
 }
 
+/** Pages asked for again once because the network was back before they were looked at. */
+const askedAgain = new Map<string, string>();
+
 /** Shown instead of the native page (which is hidden while this is on screen). */
 export function ErrorPage({ tab }: { tab: Tab }) {
   const error = tab.error!;
+  const unreached = UNREACHED.includes(error.code);
+  // The network says when it is back; nothing is asked in between.
+  useEffect(() => {
+    if (!unreached) return;
+    const back = () => {
+      const s = useUI.getState();
+      // In a split view the other side may be the one in front.
+      void (s.activeTabId === tab.id ? s.pageAction('reload') : s.navigate(tab.id, tab.error!.url));
+    };
+    addEventListener('online', back);
+    // A tab that was not in front has missed that moment; it is asked for once, not again and again.
+    if (error.code === 'offline' && navigator.onLine && askedAgain.get(tab.id) !== error.url) {
+      askedAgain.set(tab.id, error.url);
+      back();
+    }
+    return () => removeEventListener('online', back);
+  }, [unreached, tab.id, error.code, error.url]);
   if (error.code === 'lookalike') return <LookalikeWarning tab={tab} />;
   if (error.code === 'certificate') return <CertificateWarning tab={tab} />;
   if (error.code === 'insecure') return <InsecureWarning tab={tab} />;
@@ -255,7 +276,7 @@ export function ErrorPage({ tab }: { tab: Tab }) {
             {tx('Başka bir adres gir')}
           </Button>
         </div>
-        {UNREACHED.includes(error.code) && <SavedHere url={error.url} />}
+        {unreached && <SavedHere url={error.url} />}
         <p className="telemetry mt-5 text-ink-faint">{tx('Hata kodu • {0}', error.code)}</p>
       </div>
     </div>

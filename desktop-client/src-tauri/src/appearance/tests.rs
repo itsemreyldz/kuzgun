@@ -10,8 +10,8 @@ fn used_folder() -> tempfile::TempDir {
 #[test]
 fn the_window_is_painted_in_the_colour_the_interface_will_have() {
     let new = tempfile::tempdir().unwrap();
-    assert_eq!(look(new.path()).ground(true), Color(0xF5, 0xF6, 0xF8, 255));
-    assert_eq!(look(new.path()).ground(false), Color(0x17, 0x18, 0x1B, 255));
+    assert_eq!(look(new.path()).ground(true), Color(0xFA, 0xF9, 0xF4, 255));
+    assert_eq!(look(new.path()).ground(false), Color(0x12, 0x16, 0x25, 255));
     let old = used_folder();
     assert_eq!(look(old.path()).ground(true), Color(255, 255, 255, 255), "2.x keeps its own look");
     assert_eq!(look(old.path()).ground(false), Color(9, 9, 11, 255));
@@ -26,7 +26,7 @@ fn a_look_file_that_is_not_ours_is_ignored_and_never_reaches_the_script() {
     }
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(dir.path().join(LOOK), "x';alert(1)// b #FFFFFF #000000").unwrap();
-    assert_eq!(startup_script(dir.path()), "window.__KZ_START__ = { mode: 'system', light: 'porcelain', dark: 'graphite' };");
+    assert_eq!(startup_script(dir.path()), "window.__KZ_START__ = { mode: 'system', light: 'porcelain', dark: 'midnight' };");
 }
 
 #[test]

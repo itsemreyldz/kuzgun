@@ -5,7 +5,7 @@
   <img src="docs/media/signature-light.svg" alt="KUZGUN Lykia" width="340">
 </picture>
 
-**Your browser belongs to you.**
+**The space is yours.**
 
 An open-source browser for Windows that keeps bookmarks, history and passwords in an encrypted vault on your own device.
 
@@ -19,7 +19,7 @@ An open-source browser for Windows that keeps bookmarks, history and passwords i
 </div>
 
 <!-- status:start -->
-> **Status.** The stable version is **KUZGUN Lykia (3.0.3)**.
+> **Status.** The stable version is **KUZGUN Lykia (3.1.0)**.
 <!-- status:end -->
 
 ## Why KUZGUN?
@@ -59,6 +59,10 @@ Updates inside the app are checked with an Ed25519 signature and installed only 
 <td><picture><source media="(prefers-color-scheme: dark)" srcset="website/assets/shots/en-dark/draw-960.webp"><img src="website/assets/shots/en-light/draw-960.webp" alt="The drawing editor with redacted lines on a sample bill"></picture><br><b>Drawing and PDF.</b> Mark up pictures and PDFs. Redacted text is not in the exported file.</td>
 </tr>
 </table>
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="website/assets/shots/en-dark/player-1600.webp"><img src="website/assets/shots/en-light/player-1600.webp" alt="The small player over a page"></picture>
+
+**Small player.** One button next to the video takes it out into a window of its own, without loading it again. It remembers its place and size, stays on top if you want it to, and leads back to its tab. Protected streams and sites that do not allow it may not work.
 
 The interface speaks Turkish, English, German, Russian, Spanish and French.
 

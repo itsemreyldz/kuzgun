@@ -112,9 +112,16 @@ pub(super) fn build_main_window(app: &AppHandle, state: &AppState) -> tauri::Res
     });
     #[cfg(windows)]
     {
+        if let Ok(hwnd) = window.hwnd() {
+            crate::identity::dress(windows::Win32::Foundation::HWND(hwnd.0));
+        }
         let handle = app.clone();
         window.with_webview(move |platform| {
             webview2::secure_window(&platform, true);
+            // SAFETY: on the thread that owns the controller.
+            if let Ok(core) = unsafe { platform.controller().CoreWebView2() } {
+                crate::identity::follow(&core);
+            }
             webview2::watch_interface(&platform, move |engine_gone| interface_lost(&handle, engine_gone));
         })?;
     }

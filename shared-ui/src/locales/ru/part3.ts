@@ -353,7 +353,6 @@ const part: Dictionary = {
   "Bu sayfada görünen bir video yok.": "На странице нет видимого видео.",
   "Bu sayfada başlık bulunamadı.": "На странице нет заголовков.",
   "Bu sayfada işaretlenecek başlık veya eşleşme yok.": "Отмечать нечего: нет заголовков и совпадений.",
-  "Yeni Sekme": "Новая вкладка",
   "Yarım kalan yazınız geri getirildi.": "Недописанный текст восстановлен.",
   "Son ziyaretinizden beri eklenen {0} bölüm işaretlendi.": "Отмечено новых фрагментов с прошлого раза: {0}.",
   "Önce formun bulunduğu sayfayı açın.": "Сначала откройте страницу с формой.",

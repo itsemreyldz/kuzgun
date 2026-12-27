@@ -55,7 +55,7 @@ export function OnboardingWizard() {
 
             {step === READY && extra && (
               <footer className="mt-5">
-                <Button className="min-h-11 w-full" onClick={() => (setSeen([...seen, extra]), setExtra(null))}>
+                <Button variant="primary" className="min-h-11 w-full" onClick={() => (setSeen([...seen, extra]), setExtra(null))}>
                   {tx('Tamam')}
                 </Button>
               </footer>

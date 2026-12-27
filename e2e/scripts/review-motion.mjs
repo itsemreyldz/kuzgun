@@ -45,7 +45,7 @@ try {
   await app.waitFor('#address-bar');
   await calm();
   await film('sekme-açma-ve-kapatma', async () => {
-    for (let n = 0; n < 3; n++) (await app.click('[aria-label="Yeni sekme"]'), await sleep(450));
+    for (let n = 0; n < 3; n++) (await app.click('[aria-label="Yeni sekme"]:not([role="tab"])'), await sleep(450));
     for (let n = 0; n < 3; n++) {
       await run(`const t = document.querySelectorAll('[role=tab][data-tab]'); t[t.length - 1].parentElement.querySelector('button[aria-label$="sekmesini kapat"]').click();`);
       await sleep(450);
@@ -65,7 +65,7 @@ try {
   await app.click('//nav[@aria-label="Ayar bölümleri"]//button[normalize-space()="Görünüm"]');
   await app.waitFor('.kz-segment-option');
   await film('açık-ve-koyu-tema', async () => {
-    for (const name of ['Koyu', 'Açık', 'Koyu']) {
+    for (const name of ['Koyu tema', 'Açık tema', 'Koyu tema']) {
       await run(`[...document.querySelectorAll('.kz-segment-option')].find((e) => e.textContent.trim() === '${name}').click();`);
       await sleep(1000);
     }

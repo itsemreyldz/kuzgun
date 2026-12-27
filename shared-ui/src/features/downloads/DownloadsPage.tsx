@@ -109,7 +109,7 @@ function SpeedLimit() {
     <label className="flex items-center justify-between gap-3 border-t border-line px-2 py-2.5 text-[13px]">
       {tx('İndirme başına hız sınırı')}
       <select
-        className={`${inputClass} !w-32`}
+        className={`${inputClass} !w-auto min-w-32`}
         value={settings.download_limit_kbps}
         onChange={(e) => void useUI.getState().saveSettings({ ...settings, download_limit_kbps: Number(e.target.value) })}
       >

@@ -26,7 +26,8 @@ export function UsbKey() {
   };
 
   return (
-    <div className="py-1 text-[13px]">
+    <div className="py-2 text-[13px]">
+      <p className="text-[13px] font-medium">{tx('USB anahtarı')}</p>
       <p className="text-xs text-ink-dim">
         {tx('Bellek çıkınca KUZGUN kilitlenip küçülür, takınca kilit ekranı gelir. Belleğe yazılmaz; ana parola geçerli kalır.')}
       </p>

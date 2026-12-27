@@ -20,7 +20,7 @@ describe('page drawing', () => {
   it('starts with the compatible way and says what each choice costs', async () => {
     render(<DrawingSetting />);
     expect(await select()).toHaveValue('compatible');
-    expect(screen.getByText('Şu an: Uyumluluk')).toBeVisible();
+    expect(screen.queryByText(/Şu an:/), 'the choice already says it').toBeNull();
     expect(screen.queryByRole('button', { name: 'Şimdi yeniden başlat' })).toBeNull();
     b.drawingChoose.mockResolvedValue({ choice: 'optimized', optimized: false, next: true, assisted: false, pen: false });
     await userEvent.selectOptions(await select(), 'optimized');

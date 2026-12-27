@@ -292,6 +292,10 @@ fn a_2_0_1_vault_keeps_its_look_and_a_new_one_gets_lykia() {
     assert_eq!(VaultData::default().theme.wallpaper.id, "lykia");
     assert_eq!(VaultData::default().theme.atmosphere.id, "", "nothing moves unless it is chosen");
     let new = VaultData::default().theme;
-    assert_eq!((new.preset, new.light_preset, new.mode), (ThemePreset::Graphite, ThemePreset::Porcelain, ThemeMode::System));
+    assert_eq!((new.preset, new.light_preset, new.mode), (ThemePreset::Midnight, ThemePreset::Porcelain, ThemeMode::System));
     assert!(new.accent_auto);
+    assert_eq!(new.page_accent(), "#394BA8");
+    // A colour of the user's own goes to the pages as well; one left over from an older default does not.
+    let kept = Theme { accent: "#345FE5".into(), ..new.clone() };
+    assert_eq!((kept.page_accent(), Theme { accent_auto: false, ..kept.clone() }.page_accent()), ("#394BA8", "#345FE5"));
 }

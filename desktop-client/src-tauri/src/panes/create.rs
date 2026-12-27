@@ -145,7 +145,7 @@ pub(super) fn page_setup(state: &AppState, private: bool) -> PageSetup {
         cookie_banners: s.cookie_banners,
         youtube: s.youtube_cleaner,
         search_cockpit: s.search_cockpit,
-        accent: data.theme.accent.clone(),
+        accent: data.theme.page_accent().into(),
         skip: data.shield_exceptions.iter().cloned().chain(state.shield.paused()).collect(),
         ..Default::default()
     };
@@ -226,6 +226,9 @@ pub(super) fn handle_navigation(
                     crate::shield_changed(app);
                 }
                 PaneCommand::Film(url) => emit(app, &PaneEvent::Film { id: id.to_string(), url }),
+                // A page may say this whenever it likes; only a press in the small player itself brings a tab forward.
+                PaneCommand::PlayerHome if crate::identity::pressed_just_now() => emit(app, &PaneEvent::PlayerHome { id: id.to_string() }),
+                PaneCommand::PlayerHome => {}
                 PaneCommand::Gesture(gesture) => emit(app, &PaneEvent::Gesture { id: id.to_string(), gesture }),
                 PaneCommand::Peek { url, x, y } => emit(app, &PaneEvent::Peek { id: id.to_string(), url, x, y }),
                 PaneCommand::Glance(url) => emit(app, &PaneEvent::Menu { id: id.to_string(), action: "glance".into(), value: url }),

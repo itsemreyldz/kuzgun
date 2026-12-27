@@ -246,6 +246,8 @@ export type PaneEvent =
   | { kind: 'kept'; id: string; url: string; mark: number }
   /** The page shows a video that can go into the small player. */
   | { kind: 'film'; id: string; url: string }
+  /** The way back was pressed in the small player: the video's tab comes forward. */
+  | { kind: 'player_home'; id: string }
   | { kind: 'gesture'; id: string; gesture: 'back' | 'forward' | 'close' }
   /** The user wants to know where a link leads; x/y are relative to the pane. */
   | { kind: 'peek'; id: string; url: string; x: number; y: number }
@@ -268,6 +270,8 @@ export interface MediaPlayer {
   paused: boolean;
   time: number;
   duration: number;
+  /** It is in the small player now. */
+  out: boolean;
   src: string;
 }
 
@@ -287,6 +291,17 @@ export interface Film {
 }
 
 /** What became of the small player (`player` in core-vault/src/page_scripts/tools.js). */
+/** Who vouches for a site; the times are seconds since 1970. */
+export interface Certificate {
+  name: string;
+  issuer: string;
+  from: number;
+  to: number;
+  protocol: string;
+  /** The address the engine showed when it answered. */
+  page: string;
+}
+
 export interface PlayerAnswer {
   state: 'ready' | 'none' | 'on' | 'off' | 'many' | 'refused' | 'embedded' | 'waiting' | 'gone';
   /** Of the page that answered, when it was only asked. */

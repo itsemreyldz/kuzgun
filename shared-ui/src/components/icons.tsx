@@ -12,7 +12,7 @@ function Svg(props: P) {
       height="20"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.6"
+      strokeWidth="1.75"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
@@ -199,7 +199,7 @@ export const SearchIcon = (p: P) => (
 export const PipIcon = (p: P) => (
   <Svg {...p}>
     <rect x="3" y="5" width="18" height="14" rx="2" />
-    <rect x="12" y="12" width="7" height="5" rx="1" />
+    <rect x="11" y="11" width="8" height="5" rx="1" fill="currentColor" stroke="none" />
   </Svg>
 );
 /** The whole window drawn into a strip in the corner; the small player of a video is PipIcon. */

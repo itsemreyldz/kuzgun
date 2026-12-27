@@ -14,8 +14,8 @@ const CHOICES: [DrawingChoice, () => string][] = [
 
 const MEANING: Record<DrawingChoice, () => string> = {
   auto: () => tx('Önerilen. Açılışta ekran okuyucu gibi bir araç çalışıyorsa veya kalem varsa Uyumluluk, yoksa Optimize kullanılır.'),
-  optimized: () => tx('Uzun kullanımda Windows’un yazı girişinde bellek birikmez. Kısıtlamaları:'),
-  compatible: () => tx('Yardımcı araçlarla en uyumlu yol. Çok sayfa açılınca Windows’un yazı girişi, oturum kapanana dek bellek biriktirir.'),
+  optimized: () => tx('Uzun kullanımda daha az bellek harcar. Kısıtlamaları:'),
+  compatible: () => tx('Ekran okuyucularla ve kalemle en uyumlu seçenek. Uzun kullanımda Windows’un bellek kullanımı artabilir.'),
 };
 
 /** What is lost in visuals, one line each, before it is chosen. */
@@ -45,7 +45,7 @@ export function DrawingSetting() {
         <span className="min-w-0">
           {tx('Sayfa çizimi')}
           <span className="block text-xs font-normal text-ink-dim">
-            {state.optimized ? tx('Şu an: Optimize') : tx('Şu an: Uyumluluk')}
+            {(state.choice === 'auto' || (state.choice === 'optimized') !== state.optimized) && (state.optimized ? tx('Şu an: Optimize') : tx('Şu an: Uyumluluk'))}
             {state.assisted && ` · ${tx('yardımcı araç çalışıyor')}`}
             {state.pen && ` · ${tx('kalem var')}`}
           </span>
