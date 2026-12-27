@@ -32,7 +32,7 @@ const onPage = (path, title) =>
   });
 /** Open a path of the local site in a new tab. */
 const openTab = async (path, title, base = site.url) => {
-  await click('[aria-label="Yeni sekme"]');
+  await click('[aria-label="Yeni sekme"]:not([role="tab"])');
   await typeAddress(`${base}${path.slice(1)}`);
   return onPage(path, title);
 };
@@ -234,7 +234,7 @@ describe('KUZGUN desktop — extensions', function () {
       { timeout: 30000, interval: 300 },
     );
   };
-  const visit = async (newTab = '[aria-label="Yeni sekme"]') => {
+  const visit = async (newTab = '[aria-label="Yeni sekme"]:not([role="tab"])') => {
     await app.click(newTab);
     return goToSecond();
   };

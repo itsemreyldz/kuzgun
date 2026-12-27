@@ -86,7 +86,7 @@ for (const [name, twoRows, port] of [['single', false, 9391], ['classic', true, 
       const film = await active();
       await app.click(KEY);
       await until('the video in the corner', async () => (await out(film)) === 'film', { timeout: 5000 });
-      await app.evaluate(`(document.querySelector('button[aria-label^="Yeni sekme"]').click(), true)`);
+      await app.evaluate(`(document.querySelector('button[aria-label="Yeni sekme"]:not([role="tab"])').click(), true)`);
       await until('a new tab in front', async () => (await active()) !== film, { timeout: 5000 });
       assert.equal(await offered(), false, 'the new tab has no video');
       assert.equal(await app.call('pane_float', { id: film, what: 'look' }), 'on');

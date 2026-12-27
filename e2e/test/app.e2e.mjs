@@ -164,7 +164,7 @@ describe('KUZGUN desktop — native child webviews', function () {
   });
 
   it('a second tab (Google, which sends X-Frame-Options: SAMEORIGIN) loads too; switching tabs hides/shows pages', async () => {
-    await $('[aria-label="Yeni sekme"]').click();
+    await $('[aria-label="Yeni sekme"]:not([role="tab"])').click();
     await until('YouTube pane hidden while the new tab is active', allHidden);
     await typeAddress('https://www.google.com');
     const g = await until('Google pane loaded', async () => (await panes()).find((v) => v.url.includes('google.') && v.title && v.visible), {
@@ -357,7 +357,7 @@ describe('KUZGUN desktop — shield, privacy and browser features (local site)',
 
   it('blocks a tracking request before it reaches the network', async () => {
     const before = await text('[aria-label="Durum özeti"]');
-    await $('[aria-label="Yeni sekme"]').click();
+    await $('[aria-label="Yeni sekme"]:not([role="tab"])').click();
     await typeAddress(site.url);
     await until('local page loaded', async () => (await local())?.title === 'Kuzgun Test Sayfası', { timeout: 30000, interval: 300 });
     await until('allowed script requested', () => site.count('/ok.js') > 0);
@@ -549,7 +549,7 @@ describe('KUZGUN desktop — shield, privacy and browser features (local site)',
       const url = site.url + 'second?pin';
       await typeAddress(url);
       await until('first tab loaded', async () => (await visiblePanes()).some((p) => p.label === target && p.url === url));
-      await $('[aria-label="Yeni sekme"]').click();
+      await $('[aria-label="Yeni sekme"]:not([role="tab"])').click();
       await typeAddress(site.url);
       await until('foreground page loaded', local);
     }
@@ -648,7 +648,7 @@ describe('KUZGUN desktop — shield, privacy and browser features (local site)',
     it('keeps the selected document at 32, 33 and 100 tabs, including after closing it', async () => {
       const add = async (n) => {
         await session.browser.execute((count) => {
-          for (let i = 0; i < count; ++i) document.querySelector('[aria-label="Yeni sekme"]').click();
+          for (let i = 0; i < count; ++i) document.querySelector('[aria-label="Yeni sekme"]:not([role="tab"])').click();
         }, n);
       };
       await add(31);
@@ -675,7 +675,7 @@ describe('KUZGUN desktop — shield, privacy and browser features (local site)',
 
     it('keeps 24 real webviews when the 25th page displaces a tab and the user wakes it', async () => {
       for (let i = 0; i < 25; i++) {
-        if (i) await $('[aria-label="Yeni sekme"]').click();
+        if (i) await $('[aria-label="Yeni sekme"]:not([role="tab"])').click();
         const url = site.url + 'second?n=' + i;
         await typeAddress(url);
         await expectDocument(url, 'İkinci Sayfa');

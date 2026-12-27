@@ -371,6 +371,13 @@ describe('address bar', () => {
     expect(typed).toHaveTextContent('istanbulGoogle ile ara');
     expect(typed).toHaveAttribute('aria-selected', 'true');
     expect(found).toHaveTextContent('İstanbul Haber');
+    // The list opened under a pointer at rest: the engine says it entered the line, but nobody pointed at it.
+    fireEvent.mouseEnter(found!);
+    fireEvent.mouseOver(found!);
+    expect(typed).toHaveAttribute('aria-selected', 'true');
+    fireEvent.mouseMove(found!);
+    expect(found).toHaveAttribute('aria-selected', 'true');
+    fireEvent.mouseMove(typed!);
     await user.keyboard('{ArrowDown}{ArrowDown}');
     expect(typed).toHaveAttribute('aria-selected', 'true');
     await user.keyboard('{ArrowUp}{Enter}');

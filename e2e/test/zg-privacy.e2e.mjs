@@ -11,7 +11,7 @@ const $ = (selector) => session.browser.$(selector);
 const onPage = (url) =>
   until(`${url} loaded`, async () => (await visiblePanes()).find((v) => v.url === url && v.title), { timeout: 30000, interval: 300 });
 const openTab = async (url) => {
-  const button = await $('[aria-label="Yeni sekme"]');
+  const button = await $('[aria-label="Yeni sekme"]:not([role="tab"])');
   await button.waitForClickable({ timeout: 10000 });
   await button.click();
   await typeAddress(url);

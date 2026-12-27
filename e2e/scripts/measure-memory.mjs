@@ -60,7 +60,7 @@ async function once(extra) {
   try {
     await app.restart();
     for (let n = 0; n < TABS; n++) {
-      if (n > 0) await app.click('[aria-label="Yeni sekme"]');
+      if (n > 0) await app.click('[aria-label="Yeni sekme"]:not([role="tab"])');
       // Several tabs of one site (the way people really browse) can share an engine process.
       await app.type('#address-bar', `http://site${n % SITES}.localhost:${port}/?tab=${n}`);
       await app.enter();

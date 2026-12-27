@@ -61,7 +61,7 @@ describe('KUZGUN desktop — canvas', function () {
     const again = await sits('and forward again');
     assert.ok(near(again.x, after.x) && near(again.y, after.y), `forward at ${again.x}, ${again.y}`);
 
-    await $('[aria-label="Yeni sekme"]').click();
+    await $('[aria-label="Yeni sekme"]:not([role="tab"])').click();
     await until('closed with the canvas', async () => !(await panes()).some((v) => v.label.startsWith('pane-card-')));
   });
 

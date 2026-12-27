@@ -113,7 +113,7 @@ describe('KUZGUN desktop — page cleaners', function () {
   });
 
   it('searching from the new-tab page opens the same web results', async () => {
-    await session.browser.$('[aria-label="Yeni sekme"]').click();
+    await session.browser.$('[aria-label="Yeni sekme"]:not([role="tab"])').click();
     const box = await session.browser.$('[data-testid="start-page"] #home-search');
     await box.waitForClickable({ timeout: 5000 });
     await box.click();
@@ -297,7 +297,7 @@ describe('KUZGUN desktop — download centre', function () {
   /** Ask the page for `path` and wait for the download it starts to leave "active". */
   async function fetchFile(path, start) {
     const had = new Set((await named(start)).map((d) => d.id));
-    await $('[aria-label="Yeni sekme"]').click();
+    await $('[aria-label="Yeni sekme"]:not([role="tab"])').click();
     const page = await open('/second', 'İkinci Sayfa');
     await paneRead(page.label, `(location.href = '${path}', true)`);
     return until('the download stops moving', async () => (await named(start)).find((d) => !had.has(d.id) && d.state !== 'active'), { timeout: 90000, interval: 200 });
@@ -329,7 +329,7 @@ describe('KUZGUN desktop — download centre', function () {
   });
 
   it('takes over a running page download and fetches it in pieces', async () => {
-    await $('[aria-label="Yeni sekme"]').click();
+    await $('[aria-label="Yeni sekme"]:not([role="tab"])').click();
     const page = await open('/second', 'İkinci Sayfa');
     await paneRead(page.label, `(location.href = '/ranged', true)`);
     const running = await until('the page download runs', async () => (await named('parcali')).find((d) => d.state === 'active' && d.total > 0), { timeout: 30000, interval: 100 });
@@ -366,7 +366,7 @@ describe('KUZGUN desktop — game mode', function () {
     const mine = async () => (await invoke('downloads_list')).filter((d) => d.file_name.startsWith('buyuk'));
     const had = new Set((await mine()).map((d) => d.id));
     // A new tab each time: Chromium lets one tab start only one download on its own.
-    await $('[aria-label="Yeni sekme"]').click();
+    await $('[aria-label="Yeni sekme"]:not([role="tab"])').click();
     const page = await open('/second', 'İkinci Sayfa');
     const start = Date.now();
     await paneRead(page.label, `(location.href = '/big', true)`);
@@ -385,7 +385,7 @@ describe('KUZGUN desktop — game mode', function () {
 
   it('the More menu switch sleeps background tabs and shows the badge', async () => {
     await open('/second', 'İkinci Sayfa');
-    await $('[aria-label="Yeni sekme"]').click();
+    await $('[aria-label="Yeni sekme"]:not([role="tab"])').click();
     await open('/light', 'Açık Renkli Sayfa');
     await until('two pages alive', async () => (await panes()).length >= 2);
     assert.equal(await badge(), false);

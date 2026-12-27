@@ -37,7 +37,7 @@ describe('KUZGUN desktop — back from the small player', function () {
     }, { timeout: 8000, interval: 300 });
     await app.click('button[aria-label^="Küçük oynatıcı (video)"]');
     await until('the video in the corner', () => read('!!document.pictureInPictureElement'), { timeout: 6000 });
-    await app.click('button[aria-label^="Yeni sekme"]');
+    await app.click('button[aria-label="Yeni sekme"]:not([role="tab"])');
     await until('another tab in front', async () => (await active()) !== id);
     // A page that takes its video back by itself brings nothing forward.
     await read('(document.exitPictureInPicture(), 1)');
@@ -46,7 +46,7 @@ describe('KUZGUN desktop — back from the small player', function () {
     await app.evaluate(`document.querySelector('[role="tab"][data-tab="${id}"]').click()`);
     await app.click('button[aria-label^="Küçük oynatıcı (video)"]');
     await until('the video in the corner again', () => read('!!document.pictureInPictureElement'), { timeout: 6000 });
-    await app.click('button[aria-label^="Yeni sekme"]');
+    await app.click('button[aria-label="Yeni sekme"]:not([role="tab"])');
     await until('another tab in front', async () => (await active()) !== id);
     const window = JSON.parse(powershell('identity.ps1', '-RootId', app.pids()[0])).windows.find((w) => w.class.startsWith('Chrome_WidgetWin_') && w.offered);
     // The user pressed something in the player and then went elsewhere: from there on the page cannot bring anything forward.
@@ -61,7 +61,7 @@ describe('KUZGUN desktop — back from the small player', function () {
     await app.evaluate(`document.querySelector('[role="tab"][data-tab="${id}"]').click()`);
     await app.click('button[aria-label^="Küçük oynatıcı (video)"]');
     await until('the video in the corner once more', () => read('!!document.pictureInPictureElement'), { timeout: 6000 });
-    await app.click('button[aria-label^="Yeni sekme"]');
+    await app.click('button[aria-label="Yeni sekme"]:not([role="tab"])');
     await until('another tab in front', async () => (await active()) !== id);
     const last = JSON.parse(powershell('identity.ps1', '-RootId', app.pids()[0])).windows.find((w) => w.class.startsWith('Chrome_WidgetWin_') && w.offered);
     powershell('real-pointer.ps1', '-Window', last.hwnd, '-Press', '(?i)sekme', '-IdleSeconds', 1);
@@ -86,7 +86,7 @@ describe('KUZGUN desktop — back from the small player', function () {
       await until(`the film in the corner, then ${button}`, () => read('!!document.pictureInPictureElement'), { timeout: 6000 }).catch(async (e) => {
         throw new Error(`${e.message}; the window says: ${await app.evaluate(`[...document.querySelectorAll('[role="status"], [role="alert"]')].map((x) => x.textContent).join(' | ')`)}; the page: ${await read('JSON.stringify([film.paused, film.readyState, film.videoWidth, document.visibilityState, document.pictureInPictureEnabled])')}`);
       });
-      await app.click('button[aria-label^="Yeni sekme"]');
+      await app.click('button[aria-label="Yeni sekme"]:not([role="tab"])');
       await until('another tab in front', async () => (await active()) !== id);
       await sleep(1300);
       const player = JSON.parse(powershell('identity.ps1', '-RootId', app.pids()[0])).windows.find((w) => w.class.startsWith('Chrome_WidgetWin_') && w.offered);

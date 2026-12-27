@@ -27,10 +27,10 @@ describe('KUZGUN desktop — system health', function () {
   after(() => site.close());
 
   it('measures the open pages and the engine, and puts a tab to sleep', async () => {
-    await press('[aria-label="Yeni sekme"]');
+    await press('[aria-label="Yeni sekme"]:not([role="tab"])');
     await typeAddress(new URL('/makale', site.url).href);
     await until('the article', async () => (await visiblePanes()).some((v) => v.title === 'Uzun Makale'), { timeout: 30000 });
-    await press('[aria-label="Yeni sekme"]');
+    await press('[aria-label="Yeni sekme"]:not([role="tab"])');
     await typeAddress('kuzgun://health');
     await $('[data-testid="health"]').waitForDisplayed({ timeout: 15000 });
 

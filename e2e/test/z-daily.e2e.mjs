@@ -28,7 +28,7 @@ const onPage = (path, title) =>
     interval: 300,
   });
 const openTab = async (path, title) => {
-  await click('[aria-label="Yeni sekme"]');
+  await click('[aria-label="Yeni sekme"]:not([role="tab"])');
   await typeAddress(`${site.url}${path.slice(1)}`);
   return onPage(path, title);
 };
@@ -46,7 +46,7 @@ after(async () => {
 
 describe('KUZGUN desktop — address protections', function () {
   it('removes tracking identifiers before the request is made', async () => {
-    await click('[aria-label="Yeni sekme"]');
+    await click('[aria-label="Yeni sekme"]:not([role="tab"])');
     await typeAddress(`${site.url}?utm_source=mail&id=7&fbclid=abc`);
     const page = await onPage('id=7', 'Kuzgun Test Sayfası');
     assert.equal(page.url, `${site.url}?id=7`);

@@ -46,7 +46,7 @@ const written = (ending) =>
   }, { timeout: 60000, interval: 500 });
 const section = (name) => press(name);
 const openStudio = async () => {
-  await click('[aria-label="Yeni sekme"]');
+  await click('[aria-label="Yeni sekme"]:not([role="tab"])');
   await typeAddress('kuzgun://studio');
   await $(studio).waitForExist({ timeout: 10000 });
 };
@@ -57,7 +57,7 @@ describe('KUZGUN desktop — the studio', function () {
   before(async () => {
     site = await startSite();
     ['.pdf', '.csv', '.webm', '.zip'].forEach(clear);
-    await click('[aria-label="Yeni sekme"]');
+    await click('[aria-label="Yeni sekme"]:not([role="tab"])');
     await typeAddress(`${site.url}siparis`);
     await until('the shop loaded', async () => (await visiblePanes()).some((v) => v.title === 'Sipariş Sayfası'), { timeout: 30000 });
     await openStudio();

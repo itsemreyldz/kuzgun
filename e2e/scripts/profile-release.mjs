@@ -166,7 +166,7 @@ async function exerciseTabs(cycle) {
   await enter('#address-bar', base + (201 + cycle % 7));
   await expectTitle(201 + cycle % 7);
   for (let n = 0; n < 4; n++) {
-    await click('[aria-label="Yeni sekme"]');
+    await click('[aria-label="Yeni sekme"]:not([role="tab"])');
     await enter('#address-bar', base + (301 + n));
     await expectTitle(301 + n);
   }
@@ -268,7 +268,7 @@ try{
     for (let cycle = 1; cycle <= 80; cycle++) {
       const started = performance.now();
       for (let n = 0; n < 4; n++) {
-        await click('[aria-label="Yeni sekme"]');
+        await click('[aria-label="Yeni sekme"]:not([role="tab"])');
         await until('new tab', async () => await numTabs() === n + 2, {interval:20});
         if (pages) {
           await enter('#address-bar', base + (801 + n));
@@ -329,7 +329,7 @@ try{
     if (!start.error) await diagnostic('Memory.stopSampling');
   } else if (privacy) {
     for (const secret of [true, false]) {
-      await click(secret ? '[aria-label="Yeni gizli sekme"]' : '[aria-label="Yeni sekme"]');
+      await click(secret ? '[aria-label="Yeni gizli sekme"]' : '[aria-label="Yeni sekme"]:not([role="tab"])');
       await until('new tab', async () => await numTabs() === (secret ? 2 : 3));
       const n = secret ? 801 : 802;
       await ask('window.shots = 0');
@@ -356,7 +356,7 @@ try{
   } else {
   for(let n=1;n<=most;n++){
     const t=performance.now();
-    if(n>1) await click('[aria-label="Yeni sekme"]');
+    if(n>1) await click('[aria-label="Yeni sekme"]:not([role="tab"])');
     await enter('#address-bar',base+n);
     await expectTitle(n);
     if(!seen.has('/'+n)) throw Error('missing local request '+n);
@@ -386,7 +386,7 @@ try{
   try{
     await until('video advancing',()=>movie.evaluate('document.querySelector("video")?.currentTime > 0.3'));
     await sample('video-foreground');
-    await click('[aria-label="Yeni sekme"]');
+    await click('[aria-label="Yeni sekme"]:not([role="tab"])');
     await enter('#address-bar',base+'101');
     await expectTitle(101);
     await sample('video-background');
@@ -396,7 +396,7 @@ try{
   try{
     await heavy.evaluate('window.benchTimer=setInterval(()=>{const end=performance.now()+10;let v=0;while(performance.now()<end){v+=Math.sin(v+1)}window.sum=v},40)');
     await sample('synthetic-js-foreground');
-    await click('[aria-label="Yeni sekme"]');
+    await click('[aria-label="Yeni sekme"]:not([role="tab"])');
     await sample('synthetic-js-background');
     await heavy.evaluate('clearInterval(window.benchTimer)');
   }finally{heavy.close();}

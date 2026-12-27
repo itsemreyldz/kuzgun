@@ -44,7 +44,7 @@ describe('KUZGUN desktop — video along, pages at rest', function () {
     await app.restart();
     await app.waitFor('#address-bar');
     [first] = await tabs();
-    await app.evaluate(`(document.querySelector('button[aria-label^="Yeni sekme"]').click(), true)`);
+    await app.evaluate(`(document.querySelector('button[aria-label="Yeni sekme"]:not([role="tab"])').click(), true)`);
     second = await until('a second tab', async () => (await tabs()).find((id) => id !== first), { timeout: 5000 });
     await select(first);
   });
@@ -80,7 +80,7 @@ describe('KUZGUN desktop — video along, pages at rest', function () {
     await film(first, 'no=1');
     const other = (await tabs()).find((id) => id !== first) ?? null;
     if (other) await select(other);
-    else await app.evaluate(`(document.querySelector('button[aria-label^="Yeni sekme"]').click(), true)`);
+    else await app.evaluate(`(document.querySelector('button[aria-label="Yeni sekme"]:not([role="tab"])').click(), true)`);
     await until('the notice', () => app.evaluate(`document.body.innerText.includes('ayrı pencerede oynamasına izin vermiyor')`), { timeout: 8000 });
     assert.equal(await inWindow(first), false);
   });

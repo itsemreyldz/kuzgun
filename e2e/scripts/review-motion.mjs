@@ -45,7 +45,7 @@ try {
   await app.waitFor('#address-bar');
   await calm();
   await film('sekme-açma-ve-kapatma', async () => {
-    for (let n = 0; n < 3; n++) (await app.click('[aria-label="Yeni sekme"]'), await sleep(450));
+    for (let n = 0; n < 3; n++) (await app.click('[aria-label="Yeni sekme"]:not([role="tab"])'), await sleep(450));
     for (let n = 0; n < 3; n++) {
       await run(`const t = document.querySelectorAll('[role=tab][data-tab]'); t[t.length - 1].parentElement.querySelector('button[aria-label$="sekmesini kapat"]').click();`);
       await sleep(450);

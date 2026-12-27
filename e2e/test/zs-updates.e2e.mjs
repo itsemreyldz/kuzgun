@@ -32,7 +32,7 @@ describe('KUZGUN desktop — updates', function () {
   after(() => site.close());
 
   it('announces a new version above the page and can be put off', async () => {
-    await press('[aria-label="Yeni sekme"]');
+    await press('[aria-label="Yeni sekme"]:not([role="tab"])');
     await typeAddress(new URL('/makale', site.url).href);
     const before = await until('the page', pageFits, { timeout: 30000 });
 
@@ -60,7 +60,7 @@ describe('KUZGUN desktop — updates', function () {
   });
 
   it('switches from Stable to Beta and back and blocks portable installation', async () => {
-    await press('[aria-label="Yeni sekme"]');
+    await press('[aria-label="Yeni sekme"]:not([role="tab"])');
     await typeAddress('kuzgun://settings');
     await $('[data-testid="settings"]').waitForDisplayed({ timeout: 15000 });
     assert.ok(!existsSync(BETA));

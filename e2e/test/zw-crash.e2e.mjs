@@ -37,7 +37,7 @@ describe('KUZGUN desktop — one page process fails', function () {
     await app.restart();
     await open(`http://127.0.0.1:${port}/`);
     first = await paneOf('127.0.0.1');
-    await app.click('[aria-label="Yeni sekme"]');
+    await app.click('[aria-label="Yeni sekme"]:not([role="tab"])');
     // "localhost" is another site, so the engine gives it a process of its own.
     await open(`http://localhost:${port}/`);
     second = await paneOf('localhost');

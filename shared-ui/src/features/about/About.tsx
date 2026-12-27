@@ -5,7 +5,7 @@ import { tx } from '../../lib/lang';
 import { useSide } from '../../lib/useSide';
 import { NO_WALLPAPER } from '../../lib/wallpapers';
 import { useUI } from '../../store';
-import { Emblem } from '../brand/Brand';
+import { Lockup } from '../brand/Brand';
 import { Backdrop } from '../home/Backdrop';
 
 /** Everything someone who helps would ask for, together, ready to be copied. */
@@ -64,14 +64,11 @@ export function About() {
       <div className="relative h-32 overflow-hidden rounded-xl" aria-hidden="true">
         <Backdrop side={side} choice={{ ...NO_WALLPAPER, id: 'lykia', y: 78 }} />
       </div>
-      <div className="mt-4 flex items-center gap-3">
-        <Emblem size={40} />
-        <div>
-          <h3 className="text-base font-semibold">KUZGUN Lykia</h3>
-          <div className="mt-0.5 flex w-fit">
-            <Stage />
-          </div>
-        </div>
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <h3>
+          <Lockup height={36} />
+        </h3>
+        <Stage />
       </div>
       <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-[13px]">
         {facts.map(([name, value]) => (
