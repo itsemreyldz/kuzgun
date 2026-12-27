@@ -162,6 +162,17 @@
 .kz-row[data-room='crowded'] .kz-selected-tab {
   min-width: 116px;
 }
+/* Half of a small screen: the open tab is its mark too, and the address gives a little. The way to every tab stays. */
+@media (max-width: 760px) {
+  .kz-row[data-room='crowded'] {
+    grid-template-columns: minmax(0, 1fr) 9rem minmax(max-content, 1fr);
+    column-gap: 8px;
+  }
+  .kz-row[data-room='crowded'] .kz-selected-tab {
+    width: 44px;
+    min-width: 38px;
+  }
+}
 @container (max-width: 76px) {
   .kz-tab [role='tab'] {
     justify-content: center;

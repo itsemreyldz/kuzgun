@@ -209,7 +209,7 @@ describe('KUZGUN desktop — window layout', function () {
 
   it('switches the whole look with a theme', async () => {
     await tool('Tema Stüdyosu');
-    await click('//*[@role="dialog"]//label[normalize-space()="Koyu"]');
+    await click('//*[@role="dialog"]//label[normalize-space()="Koyu tema"]');
     await click('//*[@role="dialog"]//label[normalize-space()="Okyanus"]');
     await click('button=Kaydet');
     const background = () => session.browser.execute(() => getComputedStyle(document.body).backgroundColor);

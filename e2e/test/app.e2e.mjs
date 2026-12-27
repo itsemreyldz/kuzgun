@@ -70,7 +70,7 @@ describe('KUZGUN desktop — native child webviews', function () {
     await shot('01b-onboarding-privacy');
     await $('button=Tamam').click();
     await $('[data-extra=look]').click();
-    await $('//label[normalize-space()="Koyu"]').click();
+    await $('//label[normalize-space()="Koyu tema"]').click();
     await $('//label[normalize-space()="Orman"]').click();
     assert.equal(await $('html').getAttribute('data-theme'), 'forest');
     await $('//label[normalize-space()="Grafit"]').click();

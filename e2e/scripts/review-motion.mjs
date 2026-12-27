@@ -65,7 +65,7 @@ try {
   await app.click('//nav[@aria-label="Ayar bölümleri"]//button[normalize-space()="Görünüm"]');
   await app.waitFor('.kz-segment-option');
   await film('açık-ve-koyu-tema', async () => {
-    for (const name of ['Koyu', 'Açık', 'Koyu']) {
+    for (const name of ['Koyu tema', 'Açık tema', 'Koyu tema']) {
       await run(`[...document.querySelectorAll('.kz-segment-option')].find((e) => e.textContent.trim() === '${name}').click();`);
       await sleep(1000);
     }

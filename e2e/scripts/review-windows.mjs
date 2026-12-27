@@ -57,7 +57,7 @@ async function beforeCreate(shell) {
   await shell.waitFor('[data-extra=look]', 60000);
   await say('hazır');
   await shell.click('[data-extra=look]');
-  await shell.click(`//label[normalize-space()="${look === 'light' ? 'Açık' : 'Koyu'}"]`);
+  await shell.click(`//label[normalize-space()="${look === 'light' ? 'Açık tema' : 'Koyu tema'}"]`);
   await say('görünüm');
   await press('Tamam');
   await press('KUZGUN’u başlat');

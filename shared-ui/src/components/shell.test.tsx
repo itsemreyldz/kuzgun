@@ -340,7 +340,7 @@ describe('first run and the shield card', () => {
     useUI.setState({ welcome: true, saveTheme, saveSettings });
     render(<OnboardingWizard />);
     fireEvent.click(screen.getByRole('button', { name: /Görünüm/ }));
-    fireEvent.click(screen.getByRole('radio', { name: 'Koyu' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Koyu tema' }));
     fireEvent.click(screen.getByRole('radio', { name: 'Okyanus' }));
     expect(saveTheme).toHaveBeenLastCalledWith(expect.objectContaining({ preset: 'ocean', mode: 'obsidian' }));
     fireEvent.click(screen.getByRole('switch', { name: 'Son sekmeleri geri aç' }));
