@@ -1,7 +1,7 @@
 // The commands about one site and about the small window; `bridge` holds them with the others.
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { call } from './ipc';
-import type { Theme } from './types';
+import type { Certificate, PlayerAnswer, Theme } from './types';
 import type { GrantNews, SiteKept, Want } from './types/sites';
 
 export interface SmallView {
@@ -25,6 +25,13 @@ export const everydayCalls = {
   paneFind: (id: string) => call<void>('pane_find', { id }),
   panePrint: (id: string) => call<void>('pane_print', { id }),
   paneZoom: (id: string, step: 'in' | 'out' | 'reset') => call<number>('pane_zoom', { id, step }),
+  /** The small player of a page: only look, press (out or back), or one video by its number. */
+  panePlayer: (id: string, film: number | null, look = false) => call<PlayerAnswer>('pane_player', { id, film, look }),
+  /** Who vouches for the page's site; null when the page has no certificate. */
+  paneCertificate: (id: string) => call<Certificate | null>('pane_certificate', { id }),
+  /** Whether the small player stays above other windows. */
+  playerPlace: () => call<{ on_top: boolean }>('player_place'),
+  playerOnTop: (on: boolean) => call<void>('player_on_top', { on }),
   closeHolds: (on: boolean) => call<void>('close_holds', { on }),
   closeStay: () => call<void>('close_stay'),
   closeAnyway: () => call<void>('close_anyway'),
