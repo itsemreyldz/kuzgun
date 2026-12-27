@@ -107,7 +107,6 @@ const part: Dictionary = {
   "sayfa aç": "Seite öffnen",
   "gizli gezinme, iz bırakma, incognito": "Inkognito, privates Surfen, keine Spuren",
   "kapanan sekme, geri getir, son kapatılan": "geschlossener Tab, zurückholen, wiederherstellen",
-  "sekmelerim, sekme listesi": "meine Tabs, Tab-Liste",
   "favoriler, kaydettiklerim, sık kullanılanlar": "Favoriten, gespeicherte Seiten",
   "önceki siteler, ziyaret ettiklerim": "besuchte Seiten, frühere Seiten",
   "indirilenler, inen dosyalar, klasörde aç, dosyam nerede": "heruntergeladene Dateien, Ordner öffnen, wo ist meine Datei",
@@ -255,6 +254,11 @@ const part: Dictionary = {
   "Sonradan yardımcı araç açılsa veya kalem bağlansa da kendiliğinden değişmez; Otomatik her açılışta yeniden bakar.": "Diese Wahl ändert sich nicht von selbst, wenn später ein Hilfsmittel gestartet oder ein Stift verbunden wird; „Automatisch“ prüft bei jedem Start neu.",
   "kalem var": "ein Stift ist vorhanden",
   "Panodaki ödeme adresi sizin kopyaladığınız değil; bir program sürekli değiştiriyor. Yapıştırmayın, bilgisayarı taratın.": "Die Zahlungsadresse in der Zwischenablage ist nicht die kopierte: Ein Programm ändert sie immer wieder. Fügen Sie sie nicht ein; lassen Sie den Computer prüfen.",
+  "Küçük oynatıcı üstte kalsın": "Kleinen Player im Vordergrund halten",
+  "Kapalıyken diğer pencerelerin arkasına geçebilir.": "Wenn aus, kann er hinter anderen Fenstern liegen.",
+  "Sayfaya geri al": "Zurück auf die Seite holen",
+  "Ağ bağlantınızı kontrol edin. Bağlantı gelince sayfa kendiliğinden açılır.": "Prüfen Sie Ihre Netzwerkverbindung. Die Seite öffnet sich von selbst, sobald die Verbindung wieder da ist.",
+  "sekmelerim, sekme listesi, sekme ara": "meine Tabs, Tab-Liste, Tabs suchen",
 };
 
 export default part;

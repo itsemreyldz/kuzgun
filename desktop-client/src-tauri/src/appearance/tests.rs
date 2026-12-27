@@ -26,7 +26,7 @@ fn a_look_file_that_is_not_ours_is_ignored_and_never_reaches_the_script() {
     }
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(dir.path().join(LOOK), "x';alert(1)// b #FFFFFF #000000").unwrap();
-    assert_eq!(startup_script(dir.path()), "window.__KZ_START__ = { mode: 'system', light: 'porcelain', dark: 'graphite' };");
+    assert_eq!(startup_script(dir.path()), "window.__KZ_START__ = { mode: 'system', light: 'porcelain', dark: 'midnight' };");
 }
 
 #[test]

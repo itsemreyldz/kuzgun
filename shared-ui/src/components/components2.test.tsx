@@ -110,7 +110,7 @@ describe('SplitViewManager', () => {
     useUI.getState().toggleSplit();
     render(<SplitViewManager />);
     const second = screen.getByRole('region', { name: 'İkinci bölme' });
-    expect(second.querySelector('.bg-ghost')).not.toBeNull();
+    expect(second.querySelector('.bg-private')).not.toBeNull();
   });
 });
 

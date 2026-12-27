@@ -50,6 +50,19 @@ describe('a page that could not be loaded', () => {
     await userEvent.setup().click(screen.getByRole('button', { name: 'Yeniden dene' }));
     await waitFor(() => expect(ui().tabs[0]!.error).toBeNull());
   });
+
+  it('opens by itself once the network is back, but a blocked page does not', async () => {
+    const failed = (code: 'offline' | 'blocked') => makeTab({ id: 'a', url: 'https://a.example/', error: { code, url: 'https://a.example/' } });
+    useUI.setState({ tabs: [failed('blocked')] });
+    const first = render(<ErrorPage tab={ui().tabs[0]!} />);
+    act(() => void dispatchEvent(new Event('online')));
+    expect(ui().tabs[0]!.error).not.toBeNull();
+    first.unmount();
+    useUI.setState({ tabs: [failed('offline')] });
+    render(<ErrorPage tab={ui().tabs[0]!} />);
+    act(() => void dispatchEvent(new Event('online')));
+    await waitFor(() => expect(ui().tabs[0]!.error).toBeNull());
+  });
 });
 
 describe('USB key', () => {

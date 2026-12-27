@@ -11,11 +11,11 @@ let look: Look | null = null;
 
 /** What a new vault wears (`Theme::default` in core-vault/src/migrator/theme.rs). */
 export const DEFAULT_THEME: Theme = {
-  preset: 'graphite',
+  preset: 'midnight',
   light_preset: 'porcelain',
   mode: 'system',
   accent_auto: true,
-  accent: '#345FE5',
+  accent: '#394BA8',
   ghost_accent: '#E11D48',
   glass_opacity: 0.92,
   glass_blur: 24,

@@ -107,7 +107,6 @@ const part: Dictionary = {
   "sayfa aç": "открыть страницу",
   "gizli gezinme, iz bırakma, incognito": "инкогнито, приватный просмотр, без следов",
   "kapanan sekme, geri getir, son kapatılan": "закрытая вкладка, вернуть, восстановить",
-  "sekmelerim, sekme listesi": "мои вкладки, список вкладок",
   "favoriler, kaydettiklerim, sık kullanılanlar": "избранное, сохранённые страницы",
   "önceki siteler, ziyaret ettiklerim": "посещённые сайты, прежние страницы",
   "indirilenler, inen dosyalar, klasörde aç, dosyam nerede": "загруженные файлы, скачанное, открыть папку, где мой файл",
@@ -255,6 +254,11 @@ const part: Dictionary = {
   "Sonradan yardımcı araç açılsa veya kalem bağlansa da kendiliğinden değişmez; Otomatik her açılışta yeniden bakar.": "Этот выбор не изменится сам, если позже запустить вспомогательное средство или подключить перо; автоматический режим проверяет это при каждом запуске.",
   "kalem var": "есть перо",
   "Panodaki ödeme adresi sizin kopyaladığınız değil; bir program sürekli değiştiriyor. Yapıştırmayın, bilgisayarı taratın.": "Платёжный адрес в буфере обмена не тот, что вы скопировали: программа постоянно его меняет. Не вставляйте его; проверьте компьютер.",
+  "Küçük oynatıcı üstte kalsın": "Держать мини-плеер поверх окон",
+  "Kapalıyken diğer pencerelerin arkasına geçebilir.": "Если выключено, он может уйти за другие окна.",
+  "Sayfaya geri al": "Вернуть на страницу",
+  "Ağ bağlantınızı kontrol edin. Bağlantı gelince sayfa kendiliğinden açılır.": "Проверьте сеть. Страница откроется сама, когда соединение вернётся.",
+  "sekmelerim, sekme listesi, sekme ara": "мои вкладки, список вкладок, поиск вкладок",
 };
 
 export default part;

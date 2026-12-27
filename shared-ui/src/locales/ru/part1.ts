@@ -349,7 +349,6 @@ const part: Dictionary = {
   "Zaman aşımı": "Время ожидания истекло",
   "Sunucu zamanında yanıt vermedi.": "Сервер не ответил вовремя.",
   "İnternet bağlantısı yok": "Нет подключения к интернету",
-  "Ağ bağlantınızı kontrol edip yeniden deneyin.": "Проверьте сеть и повторите.",
   "Güvenli bağlantı kurulamadı": "Не удалось установить защищённое соединение",
   "Sitenin kimliği doğrulanamadı. Bağlantınıza biri araya girmiş olabilir; sayfa açılmadı ve hiçbir şey gönderilmedi.": "Не удалось проверить подлинность сайта. Возможно, кто-то вмешался в соединение; страница не открыта и ничего не отправлено.",
   "Sayfa motoru başlatılamadı": "Не удалось запустить движок страницы",

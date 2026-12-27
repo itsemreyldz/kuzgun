@@ -3,7 +3,7 @@ import KuzgunLogic
 
 /// The dark palette. Accent / ghost / glass opacity come from the vault's Theme Studio settings.
 struct KzColors: Equatable {
-    var accent = Color(hex: Theme.darkAccent, fallback: .blue) // graphite blue
+    var accent = Color(hex: Theme.darkAccent, fallback: .blue) // İris of the brand
     var ghost = Color(hex: "#E11D48", fallback: .red)         // matte red
     var glassOpacity = 0.72
 

@@ -349,7 +349,6 @@ const part: Dictionary = {
   "Zaman aşımı": "Délai dépassé",
   "Sunucu zamanında yanıt vermedi.": "Le serveur n’a pas répondu à temps.",
   "İnternet bağlantısı yok": "Pas de connexion Internet",
-  "Ağ bağlantınızı kontrol edip yeniden deneyin.": "Vérifiez votre réseau et réessayez.",
   "Güvenli bağlantı kurulamadı": "Connexion sécurisée impossible",
   "Sitenin kimliği doğrulanamadı. Bağlantınıza biri araya girmiş olabilir; sayfa açılmadı ve hiçbir şey gönderilmedi.": "L’identité du site n’a pas pu être vérifiée. Quelqu’un s’est peut-être interposé ; la page n’a pas été ouverte et rien n’a été envoyé.",
   "Sayfa motoru başlatılamadı": "Le moteur de page n’a pas démarré",

@@ -207,11 +207,11 @@ pub struct Theme {
 impl Default for Theme {
     fn default() -> Self {
         Self {
-            preset: ThemePreset::Graphite,
+            preset: ThemePreset::Midnight,
             light_preset: ThemePreset::Porcelain,
             mode: ThemeMode::System,
             accent_auto: true,
-            accent: "#345FE5".into(),
+            accent: "#394BA8".into(),
             ghost_accent: "#E11D48".into(),
             glass_opacity: 0.92,
             glass_blur: 24,
@@ -237,7 +237,7 @@ impl Theme {
             return Err(Error::InvalidInput("glass opacity must be a number"));
         }
         if !self.preset.fits_dark() {
-            self.preset = ThemePreset::Graphite;
+            self.preset = ThemePreset::Midnight;
         }
         if !self.light_preset.fits_light() {
             self.light_preset = ThemePreset::Porcelain;

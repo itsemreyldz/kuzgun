@@ -29,7 +29,7 @@ pub struct Look {
 }
 
 impl Look {
-    /// "porcelain graphite #F5F6F8 #17181B". The file may have been edited by anyone.
+    /// "porcelain midnight #FAF9F4 #121625". The file may have been edited by anyone.
     pub fn parse(text: &str) -> Option<Look> {
         let mut words = text.split_whitespace();
         let mut name = || words.next().filter(|w| w.len() <= 16 && w.bytes().all(|b| b.is_ascii_lowercase() || b == b'_')).map(str::to_owned);
@@ -49,7 +49,7 @@ impl Look {
     }
 
     fn lykia() -> Look {
-        Look { light: "porcelain".into(), dark: "graphite".into(), light_ground: Color(0xF5, 0xF6, 0xF8, 255), dark_ground: Color(0x17, 0x18, 0x1B, 255) }
+        Look { light: "porcelain".into(), dark: "midnight".into(), light_ground: Color(0xFA, 0xF9, 0xF4, 255), dark_ground: Color(0x12, 0x16, 0x25, 255) }
     }
 
     pub fn ground(&self, light: bool) -> Color {

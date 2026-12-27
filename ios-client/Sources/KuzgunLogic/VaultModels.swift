@@ -447,7 +447,7 @@ public struct Theme: Codable, Equatable {
         case textSize = "text_size", wallpaper, atmosphere
     }
 
-    public init(preset: String = "graphite", mode: String = "system", accent: String = "#345FE5", ghostAccent: String = "#E11D48",
+    public init(preset: String = "midnight", mode: String = "system", accent: String = "#394BA8", ghostAccent: String = "#E11D48",
                 glassOpacity: Double = 0.92, glassBlur: Int = 24, siteTint: Bool = true) {
         self.preset = preset; self.mode = mode; self.accent = accent; self.ghostAccent = ghostAccent
         self.glassOpacity = glassOpacity; self.glassBlur = glassBlur; self.siteTint = siteTint
@@ -455,8 +455,8 @@ public struct Theme: Codable, Equatable {
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        preset = try c.decodeIfPresent(String.self, forKey: .preset) ?? "graphite"
-        accent = try c.decodeIfPresent(String.self, forKey: .accent) ?? "#345FE5"
+        preset = try c.decodeIfPresent(String.self, forKey: .preset) ?? "midnight"
+        accent = try c.decodeIfPresent(String.self, forKey: .accent) ?? "#394BA8"
         ghostAccent = try c.decodeIfPresent(String.self, forKey: .ghostAccent) ?? "#E11D48"
         glassOpacity = try c.decodeIfPresent(Double.self, forKey: .glassOpacity) ?? 0.92
         mode = try c.decodeIfPresent(String.self, forKey: .mode) ?? "system"
@@ -473,8 +473,8 @@ public struct Theme: Codable, Equatable {
         atmosphere = try c.decodeIfPresent(Atmosphere.self, forKey: .atmosphere) ?? Atmosphere()
     }
 
-    /// The phone is always dark: "the theme's own accent" is the dark default's (graphite), not the deeper one drawn for light pages.
-    public static let darkAccent = "#86A6FF"
+    /// The phone is always dark: "the theme's own accent" is the dark default's (midnight), not the deeper one drawn for light pages.
+    public static let darkAccent = "#BFCBFF"
     public var shownAccent: String { accentAuto ? Theme.darkAccent : accent }
 }
 

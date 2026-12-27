@@ -69,7 +69,7 @@ function PrivateStart({ container }: { container: string | null | undefined }) {
   return (
     <div className="kz-private flex h-full overflow-y-auto bg-obsidian p-6" data-testid="start-page">
       <div className="m-auto w-full max-w-[560px] text-center">
-        <EyeOffIcon width={30} height={30} className="mx-auto text-danger-ink" />
+        <EyeOffIcon width={30} height={30} className="mx-auto text-private" />
         <h1 className="mt-4 text-[26px] font-semibold tracking-tight">{guest ? tx('Misafir oturumu') : tx('Gizli sekme')}</h1>
         <div className="mt-7 mb-6 text-left">
           <SearchBox isPrivate />

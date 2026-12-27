@@ -147,12 +147,12 @@ data class Atmosphere(
 @Serializable
 data class Theme(
     /** Desktop surface palette; mirrored so that saving the theme here does not reset it. */
-    val preset: String = "graphite",
+    val preset: String = "midnight",
     @SerialName("light_preset") val lightPreset: String = "porcelain",
     /** "light", "obsidian" or "system" (desktop; mirrored). */
     val mode: String = "system",
     @SerialName("accent_auto") val accentAuto: Boolean = true,
-    val accent: String = "#345FE5",
+    val accent: String = "#394BA8",
     @SerialName("ghost_accent") val ghostAccent: String = "#E11D48",
     @SerialName("glass_opacity") val glassOpacity: Float = 0.92f,
     @SerialName("glass_blur") val glassBlur: Int = 24,
@@ -169,8 +169,8 @@ data class Theme(
     val shownAccent: String get() = if (accentAuto) DARK_ACCENT else accent
 
     companion object {
-        /** Graphite's accent (`shared-ui/src/lib/themes.ts`). */
-        const val DARK_ACCENT = "#86A6FF"
+        /** Midnight's accent (`shared-ui/src/lib/themes.ts`). */
+        const val DARK_ACCENT = "#BFCBFF"
     }
 }
 

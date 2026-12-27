@@ -107,7 +107,6 @@ const part: Dictionary = {
   "sayfa aç": "ouvrir une page",
   "gizli gezinme, iz bırakma, incognito": "navigation privée, incognito, sans traces",
   "kapanan sekme, geri getir, son kapatılan": "onglet fermé, rétablir, récupérer",
-  "sekmelerim, sekme listesi": "mes onglets, liste des onglets",
   "favoriler, kaydettiklerim, sık kullanılanlar": "favoris, pages enregistrées",
   "önceki siteler, ziyaret ettiklerim": "sites visités, pages précédentes",
   "indirilenler, inen dosyalar, klasörde aç, dosyam nerede": "fichiers téléchargés, ouvrir le dossier, où est mon fichier",
@@ -255,6 +254,11 @@ const part: Dictionary = {
   "Sonradan yardımcı araç açılsa veya kalem bağlansa da kendiliğinden değişmez; Otomatik her açılışta yeniden bakar.": "Ce choix ne change pas de lui-même si un outil d’assistance est lancé ou un stylet branché ensuite ; Automatique vérifie à chaque démarrage.",
   "kalem var": "un stylet est présent",
   "Panodaki ödeme adresi sizin kopyaladığınız değil; bir program sürekli değiştiriyor. Yapıştırmayın, bilgisayarı taratın.": "L’adresse de paiement du presse-papiers n’est pas celle que vous avez copiée : un programme la change sans cesse. Ne la collez pas ; faites analyser l’ordinateur.",
+  "Küçük oynatıcı üstte kalsın": "Garder le petit lecteur au premier plan",
+  "Kapalıyken diğer pencerelerin arkasına geçebilir.": "Désactivé, il peut passer derrière d’autres fenêtres.",
+  "Sayfaya geri al": "Remettre dans la page",
+  "Ağ bağlantınızı kontrol edin. Bağlantı gelince sayfa kendiliğinden açılır.": "Vérifiez votre réseau. La page s’ouvrira d’elle-même au retour de la connexion.",
+  "sekmelerim, sekme listesi, sekme ara": "mes onglets, liste des onglets, rechercher un onglet",
 };
 
 export default part;

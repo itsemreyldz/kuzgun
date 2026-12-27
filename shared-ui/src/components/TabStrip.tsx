@@ -49,7 +49,7 @@ export function TabMark({ t, ring }: { t: Tab; ring?: string }) {
   }
   const Icon = t.isPrivate ? EyeOffIcon : t.asleep ? MoonIcon : t.view ? VIEW_ICONS[t.view] : null;
   return (
-    <span aria-hidden="true" className={`${box} ${t.isPrivate ? 'bg-ghost/20 text-danger-ink' : 'bg-wash/[0.08] text-ink-dim'}`} style={style}>
+    <span aria-hidden="true" className={`${box} ${t.isPrivate ? 'bg-private/15 text-private' : 'bg-wash/[0.08] text-ink-dim'}`} style={style}>
       {Icon ? <Icon width={12} height={12} /> : <Emblem size={13} />}
     </span>
   );

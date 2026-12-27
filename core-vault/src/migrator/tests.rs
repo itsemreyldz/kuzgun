@@ -292,6 +292,6 @@ fn a_2_0_1_vault_keeps_its_look_and_a_new_one_gets_lykia() {
     assert_eq!(VaultData::default().theme.wallpaper.id, "lykia");
     assert_eq!(VaultData::default().theme.atmosphere.id, "", "nothing moves unless it is chosen");
     let new = VaultData::default().theme;
-    assert_eq!((new.preset, new.light_preset, new.mode), (ThemePreset::Graphite, ThemePreset::Porcelain, ThemeMode::System));
+    assert_eq!((new.preset, new.light_preset, new.mode), (ThemePreset::Midnight, ThemePreset::Porcelain, ThemeMode::System));
     assert!(new.accent_auto);
 }

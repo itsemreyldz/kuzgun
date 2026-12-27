@@ -8,18 +8,19 @@
    No font files: the interface is set in the font Windows itself is set in. */
 :root {
   accent-color: var(--kz-accent-ink);
-  --kz-bg: #17181b; /* ground */
-  --kz-surface: #232428;
-  --kz-raised: #2d2f34;
-  --kz-ink: #f5f5f7;
-  --kz-ink-dim: #a7abb4;
+  --kz-bg: #121625; /* ground */
+  --kz-surface: #1b2033;
+  --kz-raised: #262c42;
+  --kz-ink: #faf9f4;
+  --kz-ink-dim: #aeb4c7;
   --kz-faint: #989ca5;
-  --kz-accent: #86a6ff;
+  --kz-accent: #bfcbff;
   --kz-accent-ink: var(--kz-accent);
   --kz-on-accent: #000000;
   --kz-ghost: #e11d48; /* panic, destructive */
   --kz-warn: #f5b04c;
   --kz-good: #63d19a;
+  --kz-private: #e0d5fb; /* Leylak: a private tab is quiet, not dangerous */
   /* Hover and pressed washes, and every line: the opposite of the ground, thinned. */
   --kz-wash: #ffffff;
   --kz-line: color-mix(in srgb, var(--kz-wash) 9%, transparent);
@@ -50,31 +51,34 @@
   --kz-setting: 54px;
   --kz-text: 1;
 
-  /* Motion. --kz-pace stretches or removes it (see "motion" below). */
+  /* Motion, in the three times of Telek: an answer (160), a panel (350), a change of place (550). --kz-pace stretches or
+     removes them (see "motion" below). */
   --kz-pace: 1;
   --kz-press: calc(80ms * var(--kz-pace));
-  --kz-short: calc(120ms * var(--kz-pace));
-  --kz-menu: calc(150ms * var(--kz-pace));
-  --kz-enter: calc(180ms * var(--kz-pace));
-  --kz-panel: calc(220ms * var(--kz-pace));
+  --kz-short: calc(160ms * var(--kz-pace));
+  --kz-menu: var(--kz-short);
+  --kz-enter: var(--kz-short);
+  --kz-panel: calc(350ms * var(--kz-pace));
+  --kz-long: calc(550ms * var(--kz-pace));
   --kz-far: 1; /* how far things travel */
-  --kz-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --kz-spring: cubic-bezier(0.2, 0.75, 0.22, 1);
   --kz-soft: cubic-bezier(0.32, 0.72, 0, 1);
   --kz-drawer: min(400px, 100vw);
   color-scheme: dark;
 }
 
 :root[data-mode='light'] {
-  --kz-bg: #f5f6f8;
+  --kz-bg: #faf9f4;
   --kz-surface: #ffffff;
-  --kz-raised: #f0f1f4;
-  --kz-ink: #191a1d;
-  --kz-ink-dim: #595c64;
+  --kz-raised: #f1efe8;
+  --kz-ink: #121625;
+  --kz-ink-dim: #565a6b;
   --kz-faint: #696c74;
-  --kz-accent: #345fe5;
+  --kz-accent: #394ba8;
   --kz-on-accent: #ffffff;
   --kz-warn: #a04a06;
   --kz-good: #137a4b;
+  --kz-private: #7a5fc0;
   --kz-wash: #000000;
   --kz-spec: rgba(255, 255, 255, 0.9);
   --kz-lift: 0 1px 2px rgb(22 28 45 / 6%), 0 4px 14px -6px rgb(22 28 45 / 12%);
@@ -125,6 +129,7 @@
   --color-danger-ink: color-mix(in srgb, var(--kz-ghost) 62%, var(--kz-wash)); /* readable as text */
   --color-warn: var(--kz-warn);
   --color-good: var(--kz-good);
+  --color-private: var(--kz-private);
   --color-ink: var(--kz-ink);
   --color-ink-dim: var(--kz-ink-dim);
   --color-ink-faint: var(--kz-faint); /* at least 4.5:1 in every theme */
@@ -471,4 +476,8 @@ progress:indeterminate {
   background: var(--kz-raised);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
+}
+/* By day a menu is a sheet of the same paper as a dialog. */
+:root[data-popup][data-mode='light'] .glass {
+  background: var(--kz-surface);
 }

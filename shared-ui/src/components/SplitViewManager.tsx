@@ -99,7 +99,7 @@ function PaneHeader({ tab, focused, children }: { tab: Tab; focused: boolean; ch
     <div className={`flex h-7 shrink-0 items-center gap-2 border-b border-line px-2 text-xs ${focused ? 'bg-raised text-ink' : 'bg-surface text-ink-dim'}`}>
       <button type="button" onClick={() => useUI.getState().selectTab(tab.id)} className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left">
         <span
-          className={`h-1.5 w-1.5 shrink-0 rounded-full ${tab.isPrivate ? 'bg-ghost' : focused ? 'bg-accent' : 'bg-wash/25'}`}
+          className={`h-1.5 w-1.5 shrink-0 rounded-full ${tab.isPrivate ? 'bg-private' : focused ? 'bg-accent' : 'bg-wash/25'}`}
           aria-hidden="true"
         />
         <span className="truncate">{tab.title}</span>

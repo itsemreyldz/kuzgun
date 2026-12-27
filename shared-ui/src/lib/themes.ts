@@ -22,8 +22,9 @@ export interface Look {
   legacy?: true;
 }
 
+/* Porcelain and midnight are the brand's own pair: Porselen, Gece, Çivit and İris of Telek. */
 const light: Record<Exclude<LightPreset, 'adaptive'>, Look> = {
-  porcelain: { name: mark('Porselen'), palette: { ground: '#F5F6F8', surface: '#FFFFFF', raised: '#F0F1F4', ink: '#191A1D', dim: '#595C64', accent: '#345FE5' } },
+  porcelain: { name: mark('Porselen'), palette: { ground: '#FAF9F4', surface: '#FFFFFF', raised: '#F1EFE8', ink: '#121625', dim: '#565A6B', accent: '#394BA8' } },
   glacier: { name: mark('Buzul'), palette: { ground: '#EDF8FB', surface: '#FBFEFF', raised: '#E0F0F4', ink: '#0F1D20', dim: '#495F65', accent: '#07698E' } },
   lavender: { name: mark('Lavanta'), palette: { ground: '#F6F4FF', surface: '#FDFDFF', raised: '#EDEAFA', ink: '#1B1923', dim: '#5C586A', accent: '#6A48B9' } },
   champagne: { name: mark('Şampanya'), palette: { ground: '#FBF5EB', surface: '#FFFDFB', raised: '#F4ECDD', ink: '#1F1A10', dim: '#635948', accent: '#844B07' } },
@@ -33,7 +34,7 @@ const light: Record<Exclude<LightPreset, 'adaptive'>, Look> = {
 
 const dark: Record<Exclude<DarkPreset, 'adaptive'>, Look> = {
   graphite: { name: mark('Grafit'), palette: { ground: '#17181B', surface: '#232428', raised: '#2D2F34', ink: '#F5F5F7', dim: '#A7ABB4', accent: '#86A6FF' } },
-  midnight: { name: mark('Gece yarısı'), palette: { ground: '#0E1221', surface: '#181C2E', raised: '#22273B', ink: '#F4F5F8', dim: '#ABB1C2', accent: '#8DABFA' } },
+  midnight: { name: mark('Gece yarısı'), palette: { ground: '#121625', surface: '#1B2033', raised: '#262C42', ink: '#FAF9F4', dim: '#AEB4C7', accent: '#BFCBFF' } },
   ocean: { name: mark('Okyanus'), palette: { ground: '#041D26', surface: '#0C2834', raised: '#153441', ink: '#F2F6F7', dim: '#A1B5BE', accent: '#56D2DF' } },
   forest: { name: mark('Orman'), palette: { ground: '#0E1A13', surface: '#18261E', raised: '#223128', ink: '#F3F6F4', dim: '#A5B6AB', accent: '#6FD395' } },
   obsidian: { name: mark('Obsidyen'), palette: { ground: '#08090A', surface: '#131416', raised: '#1E1F22', ink: '#F4F4F6', dim: '#A3A5AC', accent: '#C9CDD8' } },
@@ -71,7 +72,7 @@ export function adaptivePalette(side: 'light' | 'dark', hue: number): Palette {
 export function paletteOf(side: 'light' | 'dark', preset: ThemePreset, hue = RESTING_HUE): Palette {
   if (preset === 'adaptive') return adaptivePalette(side, hue);
   const looks: Partial<Record<ThemePreset, Look>> = side === 'light' ? light : dark;
-  return (looks[preset] ?? (side === 'light' ? light.porcelain : dark.graphite)).palette;
+  return (looks[preset] ?? (side === 'light' ? light.porcelain : dark.midnight)).palette;
 }
 
 /** The looks of a side, "Adaptive" last; those of 2.x only for a vault that `wears` one. */

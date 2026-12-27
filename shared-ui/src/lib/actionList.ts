@@ -28,7 +28,7 @@ const records = {
   private: { name: mark('Yeni gizli sekme'), keys: 'Ctrl+Shift+N', words: mark('gizli gezinme, iz bırakma, incognito') },
   guest: { name: mark('Misafir penceresi'), say: mark('Misafir penceresi aç'), inside: true, words: mark('misafir, konuk, başkası kullansın, geçici, guest') },
   reopen: { name: mark('Kapatılan sekmeyi geri aç'), keys: 'Ctrl+Shift+T', words: mark('kapanan sekme, geri getir, son kapatılan') },
-  overview: { name: mark('Tüm sekmeleri göster'), inside: true, words: mark('sekmelerim, sekme listesi') },
+  overview: { name: mark('Tüm sekmeleri göster'), inside: true, words: mark('sekmelerim, sekme listesi, sekme ara') },
   bookmarks: { name: mark('Yer imleri'), say: mark('Yer imlerini aç'), keys: 'Ctrl+B', words: mark('favoriler, kaydettiklerim, sık kullanılanlar') },
   history: { name: mark('Geçmiş'), say: mark('Geçmişi aç'), keys: 'Ctrl+H', words: mark('önceki siteler, ziyaret ettiklerim') },
   downloads: { name: mark('İndirmeler'), say: mark('İndirmeleri aç'), keys: 'Ctrl+J', words: mark('indirilenler, inen dosyalar, klasörde aç, dosyam nerede') },

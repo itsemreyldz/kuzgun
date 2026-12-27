@@ -78,7 +78,7 @@ fn a_theme_from_outside_is_brought_into_range() {
     }
     .validated()
     .unwrap();
-    assert_eq!((odd.preset, odd.light_preset, odd.text_size), (ThemePreset::Graphite, ThemePreset::Porcelain, 130), "each side keeps a palette of its own kind");
+    assert_eq!((odd.preset, odd.light_preset, odd.text_size), (ThemePreset::Midnight, ThemePreset::Porcelain, 130), "each side keeps a palette of its own kind");
     let a = &odd.atmosphere;
     assert_eq!((a.id.as_str(), a.density, a.speed, a.wind), ("snow", 100, 100, -100));
     assert!(Theme { atmosphere: Atmosphere { id: "lava".into(), ..Atmosphere::default() }, ..Theme::default() }.validated().is_err());

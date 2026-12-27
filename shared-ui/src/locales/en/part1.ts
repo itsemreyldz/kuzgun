@@ -349,7 +349,6 @@ const part: Dictionary = {
   "Zaman aşımı": "Timed out",
   "Sunucu zamanında yanıt vermedi.": "The server did not answer in time.",
   "İnternet bağlantısı yok": "No internet connection",
-  "Ağ bağlantınızı kontrol edip yeniden deneyin.": "Check your network connection and try again.",
   "Güvenli bağlantı kurulamadı": "Could not make a secure connection",
   "Sitenin kimliği doğrulanamadı. Bağlantınıza biri araya girmiş olabilir; sayfa açılmadı ve hiçbir şey gönderilmedi.": "The site’s identity could not be verified. Someone may have placed themselves in your connection; the page was not opened and nothing was sent.",
   "Sayfa motoru başlatılamadı": "The page engine could not start",
