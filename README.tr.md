@@ -19,7 +19,7 @@ Yer imlerini, geçmişini ve parolalarını kendi cihazındaki şifreli kasada t
 </div>
 
 <!-- status:start -->
-> **Durum.** Kararlı sürüm: **KUZGUN Lykia (3.0.3)**.
+> **Durum.** Kararlı sürüm: **KUZGUN Lykia (3.1.0)**.
 <!-- status:end -->
 
 ## Neden KUZGUN?

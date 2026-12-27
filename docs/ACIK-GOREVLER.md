@@ -33,6 +33,8 @@
 
 ## 3. Sınanmamış durumlar
 
+3.1.0'ın YouTube'daki ilk kare süresi 3.0.3 ile karşılaştırılamadı: YouTube sınama ağında doğrulama sayfası gösterdi, aşılmaya çalışılmadı.
+
 Gerçek ikinci Windows hesabı ve başka bilgisayar (Standart kullanım; anahtar dosyası bozularak benzetildi), Windows Hello, gerçek ekran okuyucu, ikinci
 monitör, ekran ölçeği, uyku, dolu disk.
 
@@ -47,6 +49,11 @@ Yüksek karşıtlık, motorun kendi benzetimiyle sınandı; Windows'un gerçek k
 
 ## 5. Bilerek bırakılanlar
 
+* **Yoğun kullanımda bellek (3.1.0'da ölçüldü):** 24 sekmede saatte yaklaşık 1900 gezinme ve 970 küçük oynatıcı açılışıyla özel bellek bir saatte %13–18
+  büyüdü; hedef en çok %10'du, **tutmadı**. 3.0.3 yan yana koşuda %12,5, 3.1.0 %13,0 büyüdü. Büyümenin yarısı arayüz sürecinde (78 → 115 MB). Arayüzün
+  çöp toplandıktan sonraki canlı belleği 600 işlemden sonra 5,1 MB'ta durdu; kalan artışın yerel bellekte nerede olduğu **bulunmadı**. Çökme ve kayıp adres 0.
+* **Küçük oynatıcının çarpısı:** canlı yayında ve kendi oynatma düğmelerini yöneten sitelerde motor çarpıyı “sekmeye geri dön”den ayırt ettirmiyor; video
+  durmayabilir, sekmesi öne gelebilir. Kendi küçük penceresini açmak isteyen site (`documentPictureInPicture`) bunu WebView2'de yapamaz.
 * **Windows'un `ctfmon` sürecinde biriken bellek:** varsayılan çizim kipinde, adres alanından sayfa açtıkça pencere öndeyken sayfa başına yaklaşık 1 MB, arkadayken
   üçte bir MB kalır ve ancak Windows oturumu kapanınca boşalır (3.0.2'de de böyle). Otomatik ve Optimize bitirir (bir saatte 0,9 MB). Otomatik, yardımcı araç
   veya kalem varsa eski yolda kalır; varsayılan yapılması için Narrator ve NVDA ile gerçek dinleme gerekir (`docs/lykia/DENEYLER.md`).
