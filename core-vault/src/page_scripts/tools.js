@@ -697,7 +697,9 @@
     film.addEventListener('pause', stop);
     setTimeout(() => {
       film.removeEventListener('pause', stop);
-      if (!stopped && !film.paused && !film.ended && !doc.hasFocus()) post('home', {});
+      // A page behind another tab may still take itself to be in focus, but it knows that it is not seen.
+      const used = doc.visibilityState === 'visible' && doc.hasFocus();
+      if (!stopped && !film.paused && !film.ended && !used) post('home', {});
     }, 60);
   }, true);
 

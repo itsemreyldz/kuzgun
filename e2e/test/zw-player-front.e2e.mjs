@@ -67,18 +67,35 @@ describe('KUZGUN desktop — back from the small player', function () {
     powershell('real-pointer.ps1', '-Window', last.hwnd, '-Press', '(?i)sekme', '-IdleSeconds', 1);
     await until('the film’s tab in front', async () => (await active()) === id, { timeout: 4000 });
     assert.equal(await read('!film.paused && !document.pictureInPictureElement'), true);
-    // The cross is not a way back, not even when the page starts its video again at once.
-    await read("(document.addEventListener('leavepictureinpicture', () => film.play()), 1)");
-    await sleep(1300);
-    await app.click('button[aria-label^="Küçük oynatıcı (video)"]');
-    await until('the video in the corner a last time', () => read('!!document.pictureInPictureElement'), { timeout: 6000 });
-    await app.click('button[aria-label^="Yeni sekme"]');
-    await until('another tab in front', async () => (await active()) !== id);
-    const shut = JSON.parse(powershell('identity.ps1', '-RootId', app.pids()[0])).windows.find((w) => w.class.startsWith('Chrome_WidgetWin_') && w.offered);
-    powershell('real-pointer.ps1', '-Window', shut.hwnd, '-Press', '(?i)^(kapat|close)', '-IdleSeconds', 1);
-    await until('the player gone', () => read('!document.pictureInPictureElement'), { timeout: 4000 });
-    await sleep(900);
-    assert.equal(await read('!film.paused'), true, 'the page did start it again');
-    assert.notEqual(await active(), id);
+    // The cross stops a recorded film (a live one it cannot), and is no way back, not even when the page starts it again
+    // at once. The way back still works in the film after that.
+    await read(`(async () => {
+      const tape = [], r = new MediaRecorder(film.srcObject);
+      r.ondataavailable = (e) => tape.push(e.data);
+      r.onstop = () => { film.srcObject = null; film.loop = true; film.muted = false; film.src = URL.createObjectURL(new Blob(tape)); film.play().then(() => (window.recorded = true)); };
+      r.start();
+      setTimeout(() => r.stop(), 5000);
+      document.addEventListener('leavepictureinpicture', () => film.addEventListener('pause', () => { window.again = true; film.play(); }, { once: true }));
+    })(), 1`);
+    await until('the recorded film', () => read('window.recorded === true && film.videoWidth > 0'), { timeout: 9000 });
+    for (const [button, back] of [['(?i)^(kapat|close)', false], ['(?i)sekme', true]]) {
+      if ((await active()) !== id) await app.evaluate(`document.querySelector('[role="tab"][data-tab="${id}"]').click()`);
+      await until('the film’s tab', async () => (await active()) === id);
+      await read('window.again = false');
+      await app.click('button[aria-label^="Küçük oynatıcı (video)"]');
+      await until(`the film in the corner, then ${button}`, () => read('!!document.pictureInPictureElement'), { timeout: 6000 }).catch(async (e) => {
+        throw new Error(`${e.message}; the window says: ${await app.evaluate(`[...document.querySelectorAll('[role="status"], [role="alert"]')].map((x) => x.textContent).join(' | ')`)}; the page: ${await read('JSON.stringify([film.paused, film.readyState, film.videoWidth, document.visibilityState, document.pictureInPictureEnabled])')}`);
+      });
+      await app.click('button[aria-label^="Yeni sekme"]');
+      await until('another tab in front', async () => (await active()) !== id);
+      await sleep(1300);
+      const player = JSON.parse(powershell('identity.ps1', '-RootId', app.pids()[0])).windows.find((w) => w.class.startsWith('Chrome_WidgetWin_') && w.offered);
+      powershell('real-pointer.ps1', '-Window', player.hwnd, '-Press', button, '-IdleSeconds', 1);
+      await until('the player gone', () => read('!document.pictureInPictureElement'), { timeout: 4000 });
+      await sleep(900);
+      assert.equal(await read('window.again'), !back, 'only the cross stops the film');
+      assert.equal(await read('!film.paused'), true);
+      assert.equal((await active()) === id, back);
+    }
   });
 });
