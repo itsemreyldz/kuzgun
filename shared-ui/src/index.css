@@ -63,7 +63,7 @@
   --kz-far: 1; /* how far things travel */
   --kz-spring: cubic-bezier(0.2, 0.75, 0.22, 1);
   --kz-soft: cubic-bezier(0.32, 0.72, 0, 1);
-  --kz-drawer: min(400px, 100vw);
+  --kz-drawer: min(400px, calc(100vw - 240px));
   color-scheme: dark;
 }
 

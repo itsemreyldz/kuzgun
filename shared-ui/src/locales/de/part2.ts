@@ -29,7 +29,7 @@ const part: Dictionary = {
   "Geçmiş boş": "Der Verlauf ist leer",
   "Ziyaret ettiğiniz sayfalar burada listelenir.": "Besuchte Seiten werden hier aufgelistet.",
   "{0} kaydını sil": "Eintrag {0} löschen",
-  "kayıt": "einträge",
+  "kayıt": "Einträge",
   "Evet, hepsini sil": "Ja, alles löschen",
   "Sabitli": "Angeheftet",
   "Sık ziyaret": "Oft besucht",

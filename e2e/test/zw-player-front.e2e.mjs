@@ -67,5 +67,18 @@ describe('KUZGUN desktop — back from the small player', function () {
     powershell('real-pointer.ps1', '-Window', last.hwnd, '-Press', '(?i)sekme', '-IdleSeconds', 1);
     await until('the film’s tab in front', async () => (await active()) === id, { timeout: 4000 });
     assert.equal(await read('!film.paused && !document.pictureInPictureElement'), true);
+    // The cross is not a way back, not even when the page starts its video again at once.
+    await read("(document.addEventListener('leavepictureinpicture', () => film.play()), 1)");
+    await sleep(1300);
+    await app.click('button[aria-label^="Küçük oynatıcı (video)"]');
+    await until('the video in the corner a last time', () => read('!!document.pictureInPictureElement'), { timeout: 6000 });
+    await app.click('button[aria-label^="Yeni sekme"]');
+    await until('another tab in front', async () => (await active()) !== id);
+    const shut = JSON.parse(powershell('identity.ps1', '-RootId', app.pids()[0])).windows.find((w) => w.class.startsWith('Chrome_WidgetWin_') && w.offered);
+    powershell('real-pointer.ps1', '-Window', shut.hwnd, '-Press', '(?i)^(kapat|close)', '-IdleSeconds', 1);
+    await until('the player gone', () => read('!document.pictureInPictureElement'), { timeout: 4000 });
+    await sleep(900);
+    assert.equal(await read('!film.paused'), true, 'the page did start it again');
+    assert.notEqual(await active(), id);
   });
 });

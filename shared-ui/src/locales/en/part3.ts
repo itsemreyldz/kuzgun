@@ -353,7 +353,6 @@ const part: Dictionary = {
   "Bu sayfada görünen bir video yok.": "There is no visible video on this page.",
   "Bu sayfada başlık bulunamadı.": "No heading found on this page.",
   "Bu sayfada işaretlenecek başlık veya eşleşme yok.": "No heading or match to mark on this page.",
-  "Yeni Sekme": "New Tab",
   "Yarım kalan yazınız geri getirildi.": "Your unfinished text was brought back.",
   "Son ziyaretinizden beri eklenen {0} bölüm işaretlendi.": "Marked {0} sections added since your last visit.",
   "Önce formun bulunduğu sayfayı açın.": "Open the page with the form first.",

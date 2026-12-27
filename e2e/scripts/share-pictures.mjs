@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import { join, resolve } from 'node:path';
 import { mark, word } from '../../website/tools/frame.mjs';
-import { ROOT, until } from '../test/helpers.mjs';
+import { ROOT, sleep, until } from '../test/helpers.mjs';
 import { startStandalone } from '../test/standalone.mjs';
 
 const [from, program] = process.argv.slice(2);
@@ -36,6 +36,9 @@ try {
     await app.enter();
     await until(file, () => app.call('e2e_pane_read', { id, script: `document.title==='share' && location.search==='?${width}' && document.images[0]?.complete && document.images[0].naturalWidth>0` }).catch(() => false), { timeout: 15000 });
     await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+    // Loaded is not yet drawn: the picture is decoded and two frames pass before it is taken.
+    await cdp('Runtime.evaluate', { expression: 'document.images[0].decode().then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))', awaitPromise: true });
+    await sleep(400);
     const { data } = await cdp('Page.captureScreenshot', { format: 'png', clip: { x: 0, y: 0, width, height, scale: 1 }, captureBeyondViewport: true });
     writeFileSync(join(ROOT, '..', file), Buffer.from(data, 'base64'));
     console.log(file);

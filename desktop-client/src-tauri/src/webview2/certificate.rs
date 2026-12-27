@@ -20,6 +20,8 @@ pub struct Certificate {
     pub to: i64,
     /// "TLS 1.3"
     pub protocol: String,
+    /// The address the engine showed when it answered: the page may have been left meanwhile.
+    pub page: String,
 }
 
 /// What the engine tells about the connection. Nothing for a page that came without one.
@@ -28,7 +30,7 @@ fn read(news: &str) -> Option<Certificate> {
     let c = told.pointer("/visibleSecurityState/certificateSecurityState")?;
     let text = |key: &str| c[key].as_str().unwrap_or_default().chars().take(200).collect::<String>();
     let time = |key: &str| c[key].as_f64().unwrap_or_default() as i64;
-    let read = Certificate { name: text("subjectName"), issuer: text("issuer"), from: time("validFrom"), to: time("validTo"), protocol: text("protocol") };
+    let read = Certificate { name: text("subjectName"), issuer: text("issuer"), from: time("validFrom"), to: time("validTo"), protocol: text("protocol"), page: String::new() };
     (!read.issuer.is_empty() && read.to > 0).then_some(read)
 }
 
@@ -43,7 +45,8 @@ pub fn certificate(platform: &PlatformWebview, reply: Sender<Option<Certificate>
             let heard = DevToolsProtocolEventReceivedEventHandler::create(Box::new(move |_, args| {
                 let Some(args) = args else { return Ok(()) };
                 let told = wide_string(|p| args.ParameterObjectAsJson(p))?;
-                let _ = answer.send(read(&told));
+                let shown = wide_string(|p| page.Source(p)).unwrap_or_default();
+                let _ = answer.send(read(&told).map(|c| Certificate { page: shown, ..c }));
                 let _ = source.remove_DevToolsProtocolEventReceived(mine.get());
                 let done = CallDevToolsProtocolMethodCompletedHandler::create(Box::new(|_, _| Ok(())));
                 page.CallDevToolsProtocolMethod(&HSTRING::from("Security.disable"), &HSTRING::from("{}"), &done)

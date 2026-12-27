@@ -77,7 +77,7 @@ describe('KUZGUN desktop — work spaces and background pages', function () {
   });
 
   it('keeps every entry of a long menu reachable in the smallest window', async () => {
-    // 900×600 is the smallest size the window allows. The menu lives in a window of its own,
+    // A small window (the smallest is 640×480). The menu lives in a window of its own,
     // which is never taller than the screen's work area: what does not fit scrolls.
     await cdp('Emulation.setDeviceMetricsOverride', { width: 900, height: 600, deviceScaleFactor: 1, mobile: false });
     try {
@@ -433,9 +433,9 @@ describe('KUZGUN desktop — work spaces and background pages', function () {
     await click(`[data-tab="${id(daily)}"]`);
     await onPage(`${site.url}second`);
     // Empty start tabs are not kept when a space is left.
-    const before = (await tabNames()).filter((n) => !n.startsWith('Yeni Sekme'));
+    const before = (await tabNames()).filter((n) => !n.startsWith('Yeni sekme'));
     await palette('Çalışma alanına geç: İş');
-    await until('a fresh space', async () => (await tabNames()).join('|') === 'Yeni Sekme');
+    await until('a fresh space', async () => (await tabNames()).join('|') === 'Yeni sekme');
     await until('the other pages closed', async () => !(await urls()).includes(`${site.url}second`));
     await typeAddress(`${site.url}makale`);
     await onPage(`${site.url}makale`);

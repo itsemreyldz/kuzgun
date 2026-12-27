@@ -372,7 +372,7 @@ const part: Dictionary = {
   "Görüntü panoya kopyalanamadı; kaydedebilirsiniz.": "Copie impossible ; vous pouvez l’enregistrer.",
   "Ekran görüntüsünü düzenle": "Modifier la capture",
   "Kalem": "Outil",
-  "Geri al": "Annuler",
+  "Geri al": "Défaire",
   "Panoya kopyala": "Copier",
   "Görüntü indirme rafında; istediğiniz yükleme kutusuna sürükleyin.": "L’image est sur l’étagère ; glissez-la dans une zone d’envoi.",
   "Görüntü rafa konulamadı.": "Impossible de poser l’image sur l’étagère.",

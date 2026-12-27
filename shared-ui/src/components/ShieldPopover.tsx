@@ -117,7 +117,7 @@ export function ShieldPopover() {
         </p>
         {connection === 'sealed' && tab && (
           <div className="-mt-1 px-4 pb-2 text-xs">
-            <CertificateNote key={tab.url} id={tab.id} />
+            <CertificateNote key={tab.url} id={tab.id} url={tab.url} />
           </div>
         )}
 

@@ -690,7 +690,15 @@
   // would use up the press the page's own button may still need.
   addEventListener('leavepictureinpicture', (e) => {
     const film = e.target;
-    if (e.isTrusted && film.tagName === 'VIDEO') setTimeout(() => !film.paused && !film.ended && !doc.hasFocus() && post('home', {}), 60);
+    if (!e.isTrusted || film.tagName !== 'VIDEO') return;
+    // The cross stops the video; a page that starts it again at once does not turn that into a way back.
+    let stopped = film.paused;
+    const stop = () => (stopped = true);
+    film.addEventListener('pause', stop);
+    setTimeout(() => {
+      film.removeEventListener('pause', stop);
+      if (!stopped && !film.paused && !film.ended && !doc.hasFocus()) post('home', {});
+    }, 60);
   }, true);
 
   const control = (i, action) => {

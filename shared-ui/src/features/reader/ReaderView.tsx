@@ -29,7 +29,7 @@ const SIZES = { min: 14, max: 28 };
 const KEY = 'kuzgun.reader';
 
 const FONTS = [
-  { id: 'sans', label: 'Inter', family: 'var(--font-sans)' },
+  { id: 'sans', label: 'Sans', family: 'var(--font-sans)' },
   { id: 'serif', label: 'Serif', family: "Georgia, 'Times New Roman', serif" },
   { id: 'mono', label: 'Mono', family: 'var(--font-mono)' },
 ] as const;

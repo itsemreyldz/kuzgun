@@ -298,6 +298,8 @@ export interface Certificate {
   from: number;
   to: number;
   protocol: string;
+  /** The address the engine showed when it answered. */
+  page: string;
 }
 
 export interface PlayerAnswer {

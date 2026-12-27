@@ -149,11 +149,9 @@ export default function PageToolsDrawer() {
                 <input value={term} onChange={(e) => setTerm(e.target.value)} placeholder={tx('Sayfada ara')} aria-label={tx('Sayfada aranacak sözcük')} className={inputClass} />
                 <Button type="submit">{tx('Göster')}</Button>
               </form>
-              <div className="flex min-h-11 items-center justify-between gap-2">
+              <div className="flex min-h-11 flex-wrap items-center gap-2 py-1">
                 <Button onClick={() => void markSelection()}>{tx('Seçili satırı işaretle')}</Button>
                 <Button onClick={() => void savePdf()}>{tx('Temiz PDF kaydet')}</Button>
-              </div>
-              <div className="flex min-h-11 items-center">
                 <Button onClick={() => void quoteSelection()}>{tx('Seçimi tuvale ekle')}</Button>
               </div>
             </div>

@@ -71,7 +71,7 @@ describe('switching', () => {
   beforeEach(() => {
     resetBridgeMock();
     resetUIForTests();
-    useUI.setState({ vault: makeVault(), phase: 'unlocked', tabs: [makeTab({ id: 'a', url: '', title: 'Yeni Sekme' })], activeTabId: 'a' });
+    useUI.setState({ vault: makeVault(), phase: 'unlocked', tabs: [makeTab({ id: 'a', url: '', title: 'Yeni sekme' })], activeTabId: 'a' });
   });
   afterEach(async () => {
     await act(() => loadLanguage('tr'));

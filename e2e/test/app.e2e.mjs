@@ -152,7 +152,7 @@ describe('KUZGUN desktop — native child webviews', function () {
 
     // The tab strip followed the page title.
     const tabText = await $('[role="tab"][aria-selected="true"]').getAttribute('aria-label');
-    assert.ok(tabText && !/Yeni Sekme/.test(tabText), `tab title not updated: "${tabText}"`);
+    assert.ok(tabText && !/Yeni sekme/.test(tabText), `tab title not updated: "${tabText}"`);
     await sleep(1500);
     await shot('03-youtube');
 
@@ -617,7 +617,7 @@ describe('KUZGUN desktop — shield, privacy and browser features (local site)',
     await until('pages hidden behind the dialog', allHidden);
     await shot('19-clear-session');
     await $('button=Temizle').click();
-    await until('one blank tab left', async () => (await tabNames()).join('|') === 'Yeni Sekme', { timeout: 15000 });
+    await until('one blank tab left', async () => (await tabNames()).join('|') === 'Yeni sekme', { timeout: 15000 });
     await until('no native page left', async () => (await panes()).length === 0);
     await $('[aria-label^="İndirmeler"]').click();
     await until('download list empty', async () => /indirme yok/.test(await text('[data-testid="downloads-page"]')));
@@ -631,7 +631,7 @@ describe('KUZGUN desktop — shield, privacy and browser features (local site)',
       await $('[aria-label="Oturumu temizle"]').click();
       await $('button=Temizle').click();
       await until('one blank tab without native pages', async () =>
-        (await tabNames()).join('|') === 'Yeni Sekme' && !(await panes()).length);
+        (await tabNames()).join('|') === 'Yeni sekme' && !(await panes()).length);
     };
     beforeEach(fresh);
     after(fresh);

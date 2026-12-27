@@ -210,13 +210,24 @@ fn name(window: HWND) {
     // SAFETY: documented calls on a live window handle; a window that is gone makes them fail.
     unsafe {
         if PORTABLE.load(Ordering::SeqCst) {
-            if let Ok(bar) = CoCreateInstance::<_, ITaskbarList>(&TaskbarList, None, CLSCTX_INPROC_SERVER) {
-                let _ = bar.HrInit().and_then(|()| bar.DeleteTab(window));
+            // One that may go behind other windows keeps its button: the user needs a way back to it.
+            if KEPT.lock().place.on_top {
+                button(window, false);
             }
             return;
         }
         if let Ok(store) = SHGetPropertyStoreForWindow::<IPropertyStore>(window) {
             let _ = store.SetValue(&PKEY_AppUserModel_ID, &PROPVARIANT::from(APP_ID)).and_then(|()| store.Commit());
+        }
+    }
+}
+
+/// A button of its own on the taskbar, or none. Called on a thread that has begun COM.
+fn button(window: HWND, on: bool) {
+    // SAFETY: documented calls with a window handle; for one that is gone they do nothing.
+    unsafe {
+        if let Ok(bar) = CoCreateInstance::<_, ITaskbarList>(&TaskbarList, None, CLSCTX_INPROC_SERVER) {
+            let _ = bar.HrInit().and_then(|()| if on { bar.AddTab(window) } else { bar.DeleteTab(window) });
         }
     }
 }
@@ -288,6 +299,17 @@ pub(super) fn lift(on: bool) {
     for player in PLAYERS.lock().iter() {
         // SAFETY: as in `put`.
         let _ = unsafe { SetWindowPos(HWND(player.window as *mut _), Some(order(on)), 0, 0, 0, 0, SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS | SWP_NOMOVE | SWP_NOSIZE) };
+        if PORTABLE.load(Ordering::SeqCst) {
+            let window = player.window;
+            std::thread::spawn(move || {
+                // SAFETY: COM is begun and ended on this thread.
+                let com = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.is_ok();
+                button(HWND(window as *mut _), !on);
+                if com {
+                    unsafe { CoUninitialize() };
+                }
+            });
+        }
     }
 }
 

@@ -40,6 +40,7 @@ A browser still connects to the network. Every connection that KUZGUN **makes it
 | Cookies and site data of tunnelled tabs | A separate, temporary profile per proxy in the app data folder | Your Windows user account. **Not encrypted** with the vault. Deleted at the next start of KUZGUN and by "Clear session". |
 | Downloads you did not save | Session cache | **Not encrypted**. Deleted when the session is cleared. When the vault locks, downloads of ordinary tabs go on unless you change that; the lock screen does not show their names. Those of private tabs are cancelled. |
 | What happens to downloads when the vault locks | App data folder (`downloads.lock`) | **Not encrypted**: contains only the choice "pause" or "cancel". |
+| Where the small player stands, its size, and whether it stays on top | App data folder (`player.place`) | **Not encrypted**: contains only the four edges of the window and one choice, nothing about the video. |
 | Files you download and choose to "Save" | The place you choose | KUZGUN no longer manages them. |
 | What you save in the Studio: PDF copies, CSV and JSON tables, screen recordings, proof files | The place you choose | **Not encrypted**. A proof file contains the page itself and its picture. A screen recording that is not saved is only in memory and is dropped when the vault locks. |
 | Models you download from the model hub and the program that runs them | App data folder (`models`, `engine`) | **Not encrypted**: they are public files and contain no personal data. Removed from the model hub. |

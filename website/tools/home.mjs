@@ -169,7 +169,7 @@ export function home(lang, release) {
 
 <section class="story side update" aria-labelledby="h-update">
 <div class="words"><h2 id="h-update">${t('Güncelleme, sen hazır olunca', 'Updates, when you are ready')}</h2>
-<p>${t('KUZGUN yeni sürümü arka planda bulur, imzasını doğrular ve kurmadan önce sorar. İmzası tutmayan dosya uygulanmaz.', 'KUZGUN finds a new version in the background, checks its signature and asks before installing. A file whose signature does not match is not used.')}</p>
+<p>${t('KUZGUN yeni sürümü arka planda bulur, imzasını doğrular ve kurmadan önce sorar. İmzası tutmayan dosya uygulanmaz. Resimdeki taşınabilir kopya kurulum yapmaz, indirme sayfasını açar.', 'KUZGUN finds a new version in the background, checks its signature and asks before installing. A file whose signature does not match is not used. The portable copy in the picture installs nothing and opens the download page.')}</p>
 <p>${t('2.0.1’den gelenler kasalarını ve alışık oldukları düzeni korur; sade Lykia düzenine tek dokunuşla geçilir.', 'Coming from 2.0.1, you keep your vault and the layout you know; the simpler Lykia layout is one click away.')}</p></div>
 <figure>${pic('update-ready', t('Yazılım güncelleme ekranı: güncelleme hazır, imzası doğrulandı', 'The software update screen: an update is ready and its signature was verified'), { sizes: '(min-width: 900px) 700px, 94vw' })}</figure>
 </section>

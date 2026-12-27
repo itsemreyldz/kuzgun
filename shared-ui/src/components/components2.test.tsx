@@ -17,7 +17,7 @@ vi.mock('../lib/bridge', async () => (await import('../test/bridgeMock')).bridge
 const b = vi.mocked(bridge);
 const sleep = (ms: number) => act(() => new Promise<void>((r) => setTimeout(r, ms)));
 
-const tab = (id: string, url = '', isPrivate = false): Tab => makeTab({ id, url, isPrivate, title: url || 'Yeni Sekme' });
+const tab = (id: string, url = '', isPrivate = false): Tab => makeTab({ id, url, isPrivate, title: url || 'Yeni sekme' });
 
 beforeEach(() => {
   resetBridgeMock();

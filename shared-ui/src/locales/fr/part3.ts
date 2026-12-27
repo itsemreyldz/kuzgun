@@ -353,7 +353,6 @@ const part: Dictionary = {
   "Bu sayfada görünen bir video yok.": "Aucune vidéo visible sur cette page.",
   "Bu sayfada başlık bulunamadı.": "Aucun titre sur cette page.",
   "Bu sayfada işaretlenecek başlık veya eşleşme yok.": "Ni titre ni résultat à repérer.",
-  "Yeni Sekme": "Nouvel onglet",
   "Yarım kalan yazınız geri getirildi.": "Votre texte inachevé a été rétabli.",
   "Son ziyaretinizden beri eklenen {0} bölüm işaretlendi.": "{0} passages ajoutés depuis votre dernière visite signalés.",
   "Önce formun bulunduğu sayfayı açın.": "Ouvrez d’abord la page du formulaire.",

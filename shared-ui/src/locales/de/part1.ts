@@ -176,7 +176,7 @@ const part: Dictionary = {
   "Eklentiler": "Erweiterungen",
   "Ayarlar": "Einstellungen",
   "Diğer araçlar": "Weitere Werkzeuge",
-  "{0} sekme": "{0} Tabs",
+  "{0} sekme": "Tabs: {0}",
   "Çalışma alanı: {0}": "Arbeitsbereich: {0}",
   "Çalışma alanları": "Arbeitsbereiche",
   "Gizlenen sekmeleri göster": "Ausgeblendete Tabs zeigen",

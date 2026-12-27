@@ -83,7 +83,8 @@ function Players() {
   const [groups, setGroups] = useState<Group[] | null>(null);
   // Only pages that are loaded can be asked; the list is read again after each change.
   const live = tabs.filter((t) => isLive(t) && !t.error && /^https?:/.test(t.url));
-  const key = live.map((t) => `${t.id}:${t.url}:${t.playing}`).join();
+  const front = useUI((s) => s.activeTabId);
+  const key = live.map((t) => `${t.id}:${t.url}:${t.playing}`).join() + front;
 
   const load = useCallback(async () => {
     const found = await Promise.all(
@@ -113,7 +114,7 @@ function Players() {
   };
 
   return (
-    <section aria-label={tx('Sekmelerdeki oynatıcılar')}>
+    <section aria-label={tx('Sekmelerdeki oynatıcılar')} onPointerEnter={() => void load()}>
       <div className="mt-3 flex items-center gap-2">
         <h3 className="flex-1 text-xs font-semibold text-ink">{tx('Sekmelerde çalanlar')}</h3>
         <Button variant="quiet" onClick={() => void load()}>
@@ -146,7 +147,7 @@ function Players() {
                   </Button>
                 )}
               </div>
-              <Loudness id={g.id} />
+              {p === g.players[0] && <Loudness id={g.id} />}
             </li>
           )),
         )}
