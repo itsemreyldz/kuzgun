@@ -60,6 +60,10 @@ Uygulama içi güncellemeler Ed25519 imzasıyla denetlenir ve ancak sen onaylay�
 </tr>
 </table>
 
+<picture><source media="(prefers-color-scheme: dark)" srcset="website/assets/shots/tr-dark/player-1600.webp"><img src="website/assets/shots/tr-light/player-1600.webp" alt="Bir sayfanın üstünde küçük oynatıcı"></picture>
+
+**Küçük oynatıcı.** Videonun yanındaki tek düğme onu baştan yüklemeden ayrı bir pencereye alır. Yerini ve boyutunu hatırlar, istersen üstte kalır, geldiği sekmeye geri döner. Korumalı yayınlarda ve izin vermeyen sitelerde çalışmayabilir.
+
 Arayüz Türkçe, İngilizce, Almanca, Rusça, İspanyolca ve Fransızcadır.
 
 ## Gizlilik

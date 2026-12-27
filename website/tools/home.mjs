@@ -191,14 +191,16 @@ ${row('portable', t('Taşınabilir ZIP', 'Portable ZIP'), t('Kurulum istemez, ve
 
 <section id="yenilikler" class="news" aria-labelledby="h-news">
 <h2 id="h-news">${out ? t('KUZGUN Lykia’da yeni', 'New in KUZGUN Lykia') : t('Sırada: KUZGUN Lykia', 'Next: KUZGUN Lykia')}</h2>
-<p>${out ? t('Üçüncü kuşak yayımlandı. Eski sürümden gelenler Ayarlar’daki Yazılım güncelleme’den geçer.', 'The third generation is out. If you have an earlier version, update from Software update in Settings.') : t('Üçüncü kuşak hazırlanıyor ve henüz indirilemez. Bu sayfadaki görüntüler ondan. Kararlı sürümü bugün kurarsan Lykia yayımlanınca kasanla birlikte geçersin.', 'The third generation is being prepared and cannot be downloaded yet. The pictures on this page are from it. Install the stable version today and you can move over with your vault when Lykia is released.')}</p>
+<p>${out ? t('Son güncelleme küçük oynatıcıyı, kimliği ve günlük kullanımı ele aldı. Eski sürümden gelenler Ayarlar’daki Yazılım güncelleme’den geçer.', 'The latest update looks after the small player, the identity and everyday use. If you have an earlier version, update from Software update in Settings.') : t('Üçüncü kuşak hazırlanıyor ve henüz indirilemez. Bu sayfadaki görüntüler ondan. Kararlı sürümü bugün kurarsan Lykia yayımlanınca kasanla birlikte geçersin.', 'The third generation is being prepared and cannot be downloaded yet. The pictures on this page are from it. Install the stable version today and you can move over with your vault when Lykia is released.')}</p>
 <ul class="plain two">
+<li>${t('Yerini, boyutunu ve sekmesini bilen küçük oynatıcı', 'A small player that knows its place, its size and its tab')}</li>
+<li>${t('Yeni kuzgun işareti ve yenilenen Porselen ile Gece yarısı', 'The new raven mark, with Porcelain and Midnight redrawn')}</li>
+<li>${t('Bağlantı gelince kendiliğinden açılan sayfalar', 'Pages that open by themselves once the connection is back')}</li>
+<li>${t('Kalkan’da sitenin sertifika bilgisi', 'A site’s certificate, shown in Shield')}</li>
 <li>${t('Adres alanını ve sekmeleri birleştiren tek satırlık çubuk', 'A single row that joins the address field and the tabs')}</li>
 <li>${t('On iki tema, kendi duvar kâğıdın ve on ortam', 'Twelve themes, your own wallpaper and ten atmospheres')}</li>
 <li>${t('Site izinlerini “bu kez” verebilme', 'Site permissions you can grant just this once')}</li>
 <li>${t('Çizim, karartma ve PDF işaretleme', 'Drawing, redaction and PDF markup')}</li>
-<li>${t('Adlandırılmış oturumlar ve çökmeden sonra geri dönüş', 'Named sessions, and a way back after a crash')}</li>
-<li>${t('Sürüm yerine tarih söyleyen sakin güncelleme ekranı', 'A calmer update screen that speaks in dates, not numbers')}</li>
 </ul>
 <p>${out ? `<a href="${REPO}/releases/tag/v${release.version}">${t('Sürüm notlarının tamamı', 'Full release notes')}</a>` : `<a href="${REPO}/releases">${t('Yayımlanan sürümler', 'Published versions')}</a>`}</p>
 </section>

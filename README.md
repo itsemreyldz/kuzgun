@@ -60,6 +60,10 @@ Updates inside the app are checked with an Ed25519 signature and installed only 
 </tr>
 </table>
 
+<picture><source media="(prefers-color-scheme: dark)" srcset="website/assets/shots/en-dark/player-1600.webp"><img src="website/assets/shots/en-light/player-1600.webp" alt="The small player over a page"></picture>
+
+**Small player.** One button next to the video takes it out into a window of its own, without loading it again. It remembers its place and size, stays on top if you want it to, and leads back to its tab. Protected streams and sites that do not allow it may not work.
+
 The interface speaks Turkish, English, German, Russian, Spanish and French.
 
 ## Privacy
