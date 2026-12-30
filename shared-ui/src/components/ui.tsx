@@ -61,7 +61,7 @@ export function IconButton({
       aria-label={label}
       title={hint ? `${label} (${hint})` : label}
       aria-pressed={pressed}
-      className={`kz-icon-key kz-spot inline-flex h-8 min-w-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-md transition-colors duration-150 disabled:cursor-default disabled:opacity-35 ${
+      className={`kz-icon-key inline-flex h-8 min-w-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-md transition-colors duration-150 disabled:cursor-default disabled:opacity-35 ${
         pressed ? 'bg-accent/15 text-accent' : 'text-ink-dim enabled:hover:bg-wash/[0.08] enabled:hover:text-ink'
       } ${className}`}
       {...rest}

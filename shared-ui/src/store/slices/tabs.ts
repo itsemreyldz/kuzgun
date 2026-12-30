@@ -11,7 +11,7 @@ import { MODE_TOOL, MODE_MISSING, MAX_CLOSED_TABS, type UIState } from '../types
 import { newTabTitle, viewTitle, newId, makeTab, noSplit, closedOverlays, visibleIds, activeTab, pinnedFirst, busyPage, sleepPage } from '../model';
 import { darkened, hiddenIds, sentAudio, visitTimers, scheduleVisit, shredClosed } from '../effects';
 import { type Context } from '../context';
-import { forgetAudio } from '../audioDebounce';
+import { forgetSound } from '../sound';
 import { memo } from '../memo';
 import { offerOpen, sendElsewhere } from './placing';
 import { offerGroup } from './groups';
@@ -118,7 +118,7 @@ export function tabsSlice(ctx: Context) {
         memo.closed = [...memo.closed, { url: gone.url, title: gone.title, tag: gone.tag, container: gone.container, tunnel: gone.tunnel, group: gone.group, after: before.tabs[index - 1]?.id ?? '' }].slice(-MAX_CLOSED_TABS);
       }
       forgetModes(id);
-      forgetAudio(id);
+      forgetSound(id);
       thumbs.forget(id);
       shredClosed(before, gone);
       sentAudio.delete(id);

@@ -58,14 +58,17 @@ it('keeps the native tab list stable while only titles change', async () => {
 describe('tab sound', () => {
   const play = (id: string) => ui().applyPaneEvent({ kind: 'audio', id, playing: true, muted: false });
 
-  it('turns older tabs down while a newer one plays, and back up after', () => {
+  it('turns older tabs down while a newer one plays, and back up after', async () => {
     unlocked([tab('a'), tab('b', undefined, { volume: 80 })]);
     play('b');
     expect(b.paneSetAudio).toHaveBeenLastCalledWith('b', false, 80);
     play('a');
     expect(b.paneSetAudio).toHaveBeenLastCalledWith('b', false, 16);
+    b.paneTool.mockResolvedValueOnce([{ i: 0, video: false, film: 1, paused: true, time: 1, duration: 9, out: false, src: '' }]);
     ui().applyPaneEvent({ kind: 'audio', id: 'a', playing: false, muted: false });
-    expect(b.paneSetAudio).toHaveBeenLastCalledWith('b', false, 80);
+    // A gap between two songs does not turn the others up and down again.
+    expect(b.paneSetAudio).toHaveBeenLastCalledWith('b', false, 16);
+    await vi.waitFor(() => expect(b.paneSetAudio).toHaveBeenLastCalledWith('b', false, 80));
   });
 
   it('leaves volumes alone when ducking is off', () => {

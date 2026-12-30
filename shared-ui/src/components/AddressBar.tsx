@@ -173,6 +173,7 @@ export function AddressBar({ style, oneRow = false }: { style?: CSSProperties; o
         {tab?.url && (
           <button
             type="button"
+            data-star
             aria-label={bookmarked ? tx('Yer imini düzenle') : tx('Yer imi ekle')}
             aria-pressed={bookmarked}
             title={tx('{0} (Ctrl+D)', bookmarked ? tx('Yer imini düzenle') : tx('Yer imi ekle'))}
@@ -190,7 +191,7 @@ export function AddressBar({ style, oneRow = false }: { style?: CSSProperties; o
             onClick={() => void useUI.getState().pageAction('reload')}
             className="grid h-[26px] w-[26px] shrink-0 cursor-pointer place-items-center rounded-[10px] text-ink-dim hover:bg-wash/8 hover:text-ink"
           >
-            <RefreshIcon width={15} height={15} />
+            <RefreshIcon width={16} height={16} />
           </button>
         )}
       </form>

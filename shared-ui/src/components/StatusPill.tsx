@@ -1,6 +1,6 @@
 // The status capsule of the toolbar. It exists only while something is going on:
-// a download, a waiting update, work by the local assistant, captions, game mode, a countdown or a
-// page making sound. Clicking it lists them all, each with a way to get to it.
+// a download, work by the local assistant, captions, game mode or a countdown. Clicking it lists them all, each with a
+// way to get to it. Sound is not among them: the tab says it, and the media key beside this one.
 
 import { useState } from 'react';
 import { useAi } from '../lib/aiState';
@@ -16,7 +16,6 @@ interface Sources {
   busy: string | null;
   captions: boolean;
   listening?: boolean;
-  /** The version waiting to be installed. */
 }
 
 /** One line per thing in progress, the most pressing first. */
@@ -38,9 +37,6 @@ export function activities({ downloads, tabs, pulse, busy, captions, listening }
     if (tab.alarmAt === null) continue;
     const at = new Date(tab.alarmAt).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
     out.push({ label: tx('Sayaç {0} • {1}', at, tab.title), run: () => ui().selectTab(tab.id) });
-  }
-  for (const tab of tabs) {
-    if (tab.playing && !tab.muted) out.push({ label: tx('Ses çalıyor • {0}', tab.title), run: () => ui().selectTab(tab.id) });
   }
   // A game found by itself ends by itself; only the switch can be switched off here.
   if (pulse.active) out.push({ label: tx('Oyun modu açık'), disabled: !pulse.manual, run: () => void ui().toggleGameMode() });
@@ -72,7 +68,7 @@ export function StatusPill() {
           const r = e.currentTarget.getBoundingClientRect();
           setAt({ x: r.right - 208, y: r.bottom + 4 });
         }}
-        className="kz-pop kz-spot flex h-7 shrink-0 cursor-pointer items-center gap-2 rounded-full border border-accent/40 bg-accent/10 px-2.5 text-xs"
+        className="kz-pop flex h-7 shrink-0 cursor-pointer items-center gap-2 rounded-md bg-wash/[0.07] px-2.5 text-xs hover:bg-wash/[0.12]"
       >
         <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-accent" />
         <span className="hidden max-w-[150px] truncate lg:inline">{items[0]!.label}</span>

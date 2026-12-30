@@ -45,6 +45,20 @@ describe('the popup window', () => {
     expect(b.popupAction).toHaveBeenCalledWith({ do: 'menu', id: '2.0' }, 7);
   });
 
+  it('opened with the pointer it marks no line until a key is pressed; opened with a key it does at once', async () => {
+    b.popupContext.mockResolvedValue({ serial: 7, kind: 'menu', payload: { ...menu, quiet: true }, lang: 'tr', theme: null });
+    const { unmount } = render(<PopupApp />);
+    const box = await screen.findByRole('menu');
+    expect(box).toHaveAttribute('data-quiet');
+    expect(screen.getByRole('menuitem', { name: /Geçmiş/ })).toHaveFocus();
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' });
+    expect(box).not.toHaveAttribute('data-quiet');
+    unmount();
+    b.popupContext.mockResolvedValue({ serial: 7, kind: 'menu', payload: menu, lang: 'tr', theme: null });
+    render(<PopupApp />);
+    expect(await screen.findByRole('menu')).not.toHaveAttribute('data-quiet');
+  });
+
   it('closes on Escape without choosing anything', async () => {
     render(<PopupApp />);
     await screen.findByRole('menu');

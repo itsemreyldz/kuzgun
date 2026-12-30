@@ -4,6 +4,7 @@
 import { useRef } from 'react';
 import { usePopupSession } from '../lib/usePopupSession';
 import type { MenuNode, MenuPayload } from '../lib/popupTypes';
+import { byPointer } from '../lib/hand';
 import type { MenuItem, MenuProps } from './Menu';
 
 type Markup = (icon: NonNullable<MenuItem['icon']>) => string;
@@ -34,10 +35,12 @@ export function PopupMenu({ label, at, items, slider, onClose }: MenuProps) {
     // A y of `at.y - 4` with a height of 4: the window's top edge lands on the point asked for.
     anchor: { x: at.x, y: at.y - 4, w: 1, h: 4 },
     payload: async (): Promise<MenuPayload> => {
+      const quiet = byPointer();
       // Only needed once a menu opens: kept out of the main bundle.
       const { renderToStaticMarkup } = await import('react-dom/server');
       return {
         label,
+        ...(quiet ? { quiet } : {}),
         items: describe(items, '', runs, (icon) => renderToStaticMarkup(icon)),
         ...(slider ? { slider: { label: slider.label, value: slider.value, max: slider.max, step: slider.step } } : {}),
       };

@@ -2,7 +2,6 @@ import { readLater } from '../lib/reading';
 import { tx, locale } from '../lib/lang';
 import { memo, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react';
 import { hiddenIds, useUI, visibleIds } from '../store';
-import { hearing, useHeld } from '../store/audioDebounce';
 import { useHoverCard } from '../features/tabs/HoverCard';
 import { markedItems, useMarks } from '../features/tabs/marks';
 import { containerOf, CONTAINERS, openLabel } from '../lib/containers';
@@ -64,17 +63,17 @@ function tabLabel(t: Tab, routed: boolean): string {
 }
 
 /**
- * The speaker (or muted speaker) of a tab. It lives in a slot of fixed width that opens and
- * closes smoothly, and lets go 1.5 s after the sound stops, so the tab beside it does not jump.
+ * The speaker (or muted speaker) of a tab. It takes its room at once and fades in: a width that grows would lay the whole
+ * strip out again in every frame. Short silences do not reach it (store/sound.ts), so it does not blink.
  */
 function AudioSlot({ tab: t }: { tab: Tab }) {
-  const shown = useHeld((s) => hearing(t, s)) || t.muted;
+  const shown = t.playing || t.muted;
   return (
     <span
       data-testid={`audio-slot-${t.id}`}
       aria-hidden={shown ? undefined : true}
-      style={{ width: shown ? 20 : 0, opacity: shown ? 1 : 0 }}
-      className="flex shrink-0 self-center overflow-hidden transition-[width,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
+      style={{ width: shown ? 24 : 0, opacity: shown ? 1 : 0 }}
+      className="flex shrink-0 self-center overflow-hidden transition-opacity duration-150"
     >
       <button
         type="button"
@@ -82,9 +81,9 @@ function AudioSlot({ tab: t }: { tab: Tab }) {
         aria-label={t.muted ? tx('{0}: sesi aç', t.title) : tx('{0}: sessize al', t.title)}
         title={t.muted ? tx('Sesi aç') : tx('Sessize al')}
         onClick={() => useUI.getState().toggleMute(t.id)}
-        className={`grid h-6 w-6 min-w-6 shrink-0 cursor-pointer place-items-center rounded hover:bg-wash/10 ${t.muted ? 'text-warn' : 'text-accent'}`}
+        className={`kz-tab-key ${t.muted ? 'text-warn' : 'text-accent'}`}
       >
-        {t.muted ? <MuteIcon width={12} height={12} /> : <VolumeIcon width={12} height={12} />}
+        {t.muted ? <MuteIcon width={14} height={14} /> : <VolumeIcon width={14} height={14} />}
       </button>
     </span>
   );
@@ -131,11 +130,11 @@ const TabContent = memo(function TabContent({ t, on, marked, vertical, iconOnly,
           aria-label={tx('{0} sekmesini kapat', t.title)}
           tabIndex={on ? 0 : -1}
           onClick={() => useUI.getState().closeTab(t.id)}
-          className={`mr-1 grid h-6 w-6 shrink-0 cursor-pointer place-items-center self-center rounded-full text-ink-faint hover:bg-wash/10 hover:text-ink focus-visible:opacity-100 ${
+          className={`kz-tab-key mr-1 ml-0.5 self-center text-ink-dim hover:text-ink focus-visible:opacity-100 ${
             on ? '' : 'opacity-0 group-hover:opacity-100'
           }`}
         >
-          <CloseIcon width={12} height={12} />
+          <CloseIcon width={14} height={14} />
         </button>
       )}
       {tag && <span aria-hidden="true" data-tag={tag.id} className={`absolute ${vertical ? 'inset-y-1.5 left-0 w-0.5' : 'inset-x-3 top-0 h-0.5'} rounded-full`} style={{ background: tag.color }} />}
@@ -355,8 +354,6 @@ export function TabStrip({ vertical = false, oneRow = false }: { vertical?: bool
     ];
   };
 
-  const edge = vertical ? 'border-b' : 'border-r';
-
   const renderTab = (t: Tab, groupColor?: string) => {
     const on = t.id === activeId;
     const iconOnly = compact || (!vertical && t.pinned);
@@ -404,7 +401,7 @@ export function TabStrip({ vertical = false, oneRow = false }: { vertical?: bool
           hold(e.currentTarget, t.id);
           closeTab(t.id);
         }}
-        className={`kz-tab kz-spot group flex items-stretch border-line ${edge} ${
+        className={`kz-tab group relative isolate flex items-stretch ${
           vertical ? 'h-9 shrink-0' : iconOnly ? 'w-10 shrink-0' : `w-[var(--kz-tab,208px)] shrink ${oneRow ? 'min-w-[104px]' : 'min-w-[120px]'}`
         } ${on ? 'kz-selected-tab' : shown.includes(t.id) ? 'bg-wash/[0.04]' : 'hover:bg-wash/[0.05]'}`}
       >
@@ -491,7 +488,7 @@ export function TabStrip({ vertical = false, oneRow = false }: { vertical?: bool
               aria-label={tx('{0} grubu, {1} sekme', name, members.length)}
               title={name}
               onClick={() => toggleFold(key)}
-              className={`flex shrink-0 cursor-pointer items-center gap-1.5 border-line px-2 text-[11px] text-ink-dim hover:text-ink ${edge} ${vertical ? 'h-7' : ''}`}
+              className={`flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-2 text-[11px] text-ink-dim hover:bg-wash/[0.05] hover:text-ink ${vertical ? 'mx-2 h-7' : ''}`}
             >
               <span aria-hidden="true" className="h-2 w-2 rounded-full" style={{ background: color }} />
               {!compact && <span className="max-w-24 truncate">{name}</span>}
