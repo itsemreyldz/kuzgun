@@ -386,6 +386,23 @@ describe('the show', () => {
     expect(show.effect.count()).toBeLessThan(all / 2);
     show.end();
   });
+
+  it('stands still while the computer is busy with something else, and gets another chance when it is looked at again', () => {
+    const show = start();
+    for (let i = 0; i < 600; i++) show.afford(25);
+    vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+    fireEvent.blur(window);
+    expect(show.running).toBe(false);
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+    fireEvent.focus(window);
+    expect(show.running).toBe(true);
+    // Still busy: one second later it is a resting picture again, not a stutter.
+    for (let i = 0; i < 30; i++) show.afford(25);
+    show.rest(true);
+    show.rest(false);
+    expect(show.running).toBe(true);
+    show.end();
+  });
 });
 
 describe('choosing one', () => {

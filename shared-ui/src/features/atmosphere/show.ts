@@ -174,6 +174,11 @@ export class Show {
 
   private look = (): void => {
     this.stirred = performance.now();
+    // What made the computer slow may be over by now: it is tried again, for a second if it is not.
+    if (this.tired && !document.hidden && document.hasFocus()) {
+      this.tired = false;
+      this.costs = [];
+    }
     if (this.lively(this.stirred)) this.run();
     else {
       this.halt();
