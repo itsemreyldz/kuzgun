@@ -138,6 +138,19 @@ body,
 #root {
   height: 100%;
 }
+/* The window itself never scrolls. `overflow: hidden` only hides its scrollbar: a control that took the focus outside the
+   visible part still moved the whole shell, toolbar and all, out of the window. */
+#root {
+  position: relative;
+  overflow: clip;
+}
+/* What scrolls holds what stands in it. Without a place of its own an absolutely placed child (every choice has a hidden
+   radio button) belonged to the window, stood far below its lower edge, and focusing it scrolled the window to it. */
+@layer base {
+  :where(.overflow-auto, .overflow-y-auto, .overflow-x-auto) {
+    position: relative;
+  }
+}
 
 body {
   margin: 0;
