@@ -32,7 +32,11 @@
   karesi ve düğmeleri ekranda kalmıyor.
 * **3.2.0'da YouTube'a ait olduğu görülen:** atlanan reklamdan sonra oynatıcıyı YouTube kendisi 4 – 9 saniye bekletiyor; bazen “Atla” kartı koyuyor ve betiğin basışını
   kabul etmiyor. Yeni profilde ilk video sayfasını iki kez yüklemesi düz Chromium'da da aynı.
-* **Bakılmayanlar:** yavaş bağlantı, eski ekran kartı, altyazı (sınanan videoda yoktu), ses ile görüntünün uyumu, Edge (bu bilgisayarda kurulu değil).
+* **3.2.1'de değişen:** bekletmenin nedeni KUZGUN'un reklamı sona sarmasıydı: sarmadan sonra film 3 – 7,4 saniye geç başlıyordu, sarmayınca reklam bitince hemen
+  başlıyor. Sarma ve basma kaldırıldı; reklam kendi süresince oynar, video reklamının sesi kısılır, kutular gizlenir.
+* **3.2.1'de YouTube'a ait olduğu görülen, açık:** birkaç kopya aynı anda aynı ağdan açılınca YouTube'un kendi betiği (`pauseVideo`) reklamı ortasında birkaç kez durdurdu;
+  Kalkan ve reklam ayarı kapalıyken de oldu, tek kopyada ve sonraki üç koşuda görülmedi. KUZGUN reklamı onun yerine başlatmaz.
+* **Bakılmayanlar:** oturum açılmış YouTube hesabı, yavaş bağlantı, eski ekran kartı, altyazı (sınanan videoda yoktu), ses ile görüntünün uyumu, Edge (bu bilgisayarda kurulu değil).
 * **Gereken:** gecikmenin ana sayfada mı, videonun açılışında mı, oynatmada mı olduğu.
 
 ## 3. Sınanmamış durumlar
