@@ -1,31 +1,31 @@
 {
-  "version": "3.1.0",
-  "date": "2026-12-27",
+  "version": "3.2.0",
+  "date": "2026-12-30",
   "lykia": true,
   "files": [
     {
       "kind": "setup",
-      "name": "KUZGUN_3.1.0_x64-setup.exe",
-      "size": 8603855,
-      "sha256": "6452feaf8f4a0c13952bdf152582ab8a4099b4c64462370d578e01c1821c9ebb"
+      "name": "KUZGUN_3.2.0_x64-setup.exe",
+      "size": 8792853,
+      "sha256": "b64dc77b1ce97a742bc1ec8d5fd88f4d7095ba0104a57de1ef8bb7975cf7b068"
     },
     {
       "kind": "msi",
-      "name": "KUZGUN_3.1.0_x64_tr-TR.msi",
-      "size": 12005376,
-      "sha256": "d8aa1c1c2cefbbf8f3ee6202c2911d9c845f26b5b586d19521fc0c7ca0e966d8"
+      "name": "KUZGUN_3.2.0_x64_tr-TR.msi",
+      "size": 12296192,
+      "sha256": "8de268df2f50b6a1381d5e43f1f394dd8bc278dd8883b51732dd2bcfa838bbc1"
     },
     {
       "kind": "portable",
-      "name": "KUZGUN-portable-3.1.0.zip",
-      "size": 11103889,
-      "sha256": "6e83457a2f91a002fa1ba8ea0614d33636160caa2d499dc3b7e227f163f61d33"
+      "name": "KUZGUN-portable-3.2.0.zip",
+      "size": 11406303,
+      "sha256": "d468abeaffe61a5d102dfed7ffe1f19887730e910cdc042cb9951bd859c8a535"
     },
     {
       "kind": "sums",
       "name": "SHA256SUMS.txt",
       "size": 779,
-      "sha256": "7416b91978d84c061ee6ee335644ac42bf2de7c27b282c314405f65aae3d9694"
+      "sha256": "c7e8bad5a2fb021cf2099fb44202e55fb73db50a18dc7c198fd01c4ba27d6ff0"
     }
   ]
 }

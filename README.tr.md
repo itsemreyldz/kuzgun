@@ -19,7 +19,7 @@ Yer imlerini, geçmişini ve parolalarını kendi cihazındaki şifreli kasada t
 </div>
 
 <!-- status:start -->
-> **Durum.** Kararlı sürüm: **KUZGUN Lykia (3.1.0)**.
+> **Durum.** Kararlı sürüm: **KUZGUN Lykia (3.2.0)**.
 <!-- status:end -->
 
 ## Neden KUZGUN?
@@ -63,6 +63,8 @@ Uygulama içi güncellemeler Ed25519 imzasıyla denetlenir ve ancak sen onaylay�
 <picture><source media="(prefers-color-scheme: dark)" srcset="website/assets/shots/tr-dark/player-1600.webp"><img src="website/assets/shots/tr-light/player-1600.webp" alt="Bir sayfanın üstünde küçük oynatıcı"></picture>
 
 **Küçük oynatıcı.** Videonun yanındaki tek düğme onu baştan yüklemeden ayrı bir pencereye alır. Yerini ve boyutunu hatırlar, istersen üstte kalır, geldiği sekmeye geri döner. Korumalı yayınlarda ve izin vermeyen sitelerde çalışmayabilir.
+
+**Hareketin ölçüsü senin.** Kapalı’dan kendi sayılarına kadar yedi profil. Windows’ta hareket azaltılmışsa o geçerlidir.
 
 Arayüz Türkçe, İngilizce, Almanca, Rusça, İspanyolca ve Fransızcadır.
 

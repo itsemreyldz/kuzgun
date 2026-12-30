@@ -19,7 +19,7 @@ An open-source browser for Windows that keeps bookmarks, history and passwords i
 </div>
 
 <!-- status:start -->
-> **Status.** The stable version is **KUZGUN Lykia (3.1.0)**.
+> **Status.** The stable version is **KUZGUN Lykia (3.2.0)**.
 <!-- status:end -->
 
 ## Why KUZGUN?
@@ -63,6 +63,8 @@ Updates inside the app are checked with an Ed25519 signature and installed only 
 <picture><source media="(prefers-color-scheme: dark)" srcset="website/assets/shots/en-dark/player-1600.webp"><img src="website/assets/shots/en-light/player-1600.webp" alt="The small player over a page"></picture>
 
 **Small player.** One button next to the video takes it out into a window of its own, without loading it again. It remembers its place and size, stays on top if you want it to, and leads back to its tab. Protected streams and sites that do not allow it may not work.
+
+**Motion you decide on.** Seven profiles, from Off to numbers of your own. Reduced motion in Windows always wins.
 
 The interface speaks Turkish, English, German, Russian, Spanish and French.
 
