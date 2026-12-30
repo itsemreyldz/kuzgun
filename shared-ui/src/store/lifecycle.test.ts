@@ -59,6 +59,15 @@ describe('page lifecycle', () => {
     expect(ui().summary.result).toBeNull();
   });
 
+  it('says so when a page is too long for one picture', async () => {
+    const ui = useUI.getState;
+    useUI.setState({ phase: 'unlocked', vault: makeVault() });
+    ui().newTab({ url: 'https://first.example/' });
+    b.paneShotPage.mockResolvedValueOnce({ image: 'AAAA', cut: true });
+    await ui().screenshot('page');
+    expect(ui()).toMatchObject({ tool: { kind: 'shot' }, toast: expect.stringContaining('16.000') });
+  });
+
   it.each([
     ['a picture of the page', 'paneScreenshot', () => useUI.getState().screenshot('screen')],
     ['the words that were marked', 'paneSelection', () => useUI.getState().showQr()],
@@ -202,6 +211,32 @@ describe('page lifecycle', () => {
     for (let i = 0; i < MAX_LIVE_PAGES; i++) ui().newTab({ url: `https://p${i}.example/` });
     expect(ui().tabs.filter((t) => !t.asleep)).toHaveLength(MAX_LIVE_PAGES);
     for (const id of ['idle', 'music', 'dl', 'pin', 'secret']) expect(asleep()).not.toContain(id);
+  });
+
+  it('tells the shell whenever no tab comes for the window a page asked for', async () => {
+    const ui = useUI.getState;
+    const heard = async (id: string, window: string) => {
+      ui().applyPaneEvent({ kind: 'open_tab', id, url: 'https://giris.example/', window });
+      await Promise.resolve();
+    };
+    useUI.setState({ phase: 'unlocked', vault: makeVault(), tabs: [makeTab({ id: 'a', url: 'https://a.example/' })], activeTabId: 'a' });
+    await heard('a', 'w1');
+    expect(ui().tabs.some((t) => t.id === 'w1')).toBe(true);
+    expect(b.windowUnwanted).not.toHaveBeenCalled();
+    // The page that asked is gone.
+    await heard('gone', 'w2');
+    expect(b.windowUnwanted).toHaveBeenLastCalledWith('w2');
+    // A site rule sends the address to another account.
+    const vault = makeVault();
+    vault.data.settings.site_rules = [{ host: 'giris.example', subdomains: true, space: '', container: 'work', exempt: false }];
+    useUI.setState({ vault });
+    await heard('a', 'w3');
+    expect(b.windowUnwanted).toHaveBeenLastCalledWith('w3');
+    // Nothing opens while the window hides everything.
+    useUI.setState({ ghost: true });
+    await heard('a', 'w4');
+    expect(b.windowUnwanted).toHaveBeenLastCalledWith('w4');
+    expect(ui().tabs.filter((t) => /^w[234]$/.test(t.id))).toEqual([]);
   });
 
   it('does not mark a tab suspended after the user has already selected it', async () => {

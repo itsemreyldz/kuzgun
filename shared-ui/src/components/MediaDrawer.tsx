@@ -1,7 +1,7 @@
 // The media centre: what is playing in any tab, saving what the open page
 // plays, and listening to an article.
 
-import { tx } from '../lib/lang';
+import { mark, tx } from '../lib/lang';
 import { useCallback, useEffect, useState } from 'react';
 import { activeTab, isLive, useUI } from '../store';
 import { useShallow } from 'zustand/react/shallow';
@@ -19,6 +19,12 @@ import { PageFiles } from '../features/media/PageFiles';
 const heading = 'mb-1 mt-4 text-xs font-semibold text-ink';
 
 const toast = (text: string) => useUI.setState({ toast: text });
+/** Width as a share of the screen. */
+const SIZES = [
+  [16, mark('Küçük')],
+  [25, mark('Orta')],
+  [38, mark('Büyük')],
+] as const;
 const report = (e: unknown) => {
   const err = toCmdError(e);
   toast(errorText(err.code, err.message));
@@ -78,6 +84,20 @@ function OnTop() {
   );
 }
 
+/** Only while there is a small player to change. */
+function Sizes() {
+  return (
+    <div role="group" aria-label={tx('Küçük oynatıcının boyu')} className="mt-2 flex items-center gap-1">
+      <span className="mr-1 text-xs text-ink-dim">{tx('Boy')}</span>
+      {SIZES.map(([percent, name]) => (
+        <Button key={percent} variant="quiet" onClick={() => void bridge.playerSize(percent).then((there) => there || toast(tx('Açık bir küçük oynatıcı yok.')), report)}>
+          {tx(name)}
+        </Button>
+      ))}
+    </div>
+  );
+}
+
 function Players() {
   const tabs = useUI(useShallow(listed));
   const [groups, setGroups] = useState<Group[] | null>(null);
@@ -126,7 +146,9 @@ function Players() {
         {(groups ?? []).flatMap((g) =>
           g.players.map((p) => (
             <li key={`${g.id}-${p.i}`} className="rounded-md border border-line p-2" data-testid="player">
-              <p className="truncate text-[13px] font-medium">{g.title}</p>
+              <button type="button" title={tx('Bu sekmeye git')} onClick={() => useUI.getState().selectTab(g.id)} className="block max-w-full cursor-pointer truncate text-left text-[13px] font-medium hover:underline">
+                {g.title}
+              </button>
               <p className="telemetry text-ink-dim">
                 {p.video ? tx('Video') : tx('Sesli içerik')} • {p.paused ? tx('Durdu') : tx('Çalıyor')} • {clock(p.time)}
                 {p.duration ? ` / ${clock(p.duration)}` : ''}
@@ -152,6 +174,7 @@ function Players() {
           )),
         )}
       </ul>
+      {groups?.some((g) => g.players.some((p) => p.out)) && <Sizes />}
       {groups?.some((g) => g.players.some((p) => p.video)) && <OnTop />}
     </section>
   );

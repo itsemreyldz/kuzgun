@@ -66,7 +66,9 @@ pub(crate) fn interface_lost(app: &AppHandle, engine_gone: bool) {
             app.request_restart();
         } else if let Some(main) = app.get_webview(crate::panes::MAIN_LABEL) {
             let _ = crate::panes::reset(&app, &app.state::<AppState>(), None);
-            let _ = main.with_webview(|platform| webview2::reload(&platform));
+            let _ = main.with_webview(|platform| {
+                webview2::reload(&platform, "", true);
+            });
         }
     });
 }
@@ -121,6 +123,7 @@ pub(super) fn build_main_window(app: &AppHandle, state: &AppState) -> tauri::Res
             // SAFETY: on the thread that owns the controller.
             if let Ok(core) = unsafe { platform.controller().CoreWebView2() } {
                 crate::identity::follow(&core);
+                let _ = webview2::brands::learn(&core);
             }
             webview2::watch_interface(&platform, move |engine_gone| interface_lost(&handle, engine_gone));
         })?;

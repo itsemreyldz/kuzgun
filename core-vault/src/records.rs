@@ -139,7 +139,7 @@ pub struct SnapshotMeta {
     pub excerpt: String,
 }
 
-const MAX_SNAPSHOTS: usize = 500;
+pub const MAX_SNAPSHOTS: usize = 500;
 const MAX_PER_PAGE: usize = 20;
 
 /// Returns the blobs of the copies that made room, to be deleted.

@@ -75,6 +75,8 @@ jobs:
         run: |
           echo '{ "bundle": { "createUpdaterArtifacts": false } }' > unsigned.json
           (cd desktop-client && node node_modules/@tauri-apps/cli/tauri.js build --no-sign --bundles nsis,msi --config ../unsigned.json -- --locked)
+      - shell: bash
+        run: node scripts/release/icons.mjs target/release/kuzgun-desktop.exe target/release/bundle/nsis/*-setup.exe
       - shell: pwsh
         run: e2e/scripts/clean-upgrade.ps1 (Get-ChildItem target/release/bundle/nsis/*-setup.exe).FullName
       - shell: pwsh

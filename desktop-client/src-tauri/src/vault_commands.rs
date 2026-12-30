@@ -91,6 +91,10 @@ where
     state.mirror_settings(&vault.data().settings);
     state.shield.set_exceptions(vault.data().shield_exceptions.iter().cloned());
     state.shield.set_blocked_hosts(vault.data().blocked_hosts.clone());
+    #[cfg(windows)]
+    if vault.data().settings.zoom_memory {
+        crate::webview2::know_sizes(vault.data().sites.iter().filter(|s| s.zoom != 0).map(|s| (s.host.clone(), s.zoom)));
+    }
     let out = view(&vault);
     {
         let mut slot = state.vault.lock();
@@ -167,10 +171,11 @@ pub(crate) fn vault_lock(app: AppHandle, state: State<'_, AppState>) {
     // It says "off" while locked: nothing about the reports shows.
     tray::relabel(&app);
     crate::launcher::close(&app);
+    crate::popup::end(&app);
     crate::small::close(&app);
     *state.capture.lock() = None;
     *state.pending_login.lock() = None;
-    state.copied.wipe();
+    state.copied.wipe_apart();
     pairing::stop_host(&state);
     crate::model_hub::stop();
     crate::mesh::stop();
@@ -275,6 +280,7 @@ pub(crate) async fn vault_update_settings(app: AppHandle, state: State<'_, AppSt
 #[tauri::command]
 pub(crate) async fn vault_update_theme(app: AppHandle, theme: Theme) -> CmdResult<VaultView> {
     let theme = theme.validated()?;
+    crate::identity::still(theme.motion == core_vault::migrator::Motion::Off);
     off_main(&app, move |state| {
         state.with_vault(|v| {
             library::apply_theme(v.data_mut(), theme, now_ms());

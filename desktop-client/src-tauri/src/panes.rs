@@ -559,7 +559,7 @@ fn history_script(action: &str) -> Option<&'static str> {
     match action {
         "back" => Some("history.back()"),
         "forward" => Some("history.forward()"),
-        "reload" => Some("location.reload()"),
+        "reload" | "resend" => Some("location.reload()"),
         _ => None,
     }
 }
@@ -575,8 +575,9 @@ pub fn history(app: &AppHandle, id: &str, action: &str) -> CmdResult<()> {
         .ok_or_else(|| CmdError::new("not_found", format!("pane {id} is not open")))?;
     // A page that lost its process cannot run the script; the engine reloads it natively.
     #[cfg(windows)]
-    if action == "reload" {
-        return wv.with_webview(|platform| crate::webview2::reload(&platform)).map_err(|e| CmdError::internal(e.to_string()));
+    if let "reload" | "resend" = action {
+        let (app, id, sure) = (app.clone(), id.to_string(), action == "resend");
+        return wv.with_webview(move |p| if !crate::webview2::reload(&p, &id, sure) { emit(&app, &PaneEvent::Resend { id }) }).map_err(|e| CmdError::internal(e.to_string()));
     }
     wv.eval(script).map_err(|e| CmdError::internal(e.to_string()))
 }

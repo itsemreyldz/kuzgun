@@ -1,9 +1,10 @@
 import { useId } from 'react';
 import { mark, tx } from '../../lib/lang';
+import { profileOf, PROFILES, withProfile } from '../../lib/moves';
 import { shownAccent, shownPalette } from '../../lib/theme';
 import { useSide } from '../../lib/useSide';
 import { looksOf } from '../../lib/themes';
-import type { Corners, DarkPreset, Density, LightPreset, Motion, Theme, ThemeMode, Tone } from '../../lib/types';
+import type { Corners, DarkPreset, Density, LightPreset, Theme, ThemeMode, Tone } from '../../lib/types';
 import { Range, Segments, Swatch } from './choices';
 
 type Named<T extends string> = readonly (readonly [T, string])[];
@@ -22,12 +23,6 @@ const CORNERS: Named<Corners> = [
   ['crisp', mark('Az')],
   ['soft', mark('Yumuşak')],
   ['round', mark('Çok')],
-];
-const MOTIONS: Named<Motion> = [
-  ['off', mark('Kapalı')],
-  ['minimal', mark('Az')],
-  ['balanced', mark('Dengeli')],
-  ['expressive', mark('Canlı')],
 ];
 const TONES: Named<Tone | 'off'> = [
   ['off', mark('Kapalı')],
@@ -152,7 +147,7 @@ export function LookControls({ theme, onChange }: LookProps) {
         options={said(TONES)}
         onChange={(tone) => onChange(tone === 'off' ? { ...theme, site_tint: false } : { ...theme, site_tint: true, tone })}
       />
-      <Segments label={tx('Hareket')} value={theme.motion} options={said(MOTIONS)} onChange={(motion) => onChange({ ...theme, motion })} />
+      <Segments label={tx('Hareket')} value={profileOf(theme)} options={said(PROFILES)} onChange={(profile) => onChange(withProfile(theme, profile))} />
       <Range label={tx('Yazı boyutu')} value={theme.text_size} min={85} max={130} step={5} unit="%" onChange={(text_size) => onChange({ ...theme, text_size })} />
     </>
   );

@@ -8,6 +8,7 @@ import { everydayCalls, siteCalls, smallCalls } from './bridgeParts';
 import { call, toCmdError } from './ipc';
 import { usageCalls } from './usageCalls';
 import type {
+  TrailStep,
   AppInfo,
   UpdateStatus,
   DecoyKind,
@@ -162,13 +163,13 @@ export const bridge = {
   networkOpen: () => call<boolean>('network_open'),
   onNetwork: (cb: (open: boolean) => void): Promise<UnlistenFn> => listen<boolean>('kuzgun://network', (e) => cb(e.payload)),
   /** Windows is running low on memory. */
-  onPressure: (cb: () => void): Promise<UnlistenFn> => listen('kuzgun://pressure', () => cb()),
+  onPressure: (cb: (short: boolean) => void): Promise<UnlistenFn> => listen<boolean>('kuzgun://pressure', (e) => cb(e.payload)),
   /** A tray menu entry the interface has to carry out. */
   onTray: (cb: (action: string) => void): Promise<UnlistenFn> => listen<string>('kuzgun://tray', (e) => cb(e.payload)),
   healthSnapshot: () => call<Health>('health_snapshot'),
   healthStop: (agent: string) => call<void>('health_stop', { agent }),
-  healthReport: (faults: Fault[]) => call<string>('health_report', { faults }),
-  healthReportSave: (faults: Fault[]) => call<string | null>('health_report_save', { faults }),
+  healthReport: (faults: Fault[], steps = '') => call<string>('health_report', { faults, steps }),
+  healthReportSave: (faults: Fault[], steps = '') => call<string | null>('health_report_save', { faults, steps }),
   /** Notes about unexpected stops: whether they are kept, and how many there are. */
   healthNotes: () => call<[boolean, number]>('health_notes'),
   healthNotesKeep: (on: boolean) => call<void>('health_notes_keep', { on }),
@@ -189,7 +190,9 @@ export const bridge = {
   popupClose: (serial?: number) => call<void>('popup_close', { serial }),
   popupFit: (height: number) => call<void>('popup_fit', { height }),
   popupContext: () => call<PopupContext>('popup_context'),
-  popupAction: (action: unknown) => call<void>('popup_action', { action }),
+  popupAction: (action: unknown, serial: number) => call<void>('popup_action', { action, serial }),
+  /** Nothing of that menu is left in the window: it may be hidden and kept. */
+  popupEmptied: (serial: number) => call<void>('popup_emptied', { serial }),
   onPopupAction: (cb: (action: unknown) => void): Promise<UnlistenFn> => listen<unknown>('kuzgun://popup-action', (e) => cb(e.payload)),
   onPopupClosed: (cb: (serial: number) => void): Promise<UnlistenFn> => listen<number>('kuzgun://popup-closed', (e) => cb(e.payload)),
   onSpotlight: (cb: (to: SpotlightOrder) => void): Promise<UnlistenFn> => listen<SpotlightOrder>('spotlight-open', (e) => cb(e.payload)),
@@ -299,7 +302,9 @@ export const bridge = {
   panesSync: (panes: PaneSpec[]) => call<void>('panes_sync', { panes }),
   onPaneEvent: (cb: (e: PaneEvent) => void): Promise<UnlistenFn> => listen<PaneEvent>('kuzgun://pane', (e) => cb(e.payload)),
   /** Back / forward / reload inside one page webview. */
-  paneHistory: (id: string, action: 'back' | 'forward' | 'reload') => call<void>('pane_history', { id, action }),
+  paneTrail: (id: string) => call<TrailStep[]>('pane_trail', { id }),
+  paneTrailGo: (id: string, entry: number) => call<void>('pane_trail_go', { id, entry }),
+  paneHistory: (id: string, action: 'back' | 'forward' | 'reload' | 'resend') => call<void>('pane_history', { id, action }),
   paneFloat: (id: string, what: 'on' | 'off' | 'end' | 'look') => call<'on' | 'off' | 'none' | 'refused' | 'closed' | 'back' | 'playing'>('pane_float', { id, what }),
   panesAudible: () => call<string[]>('panes_audible'),
   /** Move the keyboard from a page webview back to the browser UI. */
@@ -466,7 +471,7 @@ export const bridge = {
   subtitleFile: () => call<{ path: string; srt: string } | null>('subtitle_file'),
   notesAddPage: (url: string, title: string, body: string) => call<string>('notes_add_page', { url, title, body }),
   /** An address to hand on, and what was done to it (`kept`: cleaning could have broken it). */
-  cleanLink: (url: string) => call<[url: string, state: 'cleaned' | 'plain' | 'kept']>('clean_link', { url }),
+  cleanLink: (url: string, keep: string[] = []) => call<[url: string, state: 'cleaned' | 'plain' | 'kept', gone: string[]]>('clean_link', { url, keep }),
   /** A picture made here, kept temporarily on the download shelf. */
   shelfAdd: (name: string, data: string) => call<number>('shelf_add', { name, data }),
   /** Hand a downloaded file to the upload box of the open page. */
@@ -491,6 +496,7 @@ export const bridge = {
   pageChanges: (id: string, url: string) => call<number>('page_changes', { id, url }),
   linkPreview: (id: string, url: string, x: number, y: number) => call<void>('link_preview', { id, url, x, y }),
   sitePrefs: (url: string) => call<SitePrefs>('site_prefs', { url }),
+  siteZoomKeep: (url: string, percent: number) => call<VaultView>('site_zoom_keep', { url, percent }),
   sitePrefsSet: (url: string, prefs: SitePrefs) => call<VaultView>('site_prefs_set', { url, prefs }),
   focusReady: (url: string) => call<boolean>('focus_ready', { url }),
   agentPage: <T,>(pane: string, op: string, args: object) => call<T>('agent_page', { pane, op, args }),

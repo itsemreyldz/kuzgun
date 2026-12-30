@@ -1,6 +1,7 @@
 # Uses the real pointer on one window for about two seconds, then puts it back. Refuses while somebody is using the computer.
 #   lists the controls that appear under the pointer; -Press name: presses the one that matches
-param([Parameter(Mandatory)][long]$Window, [string]$Press, [int]$IdleSeconds = 20)
+#   -Drag x,y: takes the window by its top, moves it that far in about half a second, as a hand does, and lets go; -Rest: holds still first
+param([Parameter(Mandatory)][long]$Window, [string]$Press, [int]$IdleSeconds = 20, [int]$Patience = 0, [string]$Drag, [switch]$Rest)
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
@@ -17,16 +18,43 @@ public static class Hand {
   [DllImport("user32")] static extern bool GetLastInputInfo(ref I i);
   [DllImport("user32")] static extern bool SetProcessDpiAwarenessContext(IntPtr c);
   public static void Sharp() { SetProcessDpiAwarenessContext((IntPtr)(-4)); }
+  [DllImport("user32")] static extern int GetSystemMetrics(int n);
+  // A movement of the mouse itself, as Windows waits for one before it lets a window be dragged.
+  public static void Move(int x, int y) { mouse_event(0x8001, (int)(x * 65536L / GetSystemMetrics(0)) + 1, (int)(y * 65536L / GetSystemMetrics(1)) + 1, 0, IntPtr.Zero); }
+  [StructLayout(LayoutKind.Sequential)] public struct G { public int Size, Flags; public IntPtr A, F, C, M, S, T; public R Caret; }
+  [DllImport("user32")] static extern bool GetGUIThreadInfo(uint t, ref G g);
+  [DllImport("user32")] static extern uint GetWindowThreadProcessId(IntPtr h, IntPtr p);
+  /// Whether Windows is moving this window with the pointer.
+  public static bool Held(IntPtr h) { var g = new G(); g.Size = Marshal.SizeOf(g); return GetGUIThreadInfo(GetWindowThreadProcessId(h, IntPtr.Zero), ref g) && (g.Flags & 2) != 0; }
+  [DllImport("user32")] static extern IntPtr WindowFromPoint(P p);
+  [DllImport("user32")] static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+  [DllImport("user32")] static extern IntPtr GetAncestor(IntPtr h, uint f);
+  /// What lies under the pointer: 2 is a part of the window that it can be dragged by.
+  public static int Part(IntPtr h, int x, int y) { var at = GetAncestor(WindowFromPoint(new P { X = x, Y = y }), 2); return at != h ? -1 : (int)SendMessage(h, 0x84, IntPtr.Zero, (IntPtr)((y << 16) | (x & 0xffff))); }
   public static double Idle() { var i = new I { n = 8 }; GetLastInputInfo(ref i); return ((uint)Environment.TickCount - i.t) / 1000.0; }
 }
 '@
 [Hand]::Sharp()
+# A test may wait out the keys that the tests before it have pressed; a person who goes on is never interrupted.
+for ($i = 0; $i -lt $Patience -and [Hand]::Idle() -lt $IdleSeconds; $i++) { Start-Sleep -Seconds 1 }
 if ([Hand]::Idle() -lt $IdleSeconds) { [Console]::Error.WriteLine('somebody is using the computer'); exit 3 }
 $was = New-Object Hand+P; [void][Hand]::GetCursorPos([ref]$was)
 $r = New-Object Hand+R; [void][Hand]::GetWindowRect([IntPtr]$Window, [ref]$r)
 try {
   $x = [int](($r.L + $r.Ri) / 2); $y = [int]($r.T + ($r.B - $r.T) * 0.4)
   [void][Hand]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 80; [Hand]::mouse_event(1, 2, 1, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 700
+  if ($Drag) {
+    $dx, $dy = $Drag -split ',' | ForEach-Object { [int]$_ }
+    $y = [int]($r.T + ($r.B - $r.T) * 0.2); [Hand]::Move($x, $y); Start-Sleep -Milliseconds 120
+    if ([Hand]::Part([IntPtr]$Window, $x, $y) -ne 2) { [Console]::Error.WriteLine('it cannot be taken here'); exit 5 }
+    $path = @()
+    [Hand]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 120
+    try { for ($i = 1; $i -le 30; $i++) { [Hand]::Move([int]($x + $dx * $i / 30), [int]($y + $dy * $i / 30)); Start-Sleep -Milliseconds 10; [void][Hand]::GetWindowRect([IntPtr]$Window, [ref]$r); $path += @{ held = $true; taken = [Hand]::Held([IntPtr]$Window); hand = [int]($dx * $i / 30); x = $r.L; y = $r.T } }; if ($Rest) { Start-Sleep -Milliseconds 300 } }
+    finally { [void][Hand]::GetWindowRect([IntPtr]$Window, [ref]$r); [Hand]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero) }
+    $path += @(@{ ms = 0; x = $r.L; y = $r.T }); $clock = [Diagnostics.Stopwatch]::StartNew()
+    while ($clock.ElapsedMilliseconds -lt 500) { [void][Hand]::GetWindowRect([IntPtr]$Window, [ref]$r); if ($r.L -ne $path[-1].x -or $r.T -ne $path[-1].y) { $path += @{ ms = [int]$clock.ElapsedMilliseconds; x = $r.L; y = $r.T } }; Start-Sleep -Milliseconds 4 }
+    ConvertTo-Json -Compress -InputObject $path; return
+  }
   $root = [Windows.Automation.AutomationElement]::FromHandle([IntPtr]$Window)
   # The controls fade in under the pointer, and the engine names them a moment after it is first asked.
   for ($i = 0; $i -lt 8; $i++) {

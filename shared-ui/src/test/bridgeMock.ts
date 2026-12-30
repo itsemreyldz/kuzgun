@@ -159,6 +159,7 @@ export const bridgeModule = {
     paneCertificate: fn(),
     playerPlace: fn(),
     playerOnTop: fn(),
+    playerSize: fn(),
     shellFocus: fn(),
     paneFocus: fn(),
     shieldCheck: fn(),
@@ -198,7 +199,13 @@ export const bridgeModule = {
     paneSavePdf: vi.fn(async (..._a: unknown[]): Promise<string | null> => null),
     pageChanges: vi.fn(async (..._a: unknown[]) => 0),
     linkPreview: vi.fn(async (..._a: unknown[]) => {}),
+    windowUnwanted: fn(),
+    otherBrowsers: fn(),
+    openElsewhere: fn(),
     sitePrefs: fn(),
+    paneTrail: fn(),
+    siteZoomKeep: fn(),
+    paneTrailGo: fn(),
     sitePrefsSet: fn(),
     focusReady: fn(),
     agentPage: fn(),
@@ -327,6 +334,7 @@ export const bridgeModule = {
     popupFit: fn(),
     popupNotify: fn(),
     popupAction: fn(),
+    popupEmptied: fn(),
     onPopupAction: fn(),
     onPopupClosed: fn(),
     sharesCreate: fn(),
@@ -423,6 +431,7 @@ export const bridgeModule = {
     shelfUpload: fn(),
     shelfDrag: fn(),
     paneScreenshot: fn(),
+    paneShotPage: fn(),
     mediaStreams: fn(),
     mediaDownload: fn(),
     ffmpegReady: fn(),
@@ -447,6 +456,7 @@ export function resetBridgeMock() {
   b.shieldStats!.mockResolvedValue(STATS);
   b.shieldEventsSince!.mockResolvedValue([]);
   b.ghostBurn!.mockResolvedValue(undefined);
+  b.windowUnwanted!.mockResolvedValue(undefined);
   b.langSet!.mockResolvedValue(undefined);
   b.shellTheme!.mockResolvedValue(undefined);
   b.updateNewsSeen!.mockResolvedValue(undefined);
@@ -545,6 +555,7 @@ export function resetBridgeMock() {
   b.spotlightFit!.mockResolvedValue(undefined);
   b.popupNotify!.mockResolvedValue(undefined);
   b.popupAction!.mockResolvedValue(undefined);
+  b.popupEmptied!.mockResolvedValue(undefined);
   b.onPopupAction!.mockResolvedValue(() => {});
   b.onPopupClosed!.mockResolvedValue(() => {});
   b.sharesRemove!.mockResolvedValue(undefined);

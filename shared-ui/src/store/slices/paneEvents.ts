@@ -2,15 +2,20 @@
 import { tx } from '../../lib/lang';
 import { bridge } from '../../lib/bridge';
 import { isDockPane, isSidePane } from '../../lib/dock';
+import { tooLate } from '../../lib/pageOwner';
 import { panes } from '../../lib/panes';
+import { trace } from '../../lib/places';
 import { OPEN_RING_EVENT } from '../../lib/radial';
 import { originOf } from '../../lib/permits';
 import { titleFor } from '../../lib/url';
 import { isHexColor } from '../../lib/color';
+import { siteOf } from '../../lib/site';
+import type { Tab } from '../../lib/types';
 import { type UIState } from '../types';
 import { HELD_BACK, newTabTitle, publicNetwork } from '../model';
 import { dressPage, needsDressing, scheduleVisit } from '../effects';
 import { type Context } from '../context';
+import { memo } from '../memo';
 import { sendElsewhere } from './placing';
 import { peekHeard } from './peek';
 import { smallHeard } from './small';
@@ -23,6 +28,32 @@ const ending = new Set<string>();
 export function endFrozenPage(id: string): void {
   ending.add(id);
   void bridge.paneEndRenderer(id)?.catch(() => ending.delete(id));
+}
+
+/** The wheel goes through many sizes; only the one it stopped at is written to the vault. */
+const SETTLED = 700;
+let settling: ReturnType<typeof setTimeout> | undefined;
+
+function keepSize({ get, vaultOp }: Context, id: string, percent: number): void {
+  clearTimeout(settling);
+  const tab = get().tabs.find((t) => t.id === id);
+  if (!tab || tab.isPrivate || tab.tunnel || get().info?.guest || !get().vault?.data.settings.zoom_memory) return;
+  const { url } = tab;
+  const epoch = memo.vaultEpoch;
+  settling = setTimeout(() => {
+    // A lock in between: the vault that is open now may be another one.
+    if (get().phase === 'unlocked' && epoch === memo.vaultEpoch) void vaultOp(() => bridge.siteZoomKeep(url, percent));
+  }, SETTLED);
+}
+
+/** A page that ends twice within this time will most likely end again. */
+const LATELY = 10 * 60_000;
+
+/** The ends of this tab's page on the site it is on now, this one included. */
+function fallen(t: Tab): NonNullable<Tab['falls']> {
+  const [site, now] = [siteOf(t.url), Date.now()];
+  const before = t.falls?.site === site ? t.falls.at.filter((at) => now - at < LATELY) : [];
+  return { site, at: [...before, now].slice(-9) };
 }
 
 /** Whether two addresses are on the same site, so that what a page told about itself still holds. */
@@ -38,11 +69,15 @@ export function paneEventsSlice(ctx: Context) {
   const { set, get, patchTab, fail, forgetModes, settle } = ctx;
   return {
     applyPaneEvent(ev) {
+      // Whatever became of the wish below: the page that asked for a window stands still until it has an answer.
+      const asked = ev.kind === 'open_tab' && ev.window;
+      if (asked) queueMicrotask(() => get().tabs.some((t) => t.id === asked) || void bridge.windowUnwanted(asked).catch(() => {}));
       // Address and mark change in one step, whatever is on screen: the shell ignores
       // wishes older than the mark, so the old address must never travel with it.
       if (ev.kind === 'kept') patchTab(ev.id, (t) => ({ ...t, url: ev.url, title: t.url === ev.url ? t.title : titleFor(ev.url), kept: ev.mark }));
       if (get().ghost && ev.kind !== 'ghost') return;
       if (smallHeard(ctx, ev) || peekHeard(ctx, ev)) return;
+      if (tooLate(ev, (id) => isSidePane(id) || get().peek?.id === id || get().small?.id === id || get().tabs.some((t) => t.id === id))) return;
       switch (ev.kind) {
         case 'kept':
         case 'location':
@@ -57,6 +92,7 @@ export function paneEventsSlice(ctx: Context) {
           break;
         case 'zoom':
           patchTab(ev.id, (t) => ({ ...t, zoom: ev.percent === 100 ? undefined : ev.percent }));
+          if (ev.chosen) keepSize(ctx, ev.id, ev.percent);
           break;
         case 'title': {
           const title = ev.title.trim();
@@ -98,7 +134,11 @@ export function paneEventsSlice(ctx: Context) {
         case 'open_tab': {
           const opener = get().tabs.find((t) => t.id === ev.id);
           // A link stays in its opener's container (a temporary one gets its own, still apart).
-          if (opener) get().newTab({ url: ev.url, isPrivate: opener.isPrivate, after: opener.id, tag: opener.tag, from: opener.id, container: opener.container, ...(ev.behind ? { behind: 'awake' as const } : {}) });
+          if (opener) {
+            const id = get().newTab({ url: ev.url, isPrivate: opener.isPrivate, after: opener.id, tag: opener.tag, from: opener.id, container: opener.container, ...(ev.behind ? { behind: 'awake' as const } : {}), ...(ev.window ? { popup: ev.window } : {}) });
+            // A site rule may have sent the address elsewhere: then nothing ties the two.
+            if (ev.window && id === ev.window) patchTab(opener.id, (t) => ({ ...t, opened: id }));
+          }
           else if (isSidePane(ev.id)) get().newTab({ url: ev.url });
           break;
         }
@@ -142,6 +182,7 @@ export function paneEventsSlice(ctx: Context) {
             get().addToBasket([ev.value]);
             set({ toast: tx('Sepete eklendi.') });
           } else if (ev.action === 'glance') get().openPeek(ev.id, ev.value);
+          else if (ev.action === 'translate') get().openTool({ kind: 'translate', tab: ev.id, text: ev.value });
           else if (ev.action === 'clean') void get().copyClean(ev.value);
           else {
             void get().hideElement(ev.id);
@@ -169,22 +210,34 @@ export function paneEventsSlice(ctx: Context) {
         case 'player_home':
           if (!get().tabs.some((t) => t.id === ev.id)) break;
           get().selectTab(ev.id);
+          // Where the video went back to.
+          setTimeout(() => {
+            const tab = document.querySelector<HTMLElement>(`[data-flip="${CSS.escape(ev.id)}"]`);
+            if (tab) trace(tab);
+          });
           void bridge.mainWindowForward().catch(() => {});
           break;
         case 'crashed': {
           // A page the user chose to end comes back at once; anything else waits for a choice.
           const asked = ending.delete(ev.id);
           if (!get().tabs.some((t) => t.id === ev.id)) break;
-          if (asked && !ev.frozen && !ev.gone) {
+          if (asked && !ev.frozen && !ev.gone && !ev.form) {
             patchTab(ev.id, (t) => ({ ...t, error: null }));
             void bridge.paneHistory(ev.id, 'reload').catch(fail);
           } else {
-            patchTab(ev.id, (t) => ({ ...t, error: { code: ev.frozen ? 'frozen' : 'crashed', url: t.url, ...(ev.gone ? { gone: true as const } : {}) } }));
+            patchTab(ev.id, (t) => {
+              const falls = ev.frozen ? t.falls : fallen(t);
+              const times = falls?.site === siteOf(t.url) ? falls.at.length : 0;
+              return { ...t, falls, error: { code: ev.frozen ? 'frozen' : 'crashed', url: t.url, ...(ev.gone ? { gone: true as const } : {}), ...(ev.form ? { form: true as const } : {}), ...(!ev.frozen && times > 1 ? { times } : {}) } };
+            });
           }
           break;
         }
+        case 'resend':
+          patchTab(ev.id, (t) => (t.error ? t : { ...t, error: { code: 'resend', url: t.url, form: true } }));
+          break;
         case 'load_error':
-          patchTab(ev.id, (t) => ({ ...t, error: { code: ev.code, url: ev.url } }));
+          patchTab(ev.id, (t) => ({ ...t, error: { code: ev.code, url: ev.url, ...(ev.form ? { form: true as const } : {}) } }));
           break;
         case 'lookalike':
           patchTab(ev.id, (t) => ({

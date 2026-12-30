@@ -11,7 +11,7 @@ fn rect(x: f64) -> PaneRect {
 }
 
 fn spec(id: &str, u: &str, r: Option<PaneRect>) -> PaneSpec {
-    PaneSpec { id: id.into(), url: u.into(), private: false, container: String::new(), tunnel: String::new(), space: None, rect: r, kept: 0 }
+    PaneSpec { id: id.into(), url: u.into(), private: false, container: String::new(), tunnel: String::new(), space: None, rect: r, kept: 0, heard: false }
 }
 
 fn entry(u: &str, shown: bool, r: Option<PaneRect>) -> PaneEntry {
@@ -285,6 +285,16 @@ fn a_late_echo_of_a_download_address_does_not_start_it_again() {
 }
 
 #[test]
+fn an_address_the_page_only_passed_through_is_not_opened_again() {
+    // Over "/donus?kod=1", which the interface has just heard of, the page has already come to "/hesap".
+    let live = HashMap::from([("a".to_string(), entry("https://a.example/hesap", true, Some(rect(0.0))))]);
+    let echo = PaneSpec { heard: true, ..spec("a", "https://a.example/donus?kod=1", Some(rect(0.0))) };
+    assert!(plan(&live, &[echo], FALLBACK).is_empty());
+    let wish = spec("a", "https://a.example/donus?kod=1", Some(rect(0.0)));
+    assert_eq!(plan(&live, &[wish], FALLBACK).len(), 1, "typed by the user it is opened");
+}
+
+#[test]
 fn a_blocked_url_is_not_retried_until_the_user_asks_for_something_else() {
     let mut live = HashMap::new();
     let mut e = entry("https://a.example/", true, Some(rect(0.0)));
@@ -355,19 +365,19 @@ fn events_serialise_with_a_kind_tag() {
     assert_eq!(serde_json::to_string(&PaneEvent::Ghost).unwrap(), r#"{"kind":"ghost"}"#);
     let key = PaneEvent::Shortcut { id: "a".into(), action: Shortcut::NextTab };
     assert_eq!(serde_json::to_string(&key).unwrap(), r#"{"kind":"shortcut","id":"a","action":"next_tab"}"#);
-    let open = PaneEvent::OpenTab { id: "a".into(), url: "u".into(), behind: true };
+    let open = PaneEvent::OpenTab { id: "a".into(), url: "u".into(), behind: true, window: None };
     assert_eq!(serde_json::to_string(&open).unwrap(), r#"{"kind":"open_tab","id":"a","url":"u","behind":true}"#);
     // One press speaks for one window of its own page.
     middle_pressed("a");
     assert!(!take_middle("b"));
     assert!(take_middle("a"));
     assert!(!take_middle("a"));
-    let failed = PaneEvent::LoadError { id: "a".into(), url: "u".into(), code: "dns".into() };
-    assert_eq!(serde_json::to_string(&failed).unwrap(), r#"{"kind":"load_error","id":"a","url":"u","code":"dns"}"#);
+    let failed = PaneEvent::LoadError { id: "a".into(), url: "u".into(), code: "dns".into(), form: false };
+    assert_eq!(serde_json::to_string(&failed).unwrap(), r#"{"kind":"load_error","id":"a","url":"u","code":"dns","form":false}"#);
     let full = PaneEvent::Fullscreen { id: "a".into(), on: true };
     assert_eq!(serde_json::to_string(&full).unwrap(), r#"{"kind":"fullscreen","id":"a","on":true}"#);
-    let gone = PaneEvent::Crashed { id: "a".into(), frozen: false, gone: false };
-    assert_eq!(serde_json::to_string(&gone).unwrap(), r#"{"kind":"crashed","id":"a","frozen":false,"gone":false}"#);
+    let gone = PaneEvent::Crashed { id: "a".into(), frozen: false, gone: false, form: false };
+    assert_eq!(serde_json::to_string(&gone).unwrap(), r#"{"kind":"crashed","id":"a","frozen":false,"gone":false,"form":false}"#);
 }
 
 #[test]

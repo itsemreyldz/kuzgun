@@ -11,10 +11,13 @@ import { CATEGORY_LABEL } from '../i18n';
 import { PanelActions } from '../features/panel/parts';
 import { RequestWall } from '../features/shield/RequestWall';
 import { ShieldPause, SiteData, SitePermissions } from '../features/shield/SiteControl';
+import { part } from '../lib/part';
 import { connectionHere, CONNECTIONS } from './AddressBar';
 import { CertificateNote } from './CertificateNote';
 import { ChevronDownIcon, CloseIcon, LockIcon, ShieldIcon } from './icons';
 import { Button, IconButton, Switch, useDialogFocus } from './ui';
+
+const Diagnosis = part(() => import('../features/shield/Diagnosis'));
 
 /** One line of the card. What it holds is asked for, measured and drawn only once it is opened. */
 function Fold({ title, note, startOpen = false, children }: { title: string; note?: string; startOpen?: boolean; children: ReactNode }) {
@@ -133,6 +136,11 @@ export function ShieldPopover() {
             {site && tab && globalOn && !excepted && <ShieldPause url={tab.url} />}
           </div>
 
+          {site && tab && (
+            <Fold key={`${tab.id} ${tab.error?.code ?? ''}`} title={tab.error ? tx('Bu sayfa neden açılmadı?') : tx('Bu sayfa neden düzgün çalışmıyor?')} startOpen={!!tab.error}>
+              <Diagnosis tab={tab} />
+            </Fold>
+          )}
           <Fold title={tx('Engellenenler ve bağlantılar')} note={String(blocked.length)}>
             <div className="px-4 pb-2">
               {blocked.length === 0 ? (

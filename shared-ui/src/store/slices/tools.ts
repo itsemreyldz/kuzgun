@@ -3,7 +3,10 @@ import { add as addItems } from '../../lib/basket';
 import { tx } from '../../lib/lang';
 import { bridge } from '../../lib/bridge';
 import { thumbs } from '../../lib/thumbs';
+import { copiedLink } from '../../lib/copied';
+import { cutOut, frameNow } from '../../lib/moments';
 import { panes } from '../../lib/panes';
+import { clockOf } from '../../lib/telemetry';
 import { type UIState } from '../types';
 import { RELEASES_URL, newId, makeTab, emptySummary, noSplit, closedOverlays, activeTab, isLive, pinnedFirst } from '../model';
 import { cancelTimers, darkened, sentAudio, saveSessionNow, scheduleSessionSave } from '../effects';
@@ -154,8 +157,28 @@ export function toolsSlice(ctx: Context) {
       try {
         // Taken while the page is on screen; the editor then hides it.
         await panes.whenShown();
-        const image = await bridge.paneScreenshot(tab.id, what === 'page');
-        if (held()) get().openTool({ kind: 'shot', image, name: tab.title, region: what === 'region' });
+        const { image, cut } = what === 'page' ? await bridge.paneShotPage(tab.id) : { image: await bridge.paneScreenshot(tab.id, false), cut: false };
+        if (!held()) return;
+        get().openTool({ kind: 'shot', image, name: tab.title, region: what === 'region' });
+        if (cut) set({ toast: tx('Sayfa çok uzun: baştan 16.000 piksellik bölümü alındı.') });
+      } catch (e) {
+        fail(e);
+      }
+    },
+
+    async takeFrame() {
+      const tab = activeTab(get());
+      if (!tab || !isLive(tab) || tab.error) return set({ toast: tx('Bu sayfada video yok.') });
+      set(closedOverlays);
+      const held = holding();
+      try {
+        await panes.whenShown();
+        const frame = await frameNow(tab.id);
+        const image = frame.state === 'taken' ? frame.image : frame.state === 'seen' ? await cutOut(await bridge.paneScreenshot(tab.id, false), frame.box, frame.view) : null;
+        if (!held()) return;
+        if (image && 'time' in frame) return get().openTool({ kind: 'shot', image, name: `${tab.title} ${clockOf(frame.time).replaceAll(':', '-')}` });
+        const why = { locked: tx('Bu video korumalı; karesi alınamaz.'), waiting: tx('Video henüz yüklenmedi. Başlatıp yeniden deneyin.'), gone: tx('Bu sayfada video yok.'), seen: tx('Videonun tamamını görünür yapıp yeniden deneyin.'), taken: tx('Görsel açılamadı.') };
+        set({ toast: why[frame.state] });
       } catch (e) {
         fail(e);
       }
@@ -166,11 +189,32 @@ export function toolsSlice(ctx: Context) {
       if (!link) return set({ toast: tx('Önce bir web sayfası açın.') });
       try {
         const [clean, state] = await bridge.cleanLink(link);
+        // What would go is shown first; a quick look stays open under it.
+        if (state === 'cleaned') return set({ tool: { kind: 'clean', url: link } });
         await bridge.clipboardWrite(clean);
-        set({ toast: state === 'cleaned' ? tx('Temiz bağlantı kopyalandı.') : state === 'plain' ? tx('Bağlantı kopyalandı; takip eki yoktu.') : tx('Bağlantı olduğu gibi kopyalandı: eki çıkarmak bu adresi bozabilir.') });
+        set({ toast: state === 'plain' ? tx('Bağlantı kopyalandı; takip eki yoktu.') : tx('Bağlantı olduğu gibi kopyalandı: eki çıkarmak bu adresi bozabilir.') });
       } catch (e) {
         fail(e);
       }
+    },
+
+    async translateSelection() {
+      const tab = activeTab(get());
+      if (!tab || !isLive(tab) || tab.error) return set({ toast: tx('Önce bir web sayfası açın.') });
+      const held = holding();
+      const text = await bridge.paneSelection(tab.id).then((t) => t.trim(), () => '');
+      if (!held() || get().activeTabId !== tab.id) return;
+      if (text) get().openTool({ kind: 'translate', tab: tab.id, text });
+      else set({ toast: tx('Önce sayfada çevrilecek metni seçin.') });
+    },
+
+    async openCopied() {
+      set(closedOverlays);
+      const held = holding();
+      const link = copiedLink((await bridge.clipboardRead().catch(() => '')) ?? '');
+      if (!held()) return;
+      if (link) set({ copied: link });
+      else set({ toast: tx('Panoda açılacak bir web adresi yok.') });
     },
 
     async plainClipboard() {

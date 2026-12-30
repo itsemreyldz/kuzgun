@@ -63,7 +63,10 @@ describe('reading view', () => {
     expect(screen.queryByTestId('native-pane')).toBeNull();
     const article = screen.getByRole('article');
     expect(within(article).getByRole('heading', { name: 'Yüzleri unutmazlar' })).toBeInTheDocument();
-    expect(screen.getByText('Yaklaşık 3 dk okuma')).toBeInTheDocument();
+    expect(screen.getByText(/Yaklaşık 3 dk okuma/)).toHaveTextContent('459 sözcük');
+    // The time follows how fast the reader says they read.
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Okuma hızınız' }), '400');
+    expect(screen.getByText(/Yaklaşık 2 dk okuma/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Okuma görünümünü kapat' }));
     expect(screen.getByTestId('native-pane')).toBeInTheDocument();
   });

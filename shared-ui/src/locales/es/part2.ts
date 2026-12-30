@@ -281,7 +281,7 @@ const part: Dictionary = {
   "Sayfalardaki mavi ışığı azaltır": "Reduce la luz azul en las páginas",
   "Kapalı": "Desactivada",
   "Hafif": "Suave",
-  "Orta": "Medio",
+  "Orta": "Mediano",
   "Güçlü": "Fuerte",
   "Dijital gün batımı": "Atardecer digital",
   "Sesleri sırayla duyur": "Turnar los sonidos",

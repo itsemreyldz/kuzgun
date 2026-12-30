@@ -23,7 +23,7 @@ export function everydaySlice({ get, set }: Context) {
     printPage: () => onPage((id) => bridge.panePrint(id)),
     zoomPage: (step) => onPage(async (id) => {
       const percent = await bridge.paneZoom(id, step);
-      get().applyPaneEvent({ kind: 'zoom', id, percent });
+      get().applyPaneEvent({ kind: 'zoom', id, percent, chosen: true });
     }),
 
     askClosing(downloads) {
@@ -32,6 +32,8 @@ export function everydaySlice({ get, set }: Context) {
       // The locked window has no list any more, only the number the shell gives.
       const losses = get().phase === 'unlocked' ? unsaved() : [];
       if (get().mini) get().setMini(false);
+      // Nothing would be lost: only the many open tabs are asked about.
+      if (!losses.length && !downloads && get().phase === 'unlocked') return set({ closing: [] });
       set({ closing: losses.length ? losses : [tx('Süren veya kaydedilmemiş indirme: {0}', downloads)] });
     },
 

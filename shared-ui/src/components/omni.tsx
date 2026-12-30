@@ -1,3 +1,4 @@
+import { handMoved } from '../lib/useMenuKeys';
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent, type RefObject } from 'react';
 import { routeOf } from '../features/addons/tunnelRoute';
 import { localAnswer, moneyAnswer, moneyQuery, type Answer } from '../lib/answers';
@@ -53,9 +54,10 @@ function dailyRates(): Promise<Rates> {
 function useAnswer(typed: string): Answer | null {
   const local = useMemo(() => localAnswer(typed), [typed]);
   const money = useMemo(() => moneyQuery(typed), [typed]);
+  const allowed = useUI((s) => !!s.vault?.data.settings.daily_rates);
   const [rated, setRated] = useState<{ typed: string; answer: Answer } | null>(null);
   useEffect(() => {
-    if (!money) return;
+    if (!money || !allowed) return;
     let current = true;
     // A short pause so half-typed currency names do not start a download.
     const id = window.setTimeout(() => {
@@ -71,7 +73,8 @@ function useAnswer(typed: string): Answer | null {
       current = false;
       window.clearTimeout(id);
     };
-  }, [money, typed]);
+  }, [money, typed, allowed]);
+  if (!local && money && !allowed) return { text: tx('Günlük kuru göster'), copy: '', note: tx('Herkese açık kur listesi Merkez Bankası’ndan (TCMB) alınır; yazdığınız gönderilmez.'), asks: true };
   return local ?? (money && rated?.typed === typed ? rated.answer : null);
 }
 
@@ -246,13 +249,16 @@ export function OmniList({ omni, name, className }: { omni: ReturnType<typeof us
           // mousedown, not click: the input's blur would remove the list first
           onMouseDown={(e) => {
             e.preventDefault();
-            void useUI.getState().copyText(answer.copy, tx('Sonuç panoya kopyalandı.'));
+            const ui = useUI.getState();
+            const settings = ui.vault?.data.settings;
+            if (answer.asks) void (settings && ui.saveSettings({ ...settings, daily_rates: true }));
+            else if (answer.copy) void ui.copyText(answer.copy, tx('Sonuç panoya kopyalandı.'));
           }}
           className="flex min-h-9 w-full cursor-pointer items-center gap-2.5 rounded-md px-2 text-left hover:bg-wash/[0.08]"
         >
           <span className="min-w-0 truncate text-sm font-semibold text-accent">{answer.text}</span>
           <span className="min-w-0 flex-1 truncate text-xs text-ink-faint">{answer.note}</span>
-          <span className="telemetry shrink-0 text-ink-faint">{tx('Kopyala')}</span>
+          <span className="telemetry shrink-0 text-ink-faint">{answer.asks ? tx('İzin ver') : answer.copy ? tx('Kopyala') : ''}</span>
         </button>
       )}
       <ul id={`${name}-suggestions`} role="listbox" aria-label={tx('Adres önerileri')}>
@@ -266,7 +272,7 @@ export function OmniList({ omni, name, className }: { omni: ReturnType<typeof us
               go();
             }}
             // A pointer at rest where the list opens chooses nothing: only one that moves does.
-            onMouseMove={() => index !== -1 && setIndex(-1)}
+            onMouseMove={(e) => index !== -1 && handMoved(e) && setIndex(-1)}
             className={`flex min-h-9 cursor-pointer items-center gap-2.5 rounded-md px-2 ${index < 0 ? 'bg-wash/[0.08]' : ''}`}
           >
             <span className="grid h-[18px] w-[18px] shrink-0 place-items-center text-ink-dim">{plain.search ? <SearchIcon width={14} height={14} /> : <GlobeIcon width={14} height={14} />}</span>
@@ -284,7 +290,7 @@ export function OmniList({ omni, name, className }: { omni: ReturnType<typeof us
               e.preventDefault();
               take(c);
             }}
-            onMouseMove={() => index !== i && setIndex(i)}
+            onMouseMove={(e) => index !== i && handMoved(e) && setIndex(i)}
             className={`flex min-h-9 cursor-pointer items-center gap-2.5 rounded-md px-2 ${i === index ? 'bg-wash/[0.08]' : ''}`}
           >
             <span className="grid h-[18px] w-[18px] shrink-0 place-items-center text-ink-dim">
@@ -308,7 +314,7 @@ export function OmniList({ omni, name, className }: { omni: ReturnType<typeof us
               e.preventDefault();
               choose(s);
             }}
-            onMouseMove={() => index !== i && setIndex(i)}
+            onMouseMove={(e) => index !== i && handMoved(e) && setIndex(i)}
             className={`flex min-h-9 cursor-pointer items-center gap-2.5 rounded-md px-2 ${i === index ? 'bg-wash/[0.08]' : ''}`}
           >
             <Monogram site={s} className="h-[18px] w-[18px] rounded-[5px] text-[10.5px]" />

@@ -89,6 +89,7 @@ struct Kept {
 static KEPT: Mutex<Kept> = Mutex::new(Kept { folder: None, place: Place { at: None, on_top: true } });
 /// Portable copies: their pins and shortcuts carry no identity, so none is claimed for them.
 static PORTABLE: AtomicBool = AtomicBool::new(false);
+static STILL: AtomicBool = AtomicBool::new(false);
 /// The last moment the user pressed something inside the small player that closed it.
 static PRESSED: Mutex<Option<Instant>> = Mutex::new(None);
 
@@ -98,6 +99,11 @@ fn keep(change: impl FnOnce(&mut Place)) {
     if let (Some(folder), Ok(text)) = (&kept.folder, serde_json::to_vec(&kept.place)) {
         let _ = std::fs::write(folder.join(FILE), text);
     }
+}
+
+/// The user wants no movement: the small player is where it belongs at once.
+pub fn still(on: bool) {
+    STILL.store(on, Ordering::Relaxed);
 }
 
 /// Before the first window: say who this is, and remember how the small player was left.
@@ -133,11 +139,23 @@ pub fn player_on_top(on: bool) {
     engine::lift(on);
 }
 
+/// Its width as a share of the screen it is on. False when there is no small player.
+#[tauri::command]
+pub fn player_size(percent: u8) -> bool {
+    let percent = i32::from(percent.clamp(10, 60));
+    #[cfg(windows)]
+    return engine::resize(percent);
+    #[cfg(not(windows))]
+    return percent < 0;
+}
+
 #[cfg(windows)]
 pub use engine::{dress, follow};
 
 #[cfg(windows)]
 mod engine;
+#[cfg(any(windows, test))]
+mod throw;
 
 #[cfg(test)]
 mod tests;

@@ -19,6 +19,7 @@ import { groupsSlice } from './slices/groups';
 import { pulseSlice } from './slices/pulse';
 import { playerSlice } from './slices/player';
 import { everydaySlice } from './slices/everyday';
+import { forgetPlaces } from '../lib/places';
 import { memo } from './memo';
 
 export { type Phase, type SplitOrientation, type Panel, type PageMode, type PageModes, DUCK_FACTOR, type SplitState, SPLIT_MIN, SPLIT_MAX, MAX_LIVE_PAGES, VISIT_DELAY_MS, SESSION_DELAY_MS, type SummaryState, type UIState } from './types';
@@ -93,6 +94,7 @@ export function resetUIForTests() {
   memo.savedSession = '';
   memo.listening = false;
   memo.playOrder = [];
+  forgetPlaces();
   memo.visited.clear();
   memo.stay.clear();
   memo.noFloat.clear();

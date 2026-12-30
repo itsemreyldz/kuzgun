@@ -2,13 +2,13 @@
 // type, read aloud by a voice of this computer, or with the local model's
 // translation under each paragraph. The page stays open, hidden, behind it.
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { CloseIcon } from '../../components/icons';
-import { Button, IconButton } from '../../components/ui';
+import { Button, IconButton, inputClass } from '../../components/ui';
 import { errorText } from '../../i18n';
 import * as ai from '../../lib/ai';
 import { bridge, toCmdError } from '../../lib/bridge';
-import { mark, tx } from '../../lib/lang';
+import { locale, mark, tx } from '../../lib/lang';
 import * as aloud from '../../lib/readAloud';
 import type { Tab } from '../../lib/types';
 import { useUI } from '../../store';
@@ -24,6 +24,8 @@ interface Doc {
   blocks: Block[];
 }
 
+/** Words a minute. The middle one is what most people read quietly at. */
+const SPEEDS = [120, 160, 200, 250, 300, 400];
 const WORDS_PER_MINUTE = 200;
 const SIZES = { min: 14, max: 28 };
 const KEY = 'kuzgun.reader';
@@ -44,19 +46,22 @@ interface Prefs {
   font: (typeof FONTS)[number]['id'];
   paper: (typeof PAPERS)[number]['id'];
   size: number;
+  /** Words a minute, for the time a text will take. */
+  speed: number;
 }
 
 /** How the reader likes it; says nothing about what was read. */
 function usePrefs() {
   const [prefs, setPrefs] = useState<Prefs>(() => {
     // Until a paper is chosen it follows the look of the window.
-    const plain: Prefs = { font: 'sans', paper: document.documentElement.dataset.mode === 'light' ? 'light' : 'dark', size: 18 };
+    const plain: Prefs = { font: 'sans', paper: document.documentElement.dataset.mode === 'light' ? 'light' : 'dark', size: 18, speed: WORDS_PER_MINUTE };
     try {
       const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Prefs>;
       return {
         font: FONTS.some((f) => f.id === saved.font) ? saved.font! : plain.font,
         paper: PAPERS.some((p) => p.id === saved.paper) ? saved.paper! : plain.paper,
         size: Math.min(SIZES.max, Math.max(SIZES.min, Number(saved.size) || plain.size)),
+        speed: SPEEDS.includes(saved.speed!) ? saved.speed! : plain.speed,
       };
     } catch {
       return plain;
@@ -134,7 +139,9 @@ function Article({ doc, tab }: { doc: Doc; tab: Tab }) {
   const [prefs, change] = usePrefs();
   const voice = aloud.useReadAloud((s) => s.state);
   const translation = useTranslation(doc.blocks);
-  const minutes = Math.max(1, Math.ceil(wordsIn(doc.blocks.map((b) => b.text).join(' ')) / WORDS_PER_MINUTE));
+  // The text does not change while it is read: counted once.
+  const words = useMemo(() => wordsIn(doc.blocks.map((b) => b.text).join(' ')), [doc]);
+  const minutes = Math.max(1, Math.ceil(words / prefs.speed));
 
   // Asking for the voices once makes the engine load them.
   useEffect(() => {
@@ -171,7 +178,18 @@ function Article({ doc, tab }: { doc: Doc; tab: Tab }) {
             <span className="text-sm">A+</span>
           </IconButton>
         </span>
-        <span className="telemetry text-ink-dim">{tx('Yaklaşık {0} dk okuma', minutes)}</span>
+        <span className="flex items-center gap-2">
+          <span className="telemetry text-ink-dim">
+            {tx('{0} sözcük', words.toLocaleString(locale()))} • {tx('Yaklaşık {0} dk okuma', minutes)}
+          </span>
+          <select aria-label={tx('Okuma hızınız')} className={`${inputClass} !h-7 !w-auto !py-0 text-xs`} value={prefs.speed} onChange={(e) => change({ speed: Number(e.target.value) })}>
+            {SPEEDS.map((n) => (
+              <option key={n} value={n}>
+                {tx('Dakikada {0} sözcük', n)}
+              </option>
+            ))}
+          </select>
+        </span>
         <span className="ml-auto flex flex-wrap items-center gap-2">
           {voice === 'idle' ? (
             <Button onClick={listen}>{tx('Sesli dinle')}</Button>

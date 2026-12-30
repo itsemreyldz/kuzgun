@@ -9,6 +9,7 @@ import { bridge, toCmdError } from '../lib/bridge';
 import type { SitePrefs } from '../lib/types';
 import { Button, Drawer, inputClass, Switch } from './ui';
 import RuleStudio from '../features/rules/RuleStudio';
+import { refusePassing } from '../lib/keeping';
 import { addToBoard } from '../features/canvas/add';
 
 const FONT_SIZES = [
@@ -100,7 +101,7 @@ export default function PageToolsDrawer() {
   };
 
   const quoteSelection = async () => {
-    if (!tab) return;
+    if (!tab || refusePassing()) return;
     try {
       const text = await bridge.paneTool<string>(tab.id, 'selection');
       if (!text?.trim()) return toast(tx('Önce sayfada bir metin seçin.'));
@@ -166,6 +167,7 @@ export default function PageToolsDrawer() {
                     {select(tx('Yazı boyutu'), prefs.font_scale, FONT_SIZES, (v) => void save({ font_scale: Number(v) }))}
                     {select(tx('Yazı tipi'), prefs.font, FONTS, (v) => void save({ font: v as SitePrefs['font'] }))}
                     {select(tx('Video hızı'), prefs.video_speed, SPEEDS, (v) => void save({ video_speed: Number(v) }))}
+                    <Switch label={tx('Video üzerinde tekerlek sesi ayarlar')} description={tx('Kapalıyken tekerlek sayfayı kaydırır')} checked={!!prefs.volume_wheel} onChange={(v) => void save({ volume_wheel: v })} />
                     {select(tx('Video kalitesi (YouTube)'), prefs.video_quality, QUALITIES, (v) => void save({ video_quality: v }))}
                   </div>
 

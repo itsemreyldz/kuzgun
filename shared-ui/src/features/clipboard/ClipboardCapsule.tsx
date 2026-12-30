@@ -1,10 +1,12 @@
-// A web address copied elsewhere, offered when KUZGUN is returned to. The
-// clipboard is looked at only then, and the address is kept in memory only.
+// A web address copied elsewhere, offered on the user's command, or, where they want that, when KUZGUN is returned to.
+// The clipboard is looked at only then, and the address is kept in memory only.
 
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { CloseIcon } from '../../components/icons';
 import { Button, IconButton } from '../../components/ui';
 import { bridge } from '../../lib/bridge';
+import { glance } from '../../lib/glance';
+import { copiedLink } from '../../lib/copied';
 import { tx } from '../../lib/lang';
 import { activeTab, useUI } from '../../store';
 
@@ -17,29 +19,16 @@ useUI.subscribe((s, prev) => {
   if (s.phase !== 'unlocked' && prev.phase === 'unlocked') forgetOffers();
 });
 
-/** The clipboard text, if it is one web address and nothing else. */
-export function copiedLink(text: string): string | null {
-  const one = text.trim();
-  if (one.length > 2048 || /\s/.test(one) || !/^https?:\/\//i.test(one)) return null;
-  try {
-    return new URL(one).hostname ? one : null;
-  } catch {
-    return null;
-  }
-}
-
 export function ClipboardCapsule() {
   const on = useUI((s) => !!s.vault?.data.settings.clipboard_links);
-  const [link, setLink] = useState<string | null>(null);
+  const link = useUI((s) => s.copied);
+  const setLink = (copied: string | null) => useUI.setState({ copied });
 
   useEffect(() => {
-    if (!on) {
-      setLink(null);
-      return;
-    }
+    if (!on) return;
     let alive = true;
     const look = async () => {
-      const found = copiedLink((await bridge.clipboardRead().catch(() => '')) ?? '');
+      const found = copiedLink(await glance());
       if (!alive || !found || offered.has(found) || found === activeTab(useUI.getState())?.url) return;
       offered.add(found);
       setLink(found);

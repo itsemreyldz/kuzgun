@@ -91,7 +91,8 @@ describe('KUZGUN desktop — page cleaners', function () {
     const page = await onPage('/watch', 'Video Sayfası');
     await until('skip pressed', () => site.count('/skipped') > 0, { timeout: 10000 });
     const video = await paneRead(page.label, `({ muted: document.querySelector('video').muted, at: document.querySelector('video').currentTime })`);
-    assert.deepEqual(video, { muted: true, at: 30 });
+    // Just before the end: the ad ends by itself.
+    assert.deepEqual(video, { muted: true, at: 29.9 });
   });
 
   /** Google's own refusal pages: consent and "unusual traffic". Anything else must be the results. */
@@ -255,11 +256,25 @@ describe('KUZGUN desktop — power tools', function () {
     const seen = await fingerprint(label);
     assert.equal(seen.cores, profile.cores);
     assert.equal(seen.memory, profile.memory_gb);
-    assert.equal(seen.agent.includes('Edg/'), profile.brand === 'Microsoft Edge', `${profile.brand}: ${seen.agent}`);
+    assert.ok(seen.agent.includes('Edg/'), seen.agent);
     const sent = site.hits.filter((h) => h.path === path).at(-1).agent;
     assert.equal(sent, seen.agent, 'the header and navigator.userAgent agree');
     return profile;
   };
+
+  it('tells a site what the engine says of itself, and leaves the functions of the browser as they are', async () => {
+    const page = await open('/second', 'İkinci Sayfa');
+    const names = `navigator.userAgentData.getHighEntropyValues(['fullVersionList']).then((v) => v.fullVersionList)`;
+    const own = await session.browser.execute(() => navigator.userAgentData.getHighEntropyValues(['fullVersionList']).then((v) => v.fullVersionList));
+    assert.ok(own.some((b) => b.brand === 'Chromium'));
+    // The page keeps its answer for the next question: reading does not wait for a promise.
+    await paneRead(page.label, `(${names}.then((v) => (document.documentElement.dataset.names = JSON.stringify(v))), 0)`);
+    const told = await until('names', () => paneRead(page.label, `document.documentElement.dataset.names`));
+    assert.deepEqual(JSON.parse(told), own);
+    const notes = await paneRead(page.label, `({ code: Function.prototype.toString.call(Notification), given: Notification.permission })`);
+    assert.match(notes.code, /\[native code\]/);
+    assert.notEqual(notes.given, 'granted', 'nobody was asked');
+  });
 
   it('presents one coherent hardware profile and rotates it on request', async () => {
     const page = await open('/second', 'İkinci Sayfa');

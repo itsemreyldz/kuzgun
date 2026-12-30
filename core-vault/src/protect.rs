@@ -32,23 +32,33 @@ fn is_tracking(host: &str, path: &str, key: &str) -> bool {
 /// The address without its tracking identifiers, or `None` if it has none.
 /// The other parameters keep their order and exact encoding.
 pub fn clean_url(url: &str) -> Option<String> {
+    clean_but(url, &[]).map(|(clean, _)| clean)
+}
+
+/// The same, sparing the parameters named in `keep`; and the names of those that went, as they were written.
+fn clean_but(url: &str, keep: &[String]) -> Option<(String, Vec<String>)> {
     let parsed = url::Url::parse(url).ok()?;
     if !matches!(parsed.scheme(), "http" | "https") {
         return None;
     }
     let host = parsed.host_str()?;
     let query = parsed.query()?;
-    let kept: Vec<&str> = query
-        .split('&')
-        .filter(|pair| !is_tracking(host, parsed.path(), pair.split('=').next().unwrap_or_default()))
-        .collect();
-    if kept.len() == query.split('&').count() {
+    let name = |pair: &str| pair.split('=').next().unwrap_or_default().to_string();
+    let (gone, kept): (Vec<&str>, Vec<&str>) =
+        query.split('&').partition(|pair| is_tracking(host, parsed.path(), &name(pair)) && !keep.contains(&name(pair)));
+    if gone.is_empty() {
         return None;
+    }
+    let mut names: Vec<String> = Vec::new();
+    for name in gone.into_iter().map(name) {
+        if !names.contains(&name) {
+            names.push(name);
+        }
     }
     let mut out = parsed.clone();
     let kept = kept.join("&");
     out.set_query((!kept.is_empty()).then_some(kept.as_str()));
-    Some(out.to_string())
+    Some((out.to_string(), names))
 }
 
 /// Words that mark an address as sealed, private to one person or part of a payment. Such an address can stop
@@ -83,12 +93,12 @@ pub enum LinkState {
     Kept,
 }
 
-/// An address to copy or share, and what was done to it.
-pub fn link_to_share(url: &str) -> (String, LinkState) {
-    match clean_url(url) {
-        None => (url.to_string(), LinkState::Plain),
-        Some(_) if url::Url::parse(url).is_ok_and(|u| sealed(&u)) => (url.to_string(), LinkState::Kept),
-        Some(clean) => (clean, LinkState::Cleaned),
+/// An address to copy or share, what was done to it, and the parameters that were taken off. Those in `keep` stay.
+pub fn link_to_share(url: &str, keep: &[String]) -> (String, LinkState, Vec<String>) {
+    match clean_but(url, keep) {
+        None => (url.to_string(), LinkState::Plain, Vec::new()),
+        Some(_) if url::Url::parse(url).is_ok_and(|u| sealed(&u)) => (url.to_string(), LinkState::Kept, Vec::new()),
+        Some((clean, names)) => (clean, LinkState::Cleaned, names),
     }
 }
 
@@ -294,9 +304,12 @@ mod tests {
 
     #[test]
     fn a_link_that_could_break_is_shared_as_it_is() {
-        assert_eq!(link_to_share("https://shop.example/p?id=7&utm_source=a#x"), ("https://shop.example/p?id=7#x".into(), LinkState::Cleaned));
-        assert_eq!(link_to_share("https://shop.example/p?id=7").1, LinkState::Plain);
-        assert_eq!(link_to_share("https://shop.example/paylasim?utm_source=a").1, LinkState::Cleaned, "a word inside another one is not that word");
+        let mixed = "https://shop.example/p?UTM_source=a&id=%C3%A7&fbclid=1&b=2&fbclid=3#x";
+        assert_eq!(link_to_share(mixed, &[]), ("https://shop.example/p?id=%C3%A7&b=2#x".into(), LinkState::Cleaned, vec!["UTM_source".into(), "fbclid".into()]));
+        assert_eq!(link_to_share(mixed, &["fbclid".into()]).0, "https://shop.example/p?id=%C3%A7&fbclid=1&b=2&fbclid=3#x");
+        assert_eq!(link_to_share(mixed, &["fbclid".into(), "UTM_source".into()]), (mixed.into(), LinkState::Plain, vec![]));
+        assert_eq!(link_to_share("https://shop.example/p?id=7", &[]).1, LinkState::Plain);
+        assert_eq!(link_to_share("https://shop.example/paylasim?utm_source=a", &[]).1, LinkState::Cleaned, "a word inside another one is not that word");
         for risky in [
             "https://files.example/a.zip?X-Amz-Signature=1&utm_source=a",
             "https://a.example/x?Signature=1&Expires=2&gclid=3",
@@ -305,7 +318,7 @@ mod tests {
             "https://a.example/davet/abc?utm_source=a",
             "https://a.example/?reset_token=1&utm_source=a",
         ] {
-            assert_eq!(link_to_share(risky), (risky.to_string(), LinkState::Kept));
+            assert_eq!(link_to_share(risky, &[]), (risky.to_string(), LinkState::Kept, vec![]));
         }
     }
 

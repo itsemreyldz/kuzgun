@@ -152,25 +152,37 @@ pub struct Atmosphere {
     pub wind: i8,
     /// It answers to the pointer.
     pub touch: bool,
-    /// Snowballs.
+    /// Snowballs, and the small discoveries of the other scenes.
     pub play: bool,
+    /// Snow: how high it piles up, how fast it melts, how large its flakes are.
+    pub pile: u8,
+    pub melt: u8,
+    pub grain: u8,
+    /// How much of the computer it may take: "auto", "low", "balanced" or "high".
+    pub quality: String,
 }
 
 impl Default for Atmosphere {
     fn default() -> Self {
-        Self { id: String::new(), density: 50, speed: 50, wind: 10, touch: true, play: false }
+        Self { id: String::new(), density: 50, speed: 50, wind: 10, touch: true, play: false, pile: 50, melt: 35, grain: 50, quality: "auto".into() }
     }
 }
 
 impl Atmosphere {
     fn validated(mut self) -> Result<Atmosphere> {
-        const KNOWN: [&str; 10] = ["snow", "rain", "autumn", "sakura", "fireflies", "aurora", "ocean", "fog", "stars", "daylight"];
+        const KNOWN: [&str; 11] = ["snow", "rain", "autumn", "sakura", "fireflies", "aurora", "ocean", "cove", "fog", "stars", "daylight"];
         if !self.id.is_empty() && !KNOWN.contains(&self.id.as_str()) {
             return Err(Error::InvalidInput("unknown atmosphere"));
         }
         self.density = self.density.min(100);
         self.speed = self.speed.min(100);
         self.wind = self.wind.clamp(-100, 100);
+        self.pile = self.pile.min(100);
+        self.melt = self.melt.min(100);
+        self.grain = self.grain.min(100);
+        if !["auto", "low", "balanced", "high"].contains(&self.quality.as_str()) {
+            self.quality = "auto".into();
+        }
         Ok(self)
     }
 }
@@ -196,6 +208,7 @@ pub struct Theme {
     pub site_tint: bool,
     pub tone: Tone,
     pub motion: Motion,
+    pub moves: super::Moves,
     pub density: Density,
     pub corners: Corners,
     /// Size of the interface's text in percent.
@@ -221,6 +234,7 @@ impl Default for Theme {
             site_tint: true,
             tone: Tone::Site,
             motion: Motion::Balanced,
+            moves: super::Moves::default(),
             density: Density::Balanced,
             corners: Corners::Soft,
             text_size: 100,
@@ -253,6 +267,7 @@ impl Theme {
         self.glass_opacity = self.glass_opacity.clamp(0.3, 0.95);
         self.glass_blur = self.glass_blur.min(48);
         self.text_size = self.text_size.clamp(85, 130);
+        self.moves = self.moves.validated();
         self.wallpaper = self.wallpaper.validated()?;
         self.atmosphere = self.atmosphere.validated()?;
         Ok(self)

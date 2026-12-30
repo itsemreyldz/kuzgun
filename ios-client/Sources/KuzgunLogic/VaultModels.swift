@@ -75,6 +75,7 @@ public struct Settings: Codable, Equatable {
     public var linkPreviewHover: Bool
     public var formRecovery: Bool
     public var videoMemory: Bool
+    public var zoomMemory: Bool
     public var clipboardGuard: Bool
     public var dictionary: Bool
     public var warmFilter: Int
@@ -87,6 +88,9 @@ public struct Settings: Codable, Equatable {
     public var homeHidden: [String]
     public var homeOrder: [String]
     public var homeWide: [String]
+    public var snowYard: SnowYard?
+    public var savedLooks: [SavedLook] = []
+    public var savedLayouts: [SavedLayout] = []
     public var downloadLimitKbps: Int
     public var clipboardLinks: Bool
     public var recall: Bool
@@ -105,6 +109,8 @@ public struct Settings: Codable, Equatable {
     public var miniLinks: Bool
     public var siteRules: [SiteRule]
     public var duplicateHint: Bool
+    public var askManyTabs: Bool
+    public var dailyRates: Bool
     public var autoPip: Bool
     public var tabIslands: Bool
     public var neverSleep: [String]
@@ -130,6 +136,7 @@ public struct Settings: Codable, Equatable {
         case linkPreviewHover = "link_preview_hover"
         case formRecovery = "form_recovery"
         case videoMemory = "video_memory"
+        case zoomMemory = "zoom_memory"
         case clipboardGuard = "clipboard_guard"
         case dictionary = "dictionary"
         case warmFilter = "warm_filter"
@@ -139,7 +146,7 @@ public struct Settings: Codable, Equatable {
         case sunsetAt = "sunset_at"
         case parcelCard = "parcel_card"
         case restoreSession = "restore_session", homeHidden = "home_hidden"
-        case homeOrder = "home_order", homeWide = "home_wide"
+        case homeOrder = "home_order", homeWide = "home_wide", snowYard = "snow_yard", savedLooks = "saved_looks", savedLayouts = "saved_layouts"
         case downloadLimitKbps = "download_limit_kbps", clipboardLinks = "clipboard_links", recall
         case compactBar = "compact_bar", bookmarksBar = "bookmarks_bar", autoLock = "auto_lock"
         case clipboardClearSecs = "clipboard_clear_secs", workspaces
@@ -152,6 +159,8 @@ public struct Settings: Codable, Equatable {
         case miniLinks = "mini_links"
         case siteRules = "site_rules"
         case duplicateHint = "duplicate_hint"
+        case askManyTabs = "ask_many_tabs"
+        case dailyRates = "daily_rates"
         case autoPip = "auto_pip"
         case tabIslands = "tab_islands"
         case neverSleep = "never_sleep"
@@ -173,6 +182,7 @@ public struct Settings: Codable, Equatable {
                 linkPreviewHover: Bool = false,
                 formRecovery: Bool = true,
                 videoMemory: Bool = true,
+                zoomMemory: Bool = true,
                 clipboardGuard: Bool = true,
                 dictionary: Bool = false,
                 warmFilter: Int = 0,
@@ -182,7 +192,7 @@ public struct Settings: Codable, Equatable {
                 sunsetAt: String = "",
                 parcelCard: Bool = false,
                 restoreSession: Bool = false,
-                homeHidden: [String] = [], homeOrder: [String] = [], homeWide: [String] = [],
+                homeHidden: [String] = [], homeOrder: [String] = [], homeWide: [String] = [], snowYard: SnowYard? = nil,
                 downloadLimitKbps: Int = 0,
                 clipboardLinks: Bool = true, recall: Bool = false,
                 compactBar: Bool = true, bookmarksBar: Bool = false, autoLock: String = "on_close",
@@ -196,6 +206,8 @@ public struct Settings: Codable, Equatable {
                 miniLinks: Bool = false,
                 siteRules: [SiteRule] = [],
                 duplicateHint: Bool = true,
+                askManyTabs: Bool = false,
+                dailyRates: Bool = false,
                 autoPip: Bool = false,
                 tabIslands: Bool = false,
                 neverSleep: [String] = [],
@@ -219,6 +231,7 @@ public struct Settings: Codable, Equatable {
         self.linkPreviewHover = linkPreviewHover
         self.formRecovery = formRecovery
         self.videoMemory = videoMemory
+        self.zoomMemory = zoomMemory
         self.clipboardGuard = clipboardGuard
         self.dictionary = dictionary
         self.warmFilter = warmFilter
@@ -228,7 +241,7 @@ public struct Settings: Codable, Equatable {
         self.sunsetAt = sunsetAt
         self.parcelCard = parcelCard
         self.restoreSession = restoreSession; self.homeHidden = homeHidden
-        self.homeOrder = homeOrder; self.homeWide = homeWide
+        self.homeOrder = homeOrder; self.homeWide = homeWide; self.snowYard = snowYard
         self.downloadLimitKbps = downloadLimitKbps; self.clipboardLinks = clipboardLinks
         self.recall = recall
         self.compactBar = compactBar; self.bookmarksBar = bookmarksBar; self.autoLock = autoLock
@@ -242,6 +255,8 @@ public struct Settings: Codable, Equatable {
         self.miniLinks = miniLinks
         self.siteRules = siteRules
         self.duplicateHint = duplicateHint
+        self.askManyTabs = askManyTabs
+        self.dailyRates = dailyRates
         self.autoPip = autoPip
         self.tabIslands = tabIslands
         self.neverSleep = neverSleep
@@ -288,6 +303,7 @@ public struct Settings: Codable, Equatable {
         linkPreviewHover = try c.decodeIfPresent(Bool.self, forKey: .linkPreviewHover) ?? false
         formRecovery = try c.decodeIfPresent(Bool.self, forKey: .formRecovery) ?? true
         videoMemory = try c.decodeIfPresent(Bool.self, forKey: .videoMemory) ?? true
+        zoomMemory = try c.decodeIfPresent(Bool.self, forKey: .zoomMemory) ?? true
         clipboardGuard = try c.decodeIfPresent(Bool.self, forKey: .clipboardGuard) ?? true
         dictionary = try c.decodeIfPresent(Bool.self, forKey: .dictionary) ?? false
         warmFilter = try c.decodeIfPresent(Int.self, forKey: .warmFilter) ?? 0
@@ -300,6 +316,9 @@ public struct Settings: Codable, Equatable {
         homeHidden = try c.decodeIfPresent([String].self, forKey: .homeHidden) ?? []
         homeOrder = try c.decodeIfPresent([String].self, forKey: .homeOrder) ?? []
         homeWide = try c.decodeIfPresent([String].self, forKey: .homeWide) ?? []
+        snowYard = try c.decodeIfPresent(SnowYard.self, forKey: .snowYard)
+        savedLooks = try c.decodeIfPresent([SavedLook].self, forKey: .savedLooks) ?? []
+        savedLayouts = try c.decodeIfPresent([SavedLayout].self, forKey: .savedLayouts) ?? []
         downloadLimitKbps = try c.decodeIfPresent(Int.self, forKey: .downloadLimitKbps) ?? 0
         clipboardLinks = try c.decodeIfPresent(Bool.self, forKey: .clipboardLinks) ?? true
         recall = try c.decodeIfPresent(Bool.self, forKey: .recall) ?? false
@@ -317,6 +336,8 @@ public struct Settings: Codable, Equatable {
         miniLinks = try c.decodeIfPresent(Bool.self, forKey: .miniLinks) ?? false
         siteRules = try c.decodeIfPresent([SiteRule].self, forKey: .siteRules) ?? []
         duplicateHint = try c.decodeIfPresent(Bool.self, forKey: .duplicateHint) ?? true
+        askManyTabs = try c.decodeIfPresent(Bool.self, forKey: .askManyTabs) ?? false
+        dailyRates = try c.decodeIfPresent(Bool.self, forKey: .dailyRates) ?? false
         autoPip = try c.decodeIfPresent(Bool.self, forKey: .autoPip) ?? false
         tabIslands = try c.decodeIfPresent(Bool.self, forKey: .tabIslands) ?? false
         neverSleep = try c.decodeIfPresent([String].self, forKey: .neverSleep) ?? []
@@ -405,6 +426,10 @@ public struct Atmosphere: Codable, Equatable {
     public var wind = 10
     public var touch = true
     public var play = false
+    public var pile = 50
+    public var melt = 35
+    public var grain = 50
+    public var quality = "auto"
 
     public init() {}
 
@@ -416,7 +441,75 @@ public struct Atmosphere: Codable, Equatable {
         wind = try c.decodeIfPresent(Int.self, forKey: .wind) ?? 10
         touch = try c.decodeIfPresent(Bool.self, forKey: .touch) ?? true
         play = try c.decodeIfPresent(Bool.self, forKey: .play) ?? false
+        pile = try c.decodeIfPresent(Int.self, forKey: .pile) ?? 50
+        melt = try c.decodeIfPresent(Int.self, forKey: .melt) ?? 35
+        grain = try c.decodeIfPresent(Int.self, forKey: .grain) ?? 50
+        quality = try c.decodeIfPresent(String.self, forKey: .quality) ?? "auto"
     }
+}
+
+/// How the desktop's interface moves (mirrored).
+public struct Moves: Codable, Equatable {
+    public var profile = "system"
+    public var speed = 100
+    public var distance = 100
+    public var spring = 0
+    public var light = 100
+    public var tabs = true
+    public var panels = true
+    public var trace = true
+    public var veil = 100
+
+    public init() {}
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        profile = try c.decodeIfPresent(String.self, forKey: .profile) ?? "system"
+        speed = try c.decodeIfPresent(Int.self, forKey: .speed) ?? 100
+        distance = try c.decodeIfPresent(Int.self, forKey: .distance) ?? 100
+        spring = try c.decodeIfPresent(Int.self, forKey: .spring) ?? 0
+        light = try c.decodeIfPresent(Int.self, forKey: .light) ?? 100
+        tabs = try c.decodeIfPresent(Bool.self, forKey: .tabs) ?? true
+        panels = try c.decodeIfPresent(Bool.self, forKey: .panels) ?? true
+        trace = try c.decodeIfPresent(Bool.self, forKey: .trace) ?? true
+        veil = try c.decodeIfPresent(Int.self, forKey: .veil) ?? 100
+    }
+}
+
+/// A look the user kept under a name on the desktop (mirrored).
+public struct SavedLook: Codable, Equatable {
+    public var name: String
+    public var theme: Theme
+}
+
+/// An arrangement of the desktop window kept under a name (mirrored).
+public struct SavedLayout: Codable, Equatable {
+    public var name: String
+    public var showStatusBar, compactBar, bookmarksBar, verticalTabs, groupTabs: Bool
+    public var density: String
+    public var toolbar: [String]
+    public var tabWidth, railWidth, panelWidth: Int
+
+    enum CodingKeys: String, CodingKey {
+        case name, density, toolbar
+        case showStatusBar = "show_status_bar", compactBar = "compact_bar", bookmarksBar = "bookmarks_bar"
+        case verticalTabs = "vertical_tabs", groupTabs = "group_tabs"
+        case tabWidth = "tab_width", railWidth = "rail_width", panelWidth = "panel_width"
+    }
+}
+
+/// What was built in the snow of a new tab on the desktop; mirrored for the same reason.
+public struct SnowYard: Codable, Equatable {
+    public var v = 1
+    public var statues: [SnowStatue] = []
+}
+
+public struct SnowStatue: Codable, Equatable {
+    public var x: Int
+    public var y: Int
+    public var balls: [Int]
+    public var extras: [String]
+    public var scarf: String
 }
 
 public struct Theme: Codable, Equatable {
@@ -434,6 +527,7 @@ public struct Theme: Codable, Equatable {
     public var accentAuto: Bool = true
     public var tone: String = "site"
     public var motion: String = "balanced"
+    public var moves: Moves = Moves()
     public var density: String = "balanced"
     public var corners: String = "soft"
     public var textSize: Int = 100
@@ -443,7 +537,7 @@ public struct Theme: Codable, Equatable {
     enum CodingKeys: String, CodingKey {
         case preset, mode, accent, ghostAccent = "ghost_accent", glassOpacity = "glass_opacity"
         case glassBlur = "glass_blur", siteTint = "site_tint"
-        case lightPreset = "light_preset", accentAuto = "accent_auto", tone, motion, density, corners
+        case lightPreset = "light_preset", accentAuto = "accent_auto", tone, motion, moves, density, corners
         case textSize = "text_size", wallpaper, atmosphere
     }
 
@@ -466,6 +560,7 @@ public struct Theme: Codable, Equatable {
         accentAuto = try c.decodeIfPresent(Bool.self, forKey: .accentAuto) ?? true
         tone = try c.decodeIfPresent(String.self, forKey: .tone) ?? "site"
         motion = try c.decodeIfPresent(String.self, forKey: .motion) ?? "balanced"
+        moves = try c.decodeIfPresent(Moves.self, forKey: .moves) ?? Moves()
         density = try c.decodeIfPresent(String.self, forKey: .density) ?? "balanced"
         corners = try c.decodeIfPresent(String.self, forKey: .corners) ?? "soft"
         textSize = try c.decodeIfPresent(Int.self, forKey: .textSize) ?? 100

@@ -32,7 +32,8 @@
   --kz-edge: inset 0 1px 0 var(--kz-spec);
   --kz-lift: 0 1px 2px rgb(0 0 0 / 24%), 0 4px 14px -6px rgb(0 0 0 / 34%);
   --kz-elevation: 0 1px 2px rgb(0 0 0 / 28%), 0 18px 48px -14px rgb(0 0 0 / 58%);
-  --kz-shade: rgb(0 0 0 / 46%); /* behind a dialog */
+  --kz-veil: 1;
+  --kz-shade: rgb(0 0 0 / calc(60% * var(--kz-veil))); /* behind a dialog */
 
   /* Shape: one scale, moved by the "corners" choice. */
   --kz-round: 1;
@@ -51,14 +52,14 @@
   --kz-setting: 54px;
   --kz-text: 1;
 
-  /* Motion, in the three times of Telek: an answer (160), a panel (350), a change of place (550). --kz-pace stretches or
-     removes them (see "motion" below). */
+  /* Motion: a press (110), an answer and a way out (160), something new in a row (180), a panel (220), light that fades
+     where one came back to (550). The profile stretches or shortens them all (lib/moves.ts). */
   --kz-pace: 1;
-  --kz-press: calc(80ms * var(--kz-pace));
+  --kz-press: calc(110ms * var(--kz-pace));
   --kz-short: calc(160ms * var(--kz-pace));
   --kz-menu: var(--kz-short);
-  --kz-enter: var(--kz-short);
-  --kz-panel: calc(350ms * var(--kz-pace));
+  --kz-enter: calc(180ms * var(--kz-pace));
+  --kz-panel: calc(220ms * var(--kz-pace));
   --kz-long: calc(550ms * var(--kz-pace));
   --kz-far: 1; /* how far things travel */
   --kz-spring: cubic-bezier(0.2, 0.75, 0.22, 1);
@@ -83,7 +84,6 @@
   --kz-spec: rgba(255, 255, 255, 0.9);
   --kz-lift: 0 1px 2px rgb(22 28 45 / 6%), 0 4px 14px -6px rgb(22 28 45 / 12%);
   --kz-elevation: 0 1px 3px rgb(22 28 45 / 7%), 0 18px 48px -16px rgb(22 28 45 / 24%);
-  --kz-shade: rgb(22 28 45 / 26%);
   color-scheme: light;
 }
 
@@ -102,16 +102,6 @@
   --kz-control: 38px;
   --kz-row: 40px;
   --kz-setting: 62px;
-}
-/* Minimal: things appear where they are. Expressive: a little further, a little longer. */
-:root[data-motion='minimal'] {
-  --kz-pace: 0.75;
-  --kz-far: 0;
-}
-:root[data-motion='expressive'] {
-  --kz-pace: 1.35;
-  --kz-far: 1.8;
-  --kz-spring: cubic-bezier(0.3, 1.32, 0.5, 1);
 }
 
 @theme inline {
@@ -227,7 +217,7 @@ body {
   transition: opacity 200ms var(--kz-spring);
 }
 .kz-spot:hover:not(:disabled)::after {
-  opacity: 1;
+  opacity: var(--kz-glow, 1);
 }
 
 .telemetry {
@@ -259,8 +249,9 @@ body {
 }
 
 /* Motion is one-shot, transform/opacity only: nothing animates while idle. */
+/* As long as a tab and a dialog take to come in: what comes in together ends in the same picture (lib/moves.test.ts). */
 .kz-fade {
-  animation: kz-fade var(--kz-short) ease-out both;
+  animation: kz-fade var(--kz-enter) ease-out both;
 }
 /* Plays once, when the first-run welcome appears. */
 .kz-rise {
@@ -365,6 +356,54 @@ progress:indeterminate {
   }
 }
 
+/* Where one came back to: one light over the row, that goes out by itself. */
+.kz-trace {
+  animation: kz-trace var(--kz-long) ease-out;
+}
+@keyframes kz-trace {
+  from {
+    box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--kz-accent) 22%, transparent);
+  }
+}
+/* A file has arrived: its key answers once, without moving. */
+.kz-confirm {
+  display: inline-flex;
+  border-radius: 99px;
+  animation: kz-confirm calc(450ms * var(--kz-pace)) ease-out;
+}
+@keyframes kz-confirm {
+  from {
+    color: var(--kz-good);
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--kz-good) 45%, transparent);
+  }
+}
+/* A download has begun: its mark comes up out of the page and settles beside its key. */
+.kz-land {
+  display: inline-block;
+  animation: kz-land var(--kz-enter) var(--kz-spring) both;
+}
+@keyframes kz-land {
+  from {
+    opacity: 0;
+    transform: translateY(calc(12px * var(--kz-far)));
+  }
+}
+/* Kept: the star fills once. Its edge moves by less than a pixel. */
+.kz-kept {
+  animation: kz-kept var(--kz-enter) var(--kz-spring) both;
+}
+@keyframes kz-kept {
+  from {
+    fill-opacity: 0;
+    transform: scale(calc(1 - 0.12 * var(--kz-far)));
+  }
+}
+/* Two kinds of movement that can be switched off by themselves. */
+:root[data-still-tabs] .kz-tab,
+:root[data-still-panels] :is(.kz-slide, .kz-rise, .kz-pop, .kz-drop) {
+  animation: none;
+}
+
 /* Motion turned off, by choice or for a game. A game also gets the GPU: no blur. */
 :root:is([data-effects='off'], [data-motion='off']) *,
 :root:is([data-effects='off'], [data-motion='off']) *::before,
@@ -378,6 +417,15 @@ progress:indeterminate {
   background: var(--kz-surface);
 }
 :root[data-effects='off'] .kz-spot::after {
+  display: none;
+}
+/* On battery, and while memory is short, only what decorates goes: the blur behind panels and the light under the pointer. */
+:root[data-power='save'] .glass {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: var(--kz-surface);
+}
+:root[data-power='save'] .kz-spot::after {
   display: none;
 }
 

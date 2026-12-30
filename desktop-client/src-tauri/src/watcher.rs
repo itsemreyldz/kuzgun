@@ -163,6 +163,10 @@ pub async fn watch_target(app: AppHandle, state: State<'_, AppState>, pane: Stri
     state.with_vault(|_| Ok(()))?;
     // A watch is fetched by KUZGUN later, past any tunnel.
     state.panes.refuse_tunnelled(&pane)?;
+    // Nothing of a private tab is written down, so none is looked at later.
+    if !state.panes.allows_direct_dns(&pane) {
+        return Err(CmdError::new("private_page", "a private page is not watched"));
+    }
     let wv = panes::webview(&app, &pane).ok_or_else(|| CmdError::new("not_found", "the page is not open"))?;
     let url = wv.url().map_err(CmdError::internal)?.to_string();
     let title = wv.url().ok().and_then(|u| u.host_str().map(str::to_string)).unwrap_or_default();

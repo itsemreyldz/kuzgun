@@ -2,6 +2,7 @@
 //! not split downloads, so this asks for pieces with range requests. It sends no
 //! cookies, so it only serves files that are open to anyone with the address.
 
+use super::why::Why;
 use crate::gamer::Throttle;
 use parking_lot::Mutex;
 use std::fs::{File, OpenOptions};
@@ -157,10 +158,8 @@ pub enum Outcome {
     Stopped,
     /// The connection kept failing; it can go on later.
     Broken,
-    /// The file on the server is not the one that was started.
-    Changed,
-    /// This server cannot continue, or the disk refused.
-    Failed,
+    /// Nothing is left to go on from: another file on the server, no way to ask for the rest, or a disk that refused.
+    Failed(Why),
 }
 
 /// One download: what is wanted and how far it has come.
@@ -248,17 +247,18 @@ impl Job {
         if self.orders.load(Ordering::SeqCst) != order {
             return Outcome::Stopped;
         }
-        if self.prepare(to).is_err() {
-            return Outcome::Failed;
+        if let Err(e) = self.prepare(to) {
+            return Outcome::Failed(Why::from(&e));
         }
         let pace = Pace { job: self, limit, progress, throttle: Mutex::new(Throttle::new(Instant::now(), self.received())) };
         if !self.ranged {
             let response = whole.map(Ok).unwrap_or_else(|| agent.get(self.url.as_str()).header("accept-encoding", "identity").call());
-            return match response.map_err(|e| e.to_string()).and_then(|r| pace.copy_whole(r, to)) {
+            return match response.map_err(|_| Why::Server).and_then(|r| pace.copy_whole(r, to)) {
                 _ if self.stopped() => Outcome::Stopped,
                 Ok(()) if self.total == 0 || self.received() == self.total => Outcome::Done,
                 // Without ranges there is no way to ask for the rest.
-                _ => Outcome::Failed,
+                Ok(()) => Outcome::Failed(Why::Cut),
+                Err(why) => Outcome::Failed(why),
             };
         }
         let queue = AtomicUsize::new(0);
@@ -333,16 +333,16 @@ impl Pace<'_> {
         }
     }
 
-    fn copy_whole(&self, response: Response, to: &Path) -> Result<(), String> {
-        let mut file = OpenOptions::new().write(true).truncate(true).open(to).map_err(|e| e.to_string())?;
+    fn copy_whole(&self, response: Response, to: &Path) -> Result<(), Why> {
+        let mut file = OpenOptions::new().write(true).truncate(true).open(to).map_err(|e| Why::from(&e))?;
         let mut body = response.into_body().into_with_config().limit(MAX_FILE).reader();
         let mut chunk = [0u8; 32 * 1024];
         while !self.job.stopped() {
-            let n = body.read(&mut chunk).map_err(|e| e.to_string())?;
+            let n = body.read(&mut chunk).map_err(|_| Why::Cut)?;
             if n == 0 {
                 return Ok(());
             }
-            file.write_all(&chunk[..n]).map_err(|e| e.to_string())?;
+            file.write_all(&chunk[..n]).map_err(|e| Why::from(&e))?;
             self.count(n);
         }
         Ok(())
@@ -363,7 +363,7 @@ impl Pace<'_> {
             if let Ok(response) = request.call() {
                 // Anything but this very piece of the very same file.
                 if response.status().as_u16() != 206 || length_in_range(&response) != Some(self.job.total) {
-                    return Err(Outcome::Changed);
+                    return Err(Outcome::Failed(Why::Changed));
                 }
                 self.copy_piece(response, piece, to)?;
             }
@@ -381,7 +381,7 @@ impl Pace<'_> {
 
     /// A read that fails ends quietly: the caller asks again for the rest.
     fn copy_piece(&self, response: Response, piece: &Piece, to: &Path) -> Result<(), Outcome> {
-        let disk = |_: io::Error| Outcome::Failed;
+        let disk = |e: io::Error| Outcome::Failed(Why::from(&e));
         let mut file = OpenOptions::new().write(true).open(to).map_err(disk)?;
         file.seek(SeekFrom::Start(piece.next.load(Ordering::SeqCst))).map_err(disk)?;
         let mut body = response.into_body().into_with_config().limit(MAX_FILE).reader();

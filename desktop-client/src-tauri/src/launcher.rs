@@ -25,6 +25,7 @@ pub(crate) fn show_main(app: &AppHandle) {
     if let Some(window) = app.get_window(panes::MAIN_LABEL) {
         let _ = window.show();
         let _ = window.unminimize();
+        crate::rescue::main_window(app);
         let _ = window.set_focus();
     }
 }
@@ -43,6 +44,8 @@ pub(crate) fn toggle(app: &AppHandle) {
         eprintln!("the launcher did not open: {e}");
     }
 }
+
+static HAD_FOCUS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 fn open(app: &AppHandle) -> tauri::Result<()> {
     let Some(state) = app.try_state::<AppState>() else { return Ok(()) };
@@ -74,7 +77,8 @@ fn open(app: &AppHandle) -> tauri::Result<()> {
     #[cfg(windows)]
     window.with_webview(|platform| crate::webview2::secure_window(&platform, false))?;
     let handle = app.clone();
-    crate::popup::when_left(&window, move || close(&handle))
+    HAD_FOCUS.store(false, std::sync::atomic::Ordering::SeqCst);
+    crate::popup::when_left(&window, &HAD_FOCUS, move || close(&handle))
 }
 
 // ───────────────────────────── the shortcut ─────────────────────────────
@@ -278,9 +282,9 @@ pub async fn spotlight_run(app: AppHandle, state: State<'_, AppState>, id: Strin
 
 /// Copy a saved password; it never reaches the window and is cleared like any other.
 #[tauri::command]
-pub fn spotlight_copy(state: State<'_, AppState>, id: String) -> CmdResult<u32> {
+pub async fn spotlight_copy(state: State<'_, AppState>, id: String) -> CmdResult<u32> {
     let password = state.with_vault(|v| Ok(zeroize::Zeroizing::new(core_vault::passwords::find(v.data(), &id)?.password.clone())))?;
-    state.copied.copy(&password, crate::passwords::clipboard_setting(&state)?)
+    crate::passwords::copy_apart(&state, password).await
 }
 
 #[tauri::command]

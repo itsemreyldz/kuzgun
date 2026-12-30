@@ -8,12 +8,13 @@ export function ClosingDialog() {
   // Only finished files can still be kept, and only while the vault is open.
   const ready = useUI((s) => (s.phase === 'unlocked' ? s.downloads.filter((d) => d.state === 'ready') : []).length);
   const rest = useUI((s) => s.downloads.some((d) => ['active', 'paused', 'interrupted'].includes(d.state)));
+  const pages = useUI((s) => s.tabs.filter((t) => t.url).length);
   if (!losses) return null;
   const { stayOpen, closeAnyway, keepAndClose } = useUI.getState();
   // Keeping the files answers the question only if they are all there is to lose.
   const enough = ready > 0 && !rest && losses.length === 1;
   return (
-    <Modal title={tx('Kapatmadan önce')} description={tx('KUZGUN şimdi kapanırsa şunlar kaybolur:')} onClose={stayOpen} className="max-w-md">
+    <Modal title={tx('Kapatmadan önce')} description={losses.length ? tx('KUZGUN şimdi kapanırsa şunlar kaybolur:') : tx('{0} sekme açık. Normal sekmeler sonraki açılışta geri açılabilir; gizli sekmeler geri gelmez.', pages)} onClose={stayOpen} className="max-w-md">
       <ul className="mt-3 list-disc space-y-1 pl-5 text-[13px]">
         {losses.map((l) => (
           <li key={l} className="break-words">

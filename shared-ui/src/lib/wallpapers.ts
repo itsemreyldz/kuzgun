@@ -8,13 +8,14 @@ export interface WallpaperInfo {
   hue: number | null;
   /** How light it is behind the logo: relative luminance, 0 to 1, measured on the drawing. */
   light: number;
-  /** The same for its own dark-side picture (Lykia: day and dusk). */
+  /** The same for its own dark-side picture (day and dusk). */
   dusk?: number;
 }
 
 /** The pictures of the package: our own drawings (scripts/wallpapers.mjs), stored as vectors. */
 export const WALLPAPERS: readonly WallpaperInfo[] = [
   { id: 'lykia', name: mark('Lykia kıyısı'), hue: 215, light: 0.85, dusk: 0.06 },
+  { id: 'horizon', name: mark('Ufuk'), hue: 290, light: 0.77, dusk: 0.02 },
   { id: 'minimal', name: mark('Sade'), hue: 262, light: 0.82 },
   { id: 'abstract', name: mark('Soyut'), hue: 282, light: 0.09 },
   { id: 'glass', name: mark('Cam'), hue: 235, light: 0.61 },

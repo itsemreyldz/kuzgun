@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { sleep, until } from './helpers.mjs';
-import { popupPage, startStandalone } from './standalone.mjs';
+import { connect, popupPage, startStandalone } from './standalone.mjs';
 
 const PASSWORD = 'Zq7!mTr-4Vx#Lw9pRb2';
 const PORT = 9377;
@@ -132,6 +132,74 @@ describe('KUZGUN desktop — the popup window', function () {
     } finally {
       page.close();
       await app.call('popup_close');
+    }
+  });
+
+  /** The popup's own page, shown or resting; null when there is no such window. */
+  const kept = async () => {
+    for (const t of (await (await fetch(`http://127.0.0.1:${PORT}/json`)).json()).filter((t) => t.type === 'page' && t.url.includes('tauri.localhost'))) {
+      const page = await connect(t.webSocketDebuggerUrl);
+      if (await page.evaluate("'__KZ_POPUP__' in window").catch(() => false)) return page;
+      page.close();
+    }
+    return null;
+  };
+  const gone = () => until('the popup is gone', async () => !(await view('popup')), { timeout: 5000 });
+  const drawn = (page, text) => until(`${text} is drawn`, () => page.evaluate(`document.body.innerText.includes('${text}')`), { timeout: 8000, interval: 20 });
+
+  it('uses one window for one menu after another, and nothing of a menu stays in it', async () => {
+    await sleep(600);
+    await open('menu', MENU);
+    const page = await popupPage(PORT);
+    try {
+      await drawn(page, 'İkinci');
+      await page.evaluate("window.__same = 'yes'; 0");
+      for (let n = 0; n < 12; n++) {
+        await app.call('popup_close');
+        await gone();
+        assert.equal(await page.evaluate('document.body.innerText.trim()'), '', 'empty while it rests');
+        assert.equal(await page.evaluate('document.visibilityState'), 'hidden');
+        await open('menu', { label: 'Sıradaki', items: [{ id: 'n', label: `Satır ${n}` }] });
+        await drawn(page, `Satır ${n}`);
+        assert.equal(await page.evaluate("document.querySelectorAll('[role=menu]').length"), 1);
+      }
+      assert.equal(await page.evaluate('window.__same'), 'yes', 'the same page all along');
+      assert.equal(await page.evaluate("document.activeElement?.textContent.includes('Satır 11')"), true, 'its first line has the focus');
+    } finally {
+      page.close();
+      await app.call('popup_close');
+    }
+    await gone();
+  });
+
+  it('opens a new window when the page of the kept one has died', async () => {
+    await sleep(600);
+    const page = await kept();
+    assert.ok(page, 'the window is kept');
+    void page.send('Page.crash').catch(() => {});
+    await sleep(500);
+    page.close();
+    await open('menu', MENU);
+    await until('the menu is drawn in a new window', async () => (await app.call('e2e_popup_read', { script: "document.body.innerText.includes('İkinci')" }).catch(() => false)) === true, { timeout: 15000 });
+    await app.call('popup_close');
+    await gone();
+  });
+
+  it('gives the window back when memory is short, and when the vault is locked', async () => {
+    const ended = () => until('no window is kept', async () => { const page = await kept(); page?.close(); return !page; }, { timeout: 8000 });
+    for (const end of [() => app.call('e2e_pressure', { over: false }), () => app.call('vault_lock')]) {
+      await sleep(600);
+      await open('menu', MENU);
+      const page = await popupPage(PORT);
+      await drawn(page, 'İkinci');
+      page.close();
+      await app.call('popup_close');
+      await gone();
+      const resting = await kept();
+      assert.ok(resting, 'kept at first');
+      resting.close();
+      await end();
+      await ended();
     }
   });
 });

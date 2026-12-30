@@ -6,7 +6,7 @@
 //! for a menu leaves a black hole; a small transparent window owned by the main one
 //! sits above the pages and hides nothing. It follows the launcher's rules: one at a
 //! time, gone when the user turns away, its own commands only (`popup_*`), and no
-//! password ever reaches it.
+//! password ever reaches it. The window is kept, empty and hidden, from one menu to the next (`kept`).
 
 use crate::{launcher, panes, AppState, CmdError, CmdResult};
 use core_vault::migrator::Theme;
@@ -14,9 +14,11 @@ use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
+
+mod kept;
+pub(crate) use kept::{give_back, resting};
 
 pub const LABEL: &str = "popup";
 /// What a popup sends back to the main window.
@@ -131,6 +133,7 @@ static PENDING: Mutex<Option<Pending>> = Mutex::new(None);
 /// The popup the user left by turning to something else, and when. One closed by a choice or by
 /// Escape is not here: the next click on its button is a new wish, however soon it comes.
 static LAST_LEFT: Mutex<Option<(PopupKind, Instant)>> = Mutex::new(None);
+static HAD_FOCUS: AtomicBool = AtomicBool::new(false);
 
 pub(crate) fn close(app: &AppHandle) {
     close_owned(app, None);
@@ -146,12 +149,16 @@ fn close_owned(app: &AppHandle, owner: Option<u64>) {
         }
         pending.take().map(|p| p.serial)
     };
-    if let Some(window) = app.get_webview_window(LABEL) {
-        let _ = window.close();
-    }
     if let Some(serial) = gone {
+        kept::put_away(app, serial);
         let _ = app.emit_to(panes::MAIN_LABEL, EVT_CLOSED, serial);
     }
+}
+
+/// The vault is locked, or the main window is gone: neither a menu nor its window stays.
+pub(crate) fn end(app: &AppHandle) {
+    close(app);
+    kept::end(app);
 }
 
 /// The main window moving, resizing or being minimised takes the anchor away.
@@ -163,8 +170,41 @@ pub(crate) fn follow_main(app: &AppHandle, event: &WindowEvent) {
     }
 }
 
-fn open_window(app: &AppHandle, state: &AppState, at: ScreenRect, serial: u64) -> tauri::Result<()> {
-    let guarded = state.vault.lock().as_ref().is_some_and(|v| v.data().settings.capture_guard);
+/// Runs before the interface. The window has the keyboard some moments before the menu is drawn and listens:
+/// an Escape pressed then is kept for `PopupApp`, which closes as soon as it is there.
+const FIRST_SCRIPT: &str = "Object.freeze(Object.prototype); window.__KZ_POPUP__ = true; \
+    window.addEventListener('keydown', (e) => { if (e.key === 'Escape') window.__KZ_ESCAPED__ = true; }, true);";
+
+fn guarded(state: &AppState) -> bool {
+    state.vault.lock().as_ref().is_some_and(|v| v.data().settings.capture_guard)
+}
+
+/// Use the kept window for the next menu. It gets the keyboard before the menu is drawn, as a new one does.
+fn use_again(app: &AppHandle, state: &AppState, window: &WebviewWindow, at: ScreenRect, serial: u64) -> tauri::Result<()> {
+    window.set_content_protected(guarded(state))?;
+    window.set_size(tauri::PhysicalSize::new(at.w.round() as u32, at.h.round() as u32))?;
+    window.set_position(tauri::PhysicalPosition::new(at.x.round() as i32, at.y.round() as i32))?;
+    HAD_FOCUS.store(false, Ordering::SeqCst);
+    AsRef::<tauri::Webview>::as_ref(window).show()?;
+    window.eval(format!("window.__KZ_DRAW__?.({serial})"))?;
+    window.show()?;
+    window.set_focus()?;
+    let logical = ScreenRect { x: at.x, y: at.y, w: at.w, h: at.h };
+    kept::watch(app, &PENDING, serial, move |app| {
+        let state = app.state::<AppState>();
+        let scale = PENDING.lock().as_ref().map_or(1.0, |p| p.scale);
+        let at = ScreenRect { x: logical.x / scale, y: logical.y / scale, w: logical.w / scale, h: logical.h / scale };
+        if open_window(app, &state, at).is_err() {
+            close_owned(app, Some(serial));
+        }
+    });
+    Ok(())
+}
+
+/// `at` is in logical pixels, which is what the builder takes.
+fn open_window(app: &AppHandle, state: &AppState, at: ScreenRect) -> tauri::Result<()> {
+    HAD_FOCUS.store(false, Ordering::SeqCst);
+    kept::renewed();
     let dev = tauri::is_dev();
     let mut builder = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("index.html".into()))
         .title(core_vault::lang::DISPLAY_NAME)
@@ -177,8 +217,8 @@ fn open_window(app: &AppHandle, state: &AppState, at: ScreenRect, serial: u64) -
         .always_on_top(true)
         .skip_taskbar(true)
         .focused(true)
-        .content_protected(guarded)
-        .initialization_script("Object.freeze(Object.prototype); window.__KZ_POPUP__ = true;")
+        .content_protected(guarded(state))
+        .initialization_script(FIRST_SCRIPT)
         .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
         .on_navigation(move |url| crate::navigation_allowed(url, dev));
     #[cfg(windows)]
@@ -191,18 +231,20 @@ fn open_window(app: &AppHandle, state: &AppState, at: ScreenRect, serial: u64) -
     #[cfg(windows)]
     window.with_webview(|platform| crate::webview2::secure_window(&platform, false))?;
     let handle = app.clone();
-    when_left(&window, move || {
-        if let Some(kind) = PENDING.lock().as_ref().filter(|p| p.serial == serial).map(|p| p.kind) {
+    when_left(&window, &HAD_FOCUS, move || {
+        // Whichever menu the window shows by then; one that is over already is nobody's.
+        let left = PENDING.lock().as_ref().map(|p| (p.serial, p.kind));
+        if let Some((serial, kind)) = left {
             *LAST_LEFT.lock() = Some((kind, Instant::now()));
+            close_owned(&handle, Some(serial));
         }
-        close_owned(&handle, Some(serial))
     })
 }
 
-/// Give the window the keyboard, and call `leave` when the user turns to something else.
-pub(crate) fn when_left(window: &WebviewWindow, leave: impl Fn() + Send + 'static) -> tauri::Result<()> {
-    let had_focus = Arc::new(AtomicBool::new(false));
-    let seen = had_focus.clone();
+/// Give the window the keyboard, and call `leave` when the user turns to something else. `had_focus` says whether the
+/// window has had the keyboard since it was last opened.
+pub(crate) fn when_left(window: &WebviewWindow, had_focus: &'static AtomicBool, leave: impl Fn() + Send + 'static) -> tauri::Result<()> {
+    let seen = had_focus;
     window.on_window_event(move |event| {
         if let WindowEvent::Focused(focused) = event {
             #[cfg(feature = "e2e")]
@@ -251,26 +293,23 @@ pub async fn popup_open(app: AppHandle, state: State<'_, AppState>, kind: PopupK
     let (lw, lh) = default_size(kind);
     let anchor = to_screen(anchor, (origin.x, origin.y), scale);
     let at = anchored_rect(anchor, (lw * scale, lh * scale), work);
-    // The builder takes logical units.
-    let logical = ScreenRect { x: at.x / scale, y: at.y / scale, w: at.w / scale, h: at.h / scale };
     close(&app);
-    // A window is gone only some moments after it was told to go; its label is free then.
-    for _ in 0..50 {
-        if app.get_webview_window(LABEL).is_none() {
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(10)).await;
-    }
+    // The last menu's window is empty, or its label free, only some moments later.
+    let window = kept::free(&app).await;
     let serial = SERIAL.fetch_add(1, Ordering::SeqCst) + 1;
     *PENDING.lock() = Some(Pending { serial, kind, payload, anchor, work, scale, width: lw });
-    if let Err(error) = open_window(&app, &state, logical, serial) {
+    let opened = match window {
+        Some(window) => use_again(&app, &state, &window, at, serial),
+        None => open_window(&app, &state, ScreenRect { x: at.x / scale, y: at.y / scale, w: at.w / scale, h: at.h / scale }),
+    };
+    if let Err(error) = opened {
         close_owned(&app, Some(serial));
         return Err(fail(error));
     }
     // The main window may have moved while the native child was being built.
     if PENDING.lock().as_ref().map(|p| p.serial) != Some(serial) {
-        if let Some(window) = app.get_webview_window(LABEL) {
-            let _ = window.close();
+        if !resting() {
+            kept::end(&app);
         }
         return Ok(None);
     }
@@ -295,6 +334,7 @@ pub fn popup_fit(app: AppHandle, height: f64) {
     let at = {
         let pending = PENDING.lock();
         let Some(p) = pending.as_ref() else { return };
+        kept::drew(p.serial);
         // As tall as its content, up to the screen: a long menu scrolls inside the window.
         fit_rect(p.anchor, p.work, p.scale, p.width, height.clamp(1.0, p.work.h / p.scale))
     };
@@ -307,6 +347,8 @@ pub fn popup_fit(app: AppHandle, height: f64) {
 
 #[derive(Serialize)]
 pub struct Context {
+    /// Which menu this is; 0 when there is none.
+    serial: u64,
     kind: Option<PopupKind>,
     payload: Value,
     lang: &'static str,
@@ -319,6 +361,7 @@ pub fn popup_context(state: State<'_, AppState>) -> Context {
     let pending = PENDING.lock();
     let vault = state.vault.lock();
     Context {
+        serial: pending.as_ref().map_or(0, |p| p.serial),
         kind: pending.as_ref().map(|p| p.kind),
         payload: pending.as_ref().map(|p| p.payload.clone()).unwrap_or(Value::Null),
         lang: core_vault::lang::current(),
@@ -326,9 +369,19 @@ pub fn popup_context(state: State<'_, AppState>) -> Context {
     }
 }
 
-/// The user chose something: tell the main window, then go.
+/// Nothing of the menu `serial` is left in the window.
 #[tauri::command]
-pub fn popup_action(app: AppHandle, action: Value) {
+pub fn popup_emptied(app: AppHandle, serial: u64) {
+    kept::emptied(&app, serial);
+}
+
+/// The user chose something: tell the main window, then go. A second press on a menu that is already going, or a late
+/// one from the menu before, chooses nothing.
+#[tauri::command]
+pub fn popup_action(app: AppHandle, action: Value, serial: u64) {
+    if PENDING.lock().as_ref().map(|p| p.serial) != Some(serial) {
+        return;
+    }
     let _ = app.emit_to(panes::MAIN_LABEL, EVT_ACTION, action);
     close(&app);
     launcher::show_main(&app);
@@ -336,7 +389,7 @@ pub fn popup_action(app: AppHandle, action: Value) {
 
 /// The window commands the popup may call and nothing else.
 pub(crate) fn may_call(command: &str) -> bool {
-    matches!(command, "popup_context" | "popup_action" | "popup_close" | "popup_fit" | "popup_notify")
+    matches!(command, "popup_context" | "popup_action" | "popup_close" | "popup_fit" | "popup_notify" | "popup_emptied")
 }
 
 #[cfg(test)]

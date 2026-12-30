@@ -13,6 +13,8 @@ export interface PopupAnchor {
 }
 
 export interface PopupContext {
+  /** Which menu this is; 0 when there is none. */
+  serial: number;
   kind: PopupKind | null;
   payload: unknown;
   lang: Lang;

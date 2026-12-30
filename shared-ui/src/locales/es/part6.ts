@@ -424,7 +424,7 @@ const part: Dictionary = {
   "Proje dosyası asıl görseli ve karartmaların altını içerir. Paylaşmak için başka biçim seçin.": "El proyecto contiene la imagen original y lo tachado. Para compartir, elija otro formato.",
   "Kaydır": "Desplazar",
   "Kırp": "Recortar",
-  "Silgi": "Borrador",
+  "Silgi": "Goma",
   "Fosforlu kalem": "Resaltador",
   "Çizgi": "Línea",
   "Çift ok": "Flecha doble",

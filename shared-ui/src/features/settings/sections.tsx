@@ -9,6 +9,7 @@ import { UsbKey } from '../../components/UsbKey';
 import { Button } from '../../components/ui';
 import { AppearanceSetting, SceneSetting, WallpaperSetting } from '../appearance/AppearanceSetting';
 import { LayoutPicker } from '../appearance/LayoutPicker';
+import { SavedLayouts } from '../appearance/SavedLayouts';
 import { bridge } from '../../lib/bridge';
 import { mark, tx } from '../../lib/lang';
 import type { Settings } from '../../lib/types';
@@ -144,6 +145,7 @@ export const SECTIONS: Section[] = [
       {
         rows: [
           { kind: 'custom', id: 'layouts', label: mark('Hazır düzen'), hint: mark('Sade Lykia, Yalın, Dengeli, Kompakt, Verimlilik, Odak'), render: () => <LayoutPicker /> },
+          { kind: 'custom', id: 'own_layouts', label: mark('Kendi düzenleriniz'), hint: mark('Çubuklar, düğmeler ve genişlikler saklanır; sayfalar ve sekmeler saklanmaz.'), render: () => <SavedLayouts /> },
         ],
       },
       {
@@ -163,6 +165,7 @@ export const SECTIONS: Section[] = [
           toggle('group_tabs', mark('Aynı siteyi grupla'), mark('Aynı sitenin sekmeleri renkli bir başlık altında toplanır')),
           toggle('tab_islands', mark('Grup öner'), mark('Aynı sayfadan üç ilgili sekme açılınca bir grupta toplamayı önerir')),
           toggle('restore_session', mark('Son sekmeleri geri aç'), mark('Kapalıyken yeni sekmede “Neredeydim?” kartıyla sorulur')),
+          toggle('ask_many_tabs', mark('Çok sekme açıkken kapatmadan önce sor'), mark('On veya daha çok sekme varken pencere kapanmadan önce bir kez sorulur; kilit ve panikte sorulmaz')),
           toggle('auto_duck', mark('Sesleri sırayla duyur'), mark('Yeni bir sekme ses çıkarınca diğerleri kısılır')),
           toggle('peek_alt_click', mark('Alt+tıklama ile önizle'), mark('Bağlantı, sayfanın üstünde geçici olarak açılır; sağ tık menüsünde de vardır')),
           toggle('mini_links', mark('Dış bağlantılar küçük pencerede'), mark('Başka programların KUZGUN’a verdiği adresler için; varsayılan tarayıcınız değişmez')),
@@ -219,6 +222,7 @@ export const SECTIONS: Section[] = [
             hint: mark('Kopyaladığınız parola, kart ve kod bu süre sonra panodan silinir'),
             options: () => [[0, tx('Hiç silinmesin')], [30, tx('{0} saniye', 30)], [300, tx('{0} dakika', 5)], [3600, tx('1 saat')], [7200, tx('{0} saat', 2)]],
           },
+          toggle('daily_rates', mark('Adres alanında döviz çevir'), mark('Döviz yazdığınızda Merkez Bankası’nın (TCMB) günlük kur listesini alır; yazdığınız gönderilmez')),
           toggle('clipboard_links', mark('Kopyalanan bağlantıyı öner'), mark('KUZGUN’a döndüğünüzde panodaki web adresini açmayı önerir')),
           toggle('parcel_card', mark('Kargo numarasını tanı'), mark('Panodaki kargo takip numarasını ana sayfada gösterir')),
         ],
@@ -240,7 +244,7 @@ export const SECTIONS: Section[] = [
         rows: [
           toggle('search_cockpit', mark('KUZGUN Arama'), mark('Google sonuçlarını reklamsız KUZGUN görünümünde gösterir (kapalıyken DuckDuckGo)')),
           toggle('cookie_banners', mark('Çerez kutularını reddet'), mark('Onay vermez; reddeder veya gizler')),
-          toggle('youtube_cleaner', mark('YouTube reklamlarını atla'), mark('Yeni açılan sayfalarda geçerli olur')),
+          toggle('youtube_cleaner', mark('YouTube reklamlarını atla'), mark('Atlanan reklamdan sonra YouTube videoyu birkaç saniye bekletebilir. Yeni açılan sayfalarda geçerli olur')),
         ],
       },
     ],
@@ -267,6 +271,7 @@ export const SECTIONS: Section[] = [
           toggle('link_preview_hover', mark('Beklerken de ön izle'), mark('Alt tuşu olmadan, imleci bağlantıda tutmak yeter'), (s) => !s.link_preview),
           toggle('form_recovery', mark('Yarım yazıları koru'), mark('Yenilenen sayfada yazınız geri gelir; parola ve kart hariç')),
           toggle('auto_pip', mark('Video sizinle gelsin'), mark('Sekme değiştirince sesli video küçük pencerede sürer; site izin vermezse söylenir')),
+          toggle('zoom_memory', mark('Yakınlaştırmayı hatırla'), mark('Bir sitede seçtiğiniz boyutu kasada saklar. Gizli ve tünelli sekmelerinki saklanmaz.')),
           toggle('video_memory', mark('Video hızını hatırla'), mark('Bir sitede seçtiğiniz oynatma hızını sonraki videolarda da kullanır')),
           toggle('change_highlight', mark('Yeni eklenenleri işaretle'), mark('Sık baktığınız sayfalarda son ziyaretten beri eklenen yazıları sarıya boyar'), (s) => !s.save_history),
           toggle('dictionary', mark('Çift tıklayınca anlamını göster'), mark('Sözcüğün anlamını yerel modelinizden alır; metin internete gitmez')),

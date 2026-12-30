@@ -44,6 +44,8 @@ let reportFailure: (() => void) | undefined;
 let coverer: Coverer | null = null;
 /** Addresses the user just entered and the shell has not acted on: tab id → where to, and from where. */
 const wishes = new Map<string, { url: string; from: string }>();
+/** Where the shell last said the page of a tab went. By the time it hears that back, the page may have gone on. */
+const heard = new Map<string, string>();
 
 /** Replace how the pages are covered. Done once, by `freeze.ts`. */
 export function installCoverer(next: Coverer): void {
@@ -65,12 +67,14 @@ export function buildSpecs(): PaneSpec[] {
     ...(t.space ? { space: t.space } : {}),
     rect: t.id === away ? AWAY_BOX : (t.id === raised ? all : covered) ? null : (rects.get(t.id) ?? null),
     ...(t.kept ? { kept: t.kept } : {}),
+    ...(heard.get(t.id) === t.url && !wishes.has(t.id) ? { heard: true } : {}),
   }));
 }
 
 // The registry closes missing IDs. Empty tabs cost no native slot,
 // while hidden pages with a URL must stay in the snapshot.
 const liveSpecs = () => buildSpecs().filter((s) => s.url);
+const keyOf = (specs: PaneSpec[]) => JSON.stringify(specs, (name, value: unknown) => (name === 'heard' ? undefined : value));
 
 async function flush(): Promise<void> {
   if (inflight) {
@@ -82,7 +86,8 @@ async function flush(): Promise<void> {
     do {
       dirty = false;
       const specs = liveSpecs();
-      const key = JSON.stringify(specs);
+      // Who an address came from changes nothing once it is known.
+      const key = keyOf(specs);
       if (key === lastSent || (exhausted && key === failedKey)) continue;
       if (failedKey !== key) exhausted = false;
       const sending = revision;
@@ -97,7 +102,7 @@ async function flush(): Promise<void> {
         if (revision !== sending) continue;
         // A repeated layout notification during the IPC call must not
         // replenish the retry budget. Only a different layout supersedes it.
-        if (dirty && JSON.stringify(liveSpecs()) !== key) continue;
+        if (dirty && keyOf(liveSpecs()) !== key) continue;
         dirty = false;
         if (failedKey === key) {
           exhausted = true;
@@ -146,7 +151,7 @@ export const panes = {
   setTabs(next: PaneTab[]): void {
     tabs = next;
     for (const id of [...rects.keys()]) if (!next.some((t) => t.id === id)) rects.delete(id);
-    for (const id of [...wishes.keys()]) if (!next.some((t) => t.id === id)) wishes.delete(id);
+    for (const known of [wishes, heard]) for (const id of [...known.keys()]) if (!next.some((t) => t.id === id)) known.delete(id);
     schedule();
   },
 
@@ -163,6 +168,7 @@ export const panes = {
     const wish = wishes.get(id);
     if (wish?.from === url) return true;
     wishes.delete(id);
+    heard.set(id, url);
     return false;
   },
 
@@ -250,6 +256,8 @@ export const panes = {
     failedKey = '';
     reportFailure = undefined;
     rects.clear();
+    wishes.clear();
+    heard.clear();
     suspended.clear();
     raised = null;
     tabs = [];

@@ -1,7 +1,8 @@
 import { folderTitle } from '../lib/reading';
 import { tx } from '../lib/lang';
-import { useState, type FormEvent, type MouseEvent } from 'react';
+import { useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { activeTab, useUI } from '../store';
+import { useKept, useReturn } from '../lib/places';
 import { matches } from '../lib/suggest';
 import { shortUrl } from '../lib/telemetry';
 import { bridge } from '../lib/bridge';
@@ -172,7 +173,7 @@ function Cards({ items, folders, editing }: { items: Bookmark[]; folders: string
             <EditForm bookmark={b} folders={folders} />
           </li>
         ) : (
-          <li key={b.id} className="relative overflow-hidden rounded-lg border border-line bg-surface hover:border-line-strong">
+          <li key={b.id} data-row={b.id} className="relative overflow-hidden rounded-lg border border-line bg-surface hover:border-line-strong">
             <button type="button" onClick={(e) => openUrl(b.url, e)} onAuxClick={(e) => openUrl(b.url, e)} className="block w-full cursor-pointer text-left">
               {b.cover ? (
                 <img src={b.cover} alt="" className="aspect-[8/5] w-full object-cover" />
@@ -201,9 +202,11 @@ export function BookmarksDrawer() {
   const data = useUI((s) => s.vault?.data);
   const editing = useUI((s) => s.editingBookmark);
   const tab = useUI(activeTab);
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useKept('bookmarks', 'query', '');
   const [folderName, setFolderName] = useState<string | null>(null);
-  const [cards, setCards] = useState(false);
+  const [cards, setCards] = useKept('bookmarks', 'cards', false);
+  const list = useRef<HTMLDivElement>(null);
+  useReturn('bookmarks', list);
 
   const bookmarks = data?.bookmarks ?? [];
   const folders = data?.folders ?? [];
@@ -263,7 +266,7 @@ export function BookmarksDrawer() {
         )}
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto p-1.5">
+      <div ref={list} className="min-h-0 flex-1 overflow-y-auto p-1.5">
         {groups.length === 0 ? (
           <Empty icon={<StarIcon width={24} height={24} />} title={query ? tx('Eşleşen yer imi yok') : tx('Henüz yer imi yok')}>
             {query ? tx('Farklı bir arama deneyin.') : tx('Adres çubuğundaki yıldıza veya Ctrl+D’ye basın. Yer imleri kasanızda şifreli saklanır.')}
@@ -274,7 +277,7 @@ export function BookmarksDrawer() {
               {g.name && <FolderHeader name={g.name} count={g.items.length} />}
               {cards ? <Cards items={g.items} folders={folders} editing={editing} /> : <ul>
                 {g.items.map((b) => (
-                  <li key={b.id}>
+                  <li key={b.id} data-row={b.id} className="rounded-[10px]">
                     {editing === b.id ? (
                       <EditForm bookmark={b} folders={folders} />
                     ) : (

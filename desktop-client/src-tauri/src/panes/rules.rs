@@ -40,6 +40,9 @@ pub struct PaneSpec {
     /// The latest [`PaneEvent::Kept`] mark the interface had heard of for this tab.
     #[serde(default)]
     pub kept: u32,
+    /// `url` is where the shell itself said the page went; the user did not ask for it.
+    #[serde(default)]
+    pub heard: bool,
 }
 
 /// Messages from panes to the UI.
@@ -61,13 +64,23 @@ pub enum PaneEvent {
     Shortcut { id: String, action: Shortcut },
     /// A user-initiated popup / `target=_blank` link.
     /// `behind`: asked for with the middle button or Ctrl, so the page in front stays there.
-    OpenTab { id: String, url: String, behind: bool },
+    /// `window`: the id of the tab that is to be the window the page opened, and stays tied to it.
+    OpenTab {
+        id: String,
+        url: String,
+        behind: bool,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        window: Option<String>,
+    },
     /// The document finished loading.
     Loaded { id: String },
     /// The colour the page names for browser chrome, as #RRGGBB; `None` when it names none.
     Tint { id: String, color: Option<String> },
     /// A network-level failure (`dns`, `connect`, `timeout`, `offline`, `certificate`, `engine`).
-    LoadError { id: String, url: String, code: String },
+    /// `form`: the page was asked for by sending one, so asking again sends it again.
+    LoadError { id: String, url: String, code: String, form: bool },
+    /// The page was to be loaded again, but a form led to it: that would send it a second time. Nothing was done.
+    Resend { id: String },
     /// The address imitates another site; nothing was requested.
     Lookalike { id: String, url: String, shown: String, imitates: Option<String> },
     /// An unencrypted page was held back on an open network.
@@ -110,9 +123,9 @@ pub enum PaneEvent {
     /// The process that draws this page ended (`frozen: false`) or stopped answering (`frozen: true`).
     /// Only this tab is affected; the engine keeps every other page running. `gone`: the tab's own engine ended
     /// (an account or a tunnel has one), so its webview is of no more use.
-    Crashed { id: String, frozen: bool, gone: bool },
-    /// The page was made larger or smaller.
-    Zoom { id: String, percent: u16 },
+    Crashed { id: String, frozen: bool, gone: bool, form: bool },
+    /// The page is drawn larger or smaller now; `chosen` by the user just now, not remembered from before.
+    Zoom { id: String, percent: u16, chosen: bool },
 }
 
 /// How the id of a page shown above another one starts.
@@ -400,8 +413,9 @@ pub fn plan(existing: &HashMap<String, PaneEntry>, specs: &[PaneSpec], fallback:
                 create(&mut ops);
             }
             Some(e) => {
-                // A wish sent before the interface heard of a download would start it again.
-                let late = s.kept < e.kept;
+                // A wish sent before the interface heard of a download would start it again. An address the page was
+                // only passing through (a sign-in comes back over one that is good for a single use) is no wish at all.
+                let late = s.kept < e.kept || s.heard;
                 if !late && s.url != e.url && e.blocked.as_deref() != Some(s.url.as_str()) {
                     ops.push(Op::Navigate { id: s.id.clone(), url: s.url.clone() });
                 }

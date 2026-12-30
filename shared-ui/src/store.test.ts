@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bridge } from './lib/bridge';
 import { makeTab, MAX_LIVE_PAGES, resetUIForTests, SESSION_DELAY_MS, useUI, VISIT_DELAY_MS } from './store';
+import { busyPage } from './store/model';
 import { makeVault, resetBridgeMock, STATS, NO_UPDATE } from './test/bridgeMock';
 import type { ShieldEvent } from './lib/types';
 
@@ -340,6 +341,23 @@ describe('native page events', () => {
     const [, , popup] = useUI.getState().tabs;
     expect(popup).toMatchObject({ url: 'https://pop.example/', isPrivate: true });
     expect(useUI.getState().activeTabId).toBe(popup!.id);
+  });
+
+  it('a window a page opened becomes the tab the shell waits for, keeps its page awake, and goes back to it', () => {
+    seed();
+    const ui = () => useUI.getState();
+    ui().selectTab('a');
+    ui().applyPaneEvent({ kind: 'open_tab', id: 'a', url: 'https://giris.example/', window: 'w1' });
+    expect(ui().activeTabId).toBe('w1');
+    expect(tabOf('w1')).toMatchObject({ popup: true, from: 'a', url: 'https://giris.example/' });
+    expect(busyPage(tabOf('a'), [])).toBe(true);
+    ui().applyPaneEvent({ kind: 'gesture', id: 'w1', gesture: 'close' });
+    expect(ui().activeTabId).toBe('a');
+    expect(busyPage(tabOf('a'), [])).toBe(false);
+    // A sign-in that is over is not a page to come back to.
+    const n = ui().tabs.length;
+    ui().reopenTab();
+    expect(ui().tabs).toHaveLength(n);
   });
 
   it('links pressed with the middle button open behind the page, in the order they were pressed', () => {

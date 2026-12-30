@@ -281,7 +281,7 @@ const part: Dictionary = {
   "Sayfalardaki mavi ışığı azaltır": "Снижает синий свет на страницах",
   "Kapalı": "Выкл.",
   "Hafif": "Слабо",
-  "Orta": "Средне",
+  "Orta": "Средний",
   "Güçlü": "Сильно",
   "Dijital gün batımı": "Цифровой закат",
   "Sesleri sırayla duyur": "Звук по очереди",

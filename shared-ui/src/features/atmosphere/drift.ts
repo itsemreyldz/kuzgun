@@ -18,11 +18,16 @@ interface Kind {
   spin: number;
   light: readonly string[];
   dark: readonly string[];
+  /** What a click on the empty page does in the game: leaves whirl around it, petals rise on a breeze. */
+  play: 'whirl' | 'rise';
   /** Its outline in a 40 × 40 box, stalk down. */
   shape: (g: CanvasRenderingContext2D) => void;
 }
 
+const PLAY = 1.5;
+
 const leaf: Kind = {
+  play: 'whirl',
   most: 40,
   size: [13, 27],
   fall: 38,
@@ -36,6 +41,7 @@ const leaf: Kind = {
   },
 };
 const petal: Kind = {
+  play: 'rise',
   most: 54,
   size: [8, 16],
   fall: 27,
@@ -54,6 +60,7 @@ const petal: Kind = {
 function drift(world: World, kind: Kind): Effect & { leaves: () => Leaf[] } {
   let leaves: Leaf[] = [];
   let clock = 0;
+  let game: { x: number; y: number; left: number } | null = null;
   let stamps: HTMLCanvasElement[] | null = null;
   const fresh = (anywhere: boolean): Leaf => ({
     x: between(world, -60, world.w + 60),
@@ -78,8 +85,13 @@ function drift(world: World, kind: Kind): Effect & { leaves: () => Leaf[] } {
     count: () => leaves.length,
     leaves: () => leaves,
     resize,
+    recolour: () => (stamps = null),
+    press(x, y) {
+      if (world.play) game = { x, y, left: PLAY };
+    },
     step(dt) {
       clock += dt;
+      if (game && (game.left -= dt) <= 0) game = null;
       const p = world.pointer;
       const speed = speedOf(p);
       const gust = world.wind * 110 + Math.sin(clock * 0.37) * 16;
@@ -102,6 +114,18 @@ function drift(world: World, kind: Kind): Effect & { leaves: () => Leaf[] } {
             l.vy += (p.vy / speed + (dy / away) * 0.6) * push;
             l.spin = Math.max(-6, Math.min(6, l.spin + (dx * p.vy - dy * p.vx) * 0.00002));
           }
+        }
+        if (game) {
+          const dx = l.x - game.x;
+          const dy = l.y - game.y;
+          const far = Math.hypot(dx, dy) || 1;
+          const pull = Math.max(0, 1 - far / 340) * (game.left / PLAY) * dt;
+          if (kind.play === 'whirl') {
+            // Round and a little inwards, so that they gather before they scatter.
+            l.vx += (-dy / far - (dx / far) * 0.45) * pull * 1500;
+            l.vy += (dx / far - (dy / far) * 0.45) * pull * 1500;
+          } else l.vy -= pull * 1250;
+          l.spin += pull * 9;
         }
         l.spin += (Math.sign(l.spin || 1) * kind.spin * 0.5 - l.spin) * dt * 0.5;
         l.x += l.vx * world.speed * dt;

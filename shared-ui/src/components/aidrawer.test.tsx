@@ -91,6 +91,13 @@ describe('local assistant panel', () => {
     await waitFor(() => expect(b.notesAddPage).toHaveBeenCalledWith('https://a.example/', 'a', 'sonra oku'));
   });
 
+  it('has no room for a note on a page in a private tab', () => {
+    unlocked([{ ...tab('a'), isPrivate: true }]);
+    render(<AiDrawer />);
+    expect(screen.queryByRole('textbox', { name: 'Sayfa notu' })).toBeNull();
+    expect(screen.getByText('Gizli sekmeden kalıcı kayıt yapılmaz.')).toBeTruthy();
+  });
+
   it('forgets conversations and answers when the vault locks', async () => {
     unlocked([tab('a')]);
     useAi.setState({ answer: { tabId: 'a', title: 'Özet', text: 'x' }, chats: { a: { url: 'https://a.example/', turns: [] } } });
@@ -180,7 +187,7 @@ describe('on the page', () => {
 describe('clean sharing', () => {
   it('offers the cleaned link and says how to get a quote picture', async () => {
     unlocked([tab('a')]);
-    b.cleanLink.mockResolvedValue(['https://a.example/', 'cleaned']);
+    b.cleanLink.mockResolvedValue(['https://a.example/', 'cleaned', []]);
     await ui().shareSelection();
     expect(ui().tool).toEqual({ kind: 'share', quote: '', title: 'a', url: 'https://a.example/' });
     render(<ToolDialogs tool={ui().tool!} />);

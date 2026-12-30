@@ -17,6 +17,10 @@ const NAME = 'KUZGUN Kurulum Testi';
 const PROGRAM = 'kuzgun-kurulum-testi.exe';
 // Another number for another twin: what an earlier one left behind is not touched.
 const DATA = `com.kuzgun.installtest${process.env.KUZGUN_TWIN ?? ''}`;
+// The twin ties a file ending and a class of its own. One made with the real names takes them from the real KUZGUN when
+// it is removed: that happened, and vault files no longer opened by a double click.
+const ENDING = '.kuzgun-vault-testi';
+const CLASS = `${NAME} Vault`;
 const PASSWORD = 'Synthetic-Install!740';
 const PORT = 9347;
 
@@ -42,6 +46,12 @@ const shortcuts = () =>
   )
     .split(/\r?\n/)
     .filter(Boolean);
+/** What Windows opens a file with: the class of its ending and that class's command, in both places it can stand. */
+const tied = (ending, name) =>
+  ps(
+    `foreach ($h in 'HKCU','HKLM') { $c = (Get-ItemProperty -LiteralPath "\${h}:\\Software\\Classes\\${ending}" -ErrorAction SilentlyContinue).'(default)'; $o = (Get-ItemProperty -LiteralPath "\${h}:\\Software\\Classes\\${name}\\shell\\open\\command" -ErrorAction SilentlyContinue).'(default)'; "$h|$(Test-Path -LiteralPath "\${h}:\\Software\\Classes\\${ending}")|$c|$o" }; exit 0`,
+  );
+const real = tied('.kuzgun-vault', 'KUZGUN Vault');
 const run = (file, args) => {
   const r = spawnSync(file, args, { stdio: 'ignore', timeout: 120000, windowsVerbatimArguments: true });
   assert.equal(r.status, 0, `${basename(file)} ${args.join(' ')} ended with ${r.status}`);
@@ -89,6 +99,8 @@ try {
   const first = await until('uninstall entry', entry, { timeout: 20000 });
   exe = msi ? join(process.env.ProgramFiles, NAME, PROGRAM) : join(folder, PROGRAM);
   assert.ok(existsSync(exe), `program file at ${exe}`);
+  assert.equal(tied('.kuzgun-vault', 'KUZGUN Vault'), real, 'this twin ties the vault files of the real KUZGUN to itself: give it an ending of its own');
+  if (!msi) assert.ok(tied(ENDING, CLASS).includes(`HKCU|True|${CLASS}|"${exe}" "%1"`), `a vault file opens with it: ${tied(ENDING, CLASS)}`);
   say(`installed ${first.DisplayVersion}, ${shortcuts().length} shortcuts`);
 
   if (windowOnly) {
@@ -158,7 +170,10 @@ try {
 }
 assert.ok(!existsSync(exe), 'program file removed');
 assert.deepEqual(shortcuts(), [], 'shortcuts removed');
+assert.equal(tied('.kuzgun-vault', 'KUZGUN Vault'), real, 'the vault files of the real KUZGUN are tied as before');
+const leftTied = tied(ENDING, CLASS);
 say(`removed; program folder ${existsSync(dirname(exe)) ? 'left behind' : 'gone'}, vault ${existsSync(dataDirs[0]) ? 'kept for the user' : 'gone'}`);
 for (const dir of dataDirs) rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
 // The installer keeps the last folder there for a later installation, as it does for every product.
 ps(`Remove-Item 'HKCU:\\Software\\kuzgun\\${NAME}' -Recurse -ErrorAction SilentlyContinue; exit 0`);
+assert.ok(!/True/.test(leftTied), `its file ending is still tied to a class that is gone: ${leftTied}`);

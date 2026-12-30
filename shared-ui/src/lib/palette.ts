@@ -1,9 +1,9 @@
 // What the command palette searches, free of the store so the popup window can use it too.
 
 import { makeMatcher, nearly } from './suggest';
-import { tx } from './lang';
+import { mark, tx } from './lang';
 
-export type PaletteGroup = 'Açık sekmeler' | 'Yer imleri' | 'Geçmiş' | 'Kasa' | 'Komutlar' | 'Tema';
+export type PaletteGroup = 'Açık sekmeler' | 'Yer imleri' | 'Geçmiş' | 'Kasa' | 'Komutlar' | 'Ayarlar' | 'Tema';
 
 /** A row as the palette shows it: plain data, with nothing to run. */
 export interface PaletteRow {
@@ -17,6 +17,9 @@ export interface PaletteRow {
   /** Deletes something: only ever run by choosing it. */
   danger?: boolean;
 }
+
+/** What to try when nothing was found. */
+export const EXAMPLE = mark('Örnek: “indirilenler”, “karanlık mod”, “küçük ekran”');
 
 const LIMIT_PER_GROUP = 6;
 

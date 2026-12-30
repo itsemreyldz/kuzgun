@@ -58,6 +58,16 @@ describe('offline bag', () => {
   });
 });
 
+describe('a private tab', () => {
+  it('puts nothing into the bag, and says why', async () => {
+    unlocked([{ ...tab('a'), isPrivate: true }]);
+    b.bagList.mockResolvedValue([]);
+    render(<BagDrawer />);
+    expect(screen.getByRole('button', { name: 'Bu sayfayı çantaya kaydet' })).toBeDisabled();
+    expect(screen.getByText('Gizli sekmeden kalıcı kayıt yapılmaz.')).toBeInTheDocument();
+  });
+});
+
 describe('saved copy against the page now', () => {
   const copy: SnapshotMeta = { id: 'c1', url: 'https://a.example/', title: 'Yazı', saved_ms: 5, excerpt: 'İlk satır', bytes: 2048 };
 

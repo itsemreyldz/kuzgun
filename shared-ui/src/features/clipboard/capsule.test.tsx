@@ -4,7 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bridge } from '../../lib/bridge';
 import { makeTab, resetUIForTests, useUI } from '../../store';
 import { makeVault, resetBridgeMock } from '../../test/bridgeMock';
-import { ClipboardCapsule, copiedLink, forgetOffers } from './ClipboardCapsule';
+import { copiedLink } from '../../lib/copied';
+import { ClipboardCapsule, forgetOffers } from './ClipboardCapsule';
 
 vi.mock('../../lib/bridge', async () => (await import('../../test/bridgeMock')).bridgeModule);
 
@@ -67,5 +68,13 @@ describe('copied link capsule', () => {
     await comeBack();
     await waitFor(() => expect(bridge.clipboardRead).not.toHaveBeenCalled());
     expect(offer()).toBeNull();
+    // Asked for, it shows the address first, and only a web address.
+    await act(() => useUI.getState().openCopied());
+    expect(offer()).toHaveTextContent('https://b.example/');
+    act(() => useUI.setState({ copied: null }));
+    copy('javascript:alert(1)');
+    await act(() => useUI.getState().openCopied());
+    expect(offer()).toBeNull();
+    expect(useUI.getState().toast).toBe('Panoda açılacak bir web adresi yok.');
   });
 });

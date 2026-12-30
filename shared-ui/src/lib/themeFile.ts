@@ -1,8 +1,9 @@
 import { ATMOSPHERES, NO_ATMOSPHERE } from './atmosphere';
 import { isHexColor } from './color';
+import { NO_MOVES } from './moves';
 import { DEFAULT_THEME } from './theme';
 import { looksOf } from './themes';
-import type { AtmosphereChoice, Theme, WallpaperChoice } from './types';
+import type { AtmosphereChoice, Moves, Theme, WallpaperChoice } from './types';
 import { NO_WALLPAPER, WALLPAPERS } from './wallpapers';
 
 // A look as a file: a list of named choices, nothing else. It cannot carry styles, scripts or addresses, because only
@@ -25,7 +26,7 @@ const colour: Check = (v) => typeof v === 'string' && isHexColor(v);
 const among = (...values: string[]): Check => (v) => typeof v === 'string' && values.includes(v);
 const within = (low: number, high: number, whole = true): Check => (v) => typeof v === 'number' && v >= low && v <= high && (!whole || Number.isInteger(v));
 
-const FIELDS: Record<Exclude<keyof Theme, 'wallpaper' | 'atmosphere'>, Check> = {
+const FIELDS: Record<Exclude<keyof Theme, 'wallpaper' | 'atmosphere' | 'moves'>, Check> = {
   preset: (v) => looksOf('dark', v as Theme['preset']).some(([id]) => id === v),
   light_preset: (v) => looksOf('light', v as Theme['light_preset']).some(([id]) => id === v),
   mode: among('light', 'obsidian', 'system'),
@@ -59,6 +60,22 @@ const SCENE: Record<keyof AtmosphereChoice, Check> = {
   wind: within(-100, 100),
   touch: flag,
   play: flag,
+  pile: within(0, 100),
+  melt: within(0, 100),
+  grain: within(0, 100),
+  quality: among('auto', 'low', 'balanced', 'high'),
+};
+
+const MOVES: Record<keyof Moves, Check> = {
+  profile: among('', 'system', 'fast', 'custom'),
+  speed: within(50, 200),
+  distance: within(0, 200),
+  spring: within(0, 100),
+  light: within(0, 100),
+  tabs: flag,
+  panels: flag,
+  trace: flag,
+  veil: within(50, 150),
 };
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -88,5 +105,7 @@ export function readTheme(text: string): Theme | null {
   const theme = take(file.theme, FIELDS, DEFAULT_THEME);
   const wallpaper = file.theme.wallpaper === undefined ? NO_WALLPAPER : take(file.theme.wallpaper, PICTURE, NO_WALLPAPER);
   const atmosphere = file.theme.atmosphere === undefined ? NO_ATMOSPHERE : take(file.theme.atmosphere, SCENE, NO_ATMOSPHERE);
-  return theme && wallpaper && atmosphere && { ...theme, wallpaper, atmosphere };
+  // A file from before there were profiles means the word it holds.
+  const moves = file.theme.moves === undefined ? { ...NO_MOVES, profile: '' as const } : take(file.theme.moves, MOVES, NO_MOVES);
+  return theme && wallpaper && atmosphere && moves && { ...theme, wallpaper, atmosphere, moves };
 }

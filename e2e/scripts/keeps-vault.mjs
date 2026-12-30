@@ -54,9 +54,11 @@ try {
   console.log(`${from}: ${before.data.bookmarks.length} bookmarks, ${before.data.history.length} visits, ${before.logins.length} logins, ${before.notes.length} notes, ${Object.keys(before.data.settings).length} settings`);
   await swap(now);
   await sleep(1500);
-  const after = differ(before, await all());
+  const found = differ(before, await all());
+  // A setting this version has brought along is neither lost nor changed.
+  const after = found.filter((d) => !/: undefined → /.test(d));
   const here = await version();
-  console.log(`${from} → ${here}: ${after.length} difference(s)`, after.slice(0, 12));
+  console.log(`${from} → ${here}: ${after.length} difference(s), ${found.length - after.length} new setting(s)`, after.slice(0, 12));
   await swap(old);
   await sleep(1500);
   const back = differ(before, await all());

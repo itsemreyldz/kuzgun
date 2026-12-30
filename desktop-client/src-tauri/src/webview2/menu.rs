@@ -7,24 +7,37 @@ const HIDE: (&str, &str) = ("Bu öğeyi kalıcı gizle", "hide");
 const KEEP: (&str, &str) = ("Sepete ekle", "basket");
 const GLANCE: (&str, &str) = ("Önizle", "glance");
 const CLEAN: (&str, &str) = ("Temiz bağlantıyı kopyala", "clean");
+const TRANSLATE: (&str, &str) = ("Seçimi çevir", "translate");
 
-/// What was right-clicked, as something to keep: a link (`true`), a picture or the selection.
-unsafe fn clicked(args: &ICoreWebView2ContextMenuRequestedEventArgs) -> windows_core::Result<(String, bool)> {
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    Link,
+    Picture,
+    /// Marked text of the page itself.
+    Text,
+    /// Marked text of a field somebody types into, or nothing.
+    Other,
+}
+
+/// What was right-clicked, as something to keep.
+unsafe fn clicked(args: &ICoreWebView2ContextMenuRequestedEventArgs) -> windows_core::Result<(String, Kind)> {
     let target = args.ContextMenuTarget()?;
     let mut has = BOOL::default();
     target.HasLinkUri(&mut has)?;
     if has.as_bool() {
-        return Ok((wide_string(|p| target.LinkUri(p))?, true));
+        return Ok((wide_string(|p| target.LinkUri(p))?, Kind::Link));
     }
     target.HasSourceUri(&mut has)?;
     if has.as_bool() {
-        return Ok((wide_string(|p| target.SourceUri(p))?, false));
+        return Ok((wide_string(|p| target.SourceUri(p))?, Kind::Picture));
     }
     target.HasSelection(&mut has)?;
     if has.as_bool() {
-        return Ok((wide_string(|p| target.SelectionText(p))?, false));
+        let mut field = BOOL::default();
+        target.IsEditable(&mut field)?;
+        return Ok((wide_string(|p| target.SelectionText(p))?, if field.as_bool() { Kind::Other } else { Kind::Text }));
     }
-    Ok((String::new(), false))
+    Ok((String::new(), Kind::Other))
 }
 
 pub(super) unsafe fn page_menu(core: &ICoreWebView2, environment: &ICoreWebView2Environment, hooks: &Shared) -> windows_core::Result<()> {
@@ -38,11 +51,14 @@ pub(super) unsafe fn page_menu(core: &ICoreWebView2, environment: &ICoreWebView2
             let items = args.MenuItems()?;
             let mut count = 0u32;
             items.Count(&mut count)?;
-            let (value, link) = clicked(&args)?;
+            let (value, kind) = clicked(&args)?;
             let value: String = value.chars().take(20_000).collect();
             let mut entries: Vec<(&'static str, &str)> = Vec::new();
-            if link && panes::is_page_url(&value) {
+            if kind == Kind::Link && panes::is_page_url(&value) {
                 entries.extend([GLANCE, CLEAN]);
+            }
+            if kind == Kind::Text && !value.trim().is_empty() {
+                entries.push(TRANSLATE);
             }
             entries.push(HIDE);
             if !value.is_empty() {

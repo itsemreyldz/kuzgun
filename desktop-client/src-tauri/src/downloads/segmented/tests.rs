@@ -126,7 +126,7 @@ fn a_file_that_changed_meanwhile_is_not_stitched_together() {
     let (url, _) = serve(Manner { changed: true, ..Manner::default() });
     let found = probe(&agent(None), &url, &|_| true).unwrap();
     let (outcome, _) = fetch(&found, &scratch("changed").join("f.bin"));
-    assert_eq!(outcome, Outcome::Changed);
+    assert_eq!(outcome, Outcome::Failed(Why::Changed));
 }
 
 #[test]

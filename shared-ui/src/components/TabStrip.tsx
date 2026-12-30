@@ -1,6 +1,6 @@
 import { readLater } from '../lib/reading';
 import { tx, locale } from '../lib/lang';
-import { memo, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { memo, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react';
 import { hiddenIds, useUI, visibleIds } from '../store';
 import { hearing, useHeld } from '../store/audioDebounce';
 import { useHoverCard } from '../features/tabs/HoverCard';
@@ -10,7 +10,7 @@ import { BOOST_STEP, MAX_VOLUME } from '../lib/volume';
 import { spaceTunnel } from '../features/addons/tunnelRoute';
 import { toggleRule } from '../features/workspaces/SiteRules';
 import { hostKey } from '../lib/site';
-import { useFlip } from '../lib/flip';
+import { rowLength, showIn, tabsSliding, useFlip } from '../lib/flip';
 import { freshName, groupNames, groupTabs, MAX_GROUP_NAME, type TabGroup } from '../lib/groups';
 import { snoozeChoices } from '../lib/snooze';
 import { TAGS, tagOf } from '../lib/tags';
@@ -20,7 +20,7 @@ import { Menu, type MenuItem } from './Menu';
 import { Monogram } from './Monogram';
 import { IconButton } from './ui';
 import { openTabOverview } from './TabOverview';
-import { ActivityIcon, BackIcon, ForwardIcon, ClockIcon, CloseIcon, DownloadIcon, EditIcon, EyeOffIcon, GearIcon, GridIcon, MoonIcon, MuteIcon, NoteIcon, PinIcon, PlusIcon, SplitIcon, SyncIcon, VolumeIcon, GlobeIcon, RefreshIcon } from './icons';
+import { ActivityIcon, BackIcon, ForwardIcon, ClockIcon, CloseIcon, DownloadIcon, EditIcon, EyeOffIcon, GearIcon, GridIcon, LayersIcon, MoonIcon, MuteIcon, NoteIcon, PinIcon, PlusIcon, SplitIcon, SyncIcon, VolumeIcon, GlobeIcon, RefreshIcon } from './icons';
 import { sendTabToDevice } from '../features/mesh/drop';
 
 /** Minutes offered for a tab countdown. */
@@ -173,8 +173,11 @@ function GroupName({ name, onDone }: { name: string; onDone: () => void }) {
 }
 
 /** The whole of the open tab, not only its name: the key that closes it stands beside the name. */
-const openTab = (list: HTMLElement | null) => list?.querySelector('[aria-selected="true"]')?.closest('.kz-tab');
-const showOpenTab = (list: HTMLElement | null) => openTab(list)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+const openTab = (list: HTMLElement | null) => list?.querySelector('[aria-selected="true"]')?.closest<HTMLElement>('.kz-tab');
+function showOpenTab(list: HTMLElement | null): void {
+  const tab = openTab(list);
+  if (list && tab) showIn(list, tab);
+}
 
 /** `oneRow`: beside the address in the single line, where the buttons for new tabs have places of their own. */
 export function TabStrip({ vertical = false, oneRow = false }: { vertical?: boolean; oneRow?: boolean }) {
@@ -194,15 +197,22 @@ export function TabStrip({ vertical = false, oneRow = false }: { vertical?: bool
   const [narrow, setNarrow] = useState(false);
   const hover = useHoverCard(vertical);
   const list = useRef<HTMLDivElement>(null);
+  const dropped = useRef<string | null>(null);
+  // While tabs are closed with the pointer they keep their width, so the next one's key comes to where the pointer is.
+  const [held, setHeld] = useState<number | null>(null);
   const compact = vertical && narrow;
+  // Closing some other tab does not move the strip: the next one must come under the pointer, not the open one.
+  const before = useRef({ activeId, count: tabs.length });
+  const closedAnother = () => before.current.activeId === activeId && tabs.length < before.current.count;
   // Tabs that do not fit are one press away; asked again when the room or the tabs change.
   const [spilling, setSpilling] = useState(false);
   useEffect(() => {
     const node = list.current;
     if (!oneRow || !node) return;
+    const [still, room] = [closedAnother(), node.clientWidth];
     const look = () => {
-      setSpilling(node.scrollWidth > node.clientWidth + 1);
-      showOpenTab(node);
+      setSpilling(rowLength(node) > node.clientWidth + 1);
+      if (!still || node.clientWidth !== room) showOpenTab(node);
     };
     const observer = new ResizeObserver(look);
     observer.observe(node);
@@ -212,10 +222,11 @@ export function TabStrip({ vertical = false, oneRow = false }: { vertical?: bool
     look();
     return () => observer.disconnect();
   }, [oneRow, tabs.length, activeId]);
-  useFlip(list);
+  useFlip(list, dropped);
 
   useEffect(() => {
-    showOpenTab(list.current);
+    if (!closedAnother()) showOpenTab(list.current);
+    before.current = { activeId, count: tabs.length };
   }, [activeId, tabs.length]);
 
   const openMenu = (e: MouseEvent, id: string) => {
@@ -243,6 +254,11 @@ export function TabStrip({ vertical = false, oneRow = false }: { vertical?: bool
     else marks.clear();
     selectTab(next.dataset.tab);
     next.focus();
+  };
+
+  const hold = (tab: HTMLElement, id: string) => {
+    // The last one has no neighbour that could come under the pointer.
+    if (!vertical && tabs.at(-1)?.id !== id) setHeld(tab.offsetWidth);
   };
 
   const shown = visibleIds({ split, activeTabId: activeId });
@@ -363,6 +379,7 @@ export function TabStrip({ vertical = false, oneRow = false }: { vertical?: bool
         onDrop={(e) => {
           e.preventDefault();
           const moved = e.dataTransfer.getData('text/kuzgun-tab');
+          dropped.current = moved || null;
           if (moved) useUI.getState().moveTab(moved, t.id);
           useUI.getState().setDragTab(null);
         }}
@@ -374,10 +391,19 @@ export function TabStrip({ vertical = false, oneRow = false }: { vertical?: bool
         onMouseLeave={hover.leave}
         onClickCapture={(e) => {
           hover.close();
+          if ((e.target as HTMLElement).closest('[data-close]') && e.detail > 0) {
+            // The second press of a double click falls on a tab that has only just slid under it.
+            if (tabsSliding()) return e.stopPropagation();
+            hold(e.currentTarget, t.id);
+          }
           // Only a press on the tab itself chooses; its small keys keep their own meaning.
           if ((e.target as HTMLElement).closest('[role="tab"]') && marks.press(e, t.id)) e.stopPropagation();
         }}
-        onAuxClick={(e) => e.button === 1 && !t.pinned && closeTab(t.id)}
+        onAuxClick={(e) => {
+          if (e.button !== 1 || t.pinned || tabsSliding()) return;
+          hold(e.currentTarget, t.id);
+          closeTab(t.id);
+        }}
         className={`kz-tab kz-spot group flex items-stretch border-line ${edge} ${
           vertical ? 'h-9 shrink-0' : iconOnly ? 'w-10 shrink-0' : `w-[var(--kz-tab,208px)] shrink ${oneRow ? 'min-w-[104px]' : 'min-w-[120px]'}`
         } ${on ? 'kz-selected-tab' : shown.includes(t.id) ? 'bg-wash/[0.04]' : 'hover:bg-wash/[0.05]'}`}
@@ -437,6 +463,8 @@ export function TabStrip({ vertical = false, oneRow = false }: { vertical?: bool
         aria-label={tx('Sekmeler')}
         aria-orientation={vertical ? 'vertical' : 'horizontal'}
         onKeyDown={onKey}
+        onPointerLeave={() => setHeld(null)}
+        style={held ? ({ '--kz-tab': `${held}px` } as CSSProperties) : undefined}
         className={`no-scrollbar flex min-w-0 items-stretch ${vertical ? 'min-h-0 flex-1 flex-col overflow-y-auto' : 'overflow-x-auto'}`}
         data-no-ring
       >
@@ -496,7 +524,8 @@ export function TabStrip({ vertical = false, oneRow = false }: { vertical?: bool
           items={[
             { label: tx('Adını değiştir'), icon: <EditIcon width={14} height={14} />, run: () => setRenaming(groupMenu.name) },
             { label: folded.has(`own ${groupMenu.name}`) ? tx('Genişlet') : tx('Daralt'), run: () => toggleFold(`own ${groupMenu.name}`) },
-            { label: tx('Grubu dağıt'), separated: true, run: () => useUI.getState().ungroup(tabs.filter((t) => t.group === groupMenu.name).map((t) => t.id)) },
+            { label: tx('Grubu sakla ve kapat'), icon: <LayersIcon width={14} height={14} />, separated: true, disabled: !tabs.some((t) => t.group === groupMenu.name && t.url && !t.isPrivate), run: () => void useUI.getState().archiveGroup(groupMenu.name) },
+            { label: tx('Grubu dağıt'), run: () => useUI.getState().ungroup(tabs.filter((t) => t.group === groupMenu.name).map((t) => t.id)) },
           ]}
           onClose={() => setGroupMenu(null)}
         />

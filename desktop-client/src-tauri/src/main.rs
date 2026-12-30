@@ -75,6 +75,7 @@ mod mini;
 mod model_hub;
 mod nearby;
 mod network;
+mod notices;
 mod moving;
 mod panes;
 mod passkeys;
@@ -89,18 +90,21 @@ mod sandbox;
 mod sdk;
 mod shares;
 mod shelf;
+mod shell_icons;
 mod shortcuts;
 mod shred;
 mod site_control;
 mod small;
 mod tint;
 mod tools;
+mod trail;
 mod tray;
 mod vault_records;
 mod usage;
 mod usbkey;
 mod wall;
 mod capsules;
+mod clipboard;
 mod closing;
 mod comeback;
 mod everyday;
@@ -114,15 +118,14 @@ mod e2e;
 
 use downloads::{sha256_of, DownloadItem, DownloadState, Downloads};
 
-mod vault_commands;
-use vault_commands::*;
 mod page_commands;
-use page_commands::*;
 mod updates;
-use updates::*;
+mod vault_commands;
+use {page_commands::*, updates::*, vault_commands::*};
 mod window;
 use window::*;
 mod registry;
+mod rescue;
 use registry::*;
 
 const FIRST_CHECK_DELAY: Duration = Duration::from_secs(20);
@@ -485,14 +488,14 @@ fn single_instance(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri:
 }
 
 fn main() {
-    if guest::cleaned() {
+    if shell_icons::asked() || guest::cleaned() {
         return;
     }
     local_files::receive(std::env::args_os().map(|a| a.to_string_lossy().into_owned()), &std::env::current_dir().unwrap_or_default());
     single_instance(tauri::Builder::default())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
-        .plugin(tauri_plugin_notification::init())
+        .plugin(notices::init())
         .setup(|app| {
             let (home_dir, portable) = resolve_data_dir(app.handle())?;
             std::fs::create_dir_all(&home_dir)?;
@@ -505,6 +508,7 @@ fn main() {
             identity::begin(&data_dir, portable);
             health::watch_for_crashes(data_dir.clone());
             updates::note_version(&data_dir);
+            shell_icons::after_update(&data_dir, portable || guest);
             containers::tidy_at_start(&data_dir);
             if let Ok(code) = std::fs::read_to_string(data_dir.join(LANGUAGE_FILE)) {
                 core_vault::lang::set(code.trim());
@@ -570,7 +574,7 @@ fn main() {
             tauri::RunEvent::WindowEvent { label, event: tauri::WindowEvent::Destroyed, .. } if label == panes::MAIN_LABEL => {
                 extensions::close_popup(app);
                 launcher::close(app);
-                popup::close(app);
+                popup::end(app);
                 small::close(app);
             }
             tauri::RunEvent::WindowEvent { label, event: tauri::WindowEvent::Focused(true), .. } if label == panes::MAIN_LABEL => drawing::came_forward(app),

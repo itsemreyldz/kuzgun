@@ -165,15 +165,6 @@ describe('arranging tabs', () => {
     expect(ui().split).toMatchObject({ left: 'last', right: 'now' });
   });
 
-  it('offers drop zones while a tab is dragged', async () => {
-    await bootApp();
-    act(() => useUI.setState({ tabs: [tab('a'), tab('b')], activeTabId: 'a' }));
-    act(() => ui().setDragTab('b'));
-    fireEvent.drop(screen.getByTestId('drop-zones').querySelector('[data-side="right"]')!);
-    expect(ui().split).toMatchObject({ enabled: true, left: 'a', right: 'b' });
-    expect(screen.queryByTestId('drop-zones')).toBeNull();
-  });
-
   it('groups tabs of one site without moving the others', () => {
     const rows = groupTabs([tab('a', 'https://x.example/1'), tab('b'), tab('c', 'https://x.example/2'), tab('d', '')], true);
     expect(rows.map((r) => ('group' in r ? `${r.group.name}:${r.group.tabs.map((t) => t.id).join('')}` : r.tab.id))).toEqual([

@@ -1,13 +1,14 @@
 //! Power tools: QR bridge, OCR, forced dark mode, hardware
 //! profile, game mode and the network switch. Each one runs only when called.
 
-use crate::{gamer, ocr, panes, AppState, CmdError, CmdResult};
+use crate::{clipboard, gamer, ocr, panes, AppState, CmdError, CmdResult};
 use core_vault::{
     identity::{self, HardwareProfile},
 };
 use serde::Serialize;
 use std::path::PathBuf;
 use tauri::{AppHandle, Emitter, Manager, State};
+use zeroize::Zeroizing;
 
 const EVT_GAME: &str = "kuzgun://game";
 pub const MAX_CLIPBOARD_CHARS: usize = 100_000;
@@ -50,80 +51,13 @@ pub fn qr_code(text: String) -> CmdResult<QrMatrix> {
 
 // ───────────────────────────── clipboard ─────────────────────────────
 
-/// Test builds keep what would go to the clipboard in memory, so a test run never
-/// overwrites the user's clipboard.
-#[cfg(feature = "e2e")]
-use arboard as _;
-#[cfg(feature = "e2e")]
-pub static TEST_CLIPBOARD: parking_lot::Mutex<String> = parking_lot::Mutex::new(String::new());
-
-/// Lets a test read the clipboard after the process that wrote it has ended.
-#[cfg(feature = "e2e")]
-fn mirror_test_clipboard(text: &str) {
-    if let Some(path) = std::env::var_os("KUZGUN_E2E_CLIPBOARD_FILE") {
-        let _ = std::fs::write(path, text);
-    }
-}
-
-pub fn clipboard_set(text: &str) -> CmdResult<()> {
-    #[cfg(feature = "e2e")]
-    {
-        *TEST_CLIPBOARD.lock() = text.to_string();
-        mirror_test_clipboard(text);
-        Ok(())
-    }
-    #[cfg(not(feature = "e2e"))]
-    {
-        arboard::Clipboard::new()
-            .and_then(|mut c| c.set_text(text))
-            .map_err(|e| CmdError::new("io", e.to_string()))
-    }
-}
-
-/// A password or one-time code: kept out of Windows' clipboard history and cloud clipboard.
-pub fn clipboard_secret(text: &str) -> CmdResult<()> {
-    #[cfg(all(windows, not(feature = "e2e")))]
-    {
-        use arboard::SetExtWindows;
-        arboard::Clipboard::new()
-            .and_then(|mut c| c.set().exclude_from_history().exclude_from_cloud().text(text))
-            .map_err(|e| CmdError::new("io", e.to_string()))
-    }
-    #[cfg(not(all(windows, not(feature = "e2e"))))]
-    {
-        clipboard_set(text)
-    }
-}
-
-pub fn clipboard_text() -> Option<String> {
-    #[cfg(feature = "e2e")]
-    {
-        Some(TEST_CLIPBOARD.lock().clone())
-    }
-    #[cfg(not(feature = "e2e"))]
-    {
-        arboard::Clipboard::new().and_then(|mut c| c.get_text()).ok()
-    }
-}
-
-pub fn clipboard_clear() {
-    #[cfg(feature = "e2e")]
-    {
-        TEST_CLIPBOARD.lock().clear();
-        mirror_test_clipboard("");
-    }
-    #[cfg(not(feature = "e2e"))]
-    if let Ok(mut clipboard) = arboard::Clipboard::new() {
-        let _ = clipboard.clear();
-    }
-}
-
 #[tauri::command]
 pub async fn clipboard_write(app: AppHandle, text: String) -> CmdResult<()> {
     if text.chars().count() > MAX_CLIPBOARD_CHARS {
         return Err(CmdError::new("invalid_input", "text too long"));
     }
-    clipboard_set(&text)?;
+    let copy = Zeroizing::new(text.clone());
+    clipboard::apart(move || Ok(clipboard::set(&copy)?)).await?;
     crate::pagetools::own_copy(&app, &text);
     // The test build's clipboard is in memory: nothing announces a copy to it.
     #[cfg(feature = "e2e")]
@@ -320,7 +254,8 @@ pub async fn ocr_read(state: State<'_, AppState>, region: ocr::Region, copy: Opt
         })?;
     // The magic lens only translates; it leaves the clipboard alone.
     if copy.unwrap_or(true) && !text.trim().is_empty() {
-        clipboard_set(&text)?;
+        let copy = text.clone();
+        clipboard::apart(move || Ok(clipboard::set(&copy)?)).await?;
     }
     Ok(text)
 }
@@ -408,17 +343,36 @@ fn picture_kind(bytes: &[u8]) -> Option<&'static str> {
     }
 }
 
+#[derive(Serialize)]
+pub struct Shot {
+    image: String,
+    /// The page is taller than one picture may be: the rest is missing.
+    cut: bool,
+}
+
 /// The visible part of a page, or all of it, as a PNG without any metadata.
 #[tauri::command]
 pub async fn pane_screenshot(app: AppHandle, id: String, full: bool) -> CmdResult<String> {
-    let wv = page(&app, &id)?;
+    take(&app, &id, full).map(|shot| shot.image)
+}
+
+#[tauri::command]
+pub async fn pane_shot_page(app: AppHandle, id: String) -> CmdResult<Shot> {
+    take(&app, &id, true)
+}
+
+fn take(app: &AppHandle, id: &str, full: bool) -> CmdResult<Shot> {
+    let wv = page(app, id)?;
+    let mut cut = false;
     let mut params = serde_json::json!({ "format": "png" });
     if full {
         let metrics: serde_json::Value =
             serde_json::from_str(&devtools(&wv, "Page.getLayoutMetrics", "{}".into())?).map_err(CmdError::internal)?;
         let size = &metrics["cssContentSize"];
         let width = size["width"].as_f64().unwrap_or(0.0);
-        let height = size["height"].as_f64().unwrap_or(0.0).min(MAX_SHOT_HEIGHT);
+        let height = size["height"].as_f64().unwrap_or(0.0);
+        cut = height > MAX_SHOT_HEIGHT;
+        let height = height.min(MAX_SHOT_HEIGHT);
         if width >= 1.0 && height >= 1.0 {
             params["captureBeyondViewport"] = true.into();
             params["clip"] = serde_json::json!({ "x": 0, "y": 0, "width": width, "height": height, "scale": 1 });
@@ -426,13 +380,14 @@ pub async fn pane_screenshot(app: AppHandle, id: String, full: bool) -> CmdResul
     }
     let reply: serde_json::Value =
         serde_json::from_str(&devtools(&wv, "Page.captureScreenshot", params.to_string())?).map_err(CmdError::internal)?;
-    reply["data"].as_str().map(str::to_string).ok_or_else(|| CmdError::new("engine", "no picture was taken"))
+    let image = reply["data"].as_str().map(str::to_string).ok_or_else(|| CmdError::new("engine", "no picture was taken"))?;
+    Ok(Shot { image, cut })
 }
 
-/// The address to hand on, and whether tracking identifiers were taken off it.
+/// The address to hand on, whether tracking identifiers were taken off it, and which. Those in `keep` stay.
 #[tauri::command]
-pub fn clean_link(url: String) -> (String, core_vault::protect::LinkState) {
-    core_vault::protect::link_to_share(&url)
+pub fn clean_link(url: String, keep: Option<Vec<String>>) -> (String, core_vault::protect::LinkState, Vec<String>) {
+    core_vault::protect::link_to_share(&url, &keep.unwrap_or_default())
 }
 
 /// Save a picture made by the UI; nothing, if the user closed the window.

@@ -6,6 +6,8 @@
 //! saved by the engine. Taking it back closes the pages that used it, because nothing else is sure
 //! to stop a camera that is already running.
 
+pub(crate) mod elsewhere;
+
 use super::*;
 use crate::panes;
 use core_vault::{passwords::origin_of, privacy};

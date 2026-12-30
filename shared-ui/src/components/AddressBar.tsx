@@ -1,4 +1,4 @@
-import { useEffect, useRef, type CSSProperties, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { tx } from '../lib/lang';
 import { siteOf } from '../lib/site';
 import { activeTab, useUI } from '../store';
@@ -41,7 +41,7 @@ export function connectionOf(url: string): 'sealed' | 'open' | 'local' | null {
 export const CONNECTIONS = { sealed: () => tx('Şifreli bağlantı'), open: () => tx('Şifresiz bağlantı'), local: () => tx('Bu bilgisayardaki sayfa') };
 
 /** The same for a tab; nothing was sent for a page that did not open, so nothing is said of a connection. */
-export const connectionHere = (tab: Tab | undefined) => (!tab?.url || (tab.error && !['crashed', 'frozen'].includes(tab.error.code)) ? null : connectionOf(tab.url));
+export const connectionHere = (tab: Tab | undefined) => (!tab?.url || (tab.error && !['crashed', 'frozen', 'resend'].includes(tab.error.code)) ? null : connectionOf(tab.url));
 
 /** In the single line only the site itself rests in the middle; the whole address comes with the focus. */
 function RestingSite({ url, name, how }: { url: string; name?: string; how: ReturnType<typeof connectionOf> }) {
@@ -56,6 +56,20 @@ function RestingSite({ url, name, how }: { url: string; name?: string; how: Retu
       </span>
     </span>
   );
+}
+
+/** Whether this very page was kept just now; a page that was already kept says nothing when its tab comes forward. */
+function useKept(url: string, bookmarked: boolean): boolean {
+  const [kept, setKept] = useState('');
+  const before = useRef({ url, bookmarked });
+  // Before the next picture: the star is never seen full first.
+  useLayoutEffect(() => {
+    const was = before.current;
+    before.current = { url, bookmarked };
+    if (was.url === url && was.bookmarked !== bookmarked) setKept(bookmarked ? url : '');
+    else if (was.url !== url) setKept('');
+  }, [url, bookmarked]);
+  return !!kept && kept === url;
 }
 
 /** The address field: shield badge, suggestions from local data only, bookmark star. */
@@ -85,10 +99,12 @@ export function AddressBar({ style, oneRow = false }: { style?: CSSProperties; o
   const excepted = !!site && !!vault?.shield_exceptions.includes(site);
   const paused = useUI((s) => !!s.shieldPauses[site]);
   const protecting = shieldOn && !excepted && !paused;
-  const blockedHere = site ? events.filter((e) => siteOf(e.source) === site).length : 0;
+  // Every letter typed draws this anew, and an address costs something to take apart.
+  const blockedHere = useMemo(() => (site ? events.filter((e) => siteOf(e.source) === site).length : 0), [events, site]);
   const how = connectionHere(tab);
   const atRest = omni.field.value === (tab?.view ? `kuzgun://${tab.view}` : tab?.url);
   const bookmarked = !!tab?.url && !!vault?.bookmarks.some((b) => b.url === tab.url);
+  const kept = useKept(tab?.url ?? '', bookmarked);
 
   return (
     <div data-testid="address" className={`relative mx-auto w-full min-w-0 ${oneRow ? '' : 'max-w-2xl flex-1'}`} style={style}>
@@ -101,7 +117,7 @@ export function AddressBar({ style, oneRow = false }: { style?: CSSProperties; o
         data-resting={resting || undefined}
         data-one-row={oneRow || undefined}
         data-keys={!tab?.url ? 'none' : tab.zoom && !tab.error ? 'more' : undefined}
-        className="kz-address relative flex h-[34px] items-center gap-1 border pl-1 pr-1 transition-[border-color,box-shadow,background-color]"
+        className="kz-address relative flex h-[34px] items-center gap-1 border pl-1 pr-1"
       >
         <button
           type="button"
@@ -163,7 +179,7 @@ export function AddressBar({ style, oneRow = false }: { style?: CSSProperties; o
             onClick={() => void useUI.getState().bookmarkCurrent()}
             className={`grid h-[26px] w-[26px] shrink-0 cursor-pointer place-items-center rounded-[10px] hover:bg-wash/8 ${bookmarked ? 'text-accent' : 'text-ink-dim'}`}
           >
-            <StarIcon width={16} height={16} fill={bookmarked ? 'currentColor' : 'none'} />
+            <StarIcon width={16} height={16} fill={bookmarked ? 'currentColor' : 'none'} className={kept ? 'kz-kept' : undefined} />
           </button>
         )}
         {oneRow && tab?.url && (

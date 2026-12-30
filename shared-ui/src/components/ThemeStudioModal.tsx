@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Range } from '../features/appearance/choices';
 import { AtmospherePicker } from '../features/atmosphere/AtmospherePicker';
+import { useScene } from '../features/atmosphere/scene';
+import { HorizonLook } from '../features/appearance/HorizonLook';
 import { LookControls } from '../features/appearance/LookControls';
+import { SavedLooks } from '../features/appearance/SavedLooks';
+import { Feel } from '../features/motion/Feel';
 import { contrastRatio, isHexColor } from '../lib/color';
 import { tx } from '../lib/lang';
 import { applyTheme, DEFAULT_THEME, shownAccent, shownPalette } from '../lib/theme';
@@ -71,6 +75,8 @@ export function ThemeStudioModal() {
   const [draft, setDraft] = useState<Theme | null>(null);
   const [past, setPast] = useState<Theme[]>([]);
   const [saving, setSaving] = useState(false);
+  /** The look before the changes, for as long as its key is held. */
+  const [before, setBefore] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const [refused, setRefused] = useState(false);
 
@@ -84,8 +90,13 @@ export function ThemeStudioModal() {
 
   // Live preview while editing.
   useEffect(() => {
-    if (open && draft) applyTheme(draft);
-  }, [open, draft]);
+    if (open && draft) applyTheme(before && saved ? saved : draft);
+  }, [open, draft, before, saved]);
+  const scene = open ? ((before && saved ? saved : draft)?.atmosphere ?? null) : null;
+  useEffect(() => {
+    useScene.getState().preview(scene);
+    return () => useScene.getState().preview(null);
+  }, [scene]);
 
   const side = useSide(draft?.mode ?? 'system');
   if (!open || !draft) return null;
@@ -139,6 +150,9 @@ export function ThemeStudioModal() {
         <ColorRow min={3} label={tx('Tehlike / panik')} value={draft.ghost_accent} shown={draft.ghost_accent} on={palette.ground} onChange={(ghost_accent) => change({ ...draft, ghost_accent })} />
         <Range label={tx('Panel opaklığı')} value={Math.round(draft.glass_opacity * 100)} min={30} max={95} unit="%" onChange={(v) => change({ ...draft, glass_opacity: v / 100 })} />
         <Range label={tx('Panel bulanıklığı')} value={draft.glass_blur} min={0} max={48} unit=" px" onChange={(glass_blur) => change({ ...draft, glass_blur })} />
+        <Feel theme={draft} onChange={change} />
+        <HorizonLook draft={draft} side={side} onPick={change} />
+        <SavedLooks draft={draft} valid={valid} onPick={change} />
         <div className="py-3">
           <p className="mb-2 text-[13px] font-medium">{tx('Yeni sekmenin ortamı')}</p>
           <AtmospherePicker value={draft.atmosphere} onChange={(atmosphere) => change({ ...draft, atmosphere })} />
@@ -165,6 +179,21 @@ export function ThemeStudioModal() {
         </Button>
         <Button variant="quiet" onClick={() => change({ ...DEFAULT_THEME, wallpaper: draft.wallpaper })}>
           {tx('Varsayılana dön')}
+        </Button>
+        <Button
+          variant="quiet"
+          disabled={!dirty}
+          aria-pressed={before}
+          title={tx('Basılı tuttuğunuz sürece kayıtlı görünüm gösterilir')}
+          onPointerDown={() => setBefore(true)}
+          onPointerUp={() => setBefore(false)}
+          onPointerLeave={() => setBefore(false)}
+          onPointerCancel={() => setBefore(false)}
+          onKeyDown={(e) => (e.key === ' ' || e.key === 'Enter') && (e.preventDefault(), setBefore(true))}
+          onKeyUp={() => setBefore(false)}
+          onBlur={() => setBefore(false)}
+        >
+          {tx('Öncekini göster')}
         </Button>
         <span className="flex-1" />
         <Button variant="quiet" onClick={close}>

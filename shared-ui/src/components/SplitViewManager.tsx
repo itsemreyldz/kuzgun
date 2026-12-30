@@ -223,7 +223,7 @@ export function SplitViewManager() {
             className="h-6 max-w-[40%] cursor-pointer rounded border border-line bg-obsidian px-1 text-[11px] text-ink"
           >
             {tabs
-              .filter((t) => t.id !== left.id)
+              .filter((t) => t.id !== left.id && t.isPrivate === left.isPrivate)
               .map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.title}

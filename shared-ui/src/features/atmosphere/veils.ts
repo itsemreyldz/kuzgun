@@ -13,7 +13,9 @@ export function aurora(world: World): Effect {
   let sheet: HTMLCanvasElement | null = null;
   return {
     scale: 0.25,
-    opacity: (world.dark ? 0.44 : 0.5) * (0.4 + 0.6 * world.density),
+    get opacity() {
+      return (world.dark ? 0.44 : 0.5) * (0.4 + 0.6 * world.density);
+    },
     count: () => curtains.length * FOLDS,
     step(dt) {
       clock += dt * world.speed;

@@ -53,11 +53,12 @@
   background-color: var(--plate);
   border-top-color: transparent;
 }
+/* It changes at once, like the plate of the open tab. A shadow that fades is drawn by the page's own thread, and while that is
+   awake every tab under way is styled again in each picture: three quarters of what a new tab cost. */
 .kz-chrome .kz-address {
   background-color: var(--well);
   border-color: color-mix(in srgb, var(--kz-wash) 6%, transparent);
   border-radius: var(--kz-r-address);
-  transition-duration: var(--kz-short);
 }
 .kz-chrome .kz-address:hover:not(:focus-within) {
   border-color: var(--kz-line-strong);
@@ -314,7 +315,9 @@
   appearance: none;
   padding: 0;
   border: 0;
-  background: conic-gradient(from 90deg, #e5484d, #f5a623, #46a758, #0e9aa7, #345fe5, #a855c8, #e5484d);
+  /* conic-gradient(from 90deg, #e5484d, #f5a623, #46a758, #0e9aa7, #345fe5, #a855c8, #e5484d) as a finished picture: the engine
+     compiled a program for that gradient, and Settings stood still for a tenth of a second when it was first opened. */
+  background: url("data:image/webp;base64,UklGRm4FAABXRUJQVlA4WAoAAAAgAAAAUwAAUwAASUNDUMgBAAAAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADZWUDgggAMAAHAXAJ0BKlQAVAA+GQyEQaEEjmdaBABhKALEes/bHp344fkz8nde/uX4Q4jstfbhks9Z3i19TLnkvSf5GfAgbkAAr6G+v1qDmJws/7SlEUKYr6j3QP4FZWFA++mk0N0x+fY4x8maebObNAeXVmdHQWjiKec+0CQoZ1SdbZOquoY8Nce7awqqfw1f1/zK1txRoIn45kUOpmxKG/bAKb+SC6TfNcDwr/BAJRDW9MOeD68HOao4FW1GROT52AmEPmvIjytCIIAA/vRlJ3dgQV//tTE+6CHdbEe7PQF/+K6bCyMwF3xXRyaDlk4UWqg/JwC38wMPpfpjusunn2+Ccy0eg7UWNRAJbiKB50J3TW0N7obsqCg2TgToGvJ24c1hw7sMhBvqyfAIOLfHoZ/VhH6ZLm3AGzJTs3P6wSP18ieBm/ab4Xo/mK1p06t/ztmzRVO7FqsGoxzwRnYqdBV9fOfXSkIIbFjGnK7C0vZonmd0m6BRD+JJNzKiG7BCGJ1z9Xm+pOx4zACmi916Fo6KfyCqdB6CiFWZPkZ9RWIZQVPBEQWhVIFcIZS2ViuSfkWEQcqeQTDDdoyt8Ln26nnjTX591RuudjFG8Wmfl8f33TMuINr8Xve1LwPZINqNde/9yhR1FqD/zPh7zlZ07+Tb/r3BucQH+HpToXtfTtcEs/lzoQ/q7etBEXsZJLlAf53r3oDk9d7B+bLZWOiAvef4Yf1Sgl5T228b3xUOF/d1UoLI5oA33zsHIWBf5sfNSlLRttGz4e0Uk7MIDmNwx2o64oaezdAq1bh76o5mCe2QPDdvvND/w25qJhulBNYALOmdd1dzHPVa1JWnP41CP8C0AjuKJMBz1ZMCa0L+OCbKIC/WP3oc2lxbQHlAr5HEPZ1Ysl/6r56Aec1E9iHyS8A0sf/A3ge8C5OYWi+c+jxX1OH1+YYhCpdZafkdJKaOf5SCllh3SjFAY0wciE8Cf5S9+6Mrd59RlJ1YYWcM5DazOPTBSE1kSoav5kDcQts1+uMIi95xw47DU8+lcaEeEEdx1E59P2PnPhm6IUjDybwXiNtVO+7lOiLdRYyvnJDFRQtx1JTujZTGhLG0KCBz/uXaUL/JSwKjHYpZKoqRoCg5faejV+NjlweNvaZYANZyMvbkreQrwjMR5jD/zu/9x8uzEy0fBPcnxnlC74+kBC8sPHpgAAAA") 0 0 / 100% 100%;
 }
 .kz-color::-webkit-color-swatch {
   border: 0;

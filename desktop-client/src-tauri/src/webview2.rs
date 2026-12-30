@@ -40,7 +40,7 @@ use webview2_com::{
     IsDocumentPlayingAudioChangedEventHandler, IsMutedChangedEventHandler,
     Microsoft::Web::WebView2::Win32::*, NavigationCompletedEventHandler, NewWindowRequestedEventHandler,
     ProcessFailedEventHandler, StateChangedEventHandler, WebResourceRequestedEventHandler, GetProcessExtendedInfosCompletedHandler,
-    TrySuspendCompletedHandler, GetFaviconCompletedHandler,
+    TrySuspendCompletedHandler, GetFaviconCompletedHandler, WindowCloseRequestedEventHandler,
 };
 use windows::Win32::{
     System::Com::{IStream, STREAM_SEEK_SET},
@@ -49,14 +49,17 @@ use windows::Win32::{
 use windows_core::{Interface, BOOL, HSTRING, PWSTR};
 
 mod addons;
+pub mod brands;
 pub use addons::{Report, sync_extensions};
 mod transfers;
 use transfers::*;
 pub use transfers::{pause_download, release_download};
 mod everyday;
-pub use everyday::{find, forget_sizes, print, zoom, Zoom};
+pub mod form;
+pub use everyday::{find, forget_sizes, know_sizes, print, zoom, Zoom};
 mod certificate;
 pub use certificate::{certificate, Certificate};
+pub mod opened;
 mod pageops;
 use pageops::*;
 pub use pageops::{reload, title, empty, on_devtools_event, print_pdf, try_suspend, page_process, process_memory, set_muted, evaluate, devtools, set_force_dark, capture_png, set_memory_low, is_playing_audio, favicon, list_processes, prefer_light, process_time};
@@ -72,6 +75,8 @@ pub type Permit = Box<dyn Fn(crate::site_control::Want, &str) -> bool + Send>;
 /// What the hooks of one pane need from the shell.
 pub struct Hooks {
     pub id: String,
+    /// Whether a form led to the page in front.
+    pub form: form::Form,
     pub shield: Arc<Shield>,
     pub downloads: Arc<Downloads>,
     /// The page leaves nothing behind, and neither do its unfinished downloads.
@@ -177,25 +182,6 @@ fn resource_type(context: COREWEBVIEW2_WEB_RESOURCE_CONTEXT, url: &str, top: &st
     })
 }
 
-/// Network failures worth replacing with our own error screen. "Aborted" and
-/// "cancelled" are excluded: downloads and blocked navigations report those.
-fn load_error_code(status: COREWEBVIEW2_WEB_ERROR_STATUS) -> Option<&'static str> {
-    Some(match status {
-        COREWEBVIEW2_WEB_ERROR_STATUS_HOST_NAME_NOT_RESOLVED => "dns",
-        COREWEBVIEW2_WEB_ERROR_STATUS_CANNOT_CONNECT
-        | COREWEBVIEW2_WEB_ERROR_STATUS_SERVER_UNREACHABLE
-        | COREWEBVIEW2_WEB_ERROR_STATUS_CONNECTION_RESET => "connect",
-        COREWEBVIEW2_WEB_ERROR_STATUS_TIMEOUT => "timeout",
-        COREWEBVIEW2_WEB_ERROR_STATUS_DISCONNECTED => "offline",
-        COREWEBVIEW2_WEB_ERROR_STATUS_CERTIFICATE_COMMON_NAME_IS_INCORRECT
-        | COREWEBVIEW2_WEB_ERROR_STATUS_CERTIFICATE_EXPIRED
-        | COREWEBVIEW2_WEB_ERROR_STATUS_CERTIFICATE_IS_INVALID
-        | COREWEBVIEW2_WEB_ERROR_STATUS_CERTIFICATE_REVOKED
-        | COREWEBVIEW2_WEB_ERROR_STATUS_CLIENT_CERTIFICATE_CONTAINS_ERRORS => "certificate",
-        _ => return None,
-    })
-}
-
 /// Install every hook on a freshly created pane and then load `url`.
 pub fn attach_and_load(
     platform: &PlatformWebview,
@@ -215,6 +201,7 @@ pub fn attach_and_load(
         keyboard_and_focus(&controller, &core, &hooks)?;
         permissions(&core, false, Some(hooks.clone()))?;
         popups(&core, &hooks)?;
+        opened::closes_itself(&core, &hooks)?;
         downloads(&core, &hooks)?;
         load_state(&core, &hooks)?;
         sound(&core, &hooks)?;
@@ -223,8 +210,7 @@ pub fn attach_and_load(
         process_failed(&core, &hooks)?;
         page_menu(&core, &environment_version, &hooks)?;
         if let Some(profile) = &hooks.identity {
-            let version = wide_string(|p| environment_version.BrowserVersionString(p))?;
-            if let Some(params) = profile.user_agent_override(&version) {
+            if let Some(params) = profile.user_agent_override(brands::told()) {
                 core.CallDevToolsProtocolMethod(
                     &HSTRING::from("Emulation.setUserAgentOverride"),
                     &HSTRING::from(params),
@@ -242,10 +228,13 @@ pub fn attach_and_load(
                 let next = core.clone();
                 sync_extensions(&core, set, move |synced| {
                     report(synced);
-                    let _ = next.Navigate(&target);
+                    if !opened::give(&next, &hooks) {
+                        let _ = next.Navigate(&target);
+                    }
                 });
                 Ok(())
             }
+            None if opened::give(&core, &hooks) => Ok(()),
             None => core.Navigate(&target),
         }
     }
@@ -297,6 +286,9 @@ unsafe fn block_requests(core: &ICoreWebView2, env: ICoreWebView2Environment, ho
         let url = wide_string(|p| request.Uri(p))?;
         let mut context = COREWEBVIEW2_WEB_RESOURCE_CONTEXT::default();
         args.ResourceContext(&mut context)?;
+        if context == COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT {
+            hooks.form.requested(&url, &wide_string(|p| request.Method(p))?);
+        }
         let top = (hooks.top_url)();
         let Some(resource_type) = resource_type(context, &url, &top) else { return Ok(()) };
         let source_url = (!top.is_empty()).then_some(top.as_str());
@@ -344,6 +336,7 @@ unsafe fn keyboard_and_focus(
                 shortcuts::Pressed::Run(shortcut) => {
                     args.SetHandled(true)?;
                     match shortcut {
+                        Shortcut::Reload if keys.form.sent() => (keys.emit)(PaneEvent::Resend { id: keys.id.clone() }),
                         Shortcut::Reload => page.Reload()?,
                         Shortcut::Ghost => (keys.emit)(PaneEvent::Ghost),
                         action => (keys.emit)(PaneEvent::Shortcut { id: keys.id.clone(), action }),
@@ -378,7 +371,7 @@ unsafe fn popups(core: &ICoreWebView2, hooks: &Shared) -> windows_core::Result<(
     let hooks = hooks.clone();
     let mut token = 0i64;
     core.add_NewWindowRequested(
-        &NewWindowRequestedEventHandler::create(Box::new(move |_, args| {
+        &NewWindowRequestedEventHandler::create(Box::new(move |opener, args| {
             let Some(args) = args else { return Ok(()) };
             args.SetHandled(true)?;
             let mut user = BOOL::default();
@@ -393,7 +386,10 @@ unsafe fn popups(core: &ICoreWebView2, hooks: &Shared) -> windows_core::Result<(
             let middle = panes::take_middle(&hooks.id);
             let behind = middle || (user.as_bool() && held(0x11) && !held(0x10));
             match panes::popup_decision(&url, &top, user.as_bool() || middle, cfg!(debug_assertions), &hooks.shield) {
-                panes::Popup::OpenTab(url) => (hooks.emit)(PaneEvent::OpenTab { id: hooks.id.clone(), url, behind }),
+                panes::Popup::OpenTab(url) => {
+                    let window = if behind { None } else { opened::hold(opener, &args) };
+                    (hooks.emit)(PaneEvent::OpenTab { id: hooks.id.clone(), url, behind, window });
+                }
                 panes::Popup::Unsolicited => {
                     hooks.shield.report_external_block(Category::Ad, &url, Some(&top), "izinsiz açılır pencere");
                     (hooks.shield_changed)();
@@ -529,7 +525,7 @@ unsafe fn process_failed(core: &ICoreWebView2, hooks: &Shared) -> windows_core::
             note_failure(&args, kind, failed_part(kind));
             let gone = kind == COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED;
             if let Some(frozen) = lost_page(kind).or(gone.then_some(false)) {
-                (hooks.emit)(PaneEvent::Crashed { id: hooks.id.clone(), frozen, gone });
+                (hooks.emit)(PaneEvent::Crashed { id: hooks.id.clone(), frozen, gone, form: hooks.form.sent() });
             }
             Ok(())
         })),

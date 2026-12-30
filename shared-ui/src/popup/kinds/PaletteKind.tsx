@@ -1,9 +1,10 @@
+import { handMoved } from '../../lib/useMenuKeys';
 import { SearchIcon } from '../../components/icons';
 // The command palette, drawn in the popup window: search over rows it was given, report the one chosen.
 
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { tx } from '../../lib/lang';
-import { firstChoice, searchPalette, type PaletteRow } from '../../lib/palette';
+import { EXAMPLE, firstChoice, searchPalette, type PaletteRow } from '../../lib/palette';
 import { Kbd } from '../../components/ui';
 
 export default function PaletteKind({ rows, onChoose }: { rows: PaletteRow[]; onChoose: (id: string) => void }) {
@@ -51,7 +52,7 @@ export default function PaletteKind({ rows, onChoose }: { rows: PaletteRow[]; on
         className="h-12 shrink-0 border-b border-line bg-transparent pr-4 pl-11 text-sm outline-none placeholder:text-ink-faint"
       />
       <ul ref={list} id="palette-list" role="listbox" aria-label={tx('Sonuçlar')} className="min-h-0 flex-1 overflow-y-auto p-1">
-        {results.length === 0 && <li className="px-3 py-6 text-center text-xs text-ink-dim">{tx('Eşleşen sonuç yok.')}</li>}
+        {results.length === 0 && <li className="px-3 py-6 text-center text-xs text-ink-dim"><p>{tx('Eşleşen sonuç yok.')}</p><p className="mt-1">{tx(EXAMPLE)}</p></li>}
         {results.map((item, i) => (
           <li key={item.id} role="presentation">
             {item.group !== results[i - 1]?.group && (
@@ -64,7 +65,7 @@ export default function PaletteKind({ rows, onChoose }: { rows: PaletteRow[]; on
               role="option"
               aria-selected={i === index}
               onClick={() => onChoose(item.id)}
-              onMouseMove={() => index !== i && setIndex(i)}
+              onMouseMove={(e) => index !== i && handMoved(e) && setIndex(i)}
               className={`flex min-h-8 cursor-pointer items-center gap-3 rounded-md px-2.5 text-[13px] ${i === index ? 'bg-wash/[0.09]' : ''}`}
             >
               <span className="min-w-0 truncate">{item.title}</span>

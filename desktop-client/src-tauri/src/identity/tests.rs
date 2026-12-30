@@ -33,6 +33,59 @@ fn it_is_whole_on_the_screen_that_is_there() {
     assert_eq!(placed(rect(-1900, 10, 400, 225), rect(0, 0, 400, 225), second), rect(-1900, 10, 400, 225));
 }
 
+/// Taken in the middle of the screen, unless it says where.
+fn left(at: Rect, speed: (f32, f32)) -> Rect {
+    throw::landing(rect(700, 400, 400, 225), at, SCREEN, speed, 1.0)
+}
+
+#[test]
+fn it_lies_against_an_edge_it_was_left_close_to() {
+    let still = (0.0, 0.0);
+    assert_eq!(left(rect(1510, 805, 400, 225), still), rect(1520, 815, 400, 225));
+    assert_eq!(left(rect(-9, 300, 400, 225), still), rect(0, 300, 400, 225));
+    // Further away, or already there, nothing moves it. Half outside on purpose is a place too.
+    assert_eq!(left(rect(1400, 300, 400, 225), still), rect(1400, 300, 400, 225));
+    assert_eq!(left(rect(0, 815, 400, 225), still), rect(0, 815, 400, 225));
+    assert_eq!(left(rect(-150, 300, 400, 225), still), rect(-150, 300, 400, 225));
+}
+
+#[test]
+fn an_edge_lets_go_later_than_it_pulls() {
+    let (docked, free, at) = (rect(0, 300, 400, 225), rect(700, 300, 400, 225), rect(22, 300, 400, 225));
+    assert_eq!(throw::landing(docked, at, SCREEN, (0.0, 0.0), 1.0), docked);
+    assert_eq!(throw::landing(free, at, SCREEN, (0.0, 0.0), 1.0), at);
+    assert_eq!(throw::landing(docked, rect(30, 300, 400, 225), SCREEN, (0.0, 0.0), 1.0).left, 30);
+    // The same hand movement on a screen drawn twice as large.
+    assert_eq!(throw::landing(free, rect(30, 300, 400, 225), SCREEN, (0.0, 0.0), 2.0).left, 0);
+}
+
+#[test]
+fn thrown_it_goes_on_a_little_and_never_leaves_the_screen() {
+    assert_eq!(left(rect(700, 400, 400, 225), (1000.0, 0.0)), rect(785, 400, 400, 225));
+    // However fast the hand was, the way has an end.
+    assert_eq!(left(rect(700, 400, 400, 225), (90_000.0, 0.0)), rect(853, 400, 400, 225));
+    assert_eq!(left(rect(1450, 700, 400, 225), (1800.0, 1800.0)), rect(1520, 815, 400, 225));
+    assert_eq!(left(rect(60, 40, 400, 225), (-1800.0, -1800.0)), rect(0, 0, 400, 225));
+}
+
+#[test]
+fn only_a_hand_that_still_moves_throws() {
+    let moving = [(0, 0, 0), (40, 20, 0), (80, 60, 0), (120, 100, 0)];
+    assert_eq!(throw::speed(&moving, 125), (1000.0, 0.0));
+    // It stopped first; it was put down slowly; there is one piece of news only.
+    assert_eq!(throw::speed(&moving, 190), (0.0, 0.0));
+    assert_eq!(throw::speed(&[(0, 0, 0), (90, 9, 0)], 92), (0.0, 0.0));
+    assert_eq!(throw::speed(&moving[..1], 1), (0.0, 0.0));
+    assert_eq!(throw::speed(&[], 0), (0.0, 0.0));
+}
+
+#[test]
+fn the_way_ends_at_the_place_and_never_turns_back() {
+    let steps: Vec<f32> = (0..=20).map(|i| throw::gone(i as f32 * throw::WAY_MS / 20.0)).collect();
+    assert!(steps.windows(2).all(|w| w[0] <= w[1]) && steps[0] == 0.0 && steps[20] == 1.0);
+    assert_eq!(throw::gone(9999.0), 1.0);
+}
+
 #[test]
 fn what_is_kept_says_nothing_about_the_video() {
     let place = Place { at: Some([1, 2, 3, 4]), on_top: false };
