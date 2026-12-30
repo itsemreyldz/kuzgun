@@ -120,3 +120,19 @@ dosyası büyümüştü. Motorun ekran kartından yazılıma düştüğü varsay
 Olağan kipteki birikimi KUZGUN boşaltamaz: `ctfmon` Windows’undur, ona dokunulmaz; oturumu kapatınca boşalır.
 
 Ölçmek için: `KUZGUN_E2E_DRAWING=optimized node e2e/scripts/measure-text-input.mjs` (değişken yoksa Uyumluluk).
+
+## Menü penceresi saklanıyor (29 Aralık 2026) – uygulandı
+
+Her menü yeni bir pencere ve yeni bir WebView2 kuruyordu. 28–29 Aralık’ta bu, `ctfmon`’da menü başına yaklaşık 1,1 MB bırakıyordu. Bilgisayar yeniden
+başlatıldıktan sonra **aynı program** menü başına 0,003 MB, bir erişilebilirlik istemcisi çalıştıktan sonra 0,02–0,03 MB bıraktı. Artışı büyüten koşul bulunamadı;
+Windows dosyaları iki gün arasında değişmemişti. Aşağıdaki sayılar yeniden başlatmadan sonraki ölçümdür, önde duran pencereyle.
+
+| | Her menüye yeni pencere (100 menü) | Saklanan pencere (500 menü) |
+|---|---|---|
+| `ctfmon` | 9,3 → 12,2 MB | 12,3 → 12,3 MB |
+| Kabuğun tutamaçları | 366 → 498 | 385 → 406 |
+| Menünün çizilmesi, ortanca / p95 | 101 / 108 ms | 20 / 24 ms |
+| KUZGUN’un belleği, dinlendikten sonra | 248 → 271 MB | 281 → 265 MB |
+
+Bedeli: ilk menüden sonra bir arayüz süreci açık kalır (yaklaşık 35 MB, 7 pencere tutamacı); boşta işlemci kullanmaz. Bellek azalınca, kasa kilitlenince ve ana
+pencere kapanınca pencere yok edilir. Sayfa kendini boşaltıp boş kareyi göstermeden pencere saklanmaz; 200 ms içinde söylemezse yok edilir.

@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { notesProblems } from '../release.mjs';
 
 const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const json = (path) => JSON.parse(read(path));
@@ -58,4 +59,8 @@ test('taking KUZGUN off with its data also takes back what was offered to Window
   const user = hook.indexOf('SetShellVarContext current');
   assert.ok(machine >= 0 && machine < hook.indexOf('DeleteReg'));
   assert.ok(user > hook.lastIndexOf('DeleteReg') && user < hook.indexOf('FileExists'));
+});
+
+test('the notes of this version are ready, and short enough for the program to show whole', () => {
+  assert.deepEqual(notesProblems(read(`releases/${version}.md`).replaceAll('\r\n', '\n')), []);
 });

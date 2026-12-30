@@ -2,6 +2,40 @@
 
 What changed for the people who use KUZGUN. The full notes of a version, in Turkish and English, are in [`releases/`](releases/) and on its [release page](https://github.com/itsemreyldz/kuzgun/releases).
 
+## 3.2.0
+
+Full notes: [releases/3.2.0.md](releases/3.2.0.md)
+
+### Fixed
+- KUZGUN no longer closes when two of its cards look at the clipboard at once.
+- Locking the vault does not wait for a clipboard that another program holds.
+- A site sees the browser's own `Notification`, not a stand-in that said "granted" and swallowed what it was given.
+- A site is told what the engine says of itself, not the name of another browser with a version nobody released.
+- Menus open in a fifth of the time and leave no memory behind.
+- Opening a tab and changing tabs asks less of the computer, and a row with room for every tab no longer slides aside for a moment.
+- A skipped YouTube ad ends in one go, and its last picture does not stay on the screen.
+- The scene of a new tab goes on while it is seen, also behind KUZGUN's own menu and beside Settings.
+- A sign-in window of a site stays tied to its page, and an address on the way back is asked for once.
+- A form that did not reach its server is never sent again by itself.
+- The desktop shortcut shows the new icon after an update.
+- Removing KUZGUN after an update no longer leaves its vault files tied to a program that is gone.
+- What is known of a page goes with its tab, and the last message goes when the vault locks.
+- Nothing from a page in a private tab goes into the offline bag, the notes or a board.
+- A picture of a very long page says that only its first 16,000 pixels were taken.
+
+### Added
+- Seven motion profiles, also with numbers of your own.
+- Snow that piles, melts and can be built in; more scenes, and the example look Horizon.
+- The history of a tab, two tabs side by side, groups kept for later, and a way back for most recent actions.
+- Translation of marked text by your own model, listings by the square metre, notes tied to a moment of a video.
+- The small player glides on when it is thrown, and lies against a near edge.
+- A card that says why a page did not open, with a way to another browser.
+- The licences of the parts KUZGUN is made of, in every package.
+
+## 3.1.0
+
+Full notes: [releases/3.1.0.md](releases/3.1.0.md)
+
 ## 3.0.3
 
 Full notes: [releases/3.0.3.md](releases/3.0.3.md)
