@@ -116,6 +116,12 @@ describe('KUZGUN desktop — links', function () {
       await press(page, href, { button: 'right' });
       await sleep(400);
       await app.call('e2e_menu_pick', { id: idOf(page), action: 'clean' });
+      // What would go is shown before anything is copied; an address that stays whole asks nothing.
+      if (copied !== href) {
+        await until('the address without it', () => app.evaluate(`document.querySelector('[data-testid="clean-address"]')?.textContent.trim() === ${JSON.stringify(copied)}`), { timeout: 5000 });
+        assert.equal(await app.call('e2e_clipboard'), '', 'nothing was copied unasked');
+        await app.click('//*[@role="dialog"]//button[normalize-space()="Temiz bağlantıyı kopyala"]');
+      }
       await until(copied, async () => (await app.call('e2e_clipboard')) === copied, { timeout: 5000 });
     }
   });

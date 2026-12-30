@@ -105,10 +105,15 @@ pub fn process_memory(pid: u32) -> Option<u64> {
 }
 
 /// Load the page again through the engine, not through a script: a page whose process has
-/// ended cannot run one, and the engine starts a new process for it.
-pub fn reload(platform: &PlatformWebview) {
+/// ended cannot run one, and the engine starts a new process for it. False when that would send a form again without
+/// the user having said so (`sure`): the engine itself does not ask.
+pub fn reload(platform: &PlatformWebview, pane: &str, sure: bool) -> bool {
+    if !sure && form::sent(pane) {
+        return false;
+    }
     // SAFETY: called by `with_webview` on the owning thread.
     let _ = unsafe { platform.controller().CoreWebView2().and_then(|core| core.Reload()) };
+    true
 }
 
 /// Silence one tab (the others keep playing).
@@ -129,7 +134,7 @@ pub(super) unsafe fn load_state(core: &ICoreWebView2, hooks: &Shared) -> windows
     let first = Cell::new(true);
     // The navigation begun last: only its end says that the page stays.
     let latest = std::rc::Rc::new(Cell::new(0u64));
-    let begun = latest.clone();
+    let (begun, going) = (latest.clone(), hooks.clone());
     let mut token = 0i64;
     core.add_NavigationStarting(
         &webview2_com::NavigationStartingEventHandler::create(Box::new(move |_, args| {
@@ -137,6 +142,7 @@ pub(super) unsafe fn load_state(core: &ICoreWebView2, hooks: &Shared) -> windows
             let mut id = 0;
             args.NavigationId(&mut id)?;
             begun.set(id);
+            going.form.begun(&wide_string(|p| args.Uri(p))?);
             Ok(())
         })),
         &mut token,
@@ -154,12 +160,16 @@ pub(super) unsafe fn load_state(core: &ICoreWebView2, hooks: &Shared) -> windows
             let mut status = COREWEBVIEW2_WEB_ERROR_STATUS::default();
             args.WebErrorStatus(&mut status)?;
             match load_error_code(status).filter(|_| !ok.as_bool()) {
-                Some(code) => (hooks.emit)(PaneEvent::LoadError { id: hooks.id.clone(), url, code: code.into() }),
+                Some(code) => (hooks.emit)(PaneEvent::LoadError { id: hooks.id.clone(), url, code: code.into(), form: hooks.form.sent() }),
+                None if !ok.as_bool() && status == COREWEBVIEW2_WEB_ERROR_STATUS_UNKNOWN && answered(&args) == Some(0) => ask_why(&webview, &hooks, url)?,
                 None => (hooks.emit)(PaneEvent::Loaded { id: hooks.id.clone() }),
             }
             let mut id = 0;
             args.NavigationId(&mut id)?;
             if !ok.as_bool() && latest.get() == id {
+                if matches!(status, COREWEBVIEW2_WEB_ERROR_STATUS_OPERATION_CANCELED | COREWEBVIEW2_WEB_ERROR_STATUS_CONNECTION_ABORTED) {
+                    hooks.form.stayed();
+                }
                 (hooks.stayed)();
             }
             // Drop the about:blank entry so "back" never lands on an empty page.
@@ -174,6 +184,59 @@ pub(super) unsafe fn load_state(core: &ICoreWebView2, hooks: &Shared) -> windows
         })),
         &mut token,
     )
+}
+
+/// The number the server answered with; 0 when there was no answer.
+unsafe fn answered(args: &ICoreWebView2NavigationCompletedEventArgs) -> Option<i32> {
+    let mut code = 0;
+    args.cast::<ICoreWebView2NavigationCompletedEventArgs2>().ok()?.HttpStatusCode(&mut code).ok()?;
+    Some(code)
+}
+
+/// The engine calls even a refused connection "unknown". Its own error page, which stands there now, has the name.
+unsafe fn ask_why(webview: &ICoreWebView2, hooks: &Shared, url: String) -> windows_core::Result<()> {
+    let hooks = hooks.clone();
+    let told = ExecuteScriptCompletedHandler::create(Box::new(move |_, json| {
+        let id = hooks.id.clone();
+        (hooks.emit)(match named(json.trim_matches('"')) {
+            Some(code) => PaneEvent::LoadError { id, url: url.clone(), code: code.into(), form: hooks.form.sent() },
+            None => PaneEvent::Loaded { id },
+        });
+        Ok(())
+    }));
+    webview.ExecuteScript(&HSTRING::from("String(globalThis.loadTimeDataRaw?.errorCode ?? '')"), &told)
+}
+
+/// Network failures worth replacing with our own error screen. "Aborted" and
+/// "cancelled" are excluded: downloads and blocked navigations report those.
+fn load_error_code(status: COREWEBVIEW2_WEB_ERROR_STATUS) -> Option<&'static str> {
+    Some(match status {
+        COREWEBVIEW2_WEB_ERROR_STATUS_HOST_NAME_NOT_RESOLVED => "dns",
+        COREWEBVIEW2_WEB_ERROR_STATUS_CANNOT_CONNECT
+        | COREWEBVIEW2_WEB_ERROR_STATUS_SERVER_UNREACHABLE
+        | COREWEBVIEW2_WEB_ERROR_STATUS_CONNECTION_RESET => "connect",
+        COREWEBVIEW2_WEB_ERROR_STATUS_TIMEOUT => "timeout",
+        COREWEBVIEW2_WEB_ERROR_STATUS_DISCONNECTED => "offline",
+        COREWEBVIEW2_WEB_ERROR_STATUS_CERTIFICATE_COMMON_NAME_IS_INCORRECT
+        | COREWEBVIEW2_WEB_ERROR_STATUS_CERTIFICATE_EXPIRED
+        | COREWEBVIEW2_WEB_ERROR_STATUS_CERTIFICATE_IS_INVALID
+        | COREWEBVIEW2_WEB_ERROR_STATUS_CERTIFICATE_REVOKED
+        | COREWEBVIEW2_WEB_ERROR_STATUS_CLIENT_CERTIFICATE_CONTAINS_ERRORS => "certificate",
+        _ => return None,
+    })
+}
+
+/// Only what our own page can say better. A form that would be sent twice, or a port the engine never opens, stays with
+/// the engine's page, which knows how to ask.
+fn named(error: &str) -> Option<&'static str> {
+    Some(match error {
+        "ERR_CONNECTION_REFUSED" | "ERR_CONNECTION_FAILED" | "ERR_CONNECTION_RESET" | "ERR_CONNECTION_CLOSED" | "ERR_EMPTY_RESPONSE" | "ERR_ADDRESS_UNREACHABLE"
+        | "ERR_PROXY_CONNECTION_FAILED" | "ERR_TUNNEL_CONNECTION_FAILED" => "connect",
+        "ERR_CONNECTION_TIMED_OUT" | "ERR_TIMED_OUT" => "timeout",
+        "ERR_INTERNET_DISCONNECTED" => "offline",
+        "ERR_NAME_NOT_RESOLVED" => "dns",
+        _ => return None,
+    })
 }
 
 /// Run `script` in the page and send back its result as JSON.

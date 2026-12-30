@@ -102,7 +102,9 @@
     tellFrames();
   };
   window.addEventListener('message', (e) => {
-    if (!e.data || typeof e.data !== 'object') return;
+    if (!e.data || typeof e.data !== 'object' || !('kuzgunVolume' in e.data || 'kuzgunVolumeAsk' in e.data)) return;
+    // This one is ours, and this listener is the first: a page that waits for an answer from its frame gets only that.
+    e.stopImmediatePropagation();
     if (typeof e.data.kuzgunVolume === 'number' && e.source === window.parent && window.parent !== window) set(e.data.kuzgunVolume);
     else if (e.data.kuzgunVolumeAsk === true && factor !== 1 && e.source) e.source.postMessage({ kuzgunVolume: factor }, '*');
   });

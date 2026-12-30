@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CheckIcon, CopyIcon, GlobeIcon, NoteIcon } from '../../components/icons';
 import { IconButton } from '../../components/ui';
 import { bridge } from '../../lib/bridge';
+import { isPassing } from '../../lib/keeping';
 import { tx } from '../../lib/lang';
 import { hostOf } from '../../lib/url';
 import { useUI } from '../../store';
@@ -19,6 +20,7 @@ const say = (toast: string) => useUI.setState({ toast });
 /** Copy to the clipboard and save to the notes in the vault. */
 export function PanelActions({ title, text, url }: { title: string; text: string; url?: string }) {
   const [copied, setCopied] = useState(false);
+  const passing = useUI((s) => isPassing(s, url));
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
   if (!text) return null;
@@ -49,9 +51,11 @@ export function PanelActions({ title, text, url }: { title: string; text: string
       <IconButton label={copied ? tx('Kopyalandı') : tx('Panoya kopyala')} onClick={() => void copy()} className={copied ? '!text-accent' : ''}>
         {copied ? <CheckIcon width={16} height={16} /> : <CopyIcon width={16} height={16} />}
       </IconButton>
-      <IconButton label={tx('Notlara kaydet')} onClick={() => void save()}>
-        <NoteIcon width={16} height={16} />
-      </IconButton>
+      {!passing && (
+        <IconButton label={tx('Notlara kaydet')} onClick={() => void save()}>
+          <NoteIcon width={16} height={16} />
+        </IconButton>
+      )}
     </>
   );
 }

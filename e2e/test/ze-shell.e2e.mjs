@@ -170,6 +170,12 @@ describe('KUZGUN desktop — work spaces and background pages', function () {
   });
 
   it('offers a link copied elsewhere, without a page covering the offer', async () => {
+    // Off in a new vault: the clipboard is not looked at unasked.
+    assert.equal((await invoke('vault_snapshot')).data.settings.clipboard_links, false);
+    await palette('Ayarlar');
+    await (await findSetting('//div[normalize-space()="Kopyalanan bağlantıyı öner"]/../following-sibling::button')).click();
+    await until('it is kept', async () => (await invoke('vault_snapshot')).data.settings.clipboard_links);
+    await closeSettings();
     const page = await openTab(`${site.url}second`);
     const top = page.y;
     const copied = `${site.url}light`;
@@ -398,7 +404,8 @@ describe('KUZGUN desktop — work spaces and background pages', function () {
 
   it('speaks the chosen language, in the window and inside new pages, and remembers it', async () => {
     const choose = async (code) => {
-      const select = await $('[data-testid="language"]');
+      // Settings comes back to the part it was left in.
+      const select = await findSetting('[data-testid="language"]');
       await select.waitForDisplayed({ timeout: 5000 });
       await select.selectByAttribute('value', code);
     };

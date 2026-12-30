@@ -94,6 +94,21 @@ describe('KUZGUN desktop — screens at their edges', function () {
     await gone();
   });
 
+  it('Escape while a menu is still opening takes it away, whoever has the keyboard by then', async () => {
+    const button = '[aria-label="Diğer araçlar"]';
+    for (const wait of [0, 15, 40, 60, 70, 80, 90, 100, 150]) {
+      await app.evaluate(`document.querySelector('${button}').focus()`);
+      await app.click(button);
+      await sleep(wait);
+      // The key goes to the window that has the keyboard at this moment.
+      const inMenu = await popup('document.hasFocus()').catch(() => false);
+      await (inMenu ? popupKey('Escape') : key('Escape'));
+      await gone();
+      await until(`the keyboard is back after ${wait} ms`, () => app.evaluate(`document.activeElement?.getAttribute('aria-label') === 'Diğer araçlar'`), { timeout: 3000 });
+    }
+    assert.ok(await page(), 'the page is still there');
+  });
+
   it('nothing is left behind by opening and closing ten times in a hurry', async () => {
     for (let i = 0; i < 10; i++) {
       await app.click('[aria-label="Diğer araçlar"]');

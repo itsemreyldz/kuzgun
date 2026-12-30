@@ -9,8 +9,12 @@ use crate::panes;
 
 const EVT_PRESSURE: &str = "kuzgun://pressure";
 
-pub(crate) fn tell(app: &AppHandle) {
-    let _ = app.emit_to(panes::MAIN_LABEL, EVT_PRESSURE, ());
+/// `short`: memory has run low; otherwise it is plentiful again.
+pub(crate) fn tell(app: &AppHandle, short: bool) {
+    if short {
+        crate::popup::give_back(app);
+    }
+    let _ = app.emit_to(panes::MAIN_LABEL, EVT_PRESSURE, short);
 }
 
 /// Whether Windows says memory is short right now.
@@ -51,15 +55,17 @@ mod watch {
             unsafe { QueryMemoryResourceNotification(self.low, &mut state) }.is_ok() && state.as_bool()
         }
 
-        /// Calls `short` once each time memory runs low, not again until it was plentiful in between.
-        pub fn follow(&self, short: impl Fn()) {
+        /// Calls `say(true)` once each time memory runs low and `say(false)` when it is plentiful again; what lies
+        /// between the two is neither, so nothing goes back and forth.
+        pub fn follow(&self, say: impl Fn(bool)) {
             // SAFETY: the handles live as long as `self`.
             let wait = |handle| unsafe { WaitForSingleObject(handle, INFINITE) } == WAIT_OBJECT_0;
             while wait(self.low) {
-                short();
+                say(true);
                 if !wait(self.high) {
                     break;
                 }
+                say(false);
             }
         }
     }
@@ -82,7 +88,7 @@ pub(crate) fn start(app: &AppHandle) {
         let handle = app.clone();
         std::thread::spawn(move || {
             if let Ok(notices) = watch::Notices::new() {
-                notices.follow(|| tell(&handle));
+                notices.follow(|short| tell(&handle, short));
             }
         });
     }

@@ -1,7 +1,7 @@
 // Draws KUZGUN's own wallpapers as SVG: node scripts/wallpapers.mjs
 // Everything here is drawn by this file (no photograph, no outside picture), so a picture is a few KB,
 // sharp on every screen. Licence: that of the project. The choices show ready-made small copies (small/*.webp): drawing
-// thirteen whole pictures for thirteen thumbnails held the settings up for a third of a second.
+// every whole picture for a row of thumbnails held the settings up for a third of a second.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { draw as shoot } from './brand.mjs';
@@ -82,6 +82,16 @@ function lykia(c) {
   );
 }
 
+/** One calm line of light over layers of rock, and a single mark on it. */
+function horizon(c) {
+  const rock = [[1010, 120, 5, 41, 0.35], [1130, 150, 4, 17, 0.4], [1270, 170, 5, 29, 0.45], [1430, 180, 4, 7, 0.5]];
+  return svg(
+    linear('s', c.sky) + fading('g', c.glow, c.strength) + linear('h', [[0, c.line, 0], [0.32, c.line, 0.55], [0.62, c.line, 1], [0.86, c.line, 0.4], [1, c.line, 0]], [0, 0, 1, 0]) + fading('m', c.mark, 0.9),
+    full('url(#s)') + glow('g', 1560, 905, 1500, 420) + `<path d="M0 904H${W}V907H0Z" fill="url(#h)"/>` + glow('m', 1560, 905, 150, 34) + `<circle cx="1560" cy="905" r="6" fill="${c.mark}"/>` +
+      rock.map(([y, rough, teeth, seed, sharp], i) => `<path d="${ridge(seed, y, rough, teeth, sharp)}" fill="${c.rock[i]}"/>`).join(''),
+  );
+}
+
 const pictures = {
   'lykia-day': () => lykia({
     sky: [[0, '#CFE6EC'], [0.34, '#E9F2F0'], [0.6, '#FBF5EA']], sea: [[0, '#A9DDDC'], [0.3, '#5FC1C8'], [0.68, '#2A93AE'], [1, '#1C6F94']], mist: [[0, '#FBF5EA', 0], [0.42, '#FBF7EF', 0.75], [1, '#CDEBE8', 0]],
@@ -92,6 +102,12 @@ const pictures = {
     sky: [[0, '#0B1A33'], [0.32, '#1D3A5C'], [0.5, '#5A6684'], [0.6, '#C99A86']], sea: [[0, '#8A7F8F'], [0.22, '#33587A'], [0.6, '#123A5A'], [1, '#081E36']], mist: [[0, '#D9A48A', 0], [0.42, '#D8A58F', 0.5], [1, '#43617F', 0]],
     sun: '#F2B48C', sunStrength: 0.62, disc: '#FCE6CC', discR: 44, discY: 842, far: '#4B5C7B', mid: '#334A6A', near: '#1E3554', glint: '#F7D3B4',
     rockTop: '#3A4A66', rockFoot: '#101F37', litTop: '#6C6B80', litFoot: '#22334F', door: '#1B2A45', foot: '#0C1A2F', shallow: '#4E7E97', deep: '#04101F',
+  }),
+  'horizon-day': () => horizon({
+    sky: [[0, '#D9DDF3'], [0.34, '#E6E0F4'], [0.565, '#F8E9EC'], [0.6, '#EDE2F1'], [1, '#CFCBE6']], glow: '#FFF3E6', strength: 0.95, line: '#FFFFFF', mark: '#FFFFFF', rock: ['#C9C3E2', '#B1ABD2', '#9791BF', '#7D78AA'],
+  }),
+  'horizon-dusk': () => horizon({
+    sky: [[0, '#090E1F'], [0.3, '#131A36'], [0.5, '#2C2D57'], [0.565, '#6A5B8C'], [0.6, '#3A3560'], [1, '#12162C']], glow: '#C9A7D8', strength: 0.5, line: '#F3DCEB', mark: '#FFF6F0', rock: ['#2A2B52', '#1F2243', '#161A35', '#0E1226'],
   }),
   minimal: () => svg(linear('a', [[0, '#DDE4F3'], [1, '#B9C6E4']]) + fading('b', '#FFFFFF', 0.85), full('url(#a)') + glow('b', 700, 380, 1300, 900) + `<circle cx="1830" cy="980" r="430" fill="#8FA4D6" opacity=".34"/><path d="${filled([[-80, 1330], [700, 1270], [1500, 1360], [2640, 1230]])}" fill="#8397CB" opacity=".38"/>`),
   abstract: () => {

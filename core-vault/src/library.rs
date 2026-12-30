@@ -79,6 +79,9 @@ pub(crate) fn portable_settings(s: &Settings) -> Settings {
 
 /// Store new settings, noting the time if something that syncs changed.
 pub fn apply_settings(data: &mut VaultData, settings: Settings, now_ms: u64) {
+    if !settings.zoom_memory {
+        crate::sites::forget_zooms(data);
+    }
     if portable_settings(&settings) != portable_settings(&data.settings) {
         data.settings_updated_ms = now_ms;
     }

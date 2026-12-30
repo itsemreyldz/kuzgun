@@ -41,7 +41,7 @@ beforeEach(() => {
   b.updateTheme.mockImplementation(async (theme) => makeVault({ theme }));
   b.shieldCheck.mockResolvedValue({ action: 'allow' } as never);
   b.clipboardWrite.mockResolvedValue(undefined);
-  b.cleanLink.mockImplementation(async (url) => [url, 'plain']);
+  b.cleanLink.mockImplementation(async (url) => [url, 'plain', []]);
 });
 
 describe('only the page', () => {

@@ -4,6 +4,7 @@ import { keepPdf } from '../../features/studio/keptPdf';
 import { isLang, loadLanguage, tx } from '../../lib/lang';
 import { bridge, isNativeShell, toCmdError } from '../../lib/bridge';
 import { forgetOwnPicture } from '../../lib/ownPicture';
+import { forgetPlaces } from '../../lib/places';
 import { thumbs } from '../../lib/thumbs';
 import { errorText } from '../../i18n';
 import type { VaultView } from '../../lib/types';
@@ -225,6 +226,7 @@ export function sessionSlice(ctx: Context) {
       memo.settingsTurn++;
       memo.playOrder = [];
       memo.closed = [];
+      forgetPlaces();
       memo.visited.clear();
       memo.stay.clear();
       memo.noFloat.clear();
@@ -239,6 +241,12 @@ export function sessionSlice(ctx: Context) {
         ...closedOverlays,
         vault: null,
         phase: 'locked',
+        // The last message may name a page, and its way back would open one.
+        toast: null,
+        offer: null,
+        copied: null,
+        settingsSection: null,
+        settingsRow: null,
         calm: false,
         downloads: [],
         welcome: false,

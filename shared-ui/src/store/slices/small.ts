@@ -39,6 +39,10 @@ export function smallHeard(ctx: Context, ev: PaneEvent): boolean {
     case 'focus_held':
       change({ url: ev.url, title: titleFor(ev.url), failed: true });
       return true;
+    case 'resend':
+      // The question needs more room than this window has.
+      void get().keepSmall().then(() => get().applyPaneEvent(ev));
+      return true;
     case 'crashed':
       change({ failed: true });
       return true;

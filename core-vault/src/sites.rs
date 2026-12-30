@@ -25,6 +25,10 @@ pub struct SitePrefs {
     pub video_speed: u16,
     /// Preferred video quality (a player label such as "hd1080"); "" = automatic.
     pub video_quality: String,
+    /// The wheel over a playing video changes how loud it is.
+    pub volume_wheel: bool,
+    /// How large the user made the page, in percent; 0 is its own size.
+    pub zoom: u16,
     /// Hide feeds and recommendations (sites with a ready rule).
     pub focus: bool,
     /// Always draw the site dark.
@@ -36,7 +40,7 @@ pub struct SitePrefs {
 
 impl SitePrefs {
     fn is_empty(&self) -> bool {
-        self.hidden.is_empty() && self.font_scale == 0 && self.font.is_empty() && self.video_speed == 0 && self.video_quality.is_empty() && !self.focus && !self.dark && self.css.is_empty() && self.js.is_empty()
+        self.hidden.is_empty() && self.font_scale == 0 && self.font.is_empty() && self.video_speed == 0 && self.video_quality.is_empty() && self.zoom == 0 && !self.volume_wheel && !self.focus && !self.dark && self.css.is_empty() && self.js.is_empty()
     }
 }
 
@@ -110,6 +114,12 @@ fn safe_selector(selector: &str) -> bool {
         && !selector.chars().any(|c| matches!(c, '{' | '}' | '<' | ';' | '@') || c.is_control())
 }
 
+/// The user no longer wants sizes remembered: a site known for nothing else leaves the vault too.
+pub fn forget_zooms(data: &mut VaultData) {
+    data.sites.iter_mut().for_each(|s| s.zoom = 0);
+    data.sites.retain(|s| !s.is_empty());
+}
+
 /// Replace the preferences of `url`'s site; an empty record is removed.
 pub fn update(data: &mut VaultData, url: &str, change: impl FnOnce(&mut SitePrefs)) -> Result<SitePrefs> {
     let host = host_key(url).ok_or(Error::InvalidInput("not a web page"))?;
@@ -127,6 +137,9 @@ pub fn update(data: &mut VaultData, url: &str, change: impl FnOnce(&mut SitePref
     }
     if next.video_speed != 0 {
         next.video_speed = next.video_speed.clamp(25, 400);
+    }
+    if next.zoom != 0 {
+        next.zoom = next.zoom.clamp(25, 500);
     }
     if next.video_quality.len() > 16 || !next.video_quality.bytes().all(|b| b.is_ascii_alphanumeric()) {
         next.video_quality.clear();
@@ -208,5 +221,17 @@ alert(1)
         update(&mut data, url, |p| *p = SitePrefs::default()).unwrap();
         assert!(data.sites.is_empty());
         assert!(update(&mut data, "file:///c:/x", |_| {}).is_err());
+    }
+
+    #[test]
+    fn a_size_is_remembered_until_it_is_the_pages_own_or_no_longer_wanted() {
+        let mut data = VaultData::default();
+        update(&mut data, "https://www.a.example/x", |p| p.zoom = 125).unwrap();
+        update(&mut data, "https://b.example/", |p| (p.zoom, p.dark) = (9000, true)).unwrap();
+        assert_eq!((prefs(&data, "a.example").zoom, prefs(&data, "b.example").zoom), (125, 500));
+        update(&mut data, "https://a.example/", |p| p.zoom = 0).unwrap();
+        assert!(!data.sites.iter().any(|s| s.host == "a.example"), "nothing is left of a site at its own size");
+        forget_zooms(&mut data);
+        assert_eq!(data.sites.iter().map(|s| (s.host.as_str(), s.zoom, s.dark)).collect::<Vec<_>>(), [("b.example", 0, true)]);
     }
 }

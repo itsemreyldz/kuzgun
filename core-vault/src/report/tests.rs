@@ -100,3 +100,11 @@ fn what_windows_noted_about_another_program_is_left_alone() {
     let odd = event("Application Error", 1000, &["kuzgun-desktop.exe", "1", "1", r"C:\Users\ayse\kötü ad.dll", "1", "1", "ayse", "1", "1", "1", EXE]);
     assert_eq!(system_stop(&odd, EXE).unwrap().how, "crashed");
 }
+
+#[test]
+fn what_the_user_wrote_is_numbered_and_cleaned_like_the_rest() {
+    let said = steps("Yeni sekme aç\n\nhttps://bank.example/hesap?no=1 adresine git\nben@posta.example yaz\n\"gizli not\" görünür\n123456789 gir");
+    assert!(said.contains("1. Yeni sekme aç\n2. <address> adresine git\n3. <e-mail> yaz\n4. <text> görünür\n5. <number> gir\n"), "{said}");
+    assert_eq!(steps("  \n\n"), "");
+    assert_eq!(steps(&"adım\n".repeat(50)).lines().filter(|l| l.contains("adım")).count(), MAX_STEPS);
+}

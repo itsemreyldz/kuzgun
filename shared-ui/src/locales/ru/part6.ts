@@ -330,7 +330,7 @@ const part: Dictionary = {
   "{0} silinecek: {1}. Bu sitedeki oturumunuz kapanır, açık {2} sekme yeniden yüklenir.": "{0}: будет удалено — {1}. Вы выйдете из аккаунта, вкладок перезагрузится: {2}.",
   "Kamera": "Камера",
   "Mikrofon": "Микрофон",
-  "Konum": "Местоположение",
+  "Konum": "Расположение",
   "Panoyu okuma": "Чтение буфера обмена",
   "{0} saatine kadar": "До {0}",
   "{0} izni verildi: {1}. Sitede yeniden deneyin.": "{0}: разрешено, {1}. Повторите попытку на сайте.",

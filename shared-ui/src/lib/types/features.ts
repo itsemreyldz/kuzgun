@@ -145,6 +145,8 @@ export type ToolDialog =
   | { kind: 'compare' }
   | { kind: 'duplicates' }
   | { kind: 'qr'; text: string; selection: boolean }
+  | { kind: 'clean'; url: string }
+  | { kind: 'translate'; tab: string; text: string }
   | { kind: 'ocr'; image: string; lens?: string }
   | { kind: 'share'; quote: string; title: string; url: string }
   | { kind: 'shot'; image: string; name: string; region?: boolean }
@@ -184,6 +186,8 @@ export interface PaneSpec {
   rect: PaneRect | null;
   /** The latest `kept` mark heard for this tab. */
   kept?: number;
+  /** `url` is where the shell said the page went, not where the user wants it. */
+  heard?: boolean;
 }
 
 /** Same names as `Shortcut` in src-tauri/src/shortcuts.rs. */
@@ -218,8 +222,8 @@ export type PaneEvent =
   /** An element of the page went full screen, or left it. */
   | { kind: 'fullscreen'; id: string; on: boolean }
   /** The process that draws this page ended (`frozen: false`) or stopped answering (`frozen: true`). */
-  | { kind: 'crashed'; id: string; frozen: boolean; gone?: boolean }
-  | { kind: 'zoom'; id: string; percent: number }
+  | { kind: 'crashed'; id: string; frozen: boolean; gone?: boolean; form?: boolean }
+  | { kind: 'zoom'; id: string; percent: number; chosen?: boolean }
   | { kind: 'location'; id: string; url: string }
   | { kind: 'title'; id: string; title: string }
   /** The shield refused a navigation; `current` is what the pane still shows ('' = nothing). */
@@ -230,11 +234,13 @@ export type PaneEvent =
   | { kind: 'focus'; id: string }
   | { kind: 'shortcut'; id: string; action: ShortcutAction }
   /** `behind`: asked for with the middle button or Ctrl, so the page in front stays there. */
-  | { kind: 'open_tab'; id: string; url: string; behind?: boolean }
+  /** `window`: the page opened a window of its own; the tab with this id becomes it, and the two stay tied. */
+  | { kind: 'open_tab'; id: string; url: string; behind?: boolean; window?: string }
   | { kind: 'loaded'; id: string }
   /** The colour the page names for browser chrome (#RRGGBB), or null. */
   | { kind: 'tint'; id: string; color: string | null }
-  | { kind: 'load_error'; id: string; url: string; code: TabError['code'] }
+  | { kind: 'resend'; id: string }
+  | { kind: 'load_error'; id: string; url: string; code: TabError['code']; form?: boolean }
   | { kind: 'insecure'; id: string; url: string }
   | { kind: 'focus_held'; id: string; url: string }
   /** A site rule wants this address in another place; `current` is what the pane still shows ('' = nothing). */
@@ -254,7 +260,7 @@ export type PaneEvent =
   | { kind: 'word'; id: string; word: string; context: string; x: number; y: number }
   /** A copied payment address was swapped by other software; `held`: it has been put back. */
   | { kind: 'swapped'; id: string; address: string; held: boolean }
-  | { kind: 'menu'; id: string; action: 'hide' | 'basket' | 'glance' | 'clean'; value: string }
+  | { kind: 'menu'; id: string; action: 'hide' | 'basket' | 'glance' | 'clean' | 'translate'; value: string }
   /** The page asked for something it has no permission for, and was refused. */
   | { kind: 'asked'; id: string; url: string; what: import('./sites').Want }
   /** Escape was pressed in the preview's page. */
@@ -272,6 +278,8 @@ export interface MediaPlayer {
   duration: number;
   /** It is in the small player now. */
   out: boolean;
+  /** Protected against copying. */
+  locked?: boolean;
   src: string;
 }
 

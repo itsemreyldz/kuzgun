@@ -356,6 +356,9 @@ describe('tab strip', () => {
   });
 });
 
+/** A hand that moves the mouse, which `fireEvent.mouseMove` does not say. */
+const moved = () => Object.defineProperties(new MouseEvent('mousemove', { bubbles: true }), { movementX: { value: 1 }, movementY: { value: 0 } });
+
 describe('address bar', () => {
   const data = { bookmarks: [bm('1', 'İstanbul Haber', 'https://haber.example/')], history: [visit('https://docs.example/guide', 'Rehber')] };
 
@@ -375,9 +378,12 @@ describe('address bar', () => {
     fireEvent.mouseEnter(found!);
     fireEvent.mouseOver(found!);
     expect(typed).toHaveAttribute('aria-selected', 'true');
+    // Nor does the move of no distance that the engine reports when a line comes under the pointer.
     fireEvent.mouseMove(found!);
+    expect(typed).toHaveAttribute('aria-selected', 'true');
+    fireEvent(found!, moved());
     expect(found).toHaveAttribute('aria-selected', 'true');
-    fireEvent.mouseMove(typed!);
+    fireEvent(typed!, moved());
     await user.keyboard('{ArrowDown}{ArrowDown}');
     expect(typed).toHaveAttribute('aria-selected', 'true');
     await user.keyboard('{ArrowUp}{Enter}');

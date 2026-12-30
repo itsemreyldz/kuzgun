@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { useKept, useReturn } from '../../lib/places';
 import { tx } from '../../lib/lang';
 import { activeTab, useUI } from '../../store';
 import { bridge, toCmdError } from '../../lib/bridge';
@@ -32,6 +33,15 @@ const STATE_LABEL: Record<DownloadState, string> = {
   get cancelled() {
     return tx('İptal edildi');
   },
+};
+
+/** What there is to say about a download that failed; nothing is said that is not known. */
+const WHY: Record<NonNullable<DownloadItem['why']>, () => string> = {
+  full: () => tx('Disk dolu. Yer açıp yeniden indirin.'),
+  disk: () => tx('Dosya yazılamadı: klasör veya sürücü artık orada değil ya da yazmaya kapalı.'),
+  changed: () => tx('Sunucudaki dosya bu arada değişti. Eski ve yeni parçalar birleştirilmedi; baştan indirin.'),
+  cut: () => tx('Bağlantı koptu ve sunucu kalan kısmı ayrı vermiyor. Baştan indirmeniz gerekir.'),
+  server: () => tx('Sunucu dosyayı vermedi.'),
 };
 
 export function formatBytes(n: number): string {
@@ -152,6 +162,7 @@ function Row({ d }: { d: DownloadItem }) {
   };
   return (
     <li
+      data-row={d.id}
       className={`rounded-[10px] px-2 py-3 hover:bg-wash/[0.03] ${usable ? 'cursor-grab' : ''}`}
       draggable={usable}
       title={usable ? tx('Bir sitenin yükleme kutusuna sürükleyip bırakabilirsiniz') : undefined}
@@ -170,6 +181,7 @@ function Row({ d }: { d: DownloadItem }) {
         {d.host ? ` • ${d.host}` : ''}
         {(d.parts ?? 0) > 1 ? ` • ${tx('{0} bağlantı', d.parts)}` : ''}
       </p>
+      {d.state === 'failed' && d.why && <p className="mt-1 text-xs text-ink-dim">{WHY[d.why]()}</p>}
       {running && (
         <div className="mt-2 flex items-center gap-2">
           <div
@@ -250,7 +262,9 @@ function Row({ d }: { d: DownloadItem }) {
 /** `kuzgun://downloads`: zero-trace downloads; files wait in a session cache until the user keeps them. */
 export default function DownloadsPage() {
   const downloads = useUI((s) => s.downloads);
-  const [only, setOnly] = useState<Kind | null>(null);
+  const [only, setOnly] = useKept<Kind | null>('downloads', 'only', null);
+  const list = useRef<HTMLDivElement>(null);
+  useReturn('downloads', list);
   const kinds = [...new Set(downloads.map((d) => kindOf(d.file_name)))];
   // A filter whose files are all gone would leave an empty list behind.
   const chosen = only && kinds.includes(only) ? only : null;
@@ -297,7 +311,7 @@ export default function DownloadsPage() {
           </Button>
         </div>
       )}
-      <div className="min-h-0 flex-1 overflow-y-auto py-1">
+      <div ref={list} className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 py-1">
         {downloads.length === 0 ? (
           <Empty icon={<DownloadIcon width={24} height={24} />} title={tx('Bu oturumda indirme yok')}>
             {tx('İnen dosyalar önce geçici önbellekte bekler.')}

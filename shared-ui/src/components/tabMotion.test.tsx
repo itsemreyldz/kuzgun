@@ -53,22 +53,12 @@ it('does not measure animated tab positions with effects disabled', () => {
   expect(measure.mock.contexts.filter(el => el instanceof HTMLElement && el.hasAttribute('data-flip'))).toHaveLength(0);
 });
 
-it.each(['b', 'c'])('never leaves private or cancelled tab copies (%s)', id => {
-  const animation = {} as Animation;
-  const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'animate');
-  Object.defineProperty(HTMLElement.prototype, 'animate', { configurable: true, value: () => animation });
-  try {
-    render(<TabStrip />);
-    act(() => useUI.setState(s => ({ tabs: s.tabs.filter(t => t.id !== id) })));
-    if (id === 'c') {
-      expect(document.querySelector('[inert].kz-tab')).toBeTruthy();
-      animation.oncancel?.(new Event('cancel') as AnimationPlaybackEvent);
-    }
-    expect(document.querySelector('[inert].kz-tab')).toBeNull();
-  } finally {
-    if (original) Object.defineProperty(HTMLElement.prototype, 'animate', original);
-    else Reflect.deleteProperty(HTMLElement.prototype, 'animate');
-  }
+it.each(['b', 'c'])('leaves no picture of a closed tab (%s)', (id) => {
+  const before = document.body.querySelectorAll('.kz-tab').length;
+  render(<TabStrip />);
+  act(() => useUI.setState((s) => ({ tabs: s.tabs.filter((t) => t.id !== id) })));
+  expect(document.body.querySelectorAll('.kz-tab')).toHaveLength(before + 2);
+  expect(document.querySelector('[inert].kz-tab')).toBeNull();
 });
 
 describe('the slide of the tabs', () => {
@@ -89,8 +79,9 @@ describe('the slide of the tabs', () => {
     [widths, scrolled, sliding, slid] = [{ a: 40, b: 40, c: 40, d: 40 }, 0, 0, []];
     put('offsetLeft', { get(this: HTMLElement) { return this.dataset.flip ? left(this.dataset.flip) : 0; } });
     put('offsetWidth', { get(this: HTMLElement) { return this.dataset.flip ? widths[this.dataset.flip]! : 100; } });
-    put('scrollLeft', { get: () => scrolled });
-    put('animate', { value(this: HTMLElement, frames: Keyframe[]) { slid.push([this.dataset.flip ?? 'copy', String(frames[0]!.transform)]); return {} as Animation; } });
+    put('scrollLeft', { get: () => scrolled, set: (x: number) => (scrolled = x) });
+    put('clientWidth', { get: () => 100 });
+    put('animate', { value(this: HTMLElement, frames: Keyframe[]) { slid.push([this.dataset.flip ?? 'copy', String(frames[0]!.transform)]); return { cancel: () => undefined } as unknown as Animation; } });
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
       const id = this.dataset.flip;
       return id ? new DOMRect(left(id) - scrolled + sliding, 0, widths[id]!, 32) : new DOMRect(0, 0, 100, 32);
@@ -111,6 +102,36 @@ describe('the slide of the tabs', () => {
     widths.a = 50;
     act(() => useUI.setState({ activeTabId: 'b' }));
     expect(slid).toEqual([['b', 'translate(-10px, 0px)'], ['c', 'translate(-10px, 0px)']]);
+  });
+
+  const closeKey = (id: string) => document.querySelector<HTMLElement>(`[data-flip="${id}"] [data-close]`)!;
+  const ids = () => useUI.getState().tabs.map((t) => t.id);
+
+  it('keeps the width of the tabs while the pointer closes them, and gives it back when it leaves', () => {
+    const strip = screen.getByRole('tablist');
+    fireEvent.click(closeKey('b'), { detail: 1 });
+    expect(ids()).toEqual(['a', 'c', 'd']);
+    expect(strip.style.getPropertyValue('--kz-tab')).toBe('40px');
+    fireEvent.pointerLeave(strip);
+    expect(strip.style.getPropertyValue('--kz-tab')).toBe('');
+  });
+
+  it('does not close a tab that has only just slid under a double click', () => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000);
+    const key = closeKey('b');
+    delete widths.b;
+    fireEvent.click(key, { detail: 1 });
+    fireEvent.click(closeKey('c'), { detail: 2 });
+    const slidingClose = ids();
+    now.mockReturnValue(1500);
+    fireEvent.click(closeKey('c'), { detail: 1 });
+    expect([slidingClose, ids()]).toEqual([['a', 'c', 'd'], ['a', 'd']]);
+  });
+
+  it('closes by the keyboard at once, whatever is moving', () => {
+    fireEvent.click(closeKey('b'), { detail: 0 });
+    fireEvent.click(closeKey('c'), { detail: 0 });
+    expect(ids()).toEqual(['a', 'd']);
   });
 
   it('leaves no copy of a closed tab that nobody saw', () => {
@@ -145,4 +166,18 @@ describe('the slide of the tabs', () => {
     retitle();
     expect(slid[0]).toEqual(['b', 'translate(-16px, 0px)']);
   });
+});
+
+it('leaves the strip where it is when another tab is closed, and shows the open one when it changes', () => {
+  const { container } = render(<TabStrip />);
+  const list = container.querySelector<HTMLElement>('[role="tablist"]')!;
+  Object.defineProperty(list, 'clientWidth', { value: 150 });
+  const stand = () => list.querySelectorAll<HTMLElement>('[data-flip]').forEach((el, i) => { for (const [k, value] of [['offsetLeft', i * 100], ['offsetWidth', 100]] as const) Object.defineProperty(el, k, { configurable: true, value }); });
+  stand();
+  list.scrollLeft = 30;
+  act(() => useUI.setState((s) => ({ tabs: s.tabs.filter((t) => t.id !== 'b') })));
+  expect(list.scrollLeft).toBe(30);
+  stand();
+  act(() => useUI.setState({ activeTabId: 'c' }));
+  expect(list.scrollLeft).toBe(50);
 });

@@ -19,14 +19,21 @@ import { memo } from '../memo';
 /** The end of a long name says what kind of file it is, so the middle goes. */
 const shortName = (name: string) => (name.length <= 40 ? name : `${name.slice(0, 24)}…${name.slice(-14)}`);
 
+const BURST_MS = 5000;
+
 export function librarySlice(ctx: Context) {
   const { set, get, fail, vaultOp } = ctx;
   let downloadRequest = 0;
   const told = new Set<number>();
+  /** Files that arrived one shortly after the other are told of together. */
+  let burst: { ids: number[]; at: number } = { ids: [], at: 0 };
   /** A file that has arrived is only temporary until it is kept: said once, with the way to keep it. */
   const sayFinished = (downloads: DownloadItem[]) => {
-    const fresh = downloads.filter((d) => d.state === 'ready' && !told.has(d.id));
-    fresh.forEach((d) => told.add(d.id));
+    const now = downloads.filter((d) => d.state === 'ready' && !told.has(d.id)).map((d) => d.id);
+    if (!now.length) return;
+    now.forEach((id) => told.add(id));
+    burst = { ids: Date.now() - burst.at < BURST_MS ? [...burst.ids, ...now] : now, at: Date.now() };
+    const fresh = downloads.filter((d) => d.state === 'ready' && burst.ids.includes(d.id));
     const [first] = fresh;
     if (!first || activeTab(get())?.view === 'downloads') return;
     if (fresh.length === 1) get().showToast(tx('{0} indi. Kaydetmezseniz kapanışta silinir.', shortName(first.file_name)), { label: tx('Kaydet'), run: () => void get().downloadAction(first.id, 'save') });
@@ -266,7 +273,12 @@ export function librarySlice(ctx: Context) {
       await get().addBookmark(tab.title, tab.url);
     },
 
-    addBookmark: (title, url, folder = '') => vaultOp(() => bridge.addBookmark(title, url, folder), tx('Yer imi kaydedildi.')),
+    async addBookmark(title, url, folder = '') {
+      if (!(await vaultOp(() => bridge.addBookmark(title, url, folder)))) return false;
+      const saved = get().vault?.data.bookmarks.find((b) => b.url === url);
+      get().showToast(saved?.folder ? tx('Yer imi “{0}” klasörüne kaydedildi.', saved.folder) : tx('Yer imi kaydedildi.'), saved && { label: tx('Geri al'), run: () => void vaultOp(() => bridge.removeBookmark(saved.id)) });
+      return true;
+    },
     updateBookmark: (id, title, url, folder) => vaultOp(() => bridge.updateBookmark(id, title, url, folder)),
     async removeBookmark(id) {
       const gone = get().vault?.data.bookmarks.find((b) => b.id === id);

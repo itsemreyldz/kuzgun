@@ -29,8 +29,9 @@ fn step(now: u16, zoom: Zoom) -> u16 {
     }
 }
 
-/// Site → its size, as other browsers have it, but only in memory and only until the vault locks. What belongs to a
-/// page that leaves nothing behind is known by its tab as well.
+/// Site → its size, as other browsers have it: here only until the vault locks. What the user chose is kept in the
+/// vault (see `site_zoom_keep`), if they left that on. What belongs to a page that leaves nothing behind is known by
+/// its tab as well, and never kept.
 static SIZES: Mutex<BTreeMap<String, u16>> = Mutex::new(BTreeMap::new());
 
 /// Nothing may tell which sites were open.
@@ -38,9 +39,15 @@ pub fn forget_sizes() {
     SIZES.lock().clear();
 }
 
+/// The sizes the vault that was just opened knows.
+pub fn know_sizes(known: impl Iterator<Item = (String, u16)>) {
+    SIZES.lock().extend(known);
+}
+
 fn site_key(id: &str, ephemeral: bool, url: &str) -> Option<String> {
     let url = tauri::Url::parse(url).ok()?;
     let host = url.host_str()?;
+    let host = host.strip_prefix("www.").unwrap_or(host);
     Some(if ephemeral { format!("{id} {host}") } else { host.to_string() })
 }
 
@@ -86,7 +93,7 @@ pub(super) fn zoom_key(vk: u32, ctrl: bool, shift: bool, alt: bool) -> Option<Zo
 pub(super) unsafe fn zoom_by_key(controller: &ICoreWebView2Controller, hooks: &Hooks, zoom: Zoom) -> windows_core::Result<()> {
     let size = step(size_now(controller)?, zoom);
     resize(controller, &hooks.id, hooks.ephemeral, size)?;
-    (hooks.emit)(PaneEvent::Zoom { id: hooks.id.clone(), percent: size });
+    (hooks.emit)(PaneEvent::Zoom { id: hooks.id.clone(), percent: size, chosen: true });
     Ok(())
 }
 
@@ -100,7 +107,7 @@ pub(super) unsafe fn zooming(controller: &ICoreWebView2Controller, core: &ICoreW
             let size = size_now(&controller)?;
             // Given back to the engine as well, or its next page would start at the size before.
             resize(&controller, &wheel.id, wheel.ephemeral, size)?;
-            (wheel.emit)(PaneEvent::Zoom { id: wheel.id.clone(), percent: size });
+            (wheel.emit)(PaneEvent::Zoom { id: wheel.id.clone(), percent: size, chosen: true });
             Ok(())
         })),
         &mut token,
@@ -112,7 +119,7 @@ pub(super) unsafe fn zooming(controller: &ICoreWebView2Controller, core: &ICoreW
             let wanted = site_key(&hooks.id, hooks.ephemeral, &wide_string(|p| core.Source(p))?).and_then(|k| SIZES.lock().get(&k).copied()).unwrap_or(100);
             if size_now(&controller)? != wanted {
                 controller.SetZoomFactor(f64::from(wanted) / 100.0)?;
-                (hooks.emit)(PaneEvent::Zoom { id: hooks.id.clone(), percent: wanted });
+                (hooks.emit)(PaneEvent::Zoom { id: hooks.id.clone(), percent: wanted, chosen: false });
             }
             Ok(())
         })),
@@ -183,6 +190,7 @@ mod tests {
         assert_eq!((step(500, Zoom::In), step(20, Zoom::Out)), (500, 20));
         assert_eq!(step(175, Zoom::Reset), 100);
         assert_eq!(site_key("t1", false, "https://site.example/a?b=1").as_deref(), Some("site.example"));
+        assert_eq!(site_key("t1", false, "https://www.site.example/").as_deref(), Some("site.example"), "as the vault names it");
         assert_eq!(site_key("t1", true, "https://site.example/a").as_deref(), Some("t1 site.example"));
         assert_eq!(site_key("t1", false, "about:blank"), None);
         assert_eq!((percent(1.1), percent(0.33), percent(0.0)), (110, 33, 1));

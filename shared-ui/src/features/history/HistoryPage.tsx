@@ -1,6 +1,7 @@
 import { tx, locale } from '../../lib/lang';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useUI } from '../../store';
+import { useKept, useReturn } from '../../lib/places';
 import { matches } from '../../lib/suggest';
 import { clock, shortUrl } from '../../lib/telemetry';
 import type { HistoryEntry } from '../../lib/types';
@@ -21,7 +22,9 @@ export function dayLabel(ms: number, now = Date.now()): string {
 export default function HistoryPage() {
   const history = useUI((s) => s.vault?.data.history);
   const settings = useUI((s) => s.vault?.data.settings);
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useKept('history', 'query', '');
+  const list = useRef<HTMLDivElement>(null);
+  useReturn('history', list);
   const [confirm, setConfirm] = useState(false);
 
   const days = useMemo(() => {
@@ -58,7 +61,7 @@ export default function HistoryPage() {
         )}
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto py-1">
+      <div ref={list} className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 py-1">
         {days.length === 0 ? (
           <Empty icon={<ClockIcon width={24} height={24} />} title={query ? tx('Eşleşen kayıt yok') : tx('Geçmiş boş')}>
             {query ? tx('Farklı bir arama deneyin.') : tx('Ziyaret ettiğiniz sayfalar burada listelenir.')}
@@ -69,7 +72,7 @@ export default function HistoryPage() {
               <h3 className="kz-list-heading sticky top-0 z-10 bg-obsidian px-2 pt-4 pb-1.5 text-ink-dim">{day.label}</h3>
               <ul>
                 {day.items.map((h) => (
-                  <li key={h.url} className="kz-menu-row group flex items-center rounded-[10px] hover:bg-wash/[0.05]">
+                  <li key={h.url} data-row={h.url} className="kz-menu-row group flex items-center rounded-[10px] hover:bg-wash/[0.05]">
                     <button type="button" onClick={(e) => openUrl(h.url, e)} className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 px-2 py-2 text-left">
                       <Monogram site={h} className="h-7 w-7 rounded-lg text-[13px]" />
                       <span className="min-w-0 flex-1">

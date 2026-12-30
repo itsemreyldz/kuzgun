@@ -47,6 +47,7 @@ export interface Settings {
   link_preview_hover: boolean;
   form_recovery: boolean;
   video_memory: boolean;
+  zoom_memory: boolean;
   clipboard_guard: boolean;
   dictionary: boolean;
   /** Warm light over pages, in percent (0 = off). */
@@ -62,6 +63,11 @@ export interface Settings {
   home_order: string[];
   /** Modules across the whole page. */
   home_wide: string[];
+  /** What was built in the snow of a new tab; null unless the user asked to keep it. */
+  snow_yard: SnowYard | null;
+  /** Looks kept by name, from the Theme Studio. */
+  saved_looks: SavedLook[];
+  saved_layouts: SavedLayout[];
   /** KiB per second; 0 means no limit. */
   download_limit_kbps: number;
   /** Offer to open an address found on the clipboard. */
@@ -99,6 +105,10 @@ export interface Settings {
   site_rules: SiteRule[];
   /** Offer the tab that already shows an address that is being opened. */
   duplicate_hint: boolean;
+  /** Ask before the window closes with many tabs open. */
+  ask_many_tabs: boolean;
+  /** Get the central bank's daily rates for a currency typed in the address field. */
+  daily_rates: boolean;
   /** Keep a playing video in a small window when its tab is left. */
   auto_pip: boolean;
   /** Offer to group the tabs that were opened from one another. */
@@ -149,7 +159,11 @@ export interface SitePrefs {
   font: '' | 'serif' | 'sans' | 'mono';
   /** Percent; 0 leaves the player alone. */
   video_speed: number;
+  /** The wheel over a playing video changes how loud it is. */
+  volume_wheel?: boolean;
   video_quality: string;
+  /** How large the user made the page, in percent; 0 is its own size. */
+  zoom?: number;
   /** Hide feeds and recommendations on sites with a ready rule. */
   focus: boolean;
   dark: boolean;
@@ -194,7 +208,9 @@ export interface Theme {
   /** The toolbar takes a faint tone from what `tone` names. */
   site_tint: boolean;
   tone: Tone;
+  /** The nearest of the four words that an older KUZGUN knows; `lib/moves.ts` reads both. */
   motion: Motion;
+  moves: Moves;
   density: Density;
   corners: Corners;
   /** Percent, 85-130. */
@@ -203,7 +219,7 @@ export interface Theme {
   atmosphere: AtmosphereChoice;
 }
 
-export type AtmosphereId = 'snow' | 'rain' | 'autumn' | 'sakura' | 'fireflies' | 'aurora' | 'ocean' | 'fog' | 'stars' | 'daylight';
+export type AtmosphereId = 'snow' | 'rain' | 'autumn' | 'sakura' | 'fireflies' | 'aurora' | 'ocean' | 'cove' | 'fog' | 'stars' | 'daylight';
 
 /** What moves behind the new tab page: percentages; `wind` from -100 (to the left) to 100. */
 export interface AtmosphereChoice {
@@ -214,8 +230,66 @@ export interface AtmosphereChoice {
   wind: number;
   /** It answers to the pointer. */
   touch: boolean;
-  /** Snowballs. */
+  /** Snowballs, and the small discoveries of the other scenes. */
   play: boolean;
+  /** Snow: how high it piles up, how fast it melts, how large its flakes are. */
+  pile: number;
+  melt: number;
+  grain: number;
+  /** How much of the computer it may take. 'auto' begins full and gets smaller where that is too much. */
+  quality: 'auto' | 'low' | 'balanced' | 'high';
+}
+
+/** What was built in the snow and is to stay (`features/atmosphere/yard`). Places and sizes are thousandths of the page. */
+export interface SnowYard {
+  v: 1;
+  statues: SnowStatue[];
+}
+export interface SnowStatue {
+  x: number;
+  y: number;
+  /** From the lowest ball up, two or three. */
+  balls: number[];
+  extras: string[];
+  scarf: string;
+}
+
+/** How things move, in percent of the balanced profile (`core-vault/src/migrator/moves.rs`). */
+export interface Moves {
+  /** Where `motion` has no word for it. */
+  profile: '' | 'system' | 'fast' | 'custom';
+  speed: number;
+  distance: number;
+  /** How much something that was dragged swings into its place. */
+  spring: number;
+  /** The light that follows the pointer over keys. */
+  light: number;
+  tabs: boolean;
+  panels: boolean;
+  /** A passing light on the row one came back to. */
+  trace: boolean;
+  /** How dark it gets behind a window. */
+  veil: number;
+}
+
+/** An arrangement of the window under a name of the user's own. */
+export interface SavedLayout {
+  name: string;
+  show_status_bar: boolean;
+  compact_bar: boolean;
+  bookmarks_bar: boolean;
+  vertical_tabs: boolean;
+  group_tabs: boolean;
+  density: Density;
+  toolbar: string[];
+  tab_width: number;
+  rail_width: number;
+  panel_width: number;
+}
+
+export interface SavedLook {
+  name: string;
+  theme: Theme;
 }
 
 export type Motion = 'off' | 'minimal' | 'balanced' | 'expressive';

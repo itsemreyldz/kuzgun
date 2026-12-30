@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, waitFor } from '@testing-library/react';
+import { act, render, waitFor } from '@testing-library/react';
 import { bridge } from '../lib/bridge';
 import { buildSpecs, panes } from '../lib/panes';
 import { resetBridgeMock } from '../test/bridgeMock';
@@ -52,6 +52,33 @@ describe('a menu in the native shell', () => {
     choose({ do: 'menu', id: '0' });
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(run).not.toHaveBeenCalled();
+  });
+
+  it('Escape before it has the keyboard gives it up, and nothing else hears the key', async () => {
+    let resolve!: (serial: number) => void;
+    b.popupOpen.mockImplementationOnce(() => new Promise((done) => { resolve = done; }));
+    const [onClose, below] = [vi.fn(), vi.fn()];
+    window.addEventListener('keydown', below);
+    const escape = () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+    const view = render(<Menu label="x" at={{ x: 0, y: 0 }} onClose={onClose} items={[]} />);
+    await opened();
+    escape();
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(below).not.toHaveBeenCalled();
+    resolve(9);
+    await waitFor(() => expect(b.popupClose).toHaveBeenCalledWith(9));
+    escape();
+    expect(below).toHaveBeenCalledTimes(1);
+    view.unmount();
+    // Up, but the keyboard is still here.
+    b.popupOpen.mockResolvedValueOnce(10);
+    render(<Menu label="x" at={{ x: 0, y: 0 }} onClose={onClose} items={[]} />);
+    await waitFor(() => expect(b.popupOpen).toHaveBeenCalledTimes(2));
+    await act(async () => {});
+    escape();
+    expect(b.popupClose).toHaveBeenLastCalledWith(10);
+    expect(onClose).toHaveBeenCalledTimes(2);
+    window.removeEventListener('keydown', below);
   });
 
   it('closes only its own serial when the opener unmounts before the open reply', async () => {

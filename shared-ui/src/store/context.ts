@@ -156,7 +156,10 @@ export function makeContext(write: Set, get: Get) {
     void bridge.onSmall((news) => get().fromSmall(news));
     void bridge.onGrants((news) => get().hearGrants(news));
     void bridge.onPasskey((news) => get().fromPasskey(news));
-    void bridge.onPressure(() => void get().easeMemory());
+    void bridge.onPressure((short) => {
+      set({ strained: short });
+      if (short) void get().easeMemory();
+    });
     void bridge.onDrawing(() => set({ toast: tx('Yardımcı araç açıldı. Tam uyum için KUZGUN’u yeniden başlatın (Ayarlar › Performans).') }));
     void bridge.networkOpen().then((open) => set({ openWifi: open === true }), () => {});
     // The key was pulled out: lock, whatever is on screen.

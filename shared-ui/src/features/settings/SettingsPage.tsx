@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { inputClass, Switch } from '../../components/ui';
 import { DownloadIcon, SearchIcon, PaletteIcon, ShieldIcon, GlobeIcon, ActivityIcon, SyncIcon, GridIcon, LockIcon, ClockIcon, GearIcon, RefreshIcon, SplitIcon, StarIcon } from '../../components/icons';
 import { tx } from '../../lib/lang';
 import type { Settings } from '../../lib/types';
 import { useUI } from '../../store';
 import { makeMatcher } from '../../lib/suggest';
+import { showRow, useKept, useReturn } from '../../lib/places';
 import { SECTIONS as ALL, type Row, type Section } from './sections';
 
 const sectionIcons: Record<string, typeof SearchIcon> = {
@@ -22,9 +23,9 @@ function SectionIcon({ id }: { id: string }) {
 const OWNERS = ['vault', 'updates', 'snoozed', 'app'];
 const OWNERS_ROWS = ['usage', 'code', 'guest', 'launcher', 'atlock'];
 
-const rowId = (row: Row) => (row.kind === 'custom' ? row.id : row.key);
+export const rowId = (row: Row) => (row.kind === 'custom' ? row.id : row.key);
 
-function sectionsFor(guest: boolean): Section[] {
+export function sectionsFor(guest: boolean): Section[] {
   if (!guest) return ALL;
   return ALL.filter((s) => !OWNERS.includes(s.id)).map((s) => ({
     ...s,
@@ -90,17 +91,27 @@ export default function SettingsPage() {
   const settings = useUI((s) => s.vault?.data.settings);
   const guest = useUI((s) => !!s.info?.guest);
   const SECTIONS = useMemo(() => sectionsFor(guest), [guest]);
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useKept('settings', 'query', '');
   const asked = useUI((s) => s.settingsSection);
-  const [current, setCurrent] = useState(asked ?? SECTIONS[0]!.id);
+  const askedRow = useUI((s) => s.settingsRow);
+  const [current, setCurrent] = useKept('settings', 'section', asked ?? SECTIONS[0]!.id);
   const body = useRef<HTMLDivElement>(null);
+  useReturn('settings', body);
   // Whoever sent the user here named the section; from then on it is theirs to leave.
   useEffect(() => {
     if (!asked) return;
     setCurrent(asked);
     setQuery('');
     useUI.setState({ settingsSection: null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [asked]);
+  // One row was asked for by name: it is shown once its section is on screen.
+  useEffect(() => {
+    if (!askedRow || asked) return;
+    const row = body.current?.querySelector<HTMLElement>(`[data-row="${CSS.escape(askedRow)}"]`);
+    useUI.setState({ settingsRow: null });
+    if (row) showRow(row, 0, 'center');
+  }, [asked, askedRow]);
   if (!settings) return null;
   const searching = !!query.trim();
   const sections = searching ? matching(SECTIONS, query) : SECTIONS.filter((s) => s.id === current);
@@ -154,7 +165,9 @@ export default function SettingsPage() {
                   {group.title && <h3 className="kz-list-heading px-1 pb-1.5 text-ink-dim">{tx(group.title)}</h3>}
                   <div className="kz-preferences kz-tray divide-y divide-line px-4">
                     {group.rows.map((row) => (
-                      <SettingRow key={rowId(row)} row={row} settings={settings} />
+                      <div key={rowId(row)} data-row={rowId(row)}>
+                        <SettingRow row={row} settings={settings} />
+                      </div>
                     ))}
                   </div>
                 </div>

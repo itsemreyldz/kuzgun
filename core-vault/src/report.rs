@@ -171,6 +171,18 @@ pub fn system_stop(entry: &str, exe: &str) -> Option<SystemStop> {
     Some(SystemStop { when: when.into(), how })
 }
 
+pub const MAX_STEPS: usize = 12;
+
+/// What the user wrote about how to make it happen again, cleaned like everything else.
+pub fn steps(text: &str) -> String {
+    let lines: Vec<String> = text.lines().map(scrub).filter(|l| !l.is_empty()).take(MAX_STEPS).collect();
+    if lines.is_empty() {
+        return String::new();
+    }
+    let numbered: Vec<String> = lines.iter().enumerate().map(|(i, l)| format!("{}. {l}\n", i + 1)).collect();
+    format!("\nHow to make it happen again (written by the user):\n{}", numbered.concat())
+}
+
 /// The whole report. `notes` are the remembered unexpected stops.
 pub fn compose(facts: &[(&str, &str)], faults: &[Fault], notes: Option<&str>) -> String {
     let mut out = String::from("KUZGUN error report\nNo addresses, names, history or vault contents are included.\n\n");

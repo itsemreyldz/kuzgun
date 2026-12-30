@@ -1,10 +1,11 @@
 // Groups of tabs: made by hand or from an accepted suggestion; both can be taken back.
+import { bridge } from '../../lib/bridge';
 import { tx } from '../../lib/lang';
 import { freshName, gathered, groupNames, MAX_GROUP_NAME, relatedTo, RELATED } from '../../lib/groups';
 import { type Tab } from '../../lib/types';
 import { type Context } from '../context';
 import { memo } from '../memo';
-import { pinnedFirst } from '../model';
+import { pinnedFirst, sessionOf } from '../model';
 import { type UIState } from '../types';
 
 const settle = (tabs: Tab[]) => gathered(pinnedFirst(tabs));
@@ -22,7 +23,7 @@ export function offerGroup(ctx: Context, id: string): void {
 }
 
 export function groupsSlice(ctx: Context) {
-  const { get, set } = ctx;
+  const { get, set, fail, holding } = ctx;
   return {
     groupThem(ids, name) {
       const before = get().tabs;
@@ -39,7 +40,30 @@ export function groupsSlice(ctx: Context) {
     },
 
     ungroup(ids) {
+      const was = new Map(get().tabs.filter((t) => ids.includes(t.id) && t.group).map((t) => [t.id, t.group]));
       set((s) => ({ tabs: settle(s.tabs.map((t) => (ids.includes(t.id) ? { ...t, group: undefined } : t))) }));
+      if (was.size < 2) return;
+      get().showToast(tx('{0} sekme gruptan çıkarıldı.', was.size), {
+        label: tx('Geri al'),
+        run: () => set((s) => ({ tabs: settle(s.tabs.map((t) => (was.has(t.id) && !t.group ? { ...t, group: was.get(t.id) } : t))) })),
+      });
+    },
+
+    async archiveGroup(name) {
+      const mine = (t: Tab) => t.group === name && !t.pinned && !t.isPrivate && !!t.url;
+      const tabs = get().tabs.filter(mine);
+      if (!tabs.length) return get().showToast(tx('Bu grupta saklanacak bir sekme yok.'));
+      const held = holding();
+      try {
+        await bridge.capsuleSave(name, { saved_ms: 0, tabs: sessionOf(tabs), active: Math.max(0, tabs.findIndex((t) => t.id === get().activeTabId)), split: null });
+      } catch (e) {
+        return fail(e);
+      }
+      if (!held()) return;
+      // Only what was kept is closed: a page opened meanwhile stays.
+      get().closeTabs(tabs.map((t) => t.id));
+      const back = get().offer;
+      if (back) get().showToast(tx('“{0}” grubu Kayıtlı oturumlar’da; {1} sekme kapandı.', name, tabs.length), back);
     },
 
     renameGroup(from, to) {

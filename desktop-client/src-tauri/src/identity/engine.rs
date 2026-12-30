@@ -1,15 +1,15 @@
 //! The windows of the engine, as Windows tells about them.
 
-use super::{keep, placed, Rect, APP_ID, KEPT, PORTABLE, PRESSED};
+use super::{keep, placed, throw, Rect, APP_ID, KEPT, PORTABLE, PRESSED, STILL};
 use parking_lot::Mutex;
 use std::{
-    sync::atomic::Ordering,
+    sync::atomic::{AtomicU64, Ordering},
     time::{Duration, Instant},
 };
 use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2;
 use windows::Win32::{
-    Foundation::{CloseHandle, HANDLE, HWND, LPARAM, RECT, WAIT_TIMEOUT, WPARAM},
-    Graphics::Gdi::{GetMonitorInfoW, MonitorFromRect, MONITORINFO, MONITOR_DEFAULTTONEAREST},
+    Foundation::{CloseHandle, HANDLE, HWND, LPARAM, POINT, RECT, WAIT_TIMEOUT, WPARAM},
+    Graphics::{Dwm::DwmFlush, Gdi::{GetMonitorInfoW, MonitorFromRect, MONITORINFO, MONITOR_DEFAULTTONEAREST}},
     Storage::EnhancedStorage::PKEY_AppUserModel_ID,
     System::{
         Com::{CoCreateInstance, CoInitializeEx, CoUninitialize, StructuredStorage::PROPVARIANT, CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED},
@@ -19,6 +19,7 @@ use windows::Win32::{
     UI::{
         Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK},
         HiDpi::{GetDpiForWindow, GetSystemMetricsForDpi},
+        Input::KeyboardAndMouse::{GetMouseMovePointsEx, GMMP_USE_DISPLAY_POINTS, MOUSEMOVEPOINT},
         Shell::{ITaskbarList, PropertiesSystem::{IPropertyStore, SHGetPropertyStoreForWindow}, SetCurrentProcessExplicitAppUserModelID, TaskbarList},
         WindowsAndMessaging::*,
     },
@@ -52,6 +53,10 @@ struct Engine {
 }
 
 static PLAYERS: Mutex<Vec<Player>> = Mutex::new(Vec::new());
+/// The player that is held now, and where it was taken.
+static HELD: Mutex<Option<(isize, Rect)>> = Mutex::new(None);
+/// Every new wish for the player's place ends the way to an older one.
+static WISH: AtomicU64 = AtomicU64::new(0);
 /// Engine processes already followed. One serves the interface and the pages; another account or a tunnel has its own.
 static FOLLOWED: Mutex<Vec<Engine>> = Mutex::new(Vec::new());
 /// Hears which window of any program comes to the front, only while a small player is open.
@@ -116,13 +121,13 @@ pub fn follow(core: &ICoreWebView2) {
         process: process.0 as isize,
         hooks: [
             hook(EVENT_OBJECT_SHOW, EVENT_OBJECT_HIDE, pid),
-            hook(EVENT_SYSTEM_MOVESIZEEND, EVENT_SYSTEM_MOVESIZEEND, pid),
+            hook(EVENT_SYSTEM_MOVESIZESTART, EVENT_SYSTEM_MOVESIZEEND, pid),
             hook(EVENT_SYSTEM_CAPTURESTART, EVENT_SYSTEM_CAPTUREEND, pid),
         ],
     });
 }
 
-unsafe extern "system" fn on_event(_: HWINEVENTHOOK, event: u32, window: HWND, object: i32, child: i32, _: u32, _: u32) {
+unsafe extern "system" fn on_event(_: HWINEVENTHOOK, event: u32, window: HWND, object: i32, child: i32, _: u32, time: u32) {
     if object != OBJID_WINDOW.0 || child != 0 || window.is_invalid() {
         return;
     }
@@ -130,11 +135,8 @@ unsafe extern "system" fn on_event(_: HWINEVENTHOOK, event: u32, window: HWND, o
     match event {
         EVENT_OBJECT_SHOW if !known => opened(window),
         EVENT_OBJECT_HIDE if known => closed(window),
-        EVENT_SYSTEM_MOVESIZEEND if known => {
-            if let Some(at) = rect_of(window) {
-                keep(|place| place.at = Some([at.left, at.top, at.right, at.bottom]));
-            }
-        }
+        EVENT_SYSTEM_MOVESIZESTART if known => taken(window),
+        EVENT_SYSTEM_MOVESIZEEND if known => let_go(window, time),
         EVENT_SYSTEM_CAPTURESTART | EVENT_SYSTEM_CAPTUREEND if known => {
             PLAYERS.lock().iter_mut().filter(|p| p.window == window.0 as isize).for_each(|p| p.pressed = Some(Instant::now()));
         }
@@ -156,6 +158,119 @@ fn rect_of(window: HWND) -> Option<Rect> {
     // SAFETY: the out value outlives the call.
     unsafe { GetWindowRect(window, &mut r) }.ok()?;
     Some(Rect { left: r.left, top: r.top, right: r.right, bottom: r.bottom })
+}
+
+/// The part of the nearest screen that the taskbar leaves free.
+fn work_of(at: Rect) -> Option<Rect> {
+    let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+    let asked = RECT { left: at.left, top: at.top, right: at.right, bottom: at.bottom };
+    // SAFETY: the out value outlives the call. A screen that was taken away gives the nearest one.
+    unsafe { GetMonitorInfoW(MonitorFromRect(&asked, MONITOR_DEFAULTTONEAREST), &mut info) }.as_bool().then(|| {
+        let w = info.rcWork;
+        Rect { left: w.left, top: w.top, right: w.right, bottom: w.bottom }
+    })
+}
+
+/// The hand has it, also in the middle of a way to somewhere.
+fn taken(window: HWND) {
+    WISH.fetch_add(1, Ordering::SeqCst);
+    *HELD.lock() = rect_of(window).map(|began| (window.0 as isize, began));
+}
+
+/// The last places of the pointer and when it was there, oldest first, as Windows itself remembers them. The window
+/// cannot be asked: where Windows is set to draw an outline only, it moves once, at the end.
+fn hand() -> Vec<(u64, i32, i32)> {
+    let mut points = [MOUSEMOVEPOINT::default(); 32];
+    let mut now = POINT::default();
+    // SAFETY: the out values outlive the calls; the size is that of the elements.
+    let read = unsafe {
+        if GetCursorPos(&mut now).is_err() {
+            return Vec::new();
+        }
+        let asked = MOUSEMOVEPOINT { x: now.x & 0xffff, y: now.y & 0xffff, ..Default::default() };
+        GetMouseMovePointsEx(size_of::<MOUSEMOVEPOINT>() as u32, &asked, &mut points, GMMP_USE_DISPLAY_POINTS)
+    };
+    // Left of and above the first screen the numbers come round.
+    let signed = |n: i32| if n > 0x7fff { n - 0x1_0000 } else { n };
+    points.iter().take(read.max(0) as usize).rev().map(|p| (u64::from(p.time), signed(p.x), signed(p.y))).collect()
+}
+
+fn let_go(window: HWND, time: u32) {
+    let held = HELD.lock().take().filter(|h| h.0 == window.0 as isize);
+    let Some(at) = rect_of(window) else { return };
+    let Some(work) = work_of(at) else { return lay(window, at, at) };
+    // SAFETY: a question about a live window.
+    let scale = unsafe { GetDpiForWindow(window) }.max(96) as f32 / 96.0;
+    let began = held.map_or(at, |h| h.1);
+    // One that was made larger or smaller was not thrown.
+    let same = (began.width(), began.height()) == (at.width(), at.height());
+    let speed = if held.is_some() && same { throw::speed(&hand(), u64::from(time)) } else { (0.0, 0.0) };
+    let to = throw::landing(began, at, work, speed, scale);
+    keep(|place| place.at = Some([to.left, to.top, to.right, to.bottom]));
+    if to == at {
+        return;
+    }
+    if STILL.load(Ordering::Relaxed) || !animated() {
+        return lay(window, at, to);
+    }
+    glide(window, at, to);
+}
+
+/// Whether Windows itself is set to show movements.
+fn animated() -> bool {
+    let mut on = windows_core::BOOL(1);
+    // SAFETY: the out value outlives the call.
+    unsafe { SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, Some((&raw mut on).cast()), SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0)) }.is_err() || on.as_bool()
+}
+
+/// One short way, a step for each picture of the screen; the size stays, so the video is not drawn anew.
+fn glide(window: HWND, from: Rect, to: Rect) {
+    let wish = WISH.fetch_add(1, Ordering::SeqCst) + 1;
+    let window = window.0 as isize;
+    std::thread::spawn(move || {
+        let begun = Instant::now();
+        loop {
+            let ms = begun.elapsed().as_secs_f32() * 1000.0;
+            let part = throw::gone(ms);
+            let at = |a: i32, b: i32| a + ((b - a) as f32 * part).round() as i32;
+            if WISH.load(Ordering::SeqCst) != wish {
+                return;
+            }
+            // SAFETY: moves the window only; for one that is gone it fails, and the way ends.
+            let moved = unsafe { SetWindowPos(HWND(window as *mut _), None, at(from.left, to.left), at(from.top, to.top), 0, 0, SWP_NOACTIVATE | SWP_NOSIZE | SWP_NOZORDER) };
+            if moved.is_err() || ms >= throw::WAY_MS {
+                return;
+            }
+            // SAFETY: waits for the next picture. Where nothing is composed it fails at once, so a short rest instead.
+            if unsafe { DwmFlush() }.is_err() {
+                std::thread::sleep(Duration::from_millis(8));
+            }
+        }
+    });
+}
+
+/// Move it if it is to lie elsewhere, and remember the place.
+fn lay(window: HWND, now: Rect, to: Rect) {
+    WISH.fetch_add(1, Ordering::SeqCst);
+    if to != now {
+        // SAFETY: asks the window's own thread to move it.
+        let _ = unsafe { SetWindowPos(window, None, to.left, to.top, to.width(), to.height(), SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS | SWP_NOZORDER) };
+    }
+    keep(|place| place.at = Some([to.left, to.top, to.right, to.bottom]));
+}
+
+/// Held by the corner it is nearest to, in the shape of its video.
+pub(super) fn resize(percent: i32) -> bool {
+    let Some(window) = PLAYERS.lock().last().map(|p| HWND(p.window as *mut _)) else { return false };
+    let Some((now, work)) = rect_of(window).and_then(|now| Some((now, work_of(now)?))) else { return false };
+    let width = work.width() * percent / 100;
+    let right_side = now.left - work.left > work.right - now.right;
+    let left = if right_side { now.right - width } else { now.left };
+    let height = width * now.height() / now.width().max(1);
+    let lower_half = now.top - work.top > work.bottom - now.bottom;
+    let top = if lower_half { now.bottom - height } else { now.top };
+    lay(window, now, placed(Rect { left, top, right: left + width, bottom: top + height }, now, work));
+    true
 }
 
 /// The engine showed a window of its own. Menus and tips are owned or tool windows; those are left alone.
@@ -275,13 +390,7 @@ fn put(window: HWND) {
     let quiet = SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS;
     let target = place.at.zip(rect_of(window)).and_then(|([left, top, right, bottom], now)| {
         let left = Rect { left, top, right, bottom };
-        let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
-        let asked = RECT { left: left.left, top: left.top, right: left.right, bottom: left.bottom };
-        // SAFETY: the out value outlives the call. A screen that was taken away gives the nearest one.
-        unsafe { GetMonitorInfoW(MonitorFromRect(&asked, MONITOR_DEFAULTTONEAREST), &mut info) }.as_bool().then(|| {
-            let w = info.rcWork;
-            placed(left, now, Rect { left: w.left, top: w.top, right: w.right, bottom: w.bottom })
-        })
+        work_of(left).map(|work| placed(left, now, work))
     });
     // SAFETY: asks the window's own thread to move it.
     unsafe {
@@ -320,6 +429,7 @@ fn closed(window: HWND) {
         players.remove(at)
     };
     follow_front();
+    HELD.lock().take_if(|h| h.0 == window.0 as isize);
     // Closed by a press in it, or by a key while the user was in it. Anything else is the page taking its video back.
     let within = |at: Option<Instant>, time| at.is_some_and(|at| at.elapsed() < time);
     if player.front || within(player.left, HANDOVER) || within(player.pressed, AFTER_PRESS) {

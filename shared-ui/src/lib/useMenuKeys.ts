@@ -41,3 +41,6 @@ export function useMenuKeys(
   }
   return { onKey, remember };
 }
+
+/** A list that changes under a resting pointer also reports a move, of no distance: that is nobody's choice. */
+export const handMoved = (e: { movementX: number; movementY: number }): boolean => e.movementX !== 0 || e.movementY !== 0;

@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bridge } from '../../lib/bridge';
-import { resetUIForTests, useUI } from '../../store';
+import { makeTab, resetUIForTests, useUI } from '../../store';
 import { makeVault, resetBridgeMock } from '../../test/bridgeMock';
 import { ContextCard, PanelActions, PanelFooter, Skeleton, wordsIn } from './parts';
 
@@ -46,6 +46,18 @@ describe('the actions of a result panel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Notlara kaydet' }));
     await waitFor(() => expect(b.notesSave).toHaveBeenCalledWith(null, 'Tablo', 'a\tb'));
     await waitFor(() => expect(useUI.getState().toast).toBe('Not kaydedilemedi.'));
+  });
+
+  it('keeps nothing of a private page, also when another tab is in front by then', () => {
+    const hidden = makeTab({ id: 'p', url: 'https://a.example/x', isPrivate: true });
+    useUI.setState({ tabs: [hidden, makeTab({ id: 'a', url: 'https://b.example/' })], activeTabId: 'a' });
+    const { rerender } = render(<PanelActions title="Haber" text="gövde" url="https://a.example/x" />);
+    expect(screen.queryByRole('button', { name: 'Notlara kaydet' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Panoya kopyala' })).toBeInTheDocument();
+    rerender(<PanelActions title="Haber" text="gövde" url="https://b.example/" />);
+    expect(screen.getByRole('button', { name: 'Notlara kaydet' })).toBeInTheDocument();
+    act(() => useUI.setState({ activeTabId: 'p' }));
+    expect(screen.queryByRole('button', { name: 'Notlara kaydet' })).toBeNull();
   });
 
   it('offers nothing while there is nothing to take', () => {

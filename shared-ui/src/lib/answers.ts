@@ -11,6 +11,8 @@ export interface Answer {
   /** What a click puts on the clipboard. */
   copy: string;
   note?: string;
+  /** The rates of the day are not allowed yet: a click allows them. */
+  asks?: true;
 }
 
 const number = (n: number, digits = 6) => n.toLocaleString(locale(), { maximumFractionDigits: digits });
@@ -87,6 +89,10 @@ const UNITS: Record<string, [string, number]> = {
   ton: ['mass', 1_000_000],
   lb: ['mass', 453.59237],
   ons: ['mass', 28.349523125],
+  'm²': ['area', 1],
+  'km²': ['area', 1_000_000],
+  dönüm: ['area', 1000],
+  hektar: ['area', 10_000],
   ml: ['volume', 0.001],
   l: ['volume', 1],
   galon: ['volume', 3.785411784],
@@ -97,11 +103,11 @@ const UNITS: Record<string, [string, number]> = {
   '°f': ['heat', 0],
 };
 const UNIT_NAMES: Record<string, string> = {
-  mi: 'mil', mile: 'mil', miles: 'mil', inch: 'inç', in: 'inç', inc: 'inç', ft: 'fit', feet: 'fit', lbs: 'lb',
+  m2: 'm²', km2: 'km²', metrekare: 'm²', ha: 'hektar', mi: 'mil', mile: 'mil', miles: 'mil', inch: 'inç', in: 'inç', inc: 'inç', ft: 'fit', feet: 'fit', lbs: 'lb',
   pound: 'lb', oz: 'ons', litre: 'l', lt: 'l', gal: 'galon', c: '°c', f: '°f', santigrat: '°c', fahrenheit: '°f',
 };
 
-const CONVERSION = /^(-?\d+(?:[.,]\d+)?)\s*([°a-zçğıöşü$€£₺]+)\s+(?:(?:kaç|to|in|=)\s+)?([°a-zçğıöşü$€£₺]+)\??$/;
+const CONVERSION = /^(-?\d+(?:[.,]\d+)?)\s*([°a-zçğıöşü$€£₺]+[²2]?)\s*(?:\s(?:kaç|to|in|=)\s|→|->|\s)\s*([°a-zçğıöşü$€£₺]+[²2]?)\??$/;
 
 function split(input: string): { amount: number; from: string; to: string } | null {
   const match = CONVERSION.exec(input.trim().toLocaleLowerCase('tr-TR').replace(/ı̇/g, 'i'));

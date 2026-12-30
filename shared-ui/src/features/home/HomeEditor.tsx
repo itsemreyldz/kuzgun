@@ -5,6 +5,7 @@ import { IconButton, Switch, useDialogFocus } from '../../components/ui';
 import { tx } from '../../lib/lang';
 import { useUI } from '../../store';
 import { AtmosphereSetting } from '../atmosphere/AtmospherePicker';
+import { useScene } from '../atmosphere/scene';
 import { ordered, type HomeModule } from './modules';
 import { WallpaperPicker } from './WallpaperPicker';
 
@@ -32,7 +33,12 @@ export function HomeEditor({ onClose }: { onClose: () => void }) {
         <h3 className="kz-list-heading mb-2 text-ink-dim">{tx('Duvar kâğıdı')}</h3>
         <WallpaperPicker />
         <h3 className="kz-list-heading mt-5 mb-2 text-ink-dim">{tx('Ortam')}</h3>
-        <AtmosphereSetting />
+        <AtmosphereSetting
+          onPlay={() => {
+            onClose();
+            useScene.getState().build(true);
+          }}
+        />
         <h3 className="kz-list-heading mt-5 mb-1 text-ink-dim">{tx('Bölümler')}</h3>
         <ul>
           {list.map((m, i) => {

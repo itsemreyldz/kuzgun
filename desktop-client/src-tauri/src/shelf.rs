@@ -31,7 +31,10 @@ pub async fn shelf_add(app: AppHandle, state: State<'_, AppState>, name: String,
     let io = |e: std::io::Error| CmdError::new("io", e.to_string());
     let (id, path) = state.downloads.begin("shelf", &name, "", bytes.len() as u64).map_err(io)?;
     let written = std::fs::write(path, bytes);
-    state.downloads.finish(id, if written.is_ok() { DownloadState::Ready } else { DownloadState::Failed });
+    match &written {
+        Ok(_) => state.downloads.finish(id, DownloadState::Ready),
+        Err(e) => state.downloads.fail(id, Some(e.into())),
+    };
     downloads_changed(&app);
     written.map_err(io)?;
     Ok(id)

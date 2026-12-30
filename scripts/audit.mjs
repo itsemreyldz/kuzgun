@@ -19,7 +19,7 @@ const TEST = /(\.test\.|\.e2e\.|(^|\/)test\/|tests\.rs$|(^|\/)tests\/)/;
 const RULES = [
   ['private key block', /-----BEGIN [A-Z ]*PRIVATE KEY-----|untrusted comment: (rsign|minisign) encrypted secret key/, () => true],
   ['local user path', /[A-Za-z]:[\\/]+Users[\\/]+(?!Public\b|runneradmin\b|<)[\w.-]+/, (f) => !TEST.test(f)],
-  ['personal e-mail', /[\w.+-]+@(gmail|hotmail|outlook|yahoo|icloud)\.com/i, (f) => !TEST.test(f) && !f.startsWith('docs/superpowers/specs/')],
+  ['personal e-mail', /[\w.+-]+@(gmail|hotmail|outlook|yahoo|icloud)\.com/i, (f) => !TEST.test(f) && !f.startsWith('docs/superpowers/specs/') && f !== 'THIRD-PARTY-NOTICES.txt'], // Authors sign their licences.
   ['unfinished code', /\b(todo!|unimplemented!)\(|\bTODO\b|\bFIXME\b/, (f) => SOURCE.test(f)],
   ['raw invoke outside the bridge', /(?<![\w.])invoke(<[^>]*>)?\(\s*['"`]/, (f) => f.startsWith('shared-ui/src/') && !f.startsWith('shared-ui/src/lib/bridge') && !TEST.test(f)],
 ];

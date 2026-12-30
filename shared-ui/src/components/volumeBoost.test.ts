@@ -132,6 +132,16 @@ describe('turning a tab up past what the page asks for', () => {
     expect(context!.gains[0]!.gain.value).toBe(2);
   });
 
+  it('keeps its own messages between frames away from the page, and leaves the page its own', async () => {
+    await boost(1);
+    const heardByPage: unknown[] = [];
+    const page = (e: MessageEvent) => heardByPage.push(e.data);
+    window.addEventListener('message', page);
+    for (const data of [{ kuzgunVolumeAsk: true }, { kuzgunVolume: 2 }, { token: 'x' }, 'metin']) window.dispatchEvent(new MessageEvent('message', { data }));
+    window.removeEventListener('message', page);
+    expect(heardByPage).toEqual([{ token: 'x' }, 'metin']);
+  });
+
   it('survives an element another script already took over', async () => {
     const video = playing('blob:http://localhost/clip');
     const failing = FakeContext.prototype.createMediaElementSource;

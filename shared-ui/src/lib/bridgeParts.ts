@@ -30,7 +30,14 @@ export const everydayCalls = {
   /** Who vouches for the page's site; null when the page has no certificate. */
   paneCertificate: (id: string) => call<Certificate | null>('pane_certificate', { id }),
   /** Whether the small player stays above other windows. */
+  /** The whole page; `cut` when it is taller than one picture may be. */
+  paneShotPage: (id: string) => call<{ image: string; cut: boolean }>('pane_shot_page', { id }),
+  /** No tab was opened for the window a page asked for: that page need not wait. */
+  windowUnwanted: (window: string) => call<void>('window_unwanted', { window }),
+  otherBrowsers: () => call<string[]>('other_browsers'),
+  openElsewhere: (url: string, browser: string) => call<void>('open_elsewhere', { url, browser }),
   playerPlace: () => call<{ on_top: boolean }>('player_place'),
+  playerSize: (percent: number) => call<boolean>('player_size', { percent }),
   playerOnTop: (on: boolean) => call<void>('player_on_top', { on }),
   closeHolds: (on: boolean) => call<void>('close_holds', { on }),
   closeStay: () => call<void>('close_stay'),

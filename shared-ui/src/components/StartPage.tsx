@@ -13,7 +13,7 @@ import { shortUrl } from '../lib/telemetry';
 import { part } from '../lib/part';
 import { useSide } from '../lib/useSide';
 import { useLook } from '../features/workspaces/useLook';
-import { useUI } from '../store';
+import { useUI, visibleIds } from '../store';
 import { RecoveryCard } from '../features/sessions/RecoveryCard';
 import { WhatsNew } from '../features/updates/WhatsNew';
 import { JustUpdated, NewsDialog } from '../features/updates/News';
@@ -26,6 +26,7 @@ import { Button } from './ui';
 
 /** Loaded only once an environment has been chosen. */
 const Atmosphere = part(() => import('../features/atmosphere/Atmosphere'));
+const Workshop = part(() => import('../features/atmosphere/yard/Workshop'));
 
 export { quickLinks, type QuickLink } from './HomeCards';
 
@@ -135,8 +136,11 @@ export function StartPage({ tabId }: { tabId: string }) {
   const arrived = useUI((s) => (s.updater.news ? s.updater.installed : null));
   const [reading, setReading] = useState(false);
   const whole = useUI((s) => !s.split.enabled);
-  const inFront = useUI((s) => s.activeTabId === tabId && !s.ghost);
+  // Seen, not chosen: beside another page both are looked at, whichever of the two has the frame.
+  const seen = useUI((s) => visibleIds(s).includes(tabId) && !s.ghost);
   const paused = useScene((s) => s.paused);
+  const draft = useScene((s) => s.draft);
+  const workshop = useScene((s) => s.building);
   const [editing, setEditing] = useState(false);
   const shown = (id: HomeModule) => !settings?.home_hidden.includes(id);
 
@@ -154,14 +158,17 @@ export function StartPage({ tabId }: { tabId: string }) {
   const modules = ordered(settings?.home_order ?? []).filter((m) => shown(m.id));
   const container = containerOf(tab?.container);
   const picture = shownPicture(theme?.wallpaper);
-  const scene = inFront && theme?.atmosphere.id ? { ...theme.atmosphere, id: theme.atmosphere.id } : null;
+  // What the Theme Studio is trying out is seen here before it is kept.
+  const chosen = draft ?? theme?.atmosphere;
+  const scene = seen && chosen?.id ? { ...chosen, id: chosen.id } : null;
+  const building = workshop && scene?.id === 'snow';
   const moves = !!scene && scene.id !== 'daylight';
 
   return (
     <div className="relative h-full overflow-hidden bg-obsidian" data-testid="start-page">
       {picture && theme && <Backdrop choice={picture} side={side} still={whole} />}
       {scene && <Atmosphere choice={scene} side={side} />}
-      <div className="kz-home relative h-full overflow-y-auto px-5" data-picture={picture ? inkOver(picture, side) : undefined}>
+      <div inert={building} className={`kz-home relative h-full overflow-y-auto px-5 ${building ? 'invisible' : ''}`} data-picture={picture ? inkOver(picture, side) : undefined}>
         <div className="mx-auto flex max-w-[760px] flex-col gap-6">
           <h1 className="sr-only">{tx('Yeni sekme')}</h1>
           {shown('clock') ? <Clock /> : <Lockup />}
@@ -220,16 +227,17 @@ export function StartPage({ tabId }: { tabId: string }) {
           }}
         />
       )}
-      {moves && (
+      {building && <Workshop />}
+      {moves && !building && (
         <button type="button" aria-pressed={paused} onClick={() => useScene.getState().pause(!paused)} className="kz-edit kz-hold absolute bottom-4 left-4 flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-xs text-ink-dim hover:text-ink">
           {paused ? tx('Ortamı sürdür') : tx('Ortamı durdur')}
         </button>
       )}
-      <button type="button" aria-label={tx('Sayfayı düzenle')} title={tx('Sayfayı düzenle')} aria-expanded={editing} onClick={() => setEditing(!editing)} className="kz-edit absolute right-4 bottom-4 flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-xs text-ink-dim hover:text-ink">
+      {!building && <button type="button" aria-label={tx('Sayfayı düzenle')} title={tx('Sayfayı düzenle')} aria-expanded={editing} onClick={() => setEditing(!editing)} className="kz-edit absolute right-4 bottom-4 flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-xs text-ink-dim hover:text-ink">
         <EditIcon width={15} height={15} aria-hidden="true" />
         {tx('Düzenle')}
-      </button>
-      {editing && <HomeEditor onClose={() => setEditing(false)} />}
+      </button>}
+      {editing && !building && <HomeEditor onClose={() => setEditing(false)} />}
     </div>
   );
 }

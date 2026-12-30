@@ -81,6 +81,21 @@ describe('KUZGUN desktop — local memory', function () {
     assert.deepEqual(await found('ogutme ayari'), [article()]);
   });
 
+  it('keeps no copy and no note of a page in a private tab', async () => {
+    const page = await openTab(article(), 'Yeni gizli sekme');
+    const before = (await invoke('bag_list')).length;
+    // Not even when the interface is passed by.
+    const refused = await invoke('bag_save', { pane: page.label.replace(/^pane-/, '') }).then(() => null, (e) => e);
+    assert.match(String(refused?.message), /a private page is not kept/);
+    assert.equal((await invoke('bag_list')).length, before);
+    await tool('Çevrimdışı çanta');
+    const save = await $('//aside//button[normalize-space()="Bu sayfayı çantaya kaydet"]');
+    await save.waitForDisplayed({ timeout: 8000 });
+    assert.equal(await save.isEnabled(), false);
+    await $('//aside//p[normalize-space()="Gizli sekmeden kalıcı kayıt yapılmaz."]').waitForDisplayed({ timeout: 5000 });
+    await closePanel();
+  });
+
   it('compares a saved copy with the page as it is now', async () => {
     const page = await openTab(article());
     await invoke('bag_save', { pane: page.label.replace(/^pane-/, '') });

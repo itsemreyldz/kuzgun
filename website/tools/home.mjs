@@ -39,6 +39,7 @@ export function home(lang, release) {
   // What 3.1.0 brought is told once 3.1.0 is what the page hands out.
   const [major, minor] = release.version.split('.').map(Number);
   const foundation = major > 3 || (major === 3 && minor >= 1);
+  const lighter = major > 3 || (major === 3 && minor >= 2);
   const product = out ? 'KUZGUN Lykia' : `KUZGUN ${release.version}`;
 
   const captions = {
@@ -119,7 +120,7 @@ export function home(lang, release) {
 <fieldset><legend>${t('Tema', 'Theme')}</legend>${LOOKS.map(([id, look, tr, en, ground, accent], i) => `<label><input type="radio" name="look" value="look-${id}" data-src="${file(`look-${id}`, look)}" data-alt="${t(`${tr} teması`, `The ${en} theme`)}"${i ? '' : ' checked'}><svg class="chip" viewBox="0 0 28 28" width="28" height="28" aria-hidden="true"><circle cx="14" cy="14" r="13" fill="${ground}"/><path d="M14 1a13 13 0 0 1 0 26z" fill="${accent}"/></svg><span>${t(tr, en)}</span></label>`).join('')}</fieldset>
 <fieldset><legend>${t('Ortam', 'Atmosphere')}</legend>${SCENES.map(([id, tr, en]) => `<label><input type="radio" name="look" value="scene-${id}" data-scene="${id}" data-light="${file(`scene-${id}`, 'light')}" data-dark="${file(`scene-${id}`, 'dark')}" data-alt="${t(`${tr} ortamı`, `The ${en} atmosphere`)}"><span>${t(tr, en)}</span></label>`).join('')}</fieldset>
 </form>
-<p class="quiet">${t('On ortam vardır, hepsi kapalı gelir. Yalnız açık yeni sekmede çalışır; pilde ve “hareketi azalt” açıkken durağan kalır.', 'There are ten atmospheres and all of them start switched off. They move only on an open new tab, and stay still on battery or when you ask for less motion.')}</p></div>
+<p class="quiet">${t(`${lighter ? 'On bir' : 'On'} ortam vardır, hepsi kapalı gelir. Yalnız açık yeni sekmede çalışır; pilde ve “hareketi azalt” açıkken durağan kalır.`, `There are ${lighter ? 'eleven' : 'ten'} atmospheres and all of them start switched off. They move only on an open new tab, and stay still on battery or when you ask for less motion.`)}</p></div>
 <figure><img data-wardrobe-view src="${file('look-porcelain', 'light')}" width="${SHOT.w}" height="${SHOT.h}" loading="lazy" decoding="async" alt="${t('Porselen teması', 'The Porcelain theme')}"><figcaption aria-live="polite" data-wardrobe-name>${t('Porselen teması', 'The Porcelain theme')}</figcaption></figure>
 </div>
 </section>
@@ -194,14 +195,17 @@ ${row('portable', t('Taşınabilir ZIP', 'Portable ZIP'), t('Kurulum istemez, ve
 
 <section id="yenilikler" class="news" aria-labelledby="h-news">
 <h2 id="h-news">${out ? t('KUZGUN Lykia’da yeni', 'New in KUZGUN Lykia') : t('Sırada: KUZGUN Lykia', 'Next: KUZGUN Lykia')}</h2>
-<p>${out && !foundation ? t('Üçüncü kuşak yayımlandı. Eski sürümden gelenler Ayarlar’daki Yazılım güncelleme’den geçer.', 'The third generation is out. If you have an earlier version, update from Software update in Settings.') : out ? t('Son güncelleme küçük oynatıcıyı, kimliği ve günlük kullanımı ele aldı. Eski sürümden gelenler Ayarlar’daki Yazılım güncelleme’den geçer.', 'The latest update looks after the small player, the identity and everyday use. If you have an earlier version, update from Software update in Settings.') : t('Üçüncü kuşak hazırlanıyor ve henüz indirilemez. Bu sayfadaki görüntüler ondan. Kararlı sürümü bugün kurarsan Lykia yayımlanınca kasanla birlikte geçersin.', 'The third generation is being prepared and cannot be downloaded yet. The pictures on this page are from it. Install the stable version today and you can move over with your vault when Lykia is released.')}</p>
+<p>${out && !foundation ? t('Üçüncü kuşak yayımlandı. Eski sürümden gelenler Ayarlar’daki Yazılım güncelleme’den geçer.', 'The third generation is out. If you have an earlier version, update from Software update in Settings.') : out && lighter ? t('Son güncelleme KUZGUN’u hafifletti: menüler çabuk açılır, sekmeler bilgisayarı daha az yorar. Eski sürümden gelenler Ayarlar’daki Yazılım güncelleme’den geçer.', 'The latest update makes KUZGUN lighter: menus open sooner and tabs ask less of the computer. If you have an earlier version, update from Software update in Settings.') : out ? t('Son güncelleme küçük oynatıcıyı, kimliği ve günlük kullanımı ele aldı. Eski sürümden gelenler Ayarlar’daki Yazılım güncelleme’den geçer.', 'The latest update looks after the small player, the identity and everyday use. If you have an earlier version, update from Software update in Settings.') : t('Üçüncü kuşak hazırlanıyor ve henüz indirilemez. Bu sayfadaki görüntüler ondan. Kararlı sürümü bugün kurarsan Lykia yayımlanınca kasanla birlikte geçersin.', 'The third generation is being prepared and cannot be downloaded yet. The pictures on this page are from it. Install the stable version today and you can move over with your vault when Lykia is released.')}</p>
 <ul class="plain two">
-${foundation ? `<li>${t('Yerini, boyutunu ve sekmesini bilen küçük oynatıcı', 'A small player that knows its place, its size and its tab')}</li>
+${lighter ? `<li>${t('Kapalı’dan kendi ayarına yedi hareket profili', 'Seven motion profiles, from Off to your own')}</li>
+<li>${t('Sekmenin geçmişi, sonraya saklanan gruplar ve geri alınan işlemler', 'The history of a tab, groups kept for later and actions you can take back')}</li>
+<li>${t('Açılmayan sayfada nedenini söyleyen kart', 'A card that says why a page did not open')}</li>
+` : ''}${foundation ? `<li>${t('Yerini, boyutunu ve sekmesini bilen küçük oynatıcı', 'A small player that knows its place, its size and its tab')}</li>
 <li>${t('Yeni kuzgun işareti ve yenilenen Porselen ile Gece yarısı', 'The new raven mark, with Porcelain and Midnight redrawn')}</li>
 <li>${t('Bağlantı gelince kendiliğinden açılan sayfalar', 'Pages that open by themselves once the connection is back')}</li>
 <li>${t('Kalkan’da sitenin sertifika bilgisi', 'A site’s certificate, shown in Shield')}</li>
 ` : ''}<li>${t('Adres alanını ve sekmeleri birleştiren tek satırlık çubuk', 'A single row that joins the address field and the tabs')}</li>
-<li>${t('On iki tema, kendi duvar kâğıdın ve on ortam', 'Twelve themes, your own wallpaper and ten atmospheres')}</li>
+<li>${t(`On iki tema, kendi duvar kâğıdın ve ${lighter ? 'on bir' : 'on'} ortam`, `Twelve themes, your own wallpaper and ${lighter ? 'eleven' : 'ten'} atmospheres`)}</li>
 <li>${t('Site izinlerini “bu kez” verebilme', 'Site permissions you can grant just this once')}</li>
 <li>${t('Çizim, karartma ve PDF işaretleme', 'Drawing, redaction and PDF markup')}</li>
 </ul>

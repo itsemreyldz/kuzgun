@@ -19,7 +19,14 @@ export function OrderEditor({ list, label, hint }: { list: 'toolbar' | 'ring'; l
   if (!settings) return null;
   const { min, max, preset } = LISTS[list];
   const ids = known(settings[list]);
-  const save = (next: readonly ActionId[]) => void useUI.getState().saveSettings({ ...settings, [list]: [...next] });
+  const write = (next: readonly string[]) => {
+    const now = useUI.getState().vault?.data.settings;
+    return now ? useUI.getState().saveSettings({ ...now, [list]: [...next] }) : Promise.resolve(false);
+  };
+  const save = (next: readonly ActionId[]) => {
+    const before = settings[list];
+    void write(next).then((ok) => ok && useUI.getState().showToast(tx('Düğmeler değişti.'), { label: tx('Geri al'), run: () => void write(before) }));
+  };
   const free = (Object.keys(ACTIONS) as ActionId[]).filter((id) => !ids.includes(id) && !(list === 'ring' && id === 'ring')).sort((a, b) => tx(ACTIONS[a].name).localeCompare(tx(ACTIONS[b].name)));
   const same = ids.length === preset.length && ids.every((id, i) => id === preset[i]);
 

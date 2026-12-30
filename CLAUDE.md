@@ -365,6 +365,28 @@ QuickJS ve wasmi), `sdk.rs` (paket ve mağaza komutları), `launcher.rs` (Alt+Sp
 * Bir resmin yüklenmesi çizilmesi değildir: paylaşım resmi `decode()` ve iki kareden sonra alınır (`share-pictures.mjs`).
 * `node e2e/scripts/review-sizes.mjs` altı dilde ve bütün boylarda taşma ile kesik yazı arar; `keeps-vault.mjs` kasayı eski sürüme götürüp getirir ve bütün alanları karşılaştırır.
 
+### 3.2.0'da eklenenler (her biri gerçek bir hatadan veya bir kararından)
+
+* Panoya yalnız `clipboard.rs` dokunur: tek iş parçacığı, sıra ve kendi penceresi. Pencere vermeden açılan panoya Windows aynı programın iki iş parçacığını birden
+  alır; biri kapatınca öbürünün okuduğu bellek serbest kalır ve program çöker (0xc0000005). Gerçek pano testi yalnız ayrı pencere istasyonunda koşar.
+* Menü penceresi kapanınca yok edilmez, boşaltılıp saklanır (`popup/kept.rs`). Sayfa boş kareyi gösterdiğini söylemeden saklanmaz; kilit, bellek darlığı ve
+  cevap vermeyen sayfa pencereyi bitirir. Menüden gelen her cevap kendi seri numarasını taşır. Testte dinlenen pencere menü sayılmaz (`popup::resting`).
+* Tauri eklentisi kendi betiğini bütün webview'lara, yani ziyaret edilen sitelere de koyar: bildirim eklentisi sitelerin `Notification`'ını değiştirmişti. Yalnız
+  Windows tarafı `notices.rs` ile alınır; betik getiren yeni eklenti böyle sarılmadan eklenmez (`e2e/test/tools.e2e.mjs` bakar).
+* Siteye söylenen marka ve sürüm listesi motorun kendi listesidir (`webview2/brands.rs`); başka tarayıcının adı veya uydurma sürüm yazılmaz.
+* Kilit ve panik düğmesi panoyu ana iş parçacığında beklemez (`wipe_apart`); yalnız çıkış bekler.
+* Atlanan YouTube reklamı bir kez, sonundan 0,1 sn öncesine alınır: her atlama yeni bir olay doğurur (eski betik saniyede on binlerce kez atlıyordu), tam sona alınan
+  reklamın bittiğini ise YouTube on saniye geç görüyordu. Atlamadan sonraki bekleyiş ve “Atla” kartı YouTube'undur; betiğin basışını kabul etmez, aşılmaya çalışılmaz.
+* Kurulum kendi üstüne kurulunca “önceki sahip” olarak kendi sınıfını yedekler; kaldırma bunu geri verirken ölü bağ bırakıyordu (`hooks.nsh`, `KzGiveBack`).
+  Kurulum ikizi kendi uzantısını ve sınıfını kullanır (`.kuzgun-vault-testi`); gerçek adlarla kaldırılan ikiz, gerçek KUZGUN'un kaydını siler (`installed.mjs` bakar).
+* Birlikte gelen her şey birlikte biter (`kz-fade`, `kz-tab`, `kz-pop`: `--kz-enter`): pencere 160, sekmesi 180 ms sürünce motor kırk açılışın birinde pencerenin
+  üst çeyreğini hiç çizmiyordu (üst çubuk boş, amblem yarım). Kontrast ve ad denetimi bunu görmez; ekranların resmine gözle bakılır.
+* Arayüz sürecinin belleği sızıntıyla değil çöple büyüyordu: motorun DOM yığını bir bellek sayfasını ancak bütünüyle boşalınca geri verir, tepe ne kadar yüksekse o
+  kadarı elde kalır. Artış aranırken önce **işlem başına çöp** ölçülür. Renk ve gölge geçişini (`transition`) sayfa kendi çizer; o sürerken kayan her sekme her karede
+  yeniden biçimlenir. Sekme şeridine ve adres alanına böyle geçiş konmaz (`zz-feel.e2e.mjs` bakar).
+* Bir öğede aynı anda tek kayma olur: ikincisi başlamadan eskisi iptal edilir, yoksa motor ikisini de ekran kartına vermez (`flip.ts`). Şeridin yeri ve sığıp
+  sığmadığı yerleşimden okunur (`showIn`, `rowLength`); `scrollIntoView` ve `scrollWidth` kaymakta olan resmi sayar ve şeridi her karede geri kırptırır.
+
 ## 3. Tasarım sistemi — "Lykia"
 
 | Rol | Değer |
@@ -390,10 +412,10 @@ Biçim dili (`surfaces.css`):
 * **Tepsi:** gruplar kenarlıklı kart değil sessiz zemindir (`kz-tray`); satır ayracı bir pikseldir.
 * Etiketler cümle düzenindedir; CSS `uppercase` ve tam büyük harfli metin kullanılmaz. Eş aralıklı yazı yalnız kod, özet
   değeri ve kısayoldadır.
-* Telek'in üç süresi vardır: yanıt 160 ms (`--kz-short`), panel 350 ms (`--kz-panel`), yer değişimi 550 ms (`--kz-long`). Yenisi eklenmez.
+* Hareketin süreleri `index.css`te bir kez yazılır: basma 110, sekme 180, panel 220, kapanış 160 ms; bir sahne geçişi 350 ms'yi aşmaz. Betikten yürüyen hareket hızını, mesafesini ve esnemesini `motionNow`dan (`lib/moves.ts`) alır.
 * Gizli sekme Leylak'tır (`--kz-private`); tehlike kırmızısı (`--kz-ghost`) yalnız silme, panik ve uyarıdadır.
 * Araç çubuğunda her gün kullanılanlar durur; Bölünmüş görünüm, Oyun Modu ve Tema Stüdyosu Diğer menüsündedir.
-* Hareket kısadır ve yalnız bir eyleme yanıttır; dört düzeyi vardır, sistemin "hareketi azalt" isteği her zaman önceliklidir. Koyu/açık geçişi `startViewTransition` ile bir kez erir.
+* Hareket kısadır ve yalnız bir eyleme yanıttır; yedi profili vardır (Sistem, Sakin, Dengeli, Canlı, Hızlı, Özel, Kapalı), yalnız elle bırakılan öğe esneyebilir, sistemin "hareketi azalt" isteği her zaman önceliklidir. Koyu/açık geçişi `startViewTransition` ile bir kez erir.
 * Soluk yazı, çerçeve ve tuş etiketi zemininde de 4,5:1 okunur (`washesOf`, `frameOf`; testi var). Dokunulan öğe en az 24 × 24 pikseldir.
 * Görünüm değişince `node e2e/scripts/review-windows.mjs <dark|light>` koşar: 71 ekranın resmini alır, kontrastı (imleç altındakini de), adları ve hedef boylarını denetler.
 

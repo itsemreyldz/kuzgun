@@ -3,6 +3,7 @@ import { isHexColor, legibleOn, readableOn } from './color';
 import { faintOf, paletteOf, RESTING_HUE, surfacesOf, type Palette } from './themes';
 import { NO_ATMOSPHERE } from './atmosphere';
 import { NO_WALLPAPER, wallpaperHue } from './wallpapers';
+import { motionNow, motionOf, NO_MOVES } from './moves';
 
 /** The colours of an installed theme package, when one is in use. */
 type Look = NonNullable<NonNullable<VaultData['addons']>['look']>;
@@ -22,6 +23,7 @@ export const DEFAULT_THEME: Theme = {
   site_tint: true,
   tone: 'site',
   motion: 'balanced',
+  moves: NO_MOVES,
   density: 'balanced',
   corners: 'soft',
   text_size: 100,
@@ -151,6 +153,14 @@ function paint(theme: Theme, root: HTMLElement): void {
   set('--kz-accent', accent);
   set('--kz-accent-ink', accent);
   set('--kz-on-accent', readableOn(accent));
+  const how = motionOf(theme);
+  Object.assign(motionNow, how);
+  set('--kz-pace', String(how.pace));
+  set('--kz-far', String(how.far));
+  set('--kz-glow', String(how.light));
+  set('--kz-veil', String(how.veil));
+  root.toggleAttribute('data-still-tabs', !how.tabs);
+  root.toggleAttribute('data-still-panels', !how.panels);
   if (isHexColor(theme.ghost_accent)) set('--kz-ghost', theme.ghost_accent);
   if (Number.isFinite(theme.glass_blur)) set('--kz-glass-blur', `${within(Math.round(theme.glass_blur), 0, 48)}px`);
   if (Number.isFinite(theme.glass_opacity)) set('--kz-glass-a', String(within(theme.glass_opacity, 0.3, 0.95)));

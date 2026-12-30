@@ -25,6 +25,7 @@ export function fireflies(world: World): Effect & { flies: () => Fly[] } {
     count: () => flies.length,
     flies: () => flies,
     resize,
+    recolour: () => (light = null),
     step(dt) {
       clock += dt;
       const p = world.pointer;
@@ -60,9 +61,16 @@ export function fireflies(world: World): Effect & { flies: () => Fly[] } {
   };
 }
 
+/** Stars of one figure the user joins, and how long it stays, in seconds. */
+const FIGURE = 9;
+const FIGURE_STAYS = 14;
+
 /** Stars at three depths that shift a little with the pointer, and now and then a falling one. */
-export function stars(world: World): Effect & { shift: () => number } {
-  let sky: { x: number; y: number; r: number; depth: number; beat: number }[] = [];
+export function stars(world: World): Effect & { shift: () => number; figure: () => number } {
+  type Star = { x: number; y: number; r: number; depth: number; beat: number };
+  let sky: Star[] = [];
+  let figure: Star[] = [];
+  let figureAge = 0;
   let clock = 0;
   let next = between(world, 6, 16);
   let falling: { x: number; y: number; vx: number; vy: number; age: number } | null = null;
@@ -79,9 +87,25 @@ export function stars(world: World): Effect & { shift: () => number } {
   return {
     count: () => sky.length + (falling ? 1 : 0),
     shift: () => at.x,
-    resize,
+    figure: () => figure.length,
+    resize: () => {
+      figure = [];
+      resize();
+    },
+    recolour: () => (dot = null),
+    // In the game the stars near a click are joined, one after the other, and the figure fades by itself.
+    press(x, y) {
+      if (!world.play) return;
+      const far = (s: Star) => Math.hypot(s.x + at.x * s.depth - x, s.y + at.y * s.depth - y);
+      const next = sky.reduce<Star | null>((best, s) => (!best || far(s) < far(best) ? s : best), null);
+      if (!next || far(next) > 90 || figure.at(-1) === next) return;
+      figure = [...figure.slice(-(FIGURE - 1)), next];
+      figureAge = 0;
+    },
+    clear: () => void (figure = []),
     step(dt) {
       clock += dt * world.speed;
+      if (figure.length && (figureAge += dt) > FIGURE_STAYS) figure = [];
       const p = world.pointer;
       const to = world.touch && p.inside ? { x: (0.5 - p.x / world.w) * 26, y: (0.5 - p.y / world.h) * 14 } : { x: 0, y: 0 };
       const ease = Math.min(1, dt * 2.2);
@@ -105,6 +129,15 @@ export function stars(world: World): Effect & { shift: () => number } {
         g.globalAlpha = (world.dark ? 0.8 : 0.5) * (0.62 + 0.38 * Math.sin(clock * 0.9 + s.beat)) * (0.45 + s.depth * 0.55);
         const r = s.r * 1.7;
         g.drawImage(dot, s.x + at.x * s.depth - r, s.y + at.y * s.depth - r, r * 2, r * 2);
+      }
+      if (figure.length) {
+        g.globalAlpha = Math.min(1, (FIGURE_STAYS - figureAge) / 3) * 0.75;
+        g.strokeStyle = `rgb(${ink})`;
+        g.lineWidth = 1;
+        g.beginPath();
+        for (const s of figure) g.lineTo(s.x + at.x * s.depth, s.y + at.y * s.depth);
+        g.stroke();
+        for (const s of figure) g.drawImage(dot, s.x + at.x * s.depth - 6, s.y + at.y * s.depth - 6, 12, 12);
       }
       g.globalAlpha = 1;
       if (falling) {

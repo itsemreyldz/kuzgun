@@ -14,6 +14,8 @@ import { Button, inputClass, Modal, useDialogFocus } from './ui';
 import { QrImage } from './QrImage';
 import { ImportPicker } from './ImportPicker';
 import { PhoneBridge } from './PhoneBridge';
+import { TranslateDialog } from '../features/translate/TranslateDialog';
+import { CleanDialog } from '../features/links/CleanDialog';
 import { CompareBoard } from './CompareBoard';
 import { DuplicatesDialog } from '../features/tabs/DuplicatesDialog';
 
@@ -317,6 +319,10 @@ export default function ToolDialogs({ tool }: { tool: ToolDialog }) {
       return <QrDialog text={tool.text} selection={tool.selection} />;
     case 'ocr':
       return <OcrOverlay image={tool.image} lens={tool.lens} />;
+    case 'clean':
+      return <CleanDialog url={tool.url} />;
+    case 'translate':
+      return <TranslateDialog tab={tool.tab} text={tool.text} />;
     case 'share':
       return <ShareDialog quote={tool.quote} title={tool.title} url={tool.url} />;
     case 'shot':

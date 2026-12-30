@@ -53,6 +53,7 @@ data class Settings(
     @SerialName("link_preview_hover") val linkPreviewHover: Boolean = false,
     @SerialName("form_recovery") val formRecovery: Boolean = true,
     @SerialName("video_memory") val videoMemory: Boolean = true,
+    @SerialName("zoom_memory") val zoomMemory: Boolean = true,
     @SerialName("clipboard_guard") val clipboardGuard: Boolean = true,
     @SerialName("dictionary") val dictionary: Boolean = false,
     @SerialName("warm_filter") val warmFilter: Int = 0,
@@ -65,6 +66,9 @@ data class Settings(
     @SerialName("home_hidden") val homeHidden: List<String> = emptyList(),
     @SerialName("home_order") val homeOrder: List<String> = emptyList(),
     @SerialName("home_wide") val homeWide: List<String> = emptyList(),
+    @SerialName("snow_yard") val snowYard: SnowYard? = null,
+    @SerialName("saved_looks") val savedLooks: List<SavedLook> = emptyList(),
+    @SerialName("saved_layouts") val savedLayouts: List<SavedLayout> = emptyList(),
     @SerialName("download_limit_kbps") val downloadLimitKbps: Int = 0,
     @SerialName("clipboard_links") val clipboardLinks: Boolean = true,
     @SerialName("recall") val recall: Boolean = false,
@@ -83,6 +87,8 @@ data class Settings(
     @SerialName("mini_links") val miniLinks: Boolean = false,
     @SerialName("site_rules") val siteRules: List<SiteRule> = emptyList(),
     @SerialName("duplicate_hint") val duplicateHint: Boolean = true,
+    @SerialName("ask_many_tabs") val askManyTabs: Boolean = false,
+    @SerialName("daily_rates") val dailyRates: Boolean = false,
     @SerialName("auto_pip") val autoPip: Boolean = false,
     @SerialName("tab_islands") val tabIslands: Boolean = false,
     @SerialName("never_sleep") val neverSleep: List<String> = emptyList(),
@@ -142,6 +148,57 @@ data class Atmosphere(
     val wind: Int = 10,
     val touch: Boolean = true,
     val play: Boolean = false,
+    val pile: Int = 50,
+    val melt: Int = 35,
+    val grain: Int = 50,
+    val quality: String = "auto",
+)
+
+/** How the desktop's interface moves (mirrored). */
+@Serializable
+data class Moves(
+    val profile: String = "system",
+    val speed: Int = 100,
+    val distance: Int = 100,
+    val spring: Int = 0,
+    val light: Int = 100,
+    val tabs: Boolean = true,
+    val panels: Boolean = true,
+    val trace: Boolean = true,
+    val veil: Int = 100,
+)
+
+/** A look the user kept under a name on the desktop (mirrored). */
+@Serializable
+data class SavedLook(val name: String, val theme: Theme)
+
+/** An arrangement of the desktop window kept under a name (mirrored). */
+@Serializable
+data class SavedLayout(
+    val name: String,
+    @SerialName("show_status_bar") val showStatusBar: Boolean,
+    @SerialName("compact_bar") val compactBar: Boolean,
+    @SerialName("bookmarks_bar") val bookmarksBar: Boolean,
+    @SerialName("vertical_tabs") val verticalTabs: Boolean,
+    @SerialName("group_tabs") val groupTabs: Boolean,
+    val density: String,
+    val toolbar: List<String>,
+    @SerialName("tab_width") val tabWidth: Int,
+    @SerialName("rail_width") val railWidth: Int,
+    @SerialName("panel_width") val panelWidth: Int,
+)
+
+/** What was built in the snow of a new tab on the desktop; mirrored for the same reason. */
+@Serializable
+data class SnowYard(val v: Int = 1, val statues: List<SnowStatue> = emptyList())
+
+@Serializable
+data class SnowStatue(
+    val x: Int = 500,
+    val y: Int = 500,
+    val balls: List<Int> = emptyList(),
+    val extras: List<String> = emptyList(),
+    val scarf: String = "iris",
 )
 
 @Serializable
@@ -159,6 +216,7 @@ data class Theme(
     @SerialName("site_tint") val siteTint: Boolean = true,
     val tone: String = "site",
     val motion: String = "balanced",
+    val moves: Moves = Moves(),
     val density: String = "balanced",
     val corners: String = "soft",
     @SerialName("text_size") val textSize: Int = 100,

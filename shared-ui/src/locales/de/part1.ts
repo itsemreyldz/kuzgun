@@ -291,7 +291,6 @@ const part: Dictionary = {
   "Esc": "Esc",
   "kapat": "schließen",
   "Sayfalar okunamadı.": "Die Seiten konnten nicht gelesen werden.",
-  "Seçtiğiniz sekmelerdeki ürün adı, fiyat ve özellikler yan yana dizilir. Bilgiler sayfanın kendi yazdığıdır.": "Produktname, Preis und Merkmale der gewählten Tabs stehen nebeneinander. Die Angaben stammen von der Seite selbst.",
   "Karşılaştırmak için en az iki sayfa açık olmalı.": "Zum Vergleichen müssen mindestens zwei Seiten offen sein.",
   "Karşılaştırılacak sekmeler": "Zu vergleichende Tabs",
   "Fiyat": "Preis",

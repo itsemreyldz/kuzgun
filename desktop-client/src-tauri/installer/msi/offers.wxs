@@ -40,5 +40,11 @@
     <FeatureRef Id="ShortcutsFeature">
       <ComponentRef Id="KzOffers" />
     </FeatureRef>
+    <!-- Windows keeps the old picture on the desktop until the user's own account asks for the new one; see shell_icons.rs.
+         "Impersonate" is that account. It waits for nothing, and a failure here is no failure of the setup. -->
+    <CustomAction Id="KzRenewIcons" FileKey="Path" ExeCommand="--renew-icons" Return="asyncNoWait" Execute="immediate" Impersonate="yes" />
+    <InstallExecuteSequence>
+      <Custom Action="KzRenewIcons" After="InstallFinalize">NOT (REMOVE="ALL")</Custom>
+    </InstallExecuteSequence>
   </Fragment>
 </Wix>

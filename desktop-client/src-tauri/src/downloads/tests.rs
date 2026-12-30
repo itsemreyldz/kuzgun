@@ -138,6 +138,30 @@ fn lifecycle_cache_then_save_without_overwriting() {
 }
 
 #[test]
+fn a_failed_download_says_why_and_a_file_that_cannot_be_kept_stays_where_it_was() {
+    let root = scratch("why");
+    let d = Downloads::new(root.join("cache"));
+    let (id, path) = d.begin("t1", "r.txt", "x.example", 4).unwrap();
+    fs::write(&path, b"0123").unwrap();
+    assert!(d.fail(id, Some(Why::Full)));
+    assert_eq!((d.get(id).unwrap().state, d.get(id).unwrap().why), (DownloadState::Failed, Some(Why::Full)));
+    assert!(!path.exists());
+    assert!(!d.fail(id, Some(Why::Changed)), "already final");
+    assert_eq!(d.get(id).unwrap().why, Some(Why::Full));
+
+    // The folder it should go to cannot be made: a file stands in its place.
+    let (id, path) = d.begin("t1", "k.txt", "x.example", 4).unwrap();
+    fs::write(&path, b"0123").unwrap();
+    assert!(d.finish(id, DownloadState::Ready));
+    let taken = root.join("taken");
+    fs::write(&taken, b"x").unwrap();
+    assert!(d.save(id, &taken.join("Downloads")).is_err());
+    assert_eq!(d.get(id).unwrap().state, DownloadState::Ready);
+    assert_eq!(fs::read(&path).unwrap(), b"0123");
+    let _ = fs::remove_dir_all(root);
+}
+
+#[test]
 fn a_new_session_starts_with_an_empty_cache() {
     let root = scratch("fresh");
     let cache = root.join("cache");

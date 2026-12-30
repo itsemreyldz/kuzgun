@@ -147,6 +147,7 @@ jobs:
           bundles=nsis,msi
           case "$GITHUB_REF_NAME" in *-*) bundles=nsis ;; esac
           (cd desktop-client && node node_modules/@tauri-apps/cli/tauri.js bundle --no-sign --bundles "$bundles")
+          node scripts/release/icons.mjs target/release/kuzgun-desktop.exe target/release/bundle/nsis/*-setup.exe
           npm --prefix desktop-client run portable
           node scripts/release/chain.mjs collect unsigned
       - id: inventory

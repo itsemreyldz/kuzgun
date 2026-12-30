@@ -28,6 +28,10 @@
 * **Videodan videoya:** ortanca KUZGUN 615, Kalkan kapalı 661, Brave 574 ms. Üçünde de tek tük uzun bekleme var: YouTube reklam yeri açıyor, reklam başlamıyor.
   Kalkan açıkken video 4,9 saniyede geldi, öbür ikisinde 12 saniyede gelmedi.
 * **4K (2160p60):** 2x hızda, tam ekranda ve başka sekme öndeyken düşen kare 0; 3.0.2 ile aynı.
+* **3.2.0'da düzeltilen:** reklam atlama betiği takılan reklamda durmadan yeniden atlıyordu (4,5 saniyede 93.031 atlama); artık reklam başına bir kez. Reklamın son
+  karesi ve düğmeleri ekranda kalmıyor.
+* **3.2.0'da YouTube'a ait olduğu görülen:** atlanan reklamdan sonra oynatıcıyı YouTube kendisi 4 – 9 saniye bekletiyor; bazen “Atla” kartı koyuyor ve betiğin basışını
+  kabul etmiyor. Yeni profilde ilk video sayfasını iki kez yüklemesi düz Chromium'da da aynı.
 * **Bakılmayanlar:** yavaş bağlantı, eski ekran kartı, altyazı (sınanan videoda yoktu), ses ile görüntünün uyumu, Edge (bu bilgisayarda kurulu değil).
 * **Gereken:** gecikmenin ana sayfada mı, videonun açılışında mı, oynatmada mı olduğu.
 
@@ -52,6 +56,8 @@ Yüksek karşıtlık, motorun kendi benzetimiyle sınandı; Windows'un gerçek k
 * **Yoğun kullanımda bellek (3.1.0'da ölçüldü):** 24 sekmede saatte yaklaşık 1900 gezinme ve 970 küçük oynatıcı açılışıyla özel bellek bir saatte %13–18
   büyüdü; hedef en çok %10'du, **tutmadı**. 3.0.3 yan yana koşuda %12,5, 3.1.0 %13,0 büyüdü. Büyümenin yarısı arayüz sürecinde (78 → 115 MB). Arayüzün
   çöp toplandıktan sonraki canlı belleği 600 işlemden sonra 5,1 MB'ta durdu; kalan artışın yerel bellekte nerede olduğu **bulunmadı**. Çökme ve kayıp adres 0.
+  **3.2.0:** neden bulundu. Canlı veri büyümüyor; motor, sekme hareketlerinin bıraktığı çöp için ayırdığı alanı geri vermiyor. Gereksiz çöpün üç kaynağı
+  düzeltildi. Aynı ölçütle bir saatte %3,5 (yan yana koşan 3.1.0 %7,4): hedef **tuttu**. Artış bitmedi: arayüz süreci hâlâ saatte yaklaşık 24 MB büyür.
 * **Küçük oynatıcının çarpısı:** canlı yayında ve kendi oynatma düğmelerini yöneten sitelerde motor çarpıyı “sekmeye geri dön”den ayırt ettirmiyor; video
   durmayabilir, sekmesi öne gelebilir. Kendi küçük penceresini açmak isteyen site (`documentPictureInPicture`) bunu WebView2'de yapamaz.
 * **Windows'un `ctfmon` sürecinde biriken bellek:** varsayılan çizim kipinde, adres alanından sayfa açtıkça pencere öndeyken sayfa başına yaklaşık 1 MB, arkadayken
@@ -61,6 +67,22 @@ Yüksek karşıtlık, motorun kendi benzetimiyle sınandı; Windows'un gerçek k
 * Axe'ın tek bulgusu: sekme listesinin içinde kapatma düğmeleri var. 3.0.2'de de böyleydi. Çıkarılırsa ekran okuyucuyla sekme kapatmak zorlaşır.
 * Arayüzde 46 döngüsel içe aktarma (çoğu mağaza ile özellikler arasında, işlev çağrısı anında çözülür). Çalışan kodu yalnız bunun için bölmek gerekmedi.
 
-## 6. Eksik imzalar
+* **İlk tepki (3.2.0'da ölçüldü):** 280 Hz'te basıştan görüntüye p95 iki yenileme aralığı (7,14 ms) hedefi **tutmadı**: sekme eylemleri yaklaşık 10 – 11, Ayarlar'ın
+  açılışı yaklaşık 20 ms. Aynı pencerede yalnız rengi değişen çıplak bir kare p95 6,9 – 7,1 ms'dir: hedef, motorun kendi tabanına eşittir. Ekran dışını çizmemek
+  (`content-visibility`) ve evrensel CSS kurallarını sökmek denendi, kazanç ölçülmedi.
+* **Hızlı çubuk, küçük pencere ve eklenti penceresi** her açılışta yeniden kurulur; menü penceresi gibi saklanmaz (3.2.0).
+
+## 6. Sonraki geliştirme listesi
+
+3.2.0 çıkarken açık kalan, henüz üzerinde çalışılmayan konular:
+
+* İlk tepkide 7,14 ms hedefi. 3.2.0'da tutmadı (5. bölüm).
+* Bir saatten uzun kullanımda bellek; en uzun koşu 60 dakikaydı.
+* Gerçek dokunmatik ekran ve kalem.
+* Ekran okuyucuyla (Narrator, NVDA) gerçek dinleme.
+* 60 – 165 Hz ekranlar; ölçümlerin hepsi 280 Hz'te yapıldı.
+* Tümleşik ekran kartı; ölçümlerin hepsi ayrı kartla yapıldı.
+
+## 7. Eksik imzalar
 
 Paketlerde Windows kod imzası (Authenticode) yok: sertifika yok. Android sürümü yok: kalıcı imza anahtarı yok.

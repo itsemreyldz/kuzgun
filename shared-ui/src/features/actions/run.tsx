@@ -3,7 +3,7 @@ import type { SVGProps } from 'react';
 import {
   ActivityIcon, AlertIcon, ClockIcon, CopyIcon, DownloadIcon, EraserIcon, EyeIcon, EyeOffIcon, FingerprintIcon, FolderIcon, GamepadIcon, GearIcon, GridIcon, KeyIcon,
   LayersIcon, LockIcon, MaximizeIcon, MiniIcon, MinimizeIcon, MoonIcon, NoteIcon, PaletteIcon, PipIcon, PlusIcon, PuzzleIcon, QrIcon, RefreshIcon, RingIcon, ScanIcon, SearchIcon, ShieldIcon, SparkIcon, SplitIcon, StarIcon,
-  SyncIcon, TrashIcon, UserIcon, VolumeIcon,
+  MuteIcon, SyncIcon, TrashIcon, UserIcon, VolumeIcon,
 } from '../../components/icons';
 import { openTabOverview } from '../../components/TabOverview';
 import { ACTIONS, isAction, type ActionId } from '../../lib/actionList';
@@ -58,11 +58,15 @@ const RUNNERS: Record<ActionId, Runner> = {
   page_tools: panel(ScanIcon, 'page'),
   summarize: { icon: SparkIcon, run: (s) => s.summarize() },
   media: panel(VolumeIcon, 'media'),
+  hush: { icon: MuteIcon, run: (s) => s.hushOthers(), on: (s) => s.tabs.some((t) => t.hushed) },
+  find_sound: { icon: VolumeIcon, run: (s) => s.findSound() },
   screenshot: { icon: ScanIcon, run: (s) => s.screenshot('screen') },
   screenshot_region: { icon: ScanIcon, run: (s) => s.screenshot('region') },
   screenshot_full: { icon: ScanIcon, run: (s) => s.screenshot('page') },
+  video_frame: { icon: ScanIcon, run: (s) => s.takeFrame() },
   read_area: { icon: ScanIcon, run: (s) => s.readArea() },
   lens: { icon: SearchIcon, run: (s) => s.readArea(true) },
+  translate_selection: { icon: NoteIcon, run: (s) => s.translateSelection() },
   qr: { icon: QrIcon, run: (s) => s.showQr() },
   agent: panel(SparkIcon, 'agent'),
   xray: { icon: EyeIcon, run: (s) => s.toggleXray(), on: (s) => s.xray },
@@ -82,6 +86,7 @@ const RUNNERS: Record<ActionId, Runner> = {
   phone: { icon: QrIcon, run: (s) => s.openTool({ kind: 'phone' }) },
   compare: { icon: SplitIcon, run: (s) => s.openTool({ kind: 'compare' }) },
   redact: { icon: AlertIcon, run: (s) => s.openTool({ kind: 'redact' }) },
+  open_copied: { icon: CopyIcon, run: (s) => s.openCopied() },
   plain: { icon: CopyIcon, run: (s) => s.plainClipboard() },
   ring: { icon: RingIcon, run: () => openRing() },
   game: { icon: GamepadIcon, run: (s) => s.toggleGameMode(), on: (s) => s.pulse.active },

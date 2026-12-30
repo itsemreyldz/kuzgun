@@ -1,6 +1,6 @@
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ErrorPage } from '../components/ErrorPage';
 import { bridge } from '../lib/bridge';
 import { isLive, makeTab, resetUIForTests, useUI } from '.';
@@ -49,6 +49,101 @@ describe('one page process fails', () => {
     await act(() => useUI.getState().pageAction('reload'));
     expect(tab('a').error).toBeNull();
     expect(b.paneHistory).toHaveBeenCalledWith('a', 'reload');
+  });
+});
+
+describe('a page that ends again and again', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('is held alone, and offers a clean tab instead of the same page once more', async () => {
+    crash('a', false);
+    expect(tab('a').error?.times).toBeUndefined();
+    await act(() => useUI.getState().pageAction('reload'));
+    crash('a', false);
+    expect(tab('a').error?.times).toBe(2);
+    expect(tab('b').error).toBeNull();
+    render(<ErrorPage tab={tab('a')} />);
+    expect(screen.getByTestId('fell-again')).toHaveTextContent('Son 10 dakikada 2 kez oldu');
+    await userEvent.click(screen.getByRole('button', { name: 'Temiz bir sekmede dene' }));
+    const fresh = useUI.getState().tabs.find((t) => t.container === 'temp')!;
+    expect([fresh.url, fresh.isPrivate]).toEqual(['https://a.example/', true]);
+    expect(tab('a').error?.code).toBe('crashed');
+  });
+
+  it('forgets ends that are long past or were of another site', () => {
+    vi.useFakeTimers();
+    crash('a', false);
+    vi.advanceTimersByTime(11 * 60_000);
+    crash('a', false);
+    expect(tab('a').error?.times).toBeUndefined();
+    act(() => useUI.getState().applyPaneEvent({ kind: 'location', id: 'a', url: 'https://other.example/' }));
+    crash('a', false);
+    expect(tab('a').error?.times).toBeUndefined();
+  });
+});
+
+describe('a page that a form led to', () => {
+  const lost = (over = {}) => act(() => useUI.getState().applyPaneEvent({ kind: 'load_error', id: 'a', url: 'https://a.example/', code: 'connect', ...over }));
+
+  it('is not asked for again when the network is back', () => {
+    lost({ form: true });
+    const { unmount } = render(<ErrorPage tab={tab('a')} />);
+    act(() => void dispatchEvent(new Event('online')));
+    expect(b.paneHistory).not.toHaveBeenCalled();
+    expect(screen.getByTestId('form-held')).toBeInTheDocument();
+    unmount();
+    // Any other page is.
+    lost();
+    render(<ErrorPage tab={tab('a')} />);
+    act(() => void dispatchEvent(new Event('online')));
+    expect(b.paneHistory).toHaveBeenCalledWith('a', 'reload');
+  });
+
+  it('leads back to the form, and sends it again only when that is what is asked for', async () => {
+    const step = (away: number, url: string) => ({ entry: 20 + away, title: 'x', url, away });
+    b.paneTrail.mockResolvedValue([step(-2, 'https://b.example/'), step(-1, 'https://a.example/form'), step(0, 'https://a.example/')]);
+    lost({ form: true });
+    const { unmount } = render(<ErrorPage tab={tab('a')} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Forma dön' }));
+    expect(b.paneTrailGo.mock.calls).toEqual([['a', 19]]);
+    expect(b.paneHistory).not.toHaveBeenCalled();
+    // Until the page has moved, this tab still stands at the address that failed.
+    expect(tab('a').error).not.toBeNull();
+    act(() => useUI.getState().applyPaneEvent({ kind: 'location', id: 'a', url: 'https://a.example/form' }));
+    expect(tab('a')).toMatchObject({ url: 'https://a.example/form', error: null });
+    unmount();
+    // Many forms are sent to their own address: there is no news of another one then.
+    b.paneTrail.mockResolvedValue([step(-1, 'https://a.example/form'), step(0, 'https://a.example/form')]);
+    act(() => useUI.getState().applyPaneEvent({ kind: 'crashed', id: 'a', frozen: false, form: true }));
+    await act(() => useUI.getState().pageAction('back'));
+    expect(tab('a').error).toBeNull();
+    lost({ form: true });
+    render(<ErrorPage tab={tab('a')} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Formu yeniden gönder' }));
+    expect(b.paneHistory).toHaveBeenLastCalledWith('a', 'resend');
+  });
+
+  it('asks before the answer of a form is loaded again, and the page stays as it is', async () => {
+    act(() => useUI.getState().applyPaneEvent({ kind: 'resend', id: 'a' }));
+    const { unmount } = render(<ErrorPage tab={tab('a')} />);
+    expect(screen.getByRole('heading', { name: 'Form yeniden gönderilsin mi?' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Vazgeç, sayfaya dön' }));
+    expect(tab('a').error).toBeNull();
+    expect(b.paneHistory).not.toHaveBeenCalled();
+    unmount();
+    act(() => useUI.getState().applyPaneEvent({ kind: 'resend', id: 'a' }));
+    render(<ErrorPage tab={tab('a')} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Formu yeniden gönder' }));
+    expect(b.paneHistory.mock.calls).toEqual([['a', 'resend']]);
+  });
+
+  it('is not loaded again by itself when its frozen process was ended', async () => {
+    crash('a', true);
+    render(<ErrorPage tab={tab('a')} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Sayfayı sonlandır ve yeniden yükle' }));
+    act(() => useUI.getState().applyPaneEvent({ kind: 'crashed', id: 'a', frozen: false, form: true }));
+    expect(b.paneHistory).not.toHaveBeenCalled();
+    expect(tab('a').error).toMatchObject({ code: 'crashed', form: true });
   });
 });
 

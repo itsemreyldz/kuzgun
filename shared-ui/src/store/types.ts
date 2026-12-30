@@ -146,6 +146,8 @@ export interface UIState {
   updater: UpdateStatus;
   /** The section the settings page is asked to show. */
   settingsSection: string | null;
+  /** And the row in it that is to be shown. */
+  settingsRow: string | null;
   closeWhatsNew: () => Promise<boolean>;
   /** "Remind me later": the card stays away until then. */
   updateHiddenUntil: number;
@@ -190,17 +192,19 @@ export interface UIState {
   fromPasskey: (news: PasskeyNews) => void;
   lock: () => Promise<void>;
 
-  newTab: (opts?: { isPrivate?: boolean; url?: string; after?: string; tag?: string | null; from?: string; container?: ContainerId; tunnel?: string; view?: Tab['view']; here?: boolean; group?: string; title?: string; behind?: 'awake' | 'asleep' }) => string;
+  newTab: (opts?: { isPrivate?: boolean; url?: string; after?: string; tag?: string | null; from?: string; container?: ContainerId; tunnel?: string; view?: Tab['view']; here?: boolean; group?: string; title?: string; behind?: 'awake' | 'asleep'; popup?: string }) => string;
   /** Show an address in this tab although a site rule sends it elsewhere. */
   stayHere: (id: string, url: string) => Promise<void>;
   /** Put tabs in a group of this name (a new one without it). */
   groupThem: (ids: string[], name?: string) => void;
   ungroup: (ids: string[]) => void;
+  /** Keep a group among the saved sessions under its name and close its tabs. */
+  archiveGroup: (name: string) => Promise<void>;
   renameGroup: (from: string, to: string) => void;
   /** Only the page and a slim bar that says where it is. */
   setCalm: (on: boolean) => void;
   /** Show `kuzgun://settings`: the tab that already has it, or this blank one, or a new one. */
-  openSettings: (section?: string) => void;
+  openSettings: (section?: string, row?: string) => void;
   /** The same for `kuzgun://canvas`. */
   openCanvas: () => void;
   /** The same for `kuzgun://studio`. */
@@ -273,6 +277,12 @@ export interface UIState {
   /** Close the page and show the start page in this tab. */
   goHome: (id: string) => void;
   toggleMute: (id: string) => void;
+  /** Mute what plays in the other tabs, or give back the sound of just those. */
+  hushOthers: () => void;
+  /** Go to the next tab that plays something. */
+  findSound: () => void;
+  /** The picture the watched video stands at, in the drawing editor. */
+  takeFrame: () => Promise<void>;
   setVolume: (id: string, volume: number) => void;
   /** Visit an address despite the imitation warning. */
   proceedLookalike: (id: string) => Promise<void>;
@@ -294,6 +304,8 @@ export interface UIState {
   suspendIdleTabs: () => Promise<void>;
   navigate: (id: string, input: string) => Promise<void>;
   pageAction: (action: 'back' | 'forward' | 'reload') => Promise<void>;
+  /** From a notice in place of a page that a form led to, back to where the form is. */
+  backToForm: (id: string) => Promise<void>;
   /** Something happened inside a native page webview. */
   applyPaneEvent: (ev: PaneEvent) => void;
   runShortcut: (action: ShortcutAction) => void;
@@ -359,12 +371,16 @@ export interface UIState {
   /** Rewrite the clipboard as plain text, dropping fonts and colours. */
   /** Copy an address (or the page on screen) without its tracking identifiers. */
   copyClean: (url?: string) => Promise<void>;
+  /** Translate what is marked on the page with the user's own model. */
+  translateSelection: () => Promise<void>;
   /** Show a link above the page it is on. */
   openPeek: (from: string, url: string) => void;
   closePeek: () => void;
   /** The preview becomes a tab, as it is: the page is not loaded again. */
   keepPeek: (split?: boolean) => void;
   plainClipboard: () => Promise<void>;
+  /** Show the web address on the clipboard, to be opened. */
+  openCopied: () => Promise<void>;
   basket: BasketItem[];
   addToBasket: (values: string[]) => void;
   /** Addresses of each tab that played something savable. */
@@ -425,6 +441,10 @@ export interface UIState {
   followVideo: (prev: Pick<UIState, 'split' | 'activeTabId' | 'ghost'>) => void;
   /** Running on battery: background pages rest sooner. */
   onBattery: boolean;
+  /** Windows says that memory is short. */
+  strained: boolean;
+  /** A copied web address that is offered to be opened. */
+  copied: string | null;
   setOnBattery: (on: boolean) => void;
   /** Look once whether a page in the background uses unusually much, and say so. */
   lookForHeavy: () => Promise<void>;

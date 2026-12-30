@@ -42,9 +42,13 @@ use std::collections::HashSet;
 mod settings;
 mod steps;
 mod theme;
+mod moves;
+mod yard;
 pub use settings::*;
 pub use steps::{Migrated, migrate, migrate_bytes};
 pub use theme::*;
+pub use moves::{Moves, SavedLayout, SavedLook};
+pub use yard::*;
 
 pub const CURRENT_SCHEMA: u32 = 16;
 

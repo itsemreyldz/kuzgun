@@ -2,6 +2,8 @@
 
 /** The top edge of something on the page that snow can lie on. */
 export interface Ledge {
+  /** The same thing on the page keeps its name when it moves, and its snow with it. */
+  key: string;
   x: number;
   y: number;
   w: number;
@@ -28,6 +30,10 @@ export interface World {
   speed: number;
   /** -1 (to the left) to 1. */
   wind: number;
+  /** How high snow piles up, how fast it melts and how large its flakes are, 0 to 1. */
+  pile: number;
+  melt: number;
+  grain: number;
   /** 1, or less on a computer that could not keep up. */
   quality: number;
   touch: boolean;
@@ -52,6 +58,15 @@ export interface Effect {
   warm?: number;
   /** The page changed its size or its ledges. */
   resize?: () => void;
+  /** A dial was turned; what lies on the page stays. */
+  dialled?: () => void;
+  /** The page went from light to dark or back. */
+  recolour?: () => void;
+  /** What is worth keeping while the page is only out of sight, and taking it up again. */
+  keep?: () => Map<string, Float32Array>;
+  take?: (kept: Map<string, Float32Array>) => void;
+  /** One short gust, as in a glass globe. */
+  shake?: () => void;
   press?: (x: number, y: number) => void;
   release?: () => void;
   clear?: () => void;

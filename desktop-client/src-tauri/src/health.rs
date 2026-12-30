@@ -296,13 +296,13 @@ fn compose(app: &AppHandle, state: &AppState, faults: &[Fault]) -> CmdResult<Str
 
 /// The report as it would be saved, for the user to read first.
 #[tauri::command]
-pub fn health_report(app: AppHandle, state: State<'_, AppState>, faults: Vec<Fault>) -> CmdResult<String> {
-    compose(&app, &state, &faults)
+pub fn health_report(app: AppHandle, state: State<'_, AppState>, faults: Vec<Fault>, steps: Option<String>) -> CmdResult<String> {
+    Ok(compose(&app, &state, &faults)? + &report::steps(&steps.unwrap_or_default()))
 }
 
 #[tauri::command]
-pub async fn health_report_save(app: AppHandle, state: State<'_, AppState>, faults: Vec<Fault>) -> CmdResult<Option<String>> {
-    let text = compose(&app, &state, &faults)?;
+pub async fn health_report_save(app: AppHandle, state: State<'_, AppState>, faults: Vec<Fault>, steps: Option<String>) -> CmdResult<Option<String>> {
+    let text = compose(&app, &state, &faults)? + &report::steps(&steps.unwrap_or_default());
     let Some(path) = tools::pick_save(&app, "kuzgun-hata-raporu.txt", core_vault::lang::tr("Hata raporu"), "txt").await else { return Ok(None) };
     std::fs::write(&path, text).map_err(|e| CmdError::new("io", e.to_string()))?;
     Ok(Some(path.display().to_string()))

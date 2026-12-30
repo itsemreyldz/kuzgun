@@ -6,6 +6,7 @@ import App from '../../App';
 import { bridge } from '../../lib/bridge';
 import { buildSpecs, panes } from '../../lib/panes';
 import { resetUIForTests, useUI } from '../../store';
+import { makeTab } from '../../store/model';
 import { makeVault, resetBridgeMock } from '../../test/bridgeMock';
 
 vi.mock('../../lib/bridge', async () => (await import('../../test/bridgeMock')).bridgeModule);
@@ -108,11 +109,11 @@ describe('a link above its page', () => {
 
 describe('a clean link', () => {
   it.each([
-    ['cleaned', 'https://a.example/', 'Temiz bağlantı kopyalandı.'],
     ['plain', 'https://a.example/', 'Bağlantı kopyalandı; takip eki yoktu.'],
     ['kept', 'https://a.example/odeme?utm_source=1', 'Bağlantı olduğu gibi kopyalandı: eki çıkarmak bu adresi bozabilir.'],
   ] as const)('says what was copied (%s)', async (state, copied, notice) => {
-    b.cleanLink.mockResolvedValue([copied, state]);
+    b.cleanLink.mockResolvedValue([copied, state, []]);
+    act(() => useUI.setState({ tabs: [makeTab({ id: 'a', url: 'https://a.example/' })] }));
     act(() => ui().applyPaneEvent({ kind: 'menu', id: 'a', action: 'clean', value: 'https://a.example/odeme?utm_source=1' }));
     await waitFor(() => expect(b.clipboardWrite).toHaveBeenCalledWith(copied));
     await waitFor(() => expect(ui().toast).toBe(notice));

@@ -4,6 +4,9 @@ const STREAKS = 90;
 const DROPS = 130;
 /** A drop heavier than this begins to run. */
 const HEAVY = 5.2;
+/** How long a trace on misted glass takes to close, in seconds, and how many points of it there are at most. */
+const CLOSES = 7;
+const OPENED = 260;
 
 export interface Drop {
   x: number;
@@ -15,11 +18,14 @@ export interface Drop {
 }
 
 /** Rain outside, and drops on the glass that grow into each other, run down and are wiped by the pointer. */
-export function rain(world: World): Effect & { drops: () => Drop[] } {
+export function rain(world: World): Effect & { drops: () => Drop[]; opened: () => number } {
   let streaks: { x: number; y: number; near: number }[] = [];
   let drops: Drop[] = [];
   let due = 0;
   let bead: HTMLCanvasElement | null = null;
+  // In the game the glass is misted, and what a finger drew on it closes again.
+  let mist: HTMLCanvasElement | null = null;
+  let opened: { x: number; y: number; age: number }[] = [];
 
   const resize = () => {
     const want = budget(world, STREAKS);
@@ -49,7 +55,9 @@ export function rain(world: World): Effect & { drops: () => Drop[] } {
     warm: 14,
     count: () => streaks.length + drops.length,
     drops: () => drops,
+    opened: () => opened.length,
     resize,
+    recolour: () => (bead = mist = null),
     step(dt) {
       for (const s of streaks) {
         const fall = (620 + s.near * 520) * world.speed;
@@ -76,6 +84,13 @@ export function rain(world: World): Effect & { drops: () => Drop[] } {
       }
       drops.push(...trail);
       const p = world.pointer;
+      for (const o of opened) o.age += dt;
+      opened = opened.filter((o) => o.age < CLOSES);
+      if (world.play && p.inside && speedOf(p) > 8) {
+        const last = opened.at(-1);
+        if (!last || Math.hypot(last.x - p.x, last.y - p.y) > 7) opened.push({ x: p.x, y: p.y, age: 0 });
+        if (opened.length > OPENED) opened.shift();
+      }
       if (world.touch && p.inside && speedOf(p) > 20) {
         // A finger over the glass: what it wiped gathers at its lower edge.
         let water = 0;
@@ -90,8 +105,31 @@ export function rain(world: World): Effect & { drops: () => Drop[] } {
     },
     clear() {
       drops = [];
+      opened = [];
     },
     draw(g) {
+      if (world.play) {
+        // Small and soft: it is breath. The traces are cut out of it, and it is laid on in one piece.
+        const [w, h] = [Math.max(1, Math.round(world.w / 4)), Math.max(1, Math.round(world.h / 4))];
+        if (!mist || mist.width !== w || mist.height !== h) mist = sprite(w, h, () => {});
+        const m = mist.getContext('2d');
+        if (m) {
+          m.globalCompositeOperation = 'source-over';
+          m.clearRect(0, 0, w, h);
+          m.fillStyle = world.dark ? 'rgba(150,170,204,.17)' : 'rgba(255,255,255,.42)';
+          m.fillRect(0, 0, w, h);
+          m.globalCompositeOperation = 'destination-out';
+          for (const o of opened) {
+            m.globalAlpha = 1 - (o.age / CLOSES) ** 2;
+            m.beginPath();
+            m.arc(o.x / 4, o.y / 4, 4.2, 0, 7);
+            m.fill();
+          }
+          m.globalAlpha = 1;
+          g.imageSmoothingQuality = 'high';
+          g.drawImage(mist, 0, 0, world.w, world.h);
+        }
+      }
       g.strokeStyle = world.dark ? 'rgba(196,214,240,.3)' : 'rgba(74,112,158,.36)';
       g.lineWidth = 1.1;
       g.lineCap = 'round';

@@ -4,6 +4,7 @@ import { bridge, requestAttention } from '../../lib/bridge';
 import { type SpaceId } from '../../lib/spaces';
 import { thumbs } from '../../lib/thumbs';
 import { isDistracting } from '../../lib/ambient';
+import { grantsFor } from '../../lib/permits';
 import { titleFor } from '../../lib/url';
 import { type Tab } from '../../lib/types';
 import { MODE_TOOL, MODE_MISSING, MAX_CLOSED_TABS, type UIState } from '../types';
@@ -36,12 +37,13 @@ export function tabsSlice(ctx: Context) {
       // `here`: the place was already decided.
       const sent = opts.url && !opts.here ? sendElsewhere(ctx, { ...opts, url: opts.url }) : null;
       if (sent) return sent;
-      const id = newId();
+      const id = opts.popup ?? newId();
       // A temporary tab is also private: no history, not saved, nothing offered later.
       const isPrivate = !!opts.isPrivate || opts.container === 'temp' || get().space === 'ghost' || !!get().info?.guest;
       // Admit the new page only when selectTab has chosen both visible sides.
       const tab = withDefaults(makeTab({ id, url: opts.url ?? '', asleep: !!opts.url, isPrivate, tag: opts.tag ?? null, ...(opts.title ? { title: opts.title } : {}) }));
       if (opts.from) tab.from = opts.from;
+      if (opts.popup) tab.popup = true;
       if (opts.container) tab.container = opts.container;
       // An address that came from a tunnelled tab stays in that tunnel.
       const route = opts.tunnel ?? (opts.url ? get().tabs.find((t) => t.id === (opts.from ?? opts.after))?.tunnel : undefined);
@@ -57,7 +59,8 @@ export function tabsSlice(ctx: Context) {
         let after = opts.after ? tabs.findIndex((t) => t.id === opts.after) : -1;
         // Links opened behind a page stand in the order they were pressed.
         while (opts.behind && after >= 0 && tabs[after + 1]?.from === opts.after) after++;
-        tabs.splice(after >= 0 ? after + 1 : tabs.length, 0, tab);
+        // An empty name: it stood first.
+        tabs.splice(after >= 0 ? after + 1 : opts.after === '' ? 0 : tabs.length, 0, tab);
         return { tabs: gathered(pinnedFirst(tabs)) };
       });
       if (opts.behind === 'awake') patchTab(id, (t) => ({ ...t, asleep: false }));
@@ -70,8 +73,8 @@ export function tabsSlice(ctx: Context) {
       return id;
     },
 
-    openSettings(section) {
-      set({ settingsSection: section ?? null });
+    openSettings(section, row) {
+      set({ settingsSection: section ?? null, settingsRow: row ?? null });
       showView('settings');
     },
 
@@ -111,8 +114,8 @@ export function tabsSlice(ctx: Context) {
       const index = before.tabs.findIndex((t) => t.id === id);
       if (index < 0) return;
       const gone = before.tabs[index]!;
-      if (gone.url && !gone.isPrivate) {
-        memo.closed = [...memo.closed, { url: gone.url, title: gone.title, tag: gone.tag, container: gone.container, tunnel: gone.tunnel, group: gone.group, after: before.tabs[index - 1]?.id }].slice(-MAX_CLOSED_TABS);
+      if (gone.url && !gone.isPrivate && !gone.popup) {
+        memo.closed = [...memo.closed, { url: gone.url, title: gone.title, tag: gone.tag, container: gone.container, tunnel: gone.tunnel, group: gone.group, after: before.tabs[index - 1]?.id ?? '' }].slice(-MAX_CLOSED_TABS);
       }
       forgetModes(id);
       forgetAudio(id);
@@ -120,13 +123,16 @@ export function tabsSlice(ctx: Context) {
       shredClosed(before, gone);
       sentAudio.delete(id);
       darkened.delete(id);
-      const tabs = before.tabs.filter((t) => t.id !== id);
+      const tabs = before.tabs.filter((t) => t.id !== id).map((t) => (t.opened === id ? { ...t, opened: undefined } : t));
       const inSplit = before.split.enabled && (before.split.left === id || before.split.right === id);
       const partner = before.split.left === id ? before.split.right : before.split.left;
-      set({ tabs, split: inSplit ? { ...before.split, enabled: false, left: null, right: null } : before.split });
+      const { [id]: _media, ...mediaPages } = before.mediaPages;
+      const { [id]: _film, ...films } = before.films;
+      const { [id]: _asked, ...asked } = before.asked;
+      set({ tabs, mediaPages, films, asked, split: inSplit ? { ...before.split, enabled: false, left: null, right: null } : before.split });
       if (before.activeTabId === id) {
-        // One of KUZGUN's own pages goes back to where it was asked for.
-        const back = gone.view ? tabs.find((t) => t.id === gone.from) : undefined;
+        // One of KUZGUN's own pages, and a window a page opened, go back to where they were asked for.
+        const back = gone.view || gone.popup ? tabs.find((t) => t.id === gone.from) : undefined;
         const next = (inSplit ? tabs.find((t) => t.id === partner) : undefined) ?? back ?? tabs[Math.min(index, tabs.length - 1)];
         set({ activeTabId: null });
         if (next) get().selectTab(next.id);
@@ -347,7 +353,8 @@ export function tabsSlice(ctx: Context) {
         label: tx('Geri al'),
         run: () => {
           memo.closed = memo.closed.filter((c) => !kept.includes(c));
-          const again = kept.map((c) => get().newTab({ url: c.url, tag: c.tag, after: c.after, container: c.container, tunnel: c.tunnel ?? '', group: c.group, here: true, title: c.title, behind: 'asleep' }));
+          // The last to go comes first, so that each finds the neighbour it had.
+          const again = kept.toReversed().map((c) => get().newTab({ url: c.url, tag: c.tag, after: c.after, container: c.container, tunnel: c.tunnel ?? '', group: c.group, here: true, title: c.title, behind: 'asleep' })).reverse();
           const back = left ? again[kept.indexOf(left)] : front;
           if (back) get().selectTab(back);
         },
@@ -360,7 +367,11 @@ export function tabsSlice(ctx: Context) {
       const split = { ...s.split };
       if (split.enabled && split.left !== id && split.right !== id) {
         // The chosen tab takes the place of the focused side.
-        if (s.activeTabId === split.right) split.right = id;
+        const stays = s.activeTabId === split.right ? split.left : split.right;
+        const isPrivate = (one: string | null) => s.tabs.find((t) => t.id === one)?.isPrivate;
+        // An ordinary page and a private one do not stand side by side.
+        if (isPrivate(stays) !== isPrivate(id)) Object.assign(split, noSplit, { ratio: split.ratio });
+        else if (s.activeTabId === split.right) split.right = id;
         else split.left = id;
       }
       const now = Date.now();
@@ -409,12 +420,33 @@ export function tabsSlice(ctx: Context) {
     },
 
     toggleMute(id) {
-      patchTab(id, (t) => ({ ...t, muted: !t.muted }));
+      patchTab(id, (t) => ({ ...t, muted: !t.muted, hushed: undefined }));
+    },
+
+    hushOthers() {
+      const s = get();
+      if (s.tabs.some((t) => t.hushed)) {
+        // Only what this command muted: what the user muted stays so.
+        return set({ tabs: s.tabs.map((t) => (t.hushed ? { ...t, muted: false, hushed: undefined } : t)) });
+      }
+      const inCall = (t: Tab) => grantsFor(t, s.grants).some((g) => g.used !== null && (g.what === 'camera' || g.what === 'microphone'));
+      const loud = s.tabs.filter((t) => t.id !== s.activeTabId && t.playing && !t.muted && !t.isPrivate && !inCall(t)).map((t) => t.id);
+      if (!loud.length) return set({ toast: tx('Başka sekmede ses çalmıyor.') });
+      set({ tabs: s.tabs.map((t) => (loud.includes(t.id) ? { ...t, muted: true, hushed: true as const } : t)) });
+      get().showToast(tx('{0} sekme susturuldu.', loud.length), { label: tx('Geri al'), run: () => get().tabs.some((t) => t.hushed) && get().hushOthers() });
+    },
+
+    findSound() {
+      const { tabs, activeTabId } = get();
+      const at = tabs.findIndex((t) => t.id === activeTabId);
+      const next = [...tabs.slice(at + 1), ...tabs.slice(0, Math.max(0, at))].find((t) => t.playing && !t.muted);
+      if (next) get().selectTab(next.id);
+      else set({ toast: tx('Başka sekmede ses çalmıyor.') });
     },
 
     setVolume(id, volume) {
       const next = clampVolume(volume);
-      patchTab(id, (t) => ({ ...t, volume: next, muted: next === 0 ? t.muted : false }));
+      patchTab(id, (t) => ({ ...t, volume: next, muted: next === 0 ? t.muted : false, hushed: undefined }));
     },
 
     async proceedLookalike(id) {
@@ -440,7 +472,7 @@ export function tabsSlice(ctx: Context) {
     },
 
     keepWaiting(id) {
-      patchTab(id, (t) => (t.error?.code === 'frozen' ? { ...t, error: null } : t));
+      patchTab(id, (t) => (t.error?.code === 'frozen' || t.error?.code === 'resend' ? { ...t, error: null } : t));
     },
 
     async snooze(id, wakeMs) {

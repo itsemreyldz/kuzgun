@@ -91,6 +91,8 @@ export interface DownloadItem {
   /** 0 = unknown size */
   total: number;
   state: DownloadState;
+  /** Of a failed one, when it is known. */
+  why?: 'full' | 'disk' | 'changed' | 'cut' | 'server' | null;
   /** Connections of a download KUZGUN fetches itself; 0 for the engine's. */
   parts?: number;
   /** Whether the server lets it go on where it stopped; absent while not known. */
@@ -113,19 +115,36 @@ export type Opened = { kind: 'page' | 'link'; url: string } | { kind: 'package';
 
 /** Why a tab shows an error screen instead of its page. */
 export interface TabError {
-  code: 'dns' | 'connect' | 'timeout' | 'offline' | 'certificate' | 'engine' | 'blocked' | 'lookalike' | 'insecure' | 'focus' | 'tunnel' | 'crashed' | 'frozen';
+  code: 'dns' | 'connect' | 'timeout' | 'offline' | 'certificate' | 'engine' | 'blocked' | 'lookalike' | 'insecure' | 'focus' | 'tunnel' | 'crashed' | 'frozen' | 'resend';
   url: string;
   /** The tab's own engine ended: its webview is given up, and trying again makes another one. */
   gone?: true;
+  /** A form led here: loading it again sends the form again, so only the user may. */
+  form?: true;
+  /** How often this page has ended in a short while, counted from the second time. */
+  times?: number;
   /** Imitation warning: the address as it reads, and the site it imitates. */
   shown?: string;
   imitates?: string | null;
+}
+
+/** One page a tab came through, as its engine keeps it (`trail.rs`). */
+export interface TrailStep {
+  entry: number;
+  title: string;
+  url: string;
+  /** Steps from the page in front: below zero is back. */
+  away: number;
 }
 
 export interface Tab {
   id: string;
   /** The tab whose link opened this one. */
   from?: string;
+  /** A window its page opened, most often a sign-in: closed, it goes back to that page. */
+  popup?: boolean;
+  /** The window this page opened and may still hear from: it is not put to sleep meanwhile. */
+  opened?: string;
   /** The page is frozen by the engine; it wakes when shown. */
   suspended?: boolean;
   /** Account container or temporary profile (see `lib/containers`). */
@@ -149,6 +168,8 @@ export interface Tab {
   /** When the tab was last on screen (ms). */
   lastActive: number;
   error: TabError | null;
+  /** When the page of this site ended by itself lately (ms). */
+  falls?: { site: string; at: number[] };
   /** Forced dark mode is on for this tab. */
   dark: boolean;
   /** Its video plays in a small window of its own while the tab is away. */
@@ -158,6 +179,8 @@ export interface Tab {
   /** The page is making sound right now. */
   playing: boolean;
   muted: boolean;
+  /** Muted by “mute the others”, which gives back the sound of just these. */
+  hushed?: true;
   /** Loudness the user chose, 0–100. */
   volume: number;
   /** When this tab's countdown ends (ms), if one is running. */

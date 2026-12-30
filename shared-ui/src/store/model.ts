@@ -96,6 +96,7 @@ export const initial = {
   lastSeq: 0,
   updater: noUpdate,
   settingsSection: null,
+  settingsRow: null,
   updateHiddenUntil: 0,
   summary: emptySummary,
   downloads: [] as DownloadItem[],
@@ -113,6 +114,8 @@ export const initial = {
   asked: {} as Record<string, { origin: string; what: Want }[]>,
   shieldPauses: {} as Record<string, number>,
   onBattery: false,
+  strained: false,
+  copied: null,
 };
 
 // ───────────────────────────── selectors ─────────────────────────────
@@ -128,12 +131,15 @@ export const activeTab = (s: Pick<UIState, 'tabs' | 'activeTabId'>): Tab | undef
 
 /** A tab that owns a native page webview right now. */
 /** Errors KUZGUN raised itself to stop a page. */
-export const HELD_BACK: TabError['code'][] = ['blocked', 'lookalike', 'insecure', 'focus', 'tunnel', 'crashed', 'frozen'];
+export const HELD_BACK: TabError['code'][] = ['blocked', 'lookalike', 'insecure', 'focus', 'tunnel', 'crashed', 'frozen', 'resend'];
 
 export const isLive = (t: Tab): boolean => !!t.url && !t.asleep && !t.error?.gone && !['blocked', 'lookalike', 'focus', 'tunnel'].includes(t.error?.code ?? '');
 
 export const canSleep = (t: Tab, visible: string[], never: string[] = []): boolean =>
   isLive(t) && !t.pinned && !t.isPrivate && !visible.includes(t.id) && !(never.length > 0 && never.includes(hostKey(t.url)));
+
+/** What only decorates is left out: on battery where the user wants that, and while memory is short. */
+export const sparing = (s: Pick<UIState, 'vault' | 'onBattery' | 'strained'>): boolean => s.strained || (s.onBattery && !!s.vault?.data.settings.battery_saver);
 
 /** How long a hidden page may stay as it is. On battery it rests sooner, if the user left that on. */
 export function restAfter(s: Pick<UIState, 'vault' | 'onBattery'>): { freeze: number; unload: number } {
@@ -192,7 +198,7 @@ export const pinnedFirst = (tabs: Tab[]): Tab[] => [...tabs.filter((t) => t.pinn
 
 /** An interrupted transfer can still need the original WebView to resume. */
 export function busyPage(t: Tab, downloads: DownloadItem[]): boolean {
-  return t.playing || !!t.floating || downloads.some((d) => d.pane === t.id && (d.state === 'active' || d.state === 'paused' || d.state === 'interrupted'));
+  return t.playing || !!t.floating || !!t.opened || downloads.some((d) => d.pane === t.id && (d.state === 'active' || d.state === 'paused' || d.state === 'interrupted'));
 }
 
 export const sleepPage = (t: Tab): Tab => ({ ...t, asleep: true, suspended: false, playing: false, floating: false, draft: false });

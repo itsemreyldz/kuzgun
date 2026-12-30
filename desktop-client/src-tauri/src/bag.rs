@@ -9,6 +9,14 @@ use core_vault::{
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, State};
 
+/// What all copies together may take on this computer.
+const ROOM: u64 = 200 * 1024 * 1024;
+
+/// Whether one more copy of `one_more` bytes still finds its place.
+fn fits(kept: impl Iterator<Item = u64>, one_more: usize) -> bool {
+    kept.sum::<u64>().saturating_add(one_more as u64) <= ROOM
+}
+
 #[derive(Serialize, Deserialize)]
 pub struct Block {
     tag: String,
@@ -39,7 +47,11 @@ struct Read {
 
 #[tauri::command]
 pub async fn bag_save(app: AppHandle, state: State<'_, AppState>, pane: String) -> CmdResult<()> {
-    let dir = state.with_vault(|v| Ok(v.dir().join("blobs")))?;
+    let (dir, kept) = state.with_vault(|v| Ok((v.dir().join("blobs"), records::list_snapshots(v.data()))))?;
+    // Nothing of a private tab is written down. A guest's vault goes with the session.
+    if !state.guest && state.panes.entries.lock().get(&pane).is_some_and(|e| e.private) {
+        return Err(CmdError::new("private_kept", "a private page is not kept"));
+    }
     let wv = panes::webview(&app, &pane).ok_or_else(|| CmdError::new("not_found", "the page is not open"))?;
     // The address comes from the engine, never from the page.
     let url = wv.url().map_err(CmdError::internal)?;
@@ -52,7 +64,11 @@ pub async fn bag_save(app: AppHandle, state: State<'_, AppState>, pane: String) 
     if excerpt.trim().is_empty() {
         return Err(CmdError::new("nothing_to_save", "no readable text"));
     }
-    let blob = blobs::seal(&dir, &serde_json::to_vec(&read.blocks).map_err(CmdError::internal)?)?;
+    let text = serde_json::to_vec(&read.blocks).map_err(CmdError::internal)?;
+    if kept.len() >= records::MAX_SNAPSHOTS || !fits(kept.iter().map(|c| blobs::size(&dir, &c.id)), text.len()) {
+        return Err(CmdError::new("bag_full", "the bag is full"));
+    }
+    let blob = blobs::seal(&dir, &text)?;
     let id = blob.id.clone();
     let (dropped, _) = state
         .edit(|d| records::add_snapshot(d, url.as_str(), &read.title, &excerpt, blob, now_ms()))
@@ -107,4 +123,16 @@ pub async fn bag_remove(state: State<'_, AppState>, id: String) -> CmdResult<()>
     })?;
     blobs::remove(&dir, &id);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{fits, ROOM};
+
+    #[test]
+    fn copies_share_one_limit_and_the_last_byte_still_fits() {
+        assert!(fits([].into_iter(), 1));
+        assert!(fits([ROOM - 10].into_iter(), 10));
+        assert!(!fits([ROOM - 10, 1].into_iter(), 10));
+    }
 }

@@ -2,9 +2,12 @@
 // asks nothing at the last moment, so a window whose interface is dead still closes.
 import { bridge } from './bridge';
 
+/** So many open pages are worth a question before the window closes. */
+export const MANY_TABS = 10;
+
 const held = new Set<string>();
 
-export function holdWindow(what: 'drawing' | 'pdf', on: boolean): void {
+export function holdWindow(what: 'drawing' | 'pdf' | 'tabs', on: boolean): void {
   const before = held.size > 0;
   if (on) held.add(what);
   else held.delete(what);

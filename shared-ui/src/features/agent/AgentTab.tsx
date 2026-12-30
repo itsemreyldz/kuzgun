@@ -6,6 +6,7 @@ import { toCmdError } from '../../lib/bridge';
 import { errorText } from '../../i18n';
 import { useUI } from '../../store';
 import { Button, inputClass } from '../../components/ui';
+import { isPassing } from '../../lib/keeping';
 import { addToBoard } from '../canvas/add';
 import { runAgent, type Table } from './agent';
 import ApprovalCard, { useApproval } from './ApprovalCard';
@@ -17,7 +18,7 @@ export const complain = (e: unknown) => {
   say(errorText(err.code, err.message));
 };
 
-function Result({ table }: { table: Table }) {
+function Result({ table, passing }: { table: Table; passing: boolean }) {
   const keep = () => addToBoard('table', { title: table.title, rows: table.rows }).then((board) => say(tx('Tablo "{0}" panosuna eklendi.', board)), complain);
   const copy = () => useUI.getState().copyText(table.rows.map((r) => r.join('\t')).join('\n'), tx('Panoya kopyalandı.'));
   return (
@@ -39,7 +40,7 @@ function Result({ table }: { table: Table }) {
         </table>
       </div>
       <div className="mt-2 flex gap-2">
-        <Button onClick={() => void keep()}>{tx('Tuvale ekle')}</Button>
+        {!passing && <Button onClick={() => void keep()}>{tx('Tuvale ekle')}</Button>}
         <Button onClick={() => void copy()}>{tx('Kopyala')}</Button>
       </div>
     </div>
@@ -52,6 +53,8 @@ export default function AgentTab() {
   const [steps, setSteps] = useState<string[]>([]);
   const [tables, setTables] = useState<Table[]>([]);
   const [answer, setAnswer] = useState('');
+  // Read from a private tab: the table may be copied, but nothing keeps it.
+  const [passing, setPassing] = useState(false);
   const stop = useRef(false);
   const { pending, approve, refuse } = useApproval();
 
@@ -67,6 +70,7 @@ export default function AgentTab() {
     setBusy(true);
     setSteps([]);
     setTables([]);
+    setPassing(isPassing(useUI.getState()));
     setAnswer('');
     try {
       const text = await runAgent(job.trim(), readableTabs(), {
@@ -139,7 +143,7 @@ export default function AgentTab() {
       {busy && !pending && <p role="status" className="px-4 py-2 text-xs text-ink-dim">{tx('Model düşünüyor…')}</p>}
       {answer && <p data-testid="agent-answer" className="border-t border-line px-4 py-3 text-[13px] whitespace-pre-wrap">{answer}</p>}
       {tables.map((table, i) => (
-        <Result key={i} table={table} />
+        <Result key={i} table={table} passing={passing} />
       ))}
     </div>
   );

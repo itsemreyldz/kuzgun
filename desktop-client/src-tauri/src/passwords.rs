@@ -5,7 +5,7 @@
 //! the page of the matching origin. Pages cannot start any of this: they have no
 //! IPC, and none of the `kuzgun-cmd://` messages is about passwords.
 
-use crate::{now_ms, panes, tools, AppState, CmdError, CmdResult};
+use crate::{clipboard::{self, Trouble}, now_ms, panes, tools, AppState, CmdError, CmdResult};
 use core_vault::{
     crypto::blake3_hash,
     page_scripts,
@@ -34,48 +34,104 @@ pub(crate) fn clipboard_setting(state: &AppState) -> CmdResult<u32> {
     state.with_vault(|v| Ok(v.data().settings.clipboard_clear_secs))
 }
 
-/// The secret we last put on the clipboard (as a hash) and which copy it was.
 #[derive(Default)]
-pub struct CopiedSecret(Mutex<(u64, Option<[u8; 32]>)>);
+struct Last {
+    /// Which copy it was: a newer one has a timer of its own.
+    number: u64,
+    ours: Option<[u8; 32]>,
+    /// On its way to the clipboard: a lock at that moment has to know of it too.
+    coming: Option<[u8; 32]>,
+}
+
+/// The secret we last put on the clipboard, as a hash.
+#[derive(Default)]
+pub struct CopiedSecret(Mutex<Last>);
+
+/// A clipboard held by another program when a secret's time is up is asked again this often.
+const TAKE_OFF_TRIES: u32 = 30;
+const TAKE_OFF_PAUSE: Duration = Duration::from_secs(2);
 
 impl CopiedSecret {
     fn remember(&self, text: &str) -> u64 {
-        let mut state = self.0.lock();
-        state.0 += 1;
-        state.1 = Some(blake3_hash(text.as_bytes()));
-        state.0
+        let mut last = self.0.lock();
+        *last = Last { number: last.number + 1, ours: Some(blake3_hash(text.as_bytes())), coming: None };
+        last.number
     }
 
-    /// Whether copy `number` (any copy if `None`) should be taken off a clipboard
-    /// holding `current`. Something the user copied since is left alone.
-    fn due(&self, number: Option<u64>, current: Option<&str>) -> bool {
-        let mut state = self.0.lock();
-        if number.is_some_and(|n| n != state.0) {
-            return false; // a newer copy has its own timer
+    /// What to take off the clipboard now, for copy `number` or for any (`None`: lock and exit).
+    /// Something the user copied since is none of these and is left alone.
+    /// It stays ours until it is `gone`: closing KUZGUN right after a lock has to find it again.
+    fn due(&self, number: Option<u64>) -> (u64, Vec<[u8; 32]>) {
+        let last = self.0.lock();
+        let ours = match number {
+            Some(n) if n != last.number => Vec::new(),
+            Some(_) => last.ours.into_iter().collect(),
+            None => [last.ours, last.coming].into_iter().flatten().collect(),
+        };
+        (last.number, ours)
+    }
+
+    fn gone(&self, number: u64) {
+        let mut last = self.0.lock();
+        if last.number == number {
+            last.ours = None;
         }
-        let ours = state.1.take();
-        ours.is_some() && ours == current.map(|text| blake3_hash(text.as_bytes()))
     }
 
-    fn wipe_if_due(&self, number: Option<u64>) {
-        let current = tools::clipboard_text().map(Zeroizing::new);
-        if self.due(number, current.as_ref().map(|s| s.as_str())) {
-            tools::clipboard_clear();
+    /// False if another program held the clipboard and the secret may still be there.
+    fn wipe_if_due(&self, number: Option<u64>) -> bool {
+        let (number, ours) = self.due(number);
+        let done = ours.is_empty() || clipboard::take_off(ours);
+        if done {
+            self.gone(number);
         }
+        done
     }
 
-    /// Lock and exit: do not leave a secret behind.
+    /// Exit: do not leave a secret behind. Waits, for nothing runs afterwards.
     pub fn wipe(&self) {
-        if self.0.lock().1.is_some() {
-            self.wipe_if_due(None);
+        clipboard::drop_waiting();
+        self.wipe_if_due(None);
+    }
+
+    /// Lock: the same, but the window does not stand still while another program holds the clipboard.
+    pub fn wipe_apart(self: &Arc<Self>) {
+        clipboard::drop_waiting();
+        self.apart(clipboard::take_off, TAKE_OFF_PAUSE);
+    }
+
+    fn apart(self: &Arc<Self>, take_off: impl Fn(Vec<[u8; 32]>) -> bool + Send + 'static, pause: Duration) {
+        // Asked for now: a secret copied after the vault is open again is not this lock's.
+        let (number, ours) = self.due(None);
+        if ours.is_empty() {
+            return;
         }
+        let me = self.clone();
+        std::thread::spawn(move || {
+            for _ in 0..TAKE_OFF_TRIES {
+                if take_off(ours.clone()) {
+                    return me.gone(number);
+                }
+                std::thread::sleep(pause);
+            }
+        });
     }
 
     /// Put `text` on the clipboard and schedule its removal after `setting` seconds
     /// (0: the user chose never; it stays, also at lock and exit).
     pub fn copy(self: &Arc<Self>, text: &str, setting: u32) -> CmdResult<u32> {
-        tools::clipboard_secret(text)?;
-        Ok(self.schedule(text, setting))
+        if clear_after(setting) > 0 {
+            self.0.lock().coming = Some(blake3_hash(text.as_bytes()));
+        }
+        let put = clipboard::set_secret(text);
+        if matches!(put, Ok(()) | Err(Trouble::Unsure)) {
+            let seconds = self.schedule(text, setting);
+            put?;
+            return Ok(seconds);
+        }
+        self.0.lock().coming = None;
+        put?;
+        Ok(0)
     }
 
     /// The part after the clipboard has it: one timer per copy, none for "never".
@@ -90,16 +146,26 @@ impl CopiedSecret {
         let me = self.clone();
         std::thread::spawn(move || {
             std::thread::sleep(Duration::from_secs(seconds.into()));
-            me.wipe_if_due(Some(number));
+            for _ in 0..TAKE_OFF_TRIES {
+                if me.wipe_if_due(Some(number)) {
+                    break;
+                }
+                std::thread::sleep(TAKE_OFF_PAUSE);
+            }
         });
         seconds
     }
 
     fn forget(&self) {
-        let mut state = self.0.lock();
-        state.0 += 1;
-        state.1 = None;
+        let mut last = self.0.lock();
+        *last = Last { number: last.number + 1, ..Last::default() };
     }
+}
+
+/// Copy a secret of the open vault, away from the threads that answer the interface.
+pub(crate) async fn copy_apart(state: &AppState, text: Zeroizing<String>) -> CmdResult<u32> {
+    let (copied, setting) = (state.copied.clone(), clipboard_setting(state)?);
+    clipboard::apart(move || copied.copy(&text, setting)).await
 }
 
 #[tauri::command]
@@ -186,7 +252,7 @@ pub async fn passwords_copy(state: State<'_, AppState>, id: String, field: Field
             }
         })
     })?;
-    Ok(Copied { clears_in: state.copied.copy(&text, clipboard_setting(&state)?)?, valid_for })
+    Ok(Copied { clears_in: copy_apart(&state, text).await?, valid_for })
 }
 
 /// Copy a freshly generated password; it is cleared like a saved one.
@@ -195,7 +261,7 @@ pub async fn passwords_copy_text(state: State<'_, AppState>, text: String) -> Cm
     if text.chars().count() > passwords::MAX_LENGTH {
         return Err(CmdError::new("invalid_input", "text too long"));
     }
-    state.copied.copy(&text, clipboard_setting(&state)?)
+    copy_apart(&state, Zeroizing::new(text)).await
 }
 
 #[tauri::command]
@@ -335,39 +401,75 @@ pub fn passwords_capture_discard(state: State<'_, AppState>) {
 mod tests {
     use super::*;
 
+    fn hashed(text: &str) -> Vec<[u8; 32]> {
+        vec![blake3_hash(text.as_bytes())]
+    }
+
     #[test]
-    fn only_our_own_untouched_secret_is_cleared() {
+    fn only_our_own_secret_is_looked_for() {
         let copied = CopiedSecret::default();
         let first = copied.remember("one");
         let second = copied.remember("two");
-        assert!(!copied.due(Some(first), Some("two")), "the newer copy keeps its own time");
-        assert!(copied.due(Some(second), Some("two")));
-        assert!(!copied.due(Some(second), Some("two")), "once");
-        copied.remember("three");
-        assert!(!copied.due(None, Some("something the user copied")));
-        copied.remember("four");
-        assert!(!copied.due(None, None));
-        copied.remember("five");
-        assert!(copied.due(None, Some("five")), "lock and exit clear it");
+        assert!(copied.due(Some(first)).1.is_empty(), "the newer copy keeps its own time");
+        assert_eq!(copied.due(Some(second)), (second, hashed("two")));
+        copied.gone(second);
+        assert!(copied.due(Some(second)).1.is_empty(), "once");
+        let third = copied.remember("three");
+        copied.gone(second);
+        assert_eq!(copied.due(None), (third, hashed("three")), "lock and exit clear it, and what an older removal says changes nothing");
+        copied.gone(third);
+        assert!(copied.due(None).1.is_empty());
+    }
+
+    #[test]
+    fn a_lock_does_not_wait_for_the_clipboard_and_an_exit_after_it_still_finds_the_secret() {
+        let copied = Arc::new(CopiedSecret::default());
+        copied.remember("secret");
+        // Another program holds the clipboard: the first try fails, the second lasts until it is let go.
+        let (let_go, held) = std::sync::mpsc::channel::<()>();
+        let (asked, tries) = std::sync::mpsc::channel();
+        let held = Mutex::new((held, 0));
+        let take_off = move |ours: Vec<[u8; 32]>| {
+            asked.send(ours).unwrap();
+            let mut held = held.lock();
+            held.1 += 1;
+            held.1 > 1 && held.0.recv().is_ok()
+        };
+        copied.apart(take_off, Duration::ZERO);
+        let wait = Duration::from_secs(10);
+        assert_eq!(tries.recv_timeout(wait).unwrap(), hashed("secret"));
+        assert_eq!(tries.recv_timeout(wait).unwrap(), hashed("secret"), "asked again");
+        assert_eq!(copied.due(None).1, hashed("secret"), "an exit now takes it off itself");
+        let_go.send(()).unwrap();
+        assert!(tries.recv_timeout(wait).is_err(), "it is not asked for a third time");
+        assert!(copied.due(None).1.is_empty());
+    }
+
+    #[test]
+    fn a_secret_on_its_way_to_the_clipboard_is_taken_off_by_a_lock() {
+        let copied = CopiedSecret::default();
+        copied.remember("older");
+        copied.0.lock().coming = Some(blake3_hash(b"on its way"));
+        assert_eq!(copied.due(None).1, [hashed("older"), hashed("on its way")].concat());
     }
 
     #[test]
     fn never_means_never_taken_off_even_at_lock_and_exit() {
         let copied = Arc::new(CopiedSecret::default());
         assert_eq!(copied.schedule("secret", 0), 0);
-        assert!(!copied.due(None, Some("secret")), "nothing is ours to clear");
+        assert!(copied.due(None).1.is_empty(), "nothing is ours to clear");
         // An earlier timed copy is let go of too: its timer finds a newer state.
         let earlier = copied.remember("older");
         assert_eq!(copied.schedule("newer", 0), 0);
-        assert!(!copied.due(Some(earlier), Some("older")));
-        assert!(!copied.due(None, Some("newer")));
+        assert!(copied.due(Some(earlier)).1.is_empty());
+        assert!(copied.due(None).1.is_empty());
     }
 
     #[test]
     fn a_chosen_time_is_the_time_and_is_remembered_for_lock_and_exit() {
         let copied = Arc::new(CopiedSecret::default());
         assert_eq!(copied.schedule("secret", 7200), 7200);
-        assert!(copied.due(None, Some("secret")), "lock and exit clear a timed copy");
+        assert_eq!(copied.due(None).1, hashed("secret"), "lock and exit clear a timed copy");
         assert_eq!(clear_after(300), 300);
         assert_eq!(clear_after(0), 0);
     }

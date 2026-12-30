@@ -64,6 +64,11 @@ export const ERROR_COPY: Record<TabError['code'], { title: string; body: string 
   }, get body() {
     return tx('Bu sekme uzun süredir yanıt vermiyor. Diğer sekmeleriniz etkilenmedi.');
   } },
+  resend: { get title() {
+    return tx('Form yeniden gönderilsin mi?');
+  }, get body() {
+    return tx('Bu sayfa bir form gönderilerek açıldı. Yeniden yüklenirse form tekrar gider: sipariş veya ödeme iki kez işlenebilir.');
+  } },
   tunnel: { get title() {
     return tx('Tünel açılamıyor');
   }, get body() {
@@ -209,9 +214,11 @@ const askedAgain = new Map<string, string>();
 export function ErrorPage({ tab }: { tab: Tab }) {
   const error = tab.error!;
   const unreached = UNREACHED.includes(error.code);
+  // The network being back is no reason to order something twice.
+  const itself = unreached && !error.form;
   // The network says when it is back; nothing is asked in between.
   useEffect(() => {
-    if (!unreached) return;
+    if (!itself) return;
     const back = () => {
       const s = useUI.getState();
       // In a split view the other side may be the one in front.
@@ -224,7 +231,7 @@ export function ErrorPage({ tab }: { tab: Tab }) {
       back();
     }
     return () => removeEventListener('online', back);
-  }, [unreached, tab.id, error.code, error.url]);
+  }, [itself, tab.id, error.code, error.url]);
   if (error.code === 'lookalike') return <LookalikeWarning tab={tab} />;
   if (error.code === 'certificate') return <CertificateWarning tab={tab} />;
   if (error.code === 'insecure') return <InsecureWarning tab={tab} />;
@@ -233,6 +240,9 @@ export function ErrorPage({ tab }: { tab: Tab }) {
   const held = error.code === 'focus';
   const noRoute = error.code === 'tunnel';
   const frozen = error.code === 'frozen';
+  const again = error.times ?? 0;
+  // Nothing went wrong: the page is still there, and only a question stands before it.
+  const asking = error.code === 'resend';
 
   const allowSite = async () => {
     const s = useUI.getState();
@@ -247,7 +257,18 @@ export function ErrorPage({ tab }: { tab: Tab }) {
           {blocked ? <ShieldIcon width={28} height={28} /> : <AlertIcon width={28} height={28} />}
         </span>
         <h1 className="mt-3 text-lg font-semibold">{copy.title}</h1>
-        <p className="mt-2 text-sm leading-relaxed text-ink-dim">{copy.body}</p>
+        <p className="mt-2 text-sm leading-relaxed text-ink-dim">{error.form && error.code === 'offline' ? tx('Ağ bağlantınızı kontrol edin.') : copy.body}</p>
+        {again > 1 && (
+          <p className="mt-2 text-sm leading-relaxed" data-testid="fell-again">
+            {tx('Son 10 dakikada {0} kez oldu. Yalnız bu sekme bekletiliyor; siz istemeden yeniden yüklenmez.', again)}
+          </p>
+        )}
+        {error.form && !asking && (
+          <p className="mt-2 text-sm leading-relaxed" data-testid="form-held">
+            {tx('Bu sayfaya bir form gönderiliyordu. İki kez gitmesin diye kendiliğinden yeniden denenmez.')}
+          </p>
+        )}
+        {frozen && <p className="mt-2 text-sm leading-relaxed text-ink-dim">{tx('Sonlandırırsanız veya kapatırsanız sayfaya yazıp göndermedikleriniz gider.')}</p>}
         <p className="mt-3 break-all rounded-md border border-line bg-surface px-3 py-2 font-mono text-xs text-ink-dim">{shortUrl(error.url, 160)}</p>
         <div className="mt-4 flex flex-wrap gap-2">
           {held ? (
@@ -265,19 +286,38 @@ export function ErrorPage({ tab }: { tab: Tab }) {
                 {tx('Sayfayı sonlandır ve yeniden yükle')}
               </Button>
               <Button onClick={() => useUI.getState().keepWaiting(tab.id)}>{tx('Beklemeye devam et')}</Button>
+              <Button onClick={() => useUI.getState().closeTab(tab.id)}>{tx('Sekmeyi kapat')}</Button>
             </>
           ) : (
-            <Button variant="primary" onClick={() => void useUI.getState().pageAction('reload')}>
-              {tx('Yeniden dene')}
-            </Button>
+            <>
+              {error.form && (
+                <Button variant="primary" onClick={() => (asking ? useUI.getState().keepWaiting(tab.id) : void useUI.getState().pageAction('back'))}>
+                  {asking ? tx('Vazgeç, sayfaya dön') : tx('Forma dön')}
+                </Button>
+              )}
+              <Button variant={error.form ? undefined : 'primary'} onClick={() => void useUI.getState().pageAction('reload')}>
+                {error.form ? tx('Formu yeniden gönder') : tx('Yeniden dene')}
+              </Button>
+            </>
+          )}
+          {again > 1 && (
+            <>
+              <Button onClick={() => useUI.getState().newTab({ url: error.url, container: 'temp', after: tab.id })}>{tx('Temiz bir sekmede dene')}</Button>
+              <Button onClick={() => useUI.getState().closeTab(tab.id)}>{tx('Sekmeyi kapat')}</Button>
+            </>
           )}
           {blocked && <Button onClick={() => void allowSite()}>{tx('{0} için Kalkanı kapat ve aç', hostOf(error.url))}</Button>}
+          {!asking && (
+            <Button variant="quiet" onClick={() => useUI.getState().setShieldOpen(true)}>
+              {tx('Bu sayfa neden açılmadı?')}
+            </Button>
+          )}
           <Button variant="quiet" onClick={() => useUI.getState().focusAddress()}>
             {tx('Başka bir adres gir')}
           </Button>
         </div>
         {unreached && <SavedHere url={error.url} />}
-        <p className="telemetry mt-5 text-ink-faint">{tx('Hata kodu • {0}', error.code)}</p>
+        {!asking && <p className="telemetry mt-5 text-ink-faint">{tx('Hata kodu • {0}', error.code)}</p>}
       </div>
     </div>
   );

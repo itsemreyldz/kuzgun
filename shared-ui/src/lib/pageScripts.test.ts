@@ -76,6 +76,20 @@ describe('cookie banners', () => {
 });
 
 describe('YouTube ads', () => {
+  // A page has the script once; here each test loads it again into the same document.
+  const heard: Array<Parameters<typeof document.addEventListener>> = [];
+  beforeEach(() => {
+    const add = document.addEventListener.bind(document);
+    vi.spyOn(document, 'addEventListener').mockImplementation((...args: Parameters<typeof document.addEventListener>) => {
+      heard.push(args);
+      add(...args);
+    });
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    for (const args of heard.splice(0)) document.removeEventListener(...args);
+  });
+
   function player() {
     document.body.innerHTML = '<div class="html5-video-player"><video></video><button class="ytp-skip-ad-button" id="skip">Atla</button></div>';
     const video = document.querySelector('video')!;
@@ -93,11 +107,73 @@ describe('YouTube ads', () => {
 
     box.classList.add('ad-showing');
     video.dispatchEvent(new Event('playing'));
-    expect([video.muted, video.currentTime, skipped()]).toEqual([true, 30, 1]);
+    expect([video.muted, video.currentTime, skipped()], 'just before the end: the ad ends by itself').toEqual([true, 29.9, 1]);
 
     box.classList.remove('ad-showing');
     video.dispatchEvent(new Event('timeupdate'));
     expect(video.muted).toBe(false);
+  });
+
+  it('leaves the film alone after the ad: a late event, a pause, a new film, and who had it muted keeps it muted', () => {
+    load(youtubeSource)({ youtube_hosts: [location.hostname] });
+    const { video, box, skipped } = player();
+    video.muted = true;
+    box.classList.add('ad-showing');
+    video.dispatchEvent(new Event('loadedmetadata'));
+    const during = skipped();
+    expect(during).toBeGreaterThan(0);
+    box.classList.remove('ad-showing');
+    video.currentTime = 4;
+    for (const late of ['durationchange', 'timeupdate', 'playing', 'waiting', 'error', 'pause']) video.dispatchEvent(new Event(late));
+    expect([video.muted, video.currentTime, skipped()]).toEqual([true, 4, during]);
+  });
+
+  it('waits for the length of an ad that is not known yet, and touches no video outside the player', () => {
+    load(youtubeSource)({ youtube_hosts: [location.hostname] });
+    const { video, box } = player();
+    Object.defineProperty(video, 'duration', { configurable: true, get: () => NaN });
+    box.classList.add('ad-showing');
+    video.dispatchEvent(new Event('loadedmetadata'));
+    expect(video.currentTime).toBe(0);
+    const other = document.body.appendChild(document.createElement('video'));
+    other.dispatchEvent(new Event('playing'));
+    expect(other.muted).toBe(false);
+  });
+
+  it('jumps once, however many events the jump makes, and covers what is left of the ad until YouTube takes it down', async () => {
+    load(youtubeSource)({ youtube_hosts: [location.hostname] });
+    const { video, box } = player();
+    let at = 0;
+    let jumps = 0;
+    // As the engine does: every jump is followed by events of its own.
+    Object.defineProperty(video, 'currentTime', { configurable: true, get: () => at, set: (v: number) => { at = v; if (++jumps < 50) video.dispatchEvent(new Event('timeupdate')); } });
+    video.dispatchEvent(new Event('loadedmetadata'));
+    const covered = () => box.hasAttribute('data-kz-skipped');
+    expect([jumps, covered()]).toEqual([0, false]);
+
+    box.classList.add('ad-showing');
+    await Promise.resolve();
+    expect([jumps, covered(), video.muted], 'without waiting for the next media event').toEqual([1, true, true]);
+    for (let n = 0; n < 5; n++) video.dispatchEvent(new Event('timeupdate'));
+    expect(jumps).toBe(1);
+
+    box.classList.remove('ad-showing');
+    await Promise.resolve();
+    expect([covered(), video.muted], 'the film has its picture and its sound at once').toEqual([false, false]);
+    // Other classes of the player come and go all the time.
+    at = 4;
+    box.classList.add('ytp-autohide');
+    await Promise.resolve();
+    expect([jumps, at]).toEqual([1, 4]);
+  });
+
+  it('shows an ad that plays on although it was sent to its end', () => {
+    load(youtubeSource)({ youtube_hosts: [location.hostname] });
+    const { video, box } = player();
+    Object.defineProperty(video, 'currentTime', { configurable: true, get: () => 3, set: () => {} });
+    box.classList.add('ad-showing');
+    video.dispatchEvent(new Event('playing'));
+    expect(box.hasAttribute('data-kz-skipped')).toBe(false);
   });
 
   it('only runs on YouTube', () => {

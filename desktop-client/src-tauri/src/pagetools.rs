@@ -2,7 +2,7 @@
 //! what a new page is configured with, calling a tool, the half-written form
 //! text kept in memory, per-site preferences and the copied-address guard.
 
-use crate::{panes, tools, AppState, CmdError, CmdResult, VaultView};
+use crate::{clipboard, panes, tools, AppState, CmdError, CmdResult, VaultView};
 use core_vault::{compare, 
     ai, library,
     migrator::VaultData,
@@ -22,10 +22,10 @@ use std::{
 use tauri::{AppHandle, State, Url};
 
 /// Functions of `window.__kz` the UI may call.
-const TOOLS: [&str; 26] = [
+const TOOLS: [&str; 27] = [
     "applyPrefs", "hideLast", "reader", "paragraphs", "insertTranslations", "clearTranslations", "fingerprints",
     "highlightNew", "toc", "radar", "markSelection", "ruler", "cinema", "warm", "bubble",
-    "closeBubble", "fillIdentity", "media", "control", "captions", "takeAudio", "caption", "facts", "selection", "watchTarget",
+    "closeBubble", "fillIdentity", "media", "control", "frame", "captions", "takeAudio", "caption", "facts", "selection", "watchTarget",
     "unsaved",
 ];
 const MAX_ARG_BYTES: usize = 512 * 1024;
@@ -372,6 +372,14 @@ pub async fn site_prefs_set(app: AppHandle, state: State<'_, AppState>, url: Str
     Ok(view)
 }
 
+/// The size the user gave the pages of a site, for the next time the vault is opened. 100 forgets it.
+#[tauri::command]
+pub fn site_zoom_keep(state: State<'_, AppState>, url: String, percent: u16) -> CmdResult<VaultView> {
+    let zoom = if percent == 100 { 0 } else { percent };
+    let (_, view) = state.edit(|d| sites::update(d, &url, |p| p.zoom = zoom))?;
+    Ok(view)
+}
+
 /// The speed the user picked on a video becomes the site's preference.
 pub fn remember_speed(state: &AppState, url: &str, speed: u16) {
     let _ = state.edit(|d| sites::update(d, url, |p| p.video_speed = if speed == 100 { 0 } else { speed }));
@@ -399,7 +407,7 @@ pub fn guard_copy(address: String, told: impl Fn(&str, bool) + Send + 'static) {
     let turn = LATEST_COPY.fetch_add(1, Ordering::SeqCst) + 1;
     std::thread::spawn(move || {
         let current = || LATEST_COPY.load(Ordering::SeqCst) == turn;
-        watch_copy(&address, current, tools::clipboard_text, |a| tools::clipboard_set(a).is_ok(), || std::thread::sleep(LAND), |held| told(&address, held));
+        watch_copy(&address, current, || clipboard::text().map(|t| t.to_string()), |a| clipboard::set(a).is_ok(), || std::thread::sleep(LAND), |held| told(&address, held));
     });
 }
 

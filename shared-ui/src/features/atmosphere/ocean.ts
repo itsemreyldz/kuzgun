@@ -4,20 +4,50 @@ import { between, speedOf, type Effect, type World } from './world';
 export const SHORE = 0.73;
 const ACROSS = 168;
 const DOWN = 58;
+const WAVES = 5;
+/** Where sea and sky meet in the picture of the coast. */
+const HORIZON = 0.605;
+
+/** The last light over the bay and slow lines of waves towards the shore, laid over the picture that is there. */
+function evening(g: CanvasRenderingContext2D, world: World, clock: number): void {
+  const line = world.h * HORIZON;
+  const strong = 0.45 + 0.55 * world.density;
+  const [far, near] = world.dark ? ['122,92,168', '236,146,104'] : ['196,160,214', '255,186,140'];
+  // Strongest at the horizon and gone well before the edges of the page: no picture has its own line there.
+  const glow = g.createLinearGradient(0, 0, 0, world.h);
+  for (const [at, colour, a] of [[0.14, far, 0], [0.44, far, 0.16], [HORIZON, near, 0.38], [0.72, near, 0.16], [1, far, 0]] as const) glow.addColorStop(at, `rgba(${colour},${(a * strong).toFixed(3)})`);
+  g.fillStyle = glow;
+  g.fillRect(0, 0, world.w, world.h);
+  g.lineWidth = 1.4;
+  for (let i = 0; i < WAVES; i++) {
+    // Each comes from the horizon, wider apart the nearer it is, and fades out at the shore.
+    const way = ((clock * 0.035 + i / WAVES) % 1 + 1) % 1;
+    const y = line + (world.h - line) * way ** 1.7;
+    g.globalAlpha = Math.sin(way * Math.PI) * 0.34 * strong;
+    g.strokeStyle = world.dark ? 'rgb(255,214,190)' : 'rgb(255,250,244)';
+    g.beginPath();
+    for (let x = 0; x <= world.w + 24; x += 24) g.lineTo(x, y + Math.sin(x * 0.008 + i * 2.3 + clock * 0.2) * (1.5 + way * 7));
+    g.stroke();
+  }
+  g.globalAlpha = 1;
+}
 
 /** Rings and glints on water: one small sheet of heights, stepped by the wave equation and damped until it is flat again. */
-export function ocean(world: World): Effect & { energy: () => number } {
+export function ocean(world: World, late = false): Effect & { energy: () => number } {
   let now = new Float32Array(ACROSS * DOWN);
   let past = new Float32Array(ACROSS * DOWN);
   let owed = 0;
   let breeze = 0;
   // Short level strokes of light, as the picture of the coast has them, each with its own slow breath.
-  const glints = Array.from({ length: 34 }, () => {
+  const glints = Array.from({ length: late ? 14 : 34 }, () => {
     const near = world.random();
     return { x: world.random(), y: SHORE + 0.05 + (0.93 - SHORE) * near, long: 16 + near * between(world, 20, 74), beat: world.random() * 6.28, pace: between(world, 0.35, 0.8) };
   });
   let clock = 0;
   let sheet: { canvas: HTMLCanvasElement; g: CanvasRenderingContext2D; image: ImageData } | null = null;
+
+  // The second ring of a click, a moment later and beside the first: the two run into each other.
+  let second: { x: number; y: number; in: number } | null = null;
 
   const touch = (x: number, y: number, force: number) => {
     const cx = Math.round((x / world.w) * ACROSS);
@@ -42,12 +72,21 @@ export function ocean(world: World): Effect & { energy: () => number } {
     warm: 5,
     count: () => ACROSS * DOWN,
     energy: () => now.reduce((sum, v) => sum + v * v, 0),
+    press(x, y) {
+      if (!world.play || y < world.h * SHORE) return;
+      touch(x, y, 2.6);
+      second = { x: x + (x > world.w / 2 ? -1 : 1) * Math.min(190, world.w * 0.16), y, in: 0.35 };
+    },
     step(dt) {
       clock += dt * world.speed;
+      if (second && (second.in -= dt) <= 0) {
+        touch(second.x, second.y, 2.6);
+        second = null;
+      }
       const p = world.pointer;
       const speed = speedOf(p);
       if (world.touch && p.inside && speed > 25 && p.y > world.h * SHORE) touch(p.x, p.y, Math.min(1.5, 0.25 + speed * 0.0012));
-      breeze += dt * world.speed * (0.3 + 1.5 * world.density);
+      breeze += dt * world.speed * (0.3 + 1.5 * world.density) * (late ? 0.4 : 1);
       for (; breeze >= 1; breeze--) touch(between(world, 0, world.w), between(world, world.h * SHORE, world.h), between(world, 0.4, 1));
       // The water keeps its own even pace, however often it is drawn.
       owed = Math.min(4, owed + dt * 34 * world.speed);
@@ -58,6 +97,7 @@ export function ocean(world: World): Effect & { energy: () => number } {
       past.fill(0);
     },
     draw(g) {
+      if (late) evening(g, world, clock);
       if (!sheet) {
         const canvas = document.createElement('canvas');
         canvas.width = ACROSS;
@@ -84,7 +124,7 @@ export function ocean(world: World): Effect & { energy: () => number } {
       sheet.g.putImageData(sheet.image, 0, 0);
       g.imageSmoothingQuality = 'high';
       g.drawImage(sheet.canvas, 0, world.h * SHORE, world.w, world.h * (1 - SHORE));
-      g.fillStyle = '#fff';
+      g.fillStyle = late ? '#ffe3cd' : '#fff';
       for (const s of glints) {
         const seen = Math.sin(clock * s.pace + s.beat);
         if (seen <= 0) continue;
@@ -97,3 +137,6 @@ export function ocean(world: World): Effect & { energy: () => number } {
     scale: 0.75,
   };
 }
+
+/** The bay in the evening: the same water, with the last light on it. */
+export const cove = (world: World) => ocean(world, true);

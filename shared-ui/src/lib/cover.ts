@@ -3,8 +3,13 @@
 const WIDTH = 240;
 const HEIGHT = 150;
 
-/** Decoded here: the interface may not `fetch` anything, not even a `data:` address. */
-export const pngBlob = (base64: string): Blob => new Blob([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], { type: 'image/png' });
+/** Decoded here: the interface may not `fetch` anything, not even a `data:` address. Byte by byte: `Uint8Array.from` makes a string of each. */
+export function pngBlob(base64: string): Blob {
+  const text = atob(base64);
+  const bytes = new Uint8Array(text.length);
+  for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i);
+  return new Blob([bytes], { type: 'image/png' });
+}
 
 /** `source` is a file the user chose or a screenshot. */
 export async function toCover(source: Blob): Promise<string> {

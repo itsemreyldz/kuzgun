@@ -12,7 +12,7 @@ pub enum DecoyKind {
     Weather,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
     pub auto_update: bool,
@@ -83,6 +83,8 @@ pub struct Settings {
     pub form_recovery: bool,
     /// Remember the playback speed chosen on a site.
     pub video_memory: bool,
+    /// Remember how large the user made the pages of a site.
+    pub zoom_memory: bool,
     /// Undo software that swaps a copied payment address.
     pub clipboard_guard: bool,
     /// Explain a double-clicked word with the local model.
@@ -107,6 +109,12 @@ pub struct Settings {
     pub home_order: Vec<String>,
     /// Modules that take the whole width.
     pub home_wide: Vec<String>,
+    /// What was built in the snow, only when the user asked to keep it.
+    pub snow_yard: Option<super::SnowYard>,
+    /// Looks kept by name, from the Theme Studio.
+    pub saved_looks: Vec<super::SavedLook>,
+    /// Arrangements of the window kept by name.
+    pub saved_layouts: Vec<super::SavedLayout>,
     /// Speed limit for downloads in KiB per second; 0 means none.
     pub download_limit_kbps: u32,
     /// Offer to open a web address found on the clipboard when the window gets the focus.
@@ -141,6 +149,10 @@ pub struct Settings {
     pub site_rules: Vec<SiteRule>,
     /// Offer the tab that already shows an address that is being opened.
     pub duplicate_hint: bool,
+    /// Ask before the window closes with many tabs open.
+    pub ask_many_tabs: bool,
+    /// Get the central bank's daily rates for a currency typed in the address field.
+    pub daily_rates: bool,
     /// Keep a playing video in a small window when its tab is left.
     pub auto_pip: bool,
     /// Offer to group the tabs that were opened from one another.
@@ -222,7 +234,7 @@ pub struct WorkspacePrefs {
 pub const CLIPBOARD_CLEAR_CHOICES: [u32; 5] = [0, 30, 300, 3600, 7200];
 
 /// Names of interface actions, each once. Which names exist is the interface's business.
-fn action_ids(ids: Vec<String>, least: usize, most: usize) -> Result<Vec<String>> {
+pub(super) fn action_ids(ids: Vec<String>, least: usize, most: usize) -> Result<Vec<String>> {
     let mut out: Vec<String> = Vec::new();
     for id in ids {
         if id.is_empty() || id.len() > 32 || !id.bytes().all(|b| b.is_ascii_lowercase() || b == b'_') {
@@ -253,6 +265,9 @@ impl Settings {
         self.tab_width = self.tab_width.clamp(120, 320);
         self.rail_width = self.rail_width.clamp(160, 400);
         self.panel_width = self.panel_width.clamp(320, 640);
+        self.snow_yard = self.snow_yard.map(super::SnowYard::validated).transpose()?;
+        self.saved_looks = super::moves::looks(self.saved_looks)?;
+        self.saved_layouts = super::moves::layouts(self.saved_layouts)?;
         self.never_sleep = self.never_sleep.iter().filter_map(|h| crate::sites::host_key(&format!("http://{h}/"))).take(200).collect();
         for (id, prefs) in &mut self.workspaces {
             prefs.preset = prefs.preset.filter(|p| p.fits_dark());
@@ -311,6 +326,7 @@ impl Default for Settings {
             link_preview_hover: false,
             form_recovery: true,
             video_memory: true,
+            zoom_memory: true,
             clipboard_guard: true,
             dictionary: false,
             warm_filter: 0,
@@ -324,8 +340,11 @@ impl Default for Settings {
             home_hidden: ["actions", "clock", "recent", "reading", "spaces", "today", "note", "news", "vault"].map(String::from).to_vec(),
             home_order: Vec::new(),
             home_wide: Vec::new(),
+            snow_yard: None,
+            saved_looks: Vec::new(),
+            saved_layouts: Vec::new(),
             download_limit_kbps: 0,
-            clipboard_links: true,
+            clipboard_links: false,
             recall: false,
             compact_bar: true,
             bookmarks_bar: false,
@@ -341,6 +360,8 @@ impl Default for Settings {
             mini_links: false,
             site_rules: Vec::new(),
             duplicate_hint: true,
+            ask_many_tabs: false,
+            daily_rates: false,
             auto_pip: false,
             tab_islands: false,
             never_sleep: Vec::new(),

@@ -6,6 +6,7 @@ import { activeTab, useUI } from '../store';
 import { bridge, toCmdError } from '../lib/bridge';
 import { errorText } from '../i18n';
 import type { Article, DiffLine, SnapshotMeta } from '../lib/types';
+import { isPassing, NOT_KEPT } from '../lib/keeping';
 import { sizeText } from '../lib/files';
 import { hostOf } from '../lib/url';
 import { Button, Drawer, Empty, IconButton, Modal } from './ui';
@@ -59,7 +60,8 @@ export default function BagDrawer() {
   const [compared, setCompared] = useState<DiffLine[] | null>(null);
   const reload = useCallback(() => void bridge.bagList().then(setCopies, complain), []);
   useEffect(reload, [reload]);
-  const onPage = !!tab?.url?.startsWith('http');
+  const passing = useUI((s) => isPassing(s));
+  const onPage = !passing && !!tab?.url?.startsWith('http');
 
   const save = async () => {
     setSaving(true);
@@ -80,6 +82,7 @@ export default function BagDrawer() {
         <Button variant="primary" className="w-full" disabled={!onPage || saving} aria-busy={saving} onClick={() => void save()}>
           {saving ? tx('Kaydediliyor…') : tx('Bu sayfayı çantaya kaydet')}
         </Button>
+        {passing && <p className="mt-2 text-xs text-ink-dim">{tx(NOT_KEPT)}</p>}
         <p className="mt-2 text-xs text-ink-dim">{tx('Yalnız yazı saklanır, şifreli olarak. Aynı sayfayı yeniden kaydederseniz eski kopyası da durur.')}</p>
         {copies.length > 0 && <p className="mt-1 text-xs text-ink-dim">{tx('{0} kopya bu bilgisayarda {1} yer tutuyor.', copies.length, sizeText(copies.reduce((sum, c) => sum + c.bytes, 0)))}</p>}
       </div>

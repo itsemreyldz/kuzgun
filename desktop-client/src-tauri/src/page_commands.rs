@@ -66,6 +66,15 @@ pub(crate) async fn download_hash(state: State<'_, AppState>, id: u64) -> CmdRes
         .map_err(|e| CmdError::new("io", e.to_string()))
 }
 
+/// No tab was opened for the window a page asked for.
+#[tauri::command]
+pub(crate) fn window_unwanted(app: AppHandle, window: String) {
+    #[cfg(windows)]
+    let _ = app.run_on_main_thread(move || crate::webview2::opened::let_go(&window));
+    #[cfg(not(windows))]
+    let _ = (app, window);
+}
+
 #[tauri::command]
 pub(crate) fn download_cancel(app: AppHandle, state: State<'_, AppState>, id: u64) {
     if crate::holding::mine(&state, id).is_ok() {
@@ -93,7 +102,7 @@ pub(crate) async fn download_save(app: AppHandle, state: State<'_, AppState>, id
     } else {
         app.path().download_dir().map_err(CmdError::internal)?
     };
-    let path = state.downloads.save(id, &folder).map_err(|e| CmdError::new("io", e.to_string()))?;
+    let path = state.downloads.save(id, &folder).map_err(|e| CmdError::new(crate::downloads::why::code(&e), e.to_string()))?;
     downloads_changed(&app);
     Ok(path.display().to_string())
 }
@@ -251,7 +260,7 @@ pub(super) fn burn_traces(app: &AppHandle, state: &AppState) {
     wall::forget(None);
     recall::close();
     phone::stop();
-    state.copied.wipe();
+    state.copied.wipe_apart();
     extensions::close_popup(app);
     panes::clear_all_data(app);
     state.downloads.wipe();

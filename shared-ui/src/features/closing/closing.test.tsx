@@ -7,6 +7,7 @@ import { bridge } from '../../lib/bridge';
 import { makeVault, resetBridgeMock } from '../../test/bridgeMock';
 import type { DownloadItem } from '../../lib/types';
 import { useUI } from '../../store';
+import { makeTab } from '../../store/model';
 import { start, push } from '../draw/history';
 import { keepDrawing } from '../draw/kept';
 import { ClosingDialog } from './ClosingDialog';
@@ -45,6 +46,10 @@ describe('a finished download', () => {
     b.downloadsList.mockResolvedValue([file(9003, 'ready'), file(9004, 'ready')]);
     await ui().refreshDownloads();
     expect(ui().toast).toBe('2 dosya indi. Kaydetmezseniz kapanışta silinir.');
+    // Five that arrive one after the other are one message, not five.
+    b.downloadsList.mockResolvedValue([9003, 9004, 9005, 9006, 9007].map((id) => file(id, 'ready')));
+    await ui().refreshDownloads();
+    expect(ui().toast).toBe('5 dosya indi. Kaydetmezseniz kapanışta silinir.');
   });
 });
 
@@ -90,6 +95,16 @@ describe('closing the window', () => {
     useUI.setState({ phase: 'unlocked', ghost: true, closing: null });
     act(() => ui().askClosing(3));
     expect(ui().closing).toBeNull();
+    expect(b.closeAnyway).toHaveBeenCalled();
+  });
+
+  it('asks about many tabs without saying that they are lost', async () => {
+    useUI.setState({ downloads: [], tabs: Array.from({ length: 12 }, (_, i) => makeTab({ id: `t${i}`, url: 'https://a.example/' })) });
+    render(<ClosingDialog />);
+    act(() => ui().askClosing(0));
+    expect(screen.getByRole('dialog')).toHaveTextContent('12 sekme açık. Normal sekmeler sonraki açılışta geri açılabilir');
+    expect(screen.getByRole('dialog')).not.toHaveTextContent('kaybolur');
+    await userEvent.click(screen.getByRole('button', { name: 'Yine de kapat' }));
     expect(b.closeAnyway).toHaveBeenCalled();
   });
 

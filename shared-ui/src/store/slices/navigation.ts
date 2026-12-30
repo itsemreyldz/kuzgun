@@ -7,6 +7,7 @@ import { normalizeInput, searchBase, titleFor } from '../../lib/url';
 import { type Panel, SPLIT_MIN, SPLIT_MAX, type UIState } from '../types';
 import { closedOverlays, activeTab, isLive, pinnedFirst } from '../model';
 import { scheduleVisit } from '../effects';
+import { type Tab } from '../../lib/types';
 import { type Context } from '../context';
 import { offerOpen, sendElsewhere } from './placing';
 
@@ -15,15 +16,18 @@ export function navigationSlice(ctx: Context) {
   return {
     splitWith(id, side) {
       const s = get();
-      if (!s.tabs.some((t) => t.id === id)) return;
+      const mine = s.tabs.find((t) => t.id === id);
+      if (!mine) return;
+      // A private page is never set beside an ordinary one.
+      const fits = (t: Tab | undefined) => t?.isPrivate === mine.isPrivate;
       const shown = s.split.enabled ? (side === 'left' ? s.split.right : s.split.left) : s.activeTabId;
       // Otherwise the page used most recently, not just the first tab in the list.
       const recent = s.tabs
-        .filter((t) => t.id !== id)
+        .filter((t) => t.id !== id && fits(t))
         .sort((a, b) => Number(!!b.url) - Number(!!a.url) || b.lastActive - a.lastActive)[0];
-      let other = shown && shown !== id ? shown : recent?.id;
+      let other = shown && shown !== id && fits(s.tabs.find((t) => t.id === shown)) ? shown : recent?.id;
       if (!other) {
-        other = get().newTab();
+        other = get().newTab({ isPrivate: mine.isPrivate });
       }
       const [left, right] = side === 'left' ? [id, other] : [other, id];
       set((now) => ({
@@ -112,6 +116,8 @@ export function navigationSlice(ctx: Context) {
 
     async pageAction(action) {
       const tab = activeTab(get());
+      // The notice said what loading again means, and the user pressed its button.
+      const sure = action === 'reload' && !!tab?.error?.form;
       if (tab) pendingNavigation.delete(tab.id);
       if (action === 'reload' && panes.retryFailed()) return;
       if (!tab?.url) return;
@@ -123,11 +129,27 @@ export function navigationSlice(ctx: Context) {
           // Its webview is made anew with the address: there is none yet that could reload.
           if (failed.gone) return;
         } else {
+          if (action === 'back' && tab.error.form) await get().backToForm(tab.id);
           return;
         }
       }
       try {
-        await bridge.paneHistory(tab.id, action);
+        await bridge.paneHistory(tab.id, sure ? 'resend' : action);
+      } catch (e) {
+        fail(e);
+      }
+    },
+
+    async backToForm(id) {
+      try {
+        // The engine is asked, not the page: a page whose process has ended cannot go anywhere by itself.
+        const before = (await bridge.paneTrail(id)).find((s) => s.away === -1);
+        if (!before) return set({ toast: tx('Bu sekmede geri dönülecek sayfa yok.') });
+        await bridge.paneTrailGo(id, before.entry);
+        // The notice stays until the page has moved: taken away now, the shell would be asked for this tab's address,
+        // which still is the one that failed, and that would overtake the way back. A form that is sent to its own
+        // address never tells of a new one.
+        patchTab(id, (t) => (t.url === before.url ? { ...t, error: null } : t));
       } catch (e) {
         fail(e);
       }

@@ -336,7 +336,7 @@ pub(super) fn create_pane(
         match state.with_vault(|v| Ok(core_vault::addons::tunnel_address(v.data(), tunnel))) {
             Ok(Some(address)) => Some(address),
             _ => {
-                emit(app, &PaneEvent::LoadError { id: id.to_string(), url: url.to_string(), code: "tunnel".into() });
+                emit(app, &PaneEvent::LoadError { id: id.to_string(), url: url.to_string(), code: "tunnel".into(), form: false });
                 return Ok(());
             }
         }
@@ -403,7 +403,7 @@ pub(super) fn create_pane(
             }
             // These engines already require a user gesture for new windows.
             if let Popup::OpenTab(url) = popup_decision(u.as_str(), "", true, cfg!(debug_assertions), &popup_shield) {
-                emit(&popup_app, &PaneEvent::OpenTab { behind: take_middle(&popup_id), id: popup_id.clone(), url });
+                emit(&popup_app, &PaneEvent::OpenTab { behind: take_middle(&popup_id), id: popup_id.clone(), url, window: None });
             }
             tauri::webview::NewWindowResponse::Deny
         });
@@ -448,6 +448,7 @@ pub(super) fn install_hooks(
     let (permit_app, permit_id) = (app.clone(), id.to_string());
     let hooks = crate::webview2::Hooks {
         id: id.to_string(),
+        form: crate::webview2::form::Form::new(id),
         shield: state.shield.clone(),
         downloads: state.downloads.clone(),
         ephemeral,
@@ -469,6 +470,14 @@ pub(super) fn install_hooks(
         refused: Box::new(move |url| refused_entries.lock().get(&refused_id).is_some_and(|e| e.blocked.as_deref() == Some(url))),
         top_url: Box::new(move || entries.lock().get(&entry_id).map(|e| e.committed.clone()).unwrap_or_default()),
         emit: Box::new(move |event| {
+            // The interface says when it opens no tab for a window; a lock leaves nobody to say it.
+            if let PaneEvent::OpenTab { window: Some(window), .. } = &event {
+                let (app, window) = (event_app.clone(), window.clone());
+                std::thread::spawn(move || {
+                    std::thread::sleep(crate::webview2::opened::PATIENCE);
+                    let _ = app.run_on_main_thread(move || crate::webview2::opened::let_go(&window));
+                });
+            }
             // A reloaded page starts at full volume again.
             if let PaneEvent::Loaded { id } = &event {
                 let url = loaded_entries.lock().get(id).map(|e| e.committed.clone());
@@ -508,7 +517,8 @@ pub(super) fn install_hooks(
     let target = url.to_string();
     let failed_app = app.clone();
     let failed_id = id.to_string();
-    let auto_dark = state.with_vault(|v| Ok(v.data().settings.auto_dark)).unwrap_or(false);
+    let (auto_dark, still) = state.with_vault(|v| Ok((v.data().settings.auto_dark, v.data().theme.motion == core_vault::migrator::Motion::Off))).unwrap_or_default();
+    crate::identity::still(still);
     let light = crate::appearance::page_prefers_light(auto_dark);
     wv.with_webview(move |platform| {
         // A page in the wrong colours is still a page.
@@ -520,7 +530,7 @@ pub(super) fn install_hooks(
             (set, report)
         });
         if crate::webview2::attach_and_load(&platform, hooks, &target, extensions).is_err() {
-            emit(&failed_app, &PaneEvent::LoadError { id: failed_id, url: target, code: "engine".into() });
+            emit(&failed_app, &PaneEvent::LoadError { id: failed_id, url: target, code: "engine".into(), form: false });
         }
     })
     .map_err(|e| e.to_string())

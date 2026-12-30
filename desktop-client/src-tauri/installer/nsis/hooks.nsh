@@ -171,6 +171,10 @@ Var KzLow
   !insertmacro KzOffer "pdf"
   WriteRegStr SHCTX "Software\RegisteredApplications" "${PRODUCTNAME}" "${KZ_CLIENT}\Capabilities"
   !insertmacro UPDATEFILEASSOC
+  ; Said with an administrator's rights, Windows draws only the small pictures anew and an old one stays on the
+  ; desktop. The new program says it once more as the user, and leaves; see shell_icons.rs.
+  nsis_tauri_utils::RunAsUser "$INSTDIR\${MAINBINARYNAME}.exe" "--renew-icons"
+  Pop $0
 !macroend
 
 !macro NSIS_HOOK_PREUNINSTALL
@@ -196,6 +200,13 @@ Var KzLow
   DeleteRegValue SHCTX "Software\Classes\.htm\OpenWithProgids" "${PRODUCTNAME}.Document"
   DeleteRegValue SHCTX "Software\Classes\.html\OpenWithProgids" "${PRODUCTNAME}.Document"
   DeleteRegValue SHCTX "Software\Classes\.pdf\OpenWithProgids" "${PRODUCTNAME}.Document"
+  ; Every update installs over itself, and the template then keeps our own class as "the one before". Given back to
+  ; that, the vault file stood tied to a class that is gone.
+  !insertmacro KzGiveBack "kuzgun-vault" "KUZGUN Vault" ""
+  ReadRegStr $0 SHCTX "Software\Classes\.kuzgun-vault" ""
+  ${If} $0 == ""
+    DeleteRegKey SHCTX "Software\Classes\.kuzgun-vault"
+  ${EndIf}
   !insertmacro UPDATEFILEASSOC
 
   ${If} $DeleteAppDataCheckboxState = 1

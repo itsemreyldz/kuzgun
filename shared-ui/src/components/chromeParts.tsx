@@ -1,5 +1,5 @@
 // The pieces both arrangements of the top bar are made of.
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AMBIENTS, ambientOf } from '../lib/ambient';
 import { CONTAINERS, openLabel } from '../lib/containers';
 import { tx } from '../lib/lang';
@@ -9,9 +9,10 @@ import { endGuest } from '../features/usage/guest';
 import { activeTab, hiddenIds, publicNetwork, useUI, type UIState } from '../store';
 import type { Tab } from '../lib/types';
 import { hearing, useHeld } from '../store/audioDebounce';
-import { BackIcon, DownloadIcon, EyeOffIcon, ForwardIcon, GearIcon, GlobeIcon, GridIcon, KeyIcon, LayersIcon, LockIcon, MiniIcon, MoonIcon, PlusIcon, RefreshIcon, SearchIcon, SidebarIcon, UserIcon, VolumeIcon } from './icons';
+import { DownloadIcon, EyeOffIcon, GearIcon, GlobeIcon, GridIcon, KeyIcon, LayersIcon, LockIcon, MiniIcon, MoonIcon, PlusIcon, RefreshIcon, SearchIcon, SidebarIcon, UserIcon, VolumeIcon } from './icons';
 import { Menu, type MenuItem } from './Menu';
 import { openTabOverview } from './TabOverview';
+import { TrailButton } from './TrailButton';
 import { IconButton } from './ui';
 
 /** The tabs whose sound and video may be named here: not a private one from outside, not what a mode hides. */
@@ -56,6 +57,20 @@ export function GuestChip() {
   );
 }
 
+/** Counts up when there are more files of a kind than a moment ago; several at once count as one. */
+function useArrivals(ready: number): number {
+  const [count, setCount] = useState(0);
+  const before = useRef({ ready, at: 0 });
+  useEffect(() => {
+    if (ready > before.current.ready && Date.now() - before.current.at > 1000) {
+      setCount((n) => n + 1);
+      before.current.at = Date.now();
+    }
+    before.current.ready = ready;
+  }, [ready]);
+  return count;
+}
+
 /** Downloads button with a count and overall progress while files are arriving. */
 export function DownloadsButton({ quiet = false }: { quiet?: boolean }) {
   const downloads = useUI((s) => s.downloads);
@@ -66,6 +81,8 @@ export function DownloadsButton({ quiet = false }: { quiet?: boolean }) {
   const interrupted = downloads.filter((d) => d.state === 'interrupted').length;
   const failed = downloads.filter((d) => d.state === 'failed').length;
   const problems = interrupted + failed;
+  const done = useArrivals(ready);
+  const begun = useArrivals(active.length);
   const known = active.filter((d) => d.total > 0);
   const total = known.reduce((n, d) => n + d.total, 0);
   const percent = total ? Math.floor((known.reduce((n, d) => n + d.received, 0) / total) * 100) : null;
@@ -87,9 +104,11 @@ export function DownloadsButton({ quiet = false }: { quiet?: boolean }) {
       onClick={() => useUI.getState().toggleView('downloads')}
       className={`relative ${badge ? 'px-1.5' : ''}`}
     >
-      <DownloadIcon width={16} height={16} />
+      <span key={done} className={done ? 'kz-confirm' : undefined}>
+        <DownloadIcon width={16} height={16} />
+      </span>
       {badge && (
-        <span data-testid="download-badge" className={`font-mono text-[10px] ${problems ? 'text-danger-ink' : active.length ? 'text-accent' : 'text-ink'}`}>
+        <span key={begun} data-testid="download-badge" className={`${begun && active.length ? 'kz-land ' : ''}font-mono text-[10px] ${problems ? 'text-danger-ink' : active.length ? 'text-accent' : 'text-ink'}`}>
           {badge}
         </span>
       )}
@@ -277,12 +296,8 @@ export function NavigationButtons({ reload = true }: { reload?: boolean }) {
   const hasPage = Boolean(tab?.url);
   return (
     <div className="kz-steer flex shrink-0 items-center" role="group" aria-label={tx('Gezinme')}>
-      <IconButton label={tx('Geri')} disabled={!hasPage || !!tab?.error} onClick={() => void pageAction('back')}>
-        <BackIcon width={16} height={16} />
-      </IconButton>
-      <IconButton label={tx('İleri')} disabled={!hasPage || !!tab?.error} onClick={() => void pageAction('forward')}>
-        <ForwardIcon width={16} height={16} />
-      </IconButton>
+      <TrailButton way="back" disabled={!hasPage || !!tab?.error} />
+      <TrailButton way="forward" disabled={!hasPage || !!tab?.error} />
       {reload && (
         <IconButton label={tx('Yenile')} hint="Ctrl+R" disabled={!hasPage} onClick={() => void pageAction('reload')}>
           <RefreshIcon width={16} height={16} />

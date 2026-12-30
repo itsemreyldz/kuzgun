@@ -297,7 +297,7 @@ export function Modal({
   // Over the whole window, also when opened from inside a side panel.
   return createPortal(
     <div
-      className="kz-fade fixed inset-0 z-[55] flex items-center justify-center bg-black/60 p-4"
+      className="kz-fade fixed inset-0 z-[55] flex items-center justify-center bg-[var(--kz-shade)] p-4"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
       <div

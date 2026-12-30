@@ -3,11 +3,14 @@
 // user's machines.
 
 import { tx } from '../lib/lang';
+import { isPassing, NOT_KEPT } from '../lib/keeping';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { part } from '../lib/part';
 import { activeTab, useUI, vaultTurn } from '../store';
 import { bridge } from '../lib/bridge';
 import { parseVoiceCommand } from '../lib/ai';
+import { goToMoment, momentNow, momentOf, withMoment, type Moment } from '../lib/moments';
+import { clockOf } from '../lib/telemetry';
 import * as session from '../lib/aiSession';
 import { useAi } from '../lib/aiSession';
 import { record, type Recording } from '../lib/recorder';
@@ -153,11 +156,21 @@ function Dictate({ label, onText }: { label: string; onText: (text: string) => v
   );
 }
 
+const say = (text: string) => useUI.getState().showToast(text);
+
 /** Notes tied to the open page, kept in the encrypted vault. */
-function PageNotes({ url, title }: { url: string; title: string }) {
+function PageNotes({ tabId, url, title }: { tabId: string; url: string; title: string }) {
+  const passing = useUI((s) => isPassing(s));
   const [notes, setNotes] = useState<NoteMeta[]>([]);
   const [bodies, setBodies] = useState<Record<string, string>>({});
   const [draft, setDraft] = useState('');
+  // Where the video stood at the first letter, not when the note was finished.
+  const [at, setAt] = useState<Moment | null>(null);
+  const write = (text: string) => {
+    if (!draft && text) void momentNow(tabId).then(setAt, () => {});
+    if (!text) setAt(null);
+    setDraft(text);
+  };
 
   const load = async () => {
     const mine = (await bridge.notesList()).filter((n) => n.url === url);
@@ -182,36 +195,51 @@ function PageNotes({ url, title }: { url: string; title: string }) {
     <section>
       <h3 className={heading}>{tx('Bu sayfanın notları')}</h3>
       <ul className="space-y-1">
-        {notes.map((n) => (
+        {notes.map((n) => [n, momentOf(bodies[n.id] ?? '')] as const).map(([n, body]) => (
           <li key={n.id} className="flex items-start gap-2 rounded-md border border-line p-2 text-[13px]">
-            <p className="min-w-0 flex-1 whitespace-pre-wrap break-words">{bodies[n.id]}</p>
+            {body.at && (
+              <Button variant="quiet" title={tx('Videoda bu ana git')} className="tabular-nums" onClick={() => void goToMoment(tabId, body.at!).then((there) => there || say(tx('Bu sayfadaki video değişmiş; not olduğu gibi duruyor.')), () => say(tx('Bu sayfada video yok.')))}>
+                {clockOf(body.at.time)}
+              </Button>
+            )}
+            <p className="min-w-0 flex-1 self-center whitespace-pre-wrap break-words">{body.text}</p>
             <Button variant="quiet" aria-label={tx('Notu sil: {0}', n.title)} onClick={() => void run(() => bridge.notesRemove(n.id))}>
               {tx('Sil')}
             </Button>
           </li>
         ))}
       </ul>
+      {passing ? <p className="text-xs text-ink-dim">{tx(NOT_KEPT)}</p> : <>
       <textarea
         aria-label={tx('Sayfa notu')}
         className={`${inputClass} mt-2 min-h-16 py-2`}
         value={draft}
-        onChange={(e) => setDraft(e.target.value)}
+        onChange={(e) => write(e.target.value)}
         placeholder={tx('Bu sayfayla ilgili bir not')}
       />
+      {at && (
+        <p className="mt-1 flex items-center gap-2 text-xs text-ink-dim">
+          {tx('Videonun {0} anına bağlanacak', clockOf(at.time))}
+          <Button variant="quiet" onClick={() => setAt(null)}>
+            {tx('Anı kaldır')}
+          </Button>
+        </p>
+      )}
       <div className="mt-1 flex flex-wrap gap-2">
-        <Dictate label={tx('Sesle yazdır')} onText={(text) => setDraft((d) => (d ? `${d}\n${text}` : text))} />
+        <Dictate label={tx('Sesle yazdır')} onText={(text) => write(draft ? `${draft}\n${text}` : text)} />
         <Button
           disabled={!draft.trim()}
           onClick={() =>
             void run(async () => {
-              await bridge.notesAddPage(url, title.slice(0, 100), draft.trim());
-              setDraft('');
+              await bridge.notesAddPage(url, title.slice(0, 100), withMoment(at, draft.trim()));
+              write('');
             })
           }
         >
           {tx('Notu kaydet')}
         </Button>
       </div>
+      </>}
     </section>
   );
 }
@@ -341,7 +369,7 @@ export default function AiDrawer() {
           </p>
         )}
 
-        {url && tab && <PageNotes url={url} title={tab.title} />}
+        {url && tab && <PageNotes key={url} tabId={tab.id} url={url} title={tab.title} />}
       </div>
     </Drawer>
   );

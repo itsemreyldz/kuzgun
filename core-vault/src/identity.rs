@@ -2,8 +2,8 @@
 //! with. It stays the same until the user rotates it, so a site sees a stable,
 //! ordinary-looking Windows PC rather than values that change on every read.
 //!
-//! Only combinations that exist in the wild are offered, and the browser engine
-//! version is never faked (that would contradict what the engine can do).
+//! Only combinations that exist in the wild are offered, and neither the browser engine
+//! nor its version is ever faked (that would contradict what the engine can do).
 
 use crate::crypto::blake3_hex;
 use crate::shield::FINGERPRINT_GUARD_JS;
@@ -33,7 +33,8 @@ const GPUS: [(&str, &str); 4] = [
     ("Google Inc. (NVIDIA)", "ANGLE (NVIDIA, NVIDIA GeForce GTX 1650 Direct3D11 vs_5_0 ps_5_0, D3D11)"),
     ("Google Inc. (AMD)", "ANGLE (AMD, AMD Radeon(TM) Graphics Direct3D11 vs_5_0 ps_5_0, D3D11)"),
 ];
-const BRANDS: [&str; 2] = ["Google Chrome", "Microsoft Edge"];
+/// The family of the engine that runs here.
+const BRAND: &str = "Microsoft Edge";
 /// Client-hint platform versions of Windows 10 and Windows 11.
 const WINDOWS: [&str; 2] = ["10.0.0", "15.0.0"];
 
@@ -68,7 +69,7 @@ impl HardwareProfile {
             screen_h: screen.1,
             gpu_vendor: gpu.0,
             gpu_renderer: gpu.1,
-            brand: BRANDS[pick(4, BRANDS.len())],
+            brand: BRAND,
             platform_version: WINDOWS[pick(5, WINDOWS.len())],
         }
     }
@@ -86,35 +87,26 @@ impl HardwareProfile {
         FINGERPRINT_GUARD_JS.replacen(SLOT, &profile.to_string(), 1)
     }
 
-    /// `User-Agent` header for the engine whose major version is `major`.
-    pub fn user_agent(&self, major: u32) -> String {
-        let edge = if self.brand == "Microsoft Edge" { format!(" Edg/{major}.0.0.0") } else { String::new() };
-        format!(
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) \
-             Chrome/{major}.0.0.0 Safari/537.36{edge}"
-        )
-    }
-
-    /// Parameters of the DevTools `Emulation.setUserAgentOverride` call, which keeps
-    /// the header, `navigator.userAgent` and the client hints telling one story.
-    /// `engine_version` is the real one, e.g. `141.0.3537.57`.
-    pub fn user_agent_override(&self, engine_version: &str) -> Option<String> {
-        let version = engine_version.split_whitespace().next()?;
-        let major: u32 = version.split('.').next()?.parse().ok()?;
-        let brands = |v: &str, grease: &str| {
-            json!([
-                { "brand": "Chromium", "version": v },
-                { "brand": self.brand, "version": v },
-                { "brand": "Not?A_Brand", "version": grease },
-            ])
+    /// Parameters of the DevTools `Emulation.setUserAgentOverride` call, which keeps the header,
+    /// `navigator.userAgent` and the client hints telling one story. `told` is what the engine says of itself, name and
+    /// full version, and is passed on as it is: a browser it is not, or a version nobody released, is a contradiction
+    /// that sites check for. Only the edition of Windows is the profile's.
+    pub fn user_agent_override(&self, told: &[(String, String)]) -> Option<String> {
+        let major = |version: &str| version.split('.').next().unwrap_or_default().to_string();
+        let chromium = told.iter().find(|(name, _)| name == "Chromium").map(|(_, v)| major(v)).filter(|m| !m.is_empty())?;
+        let brands = |version: &dyn Fn(&str) -> String| -> Vec<_> {
+            told.iter().map(|(name, v)| json!({ "brand": name, "version": version(v) })).collect()
         };
         Some(
             json!({
-                "userAgent": self.user_agent(major),
+                "userAgent": format!(
+                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) \
+                     Chrome/{chromium}.0.0.0 Safari/537.36 Edg/{chromium}.0.0.0"
+                ),
                 "platform": "Win32",
                 "userAgentMetadata": {
-                    "brands": brands(&major.to_string(), "24"),
-                    "fullVersionList": brands(version, "24.0.0.0"),
+                    "brands": brands(&major),
+                    "fullVersionList": brands(&str::to_string),
                     "platform": "Windows",
                     "platformVersion": self.platform_version,
                     "architecture": "x86",
@@ -177,17 +169,22 @@ mod tests {
     }
 
     #[test]
-    fn header_and_client_hints_agree_and_keep_the_engine_version() {
+    fn sites_are_told_what_the_engine_says_of_itself() {
+        let told: Vec<(String, String)> = [("Microsoft Edge", "141.0.3537.57"), ("Chromium", "141.0.7390.55"), ("Not/A)Brand", "8.0.0.0")]
+            .map(|(name, version)| (name.to_string(), version.to_string()))
+            .to_vec();
         for seed in 1..40 {
             let p = HardwareProfile::from_seed(seed);
-            let raw = p.user_agent_override("141.0.3537.57 beta").unwrap();
-            let v: serde_json::Value = serde_json::from_str(&raw).unwrap();
-            let ua = v["userAgent"].as_str().unwrap();
-            assert!(ua.contains("Chrome/141.0.0.0"));
-            assert_eq!(ua.contains("Edg/"), p.brand == "Microsoft Edge");
-            assert_eq!(v["userAgentMetadata"]["brands"][1]["brand"], p.brand);
-            assert_eq!(v["userAgentMetadata"]["fullVersionList"][0]["version"], "141.0.3537.57");
+            assert_eq!(p.brand, "Microsoft Edge");
+            let v: serde_json::Value = serde_json::from_str(&p.user_agent_override(&told).unwrap()).unwrap();
+            assert!(v["userAgent"].as_str().unwrap().ends_with("Chrome/141.0.0.0 Safari/537.36 Edg/141.0.0.0"));
+            let hints = &v["userAgentMetadata"];
+            for (i, (name, version)) in told.iter().enumerate() {
+                assert_eq!(hints["fullVersionList"][i], json!({ "brand": name, "version": version }));
+                assert_eq!(hints["brands"][i], json!({ "brand": name, "version": version.split('.').next() }));
+            }
+            assert_eq!(hints["platformVersion"], p.platform_version);
         }
-        assert!(HardwareProfile::from_seed(1).user_agent_override("").is_none());
+        assert!(HardwareProfile::from_seed(1).user_agent_override(&[]).is_none(), "not known yet: the engine speaks for itself");
     }
 }

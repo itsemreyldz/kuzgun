@@ -9,7 +9,9 @@ fn the_mobile_models_mirror_every_setting() {
     let ios = include_str!("../../../ios-client/Sources/KuzgunLogic/VaultModels.swift");
     let settings = serde_json::to_value(Settings::default()).unwrap();
     let theme = serde_json::to_value(Theme::default()).unwrap();
-    for key in settings.as_object().unwrap().keys().chain(theme.as_object().unwrap().keys()) {
+    let scene = theme["atmosphere"].as_object().unwrap();
+    let moves = theme["moves"].as_object().unwrap();
+    for key in settings.as_object().unwrap().keys().chain(theme.as_object().unwrap().keys()).chain(scene.keys()).chain(moves.keys()) {
         let camel = key.split('_').enumerate().fold(String::new(), |mut out, (i, word)| {
             let mut chars = word.chars();
             match chars.next() {
@@ -19,7 +21,7 @@ fn the_mobile_models_mirror_every_setting() {
             out
         });
         assert!(android.contains(&format!("val {camel}:")), "Android lacks {key}");
-        assert!(ios.contains(&format!("var {camel}:")), "iOS lacks {key}");
+        assert!(ios.contains(&format!("var {camel}:")) || ios.contains(&format!("var {camel} =")), "iOS lacks {key}");
     }
 }
 
@@ -186,7 +188,8 @@ fn a_1_0_vault_keeps_asking_about_the_last_session_and_shows_every_module() {
     assert!(m.changed, "so that a backup is taken before the first save");
     assert!(m.data.settings.vertical_tabs, "existing settings are preserved");
     assert!(!m.data.settings.restore_session && ["quick", "today", "note", "news", "vault", "actions"].iter().all(|id| !m.data.settings.home_hidden.iter().any(|h| h == id)));
-    assert!(m.data.settings.download_limit_kbps == 0 && m.data.settings.clipboard_links);
+    assert!(m.data.settings.download_limit_kbps == 0);
+    assert!(!m.data.settings.clipboard_links && !m.data.settings.daily_rates, "the clipboard is not read and no rates are fetched unasked");
     assert!(!m.data.settings.recall && m.data.recall_key.is_empty() && m.data.local.ai_embed_model.is_empty(), "memory starts off");
     assert!(m.data.boards.is_empty() && m.data.workflows.is_empty() && m.data.topics.is_empty() && m.data.reports.is_empty());
     assert!(m.data.shred_sites.is_empty() && m.data.blocked_hosts.is_empty() && m.data.alias_address.is_empty() && m.data.passkeys.is_empty());

@@ -2,7 +2,7 @@
 //! capture protection, the clipboard for the redaction tool, exchange rates and
 //! the second (decoy) vault.
 
-use crate::{panes, tools, AppState, CmdError, CmdResult};
+use crate::{clipboard, panes, tools, AppState, CmdError, CmdResult};
 use core_vault::{library, memory::SecureBytes, rates, Vault};
 use std::time::Duration;
 use tauri::{AppHandle, State};
@@ -94,11 +94,11 @@ pub async fn pane_end_renderer(app: AppHandle, id: String) -> CmdResult<()> {
 /// Read the clipboard, only when the user asks to clean up what is on it.
 #[tauri::command]
 pub async fn clipboard_read() -> CmdResult<String> {
-    let text = tools::clipboard_text().unwrap_or_default();
+    let text = clipboard::apart(|| Ok(clipboard::text().unwrap_or_default())).await?;
     if text.chars().count() > tools::MAX_CLIPBOARD_CHARS {
         return Err(CmdError::new("invalid_input", "text too long"));
     }
-    Ok(text)
+    Ok(text.to_string())
 }
 
 /// Asks the bank; blocks until it has answered.

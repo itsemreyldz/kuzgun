@@ -2,6 +2,7 @@
 //! or by taking over a large download a page started.
 
 use crate::downloads::segmented::{self, Fault, Job, Outcome};
+use crate::downloads::why::Why;
 use crate::{downloads_changed, gamer, media, page_commands, AppState, CmdError, CmdResult, DownloadState};
 use core_vault::ai;
 use std::path::PathBuf;
@@ -30,7 +31,8 @@ fn drive(app: &AppHandle, id: u64, job: Arc<Job>, path: PathBuf, whole: Option<s
             // Whoever stopped it has already said what it is now.
             Outcome::Stopped => false,
             Outcome::Broken if job.ranged() => downloads.interrupt(id),
-            Outcome::Broken | Outcome::Changed | Outcome::Failed => downloads.finish(id, DownloadState::Failed),
+            Outcome::Broken => downloads.fail(id, Some(Why::Cut)),
+            Outcome::Failed(why) => downloads.fail(id, Some(why)),
         };
         if changed {
             downloads_changed(&app);

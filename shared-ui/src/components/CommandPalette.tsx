@@ -1,3 +1,4 @@
+import { handMoved } from '../lib/useMenuKeys';
 import { SearchIcon } from './icons';
 import { tx, mark } from '../lib/lang';
 import { AMBIENTS } from '../lib/ambient';
@@ -6,7 +7,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { activeTab, useUI } from '../store';
 import { bridge } from '../lib/bridge';
 import { PRESETS } from '../lib/color';
-import { firstChoice, searchPalette, type PaletteRow } from '../lib/palette';
+import { EXAMPLE, firstChoice, searchPalette, type PaletteRow } from '../lib/palette';
 import { isOn, isReady, runAction } from '../features/actions/run';
 import { ACTIONS, keysOf, sayOf, wordsOf, type ActionId } from '../lib/actionList';
 import { isPlain, wearPlainLykia } from '../features/appearance/PlainLykia';
@@ -72,9 +73,9 @@ export function paletteItems(): PaletteItem[] {
     cmd(tx('Ana sayfaya dön'), () => s.goHome(tab.id));
     cmd(tab.muted ? tx('Sekmenin sesini aç') : tx('Sekmeyi sessize al'), () => s.toggleMute(tab.id));
   }
-  act('page_tools', 'ai', 'media', 'station', 'basket', 'bag', 'memory', 'agent', 'auto');
+  act('page_tools', 'ai', 'media', 'hush', 'find_sound', 'station', 'basket', 'bag', 'memory', 'agent', 'auto');
   s.vault?.data.macros.forEach((m, i) => cmd(tx('Makro: {0}', m.name), () => s.runMacro(i), i < 9 ? `Alt+Shift+${i + 1}` : undefined));
-  act('plain');
+  act('open_copied', 'plain');
   if (tab?.url) {
     const modes = s.pageModes[tab.id] ?? {};
     cmd(modes.contents ? tx('İçindekiler menüsünü kapat') : tx('İçindekiler menüsünü aç'), () => void s.setPageMode('contents', !modes.contents));
@@ -82,7 +83,7 @@ export function paletteItems(): PaletteItem[] {
     cmd(modes.cinema ? tx('Sinema perdesini kapat') : tx('Sinema perdesini aç'), () => void s.setPageMode('cinema', !modes.cinema));
   }
   act('sync', 'extensions', 'addons', 'settings', 'canvas', 'studio', 'health', 'overview', 'shield', 'xray', 'dark', 'read_area', 'qr', 'phone', 'compare');
-  act('lens', 'persona', 'alias', 'copy_clean', 'share', 'screenshot', 'screenshot_region', 'screenshot_full', 'identity', 'email', 'import', 'game', 'summarize', 'reading');
+  act('lens', 'translate_selection', 'persona', 'alias', 'copy_clean', 'share', 'screenshot', 'screenshot_region', 'screenshot_full', 'video_frame', 'identity', 'email', 'import', 'game', 'summarize', 'reading');
   if (s.restore) cmd(tx('Oturumu Geri Yükle'), () => s.restoreSession());
   act('ring', 'theme', 'clear_history', 'clear', 'updates', 'ghost', 'lock', 'guest');
   if (tab) {
@@ -130,7 +131,9 @@ export function CommandPaletteInPage() {
       () => {},
     );
   }, []);
-  const results = useMemo(() => searchPalette([...all, ...logins], query), [all, logins, query]);
+  const [settings, setSettings] = useState<PaletteItem[]>([]);
+  useEffect(() => void import('../features/settings/found').then((m) => setSettings(m.settingItems())), []);
+  const results = useMemo(() => searchPalette([...all, ...logins, ...settings], query), [all, logins, settings, query]);
   const index = chosen ?? firstChoice(results);
 
   useEffect(() => {
@@ -153,7 +156,7 @@ export function CommandPaletteInPage() {
   };
 
   return (
-    <div className="kz-fade fixed inset-0 z-[55] flex justify-center bg-black/60 px-4 pt-[12vh]" onMouseDown={(e) => e.target === e.currentTarget && close()}>
+    <div className="kz-fade fixed inset-0 z-[55] flex justify-center bg-[var(--kz-shade)] px-4 pt-[12vh]" onMouseDown={(e) => e.target === e.currentTarget && close()}>
       <div ref={box} role="dialog" aria-modal="true" aria-label={tx('Komut paleti')} className="glass kz-palette kz-pop relative flex h-fit max-h-[70vh] w-full max-w-xl flex-col overflow-hidden rounded-lg shadow-2xl">
         <SearchIcon width={18} height={18} aria-hidden="true" className="kz-query-icon" />
         <input
@@ -175,7 +178,7 @@ export function CommandPaletteInPage() {
           className="h-12 shrink-0 border-b border-line bg-transparent pr-4 pl-11 text-sm outline-none placeholder:text-ink-faint"
         />
         <ul id="palette-list" role="listbox" aria-label={tx('Sonuçlar')} className="min-h-0 flex-1 overflow-y-auto p-1">
-          {results.length === 0 && <li className="px-3 py-6 text-center text-xs text-ink-dim">{tx('Eşleşen sonuç yok.')}</li>}
+          {results.length === 0 && <li className="px-3 py-6 text-center text-xs text-ink-dim"><p>{tx('Eşleşen sonuç yok.')}</p><p className="mt-1">{tx(EXAMPLE)}</p></li>}
           {results.map((item, i) => (
             <li key={item.id} role="presentation">
               {item.group !== results[i - 1]?.group && (
@@ -188,7 +191,7 @@ export function CommandPaletteInPage() {
                 role="option"
                 aria-selected={i === index}
                 onClick={() => run(item)}
-                onMouseMove={() => index !== i && setIndex(i)}
+                onMouseMove={(e) => index !== i && handMoved(e) && setIndex(i)}
                 className={`flex min-h-8 cursor-pointer items-center gap-3 rounded-md px-2.5 text-[13px] ${i === index ? 'bg-wash/[0.09]' : ''}`}
               >
                 <span className="min-w-0 truncate">{item.title}</span>

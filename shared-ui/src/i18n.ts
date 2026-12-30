@@ -143,6 +143,15 @@ export const ERRORS: Record<string, string> = {
   get nothing_selected() {
     return tx('Önce sayfada takip etmek istediğiniz değeri fareyle seçin.');
   },
+  get private_page() {
+    return tx('Gizli sekmedeki bir sayfa izlenmez; ondan geriye kayıt kalmaz.');
+  },
+  get private_kept() {
+    return tx('Gizli sekmeden kalıcı kayıt yapılmaz.');
+  },
+  get bag_full() {
+    return tx('Çanta dolu: en çok 500 kopya veya 200 MB saklanır. Eski kopyaları silip yeniden deneyin.');
+  },
   get not_watchable() {
     return tx('Bu değer sayfa ilk yüklendiğinde gelmiyor; bu sitede takip kurulamıyor.');
   },
@@ -163,6 +172,12 @@ export const ERRORS: Record<string, string> = {
   },
   get checksum() {
     return tx('İndirilen dosya beklenen dosya değil; silindi. Yeniden deneyin.');
+  },
+  get disk_full() {
+    return tx('Disk dolu: dosya kaydedilemedi. İndirilen dosya duruyor; yer açıp yeniden kaydedin.');
+  },
+  get folder_gone() {
+    return tx('İndirme klasörü bulunamadı veya yazmaya kapalı. İndirilen dosya duruyor; sürücüyü takıp yeniden kaydedin.');
   },
   get speech_unset() {
     return tx('Önce Yerel yardımcı → Sunucu ayarları’na bir ses tanıma sunucusu ekleyin.');

@@ -1,14 +1,17 @@
 import { tx } from './lib/lang';
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { part } from './lib/part';
+import { sparing } from './store/model';
 import { isLive, nextSleepAt, nextSuspendAt, useUI, visibleIds, type UIState } from './store';
 import { spaceTunnel } from './features/addons/tunnelRoute';
 import { applyTheme } from './lib/theme';
 import { isolationContainer } from './lib/workspaces';
 import { useLook } from './features/workspaces/useLook';
+import { DropZones } from './features/tabs/DropZones';
 import { PeekView } from './features/tabs/PeekView';
 import { CalmBar } from './features/focus/CalmBar';
 import { bridge } from './lib/bridge';
+import { holdWindow, MANY_TABS } from './lib/holdWindow';
 import { installSpotlight } from './lib/spotlight';
 import { drawerWidth } from './components/DrawerEdge';
 import { TabStrip } from './components/TabStrip';
@@ -144,17 +147,24 @@ function useBattery() {
   useEffect(() => {
     let battery: { charging: boolean; addEventListener: Document['addEventListener']; removeEventListener: Document['removeEventListener'] } | null = null;
     let alive = true;
+    let settle = 0;
     const tell = () => useUI.getState().setOnBattery(!!battery && !battery.charging);
+    // A loose plug says yes and no by turns: only what stays so for a moment counts.
+    const changed = () => {
+      window.clearTimeout(settle);
+      settle = window.setTimeout(tell, 3000);
+    };
     const ask = (navigator as { getBattery?: () => Promise<NonNullable<typeof battery>> }).getBattery;
     void ask?.call(navigator).then((b) => {
       if (!alive) return;
       battery = b;
-      b.addEventListener('chargingchange', tell);
+      b.addEventListener('chargingchange', changed);
       tell();
     }, () => {});
     return () => {
       alive = false;
-      battery?.removeEventListener('chargingchange', tell);
+      window.clearTimeout(settle);
+      battery?.removeEventListener('chargingchange', changed);
     };
   }, []);
 }
@@ -260,37 +270,13 @@ function useCaptureGuard() {
   }, [wanted]);
 }
 
-/** Where a dragged tab can be dropped to show it beside another one. */
-function DropZones() {
-  const dragging = useUI((s) => s.dragTab);
-  const [over, setOver] = useState<'left' | 'right' | null>(null);
-  useEffect(() => setOver(null), [dragging]);
-  if (!dragging) return null;
-  return (
-    <div className="absolute inset-0 z-30 flex gap-2 p-2" data-testid="drop-zones">
-      {(['left', 'right'] as const).map((side) => (
-        <div
-          key={side}
-          data-side={side}
-          onDragOver={(e) => {
-            e.preventDefault();
-            setOver(side);
-          }}
-          onDragLeave={() => setOver(null)}
-          onDrop={(e) => {
-            e.preventDefault();
-            useUI.getState().splitWith(dragging, side);
-            useUI.getState().setDragTab(null);
-          }}
-          className={`flex flex-1 items-center justify-center rounded-lg border-2 border-dashed text-[13px] ${
-            over === side ? 'border-accent bg-accent/10 text-ink' : 'border-line-strong text-ink-dim'
-          }`}
-        >
-          {side === 'left' ? tx('Solda aç') : tx('Sağda aç')}
-        </div>
-      ))}
-    </div>
-  );
+/** Many open tabs are asked about before the window closes, where the user wants that. */
+function useManyTabs() {
+  const many = useUI((s) => s.phase === 'unlocked' && !s.ghost && !!s.vault?.data.settings.ask_many_tabs && s.tabs.filter((t) => t.url).length >= MANY_TABS);
+  useEffect(() => {
+    holdWindow('tabs', many);
+    return () => holdWindow('tabs', false);
+  }, [many]);
 }
 
 /**
@@ -373,6 +359,7 @@ function Browser() {
   useSuspender();
   useBattery();
   useHeavyAlert();
+  useManyTabs();
   useThumbnails();
   useSunset();
   useDueTimers();
@@ -460,6 +447,10 @@ export default function App() {
   useEffect(() => {
     document.documentElement.dataset.effects = gameMode ? 'off' : 'on';
   }, [gameMode]);
+  const saving = useUI(sparing);
+  useEffect(() => {
+    document.documentElement.dataset.power = saving ? 'save' : '';
+  }, [saving]);
   useEffect(() => {
     document.documentElement.dataset.contrast = contrast ? 'high' : '';
   }, [contrast]);

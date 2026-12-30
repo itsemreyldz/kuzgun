@@ -203,6 +203,8 @@ export async function startStandalone(password, { name = 'standalone', env = {},
     waitFor,
     restart,
     /** Let go of KUZGUN's own screen, so that nothing debugs it. */
+    /** The DevTools port in use, also when the engine chose it. */
+    port: () => port || chosenPort(),
     detach: () => shell?.close(),
     /** Connect again after KUZGUN's own screen was replaced (`fresh`: by a new engine process). */
     async reattach(fresh = false) {

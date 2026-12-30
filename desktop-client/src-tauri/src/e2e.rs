@@ -131,7 +131,8 @@ pub async fn e2e_pane_muted(app: AppHandle, id: String) -> CmdResult<bool> {
 /// Every native webview (the shell UI as `main`, pages as `pane-<tab id>`), sorted by label.
 #[tauri::command]
 pub async fn e2e_views(app: AppHandle) -> CmdResult<Vec<NativeView>> {
-    let mut labels: Vec<_> = app.webviews().into_iter().collect();
+    // A kept popup window that shows nothing is no menu.
+    let mut labels: Vec<_> = app.webviews().into_iter().filter(|(label, _)| label != crate::popup::LABEL || !crate::popup::resting()).collect();
     labels.sort_by(|a, b| a.0.cmp(&b.0));
     labels
         .iter()
@@ -176,7 +177,7 @@ pub async fn e2e_pane_read(app: AppHandle, id: String, script: String) -> CmdRes
 /// The JSON result of a script run inside the popup window (menus and the palette live there).
 #[tauri::command]
 pub async fn e2e_popup_read(app: AppHandle, script: String) -> CmdResult<serde_json::Value> {
-    let wv = app.get_webview(crate::popup::LABEL).ok_or_else(|| CmdError::internal("no popup"))?;
+    let wv = app.get_webview(crate::popup::LABEL).filter(|_| !crate::popup::resting()).ok_or_else(|| CmdError::internal("no popup"))?;
     let (tx, rx) = mpsc::channel();
     wv.with_webview(move |platform| crate::webview2::evaluate(&platform, &script, tx))
         .map_err(|e| CmdError::internal(e.to_string()))?;
@@ -230,7 +231,7 @@ pub fn e2e_usb_changed(app: AppHandle) -> CmdResult<()> {
 /// What the app last put on the (in-memory test) clipboard.
 #[tauri::command]
 pub fn e2e_clipboard() -> String {
-    crate::tools::TEST_CLIPBOARD.lock().clone()
+    crate::clipboard::PRETEND.lock().clone()
 }
 
 /// Deliver a trusted key press to one page pane through the engine's own input
@@ -274,7 +275,7 @@ pub async fn e2e_pane_key(
 /// What other software would do: replace the clipboard behind KUZGUN's back.
 #[tauri::command]
 pub fn e2e_set_clipboard(text: String) {
-    *crate::tools::TEST_CLIPBOARD.lock() = text;
+    *crate::clipboard::PRETEND.lock() = text;
 }
 
 /// A DevTools protocol call on one page: real mouse, keyboard and user gestures.
@@ -398,8 +399,8 @@ pub fn e2e_came_forward(app: AppHandle) {
 
 /// Windows cannot be made to run out of memory in a test: say that it has.
 #[tauri::command]
-pub fn e2e_pressure(app: AppHandle) {
-    crate::governor::tell(&app);
+pub fn e2e_pressure(app: AppHandle, over: Option<bool>) {
+    crate::governor::tell(&app, over != Some(true));
 }
 
 /// Break the program outside Rust's own checks, as a faulty driver or library would.

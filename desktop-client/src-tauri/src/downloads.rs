@@ -6,6 +6,7 @@
 //! lives only in memory. Saved files are outside the cache.
 
 pub mod segmented;
+pub mod why;
 
 use parking_lot::Mutex;
 use serde::Serialize;
@@ -19,6 +20,7 @@ use std::{
     },
 };
 use segmented::Job;
+use why::Why;
 
 const MAX_ITEMS: usize = 200;
 const MAX_NAME_CHARS: usize = 150;
@@ -50,6 +52,8 @@ pub struct DownloadItem {
     /// `0` when the server did not say.
     pub total: u64,
     pub state: DownloadState,
+    /// Of a failed one, when it is known.
+    pub why: Option<Why>,
     #[serde(skip)]
     pub path: PathBuf,
     /// The full address, kept in memory only and never sent to the interface.
@@ -378,6 +382,7 @@ impl Downloads {
             received: 0,
             total,
             state: if prepared.is_ok() { DownloadState::Active } else { DownloadState::Failed },
+            why: prepared.as_ref().err().map(Why::from),
             path: path.clone(),
             source: String::new(),
             parts: 0,
@@ -432,6 +437,14 @@ impl Downloads {
         true
     }
 
+    /// The download ended without its file, for this reason.
+    pub fn fail(&self, id: u64, why: Option<Why>) -> bool {
+        if let Some(item) = self.inner.lock().items.iter_mut().find(|i| i.id == id && running(i.state)) {
+            item.why = why;
+        }
+        self.finish(id, DownloadState::Failed)
+    }
+
     /// The open vault's downloads, newest first.
     pub fn list(&self) -> Vec<DownloadItem> {
         let decoy = self.decoy.load(Ordering::SeqCst);
@@ -454,7 +467,11 @@ impl Downloads {
         let dest = unique_path(dest_dir, &item.file_name, |_| false);
         // `rename` fails across drives; copying keeps Windows' mark-of-the-web stream.
         if fs::rename(&item.path, &dest).is_err() {
-            fs::copy(&item.path, &dest)?;
+            if let Err(e) = fs::copy(&item.path, &dest) {
+                // Half a file under the right name would pass for the whole one. The cached one is still here.
+                let _ = fs::remove_file(&dest);
+                return Err(e);
+            }
             let _ = fs::remove_file(&item.path);
         }
         item.path = dest.clone();

@@ -142,7 +142,7 @@ fn take(app: &AppHandle, session_id: u64, message: Message) {
     match message {
         Message::Clip { text } => {
             let wanted = SESSION.lock().as_mut().filter(|s| s.id == session_id && s.clip).map(|s| s.received = text.clone()).is_some();
-            if wanted && tools::clipboard_set(&text).is_ok() {
+            if wanted && crate::clipboard::set(&text).is_ok() {
                 emit(app, "clip", "");
             }
         }
@@ -297,13 +297,12 @@ pub fn mesh_stop() -> Status {
 
 /// Something was copied: send it, if the user asked for that.
 pub fn copied() {
-    let text = {
-        let session = SESSION.lock();
-        let Some(s) = session.as_ref().filter(|s| s.clip) else { return };
-        let Some(text) = tools::clipboard_text().filter(|t| !t.is_empty() && *t != s.received) else { return };
-        text
-    };
-    let _ = send(&Message::Clip { text });
+    // The clipboard may be held by another program for a while: the session is not kept waiting for it.
+    let Some(id) = SESSION.lock().as_ref().filter(|s| s.clip).map(|s| s.id) else { return };
+    let Some(text) = crate::clipboard::text().filter(|t| !t.is_empty()) else { return };
+    if SESSION.lock().as_ref().is_some_and(|s| s.id == id && s.clip && *text != s.received) {
+        let _ = send(&Message::Clip { text: text.to_string() });
+    }
 }
 
 #[tauri::command]

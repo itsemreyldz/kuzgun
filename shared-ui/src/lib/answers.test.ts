@@ -57,3 +57,14 @@ describe('redaction', () => {
     expect(redact(plain)).toEqual({ text: plain, count: 0 });
   });
 });
+
+it('reads the ways a conversion is written', () => {
+  const said = (text: string) => localAnswer(text)?.text;
+  expect(said('5 km → m')).toBe('5 km = 5.000 m');
+  expect(said('5km -> m')).toBe('5 km = 5.000 m');
+  expect(said('5 km to m')).toBe('5 km = 5.000 m');
+  expect(said('2 dönüm m2')).toBe('2 dönüm = 2.000 m²');
+  expect(said('12,5 × 4')).toBe('= 50');
+  expect(said('5 kmm')).toBeUndefined();
+  expect(moneyQuery('100 EUR → TRY')).toEqual({ amount: 100, from: 'EUR', to: 'TRY' });
+});

@@ -330,7 +330,7 @@ const part: Dictionary = {
   "{0} silinecek: {1}. Bu sitedeki oturumunuz kapanır, açık {2} sekme yeniden yüklenir.": "{0} sera effacé : {1}. Vous serez déconnecté et {2} onglets seront rechargés.",
   "Kamera": "Caméra",
   "Mikrofon": "Micro",
-  "Konum": "Position",
+  "Konum": "Emplacement",
   "Panoyu okuma": "Lecture du presse-papiers",
   "{0} saatine kadar": "Jusqu’à {0}",
   "{0} izni verildi: {1}. Sitede yeniden deneyin.": "{0} : autorisé, {1}. Réessayez sur le site.",

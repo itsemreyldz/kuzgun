@@ -1,6 +1,6 @@
-// The ten scenes of the new tab as Windows shows them, and what each of them costs beside the same page without one:
+// The scenes of the new tab as Windows shows them, and what each of them costs beside the same page without one:
 //   node scripts/review-atmosphere.mjs <dark|light> <output folder> [exe] [--measure]
-// --measure needs an otherwise idle computer: about a minute for the ten, on an optimised build if the numbers are to mean anything.
+// --measure needs an otherwise idle computer: about a minute for all of them, on an optimised build if the numbers are to mean anything.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -13,7 +13,7 @@ const measuring = process.argv.includes('--measure');
 const look = args[0] === 'light' ? 'light' : 'dark';
 const output = resolve(args[1] || join(ROOT, 'shots', 'atmosphere', look));
 mkdirSync(output, { recursive: true });
-const SCENES = ['Kapalı', 'Kar', 'Yağmur', 'Sonbahar', 'Sakura', 'Ateş böcekleri', 'Aurora', 'Okyanus', 'Sis', 'Yıldızlar', 'Gün ışığı'];
+const SCENES = ['Kapalı', 'Kar', 'Yağmur', 'Sonbahar', 'Sakura', 'Ateş böcekleri', 'Aurora', 'Okyanus', 'Akşam Koyu', 'Sis', 'Yıldızlar', 'Gün ışığı'];
 const ps = (script, ...rest) => execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(ROOT, 'scripts', script), ...rest], { encoding: 'utf8' });
 const mode = look === 'light' ? 'light' : 'obsidian';
 

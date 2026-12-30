@@ -5,6 +5,8 @@ import { tx } from '../../lib/lang';
 import { bridge } from '../../lib/bridge';
 import type { Step, StepKind, Workflow } from '../../lib/types';
 import { Button, IconButton, inputClass } from '../../components/ui';
+import { isPassing, NOT_KEPT } from '../../lib/keeping';
+import { useUI } from '../../store';
 import { addToBoard } from '../canvas/add';
 import { newId } from '../canvas/model';
 import { complain } from './AgentTab';
@@ -92,13 +94,18 @@ export default function FlowTab() {
     setBusy(true);
     setDone([]);
     setResult('');
+    // What was read from a private tab is written down by no step of the flow.
+    const passing = isPassing(useUI.getState());
     try {
       const text = await runFlow(flow, readableTabs(), {
         ask: askModel,
         page: lookInto,
         open: openAndWait,
         settle: async (pane) => void (await settle(pane)),
-        note: async (title, text) => void (await addToBoard('note', { title, text })),
+        note: async (title, text) => {
+          if (passing) throw new Error(tx(NOT_KEPT));
+          await addToBoard('note', { title, text });
+        },
         approve,
         step: (line) => setDone((all) => [...all, line]),
         stopped: () => stop.current,

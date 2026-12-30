@@ -319,7 +319,7 @@ const part: Dictionary = {
   "Rüzgâr": "Viento",
   "Ortam": "Ambiente",
   "İmleçle etkileşim": "Reacciona al puntero",
-  "Kar topu": "Bolas de nieve",
+  "Kar topu": "Bola de nieve",
   "Boş alanda basılı tutun, savurup bırakın": "Mantenga pulsado en una zona vacía, balancee y suelte",
   "Karı temizle": "Quitar la nieve",
   "Yalnız öndeki yeni sekmede çalışır. Pilde ve azaltılmış harekette durağan resim olur.": "Solo en la nueva pestaña visible. Con batería o movimiento reducido es una imagen fija.",

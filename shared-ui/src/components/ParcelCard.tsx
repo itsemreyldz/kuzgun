@@ -1,7 +1,7 @@
 import { tx } from '../lib/lang';
 import { useEffect, useState } from 'react';
 import { useUI } from '../store';
-import { bridge } from '../lib/bridge';
+import { glance } from '../lib/glance';
 import { findParcel, type Parcel } from '../lib/parcel';
 import { Button } from './ui';
 
@@ -23,7 +23,7 @@ export function ParcelCard({ tabId }: { tabId: string }) {
     }
     let alive = true;
     const look = async () => {
-      const found = findParcel((await bridge.clipboardRead().catch(() => '')) ?? '');
+      const found = findParcel(await glance());
       if (alive) setParcel(found && !dismissed.has(found.number) ? found : null);
     };
     void look();

@@ -65,7 +65,7 @@ describe('the health page', () => {
     render(<HealthPage />);
     expect(screen.queryByRole('button', { name: 'Dosyaya kaydet' })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Raporu göster' }));
-    expect(b.healthReport).toHaveBeenCalledWith([{ place: 'module', kind: 'TypeError', message: 'x is not a function' }]);
+    expect(b.healthReport).toHaveBeenCalledWith([{ place: 'module', kind: 'TypeError', message: 'x is not a function' }], '');
     expect(await screen.findByTestId('report')).toHaveTextContent('KUZGUN error report');
     await userEvent.click(screen.getByRole('button', { name: 'Dosyaya kaydet' }));
     expect(b.healthReportSave).toHaveBeenCalled();

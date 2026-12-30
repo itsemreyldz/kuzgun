@@ -1,6 +1,7 @@
 //! Downloads started by a page.
 
 use super::*;
+use crate::downloads::why::Why;
 
 thread_local! {
     /// Paused by the user or the lock, not by the throttle.
@@ -36,6 +37,26 @@ fn counted(operation: &ICoreWebView2DownloadOperation) -> windows_core::Result<(
         operation.TotalBytesToReceive(&mut total)?;
     }
     Ok((received.max(0) as u64, total.max(0) as u64))
+}
+
+/// The engine's reason, where there is something useful to say about it.
+fn reason_of(reason: COREWEBVIEW2_DOWNLOAD_INTERRUPT_REASON) -> Option<Why> {
+    match reason {
+        COREWEBVIEW2_DOWNLOAD_INTERRUPT_REASON_FILE_NO_SPACE => Some(Why::Full),
+        COREWEBVIEW2_DOWNLOAD_INTERRUPT_REASON_FILE_FAILED | COREWEBVIEW2_DOWNLOAD_INTERRUPT_REASON_FILE_ACCESS_DENIED | COREWEBVIEW2_DOWNLOAD_INTERRUPT_REASON_FILE_NAME_TOO_LONG => Some(Why::Disk),
+        COREWEBVIEW2_DOWNLOAD_INTERRUPT_REASON_NETWORK_FAILED
+        | COREWEBVIEW2_DOWNLOAD_INTERRUPT_REASON_NETWORK_TIMEOUT
+        | COREWEBVIEW2_DOWNLOAD_INTERRUPT_REASON_NETWORK_DISCONNECTED
+        | COREWEBVIEW2_DOWNLOAD_INTERRUPT_REASON_NETWORK_SERVER_DOWN
+        | COREWEBVIEW2_DOWNLOAD_INTERRUPT_REASON_SERVER_NO_RANGE => Some(Why::Cut),
+        COREWEBVIEW2_DOWNLOAD_INTERRUPT_REASON_SERVER_FAILED
+        | COREWEBVIEW2_DOWNLOAD_INTERRUPT_REASON_SERVER_BAD_CONTENT
+        | COREWEBVIEW2_DOWNLOAD_INTERRUPT_REASON_SERVER_UNAUTHORIZED
+        | COREWEBVIEW2_DOWNLOAD_INTERRUPT_REASON_SERVER_FORBIDDEN
+        | COREWEBVIEW2_DOWNLOAD_INTERRUPT_REASON_SERVER_UNEXPECTED_RESPONSE => Some(Why::Server),
+        COREWEBVIEW2_DOWNLOAD_INTERRUPT_REASON_SERVER_CONTENT_LENGTH_MISMATCH => Some(Why::Changed),
+        _ => None,
+    }
 }
 
 pub(super) unsafe fn downloads(core: &ICoreWebView2, hooks: &Shared) -> windows_core::Result<()> {
@@ -126,6 +147,7 @@ pub(super) unsafe fn downloads(core: &ICoreWebView2, hooks: &Shared) -> windows_
                     let Some(operation) = operation else { return Ok(()) };
                     let mut now = COREWEBVIEW2_DOWNLOAD_STATE::default();
                     operation.State(&mut now)?;
+                    let mut why = None;
                     let end = match now {
                         COREWEBVIEW2_DOWNLOAD_STATE_COMPLETED => {
                             // A small file is complete before the engine reports any progress.
@@ -155,6 +177,7 @@ pub(super) unsafe fn downloads(core: &ICoreWebView2, hooks: &Shared) -> windows_
                                 (state.downloads_changed)();
                                 return Ok(());
                             }
+                            why = reason_of(reason);
                             DownloadState::Failed
                         }
                         _ => return Ok(()),
@@ -162,7 +185,7 @@ pub(super) unsafe fn downloads(core: &ICoreWebView2, hooks: &Shared) -> windows_
                     THROTTLES.with(|m| m.borrow_mut().remove(&id));
                     OPERATIONS.with(|m| m.borrow_mut().remove(&id));
                     RETIRED.with(|r| r.borrow_mut().retain(|(of, _)| *of != id));
-                    if state.downloads.finish(id, end) {
+                    if if end == DownloadState::Failed { state.downloads.fail(id, why) } else { state.downloads.finish(id, end) } {
                         (state.downloads_changed)();
                     }
                     Ok(())

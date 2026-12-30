@@ -45,6 +45,30 @@
 
   // ───────────── site preferences: hidden elements, reading comfort ─────────────
   let prefs = (cfg.sites && cfg.sites[host]) || {};
+  let turning = false;
+  let said = null;
+  const turn = (e) => {
+    if (!e.isTrusted || !e.deltaY || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const film = [...doc.querySelectorAll('video')].find((v) => {
+      const r = v.getBoundingClientRect();
+      return !v.paused && r.width >= 160 && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+    });
+    // What lies over the video and scrolls by itself, a list of comments or qualities, keeps the wheel.
+    for (let el = e.target; film && el && el !== doc.body && !el.contains(film); el = el.parentElement) {
+      if (el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(el).overflowY)) return;
+    }
+    if (!film) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const loud = Math.min(1, Math.max(0, Math.round(((film.muted ? 0 : film.volume) - Math.sign(e.deltaY) * 0.05) * 100) / 100));
+    film.volume = loud;
+    film.muted = loud === 0;
+    const r = film.getBoundingClientRect();
+    if (said) said.el.remove(), clearTimeout(said.end);
+    const el = make('div', 'position: fixed; z-index: 2147483647; pointer-events: none; padding: 4px 10px; border-radius: 8px; background: rgba(0,0,0,.72); color: #fff; font: 600 14px Segoe UI, sans-serif; left: ' + (r.left + r.width / 2 - 24) + 'px; top: ' + (Math.max(0, r.top) + 16) + 'px;', '%' + Math.round(loud * 100));
+    mount(el);
+    said = { el, end: setTimeout(() => el.remove(), 700) };
+  };
   const applyPrefs = (next) => {
     const slowed = prefs.video_speed;
     prefs = next || {};
@@ -63,6 +87,11 @@
     style('fonts', css);
     // The user's own sheet for this site, as written.
     style('own', prefs.css || '');
+    // A listener that may stop scrolling slows every wheel turn down, so there is none unless it was asked for.
+    if (!!prefs.volume_wheel !== turning) {
+      turning = !turning;
+      (turning ? addEventListener : removeEventListener)('wheel', turn, { capture: true, passive: false });
+    }
   };
 
   const selectorFor = (el) => {
@@ -630,6 +659,7 @@
         time: Math.round(m.currentTime || 0),
         duration: Number.isFinite(m.duration) ? Math.round(m.duration) : 0,
         out: doc.pictureInPictureElement === m,
+        locked: !!m.mediaKeys,
         src: /^https?:/.test(m.currentSrc) ? m.currentSrc : '',
       }));
   /** Videos a person would call one: not a strip of sound, not a moving background. */
@@ -703,13 +733,34 @@
     }, 60);
   }, true);
 
-  const control = (i, action) => {
+  /** The picture a video stands at. A protected one is left alone; one from another site is only told where it is. */
+  const frame = (film) => {
+    const m = players().find((x) => x.tagName === 'VIDEO' && numbers.get(x) === film);
+    if (!m) return { state: 'gone' };
+    if (m.mediaKeys) return { state: 'locked' };
+    if (m.readyState < 2 || !m.videoWidth) return { state: 'waiting' };
+    const time = Math.floor(m.currentTime);
+    try {
+      const scale = Math.min(1, 3840 / m.videoWidth);
+      const paper = make('canvas', '');
+      paper.width = Math.round(m.videoWidth * scale);
+      paper.height = Math.round(m.videoHeight * scale);
+      paper.getContext('2d').drawImage(m, 0, 0, paper.width, paper.height);
+      return { state: 'taken', time, image: paper.toDataURL('image/png').split(',')[1] };
+    } catch {
+      const r = m.getBoundingClientRect();
+      return { state: 'seen', time, box: [r.left, r.top, r.width, r.height], view: [innerWidth, innerHeight] };
+    }
+  };
+
+  const control = (i, action, to) => {
     const m = players().filter((x) => x.currentSrc || x.src || x.srcObject)[i];
     if (!m) return false;
     if (action === 'play') m.play().catch(() => {});
     else if (action === 'pause') m.pause();
     else if (action === 'back') m.currentTime = Math.max(0, m.currentTime - 10);
     else if (action === 'forward') m.currentTime += 10;
+    else if (action === 'seek' && Number.isFinite(to)) m.currentTime = Math.max(0, Math.min(to, Number.isFinite(m.duration) ? m.duration : to));
     return true;
   };
 
@@ -861,7 +912,7 @@
   const api = Object.freeze({
     applyPrefs, hideLast, reader, paragraphs, insertTranslations, clearTranslations, fingerprints, highlightNew,
     toc, radar, markSelection, ruler, cinema, warm, cleanPrint, bubble, closeBubble,
-    restoreForm, fillIdentity, media, control, player, float, unsaved, captions, takeAudio, caption, facts, watchTarget,
+    restoreForm, fillIdentity, media, control, frame, player, float, unsaved, captions, takeAudio, caption, facts, watchTarget,
     selection: () => String(getSelection()).slice(0, 5000),
   });
   Object.defineProperty(window, '__kz', { value: api });

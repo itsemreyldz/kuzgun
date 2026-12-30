@@ -45,6 +45,12 @@ pub const PRODUCT_FACTS: &str = r#"(() => {
   for (const term of document.querySelectorAll('dl > dt')) {
     if (term.nextElementSibling?.tagName === 'DD') add(term.textContent, term.nextElementSibling.textContent);
   }
+  // Lists of a name and a value, the way advertisements write them.
+  for (const row of document.querySelectorAll('li')) {
+    if (row.children.length !== 2) continue;
+    const [name, value] = row.children;
+    if (/^(STRONG|B|LABEL|DT)$/.test(name.tagName) && !value.querySelector('ul, ol, table')) add(name.textContent, value.textContent);
+  }
   const tag = document.querySelector('[itemprop="price"]');
   return {
     title: clean(product.name || meta('og:title') || document.querySelector('h1')?.textContent || document.title),

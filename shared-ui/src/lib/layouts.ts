@@ -1,5 +1,5 @@
 import { mark } from './lang';
-import type { Density, Settings, Theme } from './types';
+import type { Density, SavedLayout, Settings, Theme } from './types';
 
 type Bars = Pick<Settings, 'show_status_bar' | 'compact_bar' | 'bookmarks_bar' | 'vertical_tabs' | 'group_tabs'>;
 
@@ -31,6 +31,24 @@ export const LAYOUTS: readonly Layout[] = [
 
 /** What the plain arrangement changes in somebody's settings; everything else stays theirs. */
 export const plainLykia = (settings: Settings): Settings => ({ ...settings, ...LAYOUTS[0]!.bars, group_tabs: settings.group_tabs, toolbar: ['lock'] });
+
+/** What of the window an own layout holds. */
+export const keptLayout = (name: string, s: Settings, theme: Theme): SavedLayout => ({
+  name,
+  show_status_bar: s.show_status_bar,
+  compact_bar: s.compact_bar,
+  bookmarks_bar: s.bookmarks_bar,
+  vertical_tabs: s.vertical_tabs,
+  group_tabs: s.group_tabs,
+  density: theme.density,
+  toolbar: [...s.toolbar],
+  tab_width: s.tab_width,
+  rail_width: s.rail_width,
+  panel_width: s.panel_width,
+});
+
+/** The part of it that stands in the settings. */
+export const wornLayout = ({ name: _, density: __, ...settings }: SavedLayout): Omit<SavedLayout, 'name' | 'density'> => settings;
 
 /** The arrangement on screen, or null when the user has made their own. */
 export function layoutOf(settings: Settings, theme: Theme): string | null {

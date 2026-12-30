@@ -52,6 +52,8 @@ pub async fn mini_mode(app: AppHandle, on: bool, on_top: bool) -> CmdResult<()> 
         window.set_size(was.size).map_err(fail)?;
         window.set_min_size(smallest(&app)).map_err(fail)?;
         window.set_position(was.position).map_err(fail)?;
+        // The screen it came from may be gone by now.
+        crate::rescue::main_window(&app);
         if was.maximized {
             window.maximize().map_err(fail)?;
         }

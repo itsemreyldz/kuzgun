@@ -7,7 +7,7 @@ import { locale, mark, tx } from '../../lib/lang';
 import { bridge, toCmdError } from '../../lib/bridge';
 import { errorText } from '../../i18n';
 import { recentFaults } from '../../lib/faults';
-import { Button, Switch } from '../../components/ui';
+import { Button, inputClass, Switch } from '../../components/ui';
 import { useUI } from '../../store';
 import { isLive, visibleIds } from '../../store/model';
 import { CATALOG } from '../addons/catalog';
@@ -181,6 +181,7 @@ function Addons() {
 
 function Report() {
   const [text, setText] = useState('');
+  const [steps, setSteps] = useState('');
   const [notes, setNotes] = useState<[boolean, number] | null>(null);
   const count = () => bridge.healthNotes().then(setNotes, complain);
   useEffect(() => void count(), []);
@@ -195,12 +196,27 @@ function Report() {
           onChange={(on) => void bridge.healthNotesKeep(on).then(count, complain)}
         />
       )}
+      <label className="mt-1 mb-2 block text-[13px]">
+        {tx('Ne yapınca oluyor? (isteğe bağlı)')}
+        <textarea
+          rows={3}
+          maxLength={2000}
+          className={`${inputClass} mt-1 !h-auto resize-y py-1.5`}
+          value={steps}
+          onChange={(e) => {
+            setSteps(e.target.value);
+            // What was read is no longer what would be saved.
+            setText('');
+          }}
+        />
+        <span className="mt-1 block text-xs text-ink-faint">{tx('Her adım bir satır. Adres, e-posta, uzun sayı ve tırnak içindeki yazılar rapordan çıkarılır.')}</span>
+      </label>
       <div className="flex flex-wrap gap-2">
-        <Button onClick={() => void bridge.healthReport(recentFaults()).then(setText, complain)}>{tx('Raporu göster')}</Button>
+        <Button onClick={() => void bridge.healthReport(recentFaults(), steps).then(setText, complain)}>{tx('Raporu göster')}</Button>
         {text && (
           <Button
             variant="primary"
-            onClick={() => void bridge.healthReportSave(recentFaults()).then((path) => path && useUI.getState().showToast(tx('Rapor kaydedildi: {0}', path)), complain)}
+            onClick={() => void bridge.healthReportSave(recentFaults(), steps).then((path) => path && useUI.getState().showToast(tx('Rapor kaydedildi: {0}', path)), complain)}
           >
             {tx('Dosyaya kaydet')}
           </Button>

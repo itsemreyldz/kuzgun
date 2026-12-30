@@ -2,25 +2,29 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StartPage } from '../../components/StartPage';
 import { ATMOSPHERES, NO_ATMOSPHERE } from '../../lib/atmosphere';
+import { bridge } from '../../lib/bridge';
+import { usePopupSession } from '../../lib/usePopupSession';
 import { useUI } from '../../store';
 import { makeVault } from '../../test/vaultFixture';
 import { AtmospherePicker } from './AtmospherePicker';
-import { useScene } from './scene';
+import { forgetScene, keepScene, keptScene, useScene } from './scene';
 import { EFFECTS, LOWEST, Show } from './show';
 import { rain } from './rain';
 import { snow } from './snow';
 import { fireflies, stars } from './lights';
 import { fog, lightAt, toneAt } from './veils';
 import { ocean, SHORE } from './ocean';
-import { sakura } from './drift';
+import { autumn, sakura } from './drift';
 import type { World } from './world';
+
+vi.mock('../../lib/bridge', async () => (await import('../../test/bridgeMock')).bridgeModule);
 
 /** The same dice every time. */
 const dice = (seed = 7) => () => {
   seed = (seed * 16807) % 2147483647;
   return seed / 2147483647;
 };
-const world = (over: Partial<World> = {}): World => ({ w: 1200, h: 700, dark: true, density: 0.6, speed: 1, wind: 0, quality: 1, touch: true, play: true, ledges: [{ x: 300, y: 300, w: 600, cap: 11 }], pointer: { x: 0, y: 0, vx: 0, vy: 0, inside: false }, random: dice(), ...over });
+const world = (over: Partial<World> = {}): World => ({ w: 1200, h: 700, dark: true, density: 0.6, speed: 1, wind: 0, pile: 0.5, melt: 0.35, grain: 0.5, quality: 1, touch: true, play: true, ledges: [{ key: 'shelf', x: 300, y: 300, w: 600, cap: 11 }], pointer: { x: 0, y: 0, vx: 0, vy: 0, inside: false }, random: dice(), ...over });
 const run = (effect: { step: (dt: number) => void }, seconds: number) => {
   for (let t = 0; t < seconds; t += 1 / 30) effect.step(1 / 30);
 };
@@ -30,16 +34,17 @@ const sum = (heap: { snow: Float32Array }) => heap.snow.reduce((a, b) => a + b, 
 describe('environments', () => {
   it('each keep to their budget for ten minutes, on a small and a large page', () => {
     for (const { id } of ATMOSPHERES) {
+      const water = id === 'ocean' || id === 'cove';
       for (const size of [{ w: 900, h: 550 }, { w: 3840, h: 2100 }]) {
         const w = world({ ...size, density: 1, ledges: [] });
         const effect = EFFECTS[id](w);
         point(w, 400, size.h * 0.8, 500, 100);
         let most = 0;
-        for (let i = 0; i < (id === 'ocean' ? 300 : 6000); i++) {
+        for (let i = 0; i < (water ? 300 : 6000); i++) {
           effect.step(0.1);
           most = Math.max(most, effect.count());
         }
-        expect(most, id).toBeLessThanOrEqual(id === 'ocean' ? 168 * 58 : 420);
+        expect(most, id).toBeLessThanOrEqual(water ? 168 * 58 : 420);
       }
     }
   });
@@ -87,6 +92,99 @@ describe('environments', () => {
         most = Math.max(most, s.count());
       }
       expect(most > calmly + 5).toBe(play);
+    }
+  });
+
+  it('snow goes over the end of a ledge, stays through a pause and a new size, and falls when its ledge is gone', () => {
+    const w = world({ pile: 1, melt: 0, density: 1 });
+    const s = snow(w);
+    run(s, 200);
+    const lay = sum(s.heaps()[0]!);
+    const flakes = s.count();
+    let most = 0;
+    for (let i = 0; i < 300; i++) {
+      s.step(1 / 30);
+      most = Math.max(most, s.count());
+    }
+    expect(most).toBeGreaterThan(flakes);
+    // The window was made wider: the same snow, spread over the same shelf.
+    w.ledges = [{ key: 'shelf', x: 340, y: 300, w: 800, cap: 11 }];
+    s.resize!();
+    const mean = (h: { snow: Float32Array }) => sum(h) / h.snow.length;
+    expect(mean(s.heaps()[0]!)).toBeCloseTo(lay / 150, 0);
+    // Out of sight and back again: another scene takes it up where it was.
+    const again = snow(world({ pile: 1, ledges: w.ledges }));
+    again.take!(s.keep!());
+    expect(sum(again.heaps()[0]!)).toBeCloseTo(sum(s.heaps()[0]!), 1);
+    const before = s.count();
+    w.ledges = [];
+    s.resize!();
+    expect(s.heaps()).toHaveLength(1);
+    expect(s.count()).toBeGreaterThan(before);
+  });
+
+  it('melts by its dial, and every dial can be turned while it lies there', () => {
+    const left = [0, 1].map((melt) => {
+      const w = world({ density: 1, melt: 0, pile: 1 });
+      const s = snow(w);
+      run(s, 150);
+      Object.assign(w, { melt, density: 0, pile: 0.9 });
+      s.dialled!();
+      const lying = sum(s.heaps()[0]!);
+      expect(lying).toBeGreaterThan(20);
+      run(s, 60);
+      return sum(s.heaps()[0]!) / lying;
+    });
+    expect(left[1]).toBeLessThan(left[0]! * 0.8);
+  });
+
+  it('a shaken globe throws snow up once and then snows as before', () => {
+    const w = world();
+    const s = snow(w);
+    run(s, 120);
+    const lying = sum(s.heaps()[0]!);
+    s.shake!();
+    expect(sum(s.heaps()[0]!)).toBeLessThan(lying * 0.7);
+    const calmly = s.count();
+    run(s, 6);
+    expect(s.count()).toBeLessThanOrEqual(calmly);
+  });
+
+  it('the small discoveries answer only where the game is on', () => {
+    for (const play of [true, false]) {
+      const w = world({ play, touch: false });
+      const leaves = autumn(w);
+      const near = leaves.leaves()[0]!;
+      Object.assign(near, { x: 700, y: 300, vx: 0, vy: 0 });
+      leaves.press!(600, 300);
+      leaves.step(0.05);
+      expect(Math.abs(near.vy) > 20).toBe(play);
+      const petals = sakura(w);
+      const petal = petals.leaves()[0]!;
+      Object.assign(petal, { x: 600, y: 320, vx: 0, vy: 0 });
+      petals.press!(600, 300);
+      petals.step(0.05);
+      expect(petal.vy < -20).toBe(play);
+      const sea = ocean(world({ play, touch: false, density: 0, speed: 0 }));
+      sea.press!(500, 640);
+      const one = sea.energy();
+      run(sea, 0.5);
+      expect(one > 0).toBe(play);
+      const night = stars(w);
+      for (let x = 100; x < 1100; x += 60) night.press!(x, 150);
+      expect(night.figure() > 1).toBe(play);
+      expect(night.figure()).toBeLessThanOrEqual(9);
+      run(night, 15);
+      expect(night.figure()).toBe(0);
+      const glass = rain(w);
+      for (let x = 100; x < 500; x += 20) {
+        point(w, x, 300, 300, 0);
+        glass.step(1 / 30);
+      }
+      expect(glass.opened() > 5).toBe(play);
+      w.pointer.inside = false;
+      run(glass, 8);
+      expect(glass.opened()).toBe(0);
     }
   });
 
@@ -208,12 +306,76 @@ describe('the show', () => {
     expect(show.running).toBe(false);
   });
 
+  it("goes on behind KUZGUN's own menu, and stops when that closes and another program is in front", async () => {
+    vi.mocked(bridge.popupOpen).mockResolvedValue(7);
+    vi.mocked(bridge.onPopupAction).mockResolvedValue(() => {});
+    let closed: (serial: number) => void = () => {};
+    vi.mocked(bridge.onPopupClosed).mockImplementation(async (cb) => ((closed = cb), () => {}));
+    const show = start();
+    const Session = () => (usePopupSession({ kind: 'menu', anchor: { x: 0, y: 0, w: 1, h: 1 }, payload: () => ({}), onAction: () => true, onEnd: () => {} }), null);
+    const { unmount } = render(<Session />);
+    await vi.waitFor(() => expect(bridge.popupOpen).toHaveBeenCalled());
+    vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+    fireEvent.blur(window);
+    expect(show.running).toBe(true);
+    closed(7);
+    fireEvent.blur(window);
+    expect(show.running).toBe(false);
+    unmount();
+    show.end();
+  });
+
   it('is one finished picture for who wants no motion', () => {
     const show = start(true);
     expect(show.running).toBe(false);
     fireEvent.pointerMove(area, { clientX: 5, clientY: 5 });
     expect(show.running).toBe(false);
     show.end();
+  });
+
+  it('a dial, a pause and the other side of the theme keep the same scene and what lies in it', () => {
+    const show = start();
+    const { effect } = show;
+    show.tune({ ...NO_ATMOSPHERE, id: 'snow', density: 90, wind: -60 });
+    expect(show.world).toMatchObject({ density: 0.9, wind: -0.6 });
+    show.rest(true);
+    expect(show.running).toBe(false);
+    fireEvent.focus(window);
+    fireEvent.pointerMove(area);
+    expect(show.running).toBe(false);
+    show.rest(false);
+    expect(show.running).toBe(true);
+    show.dress(false);
+    expect(show.effect).toBe(effect);
+    show.end();
+  });
+
+  it('a hundred comings and goings leave one loop, and none at the end', () => {
+    const loops = new Set<number>();
+    const ask = vi.spyOn(window, 'requestAnimationFrame').mockImplementation(() => (loops.add(ask.mock.calls.length), ask.mock.calls.length));
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => void loops.delete(id));
+    const show = start();
+    for (let i = 0; i < 100; i++) {
+      show.rest(i % 2 === 0);
+      fireEvent.focus(window);
+      show.tune({ ...NO_ATMOSPHERE, id: 'snow', density: i });
+      expect(loops.size).toBeLessThanOrEqual(1);
+    }
+    show.end();
+    expect(loops.size).toBe(0);
+  });
+
+  it('snow is kept in memory for a page out of sight, and forgotten when the vault closes', () => {
+    useUI.setState({ phase: 'unlocked', ghost: false });
+    keepScene('snow', new Map([['ground', new Float32Array(3)]]));
+    expect(keptScene('snow')?.size).toBe(1);
+    expect(keptScene('rain')).toBeNull();
+    useUI.setState({ ghost: true });
+    expect(keptScene('snow')).toBeNull();
+    keepScene('snow', new Map());
+    expect(keptScene('snow')).toBeNull();
+    useUI.setState({ ghost: false });
+    forgetScene();
   });
 
   it('gets smaller on a computer that cannot keep up, down to a floor', () => {
@@ -237,7 +399,7 @@ describe('choosing one', () => {
     expect(screen.getAllByRole('slider')).toHaveLength(2);
     expect(screen.queryByRole('switch', { name: /Kar topu/ })).toBeNull();
     rerender(<AtmospherePicker value={{ ...NO_ATMOSPHERE, id: 'snow' }} onChange={chosen} />);
-    expect(screen.getAllByRole('slider')).toHaveLength(3);
+    expect(screen.getAllByRole('slider')).toHaveLength(6);
     expect(screen.getByRole('switch', { name: /Kar topu/ })).toBeInTheDocument();
   });
 
@@ -258,6 +420,11 @@ describe('choosing one', () => {
     useUI.setState({ activeTabId: 'b' });
     view.rerender(<StartPage tabId="a" />);
     expect(screen.queryByTestId('atmosphere')).toBeNull();
+    // Beside another page it is still seen, whichever of the two has the frame: Settings must not empty it.
+    useUI.setState({ split: { ...useUI.getState().split, enabled: true, left: 'a', right: 'b' } });
+    view.rerender(<StartPage tabId="a" />);
+    expect(await screen.findByTestId('atmosphere')).toBeInTheDocument();
+    useUI.setState({ split: { ...useUI.getState().split, enabled: false, left: null, right: null } });
     useUI.setState({ activeTabId: 'a', tabs: [{ ...tab, isPrivate: true }] });
     view.rerender(<StartPage tabId="a" />);
     expect(screen.queryByTestId('atmosphere')).toBeNull();
