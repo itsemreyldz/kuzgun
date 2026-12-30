@@ -97,7 +97,7 @@ Photos are taken with the phone's camera app (KUZGUN does not ask for camera per
 
 ## What is done to pages on your device
 
-KUZGUN Search, the cookie box rejecter, the YouTube ad skipper and night mode change the page that reaches you **only on your device**. Local OCR reads the picture of the open page with the OCR component built into Windows; the picture is kept in memory and not written to disk. QR codes are made on the device.
+KUZGUN Search, the cookie box rejecter, the YouTube ad box hider and night mode change the page that reaches you **only on your device**. Local OCR reads the picture of the open page with the OCR component built into Windows; the picture is kept in memory and not written to disk. QR codes are made on the device.
 
 Tracking parameters in links are removed on the device before the page is requested. Lookalike addresses and deceptive file names are checked with rules on the device, without asking anyone. The "Hide sensitive information" tool reads the clipboard only when you choose "Take from clipboard".
 

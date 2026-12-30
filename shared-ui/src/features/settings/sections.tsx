@@ -244,7 +244,7 @@ export const SECTIONS: Section[] = [
         rows: [
           toggle('search_cockpit', mark('KUZGUN Arama'), mark('Google sonuçlarını reklamsız KUZGUN görünümünde gösterir (kapalıyken DuckDuckGo)')),
           toggle('cookie_banners', mark('Çerez kutularını reddet'), mark('Onay vermez; reddeder veya gizler')),
-          toggle('youtube_cleaner', mark('YouTube reklamlarını atla'), mark('Atlanan reklamdan sonra YouTube videoyu birkaç saniye bekletebilir. Yeni açılan sayfalarda geçerli olur')),
+          toggle('youtube_cleaner', mark('YouTube reklam kutularını gizle'), mark('Reklam kutularını gizler, video reklamının sesini kısar; reklamı atlamaz. Yeni açılan sayfalarda geçerli olur')),
         ],
       },
     ],

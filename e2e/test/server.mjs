@@ -294,6 +294,7 @@ export async function startSite() {
         `<!doctype html><meta charset="utf-8"><title>Video Sayfası</title>
          <div class="html5-video-player ad-showing"><video></video>
            <button class="ytp-skip-ad-button" onclick="fetch('/skipped')">Atla</button></div>
+         <div id="player-ads">reklam</div>
          <script>
            const v = document.querySelector('video');
            let at = 0;

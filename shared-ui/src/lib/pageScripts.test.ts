@@ -99,81 +99,52 @@ describe('YouTube ads', () => {
     return { video, box: video.parentElement!, skipped: clicks('skip') };
   }
 
-  it('does nothing to a normal video, mutes and skips an ad, then restores the sound', () => {
+  const used = (yes: boolean) => Object.defineProperty(navigator, 'userActivation', { configurable: true, value: { hasBeenActive: yes, isActive: false } });
+  afterEach(() => void Reflect.deleteProperty(navigator, 'userActivation'));
+
+  it('mutes an ad, never winds it on or presses for the person, and gives the film its sound back at once', async () => {
+    used(true);
     load(youtubeSource)({ youtube_hosts: [location.hostname] });
     const { video, box, skipped } = player();
     video.dispatchEvent(new Event('playing'));
-    expect([video.muted, video.currentTime, skipped()]).toEqual([false, 0, 0]);
-
+    expect(video.muted).toBe(false);
     box.classList.add('ad-showing');
-    video.dispatchEvent(new Event('playing'));
-    expect([video.muted, video.currentTime, skipped()], 'just before the end: the ad ends by itself').toEqual([true, 29.9, 1]);
-
+    await Promise.resolve();
+    expect([video.muted, video.currentTime, skipped()]).toEqual([true, 0, 0]);
+    for (const type of ['loadedmetadata', 'durationchange', 'timeupdate', 'playing']) video.dispatchEvent(new Event(type));
+    expect([video.currentTime, skipped()]).toEqual([0, 0]);
     box.classList.remove('ad-showing');
-    video.dispatchEvent(new Event('timeupdate'));
+    await Promise.resolve();
     expect(video.muted).toBe(false);
   });
 
-  it('leaves the film alone after the ad: a late event, a pause, a new film, and who had it muted keeps it muted', () => {
-    load(youtubeSource)({ youtube_hosts: [location.hostname] });
-    const { video, box, skipped } = player();
-    video.muted = true;
-    box.classList.add('ad-showing');
-    video.dispatchEvent(new Event('loadedmetadata'));
-    const during = skipped();
-    expect(during).toBeGreaterThan(0);
-    box.classList.remove('ad-showing');
-    video.currentTime = 4;
-    for (const late of ['durationchange', 'timeupdate', 'playing', 'waiting', 'error', 'pause']) video.dispatchEvent(new Event(late));
-    expect([video.muted, video.currentTime, skipped()]).toEqual([true, 4, during]);
-  });
-
-  it('waits for the length of an ad that is not known yet, and touches no video outside the player', () => {
+  it('leaves the first video alone: a page nobody has used yet would lose its playback with the sound', async () => {
+    used(false);
     load(youtubeSource)({ youtube_hosts: [location.hostname] });
     const { video, box } = player();
-    Object.defineProperty(video, 'duration', { configurable: true, get: () => NaN });
-    box.classList.add('ad-showing');
-    video.dispatchEvent(new Event('loadedmetadata'));
-    expect(video.currentTime).toBe(0);
-    const other = document.body.appendChild(document.createElement('video'));
-    other.dispatchEvent(new Event('playing'));
-    expect(other.muted).toBe(false);
-  });
-
-  it('jumps once, however many events the jump makes, and covers what is left of the ad until YouTube takes it down', async () => {
-    load(youtubeSource)({ youtube_hosts: [location.hostname] });
-    const { video, box } = player();
-    let at = 0;
-    let jumps = 0;
-    // As the engine does: every jump is followed by events of its own.
-    Object.defineProperty(video, 'currentTime', { configurable: true, get: () => at, set: (v: number) => { at = v; if (++jumps < 50) video.dispatchEvent(new Event('timeupdate')); } });
-    video.dispatchEvent(new Event('loadedmetadata'));
-    const covered = () => box.hasAttribute('data-kz-skipped');
-    expect([jumps, covered()]).toEqual([0, false]);
-
-    box.classList.add('ad-showing');
-    await Promise.resolve();
-    expect([jumps, covered(), video.muted], 'without waiting for the next media event').toEqual([1, true, true]);
-    for (let n = 0; n < 5; n++) video.dispatchEvent(new Event('timeupdate'));
-    expect(jumps).toBe(1);
-
-    box.classList.remove('ad-showing');
-    await Promise.resolve();
-    expect([covered(), video.muted], 'the film has its picture and its sound at once').toEqual([false, false]);
-    // Other classes of the player come and go all the time.
-    at = 4;
-    box.classList.add('ytp-autohide');
-    await Promise.resolve();
-    expect([jumps, at]).toEqual([1, 4]);
-  });
-
-  it('shows an ad that plays on although it was sent to its end', () => {
-    load(youtubeSource)({ youtube_hosts: [location.hostname] });
-    const { video, box } = player();
-    Object.defineProperty(video, 'currentTime', { configurable: true, get: () => 3, set: () => {} });
     box.classList.add('ad-showing');
     video.dispatchEvent(new Event('playing'));
-    expect(box.hasAttribute('data-kz-skipped')).toBe(false);
+    await Promise.resolve();
+    expect(video.muted).toBe(false);
+  });
+
+  it('does not take the sound away again from whoever turned it on, and keeps a muted film muted', () => {
+    used(true);
+    load(youtubeSource)({ youtube_hosts: [location.hostname] });
+    const { video, box } = player();
+    box.classList.add('ad-showing');
+    video.dispatchEvent(new Event('playing'));
+    video.muted = false;
+    video.dispatchEvent(new Event('playing'));
+    expect(video.muted).toBe(false);
+    box.classList.remove('ad-showing');
+    video.dispatchEvent(new Event('playing'));
+    video.muted = true;
+    box.classList.add('ad-showing');
+    video.dispatchEvent(new Event('playing'));
+    box.classList.remove('ad-showing');
+    video.dispatchEvent(new Event('playing'));
+    expect(video.muted).toBe(true);
   });
 
   it('only runs on YouTube', () => {
@@ -209,7 +180,8 @@ describe('KUZGUN search', () => {
 
     const header = document.getElementById('kuzgun-search')!;
     const root = header.shadowRoot!;
-    expect(root.textContent).toContain('Sonuçlar cihazınızda yerel olarak işlenir');
+    // Who answers, and what is done here and what is not.
+    expect(root.textContent).toContain('Aramanız doğrudan Google’a gider');
     expect(root.textContent).toContain('Kaynak: Google');
     expect(root.querySelector('input')!.value).toBe('kuzgun');
     expect(injectedCss()).toContain('#38BDF8');

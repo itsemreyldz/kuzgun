@@ -36,7 +36,7 @@ pub struct Settings {
     pub search_cockpit: bool,
     /// Reject or hide cookie banners.
     pub cookie_banners: bool,
-    /// Hide and skip YouTube ads.
+    /// Hide YouTube's ad boxes and mute its video ads.
     pub youtube_cleaner: bool,
     /// Turn game mode on by itself while a full-screen game runs.
     pub game_mode_auto: bool,

@@ -76,7 +76,7 @@ const part: Dictionary = {
   "İniyor %{0} • {1}": "Downloading {0}% • {1}",
   "Canlı altyazı açık": "Live captions on",
   "Sayaç {0} • {1}": "Timer {0} • {1}",
-  "Ses çalıyor • {0}": "Playing • {0}",
+  "Başka sekmede çalıyor: {0}": "Playing in another tab: {0}",
   "Oyun modu açık": "Game mode on",
   "Süren işler: {0}": "In progress: {0}",
   "Süren işler": "In progress",
