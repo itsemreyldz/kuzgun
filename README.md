@@ -19,7 +19,7 @@ An open-source browser for Windows that keeps bookmarks, history and passwords i
 </div>
 
 <!-- status:start -->
-> **Status.** The stable version is **KUZGUN Lykia (3.2.0)**.
+> **Status.** The stable version is **KUZGUN Lykia (3.2.1)**.
 <!-- status:end -->
 
 ## Why KUZGUN?
