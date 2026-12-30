@@ -20,6 +20,16 @@ jobs:
       - run: npm --prefix shared-ui ci
       - run: npm --prefix e2e ci --ignore-scripts
       - run: npm --prefix e2e run build:app
+      # As on a computer somebody sits at: room for a window to be moved, moved with what is in it, and with its motion.
+      - shell: pwsh
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          Start-Sleep 3
+          Add-Type -Namespace K -Name S -MemberDefinition '[DllImport("user32.dll", SetLastError = true)] public static extern bool SystemParametersInfo(uint a, uint b, System.IntPtr c, uint f); [DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint a, uint b, ref int c, uint f); [DllImport("user32.dll")] public static extern int GetSystemMetrics(int n);'
+          [void][K.S]::SystemParametersInfo(0x25, 1, [IntPtr]::Zero, 3)
+          [void][K.S]::SystemParametersInfo(0x1043, 0, [IntPtr]1, 3)
+          $drag = 0; [void][K.S]::SystemParametersInfo(0x26, 0, [ref]$drag, 0); $move = 0; [void][K.S]::SystemParametersInfo(0x1042, 0, [ref]$move, 0)
+          Write-Host "::notice::screen $([K.S]::GetSystemMetrics(0))x$([K.S]::GetSystemMetrics(1)), whole windows $drag, animations $move"
       - shell: pwsh
         working-directory: e2e
         env:
