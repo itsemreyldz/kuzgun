@@ -456,6 +456,11 @@ Site `wrangler.jsonc` ile Cloudflare Workers'ta statik varlık olarak yayımlan�
 (<https://kuzgun.itsemreyldz.workers.dev>); yayımlanmayacak dosyalar `website/.assetsignore`'dadır.
 İmza anahtarları depoya asla girmez ve çıktıya yazdırılmaz.
 
+**Otomatik yapay zekâ atfı yoktur** (sahibinin kalıcı kuralı; KUZGUN, Foundation, Telek Motion ve sonraki projeler): commit mesajı, PR açıklaması, README, sürüm
+notu, kod yorumu, belge, arayüz, kurulum paketi ve dağıtım dosyası, bir aracın kendiliğinden eklediği imza veya katkı satırı taşımaz. `scripts/audit.mjs` dosyaları ve
+commit mesajlarını tarar; sürüm komutu ve `verify.yml` onu koşar. Lisans bildirimleri, gerçek insan katkıları ve üçüncü taraf telif hakları korunur; yayımlanmış geçmiş
+bunun için yeniden yazılmaz.
+
 `PRIVACY.md` / `TERMS.md` değişince `docs/legal/` içindeki İngilizce çevirisi de değişir ve `node website/tools/build.mjs` çalışır. Sitenin kaynağı
 `website/tools/`’dur; indirme bölümü yalnız yayımlanmış sürümden yazılır (`pin-release.mjs`). Yeni bir ağ
 bağlantısı eklenirse `PRIVACY.md`'deki tabloya yazılır.

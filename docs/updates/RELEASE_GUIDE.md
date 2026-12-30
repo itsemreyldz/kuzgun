@@ -17,6 +17,7 @@ beklenen biçimde değilse durur ve dosyaları eski haline getirir.
 2. `releases/<sürüm>.md` dosyasını yazın. İlk `--go` boş örneği oluşturur. `# Türkçe` ve `# English` başlıklarının ikisi de en az bir
    madde ister. Güvenlik düzeltmesi varsa ayrı bir `## Güvenlik` / `## Security` başlığına yazın: program bunu kullanıcıya söyler.
    En çok 4000 karakter; yalnız başlık ve madde kullanın, biçim ve bağlantı düz yazı olarak gösterilir.
+   Notta, commit mesajında ve dosyalarda bir aracın otomatik imzası bulunmaz; `scripts/audit.mjs` bulursa sürüm durur.
 3. Komutu önce bayraksız, sonra `--go` ile çalıştırın. Pencere testleri bunun parçası değildir: `cd e2e && npm run all`.
 4. `--push` ekleyin ya da yazdırdığı `git push --atomic …` satırını siz çalıştırın.
 

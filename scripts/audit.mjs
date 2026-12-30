@@ -15,11 +15,16 @@ const TEXT = /\.(rs|ts|tsx|js|mjs|cjs|json|toml|yml|yaml|md|html|css|kt|kts|swif
 const SOURCE = /\.(rs|ts|tsx)$/;
 const TEST = /(\.test\.|\.e2e\.|(^|\/)test\/|tests\.rs$|(^|\/)tests\/)/;
 
+// Lines a tool signs its work with by itself. The names of people and the notices of licences are something else.
+const TOOL = String.raw`\[?(claude|anthropic|copilot|chatgpt|openai|gemini|codex|cursor)\b`;
+export const SIGNED = new RegExp(String.raw`co-authored-by:\s*${TOOL}|\bgenerated (with|by) ${TOOL}|noreply@anthropic\.com|yapay zek[âa] taraf[ıi]ndan (olu[şs]turul|[üu]retil)`, 'i');
+
 // Each rule: [name, pattern, which files].
 const RULES = [
   ['private key block', /-----BEGIN [A-Z ]*PRIVATE KEY-----|untrusted comment: (rsign|minisign) encrypted secret key/, () => true],
   ['local user path', /[A-Za-z]:[\\/]+Users[\\/]+(?!Public\b|runneradmin\b|<)[\w.-]+/, (f) => !TEST.test(f)],
   ['personal e-mail', /[\w.+-]+@(gmail|hotmail|outlook|yahoo|icloud)\.com/i, (f) => !TEST.test(f) && !f.startsWith('docs/superpowers/specs/') && f !== 'THIRD-PARTY-NOTICES.txt'], // Authors sign their licences.
+  ['automatic signature of a tool', SIGNED, () => true],
   ['unfinished code', /\b(todo!|unimplemented!)\(|\bTODO\b|\bFIXME\b/, (f) => SOURCE.test(f)],
   ['raw invoke outside the bridge', /(?<![\w.])invoke(<[^>]*>)?\(\s*['"`]/, (f) => f.startsWith('shared-ui/src/') && !f.startsWith('shared-ui/src/lib/bridge') && !TEST.test(f)],
 ];
@@ -45,8 +50,12 @@ export function audit(files = candidates()) {
   return found;
 }
 
+/** The commits up to here whose message a tool has signed. */
+export const signedCommits = (messages = git('log', '-z', '--format=%h %B')) =>
+  messages.split('\0').filter((m) => SIGNED.test(m)).map((m) => `${m.split(' ')[0]}: automatic signature of a tool in the message`);
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const found = audit();
+  const found = [...audit(), ...signedCommits()];
   for (const f of found) console.error(f);
   console.log(found.length ? `${found.length} problem(s)` : 'audit clean');
   process.exit(found.length ? 1 : 0);
