@@ -77,7 +77,7 @@ const part: Dictionary = {
   "Yalnız adres gider; oturumunuz ve çerezleriniz burada kalır.": "Передаётся только адрес; вход и файлы cookie остаются здесь.",
   "Bu gizli bir sekme: adres öteki tarayıcının geçmişinde kalabilir. Yalnız adres gider.": "Это приватная вкладка: адрес может остаться в истории другого браузера. Передаётся только он.",
   "Bu bilgisayarda başka tarayıcı bulunamadı.": "На этом компьютере другой браузер не найден.",
-  "Atlanan reklamdan sonra YouTube videoyu birkaç saniye bekletebilir. Yeni açılan sayfalarda geçerli olur": "После пропуска рекламы YouTube может задержать видео на несколько секунд. Для вновь открытых страниц",
+  "Reklam kutularını gizler, video reklamının sesini kısar; reklamı atlamaz. Yeni açılan sayfalarda geçerli olur": "Скрывает рекламные блоки и отключает звук видеорекламы, но не пропускает её. Действует для новых страниц",
   "Sayfa çok uzun: baştan 16.000 piksellik bölümü alındı.": "Страница очень длинная: сняты первые 16 000 пикселей.",
   "Gizli sekmeden kalıcı kayıt yapılmaz.": "Из приватной вкладки ничего не сохраняется.",
   "Çanta dolu: en çok 500 kopya veya 200 MB saklanır. Eski kopyaları silip yeniden deneyin.": "Сумка заполнена: хранится не более 500 копий или 200 МБ. Удалите старые копии и повторите попытку.",

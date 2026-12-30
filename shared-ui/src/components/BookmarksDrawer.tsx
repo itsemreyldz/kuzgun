@@ -150,14 +150,14 @@ function FolderHeader({ name, count }: { name: string; count: number }) {
         {folderTitle(name)} • {count}
       </h3>
       <IconButton label={tx('{0} klasörünü yeniden adlandır', name)} onClick={() => setRenaming(name)} className="h-6 min-w-6">
-        <EditIcon width={13} height={13} />
+        <EditIcon width={14} height={14} />
       </IconButton>
       <IconButton
         label={tx('{0} klasörünü sil (yer imleri korunur)', name)}
         onClick={() => void useUI.getState().removeFolder(name)}
         className="h-6 min-w-6"
       >
-        <CloseIcon width={13} height={13} />
+        <CloseIcon width={14} height={14} />
       </IconButton>
     </div>
   );
@@ -188,7 +188,7 @@ function Cards({ items, folders, editing }: { items: Bookmark[]; folders: string
               onClick={() => useUI.getState().setEditingBookmark(b.id)}
               className="absolute right-1 top-1 h-6 min-w-6 bg-obsidian/80"
             >
-              <EditIcon width={13} height={13} />
+              <EditIcon width={14} height={14} />
             </IconButton>
           </li>
         ),

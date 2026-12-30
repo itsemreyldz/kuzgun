@@ -37,7 +37,7 @@ export function SavedLooks({ draft, valid, onPick }: { draft: Theme; valid: bool
                 {look.name}
               </Button>
               <IconButton label={tx('“{0}” görünümünü sil', look.name)} onClick={() => void drop(look)} className="h-7 min-w-7">
-                <CloseIcon width={12} height={12} />
+                <CloseIcon width={14} height={14} />
               </IconButton>
             </li>
           ))}

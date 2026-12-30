@@ -62,7 +62,7 @@ export function TabOverview() {
                   onClick={() => useUI.getState().closeTab(tab.id)}
                   className="absolute right-1.5 top-1.5 grid h-6 w-6 cursor-pointer place-items-center rounded-full bg-obsidian/80 text-ink-dim opacity-0 hover:text-ink focus-visible:opacity-100 group-hover:opacity-100"
                 >
-                  <CloseIcon width={12} height={12} />
+                  <CloseIcon width={14} height={14} />
                 </button>
               )}
             </li>

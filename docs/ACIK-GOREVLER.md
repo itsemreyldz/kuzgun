@@ -32,7 +32,11 @@
   karesi ve düğmeleri ekranda kalmıyor.
 * **3.2.0'da YouTube'a ait olduğu görülen:** atlanan reklamdan sonra oynatıcıyı YouTube kendisi 4 – 9 saniye bekletiyor; bazen “Atla” kartı koyuyor ve betiğin basışını
   kabul etmiyor. Yeni profilde ilk video sayfasını iki kez yüklemesi düz Chromium'da da aynı.
-* **Bakılmayanlar:** yavaş bağlantı, eski ekran kartı, altyazı (sınanan videoda yoktu), ses ile görüntünün uyumu, Edge (bu bilgisayarda kurulu değil).
+* **3.2.1'de değişen:** bekletmenin nedeni KUZGUN'un reklamı sona sarmasıydı: sarmadan sonra film 3 – 7,4 saniye geç başlıyordu, sarmayınca reklam bitince hemen
+  başlıyor. Sarma ve basma kaldırıldı; reklam kendi süresince oynar, video reklamının sesi kısılır, kutular gizlenir.
+* **3.2.1'de YouTube'a ait olduğu görülen, açık:** birkaç kopya aynı anda aynı ağdan açılınca YouTube'un kendi betiği (`pauseVideo`) reklamı ortasında birkaç kez durdurdu;
+  Kalkan ve reklam ayarı kapalıyken de oldu, tek kopyada ve sonraki üç koşuda görülmedi. KUZGUN reklamı onun yerine başlatmaz.
+* **Bakılmayanlar:** oturum açılmış YouTube hesabı, yavaş bağlantı, eski ekran kartı, altyazı (sınanan videoda yoktu), ses ile görüntünün uyumu, Edge (bu bilgisayarda kurulu değil).
 * **Gereken:** gecikmenin ana sayfada mı, videonun açılışında mı, oynatmada mı olduğu.
 
 ## 3. Sınanmamış durumlar
@@ -72,12 +76,22 @@ Yüksek karşıtlık, motorun kendi benzetimiyle sınandı; Windows'un gerçek k
   (`content-visibility`) ve evrensel CSS kurallarını sökmek denendi, kazanç ölçülmedi.
 * **Hızlı çubuk, küçük pencere ve eklenti penceresi** her açılışta yeniden kurulur; menü penceresi gibi saklanmaz (3.2.0).
 
-## 6. Sonraki geliştirme listesi
+## 6. 3.2.2 görev listesi
 
-3.2.0 çıkarken açık kalan, henüz üzerinde çalışılmayan konular:
+3.2.1'de yapılanlar `CHANGELOG.md` içindedir. Açık kalanlar; yayımı durduran bir hata yok:
+
+* **YouTube:** oturum açılmış hesapla ve oynarken görüntü kalitesi değiştirilerek sınanmadı. Video reklamları artık sonuna kadar oynar; “Atla” düğmesine kullanıcı basar.
+* **Ayarlar'ın açılışı** 3.1.0'dan yaklaşık 2 ms geç (ortanca 16,3 → 18,0 ms). 3.2.1, 3.2.0 ile aynı sürede açılıyor (dörder tur); 3.1.0 ile aradaki farkın nedeni bulunmadı.
+* **Arayüzün belleği** yoğun kullanımda saatte yaklaşık 24 MB büyüyor (3.1.0'da 31). En uzun koşu 60 dakika ve tek koşuydu: yinelenmeli, bir saatten uzunu ölçülmeli.
+* **Bildirilen beklenmeyen kapanma** (1. bölüm): 3.2.0'da düzeltilen pano çökmesi uygun bir aday, o kapanmanın bu olduğu gösterilmedi. Gelen notlara bakılmalı.
+* **Bütün masaüstünü isteyen pencere sınamaları** (`zu-front`, `zv-fullscreen`, `zw-player-front`, `zz-everyday`): başka bir pencere odağı tutarken yarısı kalıyor.
+  Temiz Windows'ta geçici bir dalda koşuyorlar; elle başlatılan kalıcı bir iş akışı olmalı.
+* **`zz-feel`:** şeritte dört canlandırma bir kez görüldü, 79 yinelemede çıkmadı.
+* **`review-surfaces.mjs`** 3.0'da kaldırılan sekme parıltısını aradığı için duruyor; ürün hatası değil.
+
+Daha sonrası, bir sürüme bağlı değil:
 
 * İlk tepkide 7,14 ms hedefi. 3.2.0'da tutmadı (5. bölüm).
-* Bir saatten uzun kullanımda bellek; en uzun koşu 60 dakikaydı.
 * Gerçek dokunmatik ekran ve kalem.
 * Ekran okuyucuyla (Narrator, NVDA) gerçek dinleme.
 * 60 – 165 Hz ekranlar; ölçümlerin hepsi 280 Hz'te yapıldı.

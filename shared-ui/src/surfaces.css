@@ -155,13 +155,17 @@
 .kz-row[data-room='tight'] .kz-tab {
   min-width: 90px;
 }
+/* The open one carries its keys all the time, so it needs more room for the same part of its name. */
+.kz-row[data-room='tight'] .kz-selected-tab {
+  min-width: 148px;
+}
 /* A title of one letter tells nothing: the open tab keeps its name, the others are their marks. */
 .kz-row[data-room='crowded'] .kz-tab:not(.kz-selected-tab) {
   width: 44px;
   min-width: 38px;
 }
 .kz-row[data-room='crowded'] .kz-selected-tab {
-  min-width: 116px;
+  min-width: 140px;
 }
 /* Half of a small screen: the open tab is its mark too, and the address gives a little. The way to every tab stays. */
 @media (max-width: 760px) {
@@ -172,6 +176,13 @@
   .kz-row[data-room='crowded'] .kz-selected-tab {
     width: 44px;
     min-width: 38px;
+  }
+  /* The name of the site comes before the star, which Ctrl+D and the page's menu have too. */
+  .kz-row[data-room='crowded'] [data-star] {
+    display: none;
+  }
+  .kz-row[data-room='crowded'] .kz-resting-site {
+    inset-inline: 34px;
   }
 }
 @container (max-width: 76px) {
@@ -190,13 +201,8 @@
 .kz-row .kz-icon-key[aria-pressed='true'] {
   color: var(--kz-accent-ink);
 }
-.kz-row .kz-icon-key:enabled:active {
-  background-color: color-mix(in srgb, var(--kz-wash) 14%, transparent);
-}
 /* Where to go is drawn a little firmer than what to do. */
 .kz-row .kz-steer svg {
-  width: 18px;
-  height: 18px;
   stroke-width: 1.9;
 }
 .kz-row .kz-steer .kz-icon-key:disabled {
@@ -254,7 +260,6 @@
   inset: 0;
   border-radius: var(--kz-r-tab);
   background: var(--plate);
-  box-shadow: var(--kz-edge);
 }
 :root[data-mode='light'] .kz-chrome[data-compact] .kz-selected-tab::before {
   box-shadow: 0 1px 2px rgb(22 28 45 / 9%);
@@ -444,6 +449,24 @@ input[type='checkbox']:disabled {
 }
 .kz-icon-key {
   border-radius: var(--kz-r-control);
+}
+.kz-icon-key:enabled:active,
+.kz-tab-key:active {
+  background-color: color-mix(in srgb, var(--kz-wash) 14%, transparent);
+}
+/* The two keys inside a tab: quiet until the pointer is on them, the same size and shape, never cut off by their slot.
+   No transition: a fading colour is drawn by the page itself and made closing a tab a millisecond later. */
+.kz-tab-key {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: calc(var(--kz-r-control) - 2px);
+  cursor: pointer;
+}
+.kz-tab-key:hover:not(:active) {
+  background-color: color-mix(in srgb, var(--kz-wash) 10%, transparent);
 }
 .kz-window-key svg {
   flex: none;
@@ -660,6 +683,10 @@ section:has(> .kz-stats) {
   min-height: 52px;
   padding-block: 10px;
 }
+/* A setting that has nothing to say here (the recovery code of a vault with a password) leaves no empty line behind. */
+.kz-preferences > :empty {
+  display: none;
+}
 .kz-preferences select {
   max-width: 48%;
 }
@@ -847,6 +874,13 @@ section:has(> .kz-stats) {
 .kz-palette [role='option'][aria-selected='true'] {
   background-color: var(--kz-tint);
   color: var(--kz-ink);
+}
+/* Opened with the pointer: the keys start at the first line, but it is marked only once a key is pressed. */
+[data-quiet] .kz-menu-row:focus-visible {
+  outline: none;
+}
+[data-quiet] .kz-menu-row:focus-visible:not(:hover) {
+  background-color: transparent;
 }
 /* The tint takes contrast away from the quietest text: the count and the key of the row in use step up. */
 .kz-menu-row:focus-visible .text-ink-faint {

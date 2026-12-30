@@ -120,7 +120,7 @@ function Watchers() {
                 {tx('Şimdi bak')}
               </Button>
               <IconButton label={tx('{0} takibini bırak', w.label)} onClick={() => void bridge.watchersRemove(w.id).then(reload, complain)}>
-                <TrashIcon width={13} height={13} />
+                <TrashIcon width={14} height={14} />
               </IconButton>
             </div>
             <p className="text-xs text-ink-dim">
@@ -183,7 +183,7 @@ function Macros() {
               {tx('Aç')}
             </Button>
             <IconButton label={tx('{0} makrosunu sil', m.name)} onClick={() => void bridge.macroRemove(m.name).then(vaultTurn(), complain)}>
-              <TrashIcon width={13} height={13} />
+              <TrashIcon width={14} height={14} />
             </IconButton>
           </li>
         ))}

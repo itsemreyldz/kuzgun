@@ -60,7 +60,8 @@ export function librarySlice(ctx: Context) {
         const title = DECOY_TITLES[get().vault?.data.settings.ghost_decoy ?? 'news'];
         void setNativeTitle(title);
         set((s) => {
-          const tabs = s.tabs.filter((t) => !t.isPrivate);
+          // The pages fall silent now, and what the engine says meanwhile is not listened to.
+          const tabs = s.tabs.filter((t) => !t.isPrivate).map((t) => (t.playing ? { ...t, playing: false } : t));
           return {
             ...closedOverlays,
             tabs,

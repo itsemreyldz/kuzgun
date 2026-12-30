@@ -423,7 +423,7 @@ describe('KUZGUN desktop — work spaces and background pages', function () {
     await typeAddress(address);
     const page = await onPage(address);
     await until('a German search page', () =>
-      paneRead(page.label, `(document.getElementById('kuzgun-search')?.shadowRoot.textContent ?? '').includes('lokal auf Ihrem Gerät')`),
+      paneRead(page.label, `(document.getElementById('kuzgun-search')?.shadowRoot.textContent ?? '').includes('Quelle: Google')`),
     );
     await shot('dil-de-sayfa');
     await session.browser.keys(['Control', 'w']);

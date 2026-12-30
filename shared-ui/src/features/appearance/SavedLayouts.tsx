@@ -48,7 +48,7 @@ export function SavedLayouts() {
                 {layout.name}
               </Button>
               <IconButton label={tx('“{0}” düzenini sil', layout.name)} onClick={() => void drop(layout)} className="h-7 min-w-7">
-                <CloseIcon width={12} height={12} />
+                <CloseIcon width={14} height={14} />
               </IconButton>
             </li>
           ))}

@@ -8,8 +8,7 @@ import { Emblem } from '../features/brand/Brand';
 import { endGuest } from '../features/usage/guest';
 import { activeTab, hiddenIds, publicNetwork, useUI, type UIState } from '../store';
 import type { Tab } from '../lib/types';
-import { hearing, useHeld } from '../store/audioDebounce';
-import { DownloadIcon, EyeOffIcon, GearIcon, GlobeIcon, GridIcon, KeyIcon, LayersIcon, LockIcon, MiniIcon, MoonIcon, PlusIcon, RefreshIcon, SearchIcon, SidebarIcon, UserIcon, VolumeIcon } from './icons';
+import { DownloadIcon, EyeOffIcon, GearIcon, GlobeIcon, GridIcon, KeyIcon, LayersIcon, LockIcon, MediaIcon, MiniIcon, MoonIcon, PlusIcon, RefreshIcon, SearchIcon, SidebarIcon, UserIcon, VolumeIcon } from './icons';
 import { Menu, type MenuItem } from './Menu';
 import { openTabOverview } from './TabOverview';
 import { TrailButton } from './TrailButton';
@@ -22,18 +21,30 @@ export const listed = (s: UIState): Tab[] => {
   return s.tabs.filter((t) => (!t.isPrivate || privately) && !hidden.includes(t.id));
 };
 
-/** Shown only while there is something to do with sound or video. */
+/**
+ * Everything that plays, one press away. The open tab carries a speaker of its own, so this key is a plain note for it; it
+ * becomes a speaker, and names the tab, only for a sound that comes from somewhere else.
+ */
 export function MediaButton() {
-  const panel = useUI((s) => s.panel);
-  const held = useHeld();
+  const open = useUI((s) => s.panel === 'media');
   const relevant = useUI((s) => {
     const tab = activeTab(s);
-    return listed(s).some((t) => hearing(t, held)) || (!!tab && (s.mediaPages[tab.id]?.includes(tab.url) ?? false));
+    return listed(s).some((t) => t.playing) || (!!tab && (s.mediaPages[tab.id]?.includes(tab.url) ?? false));
   });
-  if (!relevant && panel !== 'media') return null;
+  const elsewhere = useUI((s) => listed(s).find((t) => t.playing && !t.muted && t.id !== s.activeTabId)?.title ?? null);
+  if (!relevant && !open) return null;
+  const said = elsewhere === null ? undefined : tx('Başka sekmede çalıyor: {0}', elsewhere);
   return (
-    <IconButton label={tx('Medya')} pressed={panel === 'media'} onClick={() => useUI.getState().setPanel(panel === 'media' ? null : 'media')}>
-      <VolumeIcon width={16} height={16} />
+    <IconButton
+      label={tx('Medya')}
+      title={said ?? tx('Medya')}
+      aria-description={said}
+      data-elsewhere={said ? '' : undefined}
+      pressed={open}
+      onClick={() => useUI.getState().setPanel(open ? null : 'media')}
+      className={said && !open ? 'text-accent' : ''}
+    >
+      {said ? <VolumeIcon width={16} height={16} /> : <MediaIcon width={16} height={16} />}
     </IconButton>
   );
 }
@@ -243,7 +254,7 @@ export function PlacesButton() {
           setAt({ x: r.left, y: r.bottom + 6 });
         }}
       >
-        <LayersIcon width={18} height={18} />
+        <LayersIcon width={16} height={16} />
       </IconButton>
       {at && <Menu label={tx('Sekmeler ve çalışma alanları')} at={at} items={items()} onClose={() => setAt(null)} />}
     </>

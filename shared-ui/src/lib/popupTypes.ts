@@ -44,6 +44,8 @@ export interface MenuSlider {
 
 export interface MenuPayload {
   label: string;
+  /** Opened with the pointer: no line is ringed until a key is pressed. */
+  quiet?: boolean;
   items: MenuNode[];
   slider?: MenuSlider;
 }

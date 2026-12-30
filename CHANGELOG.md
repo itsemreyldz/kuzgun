@@ -2,6 +2,24 @@
 
 What changed for the people who use KUZGUN. The full notes of a version, in Turkish and English, are in [`releases/`](releases/) and on its [release page](https://github.com/itsemreyldz/kuzgun/releases).
 
+## 3.2.1
+
+Full notes: [releases/3.2.1.md](releases/3.2.1.md)
+
+### Fixed
+- An option in Settings no longer scrolls the whole window away; the bar and the tabs stay where they are.
+- The first video on YouTube is not held back any more: KUZGUN no longer tries to skip its ads.
+- The sound mark is steady in short gaps and goes at once when a video is paused or ends.
+- The keys that mute and close a tab do not lie over each other.
+- A scene of the new tab that stopped on a busy computer moves again when it is looked at.
+- The cross of the small player is never taken for the way back, in whichever order the engine tells of it.
+- A menu opened with the mouse has no focus ring on its first line; one opened with the keyboard has.
+
+### Changed
+- "YouTube ad skipper" is now "Hide YouTube ad boxes": it hides the boxes and mutes a video ad, and does not skip it.
+- The open tab is one piece, and one sound button takes the place of the long capsule in the toolbar.
+- KUZGUN Search has one row of categories, a readable width, a light and a dark look, and says that the query goes to Google.
+
 ## 3.2.0
 
 Full notes: [releases/3.2.0.md](releases/3.2.0.md)

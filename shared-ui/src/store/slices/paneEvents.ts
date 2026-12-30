@@ -19,7 +19,7 @@ import { memo } from '../memo';
 import { sendElsewhere } from './placing';
 import { peekHeard } from './peek';
 import { smallHeard } from './small';
-import { heardPlaying } from '../audioDebounce';
+import { forgetSound, heardSilence } from '../sound';
 
 /** Pages whose frozen process the user asked to end: they load again when it is gone. */
 const ending = new Set<string>();
@@ -266,8 +266,12 @@ export function paneEventsSlice(ctx: Context) {
         case 'audio':
           // Only KUZGUN mutes a page, so the engine's `muted` just echoes an order of
           // ours (a tab's own choice, or a silent mode) and is not taken as a choice.
-          patchTab(ev.id, (t) => (t.playing === ev.playing ? t : { ...t, playing: ev.playing }));
-          heardPlaying(ev.id, ev.playing);
+          if (ev.playing) {
+            forgetSound(ev.id);
+            patchTab(ev.id, (t) => (t.playing ? t : { ...t, playing: true }));
+          } else if (get().tabs.some((t) => t.id === ev.id && t.playing)) {
+            heardSilence(ev.id, () => patchTab(ev.id, (t) => (t.playing ? { ...t, playing: false } : t)));
+          }
           break;
         case 'fullscreen':
           // Only the page in front may take the window; the rest of the interface steps aside.

@@ -303,7 +303,7 @@ const part: Dictionary = {
   "Google sonuçlarını reklamsız KUZGUN görünümünde gösterir (kapalıyken DuckDuckGo)": "Shows Google results in the advert-free KUZGUN look (DuckDuckGo when off)",
   "Çerez kutularını reddet": "Reject cookie banners",
   "Onay vermez; reddeder veya gizler": "Never consents; rejects or hides them",
-  "YouTube reklamlarını atla": "Skip YouTube adverts",
+  "YouTube reklam kutularını gizle": "Hide YouTube ad boxes",
   "Yeni açılan sayfalarda geçerli olur.": "Applies to newly opened pages.",
   "Klavyeyle bağlantı seçme": "Pick links with the keyboard",
   "Sayfada \"f\" tuşuna basınca her bağlantının üstünde bir harf belirir": "Press “f” on a page and a letter appears on every link",

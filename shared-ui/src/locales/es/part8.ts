@@ -77,7 +77,7 @@ const part: Dictionary = {
   "Yalnız adres gider; oturumunuz ve çerezleriniz burada kalır.": "Solo va la dirección; su sesión y sus cookies se quedan aquí.",
   "Bu gizli bir sekme: adres öteki tarayıcının geçmişinde kalabilir. Yalnız adres gider.": "Es una pestaña privada: la dirección puede quedar en el historial del otro navegador.",
   "Bu bilgisayarda başka tarayıcı bulunamadı.": "No se encontró otro navegador en este equipo.",
-  "Atlanan reklamdan sonra YouTube videoyu birkaç saniye bekletebilir. Yeni açılan sayfalarda geçerli olur": "Tras omitir un anuncio, YouTube puede retener el vídeo unos segundos. Se aplica a páginas nuevas",
+  "Reklam kutularını gizler, video reklamının sesini kısar; reklamı atlamaz. Yeni açılan sayfalarda geçerli olur": "Oculta los recuadros y silencia los anuncios de vídeo, pero no los salta. Se aplica a las páginas nuevas",
   "Sayfa çok uzun: baştan 16.000 piksellik bölümü alındı.": "La página es muy larga: se han capturado los primeros 16.000 píxeles.",
   "Gizli sekmeden kalıcı kayıt yapılmaz.": "No se guarda nada de una pestaña privada.",
   "Çanta dolu: en çok 500 kopya veya 200 MB saklanır. Eski kopyaları silip yeniden deneyin.": "La bolsa está llena: guarda hasta 500 copias o 200 MB. Borre copias antiguas e inténtelo de nuevo.",

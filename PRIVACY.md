@@ -105,7 +105,7 @@ Veri tasarrufu, sallama, arka planda oynatma ve Beta tercihleri telefonda **şif
 
 ## Sayfalar üzerinde cihazda yapılan işlemler
 
-KUZGUN Arama, çerez kutusu reddedici, YouTube reklam atlayıcı ve gece modu, size gelen sayfayı
+KUZGUN Arama, çerez kutusu reddedici, YouTube reklam kutusu gizleyici ve gece modu, size gelen sayfayı
 **yalnızca cihazınızda** değiştirir. Yerel OCR, açık sayfanın görüntüsünü Windows'un yerleşik
 OCR bileşeniyle okur; görüntü bellekte tutulur ve diske yazılmaz. QR kodu cihazda üretilir.
 

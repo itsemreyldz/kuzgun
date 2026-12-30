@@ -123,7 +123,7 @@ export function QuickAccess() {
                   title={pinned ? tx('Sabitlemeyi kaldır') : tx('Sabitle')}
                   className={`kz-tray absolute right-1 top-0.5 grid h-6 w-6 cursor-pointer place-items-center rounded-full opacity-0 transition-opacity duration-150 hover:text-ink focus-visible:opacity-100 group-hover:opacity-100 ${pinned ? 'text-accent' : 'text-ink-dim'}`}
                 >
-                  <PinIcon width={12} height={12} />
+                  <PinIcon width={14} height={14} />
                 </button>
               </li>
             );

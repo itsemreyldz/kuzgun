@@ -99,15 +99,16 @@ describe('status pill', () => {
     useUI.setState({ tabs: [makeTab({ id: 'a', url: 'https://a.example/', title: 'Şarkı', playing: true })], downloads: [file()] });
     const user = userEvent.setup();
     render(<StatusPill />);
-    const pill = screen.getByRole('button', { name: 'Süren işler: 2' });
+    const pill = screen.getByRole('button', { name: 'Süren işler: 1' });
     expect(pill).toHaveTextContent('İniyor %25 • rapor.pdf');
 
     act(() => useAi.setState({ busy: 'Sayfa özetleniyor…' }));
-    expect(screen.getByRole('button', { name: 'Süren işler: 3' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Süren işler: 2' })).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Süren işler: 3' }));
+    await user.click(screen.getByRole('button', { name: 'Süren işler: 2' }));
     expect(screen.getByRole('menuitem', { name: 'Sayfa özetleniyor…' })).toBeInTheDocument();
-    expect(screen.getByRole('menuitem', { name: 'Ses çalıyor • Şarkı' })).toBeInTheDocument();
+    // A sound is said by its tab and by the media key, not a third time here.
+    expect(screen.queryByRole('menuitem', { name: /Şarkı/ })).toBeNull();
     await user.click(screen.getByRole('menuitem', { name: /rapor\.pdf/ }));
     expect(useUI.getState().tabs.find((t) => t.id === useUI.getState().activeTabId)?.view).toBe('downloads');
   });

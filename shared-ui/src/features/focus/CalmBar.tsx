@@ -60,7 +60,7 @@ export function CalmBar() {
         <BridgeChip />
         <StatusPill />
         <button type="button" onClick={() => s.setCalm(false)} className="flex h-6 shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-2 text-xs text-ink-dim hover:bg-wash/10 hover:text-ink">
-          <RestoreIcon width={13} height={13} />
+          <RestoreIcon width={14} height={14} />
           {tx('Araçları göster')}
           <Kbd>{comboName(keys)}</Kbd>
         </button>

@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { restart } from './hooks.mjs';
-import { findSetting, invoke, paneKey, panes, paneRead, ROOT, session, shot, sleep, tabNames, text, tool, typeAddress, until, visiblePanes, closeSettings, typeInPalette, closeOwnPage } from './helpers.mjs';
+import { findSetting, invoke, paneKey, panes, paneLook, paneRead, ROOT, session, shot, sleep, tabNames, text, tool, typeAddress, until, visiblePanes, closeSettings, typeInPalette, closeOwnPage } from './helpers.mjs';
 import { createHash } from 'node:crypto';
 import { RANGED_BODY, startSite } from './server.mjs';
 import { startStandalone } from './standalone.mjs';
@@ -52,14 +52,15 @@ describe('KUZGUN desktop — page cleaners', function () {
         two: document.getElementById('two').href,
         note: document.getElementById('kuzgun-search').shadowRoot.textContent,
         background: getComputedStyle(document.body).backgroundColor,
+        dark: matchMedia('(prefers-color-scheme: dark)').matches,
       })`,
     );
     assert.equal(seen.ads, false);
     assert.equal(seen.one, 'https://example.com/kuzgun?id=7');
     assert.equal(seen.ping, false);
     assert.equal(seen.two, 'https://example.org/yazi?page=2');
-    assert.match(seen.note, /Sonuçlar cihazınızda yerel olarak işlenir/);
-    assert.equal(seen.background, 'rgb(9, 9, 11)');
+    assert.match(seen.note, /Kaynak: Google.*sonuçları Google hazırlar/s);
+    assert.equal(seen.background, seen.dark ? 'rgb(14, 15, 19)' : 'rgb(246, 247, 249)', 'the page follows what sites are told');
     await shot('20-search-fixture');
   });
 
@@ -85,14 +86,21 @@ describe('KUZGUN desktop — page cleaners', function () {
     assert.equal(await paneRead(page.label, `getComputedStyle(document.getElementById('onetrust-banner-sdk')).display`), 'none');
   });
 
-  it('skips a video ad (stand-in player)', async () => {
+  it('hides the ad boxes, mutes a video ad and never plays it on or skips it (stand-in player)', async () => {
     // The test build treats "localhost" as YouTube.
     await typeAddress(`${site.url.replace('127.0.0.1', 'localhost')}watch`);
     const page = await onPage('/watch', 'Video Sayfası');
-    await until('skip pressed', () => site.count('/skipped') > 0, { timeout: 10000 });
-    const video = await paneRead(page.label, `({ muted: document.querySelector('video').muted, at: document.querySelector('video').currentTime })`);
-    // Just before the end: the ad ends by itself.
-    assert.deepEqual(video, { muted: true, at: 29.9 });
+    const look = () => paneLook(page.label, `({ muted: document.querySelector('video').muted, at: document.querySelector('video').currentTime, box: getComputedStyle(document.querySelector('#player-ads')).display })`);
+    await until('the ad box hidden', async () => (await look()).box === 'none', { timeout: 10000 });
+    await sleep(1200);
+    // Nobody has used the page yet: its player is left entirely to it.
+    assert.equal(await paneLook(page.label, 'navigator.userActivation.hasBeenActive'), false);
+    assert.deepEqual(await look(), { muted: false, at: 0, box: 'none' });
+    await paneKey(page.label, 'a', 65);
+    await until('the press counted', () => paneLook(page.label, 'navigator.userActivation.hasBeenActive'));
+    await paneLook(page.label, `(document.querySelector('video').dispatchEvent(new Event('playing')), true)`);
+    assert.deepEqual(await look(), { muted: true, at: 0, box: 'none' }, 'muted, not wound on');
+    assert.equal(site.count('/skipped'), 0, 'the skip button is the person’s');
   });
 
   /** Google's own refusal pages: consent and "unusual traffic". Anything else must be the results. */

@@ -89,7 +89,7 @@ export default function MemoryDrawer() {
                       {hit.title || hostOf(hit.url)}
                     </button>
                     <IconButton label={tx('{0} sayfasını hafızadan sil', hit.title || hostOf(hit.url))} onClick={() => forget(hit.url)}>
-                      <TrashIcon width={13} height={13} />
+                      <TrashIcon width={14} height={14} />
                     </IconButton>
                   </div>
                   <p className="text-xs text-ink-dim">{hit.snippet}</p>

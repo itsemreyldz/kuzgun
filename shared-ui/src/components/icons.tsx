@@ -315,6 +315,14 @@ export const VolumeIcon = (p: P) => (
     <path d="M16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11" />
   </Svg>
 );
+/** A note: what can be played, whether or not it is heard. */
+export const MediaIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M9 17.5V6l10-2v11.5" />
+    <circle cx="6.500" cy="17.500" r="2.500" />
+    <circle cx="16.500" cy="15.500" r="2.500" />
+  </Svg>
+);
 export const MuteIcon = (p: P) => (
   <Svg {...p}>
     <path d="M4 9v6h4l5 4V5L8 9H4z" />

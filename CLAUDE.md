@@ -387,6 +387,24 @@ QuickJS ve wasmi), `sdk.rs` (paket ve mağaza komutları), `launcher.rs` (Alt+Sp
 * Bir öğede aynı anda tek kayma olur: ikincisi başlamadan eskisi iptal edilir, yoksa motor ikisini de ekran kartına vermez (`flip.ts`). Şeridin yeri ve sığıp
   sığmadığı yerleşimden okunur (`showIn`, `rowLength`); `scrollIntoView` ve `scrollWidth` kaymakta olan resmi sayar ve şeridi her karede geri kırptırır.
 
+### 3.2.1'de eklenenler (her biri gerçek bir hatadan veya bir kararından)
+
+* Kaydırılan her kutu konumludur (`index.css`, `:where(.overflow-*-auto)`) ve `#root` kırpar (`overflow: clip`): konumsuz kutudaki gizli (`sr-only`) radyo düğmesi pencereye
+  ait sayılıyor, ona odak verilince motor bütün kabuğu 832 px kaydırıyordu; üst çubuk ve sekmeler yok oluyordu (`zz-stands.e2e.mjs`).
+* YouTube reklamı sona sarılmaz, "Atla"ya basılmaz, üstü örtülmez: sarılan reklamdan sonra YouTube filmi 3 – 7,4 saniye tutuyordu. Betik yalnız kutuları gizler ve video
+  reklamının sesini reklam başına bir kez kısar; sayfaya hiç dokunulmamışsa (`userActivation`) sesi de kısmaz, yoksa oynatma durabilir.
+* Sesin tek kaynağı `tab.playing`'dir (`store/sound.ts`). Motorun "sessiz" sözü son değildir: 0,3 saniye beklenir, sonra sayfaya sorulur (duran video hemen biter,
+  oynayan 6, bilinmeyen 1,5 saniye daha sürer; sessiz sahnede saniyede bir yeniden sorulur, çünkü orada durdurulanı motor söylemez). Ses kapsülde yazmaz; açık sekmenin araç düğmesi nota, başka sekmenin sesi hoparlör gösterir ve gizli sekmenin adını söylemez.
+* Sekmenin sesi kapatma ve kapatma düğmeleri `kz-tab-key`'dir (24 × 24, yan yana); yuvadan büyük düğme öbürünün üstüne biniyordu. Şeridin genişlikleri `serit` resimleriyle
+  1 – 100 sekmede denendi; açık sekme adı okunacak kadar geniş kalır (148 / 140 px).
+* Menü penceresi farenin mi klavyenin mi açtığını bilemez: ana pencere söyler (`lib/hand.ts`, `quiet`); yoksa her fare açılışında ilk satır halkayla gelir.
+* Yeni sekmenin sahnesi yavaş bilgisayarda durduysa geri bakılınca yeniden denenir (`show.ts`, `look`).
+* Arama sayfası (`search_cockpit.js`) sınıf adına değil yapıya bakar: Google'ın kendi kategori satırı, başka türlere bağlantı verdiği için tanınır ve gizlenir. Sorgunun
+  Google'a gittiği açıkça yazar.
+* Küçük oynatıcının çarpısında motor “durdu” ve “ayrıldı” olaylarını iki sırayla da gönderir (temiz Windows'ta 64 koşuda 12 kez ters): `tools.js` ayrılmadan hemen önceki duruşu
+  da sayar, yoksa videoyu hemen yeniden başlatan sayfada çarpı “sekmeye dön” sanılır (`wayBack.test.ts`).
+* `review-windows.mjs` iki temada aynı anda koşunca odağı yalnız biri alır: odak halkası gibi şeyler tek koşuda bakılır.
+
 ## 3. Tasarım sistemi — "Lykia"
 
 | Rol | Değer |
@@ -439,6 +457,11 @@ bağlantıları sürüm numarası içerir; her sürümde güncellenir.
 Site `wrangler.jsonc` ile Cloudflare Workers'ta statik varlık olarak yayımlanır
 (<https://kuzgun.itsemreyldz.workers.dev>); yayımlanmayacak dosyalar `website/.assetsignore`'dadır.
 İmza anahtarları depoya asla girmez ve çıktıya yazdırılmaz.
+
+**Otomatik yapay zekâ atfı yoktur** (sahibinin kalıcı kuralı; KUZGUN, Foundation, Telek Motion ve sonraki projeler): commit mesajı, PR açıklaması, README, sürüm
+notu, kod yorumu, belge, arayüz, kurulum paketi ve dağıtım dosyası, bir aracın kendiliğinden eklediği imza veya katkı satırı taşımaz. `scripts/audit.mjs` dosyaları ve
+commit mesajlarını tarar; sürüm komutu ve `verify.yml` onu koşar. Lisans bildirimleri, gerçek insan katkıları ve üçüncü taraf telif hakları korunur; yayımlanmış geçmiş
+bunun için yeniden yazılmaz.
 
 `PRIVACY.md` / `TERMS.md` değişince `docs/legal/` içindeki İngilizce çevirisi de değişir ve `node website/tools/build.mjs` çalışır. Sitenin kaynağı
 `website/tools/`’dur; indirme bölümü yalnız yayımlanmış sürümden yazılır (`pin-release.mjs`). Yeni bir ağ

@@ -114,7 +114,7 @@ export default function BagDrawer() {
                     {tx('Karşılaştır')}
                   </Button>
                   <IconButton label={tx('{0} kopyasını sil', c.title || hostOf(url))} onClick={() => void bridge.bagRemove(c.id).then(reload, complain)}>
-                    <TrashIcon width={13} height={13} />
+                    <TrashIcon width={14} height={14} />
                   </IconButton>
                 </li>
               ))}

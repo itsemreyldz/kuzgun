@@ -63,7 +63,7 @@ export function Dock() {
               }}
               className="grid h-6 w-6 cursor-pointer place-items-center rounded-md text-ink-dim hover:bg-wash/10 hover:text-ink"
             >
-              <PlusIcon width={12} height={12} />
+              <PlusIcon width={14} height={14} />
             </button>
             <button
               type="button"
@@ -72,7 +72,7 @@ export function Dock() {
               onClick={() => useUI.getState().closeDock()}
               className="grid h-6 w-6 cursor-pointer place-items-center rounded-md text-ink-dim hover:bg-wash/10 hover:text-ink"
             >
-              <CloseIcon width={12} height={12} />
+              <CloseIcon width={14} height={14} />
             </button>
           </div>
           <div className="min-h-0 flex-1">

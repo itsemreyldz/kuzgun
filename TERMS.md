@@ -16,7 +16,7 @@ hizmetlerin kullanım şartlarına uygun biçimde kullanmak sizin sorumluluğunu
 
 ### Medya araçları
 
-* **YouTube reklam atlayıcı, reklam ve izleyici engelleme:** Bazı hizmetlerin kullanım şartları
+* **YouTube reklam kutusu gizleyici, reklam ve izleyici engelleme:** Bazı hizmetlerin kullanım şartları
   reklam engellemeyi yasaklayabilir veya hesabınızı kısıtlayabilir. Bu araçları kapatabilirsiniz.
 * **KUZGUN Arama:** Sonuçlar Google'dan, sizin cihazınız ve bağlantınız üzerinden gelir; görünüm
   yalnızca cihazınızda değiştirilir. KUZGUN, Google ile bağlantılı veya onun tarafından

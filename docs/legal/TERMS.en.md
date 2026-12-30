@@ -14,7 +14,7 @@ It is your responsibility to use the software in accordance with the laws of the
 
 ### Media tools
 
-* **YouTube ad skipper, ad and tracker blocking:** The terms of some services may forbid ad blocking or restrict your account. You can turn these tools off.
+* **YouTube ad box hider, ad and tracker blocking:** The terms of some services may forbid ad blocking or restrict your account. You can turn these tools off.
 * **KUZGUN Search:** Results come from Google, through your own device and connection; only their appearance is changed, on your device. KUZGUN is not affiliated with or endorsed by Google.
 * **Downloading, OCR and QR:** You must obtain the permissions needed to copy and share content that is protected by copyright or confidential.
 

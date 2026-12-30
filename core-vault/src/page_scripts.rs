@@ -151,7 +151,7 @@ mod tests {
         cfg.search_cockpit = true;
         let all = bundle(&cfg);
         assert!(all.contains("kuzgunCookies") && all.contains("kuzgunSearch"));
-        assert!(all.contains("Sonuçlar cihazınızda yerel olarak işlenir"));
+        assert!(all.contains("Kaynak: Google"));
     }
 
     #[test]

@@ -12,6 +12,7 @@ export default function MenuKind({ payload, onChoose }: { payload: MenuPayload; 
   const box = useRef<HTMLDivElement>(null);
   const [sub, setSub] = useState<MenuNode | null>(null);
   const [level, setLevel] = useState(payload.slider?.value ?? 0);
+  const [quiet, setQuiet] = useState(!!payload.quiet);
   const { onKey, remember } = useMenuKeys(box, sub, () => setSub(null));
 
   return (
@@ -19,6 +20,8 @@ export default function MenuKind({ payload, onChoose }: { payload: MenuPayload; 
       ref={box}
       role="menu"
       aria-label={payload.label}
+      data-quiet={quiet || undefined}
+      onKeyDownCapture={() => setQuiet(false)}
       onKeyDown={onKey}
       className="glass kz-pop w-full overflow-y-auto rounded-lg p-1"
     >

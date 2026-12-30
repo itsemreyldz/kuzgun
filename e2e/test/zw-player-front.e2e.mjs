@@ -76,7 +76,8 @@ describe('KUZGUN desktop — back from the small player', function () {
       r.onstop = () => { film.srcObject = null; film.loop = true; film.muted = false; film.src = URL.createObjectURL(new Blob(tape)); film.play().then(() => (window.recorded = true)); };
       r.start();
       setTimeout(() => r.stop(), 5000);
-      document.addEventListener('leavepictureinpicture', () => film.addEventListener('pause', () => { window.again = true; film.play(); }, { once: true }));
+      // Whether the engine says first that the film stopped or first that it left the player.
+      film.addEventListener('pause', () => { if (!film.srcObject) { window.again = true; film.play(); } });
     })(), 1`);
     await until('the recorded film', () => read('window.recorded === true && film.videoWidth > 0'), { timeout: 9000 });
     for (const [button, back] of [['(?i)^(kapat|close)', false], ['(?i)sekme|back to tab', true]]) {

@@ -30,7 +30,7 @@ describe('KUZGUN desktop — video along, pages at rest', function () {
     await until('sound from the film', async () => (await app.call('panes_audible')).includes(id), { timeout: 15000 });
     await until('the picture', () => read(id, 'film.videoWidth > 0'), { timeout: 5000 });
     // The interface has to have heard of it too.
-    await until('the sound in the status bar', () => app.evaluate(`document.body.innerText.includes('Ses çalıyor')`), { timeout: 8000 });
+    await until('the speaker in the tab', () => app.evaluate(`!!document.querySelector('[data-testid="audio-slot-${id}"]:not([aria-hidden])')`), { timeout: 8000 });
   };
 
   let first;

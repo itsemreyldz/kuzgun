@@ -718,11 +718,14 @@
   // the user pressed something there, so a page that takes its video back by itself brings nothing forward.
   // An event the page made up is not one of these. A page that is already in use is not told about either: the message
   // would use up the press the page's own button may still need.
+  // The engine tells of the cross in either order: that the video stopped may come just before it leaves.
+  const stops = new WeakMap();
+  addEventListener('pause', (e) => stops.set(e.target, performance.now()), true);
   addEventListener('leavepictureinpicture', (e) => {
     const film = e.target;
     if (!e.isTrusted || film.tagName !== 'VIDEO') return;
     // The cross stops the video; a page that starts it again at once does not turn that into a way back.
-    let stopped = film.paused;
+    let stopped = film.paused || performance.now() - (stops.get(film) ?? -1000) < 100;
     const stop = () => (stopped = true);
     film.addEventListener('pause', stop);
     setTimeout(() => {

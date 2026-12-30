@@ -18,8 +18,9 @@ import { ToolbarActions } from './ToolbarActions';
 import { IconButton } from './ui';
 import { WindowControls } from './WindowControls';
 
-/** The narrowest a tab gets here, and what stands to the left of the tabs. */
+/** The narrowest a tab gets here, the width at which its name can still be read beside its keys, and what stands to the left. */
 const TAB = 108;
+const NAMED = 150;
 const LEADING = 134;
 
 /**
@@ -27,9 +28,8 @@ const LEADING = 134;
  * it, first at its full width, then narrower; after that the tabs come first and the address moves aside.
  */
 export function roomFor(width: number, tabs: number): 'rest' | 'tight' | 'crowded' {
-  const wanted = LEADING + tabs * TAB;
-  if (wanted <= (width - 480) / 2) return 'rest';
-  return wanted <= (width - 352) / 2 ? 'tight' : 'crowded';
+  if (LEADING + tabs * NAMED <= (width - 480) / 2) return 'rest';
+  return LEADING + tabs * TAB <= (width - 352) / 2 ? 'tight' : 'crowded';
 }
 
 function useWidth(): [(node: HTMLElement | null) => void, number] {
@@ -84,7 +84,7 @@ export function SingleRow({ trusted }: { trusted: CSSProperties | undefined }) {
         <DownloadsButton quiet />
         {!vertical && (
           <IconButton label={tx('Yeni sekme')} hint="Ctrl+T" onClick={() => useUI.getState().newTab()}>
-            <PlusIcon width={18} height={18} />
+            <PlusIcon width={16} height={16} />
           </IconButton>
         )}
         <ToolbarActions compact />

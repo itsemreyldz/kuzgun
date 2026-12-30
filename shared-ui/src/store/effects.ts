@@ -1,4 +1,5 @@
 // Page lighting, tab sound and the delayed writes of history and session.
+import { forgetAllSound } from './sound';
 import { bridge } from '../lib/bridge';
 import { isDistracting, VOLUME_FACTOR, warmthFor } from '../lib/ambient';
 import { type SessionTab, type Tab, type VaultData, type VaultView } from '../lib/types';
@@ -104,6 +105,7 @@ export function syncAudio() {
 export const visitTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
 export function cancelTimers() {
+  forgetAllSound();
   for (const t of visitTimers.values()) clearTimeout(t);
   visitTimers.clear();
   if (memo.sessionTimer) clearTimeout(memo.sessionTimer);
