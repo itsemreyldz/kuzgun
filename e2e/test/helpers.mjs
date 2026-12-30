@@ -140,6 +140,12 @@ export async function invoke(cmd, args = {}) {
 /** Evaluate an expression inside a page and return its value. */
 export const paneRead = (label, script) => invoke('e2e_pane_read', { id: label.replace(/^pane-/, ''), script });
 
+/** The same without the engine taking it for something the person did: `paneRead` counts as a press on the page. */
+export const paneLook = async (label, script) => {
+  const params = { expression: script, returnByValue: true, userGesture: false };
+  return (await invoke('e2e_pane_cdp', { id: label.replace(/^pane-/, ''), method: 'Runtime.evaluate', params })).result.value;
+};
+
 /** Menus float in a window of their own (the popup): run a script in that window. */
 export const popupRead = (script) => invoke('e2e_popup_read', { script });
 
