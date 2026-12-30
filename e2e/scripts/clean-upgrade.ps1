@@ -62,7 +62,7 @@ Confirm-That ($lost.Count -eq 0) 'the upgrade changed none of the files of the u
 Start-Sleep 3
 $links = @('Desktop', 'CommonDesktopDirectory', 'Programs', 'CommonPrograms' | ForEach-Object { Get-ChildItem ([Environment]::GetFolderPath($_)) -Filter 'KUZGUN.lnk' -Recurse -ErrorAction SilentlyContinue })
 Confirm-That ($links.Count -eq 2) 'there is one shortcut on the desktop and one in the start menu'
-foreach ($link in $links) { pwsh -NoProfile -File "$PSScriptRoot/shell-picture.ps1" $link.FullName (Find-Program); if ($LASTEXITCODE) { throw "failed: the picture of $($link.FullName)" } }
+foreach ($link in $links) { powershell -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot/shell-picture.ps1" $link.FullName (Find-Program); if ($LASTEXITCODE) { throw "failed: the picture of $($link.FullName)" } }
 Open-Program (Find-Program)
 
 if ($msi) { Invoke-Setup 'msiexec.exe' @('/x', $entries[0].PSChildName, '/qn', '/norestart') }

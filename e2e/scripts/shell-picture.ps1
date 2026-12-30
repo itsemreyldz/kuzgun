@@ -1,12 +1,13 @@
+#requires -PSEdition Desktop
 # Does Windows draw the picture that is in the program now, at every size a desktop, a list or the taskbar asks for?
 #   shell-picture.ps1 <shortcut.lnk> <program.exe>
 # Start it as a program of its own: a process goes on showing the pictures it has once read.
+# Windows PowerShell only: the newer one keeps its drawing in parts that change their names from version to version.
 # The program's own picture is read from a copy at a path Windows has never seen, so nothing it keeps can answer for it.
 param([Parameter(Mandatory)][string]$Shortcut, [Parameter(Mandatory)][string]$Program)
 $ErrorActionPreference = 'Stop'
-$drawing = if ($PSVersionTable.PSEdition -eq 'Core') { 'System.Drawing.Common', 'System.Drawing.Primitives', 'System.Private.Windows.GdiPlus', 'System.Runtime.InteropServices' } else { 'System.Drawing' }
 Add-Type -AssemblyName System.Drawing
-Add-Type -IgnoreWarnings -ReferencedAssemblies $drawing @"
+Add-Type -IgnoreWarnings -ReferencedAssemblies System.Drawing @"
 using System; using System.Drawing; using System.Runtime.InteropServices;
 public static class ShellPicture {
   [ComImport, Guid("bcc18b79-ba16-442f-80c4-8a59c30c463b"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IFactory { [PreserveSig] int GetImage(long size, int flags, out IntPtr bitmap); }
