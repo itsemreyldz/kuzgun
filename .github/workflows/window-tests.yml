@@ -1,0 +1,78 @@
+# Window tests on a Windows nobody else uses: those that need the whole desktop. For this branch only.
+name: window-tests
+on:
+  push:
+    branches: ['check/3.2.0']
+permissions:
+  contents: read
+jobs:
+  window:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: npm --prefix shared-ui ci
+      - run: npm --prefix e2e ci --ignore-scripts
+      - run: npm --prefix e2e run build:app
+      # As on a computer somebody sits at: room for a window to be moved, moved with what is in it, and with its motion.
+      - shell: pwsh
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          Start-Sleep 3
+          Add-Type -Namespace K -Name S -MemberDefinition '[DllImport("user32.dll", SetLastError = true)] public static extern bool SystemParametersInfo(uint a, uint b, System.IntPtr c, uint f); [DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint a, uint b, ref int c, uint f); [DllImport("user32.dll")] public static extern int GetSystemMetrics(int n);'
+          [void][K.S]::SystemParametersInfo(0x25, 1, [IntPtr]::Zero, 3)
+          [void][K.S]::SystemParametersInfo(0x1043, 0, [IntPtr]1, 3)
+          $drag = 0; [void][K.S]::SystemParametersInfo(0x26, 0, [ref]$drag, 0); $move = 0; [void][K.S]::SystemParametersInfo(0x1042, 0, [ref]$move, 0)
+          Write-Host "::notice::screen $([K.S]::GetSystemMetrics(0))x$([K.S]::GetSystemMetrics(1)), whole windows $drag, animations $move"
+      - shell: pwsh
+        working-directory: e2e
+        env:
+          KUZGUN_E2E_ALONE: '1'
+        run: |
+          $bad = 0
+          foreach ($f in 'zu-front', 'zv-fullscreen', 'zw-player-front', 'zz-everyday') {
+            $out = node node_modules/mocha/bin/mocha.js --no-config --require test/hooks.mjs --timeout 120000 --no-color "test/$f.e2e.mjs" 2>&1 | ForEach-Object { "$_" }
+            $code = $LASTEXITCODE
+            $out | Write-Host
+            Write-Host "::notice::${f}: $(@($out | Where-Object { $_ -match '✔' }).Count) passed, exit $code"
+            if ($code) { $bad++; $at = [Array]::FindIndex([string[]]$out, [Predicate[string]] { param($l) $l -match 'failing' }); Write-Host ("::error::${f}: " + (($out | Select-Object -Skip ([Math]::Max($at, 0)) -First 22) -join ' / ')) }
+          }
+          exit $bad
+
+  # What the walk over the published version says, step by step, where everybody can read it.
+  upgrade:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: npm --prefix shared-ui ci
+      - run: npm --prefix desktop-client ci --ignore-scripts
+      - shell: bash
+        run: |
+          echo '{ "bundle": { "createUpdaterArtifacts": false } }' > unsigned.json
+          (cd desktop-client && node node_modules/@tauri-apps/cli/tauri.js build --no-sign --bundles nsis,msi --config ../unsigned.json -- --locked)
+      - shell: pwsh
+        run: |
+          $bad = 0
+          foreach ($kind in 'nsis/*-setup.exe', 'msi/*.msi') {
+            $new = (Get-ChildItem "target/release/bundle/$kind").FullName
+            $out = pwsh -NoProfile -File e2e/scripts/clean-upgrade.ps1 $new 2>&1 | ForEach-Object { "$_" }
+            $code = $LASTEXITCODE; if ($code) { $bad++ }
+            Write-Host ("::$(if ($code) { 'error' } else { 'notice' })::${kind}, exit ${code}: " + (($out | Select-Object -Last 24) -join ' / '))
+            Get-Process kuzgun* -ErrorAction SilentlyContinue | Stop-Process -Force
+            Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue | Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -eq 'KUZGUN' } | ForEach-Object { if ($_.PSChildName -like '{*') { Start-Process msiexec.exe @('/x', $_.PSChildName, '/qn') -Wait } else { Start-Process $_.UninstallString.Trim('"') '/S' -Wait; Start-Sleep 15 } }
+            Remove-Item "$env:APPDATA/com.kuzgun.browser", "$env:LOCALAPPDATA/com.kuzgun.browser" -Recurse -Force -ErrorAction SilentlyContinue
+          }
+          exit $bad
