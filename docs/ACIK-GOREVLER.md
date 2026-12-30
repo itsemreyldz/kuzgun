@@ -72,12 +72,21 @@ Yüksek karşıtlık, motorun kendi benzetimiyle sınandı; Windows'un gerçek k
   (`content-visibility`) ve evrensel CSS kurallarını sökmek denendi, kazanç ölçülmedi.
 * **Hızlı çubuk, küçük pencere ve eklenti penceresi** her açılışta yeniden kurulur; menü penceresi gibi saklanmaz (3.2.0).
 
-## 6. Sonraki geliştirme listesi
+## 6. 3.2.1 görev listesi
 
-3.2.0 çıkarken açık kalan, henüz üzerinde çalışılmayan konular:
+3.2.0 yayımlanırken açık kalanlar. Henüz hiçbirinin üzerinde çalışılmadı; yayımı durduran bir hata yok.
+
+* **Ayarlar'ın açılışı** 3.1.0'dan yaklaşık 2 ms geç (ortanca 16,3 → 18,0 ms). Nedeni aranmadı.
+* **Arayüzün belleği** yoğun kullanımda saatte yaklaşık 24 MB büyüyor (3.1.0'da 31). En uzun koşu 60 dakika ve tek koşuydu: yinelenmeli, bir saatten uzunu ölçülmeli.
+* **Bildirilen beklenmeyen kapanma** (1. bölüm): 3.2.0'da düzeltilen pano çökmesi uygun bir aday, o kapanmanın bu olduğu gösterilmedi. 3.2.0'dan gelen notlara bakılmalı.
+* **Bütün masaüstünü isteyen pencere sınamaları** (`zu-front`, `zv-fullscreen`, `zw-player-front`, `zz-everyday`): başka bir pencere odağı tutarken yarısı kalıyor. 3.2.0
+  için temiz Windows'ta geçici bir dalda koştular (10/10); elle başlatılan kalıcı bir iş akışı olmalı.
+* **`zz-feel`:** şeritte dört canlandırma bir kez görüldü, 79 yinelemede çıkmadı.
+* **`review-surfaces.mjs`** 3.0'da kaldırılan sekme parıltısını aradığı için duruyor; ürün hatası değil.
+
+Daha sonrası, bir sürüme bağlı değil:
 
 * İlk tepkide 7,14 ms hedefi. 3.2.0'da tutmadı (5. bölüm).
-* Bir saatten uzun kullanımda bellek; en uzun koşu 60 dakikaydı.
 * Gerçek dokunmatik ekran ve kalem.
 * Ekran okuyucuyla (Narrator, NVDA) gerçek dinleme.
 * 60 – 165 Hz ekranlar; ölçümlerin hepsi 280 Hz'te yapıldı.
