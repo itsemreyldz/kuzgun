@@ -65,7 +65,7 @@ describe('KUZGUN desktop — back from the small player', function () {
     await app.click('button[aria-label="Yeni sekme"]:not([role="tab"])');
     await until('another tab in front', async () => (await active()) !== id);
     const last = JSON.parse(powershell('identity.ps1', '-RootId', app.pids()[0])).windows.find((w) => w.class.startsWith('Chrome_WidgetWin_') && w.offered);
-    powershell('real-pointer.ps1', '-Window', last.hwnd, '-Press', '(?i)sekme', '-IdleSeconds', 1);
+    powershell('real-pointer.ps1', '-Window', last.hwnd, '-Press', '(?i)sekme|back to tab', '-IdleSeconds', 1);
     await until('the film’s tab in front', async () => (await active()) === id, { timeout: 4000 });
     assert.equal(await read('!film.paused && !document.pictureInPictureElement'), true);
     // The cross stops a recorded film (a live one it cannot), and is no way back, not even when the page starts it again
@@ -79,7 +79,7 @@ describe('KUZGUN desktop — back from the small player', function () {
       document.addEventListener('leavepictureinpicture', () => film.addEventListener('pause', () => { window.again = true; film.play(); }, { once: true }));
     })(), 1`);
     await until('the recorded film', () => read('window.recorded === true && film.videoWidth > 0'), { timeout: 9000 });
-    for (const [button, back] of [['(?i)^(kapat|close)', false], ['(?i)sekme', true]]) {
+    for (const [button, back] of [['(?i)^(kapat|close)', false], ['(?i)sekme|back to tab', true]]) {
       if ((await active()) !== id) await app.evaluate(`document.querySelector('[role="tab"][data-tab="${id}"]').click()`);
       await until('the film’s tab', async () => (await active()) === id);
       await read('window.again = false');
