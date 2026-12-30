@@ -203,6 +203,7 @@ kendiliğinden kapanan popup yüzünden bilgisayar kullanılırken sahte hata ve
 - [x] Yayımlandı (25 Aralık 2026, `v3.0.2`); yayımlanmış 3.0.1 güncellemeyi temiz Windows'ta kendisi bulup kurdu (beş yol)
 - [x] Yayımlandı (26 Aralık 2026, `v3.0.3`); yayımlanmış 3.0.2 güncellemeyi temiz Windows'ta kendisi bulup kurdu (beş yol)
 - [x] 3.1.0 yayımlandı (27 Aralık 2026, `v3.1.0`); yayımlanmış 3.0.3 güncellemeyi temiz Windows'ta kendisi bulup kurdu (beş yol)
+- [x] 3.2.0 yayımlandı (30 Aralık 2026, `v3.2.0`); yayımlanmış 3.1.0 güncellemeyi temiz Windows'ta kendisi bulup kurdu (beş yol)
 
 Sınanmayanlar: gerçek ikinci Windows hesabı ve başka bilgisayar (anahtar dosyası bozularak benzetildi), Windows Hello, gerçek ekran okuyucu,
 ikinci monitör ve ekran ölçeği, uyku, dolu disk. Bildirilen kapanma ve YouTube'un yavaş açılması açık: `docs/ACIK-GOREVLER.md`. `review-surfaces.mjs` ilk açılıştan sonra, 3.0'da
