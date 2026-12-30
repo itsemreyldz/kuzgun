@@ -69,7 +69,7 @@ export function WorkspaceSettings() {
                   aria-label={tx('Genel renk')}
                   title={tx('Genel renk')}
                   onClick={() => change(space.id, { accent: null })}
-                  className={`h-5 min-w-9 cursor-pointer rounded-full border px-2 text-[10px] text-ink-dim ${mine.accent === null ? 'border-accent text-ink' : 'border-line hover:border-line-strong'}`}
+                  className={`h-6 min-w-9 cursor-pointer rounded-full border px-2 text-[10px] text-ink-dim ${mine.accent === null ? 'border-accent text-ink' : 'border-line hover:border-line-strong'}`}
                 >
                   {tx('Genel')}
                 </button>

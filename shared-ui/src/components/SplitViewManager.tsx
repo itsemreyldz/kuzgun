@@ -236,7 +236,7 @@ export function SplitViewManager() {
             onClick={() => useUI.getState().toggleSplit()}
             className="grid h-6 w-6 shrink-0 cursor-pointer place-items-center rounded text-ink-dim hover:bg-wash/10 hover:text-ink"
           >
-            <CloseIcon width={12} height={12} />
+            <CloseIcon width={14} height={14} />
           </button>
         </PaneHeader>
         <div className="min-h-0 flex-1">

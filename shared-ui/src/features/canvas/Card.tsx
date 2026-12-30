@@ -91,10 +91,10 @@ function TableBody({ card, change }: { card: BoardCard; change: Change }) {
       </table>
       <div className="mt-1 flex gap-1">
         <Button className="!min-h-7" disabled={card.rows.length >= 50} onClick={() => change({ rows: [...card.rows, Array(Math.max(width, 1)).fill('')] })}>
-          <PlusIcon width={12} height={12} /> {tx('Satır')}
+          <PlusIcon width={14} height={14} /> {tx('Satır')}
         </Button>
         <Button className="!min-h-7" disabled={width >= 12} onClick={() => change({ rows: card.rows.map((r) => [...r, '']) })}>
-          <PlusIcon width={12} height={12} /> {tx('Sütun')}
+          <PlusIcon width={14} height={14} /> {tx('Sütun')}
         </Button>
       </div>
     </div>
@@ -184,7 +184,7 @@ export default function Card({
           {tx('Bağla')}
         </Button>
         <IconButton label={tx('Kartı sil')} onClick={remove}>
-          <CloseIcon width={13} height={13} />
+          <CloseIcon width={14} height={14} />
         </IconButton>
       </header>
       <div className="min-h-0 flex-1">

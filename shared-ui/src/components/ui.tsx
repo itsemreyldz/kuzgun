@@ -200,9 +200,9 @@ export function Toast({ message, action, floating = false, onClose }: { message:
         type="button"
         onClick={onClose}
         aria-label={tx('Bildirimi kapat')}
-        className="grid h-6 w-6 shrink-0 cursor-pointer place-items-center rounded text-ink-dim hover:text-ink"
+        className="grid h-6 w-6 shrink-0 cursor-pointer place-items-center rounded text-ink-dim hover:bg-wash/[0.08] hover:text-ink"
       >
-        <CloseIcon width={12} height={12} />
+        <CloseIcon width={14} height={14} />
       </button>
     </div>
   );
