@@ -12,6 +12,7 @@ Full notes: [releases/3.2.1.md](releases/3.2.1.md)
 - The sound mark is steady in short gaps and goes at once when a video is paused or ends.
 - The keys that mute and close a tab do not lie over each other.
 - A scene of the new tab that stopped on a busy computer moves again when it is looked at.
+- The cross of the small player is never taken for the way back, in whichever order the engine tells of it.
 - A menu opened with the mouse has no focus ring on its first line; one opened with the keyboard has.
 
 ### Changed

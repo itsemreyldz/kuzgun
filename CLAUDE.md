@@ -401,6 +401,8 @@ QuickJS ve wasmi), `sdk.rs` (paket ve mağaza komutları), `launcher.rs` (Alt+Sp
 * Yeni sekmenin sahnesi yavaş bilgisayarda durduysa geri bakılınca yeniden denenir (`show.ts`, `look`).
 * Arama sayfası (`search_cockpit.js`) sınıf adına değil yapıya bakar: Google'ın kendi kategori satırı, başka türlere bağlantı verdiği için tanınır ve gizlenir. Sorgunun
   Google'a gittiği açıkça yazar.
+* Küçük oynatıcının çarpısında motor “durdu” ve “ayrıldı” olaylarını iki sırayla da gönderir (temiz Windows'ta 64 koşuda 12 kez ters): `tools.js` ayrılmadan hemen önceki duruşu
+  da sayar, yoksa videoyu hemen yeniden başlatan sayfada çarpı “sekmeye dön” sanılır (`wayBack.test.ts`).
 * `review-windows.mjs` iki temada aynı anda koşunca odağı yalnız biri alır: odak halkası gibi şeyler tek koşuda bakılır.
 
 ## 3. Tasarım sistemi — "Lykia"
