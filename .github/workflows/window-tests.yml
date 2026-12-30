@@ -44,3 +44,35 @@ jobs:
             if ($code) { $bad++; $at = [Array]::FindIndex([string[]]$out, [Predicate[string]] { param($l) $l -match 'failing' }); Write-Host ("::error::${f}: " + (($out | Select-Object -Skip ([Math]::Max($at, 0)) -First 22) -join ' / ')) }
           }
           exit $bad
+
+  # What the walk over the published version says, step by step, where everybody can read it.
+  upgrade:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: npm --prefix shared-ui ci
+      - run: npm --prefix desktop-client ci --ignore-scripts
+      - shell: bash
+        run: |
+          echo '{ "bundle": { "createUpdaterArtifacts": false } }' > unsigned.json
+          (cd desktop-client && node node_modules/@tauri-apps/cli/tauri.js build --no-sign --bundles nsis,msi --config ../unsigned.json -- --locked)
+      - shell: pwsh
+        run: |
+          $bad = 0
+          foreach ($kind in 'nsis/*-setup.exe', 'msi/*.msi') {
+            $new = (Get-ChildItem "target/release/bundle/$kind").FullName
+            $out = pwsh -NoProfile -File e2e/scripts/clean-upgrade.ps1 $new 2>&1 | ForEach-Object { "$_" }
+            $code = $LASTEXITCODE; if ($code) { $bad++ }
+            Write-Host ("::$(if ($code) { 'error' } else { 'notice' })::${kind}, exit ${code}: " + (($out | Select-Object -Last 24) -join ' / '))
+            Get-Process kuzgun* -ErrorAction SilentlyContinue | Stop-Process -Force
+            Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue | Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -eq 'KUZGUN' } | ForEach-Object { if ($_.PSChildName -like '{*') { Start-Process msiexec.exe @('/x', $_.PSChildName, '/qn') -Wait } else { Start-Process $_.UninstallString.Trim('"') '/S' -Wait; Start-Sleep 15 } }
+            Remove-Item "$env:APPDATA/com.kuzgun.browser", "$env:LOCALAPPDATA/com.kuzgun.browser" -Recurse -Force -ErrorAction SilentlyContinue
+          }
+          exit $bad
