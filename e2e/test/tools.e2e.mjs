@@ -87,6 +87,8 @@ describe('KUZGUN desktop — page cleaners', function () {
   });
 
   it('hides the ad boxes, mutes a video ad and never plays it on or skips it (stand-in player)', async () => {
+    // A tab of its own: the engine remembers a press through every page of the same site in one tab.
+    await session.browser.$('[aria-label="Yeni sekme"]:not([role="tab"])').click();
     // The test build treats "localhost" as YouTube.
     await typeAddress(`${site.url.replace('127.0.0.1', 'localhost')}watch`);
     const page = await onPage('/watch', 'Video Sayfası');
@@ -96,6 +98,7 @@ describe('KUZGUN desktop — page cleaners', function () {
     // Nobody has used the page yet: its player is left entirely to it.
     assert.deepEqual(await look(), { muted: false, at: 0, box: 'none' });
     await paneKey(page.label, 'a', 65);
+    await until('the press counted', () => paneRead(page.label, 'navigator.userActivation.hasBeenActive'));
     await paneRead(page.label, `(document.querySelector('video').dispatchEvent(new Event('playing')), true)`);
     assert.deepEqual(await look(), { muted: true, at: 0, box: 'none' }, 'muted, not wound on');
     assert.equal(site.count('/skipped'), 0, 'the skip button is the person’s');

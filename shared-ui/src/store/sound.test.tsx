@@ -5,7 +5,7 @@ import { StatusPill } from '../components/StatusPill';
 import { TabStrip } from '../components/TabStrip';
 import { makeTab, resetUIForTests, useUI } from '.';
 import { bridgeModule, makeVault, resetBridgeMock } from '../test/bridgeMock';
-import { forgetAllSound, GAP_MS, HOLD_MS, QUIET_MS } from './sound';
+import { ASK_MS, forgetAllSound, GAP_MS, HOLD_MS, QUIET_MS } from './sound';
 
 vi.mock('../lib/bridge', async () => (await import('../test/bridgeMock')).bridgeModule);
 
@@ -59,7 +59,7 @@ describe('whether a tab makes a sound', () => {
     expect(vi.getTimerCount()).toBeLessThanOrEqual(before);
   });
 
-  it('goes on through a quiet scene of a film that plays, but not for ever, and asks once', async () => {
+  it('goes on through a quiet scene of a film that plays, but not for ever, and asks once a second at most', async () => {
     page.mockResolvedValue(player(false));
     engine(true);
     engine(false);
@@ -67,7 +67,20 @@ describe('whether a tab makes a sound', () => {
     expect(playing()).toBe(true);
     await pass(1);
     expect(playing()).toBe(false);
-    expect(page).toHaveBeenCalledTimes(1);
+    expect(page.mock.calls.length).toBeLessThanOrEqual(Math.ceil(QUIET_MS / ASK_MS));
+    const asked = page.mock.calls.length;
+    await pass(QUIET_MS);
+    expect(page).toHaveBeenCalledTimes(asked);
+  });
+
+  it('sees within a second that a film was paused in the middle of a quiet scene', async () => {
+    page.mockResolvedValue(player(false));
+    engine(true);
+    engine(false);
+    await pass(GAP_MS + 200);
+    page.mockResolvedValue(player(true));
+    await pass(ASK_MS);
+    expect(playing()).toBe(false);
   });
 
   it('waits a moment when the page cannot tell: a player of another site, or no answer', async () => {

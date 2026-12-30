@@ -393,8 +393,8 @@ QuickJS ve wasmi), `sdk.rs` (paket ve mağaza komutları), `launcher.rs` (Alt+Sp
   ait sayılıyor, ona odak verilince motor bütün kabuğu 832 px kaydırıyordu; üst çubuk ve sekmeler yok oluyordu (`zz-stands.e2e.mjs`).
 * YouTube reklamı sona sarılmaz, "Atla"ya basılmaz, üstü örtülmez: sarılan reklamdan sonra YouTube filmi 3 – 7,4 saniye tutuyordu. Betik yalnız kutuları gizler ve video
   reklamının sesini reklam başına bir kez kısar; sayfaya hiç dokunulmamışsa (`userActivation`) sesi de kısmaz, yoksa oynatma durabilir.
-* Sesin tek kaynağı `tab.playing`'dir (`store/sound.ts`). Motorun "sessiz" sözü son değildir: 0,3 saniye beklenir, sonra sayfaya bir kez sorulur (duran video hemen biter,
-  oynayan 6, bilinmeyen 1,5 saniye daha sürer). Ses kapsülde yazmaz; açık sekmenin araç düğmesi nota, başka sekmenin sesi hoparlör gösterir ve gizli sekmenin adını söylemez.
+* Sesin tek kaynağı `tab.playing`'dir (`store/sound.ts`). Motorun "sessiz" sözü son değildir: 0,3 saniye beklenir, sonra sayfaya sorulur (duran video hemen biter,
+  oynayan 6, bilinmeyen 1,5 saniye daha sürer; sessiz sahnede saniyede bir yeniden sorulur, çünkü orada durdurulanı motor söylemez). Ses kapsülde yazmaz; açık sekmenin araç düğmesi nota, başka sekmenin sesi hoparlör gösterir ve gizli sekmenin adını söylemez.
 * Sekmenin sesi kapatma ve kapatma düğmeleri `kz-tab-key`'dir (24 × 24, yan yana); yuvadan büyük düğme öbürünün üstüne biniyordu. Şeridin genişlikleri `serit` resimleriyle
   1 – 100 sekmede denendi; açık sekme adı okunacak kadar geniş kalır (148 / 140 px).
 * Menü penceresi farenin mi klavyenin mi açtığını bilemez: ana pencere söyler (`lib/hand.ts`, `quiet`); yoksa her fare açılışında ilk satır halkayla gelir.

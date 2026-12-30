@@ -454,7 +454,8 @@ input[type='checkbox']:disabled {
 .kz-tab-key:active {
   background-color: color-mix(in srgb, var(--kz-wash) 14%, transparent);
 }
-/* The two keys inside a tab: quiet until the pointer is on them, the same size and shape, never cut off by their slot. */
+/* The two keys inside a tab: quiet until the pointer is on them, the same size and shape, never cut off by their slot.
+   No transition: a fading colour is drawn by the page itself and made closing a tab a millisecond later. */
 .kz-tab-key {
   display: grid;
   flex: none;
@@ -463,7 +464,6 @@ input[type='checkbox']:disabled {
   height: 24px;
   border-radius: calc(var(--kz-r-control) - 2px);
   cursor: pointer;
-  transition: background-color var(--kz-short), opacity var(--kz-short);
 }
 .kz-tab-key:hover:not(:active) {
   background-color: color-mix(in srgb, var(--kz-wash) 10%, transparent);

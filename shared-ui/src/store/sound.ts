@@ -1,7 +1,7 @@
 // Whether a tab makes a sound. `tab.playing` is the one answer everything reads: the tab, the toolbar, the volume of the
 // other tabs, the small player. The engine says "silent" in every gap between two songs and whenever a stream stutters, so
-// its silence is not the end yet: the page is asked once whether something still plays there. Sound counts at once, and so
-// does a video that was paused or has ended. Timers exist only during a silence, never while idle.
+// its silence is not the end yet: the page is asked whether something still plays there. Sound counts at once, and so does a
+// video that was paused or has ended. Timers exist only during a silence, never while idle.
 
 import { bridge } from '../lib/bridge';
 import type { MediaPlayer } from '../lib/types';
@@ -12,6 +12,8 @@ export const GAP_MS = 300;
 export const HOLD_MS = 1500;
 /** How long it outlasts one in a film that goes on: a quiet scene. */
 export const QUIET_MS = 6000;
+/** How often the page is asked again in such a scene: somebody may pause it there, and the engine has nothing to say about that. */
+export const ASK_MS = 1000;
 
 const silences = new Map<string, ReturnType<typeof setTimeout>>();
 
@@ -38,14 +40,17 @@ export function heardSilence(id: string, over: () => void): void {
     silences.delete(id);
     over();
   };
-  wait(id, GAP_MS, () => {
+  const ask = (waited: number) => {
     const asked = silences.get(id);
     void goesOn(id).then((on) => {
       if (silences.get(id) !== asked) return;
-      if (on === false) end();
-      else wait(id, (on ? QUIET_MS : HOLD_MS) - GAP_MS, end);
+      const left = (on ? QUIET_MS : HOLD_MS) - waited;
+      if (on === false || left <= 0) return end();
+      if (on && left > ASK_MS) wait(id, ASK_MS, () => ask(waited + ASK_MS));
+      else wait(id, left, end);
     });
-  });
+  };
+  wait(id, GAP_MS, () => ask(GAP_MS));
 }
 
 /** The vault is locked or hidden: nothing about any tab's sound is kept. */
